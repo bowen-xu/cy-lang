@@ -7,37 +7,37 @@ from .primitive_types import PRIMITIVE_TYPES
 
 GLOBAL_FUNCTIONS: dict[str, GroundedFunction] = {
     "_int8_to_str": GroundedFunction(
-        "_int8_to_str", ("int8",), "str", runtime_source="runtime/_print.c"
+        "_int8_to_str", ("int8",), "str", runtime_source="runtime/basic_types.cpp"
     ),
     "_int16_to_str": GroundedFunction(
-        "_int16_to_str", ("int16",), "str", runtime_source="runtime/_print.c"
+        "_int16_to_str", ("int16",), "str", runtime_source="runtime/basic_types.cpp"
     ),
     "_int32_to_str": GroundedFunction(
-        "_int32_to_str", ("int32",), "str", runtime_source="runtime/_print.c"
+        "_int32_to_str", ("int32",), "str", runtime_source="runtime/basic_types.cpp"
     ),
     "_int64_to_str": GroundedFunction(
-        "_int64_to_str", ("int64",), "str", runtime_source="runtime/_print.c"
+        "_int64_to_str", ("int64",), "str", runtime_source="runtime/basic_types.cpp"
     ),
     "_uint8_to_str": GroundedFunction(
-        "_uint8_to_str", ("uint8",), "str", runtime_source="runtime/_print.c"
+        "_uint8_to_str", ("uint8",), "str", runtime_source="runtime/basic_types.cpp"
     ),
     "_uint16_to_str": GroundedFunction(
-        "_uint16_to_str", ("uint16",), "str", runtime_source="runtime/_print.c"
+        "_uint16_to_str", ("uint16",), "str", runtime_source="runtime/basic_types.cpp"
     ),
     "_uint32_to_str": GroundedFunction(
-        "_uint32_to_str", ("uint32",), "str", runtime_source="runtime/_print.c"
+        "_uint32_to_str", ("uint32",), "str", runtime_source="runtime/basic_types.cpp"
     ),
     "_uint64_to_str": GroundedFunction(
-        "_uint64_to_str", ("uint64",), "str", runtime_source="runtime/_print.c"
+        "_uint64_to_str", ("uint64",), "str", runtime_source="runtime/basic_types.cpp"
     ),
     "_float32_to_str": GroundedFunction(
-        "_float32_to_str", ("float32",), "str", runtime_source="runtime/_print.c"
+        "_float32_to_str", ("float32",), "str", runtime_source="runtime/basic_types.cpp"
     ),
     "_float64_to_str": GroundedFunction(
-        "_float64_to_str", ("float64",), "str", runtime_source="runtime/_print.c"
+        "_float64_to_str", ("float64",), "str", runtime_source="runtime/basic_types.cpp"
     ),
     "_bool_to_str": GroundedFunction(
-        "_bool_to_str", ("bool",), "str", runtime_source="runtime/_print.c"
+        "_bool_to_str", ("bool",), "str", runtime_source="runtime/basic_types.cpp"
     ),
 }
 
@@ -47,7 +47,7 @@ MODULE_FUNCTIONS: dict[str, dict[str, GroundedFunction]] = {
             "_print",
             ("str",),
             "NoneType",
-            runtime_source="runtime/_print.c",
+            runtime_source="runtime/_print.cpp",
         ),
     },
 }
@@ -64,17 +64,41 @@ class GroundingSpace:
             funcs = MODULE_FUNCTIONS.get(module_name, {})
             if name in funcs:
                 return funcs[name]
+        for func in all_primitive_functions():
+            if name == func.name or name == (func.c_symbol or func.name):
+                return func
         return None
 
     def is_function(self, name: str) -> bool:
         return self.function(name) is not None
 
     def primitive_method(self, type_name: str, method_name: str) -> str | None | bool:
+        target = self.primitive_method_function(type_name, method_name)
+        if target is False:
+            return False
+        if target is None:
+            return None
+        return target.c_symbol or target.name
+
+    def primitive_method_function(
+        self,
+        type_name: str,
+        method_name: str,
+        arg_types: tuple[str, ...] = (),
+    ) -> GroundedFunction | None | bool:
         primitive = PRIMITIVE_TYPES.get(type_name)
         if primitive is None:
             return False
-        target = primitive.methods.get(method_name, False)
-        return None if target == "" else target
+        overloads = primitive.methods.get(method_name)
+        if overloads is None:
+            return False
+        expected = (type_name, *arg_types)
+        for target in overloads:
+            if target.params == expected:
+                return target
+        if not arg_types and len(overloads) == 1:
+            return overloads[0]
+        return None
 
     def visible_function_names(self) -> frozenset[str]:
         names = set(GLOBAL_FUNCTIONS)
@@ -98,6 +122,23 @@ def all_grounded_functions() -> tuple[GroundedFunction, ...]:
     funcs = list(GLOBAL_FUNCTIONS.values())
     for module_funcs in MODULE_FUNCTIONS.values():
         funcs.extend(module_funcs.values())
+    funcs.extend(all_primitive_functions())
+    seen = set()
+    unique = []
+    for func in funcs:
+        key = func.c_symbol or func.name
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(func)
+    return tuple(unique)
+
+
+def all_primitive_functions() -> tuple[GroundedFunction, ...]:
+    funcs: list[GroundedFunction] = []
+    for primitive in PRIMITIVE_TYPES.values():
+        for overloads in primitive.methods.values():
+            funcs.extend(overloads)
     return tuple(funcs)
 
 
@@ -107,6 +148,6 @@ def runtime_sources() -> tuple[str, ...]:
 
 def primitive_methods() -> dict[str, dict[str, str | None]]:
     return {
-        name: {method: target or None for method, target in primitive.methods.items()}
+        name: {method: (overloads[0].c_symbol or overloads[0].name) if len(overloads) == 1 else None for method, overloads in primitive.methods.items()}
         for name, primitive in PRIMITIVE_TYPES.items()
     }

@@ -20,6 +20,10 @@ class GroundedFunction:
     runtime_source: str = ""
     overloadable: bool = True
 
+    def __post_init__(self):
+        if isinstance(self.params, str):
+            object.__setattr__(self, "params", (self.params,))
+
 
 @dataclass(frozen=True)
 class GroundedPrimitiveType:
@@ -32,4 +36,4 @@ class GroundedPrimitiveType:
     name: str
     c_type: str
     llvm_type: str
-    methods: dict[str, GroundedFunction] = field(default_factory=dict)
+    methods: dict[str, tuple[GroundedFunction, ...]] = field(default_factory=dict)
