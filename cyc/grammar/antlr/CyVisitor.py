@@ -1,0 +1,453 @@
+# Generated from cyc/grammar/definition/Cy.g4 by ANTLR 4.13.2
+from antlr4 import *
+if "." in __name__:
+    from .CyParser import CyParser
+else:
+    from CyParser import CyParser
+
+# This class defines a complete generic visitor for a parse tree produced by CyParser.
+
+class CyVisitor(ParseTreeVisitor):
+
+    # Visit a parse tree produced by CyParser#module.
+    def visitModule(self, ctx:CyParser.ModuleContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#top_level_stmt.
+    def visitTop_level_stmt(self, ctx:CyParser.Top_level_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#import_stmt.
+    def visitImport_stmt(self, ctx:CyParser.Import_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#import_items.
+    def visitImport_items(self, ctx:CyParser.Import_itemsContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#dotted_name.
+    def visitDotted_name(self, ctx:CyParser.Dotted_nameContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#var_decl.
+    def visitVar_decl(self, ctx:CyParser.Var_declContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#const_decl.
+    def visitConst_decl(self, ctx:CyParser.Const_declContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#func_def.
+    def visitFunc_def(self, ctx:CyParser.Func_defContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#decorator.
+    def visitDecorator(self, ctx:CyParser.DecoratorContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#generic_params.
+    def visitGeneric_params(self, ctx:CyParser.Generic_paramsContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#generic_param.
+    def visitGeneric_param(self, ctx:CyParser.Generic_paramContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#params.
+    def visitParams(self, ctx:CyParser.ParamsContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#param.
+    def visitParam(self, ctx:CyParser.ParamContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#pos_rest.
+    def visitPos_rest(self, ctx:CyParser.Pos_restContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#kw_rest.
+    def visitKw_rest(self, ctx:CyParser.Kw_restContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#return_type.
+    def visitReturn_type(self, ctx:CyParser.Return_typeContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#class_def.
+    def visitClass_def(self, ctx:CyParser.Class_defContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#block.
+    def visitBlock(self, ctx:CyParser.BlockContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#suite.
+    def visitSuite(self, ctx:CyParser.SuiteContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#stmt.
+    def visitStmt(self, ctx:CyParser.StmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#simple_stmt.
+    def visitSimple_stmt(self, ctx:CyParser.Simple_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#compound_stmt.
+    def visitCompound_stmt(self, ctx:CyParser.Compound_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#if_stmt.
+    def visitIf_stmt(self, ctx:CyParser.If_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#elif_stmt.
+    def visitElif_stmt(self, ctx:CyParser.Elif_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#else_stmt.
+    def visitElse_stmt(self, ctx:CyParser.Else_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#while_stmt.
+    def visitWhile_stmt(self, ctx:CyParser.While_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#for_stmt.
+    def visitFor_stmt(self, ctx:CyParser.For_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#try_stmt.
+    def visitTry_stmt(self, ctx:CyParser.Try_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#catch_clause.
+    def visitCatch_clause(self, ctx:CyParser.Catch_clauseContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#target_list.
+    def visitTarget_list(self, ctx:CyParser.Target_listContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#target.
+    def visitTarget(self, ctx:CyParser.TargetContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#attr_access.
+    def visitAttr_access(self, ctx:CyParser.Attr_accessContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#expr.
+    def visitExpr(self, ctx:CyParser.ExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#assignment.
+    def visitAssignment(self, ctx:CyParser.AssignmentContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#ternary.
+    def visitTernary(self, ctx:CyParser.TernaryContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#or_expr.
+    def visitOr_expr(self, ctx:CyParser.Or_exprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#and_expr.
+    def visitAnd_expr(self, ctx:CyParser.And_exprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#not_expr.
+    def visitNot_expr(self, ctx:CyParser.Not_exprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#comparison.
+    def visitComparison(self, ctx:CyParser.ComparisonContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#comp_op.
+    def visitComp_op(self, ctx:CyParser.Comp_opContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#bitwise.
+    def visitBitwise(self, ctx:CyParser.BitwiseContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#bit_op.
+    def visitBit_op(self, ctx:CyParser.Bit_opContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#arith.
+    def visitArith(self, ctx:CyParser.ArithContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#add_op.
+    def visitAdd_op(self, ctx:CyParser.Add_opContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#term.
+    def visitTerm(self, ctx:CyParser.TermContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#mul_op.
+    def visitMul_op(self, ctx:CyParser.Mul_opContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#unary.
+    def visitUnary(self, ctx:CyParser.UnaryContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#unary_op.
+    def visitUnary_op(self, ctx:CyParser.Unary_opContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#exponent.
+    def visitExponent(self, ctx:CyParser.ExponentContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#primary.
+    def visitPrimary(self, ctx:CyParser.PrimaryContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#ParenExpr.
+    def visitParenExpr(self, ctx:CyParser.ParenExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#LitExpr.
+    def visitLitExpr(self, ctx:CyParser.LitExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#NameExpr.
+    def visitNameExpr(self, ctx:CyParser.NameExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#SelfExpr.
+    def visitSelfExpr(self, ctx:CyParser.SelfExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#IsinstanceExpr.
+    def visitIsinstanceExpr(self, ctx:CyParser.IsinstanceExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#TypeExpr.
+    def visitTypeExpr(self, ctx:CyParser.TypeExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#HasattrExpr.
+    def visitHasattrExpr(self, ctx:CyParser.HasattrExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#ListLitExpr.
+    def visitListLitExpr(self, ctx:CyParser.ListLitExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#TupleLitExpr.
+    def visitTupleLitExpr(self, ctx:CyParser.TupleLitExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#DictLitExpr.
+    def visitDictLitExpr(self, ctx:CyParser.DictLitExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#SetLitExpr.
+    def visitSetLitExpr(self, ctx:CyParser.SetLitExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#LambdaExpr.
+    def visitLambdaExpr(self, ctx:CyParser.LambdaExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#RefExpr.
+    def visitRefExpr(self, ctx:CyParser.RefExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#CrefExpr.
+    def visitCrefExpr(self, ctx:CyParser.CrefExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#NewExpr.
+    def visitNewExpr(self, ctx:CyParser.NewExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#ArrayConsExpr.
+    def visitArrayConsExpr(self, ctx:CyParser.ArrayConsExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#VariantConsExpr.
+    def visitVariantConsExpr(self, ctx:CyParser.VariantConsExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#CallTrailer.
+    def visitCallTrailer(self, ctx:CyParser.CallTrailerContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#SubscriptTrailer.
+    def visitSubscriptTrailer(self, ctx:CyParser.SubscriptTrailerContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#AttrTrailer.
+    def visitAttrTrailer(self, ctx:CyParser.AttrTrailerContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#DerefTrailer.
+    def visitDerefTrailer(self, ctx:CyParser.DerefTrailerContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#arglist.
+    def visitArglist(self, ctx:CyParser.ArglistContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#SingleSubscript.
+    def visitSingleSubscript(self, ctx:CyParser.SingleSubscriptContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#SliceSubscript.
+    def visitSliceSubscript(self, ctx:CyParser.SliceSubscriptContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#SliceSubscriptStart.
+    def visitSliceSubscriptStart(self, ctx:CyParser.SliceSubscriptStartContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#deref_expr.
+    def visitDeref_expr(self, ctx:CyParser.Deref_exprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#subscript.
+    def visitSubscript(self, ctx:CyParser.SubscriptContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#lambda_expr.
+    def visitLambda_expr(self, ctx:CyParser.Lambda_exprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#lambda_params.
+    def visitLambda_params(self, ctx:CyParser.Lambda_paramsContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#lambda_param.
+    def visitLambda_param(self, ctx:CyParser.Lambda_paramContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#literal.
+    def visitLiteral(self, ctx:CyParser.LiteralContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#list_literal.
+    def visitList_literal(self, ctx:CyParser.List_literalContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#tuple_literal.
+    def visitTuple_literal(self, ctx:CyParser.Tuple_literalContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#dict_literal.
+    def visitDict_literal(self, ctx:CyParser.Dict_literalContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#set_literal.
+    def visitSet_literal(self, ctx:CyParser.Set_literalContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#type_expr.
+    def visitType_expr(self, ctx:CyParser.Type_exprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#type_term.
+    def visitType_term(self, ctx:CyParser.Type_termContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#type_primary.
+    def visitType_primary(self, ctx:CyParser.Type_primaryContext):
+        return self.visitChildren(ctx)
+
+
+
+del CyParser
