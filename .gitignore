@@ -1,8 +1,10 @@
 .antlr/
 .vscode/
+/.archive/
 
 # Generated artifacts
 runtime/*.o
+runtime/*.ll
 
 ##########
 # Python #
