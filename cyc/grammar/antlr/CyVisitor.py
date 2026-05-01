@@ -369,6 +369,16 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by CyParser#KeywordArgument.
+    def visitKeywordArgument(self, ctx:CyParser.KeywordArgumentContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#PositionalArgument.
+    def visitPositionalArgument(self, ctx:CyParser.PositionalArgumentContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by CyParser#SingleSubscript.
     def visitSingleSubscript(self, ctx:CyParser.SingleSubscriptContext):
         return self.visitChildren(ctx)

@@ -1,6 +1,9 @@
 .antlr/
 .vscode/
 
+# Generated artifacts
+runtime/*.o
+
 ##########
 # Python #
 ##########
@@ -13,14 +16,6 @@ __pycache__/
 
 # C extensions
 *.so
-
-# Generated artifacts
-runtime/_print.o
-antlr/.antlr/
-cyc/gen/antlr/*.interp
-cyc/gen/antlr/*.tokens
-cyc/gen/antlr/__pycache__/
-foo.py
 
 # Distribution / packaging
 .Python

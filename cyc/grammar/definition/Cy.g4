@@ -6,7 +6,7 @@ grammar Cy;
 tokens { INDENT, DEDENT }
 
 @lexer::header {
-from cyc.grammar.definition.antlr.CyLexerBase import (
+from cyc.grammar.definition.CyLexerBase import (
     INDENT,
     DEDENT,
     NEW_LINE_PATTERN,
@@ -316,7 +316,12 @@ trailer
     ;
 
 arglist
-    : expr (',' expr)*
+    : argument (',' argument)* ','?
+    ;
+
+argument
+    : NAME '=' expr                                # KeywordArgument
+    | expr                                         # PositionalArgument
     ;
 
 subscript_list

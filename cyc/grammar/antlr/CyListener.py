@@ -656,6 +656,24 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#KeywordArgument.
+    def enterKeywordArgument(self, ctx:CyParser.KeywordArgumentContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#KeywordArgument.
+    def exitKeywordArgument(self, ctx:CyParser.KeywordArgumentContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#PositionalArgument.
+    def enterPositionalArgument(self, ctx:CyParser.PositionalArgumentContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#PositionalArgument.
+    def exitPositionalArgument(self, ctx:CyParser.PositionalArgumentContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#SingleSubscript.
     def enterSingleSubscript(self, ctx:CyParser.SingleSubscriptContext):
         pass

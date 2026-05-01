@@ -8,7 +8,7 @@ else:
     from typing.io import TextIO
 
 
-from cyc.grammar.definition.antlr.CyLexerBase import (
+from cyc.grammar.definition.CyLexerBase import (
     INDENT,
     DEDENT,
     NEW_LINE_PATTERN,
