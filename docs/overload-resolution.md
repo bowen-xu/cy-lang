@@ -4,12 +4,12 @@
 
 Cy 的重载语义应是 **scope sensitive overloading**：函数重载不属于某个全局表，也不只属于 module 或 class，而是属于普通作用域。
 
-每个 scope 都可以维护自己的重载集合；名称解析先在当前 scope 查找，找不到时再进入父 scope。module 是典型 scope，class 也是 scope，函数体和嵌套块也可以形成 scope。
+每个 scope 都可以维护自己的重载集合；名称解析先在当前 scope 查找，找不到时再进入父 scope。global/prelude 是根 scope，module 是文件级 scope，class 也是 scope，函数体和嵌套块也可以形成 scope。
 
 本设计需要支持：
 
 - 每个 scope 下独立的函数重载。
-- module、class、函数嵌套作用域使用同一套重载规则。
+- global/prelude、module、class、函数嵌套作用域使用同一套重载规则。
 - 普通 `def` 覆盖当前 scope 中该名称的当前重载版本。
 - `@overload` 与普通 `def` 交错定义。
 - 覆盖后再次 `@overload` 时开启新的重载版本。
@@ -17,6 +17,7 @@ Cy 的重载语义应是 **scope sensitive overloading**：函数重载不属于
 - 模板函数与具体函数导致的候选重叠。
 - 将源码定义顺序作为语言语义：若多个候选都匹配，最后一个匹配的定义胜出。
 - 保留历史重载/覆盖记录，使较早的调用点不会被后续定义破坏。
+- global/prelude scope 预装载内建函数和内建类型，例如 `print`、`isinstance`、基础类型构造器等。
 - import 的函数被懒加载进当前 module scope 的本地重载视图。
 - 同一个被导入 module 可在多个 importer 中被继续重载，且这些重载结果彼此独立。
 
@@ -223,9 +224,41 @@ resolve(arg_types, kwargs, call_order, skip_self=True)
 
 如果子类 scope 中定义了同名方法，则子类 scope 的 timeline 遮蔽父类同名 timeline。只有子类 scope 没有该名称时，才向父类查找。
 
+## Global/Prelude Scope
+
+global/prelude scope 是所有 module scope 的父级，用于预装载语言内建符号。
+
+典型内容包括：
+
+- 内建函数：`print`、`isinstance`、`type`、`len`、`range` 等。
+- 内建类型：`int64`、`float64`、`bool`、`str`、`list`、`dict`、`set`、`tuple`、`variant` 等。
+- 基础类型构造器和必要的 intrinsic 函数。
+
+scope 链形态：
+
+```text
+global/prelude scope
+  -> module scope
+      -> class scope / function body scope / nested block scope
+```
+
+内建函数也可以使用同一套 `OverloadTimeline` 表达。例如 `print` 可以在 global/prelude scope 中预注册多个 overload 或一个 static `*args` 模板。
+
+module 中定义同名函数会遮蔽 global/prelude 中的内建符号：
+
+```cy
+def print(x: int64):
+    ...
+
+print(1)      # 调用 module scope 中的 print
+print("abc")  # 错误：当前 module scope 有 print，不回退到 global/prelude
+```
+
+若未来需要允许显式访问被遮蔽的内建符号，应设计明确语法，例如 `global.print` 或 `prelude.print`，不应让 overload mismatch 自动回退父 scope。
+
 ## Module Scope 与 Import
 
-module 是顶层 scope。
+module 是文件级 scope，不是根 scope。每个 module scope 的父级通常是 global/prelude scope。
 
 当一个 module import 另一个 module 的函数时，语义上等价于把被导入函数纳入当前 module scope，但这个纳入是 **懒加载** 的，并且产生的是当前 module 自己的本地重载视图。
 
@@ -622,11 +655,20 @@ if callee is HirAttr:
 
 ```text
 resolve(module)
-  -> module.scope = HirScope(parent=None)
+  -> module.scope = HirScope(parent=global_scope)
   -> scan imports
   -> module.scope.imports[...] = ImportBinding(...)
   -> scan module.declarations
   -> add every top-level HirFunction into module.scope
+```
+
+global/prelude 设置：
+
+```text
+initialize_global_scope()
+  -> global_scope = HirScope(parent=None)
+  -> register builtin functions into global_scope
+  -> register builtin types and constructors into global_scope
 ```
 
 类级设置：
@@ -777,6 +819,7 @@ scope-sensitive 设计落地后，应废弃该逻辑。
 先实现：
 
 - `HirScope` 作为重载所有者。
+- global/prelude scope。
 - module scope。
 - class scope。
 - 函数体嵌套 scope。
@@ -969,4 +1012,4 @@ overload/overwrite 不是 module 全局集合。
 最后一个匹配的定义胜出
 ```
 
-import 只是把外部 module 的最终导出代懒加载成当前 scope 的本地副本。之后当前 module 可以继续重载或覆盖该名称，但这些变化只属于当前 module scope，不会污染源 module，也不会影响其他 importer。
+import 只是把外部 module 的最终导出代懒加载成当前 module scope 的本地副本。之后当前 module 可以继续重载或覆盖该名称，但这些变化只属于当前 module scope，不会污染源 module，也不会影响其他 importer。global/prelude scope 是所有 module 的共同父级，用来承载预装载的内建函数和类型。
