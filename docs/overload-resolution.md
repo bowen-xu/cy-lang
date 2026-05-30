@@ -241,6 +241,22 @@ No overload of <name> matches call
 
 ## Import 规则
 
+module 源码必须按固定顺序组织：
+
+```text
+Imports
+Class / Functions / Global variables
+Main function
+```
+
+当前 builder 会检查这个顺序：
+
+- import 必须出现在所有 class/function/global declarations 之前。
+- `main` 只能定义一次。
+- `main` 之后不能再定义 class/function/global variables。
+
+违反顺序会在 HIR build/load 阶段报 `ModuleLoadError`。
+
 `from module import name` 不立即复制函数，而是在当前 module scope 中记录 `ImportBinding`：
 
 ```text
@@ -333,6 +349,75 @@ user 中 foo(1.0)
 只要当前 scope 已有本地 overload set，查找就以本地 set 为准。
 
 `import module` namespace 目前仍走简单 namespace clone 路径；`from module import name` 已走懒 `ImportBinding` 路径。
+
+## 循环 Import 策略
+
+总体规则：
+
+```text
+允许声明循环，禁止初始化循环。
+```
+
+加载一个 module 时，编译器会先构建 HIR，并预声明当前 module 的 class/function/class-method/global 名字，形成一个 signature placeholder scope。然后把当前 module 放入 `compiled` cache 并标记 `_loading = True`，再递归处理 imports。
+
+如果递归 import 又遇到这个正在加载的 module，会直接返回 placeholder。这样以下声明循环可以成立：
+
+```cy
+# a.cy
+import b
+
+def fa() -> int64:
+    return 1
+
+def use_b() -> int64:
+    return b.fb()
+```
+
+```cy
+# b.cy
+import a
+
+def fb() -> int64:
+    return a.fa()
+```
+
+关键内部状态：
+
+```text
+load a:
+  predeclare a.scope: fa, use_b
+  compiled[a] = a placeholder, a._loading = True
+  load b:
+    predeclare b.scope: fb
+    compiled[b] = b placeholder, b._loading = True
+    import a -> returns a placeholder
+    resolve b.fb body: a.fa can resolve from a placeholder declarations
+    b._loading = False
+  resolve a.use_b body: b.fb resolves from completed b
+  a._loading = False
+```
+
+初始化循环会报错。当前检测点是 module 自身 global initializer：如果 initializer 引用了仍处于 `_loading` 状态的 imported module，就报 `Initialization cycle`。
+
+```cy
+# a.cy
+import b
+
+x: int64 = b.y
+```
+
+```cy
+# b.cy
+import a
+
+y: int64 = a.fa()
+```
+
+处理 `b.y` initializer 时，`a` 还处于 `_loading = True`，因此报错：
+
+```text
+Initialization cycle: global variable y depends on module a while it is still loading
+```
 
 ## 局部函数规则
 
