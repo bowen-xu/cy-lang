@@ -1,6 +1,11 @@
 .antlr/
 .vscode/
 /.archive/
+.DS_Store
+.idea/
+*.log
+*.tmp
+*.bak
 
 # Generated artifacts
 runtime/*.o
