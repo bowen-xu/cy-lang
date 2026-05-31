@@ -438,7 +438,14 @@ Main function
 - global variables 在签名预扫描之后处理；普通 global initializer 可以调用当前 module 中后面定义的函数。
 - `main()` 是当前 module 作为入口运行时执行的函数；它必须位于 module 末尾，避免入口逻辑之后再出现新的声明。
 
-`from module import name` 不立即复制函数，而是在当前 module scope 中记录 `ImportBinding`：
+当前 import 有两条不同路径：
+
+- `from module import name` / `from module import *`：裸名导入，走 lazy `ImportBinding`。
+- `import module` / `import module as alias`：namespace 导入，插入一个 imported namespace module；通过 `module.name(...)` 访问，不把被导入函数作为裸名写入当前 module 的 `scope.overloads`。
+
+### `from module import name`：Lazy Binding
+
+`from module import name` 不立即复制函数，也不立即写入当前 module 的 `scope.overloads`。它只在当前 module scope 中记录 `ImportBinding`：
 
 ```text
 module.scope.imports[name] = ImportBinding(
@@ -449,12 +456,48 @@ module.scope.imports[name] = ImportBinding(
 )
 ```
 
-第一次查找或本地首个定义就是 `@overload def` 时 materialize：
+同时，name resolver 会把一个 representative export 写进 `scope.symbols`，让裸名解析能找到这个名字：
+
+```text
+module.scope.symbols[name] = representative imported declaration
+```
+
+因此 import 后的初始状态是：
+
+```text
+module.scope.imports[name]    has ImportBinding
+module.scope.symbols[name]    has representative declaration
+module.scope.overloads[name]  does not exist yet
+```
+
+真正复制 overload set 发生在 materialize 时。触发点有两个：
+
+1. 裸名调用需要 overload resolution：
+
+```text
+scope.lookup_overloads(name)
+  local scope.overloads[name] 不存在
+  scope.imports[name] 存在
+  -> scope.materialize_import(name)
+```
+
+2. 本地首个同名定义是 `@overload def`：
+
+```text
+scope.add_definition(@overload name)
+  -> get_or_materialize_for_definition(name)
+  -> materialize imported set first
+  -> append local overload candidate
+```
+
+materialize 后才会出现本地 overload copy：
 
 ```text
 source final funcs -> clone_exported()
-current module gets its own Overloads copy
+current module gets its own Overloads copy in scope.overloads[name]
 ```
+
+这个 copy 是当前 importer 独立拥有的。之后当前 module 对这个名字继续 `@overload`，只会修改当前 module 的 copy，不会影响 source module，也不会影响其他 importer。
 
 ### 显式扩展 Imported Overload
 
@@ -529,7 +572,76 @@ user 中 foo(1.0)
 
 只要当前 scope 已有本地 overload set，查找就以本地 set 为准。
 
-`import module` namespace 目前仍走简单 namespace clone 路径；`from module import name` 已走懒 `ImportBinding` 路径。
+### `import module`：Namespace Module
+
+`import module` 不创建裸名函数 binding，也不把 imported module 的函数拷贝进当前 module 的 `scope.overloads`。当前实现会 deepcopy imported module，作为一个 namespace declaration 插入当前 module：
+
+```text
+import math
+
+current_module.declarations contains imported namespace module "math"
+current_module.scope.symbols["math"] = HirModule(name="math", _imported=True)
+```
+
+调用：
+
+```cy
+math.add(1, 2)
+```
+
+走 module attribute call：
+
+```text
+TypeInferrer._resolve_module_attr_call()
+  obj.resolved_def is HirModule("math")
+  lookup "add" inside math.scope
+  resolve math.scope.overloads["add"]
+```
+
+也就是说，`math.add(...)` 使用的是 namespace module 自己的 overload set；当前 module 不会产生：
+
+```text
+current_module.scope.overloads["add"]
+```
+
+这和裸名导入不同：
+
+```cy
+from math import add
+add(1, 2)
+```
+
+这里 `add` 是当前 module scope 中的 lazy `ImportBinding`，第一次裸名 overload lookup 或本地 `@overload def add(...)` 会 materialize 到当前 module 的 `scope.overloads["add"]`。
+
+### 两种 Import 混用
+
+同一个 module 可以同时使用 namespace import 和裸名 import：
+
+```cy
+import import_cycle_b
+from import_cycle_b import f_ov
+
+@overload
+def f_ov(x: bool) -> int64:
+    return f_ov(1) + 2
+
+def use_b() -> int64:
+    return import_cycle_b.fb()
+```
+
+内部行为分开：
+
+```text
+import_cycle_b.fb()
+  使用 namespace module import_cycle_b 自己的 scope.overloads["fb"]
+
+裸名 f_ov(1)
+  使用当前 module 的 scope.lookup_overloads("f_ov")
+  如果还未 materialize，则从 ImportBinding clone imported f_ov overload set
+  当前 @overload def f_ov(bool) 追加到当前 module 的本地 copy
+```
+
+因此，namespace import 负责 `module.name(...)`，裸名 import 负责当前 scope 中的 `name(...)`；两者不会共享同一个 `current_module.scope.overloads[name]` 入口。
 
 ## 循环 Import 策略
 
@@ -544,22 +656,25 @@ user 中 foo(1.0)
 如果递归 import 又遇到这个正在加载的 module，会直接返回 placeholder。这样以下声明循环可以成立：
 
 ```cy
-# a.cy
-import b
+# examples/overload_model/import_cycle_a.cy
+import import_cycle_b
 
 def fa() -> int64:
     return 1
 
 def use_b() -> int64:
-    return b.fb()
+    return import_cycle_b.fb()
+
+def main() -> int64:
+    return use_b()
 ```
 
 ```cy
-# b.cy
-import a
+# examples/overload_model/import_cycle_b.cy
+import import_cycle_a
 
 def fb() -> int64:
-    return a.fa()
+    return import_cycle_a.fa()
 ```
 
 关键内部状态：
@@ -576,6 +691,12 @@ load a:
     b._loading = False
   resolve a.use_b body: b.fb resolves from completed b
   a._loading = False
+```
+
+对应 demo：
+
+```bash
+python -m cyc.main ir examples/overload_model/import_cycle_a.cy
 ```
 
 初始化循环会报错。当前检测点是 module 自身 global initializer：如果 initializer 引用了仍处于 `_loading` 状态的 imported module，就报 `Initialization cycle`。
@@ -773,6 +894,7 @@ python -m cyc.main ir examples/overload_model/module_wise_self_call.cy
 python -m cyc.main ir examples/overload_model/ambiguous_latest.cy
 python -m cyc.main ir examples/overload_model/inherited_method_latest.cy
 python -m cyc.main ir examples/overload_model/generic_constraint_latest.cy
+python -m cyc.main ir examples/overload_model/import_cycle_a.cy
 ```
 
 ## 暂缓事项
