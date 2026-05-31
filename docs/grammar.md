@@ -825,6 +825,23 @@ from math import sqrt, sin    # 导入指定名称
 from math import *            # 导入全部（不推荐）
 ```
 
+当前实现允许 import 出现在 module 顶层的任意位置，但 `main()` 必须保持为最后一个顶层函数；`main()` 之后不能继续定义 import、class、function 或 global variable。
+
+顶层 import 语句可以带 decorator：
+
+```python
+@decorator
+from math import sqrt, sin
+
+@decorator
+from math import *
+
+@decorator
+import math
+```
+
+语法层面它表示把导入语句交给对应 decorator 处理。当前编译器只内建实现了 `@overload` import 的语义；其他 import decorator 语义留给后续宏/装饰器机制。
+
 ### 8.2 导出
 
 - 默认所有顶层公有（public）
