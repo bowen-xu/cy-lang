@@ -211,19 +211,17 @@ b.value(1)
 当前实现不做复杂 specificity ranking，也不把多个候选同时匹配视为错误。规则是“最新匹配胜出”：
 
 ```text
-按 funcs 定义顺序扫描。
-每个匹配候选都会覆盖 selected。
-最终返回最后一个匹配的候选。
+按 funcs 定义顺序反向扫描。
+第一个匹配候选就是结果。
 ```
 
 伪代码：
 
 ```python
-selected = None
-for func in overloads.funcs:
+for func in reversed(overloads.funcs):
     if matches(func, arg_types, kwargs):
-        selected = func
-return selected
+        return func
+return None
 ```
 
 例如：
@@ -258,14 +256,12 @@ module.scope.overloads["foo"].funcs = [
 
 ```text
 foo(1)
-扫描 funcs:
-  foo__ov1 匹配：x 接收 1，y 使用默认值，selected = foo__ov1
-  foo__ov2 匹配：x 接收 1，selected = foo__ov2
-  foo__ov3 匹配：x 接收 1，y 使用默认值，selected = foo__ov3
+反向扫描 funcs:
+  foo__ov3 匹配：x 接收 1，y 使用默认值
 结果：foo__ov3
 ```
 
-这类情况不会报 overload ambiguity；后定义的匹配候选覆盖前面的匹配候选。
+这类情况不会报 overload ambiguity；后定义的匹配候选会先被检查，因此直接胜出。
 
 匹配检查包括：
 
