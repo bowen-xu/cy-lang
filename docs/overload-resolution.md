@@ -208,7 +208,7 @@ b.value(1)
 
 ## 候选选择
 
-当前实现不做复杂 specificity ranking。规则是：
+当前实现不做复杂 specificity ranking，也不把多个候选同时匹配视为错误。规则是“最新匹配胜出”：
 
 ```text
 按 funcs 定义顺序扫描。
@@ -225,6 +225,47 @@ for func in overloads.funcs:
         selected = func
 return selected
 ```
+
+例如：
+
+```cy
+def foo(x: int64, y: float64 = 1.0) -> int64:
+    return 1
+
+@overload
+def foo(x: int64) -> int64:
+    return 2
+
+@overload
+def foo(x: int64, y: int64 = 3) -> int64:
+    return 3
+
+def main() -> int64:
+    return foo(1)
+```
+
+内部状态：
+
+```text
+module.scope.overloads["foo"].funcs = [
+  foo__ov1(x: int64, y: float64 = 1.0) -> int64,
+  foo__ov2(x: int64) -> int64,
+  foo__ov3(x: int64, y: int64 = 3) -> int64,
+]
+```
+
+匹配过程：
+
+```text
+foo(1)
+扫描 funcs:
+  foo__ov1 匹配：x 接收 1，y 使用默认值，selected = foo__ov1
+  foo__ov2 匹配：x 接收 1，selected = foo__ov2
+  foo__ov3 匹配：x 接收 1，y 使用默认值，selected = foo__ov3
+结果：foo__ov3
+```
+
+这类情况不会报 overload ambiguity；后定义的匹配候选覆盖前面的匹配候选。
 
 匹配检查包括：
 
@@ -598,12 +639,12 @@ python -m cyc.main ir examples/overload_model/scope_sensitive.cy
 python -m cyc.main ir examples/overload_model/import_user_a.cy
 python -m cyc.main ir examples/overload_model/import_user_b.cy
 python -m cyc.main ir examples/overload_model/module_wise_self_call.cy
+python -m cyc.main ir examples/overload_model/ambiguous_latest.cy
 ```
 
 ## 暂缓事项
 
 - 更完整的 overload specificity ranking。
-- 歧义诊断。
 - 完整 `*args` / `**kwargs` 类型展开匹配。
 - 泛型约束参与 overload resolution。
 - 继承层级中的方法查找顺序。
