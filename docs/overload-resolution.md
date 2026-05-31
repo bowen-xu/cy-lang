@@ -6,7 +6,7 @@
 
 - 编译器加载 module 时，先预加载当前 module 的所有函数、class、class methods，并获取签名。
 - 函数和 class methods 都可以发生重写和重载。
-- 不再保存历史 generation；module/class 中同名函数只保留“最终可见 overload set”。
+- module/class 中同名函数只保留“最终可见 overload set”。
 - 普通 `def` 表示 overwrite：丢弃该名字之前的候选集合，并以当前函数开启新的候选集合。
 - `@overload def` 表示 overload：追加到当前候选集合；如果当前名字来自 import，会先 materialize imported final set 的本地副本，再追加。
 - 函数体内的局部函数不参与 overload set；它只作为普通局部 symbol，允许遮蔽外部函数名。
@@ -14,14 +14,16 @@
 - 全局变量在函数/class 签名预加载后初始化；普通全局变量 initializer 可以调用已预加载的函数。只有 `const` initializer 必须编译期可求值。
 - module 的运行入口是 `main()`。被 import 时不会执行源 module 的 `main()`。
 
+除本文明确列出的 overload/overwrite 规则、module 声明顺序、`main()` 入口语义之外，其余语法和普通语言规则以 [grammar.md](grammar.md) 为准。这里保留 module 顺序和 `main()` 规则，是因为当前编译管线已经按该模型组织 import、预扫描、初始化和入口执行。
+
 这个模型刻意避免动态 overload binding。调用目标在 HIR type inference 阶段由最终候选集合静态确定；无法匹配则编译时报错。
 
 ## 当前实现概览
 
 相关代码：
 
-- `cyc/hir/overloader.py`：最终 overload set 模型。为了兼容旧调用点，类名仍叫 `OverloadTimeline`，但内部只保存当前 `funcs`，不保存历史 generations。
-- `cyc/hir/nodes.py`：`HirScope` 持有 `overloads` 和 `imports`，并提供 `add_definition()`、`lookup_timeline()`、`materialize_import()`。
+- `cyc/hir/overloader.py`：最终 overload set 模型。核心容器名为 `Overloads`，内部保存当前最终 `funcs`。
+- `cyc/hir/nodes.py`：`HirScope` 持有 `overloads` 和 `imports`，并提供 `add_definition()`、`lookup_overloads()`、`materialize_import()`。
 - `cyc/hir/semantic_analysis/name_resolution.py`：建立 scope 链、预注册 module/class 函数签名、注册 import binding、检查局部函数限制。
 - `cyc/hir/semantic_analysis/type_inference.py`：根据实参类型解析最终 overload set，并把选择结果写入 `expr.resolved_func`。
 - `cyc/hir/semantic_analysis/const_eval.py`：只检查 `const` initializer；普通全局变量 initializer 不要求编译期求值。
@@ -42,51 +44,51 @@
 HirScope
   parent: HirScope | None
   symbols: dict[str, HirNode]
-  overloads: dict[str, OverloadTimeline]
+  overloads: dict[str, Overloads]
   imports: dict[str, ImportBinding]
 ```
 
 一个源码名对应一条最终集合：
 
 ```text
-scope.overloads["add"] -> OverloadTimeline(name="add")
+scope.overloads["add"] -> Overloads(name="add")
 ```
 
-`OverloadTimeline` 现在是兼容名称，本质是：
+`Overloads` 是当前 scope 中某个源码名的最终候选集合：
 
 ```text
-OverloadTimeline
+Overloads
   name: str
   funcs: list[HirFunction]
   kind: "overload" | "overwrite" | None
   imported_from: ImportedSymbol | None
 ```
 
-`funcs` 就是当前最终候选集合。没有 `start_order` / `end_order`，也没有历史 generation；源码顺序位置不参与 overload resolution。
+`funcs` 就是当前最终候选集合。源码顺序位置不参与 overload resolution；预扫描完成后，所有调用都看这个最终集合。
 
 ## 定义规则
 
 `@overload def`：
 
 ```text
-timeline = current_scope.get_or_materialize_for_definition(name)
-timeline.funcs.append(func)
-if timeline.kind is None:
-  timeline.kind = "overload"
+overloads = current_scope.get_or_materialize_for_definition(name)
+overloads.funcs.append(func)
+if overloads.kind is None:
+  overloads.kind = "overload"
 ```
 
 普通 `def`：
 
 ```text
-timeline = current_scope.get_or_create_local_timeline(name)
-timeline.funcs = [func]
-timeline.kind = "overwrite"
+overloads = current_scope.get_or_create_local_overloads(name)
+overloads.funcs = [func]
+overloads.kind = "overwrite"
 ```
 
 关键区别是 import materialization：
 
 - `@overload def name(...)` 使用 `get_or_materialize_for_definition()`。如果当前 scope 只有 import binding，没有本地 overload set，它会复制 imported final set，再追加当前候选。
-- 普通 `def name(...)` 使用 `get_or_create_local_timeline()`。它不复制 imported set，而是直接开启本地新集合，覆盖 imported name 在当前 module 的使用。
+- 普通 `def name(...)` 使用 `get_or_create_local_overloads()`。它不复制 imported set，而是直接开启本地新集合，覆盖 imported name 在当前 module 的使用。
 
 ## Module 函数重写与重载
 
@@ -119,7 +121,7 @@ def pick(x: int64) -> int64:
 
 ```text
 module.scope.overloads["pick"] =
-  OverloadTimeline(
+  Overloads(
     kind = "overwrite",
     funcs = [
       pick__ov3(x: float64) -> int64,
@@ -134,7 +136,7 @@ module.scope.overloads["pick"] =
 
 ```text
 before_overwrite 中 pick(1.0)
-lookup_timeline("pick") -> final set [pick__ov3(float64), pick__ov4(int64)]
+lookup_overloads("pick") -> final set [pick__ov3(float64), pick__ov4(int64)]
 扫描 funcs:
   pick__ov3(float64) 匹配，selected = pick__ov3
   pick__ov4(int64) 不匹配
@@ -150,7 +152,7 @@ pick__ov4(int64) 匹配
 结果：pick__ov4
 ```
 
-注意：因为不再保存 generation，较早函数体也会使用 module 预扫描得到的最终 overload set。
+注意：较早函数体也会使用 module 预扫描得到的最终 overload set。
 
 ## Class Method 重写与重载
 
@@ -178,7 +180,7 @@ class Box:
 
 ```text
 Box.scope.overloads["value"] =
-  OverloadTimeline(
+  Overloads(
     kind = "overwrite",
     funcs = [
       value__ov3(self, x: str) -> int64,
@@ -218,7 +220,7 @@ b.value(1)
 
 ```python
 selected = None
-for func in timeline.funcs:
+for func in overloads.funcs:
     if matches(func, arg_types, kwargs):
         selected = func
 return selected
@@ -239,7 +241,7 @@ return selected
 No overload of <name> matches call
 ```
 
-## Import 规则
+## Module 顺序与 Import 规则
 
 module 源码必须按固定顺序组织：
 
@@ -257,12 +259,19 @@ Main function
 
 违反顺序会在 HIR build/load 阶段报 `ModuleLoadError`。
 
+这个顺序是当前 overload 预扫描和 module 初始化模型的一部分，不从 `grammar.md` 的普通语法推导：
+
+- import 区域只声明依赖关系，不执行被导入 module 的 `main()`。
+- class/function/class-method 会先被预扫描签名，随后才做函数体解析和类型推断。
+- global variables 在签名预扫描之后处理；普通 global initializer 可以调用当前 module 中后面定义的函数。
+- `main()` 是当前 module 作为入口运行时执行的函数；它必须位于 module 末尾，避免入口逻辑之后再出现新的声明。
+
 `from module import name` 不立即复制函数，而是在当前 module scope 中记录 `ImportBinding`：
 
 ```text
 module.scope.imports[name] = ImportBinding(
   local_name = name,
-  source_timeline = imported_module.scope.lookup_timeline(name, None),
+  source_overloads = imported_module.scope.lookup_overloads(name),
   source_module = imported_module,
   source_name = name,
 )
@@ -272,7 +281,7 @@ module.scope.imports[name] = ImportBinding(
 
 ```text
 source final funcs -> clone_exported()
-current module gets its own OverloadTimeline copy
+current module gets its own Overloads copy
 ```
 
 ### 显式扩展 Imported Overload
@@ -319,7 +328,7 @@ def foo(x: bool) -> int64:
     return 20
 ```
 
-普通 `def foo` 使用 `get_or_create_local_timeline()`，不会 materialize `base.foo`：
+普通 `def foo` 使用 `get_or_create_local_overloads()`，不会 materialize `base.foo`：
 
 ```text
 base.scope.overloads["foo"].funcs = [base.foo__ov1(float64)]
@@ -534,9 +543,9 @@ x.initializer.resolved_func = value
 `ConstEvaluator` 只要求 `const` initializer 可编译期求值。普通 global initializer 不再被 const evaluator 强制静态求值。
 
 ```cy
-const x: int64 = 1 + 2      # ok
-const y: int64 = value()    # error: const initializer cannot call runtime function
-z: int64 = value()          # ok at HIR/type stage
+x: const[int64] = 1 + 2      # ok
+y: const[int64] = value()    # error: const initializer cannot call runtime function
+z: int64 = value()           # ok at HIR/type stage
 ```
 
 注意：当前后端对 module global variable 的完整 runtime storage/lowering 仍有限；本文描述的是 HIR/name/type 阶段的初始化语义。
