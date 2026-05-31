@@ -206,6 +206,79 @@ b.value(1)
 结果：value__ov4
 ```
 
+### 继承层级中的 Method 查找
+
+class method lookup 也服从同一套 overload 规则。对 `obj.method(...)`，当前实现先从对象静态类型得到 class，再沿单继承链收集同名 method overload set：
+
+```text
+Base -> Child
+candidate funcs = Base.method.funcs + Child.method.funcs
+```
+
+随后仍然对合并后的 `funcs` 做反向扫描。因此子类 method 位于候选列表后方，会先被检查；如果子类候选匹配，就直接胜出。如果子类没有匹配项，才会继续尝试父类候选。
+
+示例：
+
+```cy
+class Base:
+    def __init__(self):
+        pass
+
+    @overload
+    def value(self, x: int64) -> int64:
+        return 1
+
+class Child(Base):
+    def __init__(self):
+        pass
+
+    @overload
+    def value(self, x: int64, y: int64 = 1) -> int64:
+        return 2
+
+def main() -> int64:
+    c = Child()
+    return c.value(1)
+```
+
+内部候选：
+
+```text
+combined value funcs = [
+  Base.value__ov1(self, x: int64) -> int64,
+  Child.value__ov1(self, x: int64, y: int64 = 1) -> int64,
+]
+```
+
+匹配过程：
+
+```text
+c.value(1)
+反向扫描 combined funcs:
+  Child.value__ov1 匹配：x 接收 1，y 使用默认值 1
+结果：Child.value__ov1
+```
+
+如果子类最新候选缺少默认值：
+
+```cy
+class Child(Base):
+    def __init__(self):
+        pass
+
+    @overload
+    def value(self, x: int64, y: int64) -> int64:
+        return 2
+```
+
+`c.value(1)` 不能匹配 `Child.value(self, x, y)`，会继续向前扫描并选择 `Base.value(self, x)`。lowering 使用 HIR 中已解析出的 method owner，因此这里会生成对 `Base__value__ov1` 的调用，而不是错误地按 receiver 静态类型拼成 `Child__value__ov1`。
+
+对应 demo：
+
+```bash
+python -m cyc.main ir examples/overload_model/inherited_method_latest.cy
+```
+
 ## 候选选择
 
 当前实现不做复杂 specificity ranking，也不把多个候选同时匹配视为错误。规则是“最新匹配胜出”：
@@ -269,8 +342,70 @@ foo(1)
 - 关键字实参。
 - 默认参数。
 - 基础类型/类类型可赋值检查。
+- 泛型类型变量绑定、同一类型变量一致性、泛型约束检查。
 - 方法调用可跳过第一个 `self` 参数。
 - 基础 `*args` / `**kwargs` 形状判断。
+
+### 泛型约束参与匹配
+
+泛型候选不是无条件匹配。匹配器会在检查参数时绑定泛型类型变量，并检查约束：
+
+- `T` 第一次出现时绑定到实参类型。
+- 同一个候选中再次出现 `T` 时，必须和已绑定类型一致。
+- `T: SomeType` 要求实参类型可赋给 `SomeType`。
+- `T: A | B` 要求实参类型至少满足其中一个约束。
+
+候选是否有效由这些约束先过滤；过滤后仍然按“反向扫描、最新匹配胜出”选择。
+
+示例：
+
+```cy
+@overload
+def pick[T](x: T) -> int64:
+    return 1
+
+@overload
+def pick[T: int64](x: T) -> int64:
+    return 2
+
+@overload
+def fallback[T](x: T) -> int64:
+    return 10
+
+@overload
+def fallback[T: bool](x: T) -> int64:
+    return 20
+
+def use_int() -> int64:
+    return pick(1)
+
+def use_fallback() -> int64:
+    return fallback(1)
+
+def main() -> int64:
+    return use_int() + use_fallback()
+```
+
+匹配过程：
+
+```text
+pick(1)
+反向扫描 funcs:
+  pick__ov2[T: int64] 匹配：T = int64
+结果：pick__ov2
+
+fallback(1)
+反向扫描 funcs:
+  fallback__ov2[T: bool] 不匹配：int64 不满足 bool
+  fallback__ov1[T] 匹配：T = int64
+结果：fallback__ov1
+```
+
+对应 demo：
+
+```bash
+python -m cyc.main ir examples/overload_model/generic_constraint_latest.cy
+```
 
 如果没有候选匹配，`TypeInferrer` 报错：
 
@@ -636,13 +771,13 @@ python -m cyc.main ir examples/overload_model/import_user_a.cy
 python -m cyc.main ir examples/overload_model/import_user_b.cy
 python -m cyc.main ir examples/overload_model/module_wise_self_call.cy
 python -m cyc.main ir examples/overload_model/ambiguous_latest.cy
+python -m cyc.main ir examples/overload_model/inherited_method_latest.cy
+python -m cyc.main ir examples/overload_model/generic_constraint_latest.cy
 ```
 
 ## 暂缓事项
 
 - 更完整的 overload specificity ranking。
 - 完整 `*args` / `**kwargs` 类型展开匹配。
-- 泛型约束参与 overload resolution。
-- 继承层级中的方法查找顺序。
 - 顶层运行时语句。
 - module global variables 的完整 runtime lowering。
