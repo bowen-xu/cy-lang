@@ -5,7 +5,7 @@
 - **句法**: 类 Python（缩进敏感、简洁可读）
 - **语义**: 类 C++（RAII、确定性析构、值语义）
 - **泛型**: 所有函数默认都是模板函数，类型注释 = 约束，非强制声明
-- **引用/指针**: 显式 `ref[T]` / `cref[T]` 管理引用，`variant[A,B]` 管理运行时多态
+- **引用/指针**: 显式 `ref[T]` / `cref[T]` / `uref` / `vref[T]` 管理引用，`variant[A,B]` 管理封闭类型集合
 
 ---
 
@@ -45,13 +45,25 @@ ref[T]                    # 引用：可空 (None)、可重新绑定、支持指
 cref[T]                   # 常量引用：编译期确定绑定目标，不可重新绑定
                           #   自动解引用（像 C++ T&），不可做指针运算
                           #   不拥有指向的对象，离开作用域不触发析构
+                          #   不可为 None
+
+uref                      # 无类型引用：可空、可重新绑定、无静态类型、无 vtable
+                          #   不可直接解引用、访问字段或调用方法
+                          #   主要用于 FFI、allocator、runtime 内部和类型擦除句柄
+
+vref[T]                   # 虚引用：可空、可重新绑定，底层为 ptr + 针对 T 的 vtable
+                          #   不拥有指向的对象，离开作用域不触发析构
+                          #   只能调用 T 声明的方法，动态调用走 vtable
+                          #   对象本体不携带 vptr；只在构造 vref[T] 时携带 vtable
 ```
 
 ### 1.4 其他复合类型
 
 ```Python
-variant[A, B, ...]        # 运行期多态：带标签的联合体 + 虚函数表
-                          #   持有 A、B… 之一，方法调用通过 vtable 派发
+variant[A, B, ...]        # 封闭类型集合：带标签的联合体，持有 A、B… 之一
+                          #   分派基于编译期已知的候选集合，语义上是静态封闭派发
+                          #   若需要运行期动态行为，可通过 variant[...] 的类型描述查表
+                          #   vtable attached 到匿名 variant[...] 类型上，而非具体对象上
                           #
                           # 特殊形式：
                           #   variant[T, None]  = optional[T]
@@ -117,7 +129,8 @@ f(variant[int64, float64](42))   # ✓ variant
 ### 1.7 None — 多义空值
 
 - `None` 是 `NoneType` 的全局唯一实例，表示「无值」
-- 可赋值给任意 `ref[T]` 表示空引用
+- 可赋值给任意 `ref[T]`、`uref`、`vref[T]` 表示空引用
+- 不可赋值给 `cref[T]`
 - 可出现在 `variant` 中：`variant[T, None]` 即 `optional[T]`
 - 在约束上下文中，`None` 可直接作为实参传入
 
@@ -126,6 +139,9 @@ f(variant[int64, float64](42))   # ✓ variant
 p: ref[int64] = None        # 空引用
 if p != None:
     print(p())
+
+u: uref = None              # 空无类型引用
+v: vref[Animal] = None      # 空虚引用
 
 # None 在 variant 中
 opt: optional[int64] = None  # 等价于 variant[int64, None](None)
@@ -142,31 +158,7 @@ maybe(42)                    # "got: 42"
 maybe(None)                  # "nothing"
 ```
 
-### 1.8 协议类型（Protocol）
-
-协议类定义结构化接口，不依赖继承关系。任何类型只要实现了协议要求的方法，即满足协议约束。
-
-内建协议类型：
-
-```
-Iterable               # 要求 __iter__(self) 方法
-Iterator               # 要求 __iter__(self)、__next__(self) 方法
-```
-
-用户可自定义协议类：
-
-```python
-class Comparable:              # 协议类（不继承任何具体类）
-    def __lt__(self, other) -> bool: ...
-    def __eq__(self, other) -> bool: ...
-
-def max[T: Comparable](a: T, b: T) -> T:
-    if a < b:
-        return b
-    return a
-```
-
-### 1.9 反射：type 与 isinstance
+### 1.8 反射：type 与 isinstance
 
 `type(expr)` 在编译期获取表达式的静态类型；若类型不确定（如 variant），则在运行时返回实际持有的具体类型。
 
@@ -187,6 +179,30 @@ def describe(x: int64 | float64 | str):
 v: variant[int64, float64] = 42
 t = type(v)                  # 运行时返回 int64 或 float64
 ```
+
+### 1.9 引用转换与生命周期
+
+安全转换：
+
+```python
+d = Dog()
+
+r: ref[Dog] = ref(d)                 # lvalue T -> ref[T]，显式
+c: cref[Dog] = d                     # lvalue T -> cref[T]，可自动绑定
+u: uref = r                          # ref[T] -> uref，安全擦除类型
+v: vref[Animal] = vref[Animal](d)    # T/ref[T] -> vref[Animal]，显式动态引用
+```
+
+`vref[T]` 严格按照注解类型 `T` 构造动态调用表。即使传入的是 `Dog`，`vref[Animal](d)` 的可调用方法集合也由 `Animal` 决定，不会展开成 `Dog` 或其他子类的 variant。
+
+需要显式 unsafe 的转换：
+
+```python
+r1: ref[Dog] = ref[Dog].unsafe_cast(u)    # uref -> ref[Dog]
+r2: ref[Dog] = ref[Dog].unsafe_cast(v)    # vref[Animal] -> ref[Dog]
+```
+
+引用类型都不拥有目标对象，也不延长普通局部变量的生命周期。例外是 `vref[T](Temporary())` 这种显式构造：为了支持强类型传参，临时对象生命周期延长到当前作用域结束。
 
 ---
 
@@ -356,11 +372,22 @@ print(r + 1)                # 指针运算: 返回 ref 指向下一元素
 
 # cref 必须初始化（不可延迟，不可重新绑定）
 cr: cref[int64] = cref(a)     # cr 是 a 的常量引用，自动解引用
-cr = 99                     # 等价于 a = 99
+# cr = 99                   # 错误: cref 是只读借用，不能写入目标
 # cr = cref(b)              # 错误: cref 不可重新绑定
 
 # ref 可为空
 p: ref[int64] = None         # 空引用
+
+# uref 是类型擦除地址句柄，不能直接解引用或调用方法
+mem: uref = None
+# mem()                         # 错误：uref 无法直接解引用
+# p2: ref[int64] = mem          # 错误：uref 不能隐式恢复类型
+p2: ref[int64] = ref[int64].unsafe_cast(mem)
+
+# vref 是显式动态引用，携带针对注解类型的 vtable
+animal_ref: vref[Animal] = vref[Animal](dog)
+if animal_ref != None:
+    print(animal_ref.speak())
 
 # === 列表 (list) ===
 lst: list[int64] = [1, 2, 3]
@@ -399,11 +426,12 @@ w: int64 | str | bool       # variant[int64, str, bool]
 - 所有函数默认都是模板（泛型），采用懒惰求解——实际调用时编译器对实参类型组合生成特化代码
 - 类型注释为**约束**（constraint），而非强制类型
 - 显式泛型参数 `[T]` 用于表达类型间关系
-- 泛型参数约束有三种形式：协议约束（结构兼容）、继承约束（名义子类型）、联合约束（`|`）
-- 不支持函数重载。同名函数定义会直接覆盖之前的定义（类似 Python），用鸭子类型 + 泛型约束代替重载
+- 泛型参数约束主要有两种形式：继承约束（名义子类型）、联合约束（`|`）。结构化 protocol/interface 约束留待未来设计
+- 函数重写与重载是 module/class 层级的静态机制，详见 [overload-resolution.md](overload-resolution.md)
 - `*args` / `**kwargs` 变长参数已支持，见 §4.4
 - 动态解包 `foo(*dat)` 时，`args` 元素类型为 `cref[T]`（对元组元素的常量引用）
 - `ref[T]` 参数传参需显式 `ref(...)`；`cref[T]` 参数自动绑定，无需显式 `cref(...)`
+- `vref[T]` 参数传参需显式构造 `vref[T](...)`，以保证类型匹配；`vref` 绑定临时对象时，临时对象生命周期延长到当前作用域结束
 
 ```python
 # === 无约束（纯鸭子类型） ===
@@ -426,12 +454,6 @@ def first[T](a: T, b: T) -> T:
     return a
 
 # === 泛型参数约束 ===
-# T: Comparable（协议约束）→ 结构兼容
-def max[T: Comparable](a: T, b: T) -> T:
-    if a > b:
-        return a
-    return b
-
 # T: Animal（继承约束）→ 名义子类型，仅 Animal 及其子类
 def talk[T: Animal](a: T) -> str:
     return a.speak()
@@ -450,6 +472,13 @@ def increment(x: ref[int64]):
 
 def read_value(x: cref[int64]) -> int64:
     return x + 1                     # cref 自动解引用，无需 x()
+
+def dyn_speak(x: vref[Animal]) -> str:
+    return x.speak()                 # vref 动态派发，调用 Animal vtable 中的方法
+
+dog = Dog()
+dyn_speak(vref[Animal](dog))         # vref 参数必须显式构造
+dyn_speak(vref[Animal](Dog()))       # 临时对象生命周期延长到当前作用域结束
 
 # === | 约束：接受多类型组合 ===
 def square(x: int64 | float64) -> float64:
@@ -531,11 +560,11 @@ f = lambda x: x + ref(z)       # z 引用捕获
 - 采用 C++ RAII 语义：对象离开作用域时确定性析构
 - 构造函数：`__init__(self, ...)`
 - 析构函数：`__del__(self)` — 普通对象离开作用域时自动调用，不可手动 `del`
-- 手动析构：仅 `new` 分配的 `ref`/`cref` 对象支持 `del x` 手动释放
+- 手动析构：仅 `new` 分配后由 `ref` 持有的对象支持 `del x` 手动释放
 - 拷贝赋值初始化：`__assign__(self, other: T)` — 新变量通过 `=` 从已有值初始化时调用。若未定义，编译器生成逐字段拷贝
 - 字段声明：在 `__init__` 中通过 `self.field = ...` 声明
 - 类支持泛型参数，可带类型约束与默认值：`class MyCls[T1, T2: int32 | float32 = int32]`
-- `ref[T]` 和 `cref[T]` 不拥有引用目标，离开作用域时不触发析构
+- `ref[T]`、`cref[T]`、`uref`、`vref[T]` 都不拥有引用目标，离开作用域时不触发析构
 
 ```python
 class File:
@@ -604,8 +633,9 @@ del p                           # 手动释放，触发 __del__
 
 多态通过以下方式实现：
 - **鸭子类型**：函数不加类型约束，编译期对每种实参类型生成特化
-- **variant**：`variant[A, B]` 内建虚函数表，运行时按实际持有类型派发
-- **`|` 约束**：函数参数用 `A | B`，编译器以 `variant[A, B]` 为最宽类型派发
+- **variant**：`variant[A, B]` 表示封闭类型集合，按 tag 和编译期已知候选做静态封闭派发
+- **`|` 约束**：函数参数用 `A | B`，编译器以 `variant[A, B]` 为最宽类型
+- **vref**：`vref[T]` 是显式动态引用，携带针对注解类型 `T` 的 vtable，方法调用走 vtable
 
 ```python
 class Animal:
@@ -619,12 +649,20 @@ class Dog(Animal):
 d = Dog()
 d.speak()                      # "Woof!" — 静态决议，调用 Dog.speak
 
-# 多态通过 variant + | 约束实现：
+# 封闭多态通过 variant + | 约束实现：
 def make_sound(a: Animal | Dog):
-    print(a.speak())           # variant vtable 派发
+    print(a.speak())           # variant 静态封闭派发
 
 make_sound(Dog())              # "Woof!"
 make_sound(Animal())           # "..."
+
+# 开放/动态多态通过 vref 显式表达：
+def make_sound_dyn(a: vref[Animal]):
+    print(a.speak())           # vref 动态派发，调用 Animal vtable
+
+d = Dog()
+make_sound_dyn(vref[Animal](d))
+make_sound_dyn(vref[Animal](Dog()))  # 临时对象生命周期延长到当前作用域结束
 ```
 
 ### 5.5 泛型中的继承约束
@@ -655,11 +693,12 @@ talk(Cat())                  # "Meow!" — Cat 继承自 Animal
 
 | 约束形式 | 语义 | 示例 |
 |---------|------|------|
-| `x: Animal`（参数类型） | 扩展为 `Animal \| Dog \| Cat`（含所有已知子类 variant） | Animal 或任意已知子类实例 |
+| `x: Animal`（参数类型） | 可接受 Animal 及其任意子类；在具体调用/实例化中形成对应的 variant 候选集合 | Animal 或任意子类实例 |
 | `T: Animal`（泛型约束） | 名义子类型（继承） | 仅 Animal 及其子类 |
-| `x: A \| B`（联合约束） | variant 派发 | A、B 或 variant 组合 |
+| `x: A \| B`（联合约束） | variant 静态封闭派发 | A、B 或 variant 组合 |
+| `x: vref[Animal]`（虚引用） | 严格按照注解类型 Animal 的 vtable 进行动态派发，不展开为子类 variant | 显式传入 `vref[Animal](value)` |
 
-> 当 `x: Animal` 作为约束时，若 `Animal` 存在已知子类 `Dog`、`Cat`，编译器将其等价展开为 `Animal | Dog | Cat`，通过 variant 虚函数表实现派发。若调用时传入未知子类（新定义的、编译器未见的类），则不适用此展开，而是单独特化。
+> 当 `x: Animal` 作为约束时，编译器可在具体调用/实例化中把实际可能出现的 `Animal` 及子类组合表示为 variant 候选集合，并走静态封闭派发。`vref[Animal]` 不按这个原则展开；它始终携带针对 `Animal` 注解类型的 vtable。
 
 ### 5.6 类型作为一等公民
 
@@ -982,15 +1021,15 @@ class Cat:
         return "Meow!"
 
 def make_sound(animal: Dog | Cat):
-    # | 约束：编译器生成 variant[Dog, Cat] + vtable 派发
+    # | 约束：编译器生成 variant[Dog, Cat]，按 tag 静态封闭派发
     print(animal.speak())
 
 make_sound(Dog())              # "Woof!"
 make_sound(Cat())              # "Meow!"
 make_sound(variant[Dog, Cat](Dog()))  # "Woof!"
 
-# === 约束示例 ===
-def safe_div[T: Numeric](a: T, b: T) -> T:
+# === 联合约束示例 ===
+def safe_div[T: int64 | float64](a: T, b: T) -> T:
     if b == 0:
         return T()             # 零值
     return a / b
@@ -1003,3 +1042,4 @@ def safe_div[T: Numeric](a: T, b: T) -> T:
 1. **字符串可变性**: `str` 暂定为不可变
 2. **闭包生命周期**: 闭包捕获外部变量后，程序员负责确保捕获的引用在闭包调用时仍然有效
 3. **并发模型**: 未涉及，可作为后续扩展
+4. **protocol/interface**: 暂不纳入当前核心设计。未来可引入结构化接口约束，并允许 `vref[P]` 的 `P` 来自 protocol/interface；当前 `vref[T]` 只按 class/base class 注解类型构造 vtable
