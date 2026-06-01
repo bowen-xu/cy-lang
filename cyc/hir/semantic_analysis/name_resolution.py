@@ -268,6 +268,8 @@ class NameResolver:
                 self._resolve_expr(stmt.value)
         elif isinstance(stmt, HirExprStmt):
             self._resolve_expr(stmt.expr)
+        elif isinstance(stmt, HirDel):
+            self._resolve_expr(stmt.target)
         elif isinstance(stmt, HirAssign):
             self._resolve_expr(stmt.target)
             self._resolve_expr(stmt.value)
@@ -286,7 +288,13 @@ class NameResolver:
             self._resolve_expr(stmt.iterable)
             prev = self._current_scope
             self._current_scope = HirScope(parent=prev)
-            self._current_scope.define(stmt.target, HirVarDecl(name=stmt.target))
+            target_decls = []
+            for target in stmt.targets:
+                target_decl = HirVarDecl(name=target)
+                target_decls.append(target_decl)
+                self._current_scope.define(target, target_decl)
+            stmt._target_decls = target_decls
+            stmt._target_decl = target_decls[0] if target_decls else None
             for s in stmt.body: self._resolve_stmt(s)
             self._current_scope = prev
         elif isinstance(stmt, HirTry):
@@ -348,6 +356,13 @@ class NameResolver:
         elif isinstance(expr, HirSubscript):
             self._resolve_expr(expr.obj)
             self._resolve_expr(expr.index)
+        elif isinstance(expr, HirSlice):
+            if expr.start:
+                self._resolve_expr(expr.start)
+            if expr.stop:
+                self._resolve_expr(expr.stop)
+            if expr.step:
+                self._resolve_expr(expr.step)
         elif isinstance(expr, HirAttr):
             self._resolve_expr(expr.obj)
         elif isinstance(expr, HirVarDecl):
@@ -356,8 +371,12 @@ class NameResolver:
             self._resolve_expr(expr.target)
         elif isinstance(expr, HirCrefExpr):
             self._resolve_expr(expr.target)
+        elif isinstance(expr, HirCrefLoadExpr):
+            self._resolve_expr(expr.source)
         elif isinstance(expr, HirVrefExpr):
             self._resolve_expr(expr.target)
+        elif isinstance(expr, HirVariantConsExpr):
+            self._resolve_expr(expr.value)
         elif isinstance(expr, HirUnsafeCastExpr):
             self._resolve_expr(expr.value)
         elif isinstance(expr, HirIsinstance):

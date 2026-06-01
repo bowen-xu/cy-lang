@@ -1,52 +1,60 @@
-"""Variant type support: tagged union + vtable dispatch.
+"""HIR helpers for Cy ``variant[...]`` / ``A | B`` values."""
 
-variant[A, B] is lowered to:
-  struct { i32 tag; union { A; B; } data; }
-  
-Method calls dispatch via switch on tag → vtable lookup.
-"""
+from __future__ import annotations
 
-from cyc.hir.nodes import *
+from typing import Callable, Type
 
-
-class VariantLowerer:
-    """Lowers variant types to MIR constructs."""
-    
-    def __init__(self):
-        self._variant_types: dict[str, list[HirType]] = {}  # name → member types
-        self._vtables: dict[str, dict[str, int]] = {}  # variant_name → {method: func_idx}
-    
-    def register_variant(self, name: str, members: list[HirType]):
-        """Register a variant type for lowering."""
-        self._variant_types[name] = members
-    
-    def register_vtable(self, variant_name: str, methods: dict[str, int]):
-        """Register a vtable mapping method names to indices."""
-        self._vtables[variant_name] = methods
-    
-    def build_vtable(self, variant_name: str) -> dict[str, int]:
-        """Build vtable for a variant from its member types.
-        
-        For each method name that appears in any member, assign an index.
-        Returns {method_name: index}.
-        """
-        if variant_name in self._vtables:
-            return self._vtables[variant_name]
-        
-        members = self._variant_types.get(variant_name, [])
-        method_set: dict[str, int] = {}
-        idx = 0
-        for member_type in members:
-            if isinstance(member_type, HirUnresolvedType):
-                cls_name = member_type.name
-                # In full implementation, look up class methods
-                # For now, just track that this variant exists
-                pass
-        
-        self._vtables[variant_name] = method_set
-        return method_set
+from cyc.hir.nodes import (
+    HirExpression,
+    HirType,
+    HirUnionType,
+    HirVariantConsExpr,
+    HirVariantType,
+)
 
 
-def is_variant_type(type_ann: HirType) -> bool:
-    """Check if a type annotation is a variant type."""
-    return False  # Placeholder — full implementation needed
+class VariantTypeSupportMixin:
+    """Shared variant helpers for semantic analysis.
+
+    The mixin expects the host class to provide ``_resolve_type``,
+    ``_check_assignable``, and ``_infer_expr``.
+    """
+
+    _resolve_type: Callable[[HirType], HirType]
+    _check_assignable: Callable[[HirType, HirType], None]
+    _infer_expr: Callable[[HirExpression], None]
+    _type_error_cls: Type[Exception] = TypeError
+
+    def _is_variant_target(self, typ: HirType) -> bool:
+        typ = self._resolve_type(typ)
+        return isinstance(typ, (HirVariantType, HirUnionType))
+
+    def _variant_target_type(self, typ: HirType) -> HirVariantType:
+        typ = self._resolve_type(typ)
+        if isinstance(typ, HirVariantType):
+            return typ
+        if isinstance(typ, HirUnionType):
+            return HirVariantType(members=typ.members)
+        raise TypeError(f"Expected variant target type, got {typ}")
+
+    def _select_variant_member(self, variant_type: HirVariantType, value_type: HirType) -> int | None:
+        for index, member in enumerate(variant_type.members):
+            try:
+                self._check_assignable(member, value_type)
+            except self._type_error_cls:
+                continue
+            return index
+        return None
+
+    def _box_variant_expr(self, target_type: HirType, value: HirExpression) -> HirVariantConsExpr:
+        value_type = self._resolve_type(value.resolved_type)
+        if isinstance(value_type, HirVariantType):
+            self._check_assignable(self._variant_target_type(target_type), value_type)
+            return value
+
+        boxed = HirVariantConsExpr(
+            variant_type=self._variant_target_type(target_type),
+            value=value,
+        )
+        self._infer_expr(boxed)
+        return boxed

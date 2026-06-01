@@ -109,7 +109,8 @@ class MirOperand:
 | `ALLOCA` | `d = alloca T` | 栈上分配 |
 | `LOAD` | `d = load ptr` | 加载 |
 | `STORE` | `store val, ptr` | 存储 |
-| `PTR_ADD` | `d = ptr + offset` | 指针运算 (ref[T]) |
+| `PTR_ADD` | `d = ptr + offset` | `ref[T] +/- int64` typed GEP |
+| `PTR_DIFF` | `d = left - right` | `ref[T] - ref[T]`，返回按 `sizeof(T)` 归一化后的元素距离 |
 | `DEREF` | `d = deref ptr` | 解引用 ref |
 | `ADDR_OF` | `d = addr_of var` | 取地址 |
 
@@ -153,10 +154,30 @@ class MirOperand:
 |--------|------|------|
 | `ALLOC` | `d = alloc(T, count)` | 堆分配 → ref[T] |
 | `DEALLOC` | `dealloc ptr` | 堆释放 |
-| `VARIANT_NEW` | `d = variant_new(T, idx, val)` | variant 构造 |
-| `VARIANT_TAG` | `d = variant_tag(v)` | 读取 variant 标签 |
-| `VARIANT_GET` | `d = variant_get(v, T)` | variant 取值 |
-| `VTABLE_CALL` | `d = vtable_call(v, method_idx, args)` | 虚函数调用 |
+| `LIST_NEW` | `d = list_new(T, values)` | 构造 heap-backed `list[T]` runtime handle |
+| `LIST_APPEND` | `list_append(list, value)` | 追加元素 |
+| `LIST_GET_ADDR` | `d = list_get_addr(list, index)` | 获取 list 元素地址 |
+| `LIST_LEN` | `d = list_len(list)` | 读取 list 长度 |
+| `LIST_SLICE` | `d = list_slice(list, start, stop, step)` | 构造 list 切片副本 |
+| `LIST_SET_SLICE` | `list_set_slice(list, start, stop, step, rhs)` | list 切片赋值 |
+| `DICT_NEW` | `d = dict_new(K, V, entries)` | 构造 heap-backed `dict[K, V]` runtime handle |
+| `DICT_SET` | `dict_set(dict, key, value)` | 写入或覆盖 key 对应的 value |
+| `DICT_GET_ADDR` | `d = dict_get_addr(dict, key)` | 获取 dict value 地址 |
+| `DICT_KEY_ADDR` | `d = dict_key_addr(dict, index)` | 获取第 index 个已占用 key 的地址 |
+| `DICT_CONTAINS` | `d = dict_contains(dict, key)` | key membership |
+| `DICT_REMOVE` | `d = dict_remove(dict, key)` | 删除 key，返回是否存在并删除 |
+| `DICT_LEN` | `d = dict_len(dict)` | 读取 dict 长度 |
+| `SET_NEW` | `d = set_new(T, values)` | 构造 heap-backed `set[T]` runtime handle |
+| `SET_ADD` | `set_add(set, value)` | 插入元素 |
+| `SET_ELEM_ADDR` | `d = set_elem_addr(set, index)` | 获取第 index 个已占用元素的地址 |
+| `SET_CONTAINS` | `d = set_contains(set, value)` | element membership |
+| `SET_REMOVE` | `d = set_remove(set, value)` | 删除元素，返回是否存在并删除 |
+| `SET_LEN` | `d = set_len(set)` | 读取 set 长度 |
+| `VARIANT_NEW` | `d = variant_new(value, tag)` | 构造 `{tag, data}` variant 值 |
+| `VARIANT_TAG` | `d = variant_tag(v)` | 读取 variant member tag |
+| `VARIANT_TYPE_ID` | `d = variant_type_id(v)` | 根据 tag 映射到实际 member 的稳定 type id |
+| `VREF_CONSTRUCT` | `d = vref_construct(obj, target, actual)` | 构造 `{object pointer, vtable pointer}` |
+| `VREF_CALL` | `d = vref_call(v, method_idx, args)` | 通过 vtable slot 调用方法 |
 
 ---
 
@@ -215,25 +236,18 @@ MIR:  %t1 = load %a
       store %t3, %result
 ```
 
-### 4.5 variant 方法调用
+### 4.5 variant tag/type 查询
 
 ```
-HIR:  animal.speak()        # animal: Dog | Cat
+HIR:  isinstance(value, int64)   # value: int64 | float64
+HIR:  type(value)
 
-MIR:  %tag = variant_tag %animal
-      %is_dog = cmp_eq %tag, DOG_TAG
-      br_cond %is_dog, dog_block, cat_block
-
-dog_block:
-      %dog = variant_get %animal, Dog
-      %r1 = call @Dog.speak(%dog)
-      br merge
-
-cat_block:
-      %cat = variant_get %animal, Cat
-      %r2 = call @Cat.speak(%cat)
-      br merge
+MIR:  %tag = variant_tag %value
+      %is_int = cmp_eq %tag, 0
+      %type_id = variant_type_id %value
 ```
+
+variant 方法派发仍属于后续工作；当前已支持 `{tag, data}` 构造、tag 查询和 type id 查询。
 
 ---
 
@@ -253,6 +267,10 @@ cat_block:
 | `cref[T]` | `T*` (with dereferenceable attribute) |
 | `str` | `{i8*, i64}` (ptr + len) |
 | `list[T]` | opaque ptr (runtime handle) |
+| `dict[K,V]` | opaque ptr (runtime handle) |
+| `set[T]` | opaque ptr (runtime handle) |
+| `uref` | `i8*` |
+| `vref[T]` | `{i8*, {i8**, i64}*}` |
 | `variant[A,B]` | `{i32, [max_size]}` (tag + union) |
 | `array[T,N]` | `[N x T]` |
 | `tuple[T1,T2]` | `{T1, T2}` |

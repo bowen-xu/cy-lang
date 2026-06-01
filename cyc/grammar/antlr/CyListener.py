@@ -638,6 +638,15 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#EmptySetConsExpr.
+    def enterEmptySetConsExpr(self, ctx:CyParser.EmptySetConsExprContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#EmptySetConsExpr.
+    def exitEmptySetConsExpr(self, ctx:CyParser.EmptySetConsExprContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#ArrayConsExpr.
     def enterArrayConsExpr(self, ctx:CyParser.ArrayConsExprContext):
         pass

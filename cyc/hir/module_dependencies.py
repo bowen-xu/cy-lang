@@ -10,6 +10,7 @@ from cyc.hir.nodes import (
     HirBinOp,
     HirCall,
     HirClass,
+    HirCrefLoadExpr,
     HirDictLiteral,
     HirExprStmt,
     HirFor,
@@ -25,6 +26,7 @@ from cyc.hir.nodes import (
     HirTry,
     HirTupleLiteral,
     HirUnaryOp,
+    HirVariantConsExpr,
     HirVarDecl,
     HirWhile,
 )
@@ -78,6 +80,10 @@ def loading_module_refs(node):
         yield from loading_module_refs(node.cond)
         yield from loading_module_refs(node.true_val)
         yield from loading_module_refs(node.false_val)
+    elif isinstance(node, HirVariantConsExpr):
+        yield from loading_module_refs(node.value)
+    elif isinstance(node, HirCrefLoadExpr):
+        yield from loading_module_refs(node.source)
     elif isinstance(node, (HirTupleLiteral, HirListLiteral, HirSetLiteral)):
         for item in node.elements:
             yield from loading_module_refs(item)
@@ -147,3 +153,7 @@ def _walk_resolved_calls_in_node(node):
         yield from walk_resolved_calls([node.operand])
     elif isinstance(node, HirAttr):
         yield from walk_resolved_calls([node.obj])
+    elif isinstance(node, HirVariantConsExpr):
+        yield from walk_resolved_calls([node.value])
+    elif isinstance(node, HirCrefLoadExpr):
+        yield from walk_resolved_calls([node.source])

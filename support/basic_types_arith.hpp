@@ -4,616 +4,616 @@
 #include "basic_types.hpp"
 
 /* Add (+) */
-extern "C" inline cy_int8_t _add_int8_int8(cy_int8_t a, cy_int8_t b) { return (cy_int8_t)a + (cy_int8_t)b; }
-extern "C" inline cy_int16_t _add_int8_int16(cy_int8_t a, cy_int16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
-extern "C" inline cy_int32_t _add_int8_int32(cy_int8_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int64_t _add_int8_int64(cy_int8_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int8_t _add_int8_uint8(cy_int8_t a, cy_uint8_t b) { return (cy_int8_t)a + (cy_int8_t)b; }
-extern "C" inline cy_int16_t _add_int8_uint16(cy_int8_t a, cy_uint16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
-extern "C" inline cy_int32_t _add_int8_uint32(cy_int8_t a, cy_uint32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int64_t _add_int8_uint64(cy_int8_t a, cy_uint64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_float32_t _add_int8_float32(cy_int8_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float64_t _add_int8_float64(cy_int8_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_int8_bool(cy_int8_t a, cy_bool_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_int16_t _add_int16_int8(cy_int16_t a, cy_int8_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
-extern "C" inline cy_int16_t _add_int16_int16(cy_int16_t a, cy_int16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
-extern "C" inline cy_int32_t _add_int16_int32(cy_int16_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int64_t _add_int16_int64(cy_int16_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int16_t _add_int16_uint8(cy_int16_t a, cy_uint8_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
-extern "C" inline cy_int16_t _add_int16_uint16(cy_int16_t a, cy_uint16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
-extern "C" inline cy_int32_t _add_int16_uint32(cy_int16_t a, cy_uint32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int64_t _add_int16_uint64(cy_int16_t a, cy_uint64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_float32_t _add_int16_float32(cy_int16_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float64_t _add_int16_float64(cy_int16_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_int16_bool(cy_int16_t a, cy_bool_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_int32_t _add_int32_int8(cy_int32_t a, cy_int8_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int32_t _add_int32_int16(cy_int32_t a, cy_int16_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int32_t _add_int32_int32(cy_int32_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int64_t _add_int32_int64(cy_int32_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int32_t _add_int32_uint8(cy_int32_t a, cy_uint8_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int32_t _add_int32_uint16(cy_int32_t a, cy_uint16_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int32_t _add_int32_uint32(cy_int32_t a, cy_uint32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int64_t _add_int32_uint64(cy_int32_t a, cy_uint64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_float32_t _add_int32_float32(cy_int32_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float64_t _add_int32_float64(cy_int32_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_int32_bool(cy_int32_t a, cy_bool_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_int64_t _add_int64_int8(cy_int64_t a, cy_int8_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int64_t _add_int64_int16(cy_int64_t a, cy_int16_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int64_t _add_int64_int32(cy_int64_t a, cy_int32_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int64_t _add_int64_int64(cy_int64_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int64_t _add_int64_uint8(cy_int64_t a, cy_uint8_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int64_t _add_int64_uint16(cy_int64_t a, cy_uint16_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int64_t _add_int64_uint32(cy_int64_t a, cy_uint32_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int64_t _add_int64_uint64(cy_int64_t a, cy_uint64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_float32_t _add_int64_float32(cy_int64_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float64_t _add_int64_float64(cy_int64_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_int64_bool(cy_int64_t a, cy_bool_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_int8_t _add_uint8_int8(cy_uint8_t a, cy_int8_t b) { return (cy_int8_t)a + (cy_int8_t)b; }
-extern "C" inline cy_int16_t _add_uint8_int16(cy_uint8_t a, cy_int16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
-extern "C" inline cy_int32_t _add_uint8_int32(cy_uint8_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int64_t _add_uint8_int64(cy_uint8_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_uint8_t _add_uint8_uint8(cy_uint8_t a, cy_uint8_t b) { return (cy_uint8_t)a + (cy_uint8_t)b; }
-extern "C" inline cy_uint16_t _add_uint8_uint16(cy_uint8_t a, cy_uint16_t b) { return (cy_uint16_t)a + (cy_uint16_t)b; }
-extern "C" inline cy_uint32_t _add_uint8_uint32(cy_uint8_t a, cy_uint32_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _add_uint8_uint64(cy_uint8_t a, cy_uint64_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _add_uint8_float32(cy_uint8_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float64_t _add_uint8_float64(cy_uint8_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_uint8_bool(cy_uint8_t a, cy_bool_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_int16_t _add_uint16_int8(cy_uint16_t a, cy_int8_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
-extern "C" inline cy_int16_t _add_uint16_int16(cy_uint16_t a, cy_int16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
-extern "C" inline cy_int32_t _add_uint16_int32(cy_uint16_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int64_t _add_uint16_int64(cy_uint16_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_uint16_t _add_uint16_uint8(cy_uint16_t a, cy_uint8_t b) { return (cy_uint16_t)a + (cy_uint16_t)b; }
-extern "C" inline cy_uint16_t _add_uint16_uint16(cy_uint16_t a, cy_uint16_t b) { return (cy_uint16_t)a + (cy_uint16_t)b; }
-extern "C" inline cy_uint32_t _add_uint16_uint32(cy_uint16_t a, cy_uint32_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _add_uint16_uint64(cy_uint16_t a, cy_uint64_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _add_uint16_float32(cy_uint16_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float64_t _add_uint16_float64(cy_uint16_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_uint16_bool(cy_uint16_t a, cy_bool_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_int32_t _add_uint32_int8(cy_uint32_t a, cy_int8_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int32_t _add_uint32_int16(cy_uint32_t a, cy_int16_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int32_t _add_uint32_int32(cy_uint32_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int64_t _add_uint32_int64(cy_uint32_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_uint32_t _add_uint32_uint8(cy_uint32_t a, cy_uint8_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
-extern "C" inline cy_uint32_t _add_uint32_uint16(cy_uint32_t a, cy_uint16_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
-extern "C" inline cy_uint32_t _add_uint32_uint32(cy_uint32_t a, cy_uint32_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _add_uint32_uint64(cy_uint32_t a, cy_uint64_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _add_uint32_float32(cy_uint32_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float64_t _add_uint32_float64(cy_uint32_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_uint32_bool(cy_uint32_t a, cy_bool_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_int64_t _add_uint64_int8(cy_uint64_t a, cy_int8_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int64_t _add_uint64_int16(cy_uint64_t a, cy_int16_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int64_t _add_uint64_int32(cy_uint64_t a, cy_int32_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_int64_t _add_uint64_int64(cy_uint64_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_uint64_t _add_uint64_uint8(cy_uint64_t a, cy_uint8_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
-extern "C" inline cy_uint64_t _add_uint64_uint16(cy_uint64_t a, cy_uint16_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
-extern "C" inline cy_uint64_t _add_uint64_uint32(cy_uint64_t a, cy_uint32_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
-extern "C" inline cy_uint64_t _add_uint64_uint64(cy_uint64_t a, cy_uint64_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _add_uint64_float32(cy_uint64_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float64_t _add_uint64_float64(cy_uint64_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_uint64_bool(cy_uint64_t a, cy_bool_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float32_t _add_float32_int8(cy_float32_t a, cy_int8_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float32_t _add_float32_int16(cy_float32_t a, cy_int16_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float32_t _add_float32_int32(cy_float32_t a, cy_int32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float32_t _add_float32_int64(cy_float32_t a, cy_int64_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float32_t _add_float32_uint8(cy_float32_t a, cy_uint8_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float32_t _add_float32_uint16(cy_float32_t a, cy_uint16_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float32_t _add_float32_uint32(cy_float32_t a, cy_uint32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float32_t _add_float32_uint64(cy_float32_t a, cy_uint64_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float32_t _add_float32_float32(cy_float32_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float64_t _add_float32_float64(cy_float32_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float32_t _add_float32_bool(cy_float32_t a, cy_bool_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float64_t _add_float64_int8(cy_float64_t a, cy_int8_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_float64_int16(cy_float64_t a, cy_int16_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_float64_int32(cy_float64_t a, cy_int32_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_float64_int64(cy_float64_t a, cy_int64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_float64_uint8(cy_float64_t a, cy_uint8_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_float64_uint16(cy_float64_t a, cy_uint16_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_float64_uint32(cy_float64_t a, cy_uint32_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_float64_uint64(cy_float64_t a, cy_uint64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_float64_float32(cy_float64_t a, cy_float32_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_float64_float64(cy_float64_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_float64_t _add_float64_bool(cy_float64_t a, cy_bool_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_int8_t _add_bool_int8(cy_bool_t a, cy_int8_t b) { return (cy_int8_t)a + (cy_int8_t)b; }
-extern "C" inline cy_int16_t _add_bool_int16(cy_bool_t a, cy_int16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
-extern "C" inline cy_int32_t _add_bool_int32(cy_bool_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
-extern "C" inline cy_int64_t _add_bool_int64(cy_bool_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
-extern "C" inline cy_uint8_t _add_bool_uint8(cy_bool_t a, cy_uint8_t b) { return (cy_uint8_t)a + (cy_uint8_t)b; }
-extern "C" inline cy_uint16_t _add_bool_uint16(cy_bool_t a, cy_uint16_t b) { return (cy_uint16_t)a + (cy_uint16_t)b; }
-extern "C" inline cy_uint32_t _add_bool_uint32(cy_bool_t a, cy_uint32_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _add_bool_uint64(cy_bool_t a, cy_uint64_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _add_bool_float32(cy_bool_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
-extern "C" inline cy_float64_t _add_bool_float64(cy_bool_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
-extern "C" inline cy_int8_t _add_bool_bool(cy_bool_t a, cy_bool_t b) { return (cy_int8_t)a + (cy_int8_t)b; }
+extern "C" cy_int8_t _add_int8_int8(cy_int8_t a, cy_int8_t b) { return (cy_int8_t)a + (cy_int8_t)b; }
+extern "C" cy_int16_t _add_int8_int16(cy_int8_t a, cy_int16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
+extern "C" cy_int32_t _add_int8_int32(cy_int8_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int64_t _add_int8_int64(cy_int8_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int8_t _add_int8_uint8(cy_int8_t a, cy_uint8_t b) { return (cy_int8_t)a + (cy_int8_t)b; }
+extern "C" cy_int16_t _add_int8_uint16(cy_int8_t a, cy_uint16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
+extern "C" cy_int32_t _add_int8_uint32(cy_int8_t a, cy_uint32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int64_t _add_int8_uint64(cy_int8_t a, cy_uint64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_float32_t _add_int8_float32(cy_int8_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float64_t _add_int8_float64(cy_int8_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_int8_t _add_int8_bool(cy_int8_t a, cy_bool_t b) { return (cy_int8_t)a + (cy_int8_t)b; }
+extern "C" cy_int16_t _add_int16_int8(cy_int16_t a, cy_int8_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
+extern "C" cy_int16_t _add_int16_int16(cy_int16_t a, cy_int16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
+extern "C" cy_int32_t _add_int16_int32(cy_int16_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int64_t _add_int16_int64(cy_int16_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int16_t _add_int16_uint8(cy_int16_t a, cy_uint8_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
+extern "C" cy_int16_t _add_int16_uint16(cy_int16_t a, cy_uint16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
+extern "C" cy_int32_t _add_int16_uint32(cy_int16_t a, cy_uint32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int64_t _add_int16_uint64(cy_int16_t a, cy_uint64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_float32_t _add_int16_float32(cy_int16_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float64_t _add_int16_float64(cy_int16_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_int16_t _add_int16_bool(cy_int16_t a, cy_bool_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
+extern "C" cy_int32_t _add_int32_int8(cy_int32_t a, cy_int8_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int32_t _add_int32_int16(cy_int32_t a, cy_int16_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int32_t _add_int32_int32(cy_int32_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int64_t _add_int32_int64(cy_int32_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int32_t _add_int32_uint8(cy_int32_t a, cy_uint8_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int32_t _add_int32_uint16(cy_int32_t a, cy_uint16_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int32_t _add_int32_uint32(cy_int32_t a, cy_uint32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int64_t _add_int32_uint64(cy_int32_t a, cy_uint64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_float32_t _add_int32_float32(cy_int32_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float64_t _add_int32_float64(cy_int32_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_int32_t _add_int32_bool(cy_int32_t a, cy_bool_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int64_t _add_int64_int8(cy_int64_t a, cy_int8_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int64_t _add_int64_int16(cy_int64_t a, cy_int16_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int64_t _add_int64_int32(cy_int64_t a, cy_int32_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int64_t _add_int64_int64(cy_int64_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int64_t _add_int64_uint8(cy_int64_t a, cy_uint8_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int64_t _add_int64_uint16(cy_int64_t a, cy_uint16_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int64_t _add_int64_uint32(cy_int64_t a, cy_uint32_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int64_t _add_int64_uint64(cy_int64_t a, cy_uint64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_float32_t _add_int64_float32(cy_int64_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float64_t _add_int64_float64(cy_int64_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_int64_t _add_int64_bool(cy_int64_t a, cy_bool_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int8_t _add_uint8_int8(cy_uint8_t a, cy_int8_t b) { return (cy_int8_t)a + (cy_int8_t)b; }
+extern "C" cy_int16_t _add_uint8_int16(cy_uint8_t a, cy_int16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
+extern "C" cy_int32_t _add_uint8_int32(cy_uint8_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int64_t _add_uint8_int64(cy_uint8_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_uint8_t _add_uint8_uint8(cy_uint8_t a, cy_uint8_t b) { return (cy_uint8_t)a + (cy_uint8_t)b; }
+extern "C" cy_uint16_t _add_uint8_uint16(cy_uint8_t a, cy_uint16_t b) { return (cy_uint16_t)a + (cy_uint16_t)b; }
+extern "C" cy_uint32_t _add_uint8_uint32(cy_uint8_t a, cy_uint32_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
+extern "C" cy_uint64_t _add_uint8_uint64(cy_uint8_t a, cy_uint64_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
+extern "C" cy_float32_t _add_uint8_float32(cy_uint8_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float64_t _add_uint8_float64(cy_uint8_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_uint8_t _add_uint8_bool(cy_uint8_t a, cy_bool_t b) { return (cy_uint8_t)a + (cy_uint8_t)b; }
+extern "C" cy_int16_t _add_uint16_int8(cy_uint16_t a, cy_int8_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
+extern "C" cy_int16_t _add_uint16_int16(cy_uint16_t a, cy_int16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
+extern "C" cy_int32_t _add_uint16_int32(cy_uint16_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int64_t _add_uint16_int64(cy_uint16_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_uint16_t _add_uint16_uint8(cy_uint16_t a, cy_uint8_t b) { return (cy_uint16_t)a + (cy_uint16_t)b; }
+extern "C" cy_uint16_t _add_uint16_uint16(cy_uint16_t a, cy_uint16_t b) { return (cy_uint16_t)a + (cy_uint16_t)b; }
+extern "C" cy_uint32_t _add_uint16_uint32(cy_uint16_t a, cy_uint32_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
+extern "C" cy_uint64_t _add_uint16_uint64(cy_uint16_t a, cy_uint64_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
+extern "C" cy_float32_t _add_uint16_float32(cy_uint16_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float64_t _add_uint16_float64(cy_uint16_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_uint16_t _add_uint16_bool(cy_uint16_t a, cy_bool_t b) { return (cy_uint16_t)a + (cy_uint16_t)b; }
+extern "C" cy_int32_t _add_uint32_int8(cy_uint32_t a, cy_int8_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int32_t _add_uint32_int16(cy_uint32_t a, cy_int16_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int32_t _add_uint32_int32(cy_uint32_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int64_t _add_uint32_int64(cy_uint32_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_uint32_t _add_uint32_uint8(cy_uint32_t a, cy_uint8_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
+extern "C" cy_uint32_t _add_uint32_uint16(cy_uint32_t a, cy_uint16_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
+extern "C" cy_uint32_t _add_uint32_uint32(cy_uint32_t a, cy_uint32_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
+extern "C" cy_uint64_t _add_uint32_uint64(cy_uint32_t a, cy_uint64_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
+extern "C" cy_float32_t _add_uint32_float32(cy_uint32_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float64_t _add_uint32_float64(cy_uint32_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_uint32_t _add_uint32_bool(cy_uint32_t a, cy_bool_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
+extern "C" cy_int64_t _add_uint64_int8(cy_uint64_t a, cy_int8_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int64_t _add_uint64_int16(cy_uint64_t a, cy_int16_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int64_t _add_uint64_int32(cy_uint64_t a, cy_int32_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_int64_t _add_uint64_int64(cy_uint64_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_uint64_t _add_uint64_uint8(cy_uint64_t a, cy_uint8_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
+extern "C" cy_uint64_t _add_uint64_uint16(cy_uint64_t a, cy_uint16_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
+extern "C" cy_uint64_t _add_uint64_uint32(cy_uint64_t a, cy_uint32_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
+extern "C" cy_uint64_t _add_uint64_uint64(cy_uint64_t a, cy_uint64_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
+extern "C" cy_float32_t _add_uint64_float32(cy_uint64_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float64_t _add_uint64_float64(cy_uint64_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_uint64_t _add_uint64_bool(cy_uint64_t a, cy_bool_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
+extern "C" cy_float32_t _add_float32_int8(cy_float32_t a, cy_int8_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float32_t _add_float32_int16(cy_float32_t a, cy_int16_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float32_t _add_float32_int32(cy_float32_t a, cy_int32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float32_t _add_float32_int64(cy_float32_t a, cy_int64_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float32_t _add_float32_uint8(cy_float32_t a, cy_uint8_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float32_t _add_float32_uint16(cy_float32_t a, cy_uint16_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float32_t _add_float32_uint32(cy_float32_t a, cy_uint32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float32_t _add_float32_uint64(cy_float32_t a, cy_uint64_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float32_t _add_float32_float32(cy_float32_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float64_t _add_float32_float64(cy_float32_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_float32_t _add_float32_bool(cy_float32_t a, cy_bool_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float64_t _add_float64_int8(cy_float64_t a, cy_int8_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_float64_t _add_float64_int16(cy_float64_t a, cy_int16_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_float64_t _add_float64_int32(cy_float64_t a, cy_int32_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_float64_t _add_float64_int64(cy_float64_t a, cy_int64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_float64_t _add_float64_uint8(cy_float64_t a, cy_uint8_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_float64_t _add_float64_uint16(cy_float64_t a, cy_uint16_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_float64_t _add_float64_uint32(cy_float64_t a, cy_uint32_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_float64_t _add_float64_uint64(cy_float64_t a, cy_uint64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_float64_t _add_float64_float32(cy_float64_t a, cy_float32_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_float64_t _add_float64_float64(cy_float64_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_float64_t _add_float64_bool(cy_float64_t a, cy_bool_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_int8_t _add_bool_int8(cy_bool_t a, cy_int8_t b) { return (cy_int8_t)a + (cy_int8_t)b; }
+extern "C" cy_int16_t _add_bool_int16(cy_bool_t a, cy_int16_t b) { return (cy_int16_t)a + (cy_int16_t)b; }
+extern "C" cy_int32_t _add_bool_int32(cy_bool_t a, cy_int32_t b) { return (cy_int32_t)a + (cy_int32_t)b; }
+extern "C" cy_int64_t _add_bool_int64(cy_bool_t a, cy_int64_t b) { return (cy_int64_t)a + (cy_int64_t)b; }
+extern "C" cy_uint8_t _add_bool_uint8(cy_bool_t a, cy_uint8_t b) { return (cy_uint8_t)a + (cy_uint8_t)b; }
+extern "C" cy_uint16_t _add_bool_uint16(cy_bool_t a, cy_uint16_t b) { return (cy_uint16_t)a + (cy_uint16_t)b; }
+extern "C" cy_uint32_t _add_bool_uint32(cy_bool_t a, cy_uint32_t b) { return (cy_uint32_t)a + (cy_uint32_t)b; }
+extern "C" cy_uint64_t _add_bool_uint64(cy_bool_t a, cy_uint64_t b) { return (cy_uint64_t)a + (cy_uint64_t)b; }
+extern "C" cy_float32_t _add_bool_float32(cy_bool_t a, cy_float32_t b) { return (cy_float32_t)a + (cy_float32_t)b; }
+extern "C" cy_float64_t _add_bool_float64(cy_bool_t a, cy_float64_t b) { return (cy_float64_t)a + (cy_float64_t)b; }
+extern "C" cy_int8_t _add_bool_bool(cy_bool_t a, cy_bool_t b) { return (cy_int8_t)a + (cy_int8_t)b; }
 
 /* Sub (-) */
-extern "C" inline cy_int8_t _sub_int8_int8(cy_int8_t a, cy_int8_t b) { return (cy_int8_t)a - (cy_int8_t)b; }
-extern "C" inline cy_int16_t _sub_int8_int16(cy_int8_t a, cy_int16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
-extern "C" inline cy_int32_t _sub_int8_int32(cy_int8_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int64_t _sub_int8_int64(cy_int8_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int8_t _sub_int8_uint8(cy_int8_t a, cy_uint8_t b) { return (cy_int8_t)a - (cy_int8_t)b; }
-extern "C" inline cy_int16_t _sub_int8_uint16(cy_int8_t a, cy_uint16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
-extern "C" inline cy_int32_t _sub_int8_uint32(cy_int8_t a, cy_uint32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int64_t _sub_int8_uint64(cy_int8_t a, cy_uint64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_float32_t _sub_int8_float32(cy_int8_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float64_t _sub_int8_float64(cy_int8_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_int8_bool(cy_int8_t a, cy_bool_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_int16_t _sub_int16_int8(cy_int16_t a, cy_int8_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
-extern "C" inline cy_int16_t _sub_int16_int16(cy_int16_t a, cy_int16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
-extern "C" inline cy_int32_t _sub_int16_int32(cy_int16_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int64_t _sub_int16_int64(cy_int16_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int16_t _sub_int16_uint8(cy_int16_t a, cy_uint8_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
-extern "C" inline cy_int16_t _sub_int16_uint16(cy_int16_t a, cy_uint16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
-extern "C" inline cy_int32_t _sub_int16_uint32(cy_int16_t a, cy_uint32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int64_t _sub_int16_uint64(cy_int16_t a, cy_uint64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_float32_t _sub_int16_float32(cy_int16_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float64_t _sub_int16_float64(cy_int16_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_int16_bool(cy_int16_t a, cy_bool_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_int32_t _sub_int32_int8(cy_int32_t a, cy_int8_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int32_t _sub_int32_int16(cy_int32_t a, cy_int16_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int32_t _sub_int32_int32(cy_int32_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int64_t _sub_int32_int64(cy_int32_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int32_t _sub_int32_uint8(cy_int32_t a, cy_uint8_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int32_t _sub_int32_uint16(cy_int32_t a, cy_uint16_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int32_t _sub_int32_uint32(cy_int32_t a, cy_uint32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int64_t _sub_int32_uint64(cy_int32_t a, cy_uint64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_float32_t _sub_int32_float32(cy_int32_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float64_t _sub_int32_float64(cy_int32_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_int32_bool(cy_int32_t a, cy_bool_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_int64_t _sub_int64_int8(cy_int64_t a, cy_int8_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int64_t _sub_int64_int16(cy_int64_t a, cy_int16_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int64_t _sub_int64_int32(cy_int64_t a, cy_int32_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int64_t _sub_int64_int64(cy_int64_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int64_t _sub_int64_uint8(cy_int64_t a, cy_uint8_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int64_t _sub_int64_uint16(cy_int64_t a, cy_uint16_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int64_t _sub_int64_uint32(cy_int64_t a, cy_uint32_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int64_t _sub_int64_uint64(cy_int64_t a, cy_uint64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_float32_t _sub_int64_float32(cy_int64_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float64_t _sub_int64_float64(cy_int64_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_int64_bool(cy_int64_t a, cy_bool_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_int8_t _sub_uint8_int8(cy_uint8_t a, cy_int8_t b) { return (cy_int8_t)a - (cy_int8_t)b; }
-extern "C" inline cy_int16_t _sub_uint8_int16(cy_uint8_t a, cy_int16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
-extern "C" inline cy_int32_t _sub_uint8_int32(cy_uint8_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int64_t _sub_uint8_int64(cy_uint8_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_uint8_t _sub_uint8_uint8(cy_uint8_t a, cy_uint8_t b) { return (cy_uint8_t)a - (cy_uint8_t)b; }
-extern "C" inline cy_uint16_t _sub_uint8_uint16(cy_uint8_t a, cy_uint16_t b) { return (cy_uint16_t)a - (cy_uint16_t)b; }
-extern "C" inline cy_uint32_t _sub_uint8_uint32(cy_uint8_t a, cy_uint32_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _sub_uint8_uint64(cy_uint8_t a, cy_uint64_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _sub_uint8_float32(cy_uint8_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float64_t _sub_uint8_float64(cy_uint8_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_uint8_bool(cy_uint8_t a, cy_bool_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_int16_t _sub_uint16_int8(cy_uint16_t a, cy_int8_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
-extern "C" inline cy_int16_t _sub_uint16_int16(cy_uint16_t a, cy_int16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
-extern "C" inline cy_int32_t _sub_uint16_int32(cy_uint16_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int64_t _sub_uint16_int64(cy_uint16_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_uint16_t _sub_uint16_uint8(cy_uint16_t a, cy_uint8_t b) { return (cy_uint16_t)a - (cy_uint16_t)b; }
-extern "C" inline cy_uint16_t _sub_uint16_uint16(cy_uint16_t a, cy_uint16_t b) { return (cy_uint16_t)a - (cy_uint16_t)b; }
-extern "C" inline cy_uint32_t _sub_uint16_uint32(cy_uint16_t a, cy_uint32_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _sub_uint16_uint64(cy_uint16_t a, cy_uint64_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _sub_uint16_float32(cy_uint16_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float64_t _sub_uint16_float64(cy_uint16_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_uint16_bool(cy_uint16_t a, cy_bool_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_int32_t _sub_uint32_int8(cy_uint32_t a, cy_int8_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int32_t _sub_uint32_int16(cy_uint32_t a, cy_int16_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int32_t _sub_uint32_int32(cy_uint32_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int64_t _sub_uint32_int64(cy_uint32_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_uint32_t _sub_uint32_uint8(cy_uint32_t a, cy_uint8_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
-extern "C" inline cy_uint32_t _sub_uint32_uint16(cy_uint32_t a, cy_uint16_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
-extern "C" inline cy_uint32_t _sub_uint32_uint32(cy_uint32_t a, cy_uint32_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _sub_uint32_uint64(cy_uint32_t a, cy_uint64_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _sub_uint32_float32(cy_uint32_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float64_t _sub_uint32_float64(cy_uint32_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_uint32_bool(cy_uint32_t a, cy_bool_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_int64_t _sub_uint64_int8(cy_uint64_t a, cy_int8_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int64_t _sub_uint64_int16(cy_uint64_t a, cy_int16_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int64_t _sub_uint64_int32(cy_uint64_t a, cy_int32_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_int64_t _sub_uint64_int64(cy_uint64_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_uint64_t _sub_uint64_uint8(cy_uint64_t a, cy_uint8_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
-extern "C" inline cy_uint64_t _sub_uint64_uint16(cy_uint64_t a, cy_uint16_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
-extern "C" inline cy_uint64_t _sub_uint64_uint32(cy_uint64_t a, cy_uint32_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
-extern "C" inline cy_uint64_t _sub_uint64_uint64(cy_uint64_t a, cy_uint64_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _sub_uint64_float32(cy_uint64_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float64_t _sub_uint64_float64(cy_uint64_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_uint64_bool(cy_uint64_t a, cy_bool_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float32_t _sub_float32_int8(cy_float32_t a, cy_int8_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float32_t _sub_float32_int16(cy_float32_t a, cy_int16_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float32_t _sub_float32_int32(cy_float32_t a, cy_int32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float32_t _sub_float32_int64(cy_float32_t a, cy_int64_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float32_t _sub_float32_uint8(cy_float32_t a, cy_uint8_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float32_t _sub_float32_uint16(cy_float32_t a, cy_uint16_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float32_t _sub_float32_uint32(cy_float32_t a, cy_uint32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float32_t _sub_float32_uint64(cy_float32_t a, cy_uint64_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float32_t _sub_float32_float32(cy_float32_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float64_t _sub_float32_float64(cy_float32_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float32_t _sub_float32_bool(cy_float32_t a, cy_bool_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float64_t _sub_float64_int8(cy_float64_t a, cy_int8_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_float64_int16(cy_float64_t a, cy_int16_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_float64_int32(cy_float64_t a, cy_int32_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_float64_int64(cy_float64_t a, cy_int64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_float64_uint8(cy_float64_t a, cy_uint8_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_float64_uint16(cy_float64_t a, cy_uint16_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_float64_uint32(cy_float64_t a, cy_uint32_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_float64_uint64(cy_float64_t a, cy_uint64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_float64_float32(cy_float64_t a, cy_float32_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_float64_float64(cy_float64_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_float64_t _sub_float64_bool(cy_float64_t a, cy_bool_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_int8_t _sub_bool_int8(cy_bool_t a, cy_int8_t b) { return (cy_int8_t)a - (cy_int8_t)b; }
-extern "C" inline cy_int16_t _sub_bool_int16(cy_bool_t a, cy_int16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
-extern "C" inline cy_int32_t _sub_bool_int32(cy_bool_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
-extern "C" inline cy_int64_t _sub_bool_int64(cy_bool_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
-extern "C" inline cy_uint8_t _sub_bool_uint8(cy_bool_t a, cy_uint8_t b) { return (cy_uint8_t)a - (cy_uint8_t)b; }
-extern "C" inline cy_uint16_t _sub_bool_uint16(cy_bool_t a, cy_uint16_t b) { return (cy_uint16_t)a - (cy_uint16_t)b; }
-extern "C" inline cy_uint32_t _sub_bool_uint32(cy_bool_t a, cy_uint32_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _sub_bool_uint64(cy_bool_t a, cy_uint64_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _sub_bool_float32(cy_bool_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
-extern "C" inline cy_float64_t _sub_bool_float64(cy_bool_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
-extern "C" inline cy_int8_t _sub_bool_bool(cy_bool_t a, cy_bool_t b) { return (cy_int8_t)a - (cy_int8_t)b; }
+extern "C" cy_int8_t _sub_int8_int8(cy_int8_t a, cy_int8_t b) { return (cy_int8_t)a - (cy_int8_t)b; }
+extern "C" cy_int16_t _sub_int8_int16(cy_int8_t a, cy_int16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
+extern "C" cy_int32_t _sub_int8_int32(cy_int8_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int64_t _sub_int8_int64(cy_int8_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int8_t _sub_int8_uint8(cy_int8_t a, cy_uint8_t b) { return (cy_int8_t)a - (cy_int8_t)b; }
+extern "C" cy_int16_t _sub_int8_uint16(cy_int8_t a, cy_uint16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
+extern "C" cy_int32_t _sub_int8_uint32(cy_int8_t a, cy_uint32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int64_t _sub_int8_uint64(cy_int8_t a, cy_uint64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_float32_t _sub_int8_float32(cy_int8_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float64_t _sub_int8_float64(cy_int8_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_int8_t _sub_int8_bool(cy_int8_t a, cy_bool_t b) { return (cy_int8_t)a - (cy_int8_t)b; }
+extern "C" cy_int16_t _sub_int16_int8(cy_int16_t a, cy_int8_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
+extern "C" cy_int16_t _sub_int16_int16(cy_int16_t a, cy_int16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
+extern "C" cy_int32_t _sub_int16_int32(cy_int16_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int64_t _sub_int16_int64(cy_int16_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int16_t _sub_int16_uint8(cy_int16_t a, cy_uint8_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
+extern "C" cy_int16_t _sub_int16_uint16(cy_int16_t a, cy_uint16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
+extern "C" cy_int32_t _sub_int16_uint32(cy_int16_t a, cy_uint32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int64_t _sub_int16_uint64(cy_int16_t a, cy_uint64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_float32_t _sub_int16_float32(cy_int16_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float64_t _sub_int16_float64(cy_int16_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_int16_t _sub_int16_bool(cy_int16_t a, cy_bool_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
+extern "C" cy_int32_t _sub_int32_int8(cy_int32_t a, cy_int8_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int32_t _sub_int32_int16(cy_int32_t a, cy_int16_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int32_t _sub_int32_int32(cy_int32_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int64_t _sub_int32_int64(cy_int32_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int32_t _sub_int32_uint8(cy_int32_t a, cy_uint8_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int32_t _sub_int32_uint16(cy_int32_t a, cy_uint16_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int32_t _sub_int32_uint32(cy_int32_t a, cy_uint32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int64_t _sub_int32_uint64(cy_int32_t a, cy_uint64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_float32_t _sub_int32_float32(cy_int32_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float64_t _sub_int32_float64(cy_int32_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_int32_t _sub_int32_bool(cy_int32_t a, cy_bool_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int64_t _sub_int64_int8(cy_int64_t a, cy_int8_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int64_t _sub_int64_int16(cy_int64_t a, cy_int16_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int64_t _sub_int64_int32(cy_int64_t a, cy_int32_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int64_t _sub_int64_int64(cy_int64_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int64_t _sub_int64_uint8(cy_int64_t a, cy_uint8_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int64_t _sub_int64_uint16(cy_int64_t a, cy_uint16_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int64_t _sub_int64_uint32(cy_int64_t a, cy_uint32_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int64_t _sub_int64_uint64(cy_int64_t a, cy_uint64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_float32_t _sub_int64_float32(cy_int64_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float64_t _sub_int64_float64(cy_int64_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_int64_t _sub_int64_bool(cy_int64_t a, cy_bool_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int8_t _sub_uint8_int8(cy_uint8_t a, cy_int8_t b) { return (cy_int8_t)a - (cy_int8_t)b; }
+extern "C" cy_int16_t _sub_uint8_int16(cy_uint8_t a, cy_int16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
+extern "C" cy_int32_t _sub_uint8_int32(cy_uint8_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int64_t _sub_uint8_int64(cy_uint8_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_uint8_t _sub_uint8_uint8(cy_uint8_t a, cy_uint8_t b) { return (cy_uint8_t)a - (cy_uint8_t)b; }
+extern "C" cy_uint16_t _sub_uint8_uint16(cy_uint8_t a, cy_uint16_t b) { return (cy_uint16_t)a - (cy_uint16_t)b; }
+extern "C" cy_uint32_t _sub_uint8_uint32(cy_uint8_t a, cy_uint32_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
+extern "C" cy_uint64_t _sub_uint8_uint64(cy_uint8_t a, cy_uint64_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
+extern "C" cy_float32_t _sub_uint8_float32(cy_uint8_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float64_t _sub_uint8_float64(cy_uint8_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_uint8_t _sub_uint8_bool(cy_uint8_t a, cy_bool_t b) { return (cy_uint8_t)a - (cy_uint8_t)b; }
+extern "C" cy_int16_t _sub_uint16_int8(cy_uint16_t a, cy_int8_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
+extern "C" cy_int16_t _sub_uint16_int16(cy_uint16_t a, cy_int16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
+extern "C" cy_int32_t _sub_uint16_int32(cy_uint16_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int64_t _sub_uint16_int64(cy_uint16_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_uint16_t _sub_uint16_uint8(cy_uint16_t a, cy_uint8_t b) { return (cy_uint16_t)a - (cy_uint16_t)b; }
+extern "C" cy_uint16_t _sub_uint16_uint16(cy_uint16_t a, cy_uint16_t b) { return (cy_uint16_t)a - (cy_uint16_t)b; }
+extern "C" cy_uint32_t _sub_uint16_uint32(cy_uint16_t a, cy_uint32_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
+extern "C" cy_uint64_t _sub_uint16_uint64(cy_uint16_t a, cy_uint64_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
+extern "C" cy_float32_t _sub_uint16_float32(cy_uint16_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float64_t _sub_uint16_float64(cy_uint16_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_uint16_t _sub_uint16_bool(cy_uint16_t a, cy_bool_t b) { return (cy_uint16_t)a - (cy_uint16_t)b; }
+extern "C" cy_int32_t _sub_uint32_int8(cy_uint32_t a, cy_int8_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int32_t _sub_uint32_int16(cy_uint32_t a, cy_int16_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int32_t _sub_uint32_int32(cy_uint32_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int64_t _sub_uint32_int64(cy_uint32_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_uint32_t _sub_uint32_uint8(cy_uint32_t a, cy_uint8_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
+extern "C" cy_uint32_t _sub_uint32_uint16(cy_uint32_t a, cy_uint16_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
+extern "C" cy_uint32_t _sub_uint32_uint32(cy_uint32_t a, cy_uint32_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
+extern "C" cy_uint64_t _sub_uint32_uint64(cy_uint32_t a, cy_uint64_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
+extern "C" cy_float32_t _sub_uint32_float32(cy_uint32_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float64_t _sub_uint32_float64(cy_uint32_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_uint32_t _sub_uint32_bool(cy_uint32_t a, cy_bool_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
+extern "C" cy_int64_t _sub_uint64_int8(cy_uint64_t a, cy_int8_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int64_t _sub_uint64_int16(cy_uint64_t a, cy_int16_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int64_t _sub_uint64_int32(cy_uint64_t a, cy_int32_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_int64_t _sub_uint64_int64(cy_uint64_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_uint64_t _sub_uint64_uint8(cy_uint64_t a, cy_uint8_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
+extern "C" cy_uint64_t _sub_uint64_uint16(cy_uint64_t a, cy_uint16_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
+extern "C" cy_uint64_t _sub_uint64_uint32(cy_uint64_t a, cy_uint32_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
+extern "C" cy_uint64_t _sub_uint64_uint64(cy_uint64_t a, cy_uint64_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
+extern "C" cy_float32_t _sub_uint64_float32(cy_uint64_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float64_t _sub_uint64_float64(cy_uint64_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_uint64_t _sub_uint64_bool(cy_uint64_t a, cy_bool_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
+extern "C" cy_float32_t _sub_float32_int8(cy_float32_t a, cy_int8_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float32_t _sub_float32_int16(cy_float32_t a, cy_int16_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float32_t _sub_float32_int32(cy_float32_t a, cy_int32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float32_t _sub_float32_int64(cy_float32_t a, cy_int64_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float32_t _sub_float32_uint8(cy_float32_t a, cy_uint8_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float32_t _sub_float32_uint16(cy_float32_t a, cy_uint16_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float32_t _sub_float32_uint32(cy_float32_t a, cy_uint32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float32_t _sub_float32_uint64(cy_float32_t a, cy_uint64_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float32_t _sub_float32_float32(cy_float32_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float64_t _sub_float32_float64(cy_float32_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_float32_t _sub_float32_bool(cy_float32_t a, cy_bool_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float64_t _sub_float64_int8(cy_float64_t a, cy_int8_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_float64_t _sub_float64_int16(cy_float64_t a, cy_int16_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_float64_t _sub_float64_int32(cy_float64_t a, cy_int32_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_float64_t _sub_float64_int64(cy_float64_t a, cy_int64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_float64_t _sub_float64_uint8(cy_float64_t a, cy_uint8_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_float64_t _sub_float64_uint16(cy_float64_t a, cy_uint16_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_float64_t _sub_float64_uint32(cy_float64_t a, cy_uint32_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_float64_t _sub_float64_uint64(cy_float64_t a, cy_uint64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_float64_t _sub_float64_float32(cy_float64_t a, cy_float32_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_float64_t _sub_float64_float64(cy_float64_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_float64_t _sub_float64_bool(cy_float64_t a, cy_bool_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_int8_t _sub_bool_int8(cy_bool_t a, cy_int8_t b) { return (cy_int8_t)a - (cy_int8_t)b; }
+extern "C" cy_int16_t _sub_bool_int16(cy_bool_t a, cy_int16_t b) { return (cy_int16_t)a - (cy_int16_t)b; }
+extern "C" cy_int32_t _sub_bool_int32(cy_bool_t a, cy_int32_t b) { return (cy_int32_t)a - (cy_int32_t)b; }
+extern "C" cy_int64_t _sub_bool_int64(cy_bool_t a, cy_int64_t b) { return (cy_int64_t)a - (cy_int64_t)b; }
+extern "C" cy_uint8_t _sub_bool_uint8(cy_bool_t a, cy_uint8_t b) { return (cy_uint8_t)a - (cy_uint8_t)b; }
+extern "C" cy_uint16_t _sub_bool_uint16(cy_bool_t a, cy_uint16_t b) { return (cy_uint16_t)a - (cy_uint16_t)b; }
+extern "C" cy_uint32_t _sub_bool_uint32(cy_bool_t a, cy_uint32_t b) { return (cy_uint32_t)a - (cy_uint32_t)b; }
+extern "C" cy_uint64_t _sub_bool_uint64(cy_bool_t a, cy_uint64_t b) { return (cy_uint64_t)a - (cy_uint64_t)b; }
+extern "C" cy_float32_t _sub_bool_float32(cy_bool_t a, cy_float32_t b) { return (cy_float32_t)a - (cy_float32_t)b; }
+extern "C" cy_float64_t _sub_bool_float64(cy_bool_t a, cy_float64_t b) { return (cy_float64_t)a - (cy_float64_t)b; }
+extern "C" cy_int8_t _sub_bool_bool(cy_bool_t a, cy_bool_t b) { return (cy_int8_t)a - (cy_int8_t)b; }
 
 /* Mul (*) */
-extern "C" inline cy_int8_t _mul_int8_int8(cy_int8_t a, cy_int8_t b) { return (cy_int8_t)a * (cy_int8_t)b; }
-extern "C" inline cy_int16_t _mul_int8_int16(cy_int8_t a, cy_int16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
-extern "C" inline cy_int32_t _mul_int8_int32(cy_int8_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int64_t _mul_int8_int64(cy_int8_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int8_t _mul_int8_uint8(cy_int8_t a, cy_uint8_t b) { return (cy_int8_t)a * (cy_int8_t)b; }
-extern "C" inline cy_int16_t _mul_int8_uint16(cy_int8_t a, cy_uint16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
-extern "C" inline cy_int32_t _mul_int8_uint32(cy_int8_t a, cy_uint32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int64_t _mul_int8_uint64(cy_int8_t a, cy_uint64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_float32_t _mul_int8_float32(cy_int8_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float64_t _mul_int8_float64(cy_int8_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_int8_bool(cy_int8_t a, cy_bool_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_int16_t _mul_int16_int8(cy_int16_t a, cy_int8_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
-extern "C" inline cy_int16_t _mul_int16_int16(cy_int16_t a, cy_int16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
-extern "C" inline cy_int32_t _mul_int16_int32(cy_int16_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int64_t _mul_int16_int64(cy_int16_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int16_t _mul_int16_uint8(cy_int16_t a, cy_uint8_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
-extern "C" inline cy_int16_t _mul_int16_uint16(cy_int16_t a, cy_uint16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
-extern "C" inline cy_int32_t _mul_int16_uint32(cy_int16_t a, cy_uint32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int64_t _mul_int16_uint64(cy_int16_t a, cy_uint64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_float32_t _mul_int16_float32(cy_int16_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float64_t _mul_int16_float64(cy_int16_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_int16_bool(cy_int16_t a, cy_bool_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_int32_t _mul_int32_int8(cy_int32_t a, cy_int8_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int32_t _mul_int32_int16(cy_int32_t a, cy_int16_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int32_t _mul_int32_int32(cy_int32_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int64_t _mul_int32_int64(cy_int32_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int32_t _mul_int32_uint8(cy_int32_t a, cy_uint8_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int32_t _mul_int32_uint16(cy_int32_t a, cy_uint16_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int32_t _mul_int32_uint32(cy_int32_t a, cy_uint32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int64_t _mul_int32_uint64(cy_int32_t a, cy_uint64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_float32_t _mul_int32_float32(cy_int32_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float64_t _mul_int32_float64(cy_int32_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_int32_bool(cy_int32_t a, cy_bool_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_int64_t _mul_int64_int8(cy_int64_t a, cy_int8_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int64_t _mul_int64_int16(cy_int64_t a, cy_int16_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int64_t _mul_int64_int32(cy_int64_t a, cy_int32_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int64_t _mul_int64_int64(cy_int64_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int64_t _mul_int64_uint8(cy_int64_t a, cy_uint8_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int64_t _mul_int64_uint16(cy_int64_t a, cy_uint16_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int64_t _mul_int64_uint32(cy_int64_t a, cy_uint32_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int64_t _mul_int64_uint64(cy_int64_t a, cy_uint64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_float32_t _mul_int64_float32(cy_int64_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float64_t _mul_int64_float64(cy_int64_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_int64_bool(cy_int64_t a, cy_bool_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_int8_t _mul_uint8_int8(cy_uint8_t a, cy_int8_t b) { return (cy_int8_t)a * (cy_int8_t)b; }
-extern "C" inline cy_int16_t _mul_uint8_int16(cy_uint8_t a, cy_int16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
-extern "C" inline cy_int32_t _mul_uint8_int32(cy_uint8_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int64_t _mul_uint8_int64(cy_uint8_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_uint8_t _mul_uint8_uint8(cy_uint8_t a, cy_uint8_t b) { return (cy_uint8_t)a * (cy_uint8_t)b; }
-extern "C" inline cy_uint16_t _mul_uint8_uint16(cy_uint8_t a, cy_uint16_t b) { return (cy_uint16_t)a * (cy_uint16_t)b; }
-extern "C" inline cy_uint32_t _mul_uint8_uint32(cy_uint8_t a, cy_uint32_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _mul_uint8_uint64(cy_uint8_t a, cy_uint64_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _mul_uint8_float32(cy_uint8_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float64_t _mul_uint8_float64(cy_uint8_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_uint8_bool(cy_uint8_t a, cy_bool_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_int16_t _mul_uint16_int8(cy_uint16_t a, cy_int8_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
-extern "C" inline cy_int16_t _mul_uint16_int16(cy_uint16_t a, cy_int16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
-extern "C" inline cy_int32_t _mul_uint16_int32(cy_uint16_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int64_t _mul_uint16_int64(cy_uint16_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_uint16_t _mul_uint16_uint8(cy_uint16_t a, cy_uint8_t b) { return (cy_uint16_t)a * (cy_uint16_t)b; }
-extern "C" inline cy_uint16_t _mul_uint16_uint16(cy_uint16_t a, cy_uint16_t b) { return (cy_uint16_t)a * (cy_uint16_t)b; }
-extern "C" inline cy_uint32_t _mul_uint16_uint32(cy_uint16_t a, cy_uint32_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _mul_uint16_uint64(cy_uint16_t a, cy_uint64_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _mul_uint16_float32(cy_uint16_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float64_t _mul_uint16_float64(cy_uint16_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_uint16_bool(cy_uint16_t a, cy_bool_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_int32_t _mul_uint32_int8(cy_uint32_t a, cy_int8_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int32_t _mul_uint32_int16(cy_uint32_t a, cy_int16_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int32_t _mul_uint32_int32(cy_uint32_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int64_t _mul_uint32_int64(cy_uint32_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_uint32_t _mul_uint32_uint8(cy_uint32_t a, cy_uint8_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
-extern "C" inline cy_uint32_t _mul_uint32_uint16(cy_uint32_t a, cy_uint16_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
-extern "C" inline cy_uint32_t _mul_uint32_uint32(cy_uint32_t a, cy_uint32_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _mul_uint32_uint64(cy_uint32_t a, cy_uint64_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _mul_uint32_float32(cy_uint32_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float64_t _mul_uint32_float64(cy_uint32_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_uint32_bool(cy_uint32_t a, cy_bool_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_int64_t _mul_uint64_int8(cy_uint64_t a, cy_int8_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int64_t _mul_uint64_int16(cy_uint64_t a, cy_int16_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int64_t _mul_uint64_int32(cy_uint64_t a, cy_int32_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_int64_t _mul_uint64_int64(cy_uint64_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_uint64_t _mul_uint64_uint8(cy_uint64_t a, cy_uint8_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
-extern "C" inline cy_uint64_t _mul_uint64_uint16(cy_uint64_t a, cy_uint16_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
-extern "C" inline cy_uint64_t _mul_uint64_uint32(cy_uint64_t a, cy_uint32_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
-extern "C" inline cy_uint64_t _mul_uint64_uint64(cy_uint64_t a, cy_uint64_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _mul_uint64_float32(cy_uint64_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float64_t _mul_uint64_float64(cy_uint64_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_uint64_bool(cy_uint64_t a, cy_bool_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float32_t _mul_float32_int8(cy_float32_t a, cy_int8_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float32_t _mul_float32_int16(cy_float32_t a, cy_int16_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float32_t _mul_float32_int32(cy_float32_t a, cy_int32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float32_t _mul_float32_int64(cy_float32_t a, cy_int64_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float32_t _mul_float32_uint8(cy_float32_t a, cy_uint8_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float32_t _mul_float32_uint16(cy_float32_t a, cy_uint16_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float32_t _mul_float32_uint32(cy_float32_t a, cy_uint32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float32_t _mul_float32_uint64(cy_float32_t a, cy_uint64_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float32_t _mul_float32_float32(cy_float32_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float64_t _mul_float32_float64(cy_float32_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float32_t _mul_float32_bool(cy_float32_t a, cy_bool_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float64_t _mul_float64_int8(cy_float64_t a, cy_int8_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_float64_int16(cy_float64_t a, cy_int16_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_float64_int32(cy_float64_t a, cy_int32_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_float64_int64(cy_float64_t a, cy_int64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_float64_uint8(cy_float64_t a, cy_uint8_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_float64_uint16(cy_float64_t a, cy_uint16_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_float64_uint32(cy_float64_t a, cy_uint32_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_float64_uint64(cy_float64_t a, cy_uint64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_float64_float32(cy_float64_t a, cy_float32_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_float64_float64(cy_float64_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_float64_t _mul_float64_bool(cy_float64_t a, cy_bool_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_int8_t _mul_bool_int8(cy_bool_t a, cy_int8_t b) { return (cy_int8_t)a * (cy_int8_t)b; }
-extern "C" inline cy_int16_t _mul_bool_int16(cy_bool_t a, cy_int16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
-extern "C" inline cy_int32_t _mul_bool_int32(cy_bool_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
-extern "C" inline cy_int64_t _mul_bool_int64(cy_bool_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
-extern "C" inline cy_uint8_t _mul_bool_uint8(cy_bool_t a, cy_uint8_t b) { return (cy_uint8_t)a * (cy_uint8_t)b; }
-extern "C" inline cy_uint16_t _mul_bool_uint16(cy_bool_t a, cy_uint16_t b) { return (cy_uint16_t)a * (cy_uint16_t)b; }
-extern "C" inline cy_uint32_t _mul_bool_uint32(cy_bool_t a, cy_uint32_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _mul_bool_uint64(cy_bool_t a, cy_uint64_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _mul_bool_float32(cy_bool_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
-extern "C" inline cy_float64_t _mul_bool_float64(cy_bool_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
-extern "C" inline cy_int8_t _mul_bool_bool(cy_bool_t a, cy_bool_t b) { return (cy_int8_t)a * (cy_int8_t)b; }
+extern "C" cy_int8_t _mul_int8_int8(cy_int8_t a, cy_int8_t b) { return (cy_int8_t)a * (cy_int8_t)b; }
+extern "C" cy_int16_t _mul_int8_int16(cy_int8_t a, cy_int16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
+extern "C" cy_int32_t _mul_int8_int32(cy_int8_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int64_t _mul_int8_int64(cy_int8_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int8_t _mul_int8_uint8(cy_int8_t a, cy_uint8_t b) { return (cy_int8_t)a * (cy_int8_t)b; }
+extern "C" cy_int16_t _mul_int8_uint16(cy_int8_t a, cy_uint16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
+extern "C" cy_int32_t _mul_int8_uint32(cy_int8_t a, cy_uint32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int64_t _mul_int8_uint64(cy_int8_t a, cy_uint64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_float32_t _mul_int8_float32(cy_int8_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float64_t _mul_int8_float64(cy_int8_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_int8_t _mul_int8_bool(cy_int8_t a, cy_bool_t b) { return (cy_int8_t)a * (cy_int8_t)b; }
+extern "C" cy_int16_t _mul_int16_int8(cy_int16_t a, cy_int8_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
+extern "C" cy_int16_t _mul_int16_int16(cy_int16_t a, cy_int16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
+extern "C" cy_int32_t _mul_int16_int32(cy_int16_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int64_t _mul_int16_int64(cy_int16_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int16_t _mul_int16_uint8(cy_int16_t a, cy_uint8_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
+extern "C" cy_int16_t _mul_int16_uint16(cy_int16_t a, cy_uint16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
+extern "C" cy_int32_t _mul_int16_uint32(cy_int16_t a, cy_uint32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int64_t _mul_int16_uint64(cy_int16_t a, cy_uint64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_float32_t _mul_int16_float32(cy_int16_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float64_t _mul_int16_float64(cy_int16_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_int16_t _mul_int16_bool(cy_int16_t a, cy_bool_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
+extern "C" cy_int32_t _mul_int32_int8(cy_int32_t a, cy_int8_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int32_t _mul_int32_int16(cy_int32_t a, cy_int16_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int32_t _mul_int32_int32(cy_int32_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int64_t _mul_int32_int64(cy_int32_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int32_t _mul_int32_uint8(cy_int32_t a, cy_uint8_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int32_t _mul_int32_uint16(cy_int32_t a, cy_uint16_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int32_t _mul_int32_uint32(cy_int32_t a, cy_uint32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int64_t _mul_int32_uint64(cy_int32_t a, cy_uint64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_float32_t _mul_int32_float32(cy_int32_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float64_t _mul_int32_float64(cy_int32_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_int32_t _mul_int32_bool(cy_int32_t a, cy_bool_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int64_t _mul_int64_int8(cy_int64_t a, cy_int8_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int64_t _mul_int64_int16(cy_int64_t a, cy_int16_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int64_t _mul_int64_int32(cy_int64_t a, cy_int32_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int64_t _mul_int64_int64(cy_int64_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int64_t _mul_int64_uint8(cy_int64_t a, cy_uint8_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int64_t _mul_int64_uint16(cy_int64_t a, cy_uint16_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int64_t _mul_int64_uint32(cy_int64_t a, cy_uint32_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int64_t _mul_int64_uint64(cy_int64_t a, cy_uint64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_float32_t _mul_int64_float32(cy_int64_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float64_t _mul_int64_float64(cy_int64_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_int64_t _mul_int64_bool(cy_int64_t a, cy_bool_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int8_t _mul_uint8_int8(cy_uint8_t a, cy_int8_t b) { return (cy_int8_t)a * (cy_int8_t)b; }
+extern "C" cy_int16_t _mul_uint8_int16(cy_uint8_t a, cy_int16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
+extern "C" cy_int32_t _mul_uint8_int32(cy_uint8_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int64_t _mul_uint8_int64(cy_uint8_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_uint8_t _mul_uint8_uint8(cy_uint8_t a, cy_uint8_t b) { return (cy_uint8_t)a * (cy_uint8_t)b; }
+extern "C" cy_uint16_t _mul_uint8_uint16(cy_uint8_t a, cy_uint16_t b) { return (cy_uint16_t)a * (cy_uint16_t)b; }
+extern "C" cy_uint32_t _mul_uint8_uint32(cy_uint8_t a, cy_uint32_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
+extern "C" cy_uint64_t _mul_uint8_uint64(cy_uint8_t a, cy_uint64_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
+extern "C" cy_float32_t _mul_uint8_float32(cy_uint8_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float64_t _mul_uint8_float64(cy_uint8_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_uint8_t _mul_uint8_bool(cy_uint8_t a, cy_bool_t b) { return (cy_uint8_t)a * (cy_uint8_t)b; }
+extern "C" cy_int16_t _mul_uint16_int8(cy_uint16_t a, cy_int8_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
+extern "C" cy_int16_t _mul_uint16_int16(cy_uint16_t a, cy_int16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
+extern "C" cy_int32_t _mul_uint16_int32(cy_uint16_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int64_t _mul_uint16_int64(cy_uint16_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_uint16_t _mul_uint16_uint8(cy_uint16_t a, cy_uint8_t b) { return (cy_uint16_t)a * (cy_uint16_t)b; }
+extern "C" cy_uint16_t _mul_uint16_uint16(cy_uint16_t a, cy_uint16_t b) { return (cy_uint16_t)a * (cy_uint16_t)b; }
+extern "C" cy_uint32_t _mul_uint16_uint32(cy_uint16_t a, cy_uint32_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
+extern "C" cy_uint64_t _mul_uint16_uint64(cy_uint16_t a, cy_uint64_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
+extern "C" cy_float32_t _mul_uint16_float32(cy_uint16_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float64_t _mul_uint16_float64(cy_uint16_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_uint16_t _mul_uint16_bool(cy_uint16_t a, cy_bool_t b) { return (cy_uint16_t)a * (cy_uint16_t)b; }
+extern "C" cy_int32_t _mul_uint32_int8(cy_uint32_t a, cy_int8_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int32_t _mul_uint32_int16(cy_uint32_t a, cy_int16_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int32_t _mul_uint32_int32(cy_uint32_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int64_t _mul_uint32_int64(cy_uint32_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_uint32_t _mul_uint32_uint8(cy_uint32_t a, cy_uint8_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
+extern "C" cy_uint32_t _mul_uint32_uint16(cy_uint32_t a, cy_uint16_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
+extern "C" cy_uint32_t _mul_uint32_uint32(cy_uint32_t a, cy_uint32_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
+extern "C" cy_uint64_t _mul_uint32_uint64(cy_uint32_t a, cy_uint64_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
+extern "C" cy_float32_t _mul_uint32_float32(cy_uint32_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float64_t _mul_uint32_float64(cy_uint32_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_uint32_t _mul_uint32_bool(cy_uint32_t a, cy_bool_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
+extern "C" cy_int64_t _mul_uint64_int8(cy_uint64_t a, cy_int8_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int64_t _mul_uint64_int16(cy_uint64_t a, cy_int16_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int64_t _mul_uint64_int32(cy_uint64_t a, cy_int32_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_int64_t _mul_uint64_int64(cy_uint64_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_uint64_t _mul_uint64_uint8(cy_uint64_t a, cy_uint8_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
+extern "C" cy_uint64_t _mul_uint64_uint16(cy_uint64_t a, cy_uint16_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
+extern "C" cy_uint64_t _mul_uint64_uint32(cy_uint64_t a, cy_uint32_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
+extern "C" cy_uint64_t _mul_uint64_uint64(cy_uint64_t a, cy_uint64_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
+extern "C" cy_float32_t _mul_uint64_float32(cy_uint64_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float64_t _mul_uint64_float64(cy_uint64_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_uint64_t _mul_uint64_bool(cy_uint64_t a, cy_bool_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
+extern "C" cy_float32_t _mul_float32_int8(cy_float32_t a, cy_int8_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float32_t _mul_float32_int16(cy_float32_t a, cy_int16_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float32_t _mul_float32_int32(cy_float32_t a, cy_int32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float32_t _mul_float32_int64(cy_float32_t a, cy_int64_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float32_t _mul_float32_uint8(cy_float32_t a, cy_uint8_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float32_t _mul_float32_uint16(cy_float32_t a, cy_uint16_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float32_t _mul_float32_uint32(cy_float32_t a, cy_uint32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float32_t _mul_float32_uint64(cy_float32_t a, cy_uint64_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float32_t _mul_float32_float32(cy_float32_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float64_t _mul_float32_float64(cy_float32_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_float32_t _mul_float32_bool(cy_float32_t a, cy_bool_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float64_t _mul_float64_int8(cy_float64_t a, cy_int8_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_float64_t _mul_float64_int16(cy_float64_t a, cy_int16_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_float64_t _mul_float64_int32(cy_float64_t a, cy_int32_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_float64_t _mul_float64_int64(cy_float64_t a, cy_int64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_float64_t _mul_float64_uint8(cy_float64_t a, cy_uint8_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_float64_t _mul_float64_uint16(cy_float64_t a, cy_uint16_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_float64_t _mul_float64_uint32(cy_float64_t a, cy_uint32_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_float64_t _mul_float64_uint64(cy_float64_t a, cy_uint64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_float64_t _mul_float64_float32(cy_float64_t a, cy_float32_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_float64_t _mul_float64_float64(cy_float64_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_float64_t _mul_float64_bool(cy_float64_t a, cy_bool_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_int8_t _mul_bool_int8(cy_bool_t a, cy_int8_t b) { return (cy_int8_t)a * (cy_int8_t)b; }
+extern "C" cy_int16_t _mul_bool_int16(cy_bool_t a, cy_int16_t b) { return (cy_int16_t)a * (cy_int16_t)b; }
+extern "C" cy_int32_t _mul_bool_int32(cy_bool_t a, cy_int32_t b) { return (cy_int32_t)a * (cy_int32_t)b; }
+extern "C" cy_int64_t _mul_bool_int64(cy_bool_t a, cy_int64_t b) { return (cy_int64_t)a * (cy_int64_t)b; }
+extern "C" cy_uint8_t _mul_bool_uint8(cy_bool_t a, cy_uint8_t b) { return (cy_uint8_t)a * (cy_uint8_t)b; }
+extern "C" cy_uint16_t _mul_bool_uint16(cy_bool_t a, cy_uint16_t b) { return (cy_uint16_t)a * (cy_uint16_t)b; }
+extern "C" cy_uint32_t _mul_bool_uint32(cy_bool_t a, cy_uint32_t b) { return (cy_uint32_t)a * (cy_uint32_t)b; }
+extern "C" cy_uint64_t _mul_bool_uint64(cy_bool_t a, cy_uint64_t b) { return (cy_uint64_t)a * (cy_uint64_t)b; }
+extern "C" cy_float32_t _mul_bool_float32(cy_bool_t a, cy_float32_t b) { return (cy_float32_t)a * (cy_float32_t)b; }
+extern "C" cy_float64_t _mul_bool_float64(cy_bool_t a, cy_float64_t b) { return (cy_float64_t)a * (cy_float64_t)b; }
+extern "C" cy_int8_t _mul_bool_bool(cy_bool_t a, cy_bool_t b) { return (cy_int8_t)a * (cy_int8_t)b; }
 
 /* TruncDiv (//) */
-extern "C" inline cy_int8_t _truncdiv_int8_int8(cy_int8_t a, cy_int8_t b) { return (cy_int8_t)a / (cy_int8_t)b; }
-extern "C" inline cy_int16_t _truncdiv_int8_int16(cy_int8_t a, cy_int16_t b) { return (cy_int8_t)a / (cy_int16_t)b; }
-extern "C" inline cy_int32_t _truncdiv_int8_int32(cy_int8_t a, cy_int32_t b) { return (cy_int8_t)a / (cy_int32_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int8_int64(cy_int8_t a, cy_int64_t b) { return (cy_int8_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int8_t _truncdiv_int8_uint8(cy_int8_t a, cy_uint8_t b) { return (cy_int8_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int16_t _truncdiv_int8_uint16(cy_int8_t a, cy_uint16_t b) { return (cy_int8_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int32_t _truncdiv_int8_uint32(cy_int8_t a, cy_uint32_t b) { return (cy_int8_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int8_uint64(cy_int8_t a, cy_uint64_t b) { return (cy_int8_t)a / (cy_int64_t)b; }
-extern "C" inline cy_float32_t _truncdiv_int8_float32(cy_int8_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float64_t _truncdiv_int8_float64(cy_int8_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_int8_t _truncdiv_int8_bool(cy_int8_t a, cy_bool_t b) { return trunc((cy_int8_t)a / (cy_int8_t)b); }
-extern "C" inline cy_int16_t _truncdiv_int16_int8(cy_int16_t a, cy_int8_t b) { return (cy_int16_t)a / (cy_int8_t)b; }
-extern "C" inline cy_int16_t _truncdiv_int16_int16(cy_int16_t a, cy_int16_t b) { return (cy_int16_t)a / (cy_int16_t)b; }
-extern "C" inline cy_int32_t _truncdiv_int16_int32(cy_int16_t a, cy_int32_t b) { return (cy_int16_t)a / (cy_int32_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int16_int64(cy_int16_t a, cy_int64_t b) { return (cy_int16_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int16_t _truncdiv_int16_uint8(cy_int16_t a, cy_uint8_t b) { return (cy_int16_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int16_t _truncdiv_int16_uint16(cy_int16_t a, cy_uint16_t b) { return (cy_int16_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int32_t _truncdiv_int16_uint32(cy_int16_t a, cy_uint32_t b) { return (cy_int16_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int16_uint64(cy_int16_t a, cy_uint64_t b) { return (cy_int16_t)a / (cy_int64_t)b; }
-extern "C" inline cy_float32_t _truncdiv_int16_float32(cy_int16_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float64_t _truncdiv_int16_float64(cy_int16_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_int16_t _truncdiv_int16_bool(cy_int16_t a, cy_bool_t b) { return trunc((cy_int16_t)a / (cy_int16_t)b); }
-extern "C" inline cy_int32_t _truncdiv_int32_int8(cy_int32_t a, cy_int8_t b) { return (cy_int32_t)a / (cy_int8_t)b; }
-extern "C" inline cy_int32_t _truncdiv_int32_int16(cy_int32_t a, cy_int16_t b) { return (cy_int32_t)a / (cy_int16_t)b; }
-extern "C" inline cy_int32_t _truncdiv_int32_int32(cy_int32_t a, cy_int32_t b) { return (cy_int32_t)a / (cy_int32_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int32_int64(cy_int32_t a, cy_int64_t b) { return (cy_int32_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int32_t _truncdiv_int32_uint8(cy_int32_t a, cy_uint8_t b) { return (cy_int32_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int32_t _truncdiv_int32_uint16(cy_int32_t a, cy_uint16_t b) { return (cy_int32_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int32_t _truncdiv_int32_uint32(cy_int32_t a, cy_uint32_t b) { return (cy_int32_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int32_uint64(cy_int32_t a, cy_uint64_t b) { return (cy_int32_t)a / (cy_int64_t)b; }
-extern "C" inline cy_float32_t _truncdiv_int32_float32(cy_int32_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float64_t _truncdiv_int32_float64(cy_int32_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_int32_t _truncdiv_int32_bool(cy_int32_t a, cy_bool_t b) { return trunc((cy_int32_t)a / (cy_int32_t)b); }
-extern "C" inline cy_int64_t _truncdiv_int64_int8(cy_int64_t a, cy_int8_t b) { return (cy_int64_t)a / (cy_int8_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int64_int16(cy_int64_t a, cy_int16_t b) { return (cy_int64_t)a / (cy_int16_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int64_int32(cy_int64_t a, cy_int32_t b) { return (cy_int64_t)a / (cy_int32_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int64_int64(cy_int64_t a, cy_int64_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int64_uint8(cy_int64_t a, cy_uint8_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int64_uint16(cy_int64_t a, cy_uint16_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int64_uint32(cy_int64_t a, cy_uint32_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
-extern "C" inline cy_int64_t _truncdiv_int64_uint64(cy_int64_t a, cy_uint64_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
-extern "C" inline cy_float32_t _truncdiv_int64_float32(cy_int64_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float64_t _truncdiv_int64_float64(cy_int64_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_int64_t _truncdiv_int64_bool(cy_int64_t a, cy_bool_t b) { return trunc((cy_int64_t)a / (cy_int64_t)b); }
-extern "C" inline cy_int8_t _truncdiv_uint8_int8(cy_uint8_t a, cy_int8_t b) { return (cy_int64_t)a / (cy_int8_t)b; }
-extern "C" inline cy_int16_t _truncdiv_uint8_int16(cy_uint8_t a, cy_int16_t b) { return (cy_int64_t)a / (cy_int16_t)b; }
-extern "C" inline cy_int32_t _truncdiv_uint8_int32(cy_uint8_t a, cy_int32_t b) { return (cy_int64_t)a / (cy_int32_t)b; }
-extern "C" inline cy_int64_t _truncdiv_uint8_int64(cy_uint8_t a, cy_int64_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint8_t _truncdiv_uint8_uint8(cy_uint8_t a, cy_uint8_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint16_t _truncdiv_uint8_uint16(cy_uint8_t a, cy_uint16_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint32_t _truncdiv_uint8_uint32(cy_uint8_t a, cy_uint32_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint64_t _truncdiv_uint8_uint64(cy_uint8_t a, cy_uint64_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
-extern "C" inline cy_float32_t _truncdiv_uint8_float32(cy_uint8_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float64_t _truncdiv_uint8_float64(cy_uint8_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_uint8_t _truncdiv_uint8_bool(cy_uint8_t a, cy_bool_t b) { return trunc((cy_uint8_t)a / (cy_uint8_t)b); }
-extern "C" inline cy_int16_t _truncdiv_uint16_int8(cy_uint16_t a, cy_int8_t b) { return (cy_uint8_t)a / (cy_int8_t)b; }
-extern "C" inline cy_int16_t _truncdiv_uint16_int16(cy_uint16_t a, cy_int16_t b) { return (cy_uint8_t)a / (cy_int16_t)b; }
-extern "C" inline cy_int32_t _truncdiv_uint16_int32(cy_uint16_t a, cy_int32_t b) { return (cy_uint8_t)a / (cy_int32_t)b; }
-extern "C" inline cy_int64_t _truncdiv_uint16_int64(cy_uint16_t a, cy_int64_t b) { return (cy_uint8_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint16_t _truncdiv_uint16_uint8(cy_uint16_t a, cy_uint8_t b) { return (cy_uint8_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint16_t _truncdiv_uint16_uint16(cy_uint16_t a, cy_uint16_t b) { return (cy_uint8_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint32_t _truncdiv_uint16_uint32(cy_uint16_t a, cy_uint32_t b) { return (cy_uint8_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint64_t _truncdiv_uint16_uint64(cy_uint16_t a, cy_uint64_t b) { return (cy_uint8_t)a / (cy_int64_t)b; }
-extern "C" inline cy_float32_t _truncdiv_uint16_float32(cy_uint16_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float64_t _truncdiv_uint16_float64(cy_uint16_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_uint16_t _truncdiv_uint16_bool(cy_uint16_t a, cy_bool_t b) { return trunc((cy_uint16_t)a / (cy_uint16_t)b); }
-extern "C" inline cy_int32_t _truncdiv_uint32_int8(cy_uint32_t a, cy_int8_t b) { return (cy_uint16_t)a / (cy_int8_t)b; }
-extern "C" inline cy_int32_t _truncdiv_uint32_int16(cy_uint32_t a, cy_int16_t b) { return (cy_uint16_t)a / (cy_int16_t)b; }
-extern "C" inline cy_int32_t _truncdiv_uint32_int32(cy_uint32_t a, cy_int32_t b) { return (cy_uint16_t)a / (cy_int32_t)b; }
-extern "C" inline cy_int64_t _truncdiv_uint32_int64(cy_uint32_t a, cy_int64_t b) { return (cy_uint16_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint32_t _truncdiv_uint32_uint8(cy_uint32_t a, cy_uint8_t b) { return (cy_uint16_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint32_t _truncdiv_uint32_uint16(cy_uint32_t a, cy_uint16_t b) { return (cy_uint16_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint32_t _truncdiv_uint32_uint32(cy_uint32_t a, cy_uint32_t b) { return (cy_uint16_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint64_t _truncdiv_uint32_uint64(cy_uint32_t a, cy_uint64_t b) { return (cy_uint16_t)a / (cy_int64_t)b; }
-extern "C" inline cy_float32_t _truncdiv_uint32_float32(cy_uint32_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float64_t _truncdiv_uint32_float64(cy_uint32_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_uint32_t _truncdiv_uint32_bool(cy_uint32_t a, cy_bool_t b) { return trunc((cy_uint32_t)a / (cy_uint32_t)b); }
-extern "C" inline cy_int64_t _truncdiv_uint64_int8(cy_uint64_t a, cy_int8_t b) { return (cy_uint32_t)a / (cy_int8_t)b; }
-extern "C" inline cy_int64_t _truncdiv_uint64_int16(cy_uint64_t a, cy_int16_t b) { return (cy_uint32_t)a / (cy_int16_t)b; }
-extern "C" inline cy_int64_t _truncdiv_uint64_int32(cy_uint64_t a, cy_int32_t b) { return (cy_uint32_t)a / (cy_int32_t)b; }
-extern "C" inline cy_int64_t _truncdiv_uint64_int64(cy_uint64_t a, cy_int64_t b) { return (cy_uint32_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint64_t _truncdiv_uint64_uint8(cy_uint64_t a, cy_uint8_t b) { return (cy_uint32_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint64_t _truncdiv_uint64_uint16(cy_uint64_t a, cy_uint16_t b) { return (cy_uint32_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint64_t _truncdiv_uint64_uint32(cy_uint64_t a, cy_uint32_t b) { return (cy_uint32_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint64_t _truncdiv_uint64_uint64(cy_uint64_t a, cy_uint64_t b) { return (cy_uint32_t)a / (cy_int64_t)b; }
-extern "C" inline cy_float32_t _truncdiv_uint64_float32(cy_uint64_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float64_t _truncdiv_uint64_float64(cy_uint64_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_uint64_t _truncdiv_uint64_bool(cy_uint64_t a, cy_bool_t b) { return trunc((cy_uint64_t)a / (cy_uint64_t)b); }
-extern "C" inline cy_float32_t _truncdiv_float32_int8(cy_float32_t a, cy_int8_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float32_t _truncdiv_float32_int16(cy_float32_t a, cy_int16_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float32_t _truncdiv_float32_int32(cy_float32_t a, cy_int32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float32_t _truncdiv_float32_int64(cy_float32_t a, cy_int64_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float32_t _truncdiv_float32_uint8(cy_float32_t a, cy_uint8_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float32_t _truncdiv_float32_uint16(cy_float32_t a, cy_uint16_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float32_t _truncdiv_float32_uint32(cy_float32_t a, cy_uint32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float32_t _truncdiv_float32_uint64(cy_float32_t a, cy_uint64_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float32_t _truncdiv_float32_float32(cy_float32_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float64_t _truncdiv_float32_float64(cy_float32_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_float32_t _truncdiv_float32_bool(cy_float32_t a, cy_bool_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float64_t _truncdiv_float64_int8(cy_float64_t a, cy_int8_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_float64_t _truncdiv_float64_int16(cy_float64_t a, cy_int16_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_float64_t _truncdiv_float64_int32(cy_float64_t a, cy_int32_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_float64_t _truncdiv_float64_int64(cy_float64_t a, cy_int64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_float64_t _truncdiv_float64_uint8(cy_float64_t a, cy_uint8_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_float64_t _truncdiv_float64_uint16(cy_float64_t a, cy_uint16_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_float64_t _truncdiv_float64_uint32(cy_float64_t a, cy_uint32_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_float64_t _truncdiv_float64_uint64(cy_float64_t a, cy_uint64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_float64_t _truncdiv_float64_float32(cy_float64_t a, cy_float32_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_float64_t _truncdiv_float64_float64(cy_float64_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_float64_t _truncdiv_float64_bool(cy_float64_t a, cy_bool_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_int8_t _truncdiv_bool_int8(cy_bool_t a, cy_int8_t b) { return (cy_int8_t)a / (cy_int8_t)b; }
-extern "C" inline cy_int16_t _truncdiv_bool_int16(cy_bool_t a, cy_int16_t b) { return (cy_int16_t)a / (cy_int16_t)b; }
-extern "C" inline cy_int32_t _truncdiv_bool_int32(cy_bool_t a, cy_int32_t b) { return (cy_int32_t)a / (cy_int32_t)b; }
-extern "C" inline cy_int64_t _truncdiv_bool_int64(cy_bool_t a, cy_int64_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
-extern "C" inline cy_uint8_t _truncdiv_bool_uint8(cy_bool_t a, cy_uint8_t b) { return (cy_uint8_t)a / (cy_uint8_t)b; }
-extern "C" inline cy_uint16_t _truncdiv_bool_uint16(cy_bool_t a, cy_uint16_t b) { return (cy_uint16_t)a / (cy_uint16_t)b; }
-extern "C" inline cy_uint32_t _truncdiv_bool_uint32(cy_bool_t a, cy_uint32_t b) { return (cy_uint32_t)a / (cy_uint32_t)b; }
-extern "C" inline cy_uint64_t _truncdiv_bool_uint64(cy_bool_t a, cy_uint64_t b) { return (cy_uint64_t)a / (cy_uint64_t)b; }
-extern "C" inline cy_float32_t _truncdiv_bool_float32(cy_bool_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
-extern "C" inline cy_float64_t _truncdiv_bool_float64(cy_bool_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
-extern "C" inline cy_int8_t _truncdiv_bool_bool(cy_bool_t a, cy_bool_t b) { return (cy_int8_t)a / (cy_int8_t)b; }
+extern "C" cy_int8_t _truncdiv_int8_int8(cy_int8_t a, cy_int8_t b) { return (cy_int8_t)a / (cy_int8_t)b; }
+extern "C" cy_int16_t _truncdiv_int8_int16(cy_int8_t a, cy_int16_t b) { return (cy_int8_t)a / (cy_int16_t)b; }
+extern "C" cy_int32_t _truncdiv_int8_int32(cy_int8_t a, cy_int32_t b) { return (cy_int8_t)a / (cy_int32_t)b; }
+extern "C" cy_int64_t _truncdiv_int8_int64(cy_int8_t a, cy_int64_t b) { return (cy_int8_t)a / (cy_int64_t)b; }
+extern "C" cy_int8_t _truncdiv_int8_uint8(cy_int8_t a, cy_uint8_t b) { return (cy_int8_t)a / (cy_int64_t)b; }
+extern "C" cy_int16_t _truncdiv_int8_uint16(cy_int8_t a, cy_uint16_t b) { return (cy_int8_t)a / (cy_int64_t)b; }
+extern "C" cy_int32_t _truncdiv_int8_uint32(cy_int8_t a, cy_uint32_t b) { return (cy_int8_t)a / (cy_int64_t)b; }
+extern "C" cy_int64_t _truncdiv_int8_uint64(cy_int8_t a, cy_uint64_t b) { return (cy_int8_t)a / (cy_int64_t)b; }
+extern "C" cy_float32_t _truncdiv_int8_float32(cy_int8_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float64_t _truncdiv_int8_float64(cy_int8_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_int8_t _truncdiv_int8_bool(cy_int8_t a, cy_bool_t b) { return trunc((cy_int8_t)a / (cy_int8_t)b); }
+extern "C" cy_int16_t _truncdiv_int16_int8(cy_int16_t a, cy_int8_t b) { return (cy_int16_t)a / (cy_int8_t)b; }
+extern "C" cy_int16_t _truncdiv_int16_int16(cy_int16_t a, cy_int16_t b) { return (cy_int16_t)a / (cy_int16_t)b; }
+extern "C" cy_int32_t _truncdiv_int16_int32(cy_int16_t a, cy_int32_t b) { return (cy_int16_t)a / (cy_int32_t)b; }
+extern "C" cy_int64_t _truncdiv_int16_int64(cy_int16_t a, cy_int64_t b) { return (cy_int16_t)a / (cy_int64_t)b; }
+extern "C" cy_int16_t _truncdiv_int16_uint8(cy_int16_t a, cy_uint8_t b) { return (cy_int16_t)a / (cy_int64_t)b; }
+extern "C" cy_int16_t _truncdiv_int16_uint16(cy_int16_t a, cy_uint16_t b) { return (cy_int16_t)a / (cy_int64_t)b; }
+extern "C" cy_int32_t _truncdiv_int16_uint32(cy_int16_t a, cy_uint32_t b) { return (cy_int16_t)a / (cy_int64_t)b; }
+extern "C" cy_int64_t _truncdiv_int16_uint64(cy_int16_t a, cy_uint64_t b) { return (cy_int16_t)a / (cy_int64_t)b; }
+extern "C" cy_float32_t _truncdiv_int16_float32(cy_int16_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float64_t _truncdiv_int16_float64(cy_int16_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_int16_t _truncdiv_int16_bool(cy_int16_t a, cy_bool_t b) { return trunc((cy_int16_t)a / (cy_int16_t)b); }
+extern "C" cy_int32_t _truncdiv_int32_int8(cy_int32_t a, cy_int8_t b) { return (cy_int32_t)a / (cy_int8_t)b; }
+extern "C" cy_int32_t _truncdiv_int32_int16(cy_int32_t a, cy_int16_t b) { return (cy_int32_t)a / (cy_int16_t)b; }
+extern "C" cy_int32_t _truncdiv_int32_int32(cy_int32_t a, cy_int32_t b) { return (cy_int32_t)a / (cy_int32_t)b; }
+extern "C" cy_int64_t _truncdiv_int32_int64(cy_int32_t a, cy_int64_t b) { return (cy_int32_t)a / (cy_int64_t)b; }
+extern "C" cy_int32_t _truncdiv_int32_uint8(cy_int32_t a, cy_uint8_t b) { return (cy_int32_t)a / (cy_int64_t)b; }
+extern "C" cy_int32_t _truncdiv_int32_uint16(cy_int32_t a, cy_uint16_t b) { return (cy_int32_t)a / (cy_int64_t)b; }
+extern "C" cy_int32_t _truncdiv_int32_uint32(cy_int32_t a, cy_uint32_t b) { return (cy_int32_t)a / (cy_int64_t)b; }
+extern "C" cy_int64_t _truncdiv_int32_uint64(cy_int32_t a, cy_uint64_t b) { return (cy_int32_t)a / (cy_int64_t)b; }
+extern "C" cy_float32_t _truncdiv_int32_float32(cy_int32_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float64_t _truncdiv_int32_float64(cy_int32_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_int32_t _truncdiv_int32_bool(cy_int32_t a, cy_bool_t b) { return trunc((cy_int32_t)a / (cy_int32_t)b); }
+extern "C" cy_int64_t _truncdiv_int64_int8(cy_int64_t a, cy_int8_t b) { return (cy_int64_t)a / (cy_int8_t)b; }
+extern "C" cy_int64_t _truncdiv_int64_int16(cy_int64_t a, cy_int16_t b) { return (cy_int64_t)a / (cy_int16_t)b; }
+extern "C" cy_int64_t _truncdiv_int64_int32(cy_int64_t a, cy_int32_t b) { return (cy_int64_t)a / (cy_int32_t)b; }
+extern "C" cy_int64_t _truncdiv_int64_int64(cy_int64_t a, cy_int64_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
+extern "C" cy_int64_t _truncdiv_int64_uint8(cy_int64_t a, cy_uint8_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
+extern "C" cy_int64_t _truncdiv_int64_uint16(cy_int64_t a, cy_uint16_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
+extern "C" cy_int64_t _truncdiv_int64_uint32(cy_int64_t a, cy_uint32_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
+extern "C" cy_int64_t _truncdiv_int64_uint64(cy_int64_t a, cy_uint64_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
+extern "C" cy_float32_t _truncdiv_int64_float32(cy_int64_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float64_t _truncdiv_int64_float64(cy_int64_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_int64_t _truncdiv_int64_bool(cy_int64_t a, cy_bool_t b) { return trunc((cy_int64_t)a / (cy_int64_t)b); }
+extern "C" cy_int8_t _truncdiv_uint8_int8(cy_uint8_t a, cy_int8_t b) { return (cy_int64_t)a / (cy_int8_t)b; }
+extern "C" cy_int16_t _truncdiv_uint8_int16(cy_uint8_t a, cy_int16_t b) { return (cy_int64_t)a / (cy_int16_t)b; }
+extern "C" cy_int32_t _truncdiv_uint8_int32(cy_uint8_t a, cy_int32_t b) { return (cy_int64_t)a / (cy_int32_t)b; }
+extern "C" cy_int64_t _truncdiv_uint8_int64(cy_uint8_t a, cy_int64_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
+extern "C" cy_uint8_t _truncdiv_uint8_uint8(cy_uint8_t a, cy_uint8_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
+extern "C" cy_uint16_t _truncdiv_uint8_uint16(cy_uint8_t a, cy_uint16_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
+extern "C" cy_uint32_t _truncdiv_uint8_uint32(cy_uint8_t a, cy_uint32_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
+extern "C" cy_uint64_t _truncdiv_uint8_uint64(cy_uint8_t a, cy_uint64_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
+extern "C" cy_float32_t _truncdiv_uint8_float32(cy_uint8_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float64_t _truncdiv_uint8_float64(cy_uint8_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_uint8_t _truncdiv_uint8_bool(cy_uint8_t a, cy_bool_t b) { return trunc((cy_uint8_t)a / (cy_uint8_t)b); }
+extern "C" cy_int16_t _truncdiv_uint16_int8(cy_uint16_t a, cy_int8_t b) { return (cy_uint8_t)a / (cy_int8_t)b; }
+extern "C" cy_int16_t _truncdiv_uint16_int16(cy_uint16_t a, cy_int16_t b) { return (cy_uint8_t)a / (cy_int16_t)b; }
+extern "C" cy_int32_t _truncdiv_uint16_int32(cy_uint16_t a, cy_int32_t b) { return (cy_uint8_t)a / (cy_int32_t)b; }
+extern "C" cy_int64_t _truncdiv_uint16_int64(cy_uint16_t a, cy_int64_t b) { return (cy_uint8_t)a / (cy_int64_t)b; }
+extern "C" cy_uint16_t _truncdiv_uint16_uint8(cy_uint16_t a, cy_uint8_t b) { return (cy_uint8_t)a / (cy_int64_t)b; }
+extern "C" cy_uint16_t _truncdiv_uint16_uint16(cy_uint16_t a, cy_uint16_t b) { return (cy_uint8_t)a / (cy_int64_t)b; }
+extern "C" cy_uint32_t _truncdiv_uint16_uint32(cy_uint16_t a, cy_uint32_t b) { return (cy_uint8_t)a / (cy_int64_t)b; }
+extern "C" cy_uint64_t _truncdiv_uint16_uint64(cy_uint16_t a, cy_uint64_t b) { return (cy_uint8_t)a / (cy_int64_t)b; }
+extern "C" cy_float32_t _truncdiv_uint16_float32(cy_uint16_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float64_t _truncdiv_uint16_float64(cy_uint16_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_uint16_t _truncdiv_uint16_bool(cy_uint16_t a, cy_bool_t b) { return trunc((cy_uint16_t)a / (cy_uint16_t)b); }
+extern "C" cy_int32_t _truncdiv_uint32_int8(cy_uint32_t a, cy_int8_t b) { return (cy_uint16_t)a / (cy_int8_t)b; }
+extern "C" cy_int32_t _truncdiv_uint32_int16(cy_uint32_t a, cy_int16_t b) { return (cy_uint16_t)a / (cy_int16_t)b; }
+extern "C" cy_int32_t _truncdiv_uint32_int32(cy_uint32_t a, cy_int32_t b) { return (cy_uint16_t)a / (cy_int32_t)b; }
+extern "C" cy_int64_t _truncdiv_uint32_int64(cy_uint32_t a, cy_int64_t b) { return (cy_uint16_t)a / (cy_int64_t)b; }
+extern "C" cy_uint32_t _truncdiv_uint32_uint8(cy_uint32_t a, cy_uint8_t b) { return (cy_uint16_t)a / (cy_int64_t)b; }
+extern "C" cy_uint32_t _truncdiv_uint32_uint16(cy_uint32_t a, cy_uint16_t b) { return (cy_uint16_t)a / (cy_int64_t)b; }
+extern "C" cy_uint32_t _truncdiv_uint32_uint32(cy_uint32_t a, cy_uint32_t b) { return (cy_uint16_t)a / (cy_int64_t)b; }
+extern "C" cy_uint64_t _truncdiv_uint32_uint64(cy_uint32_t a, cy_uint64_t b) { return (cy_uint16_t)a / (cy_int64_t)b; }
+extern "C" cy_float32_t _truncdiv_uint32_float32(cy_uint32_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float64_t _truncdiv_uint32_float64(cy_uint32_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_uint32_t _truncdiv_uint32_bool(cy_uint32_t a, cy_bool_t b) { return trunc((cy_uint32_t)a / (cy_uint32_t)b); }
+extern "C" cy_int64_t _truncdiv_uint64_int8(cy_uint64_t a, cy_int8_t b) { return (cy_uint32_t)a / (cy_int8_t)b; }
+extern "C" cy_int64_t _truncdiv_uint64_int16(cy_uint64_t a, cy_int16_t b) { return (cy_uint32_t)a / (cy_int16_t)b; }
+extern "C" cy_int64_t _truncdiv_uint64_int32(cy_uint64_t a, cy_int32_t b) { return (cy_uint32_t)a / (cy_int32_t)b; }
+extern "C" cy_int64_t _truncdiv_uint64_int64(cy_uint64_t a, cy_int64_t b) { return (cy_uint32_t)a / (cy_int64_t)b; }
+extern "C" cy_uint64_t _truncdiv_uint64_uint8(cy_uint64_t a, cy_uint8_t b) { return (cy_uint32_t)a / (cy_int64_t)b; }
+extern "C" cy_uint64_t _truncdiv_uint64_uint16(cy_uint64_t a, cy_uint16_t b) { return (cy_uint32_t)a / (cy_int64_t)b; }
+extern "C" cy_uint64_t _truncdiv_uint64_uint32(cy_uint64_t a, cy_uint32_t b) { return (cy_uint32_t)a / (cy_int64_t)b; }
+extern "C" cy_uint64_t _truncdiv_uint64_uint64(cy_uint64_t a, cy_uint64_t b) { return (cy_uint32_t)a / (cy_int64_t)b; }
+extern "C" cy_float32_t _truncdiv_uint64_float32(cy_uint64_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float64_t _truncdiv_uint64_float64(cy_uint64_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_uint64_t _truncdiv_uint64_bool(cy_uint64_t a, cy_bool_t b) { return trunc((cy_uint64_t)a / (cy_uint64_t)b); }
+extern "C" cy_float32_t _truncdiv_float32_int8(cy_float32_t a, cy_int8_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float32_t _truncdiv_float32_int16(cy_float32_t a, cy_int16_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float32_t _truncdiv_float32_int32(cy_float32_t a, cy_int32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float32_t _truncdiv_float32_int64(cy_float32_t a, cy_int64_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float32_t _truncdiv_float32_uint8(cy_float32_t a, cy_uint8_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float32_t _truncdiv_float32_uint16(cy_float32_t a, cy_uint16_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float32_t _truncdiv_float32_uint32(cy_float32_t a, cy_uint32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float32_t _truncdiv_float32_uint64(cy_float32_t a, cy_uint64_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float32_t _truncdiv_float32_float32(cy_float32_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float64_t _truncdiv_float32_float64(cy_float32_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_float32_t _truncdiv_float32_bool(cy_float32_t a, cy_bool_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float64_t _truncdiv_float64_int8(cy_float64_t a, cy_int8_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_float64_t _truncdiv_float64_int16(cy_float64_t a, cy_int16_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_float64_t _truncdiv_float64_int32(cy_float64_t a, cy_int32_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_float64_t _truncdiv_float64_int64(cy_float64_t a, cy_int64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_float64_t _truncdiv_float64_uint8(cy_float64_t a, cy_uint8_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_float64_t _truncdiv_float64_uint16(cy_float64_t a, cy_uint16_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_float64_t _truncdiv_float64_uint32(cy_float64_t a, cy_uint32_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_float64_t _truncdiv_float64_uint64(cy_float64_t a, cy_uint64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_float64_t _truncdiv_float64_float32(cy_float64_t a, cy_float32_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_float64_t _truncdiv_float64_float64(cy_float64_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_float64_t _truncdiv_float64_bool(cy_float64_t a, cy_bool_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_int8_t _truncdiv_bool_int8(cy_bool_t a, cy_int8_t b) { return (cy_int8_t)a / (cy_int8_t)b; }
+extern "C" cy_int16_t _truncdiv_bool_int16(cy_bool_t a, cy_int16_t b) { return (cy_int16_t)a / (cy_int16_t)b; }
+extern "C" cy_int32_t _truncdiv_bool_int32(cy_bool_t a, cy_int32_t b) { return (cy_int32_t)a / (cy_int32_t)b; }
+extern "C" cy_int64_t _truncdiv_bool_int64(cy_bool_t a, cy_int64_t b) { return (cy_int64_t)a / (cy_int64_t)b; }
+extern "C" cy_uint8_t _truncdiv_bool_uint8(cy_bool_t a, cy_uint8_t b) { return (cy_uint8_t)a / (cy_uint8_t)b; }
+extern "C" cy_uint16_t _truncdiv_bool_uint16(cy_bool_t a, cy_uint16_t b) { return (cy_uint16_t)a / (cy_uint16_t)b; }
+extern "C" cy_uint32_t _truncdiv_bool_uint32(cy_bool_t a, cy_uint32_t b) { return (cy_uint32_t)a / (cy_uint32_t)b; }
+extern "C" cy_uint64_t _truncdiv_bool_uint64(cy_bool_t a, cy_uint64_t b) { return (cy_uint64_t)a / (cy_uint64_t)b; }
+extern "C" cy_float32_t _truncdiv_bool_float32(cy_bool_t a, cy_float32_t b) { return truncf((cy_float32_t)a / (cy_float32_t)b); }
+extern "C" cy_float64_t _truncdiv_bool_float64(cy_bool_t a, cy_float64_t b) { return trunc((cy_float64_t)a / (cy_float64_t)b); }
+extern "C" cy_int8_t _truncdiv_bool_bool(cy_bool_t a, cy_bool_t b) { return (cy_int8_t)a / (cy_int8_t)b; }
 
 /* Div (/) */
-extern "C" inline cy_float64_t _div_int8_int8(cy_int8_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int8_int16(cy_int8_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int8_int32(cy_int8_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int8_int64(cy_int8_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int8_uint8(cy_int8_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int8_uint16(cy_int8_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int8_uint32(cy_int8_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int8_uint64(cy_int8_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float32_t _div_int8_float32(cy_int8_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float64_t _div_int8_float64(cy_int8_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int8_bool(cy_int8_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int16_int8(cy_int16_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int16_int16(cy_int16_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int16_int32(cy_int16_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int16_int64(cy_int16_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int16_uint8(cy_int16_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int16_uint16(cy_int16_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int16_uint32(cy_int16_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int16_uint64(cy_int16_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float32_t _div_int16_float32(cy_int16_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float64_t _div_int16_float64(cy_int16_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int16_bool(cy_int16_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int32_int8(cy_int32_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int32_int16(cy_int32_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int32_int32(cy_int32_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int32_int64(cy_int32_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int32_uint8(cy_int32_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int32_uint16(cy_int32_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int32_uint32(cy_int32_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int32_uint64(cy_int32_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float32_t _div_int32_float32(cy_int32_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float64_t _div_int32_float64(cy_int32_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int32_bool(cy_int32_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int64_int8(cy_int64_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int64_int16(cy_int64_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int64_int32(cy_int64_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int64_int64(cy_int64_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int64_uint8(cy_int64_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int64_uint16(cy_int64_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int64_uint32(cy_int64_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int64_uint64(cy_int64_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float32_t _div_int64_float32(cy_int64_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float64_t _div_int64_float64(cy_int64_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_int64_bool(cy_int64_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint8_int8(cy_uint8_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint8_int16(cy_uint8_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint8_int32(cy_uint8_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint8_int64(cy_uint8_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint8_uint8(cy_uint8_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint8_uint16(cy_uint8_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint8_uint32(cy_uint8_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint8_uint64(cy_uint8_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float32_t _div_uint8_float32(cy_uint8_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float64_t _div_uint8_float64(cy_uint8_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint8_bool(cy_uint8_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint16_int8(cy_uint16_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint16_int16(cy_uint16_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint16_int32(cy_uint16_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint16_int64(cy_uint16_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint16_uint8(cy_uint16_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint16_uint16(cy_uint16_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint16_uint32(cy_uint16_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint16_uint64(cy_uint16_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float32_t _div_uint16_float32(cy_uint16_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float64_t _div_uint16_float64(cy_uint16_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint16_bool(cy_uint16_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint32_int8(cy_uint32_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint32_int16(cy_uint32_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint32_int32(cy_uint32_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint32_int64(cy_uint32_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint32_uint8(cy_uint32_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint32_uint16(cy_uint32_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint32_uint32(cy_uint32_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint32_uint64(cy_uint32_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float32_t _div_uint32_float32(cy_uint32_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float64_t _div_uint32_float64(cy_uint32_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint32_bool(cy_uint32_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint64_int8(cy_uint64_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint64_int16(cy_uint64_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint64_int32(cy_uint64_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint64_int64(cy_uint64_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint64_uint8(cy_uint64_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint64_uint16(cy_uint64_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint64_uint32(cy_uint64_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint64_uint64(cy_uint64_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float32_t _div_uint64_float32(cy_uint64_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float64_t _div_uint64_float64(cy_uint64_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_uint64_bool(cy_uint64_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float32_t _div_float32_int8(cy_float32_t a, cy_int8_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float32_t _div_float32_int16(cy_float32_t a, cy_int16_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float32_t _div_float32_int32(cy_float32_t a, cy_int32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float32_t _div_float32_int64(cy_float32_t a, cy_int64_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float32_t _div_float32_uint8(cy_float32_t a, cy_uint8_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float32_t _div_float32_uint16(cy_float32_t a, cy_uint16_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float32_t _div_float32_uint32(cy_float32_t a, cy_uint32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float32_t _div_float32_uint64(cy_float32_t a, cy_uint64_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float32_t _div_float32_float32(cy_float32_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float64_t _div_float32_float64(cy_float32_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float32_t _div_float32_bool(cy_float32_t a, cy_bool_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float64_t _div_float64_int8(cy_float64_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_float64_int16(cy_float64_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_float64_int32(cy_float64_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_float64_int64(cy_float64_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_float64_uint8(cy_float64_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_float64_uint16(cy_float64_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_float64_uint32(cy_float64_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_float64_uint64(cy_float64_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_float64_float32(cy_float64_t a, cy_float32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_float64_float64(cy_float64_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_float64_bool(cy_float64_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_bool_int8(cy_bool_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_bool_int16(cy_bool_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_bool_int32(cy_bool_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_bool_int64(cy_bool_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_bool_uint8(cy_bool_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_bool_uint16(cy_bool_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_bool_uint32(cy_bool_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_bool_uint64(cy_bool_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float32_t _div_bool_float32(cy_bool_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
-extern "C" inline cy_float64_t _div_bool_float64(cy_bool_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
-extern "C" inline cy_float64_t _div_bool_bool(cy_bool_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int8_int8(cy_int8_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int8_int16(cy_int8_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int8_int32(cy_int8_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int8_int64(cy_int8_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int8_uint8(cy_int8_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int8_uint16(cy_int8_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int8_uint32(cy_int8_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int8_uint64(cy_int8_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float32_t _div_int8_float32(cy_int8_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float64_t _div_int8_float64(cy_int8_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int8_bool(cy_int8_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int16_int8(cy_int16_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int16_int16(cy_int16_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int16_int32(cy_int16_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int16_int64(cy_int16_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int16_uint8(cy_int16_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int16_uint16(cy_int16_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int16_uint32(cy_int16_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int16_uint64(cy_int16_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float32_t _div_int16_float32(cy_int16_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float64_t _div_int16_float64(cy_int16_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int16_bool(cy_int16_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int32_int8(cy_int32_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int32_int16(cy_int32_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int32_int32(cy_int32_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int32_int64(cy_int32_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int32_uint8(cy_int32_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int32_uint16(cy_int32_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int32_uint32(cy_int32_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int32_uint64(cy_int32_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float32_t _div_int32_float32(cy_int32_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float64_t _div_int32_float64(cy_int32_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int32_bool(cy_int32_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int64_int8(cy_int64_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int64_int16(cy_int64_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int64_int32(cy_int64_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int64_int64(cy_int64_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int64_uint8(cy_int64_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int64_uint16(cy_int64_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int64_uint32(cy_int64_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int64_uint64(cy_int64_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float32_t _div_int64_float32(cy_int64_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float64_t _div_int64_float64(cy_int64_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_int64_bool(cy_int64_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint8_int8(cy_uint8_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint8_int16(cy_uint8_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint8_int32(cy_uint8_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint8_int64(cy_uint8_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint8_uint8(cy_uint8_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint8_uint16(cy_uint8_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint8_uint32(cy_uint8_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint8_uint64(cy_uint8_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float32_t _div_uint8_float32(cy_uint8_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float64_t _div_uint8_float64(cy_uint8_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint8_bool(cy_uint8_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint16_int8(cy_uint16_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint16_int16(cy_uint16_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint16_int32(cy_uint16_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint16_int64(cy_uint16_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint16_uint8(cy_uint16_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint16_uint16(cy_uint16_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint16_uint32(cy_uint16_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint16_uint64(cy_uint16_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float32_t _div_uint16_float32(cy_uint16_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float64_t _div_uint16_float64(cy_uint16_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint16_bool(cy_uint16_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint32_int8(cy_uint32_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint32_int16(cy_uint32_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint32_int32(cy_uint32_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint32_int64(cy_uint32_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint32_uint8(cy_uint32_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint32_uint16(cy_uint32_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint32_uint32(cy_uint32_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint32_uint64(cy_uint32_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float32_t _div_uint32_float32(cy_uint32_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float64_t _div_uint32_float64(cy_uint32_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint32_bool(cy_uint32_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint64_int8(cy_uint64_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint64_int16(cy_uint64_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint64_int32(cy_uint64_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint64_int64(cy_uint64_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint64_uint8(cy_uint64_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint64_uint16(cy_uint64_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint64_uint32(cy_uint64_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint64_uint64(cy_uint64_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float32_t _div_uint64_float32(cy_uint64_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float64_t _div_uint64_float64(cy_uint64_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_uint64_bool(cy_uint64_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float32_t _div_float32_int8(cy_float32_t a, cy_int8_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float32_t _div_float32_int16(cy_float32_t a, cy_int16_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float32_t _div_float32_int32(cy_float32_t a, cy_int32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float32_t _div_float32_int64(cy_float32_t a, cy_int64_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float32_t _div_float32_uint8(cy_float32_t a, cy_uint8_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float32_t _div_float32_uint16(cy_float32_t a, cy_uint16_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float32_t _div_float32_uint32(cy_float32_t a, cy_uint32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float32_t _div_float32_uint64(cy_float32_t a, cy_uint64_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float32_t _div_float32_float32(cy_float32_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float64_t _div_float32_float64(cy_float32_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float32_t _div_float32_bool(cy_float32_t a, cy_bool_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float64_t _div_float64_int8(cy_float64_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_float64_int16(cy_float64_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_float64_int32(cy_float64_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_float64_int64(cy_float64_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_float64_uint8(cy_float64_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_float64_uint16(cy_float64_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_float64_uint32(cy_float64_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_float64_uint64(cy_float64_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_float64_float32(cy_float64_t a, cy_float32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_float64_float64(cy_float64_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_float64_bool(cy_float64_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_bool_int8(cy_bool_t a, cy_int8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_bool_int16(cy_bool_t a, cy_int16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_bool_int32(cy_bool_t a, cy_int32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_bool_int64(cy_bool_t a, cy_int64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_bool_uint8(cy_bool_t a, cy_uint8_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_bool_uint16(cy_bool_t a, cy_uint16_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_bool_uint32(cy_bool_t a, cy_uint32_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_bool_uint64(cy_bool_t a, cy_uint64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float32_t _div_bool_float32(cy_bool_t a, cy_float32_t b) { return (cy_float32_t)a / (cy_float32_t)b; }
+extern "C" cy_float64_t _div_bool_float64(cy_bool_t a, cy_float64_t b) { return (cy_float64_t)a / (cy_float64_t)b; }
+extern "C" cy_float64_t _div_bool_bool(cy_bool_t a, cy_bool_t b) { return (cy_float64_t)a / (cy_float64_t)b; }

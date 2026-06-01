@@ -14,9 +14,17 @@ from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.mir.ir import (
     MirModule, MirFunction, MirBasicBlock, MirInstr, MirVar, MirOperand, Opcode,
 )
+from cyc.mir.type_helpers import MirTypeHelperMixin
 
 
-class MirLowerer:
+CONTAINER_FREE_FUNCTIONS = {
+    "list": "cy_list_free",
+    "dict": "cy_dict_free",
+    "set": "cy_set_free",
+}
+
+
+class MirLowerer(MirTypeHelperMixin):
     """Lower HIR to MIR."""
     
     def __init__(self):
@@ -27,9 +35,10 @@ class MirLowerer:
         self._class_methods: dict[str, set[str]] = {}  # class → mangled method names
         self._classes: dict[str, HirClass] = {}
         self._loop_stack: list[dict] = []  # {merge_label, continue_label}
+        self._for_depth = 0
         self._nested_functions: list[MirFunction] = []  # collected nested MIR functions
-        self._struct_vars: list[tuple[str, str]] = []  # (var_name, class_name) for RAII cleanup
-        self._scope_stack: list[int] = []  # lengths of _struct_vars at scope entry
+        self._cleanup_vars: list[tuple[str, str, str | None]] = []  # (kind, var_name, metadata)
+        self._scope_stack: list[int] = []  # lengths of _cleanup_vars at scope entry
         self._exc_flag: MirVar | None = None  # current exception flag variable
         self._grounding: GroundingSpace = grounding_for_module(None)
     
@@ -67,6 +76,8 @@ class MirLowerer:
         mir = MirModule(name=hir_module.name)
         for decl in hir_module.declarations:
             if isinstance(decl, HirFunction):
+                if getattr(decl, '_owner_class_name', None) or self._is_class_member_alias(decl):
+                    continue
                 if self._is_varargs_template(decl):
                     continue
                 mir_func = self._lower_function(decl)
@@ -80,6 +91,16 @@ class MirLowerer:
     def _is_varargs_template(self, func: HirFunction) -> bool:
         """Static *args calls are lowered through generated fixed-arity instances."""
         return any(param.is_args for param in func.params)
+
+    def _is_class_member_alias(self, func: HirFunction) -> bool:
+        if not func.params or func.params[0].name != 'self':
+            return False
+        source = func.source_name or func.name
+        for cls in self._classes.values():
+            for member in cls.members:
+                if isinstance(member, HirFunction) and (member is func or (member.source_name or member.name) == source):
+                    return True
+        return False
     
     def _lower_class(self, cls: HirClass, mir: MirModule):
         """Lower class methods as functions with mangled names."""
@@ -92,7 +113,7 @@ class MirLowerer:
     def _lower_method(self, func: HirFunction, cls: HirClass) -> MirFunction:
         """Lower a method. First param (self) is a struct pointer — no alloca needed."""
         self._var_map = {}
-        self._struct_vars = []
+        self._cleanup_vars = []
         mf = MirFunction(name=func.name, return_type=func.return_type)
         self._current_func = mf
         
@@ -148,7 +169,7 @@ class MirLowerer:
         if func.name.startswith('print__va_'):
             self._grounding = grounding_for_module(func.name)
         self._var_map = {}
-        self._struct_vars = []
+        self._cleanup_vars = []
         mf = MirFunction(name=func.name, return_type=func.return_type)
         self._current_func = mf
         
@@ -193,52 +214,79 @@ class MirLowerer:
         return mf
 
     def _emit_pending_destructors(self):
-        """Emit RAII destructor calls for constructed values that define __del__."""
+        """Emit scoped cleanup calls for constructed class values and owned containers."""
         if not self._current_func or not self._current_block:
             return
-        for var_name, cls_name in reversed(self._struct_vars):
-            mangled_dtor = f"{cls_name}____del__"
-            if mangled_dtor not in self._class_methods.get(cls_name, set()):
-                continue
-            alloc = self._var_map.get(var_name)
-            if not alloc:
-                continue
-            dtor_call = self._current_func.new_var("dtor")
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.CALL, dest=dtor_call,
-                lhs=MirOperand(kind='const', value=mangled_dtor),
-                rhs=MirOperand(kind='const', value=[alloc]),
-            ))
+        self._emit_cleanup_range(0, len(self._cleanup_vars))
+        self._cleanup_vars.clear()
 
     def _enter_scope(self):
-        """Mark the current _struct_vars length before entering a new scope."""
-        self._scope_stack.append(len(self._struct_vars))
+        """Mark the current cleanup stack length before entering a new scope."""
+        self._scope_stack.append(len(self._cleanup_vars))
 
     def _leave_scope(self):
-        """Emit destructors for struct vars created in the current scope, then pop."""
+        """Emit cleanup calls for values created in the current scope, then pop."""
         if not self._scope_stack or not self._current_block:
             return
         saved_len = self._scope_stack.pop()
-        current_len = len(self._struct_vars)
+        current_len = len(self._cleanup_vars)
         if current_len <= saved_len:
             return
-        # Emit destructors in reverse construction order for this scope
-        for idx in range(current_len - 1, saved_len - 1, -1):
-            var_name, cls_name = self._struct_vars[idx]
-            mangled_dtor = f"{cls_name}____del__"
-            if mangled_dtor not in self._class_methods.get(cls_name, set()):
-                continue
-            alloc = self._var_map.get(var_name)
-            if not alloc:
-                continue
-            dtor_call = self._current_func.new_var("dtor")
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.CALL, dest=dtor_call,
-                lhs=MirOperand(kind='const', value=mangled_dtor),
-                rhs=MirOperand(kind='const', value=[alloc]),
-            ))
-        # Remove the vars that went out of scope
-        del self._struct_vars[saved_len:current_len]
+        self._emit_cleanup_range(saved_len, current_len)
+        del self._cleanup_vars[saved_len:current_len]
+
+    def _emit_cleanup_range(self, start: int, end: int):
+        for idx in range(end - 1, start - 1, -1):
+            kind, var_name, metadata = self._cleanup_vars[idx]
+            if kind == "class":
+                self._emit_class_destructor(var_name, metadata)
+            elif kind in CONTAINER_FREE_FUNCTIONS:
+                self._emit_container_free(var_name, kind)
+
+    def _emit_class_destructor(self, var_name: str, cls_name: str | None):
+        if cls_name is None:
+            return
+        mangled_dtor = f"{cls_name}____del__"
+        if mangled_dtor not in self._class_methods.get(cls_name, set()):
+            return
+        alloc = self._alloc_for_name(var_name)
+        if not alloc:
+            return
+        dtor_call = self._current_func.new_var("dtor")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CALL, dest=dtor_call,
+            lhs=MirOperand(kind='const', value=mangled_dtor),
+            rhs=MirOperand(kind='const', value=[alloc]),
+        ))
+
+    def _emit_container_free(self, var_name: str, kind: str):
+        alloc = self._alloc_for_name(var_name)
+        if not alloc:
+            return
+        value_var = self._current_func.new_var(f"{kind}_cleanup")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=value_var,
+            lhs=MirOperand(kind='var', value=alloc),
+        ))
+        free_call = self._current_func.new_var(f"{kind}_free")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CALL,
+            dest=free_call,
+            lhs=MirOperand(kind='const', value=CONTAINER_FREE_FUNCTIONS[kind]),
+            rhs=MirOperand(kind='const', value=[value_var]),
+        ))
+
+    def _alloc_for_name(self, name: str) -> MirVar | None:
+        alloc = self._var_map.get(name)
+        if alloc is not None:
+            return alloc
+        if self._current_func is None:
+            return None
+        for local in self._current_func.locals:
+            if local.name == name:
+                return local
+        return None
 
     def _lower_stmt(self, stmt: HirStatement):
         if isinstance(stmt, HirVarDecl):
@@ -258,7 +306,12 @@ class MirLowerer:
         elif isinstance(stmt, HirTry):
             self._lower_try(stmt)
         elif isinstance(stmt, HirRaise):
+            if self._is_stop_iteration_raise(stmt) and self._for_depth > 0:
+                self._lower_break()
+                return
             self._lower_raise(stmt)
+        elif isinstance(stmt, HirDel):
+            self._lower_del(stmt)
         elif isinstance(stmt, HirNonlocal):
             pass
         elif isinstance(stmt, HirGlobal):
@@ -272,6 +325,36 @@ class MirLowerer:
             self._lower_continue()
         elif isinstance(stmt, HirPass):
             pass
+
+    def _lower_del(self, stmt: HirDel):
+        target_var, _ = self._lower_expr(stmt.target)
+        target_type = self._canonical_type(stmt.target.resolved_type)
+        if not isinstance(target_type, HirRefType):
+            raise TypeError("del target must be ref[T]")
+        class_name = self._class_name_from_type(target_type.inner)
+        if class_name is None:
+            raise TypeError("del currently supports only ref[class]")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.DELETE_OBJECT,
+            lhs=MirOperand(kind='var', value=target_var),
+            rhs=MirOperand(kind='const', value={"class_name": class_name}),
+        ))
+        if isinstance(stmt.target, HirNameRef):
+            target_slot = self._var_map.get(stmt.target.name)
+            if target_slot is not None:
+                null_ref = self._current_func.new_var("null_ref")
+                null_ref.type = target_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.ADD,
+                    dest=null_ref,
+                    lhs=MirOperand(kind='const', value=0, type=target_type),
+                    rhs=MirOperand(kind='const', value=0, type=target_type),
+                ))
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=null_ref),
+                    rhs=MirOperand(kind='var', value=target_slot),
+                ))
     
     def _lower_var_decl(self, decl: HirVarDecl):
         mf = self._current_func
@@ -338,9 +421,19 @@ class MirLowerer:
                 lhs=MirOperand(kind='var', value=val),
                 rhs=MirOperand(kind='var', value=alloc_var),
             ))
+            self._register_owned_container(decl.name, decl_type)
 
     def _is_ref_like_type(self, typ) -> bool:
         return isinstance(typ, (HirRefType, HirCrefType, HirUrefType, HirVrefType))
+
+    def _register_owned_container(self, name: str, typ) -> None:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirListType):
+            self._cleanup_vars.append(("list", name, None))
+        elif isinstance(typ, HirDictType):
+            self._cleanup_vars.append(("dict", name, None))
+        elif isinstance(typ, HirSetType):
+            self._cleanup_vars.append(("set", name, None))
     
     def _lower_ctor_var_decl(self, decl: HirVarDecl):
         """Lower a constructor call: p = Point(args)."""
@@ -365,7 +458,7 @@ class MirLowerer:
                             mangled = ol.name if ol.name.startswith(f"{class_name}__") else f"{class_name}__{ol.name}"
                             break
 
-        self._struct_vars.append((decl.name, class_name))
+        self._cleanup_vars.append(("class", decl.name, class_name))
 
         alloc_var = MirVar(name=f"%{decl.name}_addr", type_hint=class_name)
         mf.locals.append(alloc_var)
@@ -409,6 +502,10 @@ class MirLowerer:
         if isinstance(getattr(expr, "resolved_type", None), HirVrefType):
             inner = expr.resolved_type.inner
             if isinstance(inner, HirUnresolvedType):
+                return inner.name
+        if isinstance(getattr(expr, "resolved_type", None), (HirRefType, HirCrefType)):
+            inner = expr.resolved_type.inner
+            if isinstance(inner, HirUnresolvedType) and inner.name in self._class_fields:
                 return inner.name
         if isinstance(expr, HirNameRef):
             var = self._var_map.get(expr.name)
@@ -470,11 +567,13 @@ class MirLowerer:
                     lhs=MirOperand(kind='var', value=val),
                 ))
                 val = load_v
+            self._emit_pending_destructors()
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.RET,
                 lhs=MirOperand(kind='var', value=val),
             )
         else:
+            self._emit_pending_destructors()
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
     
     def _lower_assign(self, stmt: HirAssign):
@@ -484,20 +583,32 @@ class MirLowerer:
             return
         if isinstance(stmt.target, HirSubscript):
             if isinstance(stmt.target.index, HirSlice):
-                raise NotImplementedError("slice assignment lowering not implemented yet")
-            obj_var, _ = self._lower_expr(stmt.target.obj)
-            idx_var, _ = self._lower_expr(stmt.target.index)
-            if hasattr(obj_var, 'type_hint') and obj_var.type_hint:
-                cls_name = obj_var.type_hint
-                mangled = f"{cls_name}____setitem__"
-                if mangled in self._class_methods.get(cls_name, set()):
-                    call_v = self._current_func.new_var("setitem")
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.CALL, dest=call_v,
-                        lhs=MirOperand(kind='const', value=mangled),
-                        rhs=MirOperand(kind='const', value=[obj_var, idx_var, val]),
-                    ))
+                if self._lower_slice_assign(stmt.target, val):
                     return
+                raise NotImplementedError("slice assignment lowering not implemented for this type")
+            target_obj_type = self._canonical_type(stmt.target.obj.resolved_type)
+            if isinstance(target_obj_type, HirDictType):
+                dict_var, _ = self._lower_expr(stmt.target.obj)
+                key_var, _ = self._lower_expr(stmt.target.index)
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.DICT_SET,
+                    lhs=MirOperand(kind='var', value=dict_var),
+                    rhs=MirOperand(kind='const', value={
+                        "key_type": target_obj_type.key,
+                        "value_type": target_obj_type.value,
+                        "key": key_var,
+                        "value": val,
+                    }),
+                ))
+                return
+            elem_addr = self._lower_subscript_addr(stmt.target)
+            if elem_addr is not None:
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=val),
+                    rhs=MirOperand(kind='var', value=elem_addr),
+                ))
+                return
             raise NotImplementedError("subscript assignment lowering not implemented for this type")
         if isinstance(stmt.target, HirAttr):
             # Field assignment: obj.field = expr → GEP + store
@@ -743,17 +854,753 @@ class MirLowerer:
     
     def _lower_for(self, stmt: HirFor):
         """Lower for loop. Uses range intrinsic or iterator protocol."""
-        mf = self._current_func
-        
-        is_range = (isinstance(stmt.iterable, HirCall) and
-                    isinstance(stmt.iterable.callee, HirNameRef) and
-                    stmt.iterable.callee.name == 'range' and
-                    len(stmt.iterable.args) >= 1)
-        
-        if is_range:
-            self._lower_for_range(stmt)
+        self._for_depth += 1
+        try:
+            is_range = (isinstance(stmt.iterable, HirCall) and
+                        isinstance(stmt.iterable.callee, HirNameRef) and
+                        stmt.iterable.callee.name == 'range' and
+                        len(stmt.iterable.args) >= 1)
+            enumerate_source_type = self._enumerate_source_type(stmt)
+            iterable_type = self._canonical_type(stmt.iterable.resolved_type)
+
+            if is_range:
+                self._lower_for_range(stmt)
+            elif isinstance(enumerate_source_type, HirListType):
+                self._lower_for_enumerate_list(stmt, enumerate_source_type)
+            elif isinstance(enumerate_source_type, HirArrayType):
+                self._lower_for_enumerate_array(stmt, enumerate_source_type)
+            elif isinstance(enumerate_source_type, HirTupleType):
+                self._lower_for_enumerate_tuple(stmt, enumerate_source_type)
+            elif isinstance(enumerate_source_type, HirDictType):
+                self._lower_for_enumerate_dict(stmt, enumerate_source_type)
+            elif isinstance(enumerate_source_type, HirSetType):
+                self._lower_for_enumerate_set(stmt, enumerate_source_type)
+            elif isinstance(iterable_type, HirListType):
+                self._lower_for_list(stmt, iterable_type)
+            elif isinstance(iterable_type, HirDictType):
+                self._lower_for_dict(stmt, iterable_type)
+            elif isinstance(iterable_type, HirSetType):
+                self._lower_for_set(stmt, iterable_type)
+            elif isinstance(iterable_type, HirArrayType):
+                self._lower_for_array(stmt, iterable_type)
+            elif isinstance(iterable_type, HirTupleType):
+                self._lower_for_tuple(stmt, iterable_type)
+            else:
+                self._lower_for_general(stmt)
+        finally:
+            self._for_depth -= 1
+
+    def _bind_loop_target(self, name: str, typ=None) -> tuple[MirVar | None, MirVar]:
+        """Create a stack slot for a for-loop target and remember any shadowed binding."""
+        old_binding = self._var_map.get(name)
+        if old_binding is None:
+            alloc = MirVar(name=f"%{name}_addr", type=typ)
+            self._current_func.locals.append(alloc)
         else:
-            self._lower_for_general(stmt)
+            alloc = self._current_func.new_var(f"{name}_addr")
+            alloc.type = typ
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
+        self._var_map[name] = alloc
+        return old_binding, alloc
+
+    def _restore_loop_target(self, name: str, old_binding: MirVar | None):
+        if old_binding is None:
+            self._var_map.pop(name, None)
+        else:
+            self._var_map[name] = old_binding
+
+    def _enumerate_source_type(self, stmt: HirFor):
+        if not (
+            isinstance(stmt.iterable, HirCall)
+            and isinstance(stmt.iterable.callee, HirNameRef)
+            and stmt.iterable.callee.name == 'enumerate'
+            and len(stmt.iterable.args) == 1
+            and not stmt.iterable.kwargs
+        ):
+            return None
+        return self._canonical_type(stmt.iterable.args[0].resolved_type)
+
+    def _lower_for_list(self, stmt: HirFor, list_type: HirListType):
+        """Lower `for x in list[T]` to an index loop over the list runtime."""
+        if len(stmt.targets) != 1:
+            raise TypeError("for over list expects one target")
+        list_var, _ = self._lower_expr(stmt.iterable)
+        self._lower_list_index_loop(
+            stmt,
+            list_type,
+            list_var,
+            [(stmt.targets[0], list_type.inner, "value")],
+        )
+
+    def _lower_for_enumerate_list(self, stmt: HirFor, list_type: HirListType):
+        if len(stmt.targets) != 2:
+            raise TypeError("enumerate(list) expects two targets")
+        list_var, _ = self._lower_expr(stmt.iterable.args[0])
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._lower_list_index_loop(
+            stmt,
+            list_type,
+            list_var,
+            [
+                (stmt.targets[0], int64_type, "index"),
+                (stmt.targets[1], list_type.inner, "value"),
+            ],
+        )
+
+    def _lower_for_dict(self, stmt: HirFor, dict_type: HirDictType):
+        """Lower `for key in dict[K, V]` to an index loop over occupied key slots."""
+        if len(stmt.targets) != 1:
+            raise TypeError("for over dict expects one key target")
+        dict_var, _ = self._lower_expr(stmt.iterable)
+        self._lower_hash_index_loop(
+            stmt=stmt,
+            collection_var=dict_var,
+            value_type=dict_type.key,
+            target_specs=[(stmt.targets[0], dict_type.key, "value")],
+            len_opcode=Opcode.DICT_LEN,
+            addr_opcode=Opcode.DICT_KEY_ADDR,
+            addr_meta_key="key_type",
+            value_prefix="dict",
+        )
+
+    def _lower_for_enumerate_dict(self, stmt: HirFor, dict_type: HirDictType):
+        if len(stmt.targets) != 2:
+            raise TypeError("enumerate(dict) expects two targets")
+        dict_var, _ = self._lower_expr(stmt.iterable.args[0])
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._lower_hash_index_loop(
+            stmt=stmt,
+            collection_var=dict_var,
+            value_type=dict_type.key,
+            target_specs=[
+                (stmt.targets[0], int64_type, "index"),
+                (stmt.targets[1], dict_type.key, "value"),
+            ],
+            len_opcode=Opcode.DICT_LEN,
+            addr_opcode=Opcode.DICT_KEY_ADDR,
+            addr_meta_key="key_type",
+            value_prefix="dict",
+        )
+
+    def _lower_for_set(self, stmt: HirFor, set_type: HirSetType):
+        """Lower `for item in set[T]` to an index loop over occupied element slots."""
+        if len(stmt.targets) != 1:
+            raise TypeError("for over set expects one element target")
+        set_var, _ = self._lower_expr(stmt.iterable)
+        self._lower_hash_index_loop(
+            stmt=stmt,
+            collection_var=set_var,
+            value_type=set_type.inner,
+            target_specs=[(stmt.targets[0], set_type.inner, "value")],
+            len_opcode=Opcode.SET_LEN,
+            addr_opcode=Opcode.SET_ELEM_ADDR,
+            addr_meta_key="elem_type",
+            value_prefix="set",
+        )
+
+    def _lower_for_enumerate_set(self, stmt: HirFor, set_type: HirSetType):
+        if len(stmt.targets) != 2:
+            raise TypeError("enumerate(set) expects two targets")
+        set_var, _ = self._lower_expr(stmt.iterable.args[0])
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._lower_hash_index_loop(
+            stmt=stmt,
+            collection_var=set_var,
+            value_type=set_type.inner,
+            target_specs=[
+                (stmt.targets[0], int64_type, "index"),
+                (stmt.targets[1], set_type.inner, "value"),
+            ],
+            len_opcode=Opcode.SET_LEN,
+            addr_opcode=Opcode.SET_ELEM_ADDR,
+            addr_meta_key="elem_type",
+            value_prefix="set",
+        )
+
+    def _lower_hash_index_loop(self, stmt: HirFor, collection_var: MirVar, value_type: HirType, target_specs: list[tuple[str, HirType, str]], len_opcode: Opcode, addr_opcode: Opcode, addr_meta_key: str, value_prefix: str):
+        mf = self._current_func
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+
+        old_bindings: list[tuple[str, MirVar | None]] = []
+        target_allocs: dict[str, MirVar] = {}
+        for target_name, target_type, _ in target_specs:
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            old_bindings.append((target_name, old_binding))
+            target_allocs[target_name] = alloc
+
+        len_var = mf.new_var(f"{value_prefix}_len")
+        len_var.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=len_opcode,
+            dest=len_var,
+            lhs=MirOperand(kind='var', value=collection_var),
+        ))
+
+        idx_alloc = mf.new_var(f"{value_prefix}_idx_addr")
+        idx_alloc.type = int64_type
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc))
+        zero = self._zero_value(mf, int64_type)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=zero),
+            rhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+
+        cond_block = mf.new_block(f"for_{value_prefix}_cond")
+        body_block = mf.new_block(f"for_{value_prefix}_body")
+        step_block = mf.new_block(f"for_{value_prefix}_step")
+        merge_block = mf.new_block(f"for_{value_prefix}_merge")
+        self._loop_stack.append({'merge': merge_block.label, 'continue': step_block.label})
+
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=cond_block.label),
+        )
+
+        self._current_block = cond_block
+        idx_val = mf.new_var(f"{value_prefix}_idx")
+        idx_val.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=idx_val,
+            lhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        cond_val = mf.new_var(f"{value_prefix}_has_next")
+        cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_LT,
+            dest=cond_val,
+            lhs=MirOperand(kind='var', value=idx_val),
+            rhs=MirOperand(kind='var', value=len_var),
+        ))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind='var', value=cond_val),
+            rhs=MirOperand(kind='const', value=(body_block.label, merge_block.label)),
+        )
+
+        self._current_block = body_block
+        for target_name, _, source in target_specs:
+            if source == "index":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=idx_val),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+        value_addr = mf.new_var(f"{value_prefix}_iter_addr")
+        value_addr.type = value_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=addr_opcode,
+            dest=value_addr,
+            lhs=MirOperand(kind='var', value=collection_var),
+            rhs=MirOperand(kind='const', value={
+                addr_meta_key: value_type,
+                "index": idx_val,
+            }),
+        ))
+        value_var = mf.new_var(f"{value_prefix}_iter_value")
+        value_var.type = value_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=value_var,
+            lhs=MirOperand(kind='var', value=value_addr),
+        ))
+        for target_name, _, source in target_specs:
+            if source == "value":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=value_var),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+
+        self._enter_scope()
+        for s in stmt.body:
+            self._lower_stmt(s)
+        self._leave_scope()
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind='const', value=step_block.label),
+            )
+
+        self._current_block = step_block
+        step_idx = mf.new_var(f"{value_prefix}_idx")
+        step_idx.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=step_idx,
+            lhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        one = mf.new_var("one")
+        one.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=one,
+            lhs=MirOperand(kind='const', value=1, type=int64_type),
+            rhs=MirOperand(kind='const', value=0, type=int64_type),
+        ))
+        next_idx = mf.new_var(f"{value_prefix}_next_idx")
+        next_idx.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=next_idx,
+            lhs=MirOperand(kind='var', value=step_idx),
+            rhs=MirOperand(kind='var', value=one),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=next_idx),
+            rhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=cond_block.label),
+        )
+
+        self._current_block = merge_block
+        self._loop_stack.pop()
+        for target_name, old_binding in reversed(old_bindings):
+            self._restore_loop_target(target_name, old_binding)
+
+    def _lower_for_enumerate_array(self, stmt: HirFor, array_type: HirArrayType):
+        if len(stmt.targets) != 2:
+            raise TypeError("enumerate(array) expects two targets")
+        array_var = self._lower_lvalue_addr(stmt.iterable.args[0])
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._lower_array_index_loop(
+            stmt,
+            array_type,
+            array_var,
+            [
+                (stmt.targets[0], int64_type, "index"),
+                (stmt.targets[1], array_type.inner, "value"),
+            ],
+        )
+
+    def _lower_for_enumerate_tuple(self, stmt: HirFor, tuple_type: HirTupleType):
+        if len(stmt.targets) != 2:
+            raise TypeError("enumerate(tuple) expects two targets")
+        tuple_var = self._lower_lvalue_addr(stmt.iterable.args[0])
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        target_decls = getattr(stmt, "_target_decls", None) or []
+        value_type = target_decls[1].resolved_type if len(target_decls) >= 2 else (
+            tuple_type.elements[0] if tuple_type.elements else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        )
+        self._lower_tuple_static_loop(
+            stmt,
+            tuple_type,
+            tuple_var,
+            [
+                (stmt.targets[0], int64_type, "index"),
+                (stmt.targets[1], value_type, "value"),
+            ],
+        )
+
+    def _lower_list_index_loop(self, stmt: HirFor, list_type: HirListType, list_var: MirVar, target_specs: list[tuple[str, HirType, str]]):
+        mf = self._current_func
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+
+        old_bindings: list[tuple[str, MirVar | None]] = []
+        target_allocs: dict[str, MirVar] = {}
+        for target_name, target_type, _ in target_specs:
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            old_bindings.append((target_name, old_binding))
+            target_allocs[target_name] = alloc
+        len_var = mf.new_var("list_len")
+        len_var.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LIST_LEN,
+            dest=len_var,
+            lhs=MirOperand(kind='var', value=list_var),
+        ))
+
+        idx_alloc = mf.new_var("list_idx_addr")
+        idx_alloc.type = int64_type
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc))
+        zero = self._zero_value(mf, int64_type)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=zero),
+            rhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+
+        cond_block = mf.new_block("for_list_cond")
+        body_block = mf.new_block("for_list_body")
+        step_block = mf.new_block("for_list_step")
+        merge_block = mf.new_block("for_list_merge")
+        self._loop_stack.append({'merge': merge_block.label, 'continue': step_block.label})
+
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=cond_block.label),
+        )
+
+        self._current_block = cond_block
+        idx_val = mf.new_var("list_idx")
+        idx_val.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=idx_val,
+            lhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        cond_val = mf.new_var("list_has_next")
+        cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_LT,
+            dest=cond_val,
+            lhs=MirOperand(kind='var', value=idx_val),
+            rhs=MirOperand(kind='var', value=len_var),
+        ))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind='var', value=cond_val),
+            rhs=MirOperand(kind='const', value=(body_block.label, merge_block.label)),
+        )
+
+        self._current_block = body_block
+        for target_name, _, source in target_specs:
+            if source == "index":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=idx_val),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+        elem_addr = mf.new_var("list_iter_elem")
+        elem_addr.type = list_type.inner
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LIST_GET_ADDR,
+            dest=elem_addr,
+            lhs=MirOperand(kind='var', value=list_var),
+            rhs=MirOperand(kind='const', value={
+                "elem_type": list_type.inner,
+                "index": idx_val,
+            }),
+        ))
+        elem_val = mf.new_var("list_iter_value")
+        elem_val.type = list_type.inner
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=elem_val,
+            lhs=MirOperand(kind='var', value=elem_addr),
+        ))
+        for target_name, _, source in target_specs:
+            if source == "value":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=elem_val),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+
+        self._enter_scope()
+        for s in stmt.body:
+            self._lower_stmt(s)
+        self._leave_scope()
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind='const', value=step_block.label),
+            )
+
+        self._current_block = step_block
+        step_idx = mf.new_var("list_idx")
+        step_idx.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=step_idx,
+            lhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        one = mf.new_var("one")
+        one.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=one,
+            lhs=MirOperand(kind='const', value=1, type=int64_type),
+            rhs=MirOperand(kind='const', value=0, type=int64_type),
+        ))
+        next_idx = mf.new_var("list_next_idx")
+        next_idx.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=next_idx,
+            lhs=MirOperand(kind='var', value=step_idx),
+            rhs=MirOperand(kind='var', value=one),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=next_idx),
+            rhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=cond_block.label),
+        )
+
+        self._current_block = merge_block
+        self._loop_stack.pop()
+        for target_name, old_binding in reversed(old_bindings):
+            self._restore_loop_target(target_name, old_binding)
+
+    def _lower_for_array(self, stmt: HirFor, array_type: HirArrayType):
+        """Lower `for x in array[T, N]` to a fixed-size index loop."""
+        if len(stmt.targets) != 1:
+            raise TypeError("for over array expects one target")
+        array_var = self._lower_lvalue_addr(stmt.iterable)
+        self._lower_array_index_loop(
+            stmt,
+            array_type,
+            array_var,
+            [(stmt.targets[0], array_type.inner, "value")],
+        )
+
+    def _lower_array_index_loop(self, stmt: HirFor, array_type: HirArrayType, array_var: MirVar, target_specs: list[tuple[str, HirType, str]]):
+        """Lower array iteration to a fixed-size index loop."""
+        mf = self._current_func
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+
+        old_bindings: list[tuple[str, MirVar | None]] = []
+        target_allocs: dict[str, MirVar] = {}
+        for target_name, target_type, _ in target_specs:
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            old_bindings.append((target_name, old_binding))
+            target_allocs[target_name] = alloc
+        idx_alloc = mf.new_var("array_idx_addr")
+        idx_alloc.type = int64_type
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc))
+        zero = self._zero_value(mf, int64_type)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=zero),
+            rhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+
+        cond_block = mf.new_block("for_array_cond")
+        body_block = mf.new_block("for_array_body")
+        step_block = mf.new_block("for_array_step")
+        merge_block = mf.new_block("for_array_merge")
+        self._loop_stack.append({'merge': merge_block.label, 'continue': step_block.label})
+
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=cond_block.label),
+        )
+
+        self._current_block = cond_block
+        idx_val = mf.new_var("array_idx")
+        idx_val.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=idx_val,
+            lhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        cond_val = mf.new_var("array_has_next")
+        cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_LT,
+            dest=cond_val,
+            lhs=MirOperand(kind='var', value=idx_val),
+            rhs=MirOperand(kind='const', value=self._array_size(array_type), type=int64_type),
+        ))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind='var', value=cond_val),
+            rhs=MirOperand(kind='const', value=(body_block.label, merge_block.label)),
+        )
+
+        self._current_block = body_block
+        for target_name, _, source in target_specs:
+            if source == "index":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=idx_val),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+        elem_addr = mf.new_var("array_iter_elem")
+        elem_addr.type = array_type.inner
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=elem_addr,
+            lhs=MirOperand(kind='var', value=array_var),
+            rhs=MirOperand(kind='var', value=idx_val),
+        ))
+        elem_val = mf.new_var("array_iter_value")
+        elem_val.type = array_type.inner
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=elem_val,
+            lhs=MirOperand(kind='var', value=elem_addr),
+        ))
+        for target_name, _, source in target_specs:
+            if source == "value":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=elem_val),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+
+        self._enter_scope()
+        for s in stmt.body:
+            self._lower_stmt(s)
+        self._leave_scope()
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind='const', value=step_block.label),
+            )
+
+        self._current_block = step_block
+        step_idx = mf.new_var("array_idx")
+        step_idx.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=step_idx,
+            lhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        one = mf.new_var("one")
+        one.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=one,
+            lhs=MirOperand(kind='const', value=1, type=int64_type),
+            rhs=MirOperand(kind='const', value=0, type=int64_type),
+        ))
+        next_idx = mf.new_var("array_next_idx")
+        next_idx.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=next_idx,
+            lhs=MirOperand(kind='var', value=step_idx),
+            rhs=MirOperand(kind='var', value=one),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=next_idx),
+            rhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=cond_block.label),
+        )
+
+        self._current_block = merge_block
+        self._loop_stack.pop()
+        for target_name, old_binding in reversed(old_bindings):
+            self._restore_loop_target(target_name, old_binding)
+
+    def _lower_for_tuple(self, stmt: HirFor, tuple_type: HirTupleType):
+        """Lower tuple iteration by statically unrolling the body."""
+        if len(stmt.targets) != 1:
+            raise TypeError("for over tuple expects one target")
+        if not tuple_type.elements:
+            return
+
+        tuple_var = self._lower_lvalue_addr(stmt.iterable)
+        value_type = getattr(stmt, "_target_decls", [None])[0].resolved_type if getattr(stmt, "_target_decls", None) else tuple_type.elements[0]
+        self._lower_tuple_static_loop(
+            stmt,
+            tuple_type,
+            tuple_var,
+            [(stmt.targets[0], value_type, "value")],
+        )
+
+    def _lower_tuple_static_loop(self, stmt: HirFor, tuple_type: HirTupleType, tuple_var: MirVar, target_specs: list[tuple[str, HirType, str]]):
+        """Lower tuple iteration by statically replaying the body for each element."""
+        if not tuple_type.elements:
+            return
+        mf = self._current_func
+        merge_block = mf.new_block("for_tuple_merge")
+        iter_blocks = [mf.new_block(f"for_tuple_body{idx}") for idx, _ in enumerate(tuple_type.elements)]
+        loop_info = {'merge': merge_block.label, 'continue': merge_block.label}
+        self._loop_stack.append(loop_info)
+
+        old_bindings: list[tuple[str, MirVar | None]] = []
+        target_allocs: dict[str, MirVar] = {}
+        for target_name, target_type, _ in target_specs:
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            old_bindings.append((target_name, old_binding))
+            target_allocs[target_name] = alloc
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=iter_blocks[0].label),
+        )
+        try:
+            for idx, elem_type in enumerate(tuple_type.elements):
+                self._current_block = iter_blocks[idx]
+                next_label = iter_blocks[idx + 1].label if idx + 1 < len(iter_blocks) else merge_block.label
+                loop_info['continue'] = next_label
+                elem_addr = self._current_func.new_var("tuple_iter_elem")
+                elem_addr.type = elem_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.GEP,
+                    dest=elem_addr,
+                    lhs=MirOperand(kind='var', value=tuple_var),
+                    rhs=MirOperand(kind='const', value=idx),
+                ))
+                elem_val = self._current_func.new_var("tuple_iter_value")
+                elem_val.type = elem_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.LOAD,
+                    dest=elem_val,
+                    lhs=MirOperand(kind='var', value=elem_addr),
+                ))
+                for target_name, _, source in target_specs:
+                    if source == "index":
+                        index_val = self._current_func.new_var("tuple_iter_index")
+                        index_val.type = int64_type
+                        self._current_block.instructions.append(MirInstr(
+                            opcode=Opcode.ADD,
+                            dest=index_val,
+                            lhs=MirOperand(kind='const', value=idx, type=int64_type),
+                            rhs=MirOperand(kind='const', value=0, type=int64_type),
+                        ))
+                        self._current_block.instructions.append(MirInstr(
+                            opcode=Opcode.STORE,
+                            lhs=MirOperand(kind='var', value=index_val),
+                            rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                        ))
+                    elif source == "value":
+                        value_to_store = self._coerce_tuple_iter_value(elem_val, elem_type, target_allocs[target_name].type)
+                        self._current_block.instructions.append(MirInstr(
+                            opcode=Opcode.STORE,
+                            lhs=MirOperand(kind='var', value=value_to_store),
+                            rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                        ))
+
+                self._enter_scope()
+                for body_stmt in stmt.body:
+                    self._lower_stmt(body_stmt)
+                self._leave_scope()
+                if self._current_block.terminator is None:
+                    self._current_block.terminator = MirInstr(
+                        opcode=Opcode.BR,
+                        lhs=MirOperand(kind='const', value=next_label),
+                    )
+        finally:
+            self._loop_stack.pop()
+            for target_name, old_binding in reversed(old_bindings):
+                self._restore_loop_target(target_name, old_binding)
+        self._current_block = merge_block
+
+    def _coerce_tuple_iter_value(self, value_var: MirVar, value_type: HirType, target_type: HirType | None) -> MirVar:
+        target_type = self._canonical_type(target_type)
+        if not isinstance(target_type, HirVariantType):
+            return value_var
+        selected_index = self._variant_member_index(target_type, value_type)
+        if selected_index is None:
+            raise TypeError(f"Cannot store tuple element {value_type} in loop target {target_type}")
+        variant_var = self._current_func.new_var("tuple_iter_variant")
+        variant_var.type = target_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.VARIANT_NEW,
+            dest=variant_var,
+            lhs=MirOperand(kind='var', value=value_var),
+            rhs=MirOperand(kind='const', value={
+                "variant_type": target_type,
+                "selected_index": selected_index,
+                "value_type": value_type,
+            }),
+        ))
+        return variant_var
     
     def _lower_for_range(self, stmt: HirFor):
         """Optimized range-based for loop."""
@@ -782,10 +1629,8 @@ class MirLowerer:
             return
 
         loop_var = stmt.target
-        alloc = MirVar(name=f"%{loop_var}_addr")
-        mf.locals.append(alloc)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
-        self._var_map[loop_var] = alloc
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        old_binding, alloc = self._bind_loop_target(loop_var, int64_type)
         
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
@@ -794,8 +1639,9 @@ class MirLowerer:
         
         cond_block = mf.new_block("for_cond")
         body_block = mf.new_block("for_body")
+        step_block = mf.new_block("for_step")
         merge_block = mf.new_block("for_merge")
-        self._loop_stack.append({'merge': merge_block.label, 'continue': cond_block.label})
+        self._loop_stack.append({'merge': merge_block.label, 'continue': step_block.label})
         
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR, lhs=MirOperand(kind='const', value=cond_block.label))
@@ -817,22 +1663,29 @@ class MirLowerer:
         self._leave_scope()
         
         if self._current_block.terminator is None:
-            load2 = mf.new_var("load")
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.LOAD, dest=load2, lhs=MirOperand(kind='var', value=alloc)))
-            inc_v = mf.new_var("inc")
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.ADD, dest=inc_v,
-                lhs=MirOperand(kind='var', value=load2),
-                rhs=MirOperand(kind='var', value=step_val)))
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE, lhs=MirOperand(kind='var', value=inc_v),
-                rhs=MirOperand(kind='var', value=alloc)))
             self._current_block.terminator = MirInstr(
-                opcode=Opcode.BR, lhs=MirOperand(kind='const', value=cond_block.label))
+                opcode=Opcode.BR, lhs=MirOperand(kind='const', value=step_block.label))
+
+        self._current_block = step_block
+        load2 = mf.new_var("load")
+        load2.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD, dest=load2, lhs=MirOperand(kind='var', value=alloc)))
+        inc_v = mf.new_var("inc")
+        inc_v.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD, dest=inc_v,
+            lhs=MirOperand(kind='var', value=load2),
+            rhs=MirOperand(kind='var', value=step_val)))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE, lhs=MirOperand(kind='var', value=inc_v),
+            rhs=MirOperand(kind='var', value=alloc)))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR, lhs=MirOperand(kind='const', value=cond_block.label))
         
         self._current_block = merge_block
         self._loop_stack.pop()
+        self._restore_loop_target(loop_var, old_binding)
     
     def _lower_for_general(self, stmt: HirFor):
         """General iterator-based for loop using __iter__/__next__ with StopIteration."""
@@ -843,15 +1696,10 @@ class MirLowerer:
         
         self._loop_stack.append({'merge': merge_block.label, 'continue': cond_block.label})
         
-        # Alloca for loop variable
-        loop_var = stmt.target
-        alloc = MirVar(name=f"%{loop_var}_addr")
-        mf.locals.append(alloc)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
-        self._var_map[loop_var] = alloc
-        
         # iter_var = iterable.__iter__()
         iterable_var, _ = self._lower_expr(stmt.iterable)
+        loop_var = stmt.target
+        old_binding, alloc = self._bind_loop_target(loop_var)
         iter_var = mf.new_var("iter")
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.CALL, dest=iter_var,
@@ -891,6 +1739,7 @@ class MirLowerer:
         
         self._current_block = merge_block
         self._loop_stack.pop()
+        self._restore_loop_target(loop_var, old_binding)
     
     def _make_const_0(self, mf):
         v = mf.new_var("zero")
@@ -905,6 +1754,25 @@ class MirLowerer:
             opcode=Opcode.ADD, dest=v,
             lhs=MirOperand(kind='const', value=1), rhs=MirOperand(kind='const', value=0)))
         return v
+
+    def _zero_value(self, mf, typ):
+        v = mf.new_var("zero")
+        v.type = typ
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD, dest=v,
+            lhs=MirOperand(kind='const', value=0, type=typ),
+            rhs=MirOperand(kind='const', value=0, type=typ),
+        ))
+        return v
+
+    def _array_size(self, typ) -> int:
+        typ = self._canonical_type(typ)
+        if not isinstance(typ, HirArrayType):
+            raise TypeError(f"Expected array type, got {typ}")
+        size = typ.size
+        if hasattr(size, "value"):
+            size = size.value
+        return int(size)
 
     def _emit_range_condition(self, cur_val: MirVar, end_val: MirVar, step_val: MirVar, step_expr: HirExpression | None) -> MirVar:
         mf = self._current_func
@@ -997,6 +1865,12 @@ class MirLowerer:
             # Check if the name is a known class
             return type_ann.name in self._class_fields
         return False
+
+    def _class_name_from_type(self, typ) -> str | None:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirUnresolvedType) and typ.name in self._class_fields:
+            return typ.name
+        return None
     
     def _lower_raise(self, stmt: HirRaise):
         """Set exception flag to trigger catch block."""
@@ -1138,6 +2012,8 @@ class MirLowerer:
                 # For struct-type variables, return the alloca pointer directly (no LOAD)
                 if hasattr(alloc, 'type_hint') and alloc.type_hint:
                     return alloc, None
+                if isinstance(self._canonical_type(expr.resolved_type or alloc.type), HirArrayType):
+                    return alloc, expr.resolved_type or alloc.type
                 v = self._current_func.new_var("load")
                 v.type = expr.resolved_type or alloc.type
                 self._current_block.instructions.append(MirInstr(
@@ -1148,9 +2024,72 @@ class MirLowerer:
             raise NameError(f"Unknown variable during MIR lowering: {expr.name}")
         
         elif isinstance(expr, HirBinOp):
+            if expr.op in ('in', 'notin', 'not in'):
+                rv, _ = self._lower_expr(expr.right)
+                lv, _ = self._lower_expr(expr.left)
+                container_type = self._canonical_type(expr.right.resolved_type)
+                v = mf.new_var("contains")
+                v.type = expr.resolved_type
+                if isinstance(container_type, HirDictType):
+                    opcode = Opcode.DICT_CONTAINS
+                    meta = {"key_type": container_type.key, "key": lv}
+                elif isinstance(container_type, HirSetType):
+                    opcode = Opcode.SET_CONTAINS
+                    meta = {"elem_type": container_type.inner, "value": lv}
+                else:
+                    raise NotImplementedError(f"membership lowering not implemented for {container_type}")
+                self._current_block.instructions.append(MirInstr(
+                    opcode=opcode,
+                    dest=v,
+                    lhs=MirOperand(kind='var', value=rv),
+                    rhs=MirOperand(kind='const', value=meta),
+                ))
+                if expr.op in ('notin', 'not in'):
+                    neg = mf.new_var("not_contains")
+                    neg.type = expr.resolved_type
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.CMP_EQ,
+                        dest=neg,
+                        lhs=MirOperand(kind='var', value=v),
+                        rhs=MirOperand(kind='const', value=0),
+                    ))
+                    return neg, expr.resolved_type
+                return v, expr.resolved_type
+
             # Check for operator overloading on left operand
             lv, _ = self._lower_expr(expr.left)
             rv, _ = self._lower_expr(expr.right)
+
+            if isinstance(getattr(expr.left, "resolved_type", None), HirRefType) and isinstance(getattr(expr.right, "resolved_type", None), HirPrimitiveType) and expr.op in ('+', '-'):
+                offset = rv
+                if expr.op == '-':
+                    zero = self._make_const_0(mf)
+                    neg_offset = mf.new_var("ptr_neg")
+                    neg_offset.type = expr.right.resolved_type
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.SUB, dest=neg_offset,
+                        lhs=MirOperand(kind='var', value=zero),
+                        rhs=MirOperand(kind='var', value=rv),
+                    ))
+                    offset = neg_offset
+                v = mf.new_var("ptradd")
+                v.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.PTR_ADD, dest=v,
+                    lhs=MirOperand(kind='var', value=lv),
+                    rhs=MirOperand(kind='var', value=offset),
+                ))
+                return v, expr.resolved_type
+
+            if isinstance(getattr(expr.left, "resolved_type", None), HirRefType) and isinstance(getattr(expr.right, "resolved_type", None), HirRefType) and expr.op == '-':
+                v = mf.new_var("ptrdiff")
+                v.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.PTR_DIFF, dest=v,
+                    lhs=MirOperand(kind='var', value=lv),
+                    rhs=MirOperand(kind='var', value=rv),
+                ))
+                return v, expr.resolved_type
             
             # Only dispatch operator overloading if left operand is a struct
             lalloc = self._var_map.get(expr.left.name) if isinstance(expr.left, HirNameRef) else None
@@ -1279,6 +2218,78 @@ class MirLowerer:
                     ))
                     return v, expr.resolved_type
 
+                if isinstance(self._canonical_type(obj.resolved_type), HirListType) and method_name == 'append':
+                    obj_var, _ = self._lower_expr(obj)
+                    value_var, _ = self._lower_expr(expr.args[0])
+                    list_type = self._canonical_type(obj.resolved_type)
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.LIST_APPEND,
+                        lhs=MirOperand(kind='var', value=obj_var),
+                        rhs=MirOperand(kind='const', value={
+                            "elem_type": list_type.inner,
+                            "value": value_var,
+                        }),
+                    ))
+                    v = self._current_func.new_var("list_append")
+                    v.type = expr.resolved_type
+                    return v, expr.resolved_type
+
+                if isinstance(self._canonical_type(obj.resolved_type), HirSetType) and method_name == 'add':
+                    obj_var, _ = self._lower_expr(obj)
+                    value_var, _ = self._lower_expr(expr.args[0])
+                    set_type = self._canonical_type(obj.resolved_type)
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.SET_ADD,
+                        lhs=MirOperand(kind='var', value=obj_var),
+                        rhs=MirOperand(kind='const', value={
+                            "elem_type": set_type.inner,
+                            "value": value_var,
+                        }),
+                    ))
+                    v = self._current_func.new_var("set_add")
+                    v.type = expr.resolved_type
+                    return v, expr.resolved_type
+
+                if isinstance(self._canonical_type(obj.resolved_type), (HirDictType, HirSetType)) and method_name == 'contains':
+                    obj_var, _ = self._lower_expr(obj)
+                    key_var, _ = self._lower_expr(expr.args[0])
+                    collection_type = self._canonical_type(obj.resolved_type)
+                    v = self._current_func.new_var("contains")
+                    v.type = expr.resolved_type
+                    if isinstance(collection_type, HirDictType):
+                        opcode = Opcode.DICT_CONTAINS
+                        meta = {"key_type": collection_type.key, "key": key_var}
+                    else:
+                        opcode = Opcode.SET_CONTAINS
+                        meta = {"elem_type": collection_type.inner, "value": key_var}
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=opcode,
+                        dest=v,
+                        lhs=MirOperand(kind='var', value=obj_var),
+                        rhs=MirOperand(kind='const', value=meta),
+                    ))
+                    return v, expr.resolved_type
+
+                if isinstance(self._canonical_type(obj.resolved_type), (HirDictType, HirSetType)) and method_name == 'remove':
+                    obj_var, _ = self._lower_expr(obj)
+                    key_var, _ = self._lower_expr(expr.args[0])
+                    collection_type = self._canonical_type(obj.resolved_type)
+                    v = self._current_func.new_var("remove")
+                    v.type = expr.resolved_type
+                    if isinstance(collection_type, HirDictType):
+                        opcode = Opcode.DICT_REMOVE
+                        meta = {"key_type": collection_type.key, "key": key_var}
+                    else:
+                        opcode = Opcode.SET_REMOVE
+                        meta = {"elem_type": collection_type.inner, "value": key_var}
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=opcode,
+                        dest=v,
+                        lhs=MirOperand(kind='var', value=obj_var),
+                        rhs=MirOperand(kind='const', value=meta),
+                    ))
+                    return v, expr.resolved_type
+
                 obj_var, _ = self._lower_expr(obj)
                 cls_name = self._class_hint_for_expr(obj)
                 if not cls_name:
@@ -1317,12 +2328,55 @@ class MirLowerer:
                 if self._grounding.is_function(callee_name):
                     return self._emit_grounded_call(callee_name, expr.args), None
 
+                if callee_name == 'len':
+                    v = self._current_func.new_var("list_len")
+                    v.type = expr.resolved_type
+                    arg_type = self._canonical_type(expr.args[0].resolved_type)
+                    if isinstance(arg_type, HirArrayType):
+                        self._current_block.instructions.append(MirInstr(
+                            opcode=Opcode.ADD,
+                            dest=v,
+                            lhs=MirOperand(kind='const', value=self._array_size(arg_type), type=expr.resolved_type),
+                            rhs=MirOperand(kind='const', value=0, type=expr.resolved_type),
+                        ))
+                        return v, expr.resolved_type
+                    if isinstance(arg_type, HirTupleType):
+                        self._current_block.instructions.append(MirInstr(
+                            opcode=Opcode.ADD,
+                            dest=v,
+                            lhs=MirOperand(kind='const', value=len(arg_type.elements), type=expr.resolved_type),
+                            rhs=MirOperand(kind='const', value=0, type=expr.resolved_type),
+                        ))
+                        return v, expr.resolved_type
+                    obj_var, _ = self._lower_expr(expr.args[0])
+                    if isinstance(arg_type, HirDictType):
+                        self._current_block.instructions.append(MirInstr(
+                            opcode=Opcode.DICT_LEN,
+                            dest=v,
+                            lhs=MirOperand(kind='var', value=obj_var),
+                        ))
+                        return v, expr.resolved_type
+                    if isinstance(arg_type, HirSetType):
+                        self._current_block.instructions.append(MirInstr(
+                            opcode=Opcode.SET_LEN,
+                            dest=v,
+                            lhs=MirOperand(kind='var', value=obj_var),
+                        ))
+                        return v, expr.resolved_type
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.LIST_LEN,
+                        dest=v,
+                        lhs=MirOperand(kind='var', value=obj_var),
+                    ))
+                    return v, expr.resolved_type
+
                 # Constructor call in expression context: Vec(args)
                 if expr.callee.resolved_def and isinstance(expr.callee.resolved_def, HirClass):
                     class_name = callee_name
                     struct_var = self._current_func.new_var(f"{class_name}_ctor")
                     struct_var.type = expr.resolved_type
                     struct_var.type_hint = class_name
+                    self._cleanup_vars.append(("class", struct_var.name, class_name))
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.ALLOCA, dest=struct_var,
                     ))
@@ -1396,6 +2450,32 @@ class MirLowerer:
             return v, None
         
         elif isinstance(expr, HirIsinstance):
+            expr_type = self._canonical_type(expr.expr.resolved_type)
+            if isinstance(expr_type, HirVariantType):
+                obj_var, _ = self._lower_expr(expr.expr)
+                target_index = self._variant_member_index(expr_type, expr.type)
+                if target_index is None:
+                    result_var = self._current_func.new_var("is_inst")
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.ADD, dest=result_var,
+                        lhs=MirOperand(kind='const', value=0), rhs=MirOperand(kind='const', value=0)))
+                    return result_var, None
+                tag_var = self._current_func.new_var("variant_tag")
+                tag_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.VARIANT_TAG,
+                    dest=tag_var,
+                    lhs=MirOperand(kind='var', value=obj_var),
+                    rhs=MirOperand(kind='const', value={"variant_type": expr_type}),
+                ))
+                result_var = self._current_func.new_var("is_inst")
+                result_var.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.CMP_EQ, dest=result_var,
+                    lhs=MirOperand(kind='var', value=tag_var),
+                    rhs=MirOperand(kind='const', value=target_index),
+                ))
+                return result_var, None
             # Static isinstance for currently supported primitive/class types.
             self._lower_expr(expr.expr)
             result = 1 if self._type_matches(expr.expr.resolved_type, expr.type) else 0
@@ -1406,6 +2486,21 @@ class MirLowerer:
             return v, None
         
         elif isinstance(expr, HirTypeExpr):
+            expr_type = self._canonical_type(expr.expr.resolved_type)
+            if isinstance(expr_type, HirVariantType):
+                obj_var, _ = self._lower_expr(expr.expr)
+                type_id_var = self._current_func.new_var("variant_type_id")
+                type_id_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.VARIANT_TYPE_ID,
+                    dest=type_id_var,
+                    lhs=MirOperand(kind='var', value=obj_var),
+                    rhs=MirOperand(kind='const', value={
+                        "variant_type": expr_type,
+                        "type_ids": [self._type_id(member) for member in expr_type.members],
+                    }),
+                ))
+                return type_id_var, None
             self._lower_expr(expr.expr)
             type_id = self._type_id(expr.expr.resolved_type)
             v = self._current_func.new_var("type_id")
@@ -1415,16 +2510,9 @@ class MirLowerer:
             return v, None
         
         elif isinstance(expr, HirHasattr):
-            obj_var, _ = self._lower_expr(expr.obj)
-            result = 0
-            if hasattr(obj_var, 'type_hint') and obj_var.type_hint:
-                cls_name = obj_var.type_hint
-                fields = self._class_fields.get(cls_name, {})
-                if expr.name in fields:
-                    result = 1
-                methods = self._class_methods.get(cls_name, set())
-                if expr.name in methods or f"{cls_name}__{expr.name}" in methods:
-                    result = 1
+            self._lower_expr(expr.obj)
+            cls_name = self._class_hint_for_expr(expr.obj)
+            result = 1 if cls_name and self._class_has_member(cls_name, expr.name) else 0
             # Primitives always have __str__
             if expr.name == '__str__':
                 result = 1
@@ -1493,7 +2581,16 @@ class MirLowerer:
 
         elif isinstance(expr, HirSubscript):
             if isinstance(expr.index, HirSlice):
-                raise NotImplementedError("slice subscript lowering not implemented yet")
+                return self._lower_slice_subscript(expr)
+            elem_addr = self._lower_subscript_addr(expr)
+            if elem_addr is not None:
+                v = self._current_func.new_var("subscript")
+                v.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.LOAD, dest=v,
+                    lhs=MirOperand(kind='var', value=elem_addr),
+                ))
+                return v, expr.resolved_type
             obj_var, _ = self._lower_expr(expr.obj)
             idx_var, _ = self._lower_expr(expr.index)
             if hasattr(obj_var, 'type_hint') and obj_var.type_hint:
@@ -1535,29 +2632,139 @@ class MirLowerer:
                     rhs=MirOperand(kind='var', value=gep_var),
                 ))
             return tmp_var, expr.resolved_type
+
+        elif isinstance(expr, HirListLiteral):
+            list_type = self._canonical_type(expr.resolved_type)
+            if not isinstance(list_type, HirListType):
+                raise TypeError(f"Expected list type, got {list_type}")
+            values = []
+            for element in expr.elements:
+                elem_val, _ = self._lower_expr(element)
+                values.append(elem_val)
+            v = self._current_func.new_var("list")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LIST_NEW,
+                dest=v,
+                rhs=MirOperand(kind='const', value={
+                    "elem_type": list_type.inner,
+                    "values": values,
+                }),
+            ))
+            return v, expr.resolved_type
+
+        elif isinstance(expr, HirDictLiteral):
+            dict_type = self._canonical_type(expr.resolved_type)
+            if not isinstance(dict_type, HirDictType):
+                raise TypeError(f"Expected dict type, got {dict_type}")
+            entries = []
+            for key, value in expr.entries:
+                key_val, _ = self._lower_expr(key)
+                value_val, _ = self._lower_expr(value)
+                entries.append((key_val, value_val))
+            v = self._current_func.new_var("dict")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.DICT_NEW,
+                dest=v,
+                rhs=MirOperand(kind='const', value={
+                    "key_type": dict_type.key,
+                    "value_type": dict_type.value,
+                    "entries": entries,
+                }),
+            ))
+            return v, expr.resolved_type
+
+        elif isinstance(expr, HirSetLiteral):
+            set_type = self._canonical_type(expr.resolved_type)
+            if not isinstance(set_type, HirSetType):
+                raise TypeError(f"Expected set type, got {set_type}")
+            values = []
+            for element in expr.elements:
+                elem_val, _ = self._lower_expr(element)
+                values.append(elem_val)
+            v = self._current_func.new_var("set")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.SET_NEW,
+                dest=v,
+                rhs=MirOperand(kind='const', value={
+                    "elem_type": set_type.inner,
+                    "values": values,
+                }),
+            ))
+            return v, expr.resolved_type
+
+        elif isinstance(expr, HirArrayConsExpr):
+            tmp_var = mf.new_var("array")
+            tmp_var.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.ALLOCA, dest=tmp_var,
+            ))
+            for idx, element in enumerate(expr.elements):
+                elem_val, _ = self._lower_expr(element)
+                elem_addr = self._current_func.new_var("arr_gep")
+                elem_addr.type = expr.element_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.GEP, dest=elem_addr,
+                    lhs=MirOperand(kind='var', value=tmp_var),
+                    rhs=MirOperand(kind='const', value=idx),
+                ))
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=elem_val),
+                    rhs=MirOperand(kind='var', value=elem_addr),
+                ))
+            if expr.default_initialized:
+                size = self._array_size(expr.resolved_type)
+                for idx in range(size):
+                    elem_val = self._zero_value(mf, expr.element_type)
+                    elem_addr = self._current_func.new_var("arr_gep")
+                    elem_addr.type = expr.element_type
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.GEP, dest=elem_addr,
+                        lhs=MirOperand(kind='var', value=tmp_var),
+                        rhs=MirOperand(kind='const', value=idx),
+                    ))
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind='var', value=elem_val),
+                        rhs=MirOperand(kind='var', value=elem_addr),
+                    ))
+            return tmp_var, expr.resolved_type
+
+        elif isinstance(expr, HirVariantConsExpr):
+            value_var, _ = self._lower_expr(expr.value)
+            v = self._current_func.new_var("variant")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VARIANT_NEW,
+                dest=v,
+                lhs=MirOperand(kind='var', value=value_var),
+                rhs=MirOperand(kind='const', value={
+                    "variant_type": expr.variant_type,
+                    "selected_index": expr.selected_index,
+                    "value_type": expr.value.resolved_type,
+                }),
+            ))
+            return v, expr.resolved_type
         
         elif isinstance(expr, HirRefExpr):
-            # ref(x) → get address of x (the alloca pointer, not the loaded value)
-            target_expr = expr.target
-            if isinstance(target_expr, HirNameRef):
-                alloc = self._var_map.get(target_expr.name)
-                if alloc:
-                    return alloc, None
-                for p in self._current_func.params:
-                    if p.name == f"%{target_expr.name}":
-                        return p, None
-            obj_var, _ = self._lower_expr(target_expr)
-            return obj_var, None
+            return self._lower_lvalue_addr(expr.target), expr.resolved_type
         
         elif isinstance(expr, HirCrefExpr):
-            # cref(x): same as ref but auto-deref on access
-            target_expr = expr.target
-            if isinstance(target_expr, HirNameRef):
-                alloc = self._var_map.get(target_expr.name)
-                if alloc:
-                    return alloc, None
-            obj_var, _ = self._lower_expr(target_expr)
-            return obj_var, None
+            return self._lower_lvalue_addr(expr.target), expr.resolved_type
+
+        elif isinstance(expr, HirCrefLoadExpr):
+            ref_var, _ = self._lower_expr(expr.source)
+            v = self._current_func.new_var("cref_load")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=v,
+                lhs=MirOperand(kind='var', value=ref_var),
+            ))
+            return v, expr.resolved_type
 
         elif isinstance(expr, HirVrefExpr):
             target_expr = expr.target
@@ -1610,8 +2817,214 @@ class MirLowerer:
                 return v, expr.resolved_type
             src_var.type = expr.resolved_type
             return src_var, expr.resolved_type
+
+        elif isinstance(expr, HirNewExpr):
+            class_name = self._class_name_from_type(expr.target_type)
+            if class_name is None:
+                raise TypeError("new currently supports only class types")
+            ctor = getattr(expr, "resolved_ctor", None)
+            ctor_args = list(expr.args)
+            if ctor is not None:
+                ctor_args = self._complete_call_args(ctor, ctor_args, expr.kwargs, skip_self=True)
+            lowered_args = []
+            for arg in ctor_args:
+                av, _ = self._lower_expr(arg)
+                lowered_args.append(av)
+            v = self._current_func.new_var("newobj")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.NEW_OBJECT,
+                dest=v,
+                rhs=MirOperand(kind='const', value={
+                    "class_name": class_name,
+                    "args": lowered_args,
+                    "ctor": ctor,
+                }),
+            ))
+            return v, expr.resolved_type
         
         raise NotImplementedError(f"Unsupported expression during MIR lowering: {type(expr).__name__}")
+
+    def _lower_slice_subscript(self, expr: HirSubscript) -> tuple[MirVar, Any]:
+        obj_type = self._canonical_type(expr.obj.resolved_type)
+        if not isinstance(obj_type, HirListType):
+            raise NotImplementedError("slice subscript lowering is currently implemented only for list[T]")
+        idx = expr.index
+        if not isinstance(idx, HirSlice):
+            raise TypeError("expected HirSlice")
+        list_var, _ = self._lower_expr(expr.obj)
+        start_var = self._lower_slice_part(idx.start, 0)
+        stop_var = self._lower_slice_part(idx.stop, 0)
+        step_var = self._lower_slice_part(idx.step, 1)
+        v = self._current_func.new_var("list_slice")
+        v.type = expr.resolved_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LIST_SLICE,
+            dest=v,
+            lhs=MirOperand(kind='var', value=list_var),
+            rhs=MirOperand(kind='const', value={
+                "start": start_var,
+                "stop": stop_var,
+                "step": step_var,
+                "has_start": idx.start is not None,
+                "has_stop": idx.stop is not None,
+            }),
+        ))
+        return v, expr.resolved_type
+
+    def _lower_slice_part(self, expr: HirExpression | None, default_value: int) -> MirVar:
+        if expr is not None:
+            value, _ = self._lower_expr(expr)
+            return value
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        v = self._current_func.new_var("slice_default")
+        v.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=v,
+            lhs=MirOperand(kind='const', value=default_value, type=int64_type),
+            rhs=MirOperand(kind='const', value=0, type=int64_type),
+        ))
+        return v
+
+    def _lower_slice_assign(self, target: HirSubscript, value: MirVar) -> bool:
+        obj_type = self._canonical_type(target.obj.resolved_type)
+        if not isinstance(obj_type, HirListType):
+            return False
+        idx = target.index
+        if not isinstance(idx, HirSlice):
+            return False
+        list_var, _ = self._lower_expr(target.obj)
+        start_var = self._lower_slice_part(idx.start, 0)
+        stop_var = self._lower_slice_part(idx.stop, 0)
+        step_var = self._lower_slice_part(idx.step, 1)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LIST_SET_SLICE,
+            lhs=MirOperand(kind='var', value=list_var),
+            rhs=MirOperand(kind='const', value={
+                "start": start_var,
+                "stop": stop_var,
+                "step": step_var,
+                "has_start": idx.start is not None,
+                "has_stop": idx.stop is not None,
+                "replacement": value,
+            }),
+        ))
+        return True
+
+    def _lower_lvalue_addr(self, expr: HirExpression) -> MirVar:
+        if isinstance(expr, HirCrefLoadExpr):
+            ref_var, _ = self._lower_expr(expr.source)
+            return ref_var
+
+        if isinstance(expr, HirNameRef):
+            alloc = self._var_map.get(expr.name)
+            if alloc:
+                return alloc
+            for p in self._current_func.params:
+                if p.name == f"%{expr.name}":
+                    return p
+            raise NameError(f"Unknown lvalue during MIR lowering: {expr.name}")
+
+        if isinstance(expr, HirAttr):
+            obj_var, _ = self._lower_expr(expr.obj)
+            field_idx = self._get_field_idx(expr)
+            gep_var = self._current_func.new_var("lvalue_gep")
+            gep_var.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.GEP, dest=gep_var,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='const', value=field_idx),
+            ))
+            return gep_var
+
+        if isinstance(expr, HirCall) and len(expr.args) == 0:
+            ref_var, _ = self._lower_expr(expr.callee)
+            return ref_var
+
+        if isinstance(expr, HirSubscript):
+            elem_addr = self._lower_subscript_addr(expr)
+            if elem_addr is not None:
+                return elem_addr
+            raise NotImplementedError("ref/cref subscript lvalue lowering is not implemented for this type")
+
+        raise NotImplementedError(f"unsupported lvalue target: {type(expr).__name__}")
+
+    def _lower_subscript_addr(self, expr: HirSubscript) -> MirVar | None:
+        if isinstance(expr.index, HirSlice):
+            raise NotImplementedError("slice subscript lowering not implemented yet")
+        obj_type = self._canonical_type(expr.obj.resolved_type)
+        if isinstance(obj_type, HirArrayType):
+            obj_var = self._lower_lvalue_addr(expr.obj)
+            idx_var, _ = self._lower_expr(expr.index)
+            elem_addr = self._current_func.new_var("arr_elem")
+            elem_addr.type = obj_type.inner
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.GEP,
+                dest=elem_addr,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='var', value=idx_var),
+            ))
+            return elem_addr
+
+        if isinstance(obj_type, HirTupleType):
+            if not isinstance(expr.index, HirLiteral) or expr.index.kind != 'int':
+                raise NotImplementedError("tuple subscript lowering requires a compile-time integer index")
+            idx = int(expr.index.value)
+            if idx < 0 or idx >= len(obj_type.elements):
+                raise IndexError(f"tuple index {idx} out of bounds")
+            obj_var = self._lower_lvalue_addr(expr.obj)
+            elem_addr = self._current_func.new_var("tuple_elem")
+            elem_addr.type = obj_type.elements[idx]
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.GEP,
+                dest=elem_addr,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='const', value=idx),
+            ))
+            return elem_addr
+
+        if isinstance(obj_type, HirListType):
+            obj_var, _ = self._lower_expr(expr.obj)
+            idx_var, _ = self._lower_expr(expr.index)
+            elem_addr = self._current_func.new_var("list_elem")
+            elem_addr.type = obj_type.inner
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LIST_GET_ADDR,
+                dest=elem_addr,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='const', value={
+                    "elem_type": obj_type.inner,
+                    "index": idx_var,
+                }),
+            ))
+            return elem_addr
+
+        if isinstance(obj_type, HirDictType):
+            obj_var, _ = self._lower_expr(expr.obj)
+            key_var, _ = self._lower_expr(expr.index)
+            value_addr = self._current_func.new_var("dict_value")
+            value_addr.type = obj_type.value
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.DICT_GET_ADDR,
+                dest=value_addr,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='const', value={
+                    "key_type": obj_type.key,
+                    "value_type": obj_type.value,
+                    "key": key_var,
+                }),
+            ))
+            return value_addr
+
+        obj_var, _ = self._lower_expr(expr.obj)
+        idx_var, _ = self._lower_expr(expr.index)
+        if hasattr(obj_var, 'type_hint') and obj_var.type_hint:
+            cls_name = obj_var.type_hint
+            mangled = f"{cls_name}____setitem__"
+            if mangled in self._class_methods.get(cls_name, set()):
+                return None
+        return None
     
     def _map_binop(self, op: str) -> Opcode:
         mapping = {
@@ -1627,49 +3040,6 @@ class MirLowerer:
         }
         return mapping.get(op, Opcode.ADD)
 
-    def _type_matches(self, actual: HirType | None, expected: HirType | None) -> bool:
-        """Static type compatibility used by the current isinstance implementation."""
-        if actual is None or expected is None:
-            return False
-        actual = self._canonical_type(actual)
-        expected = self._canonical_type(expected)
-        if isinstance(actual, HirPrimitiveType) and isinstance(expected, HirPrimitiveType):
-            return actual.kind == expected.kind
-        if isinstance(actual, HirUnresolvedType) and isinstance(expected, HirUnresolvedType):
-            if actual.name == expected.name:
-                return True
-            return self._is_subclass_name(actual.name, expected.name)
-        return repr(actual) == repr(expected)
-
-    def _canonical_type(self, typ: HirType) -> HirType:
-        if isinstance(typ, HirUnresolvedType) and typ.name in ('None', 'NoneType'):
-            return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-        if isinstance(typ, HirVrefType):
-            typ.inner = self._canonical_type(typ.inner)
-            return typ
-        return typ
-
-    def _is_subclass_name(self, cls_name: str, base_name: str) -> bool:
-        # Full inheritance metadata is not wired through MIR yet.
-        return cls_name == base_name
-
-    def _type_id(self, typ: HirType | None) -> int:
-        """Stable compile-time type id for the current static type model."""
-        if typ is None:
-            name = 'unknown'
-        elif isinstance(typ, HirPrimitiveType):
-            name = typ.kind.name.lower()
-        elif isinstance(typ, HirUnresolvedType):
-            name = typ.name
-        else:
-            name = repr(typ)
-        result = 1469598103934665603
-        for ch in name:
-            result ^= ord(ch)
-            result *= 1099511628211
-            result &= 0x7fffffffffffffff
-        return result
-    
     def _get_binop_struct_hint(self, expr: HirBinOp) -> str | None:
         """Pre-detect if a binop will dispatch to operator overloading."""
         method_name = self._get_operator_method(expr.op)
@@ -1681,11 +3051,6 @@ class MirLowerer:
                 return lalloc.type_hint
         return None
     
-    def _primitive_method_target(self, obj_type, method_name: str):
-        if not isinstance(obj_type, HirPrimitiveType):
-            return False
-        return self._grounding.primitive_method(obj_type.kind.name.lower(), method_name)
-    
     def _get_operator_method(self, op: str) -> str | None:
         """Map operator to __method__ name."""
         op_methods = {
@@ -1696,24 +3061,6 @@ class MirLowerer:
             '[': '__getitem__',
         }
         return op_methods.get(op)
-
-    def _primitive_binop_target(self, expr: HirBinOp):
-        method_name = self._get_operator_method(expr.op)
-        if method_name not in {'__add__', '__sub__', '__mul__', '__truncdiv__', '__div__'}:
-            return None
-        left_type = self._primitive_type_name(expr.left.resolved_type)
-        right_type = self._primitive_type_name(expr.right.resolved_type)
-        if left_type is None or right_type is None:
-            return None
-        target = self._grounding.primitive_method_function(left_type, method_name, (right_type,))
-        if target is False or target is None:
-            return None
-        return target
-
-    def _primitive_type_name(self, typ) -> str | None:
-        if isinstance(typ, HirPrimitiveType):
-            return typ.kind.name.lower()
-        return None
 
     def _emit_grounded_call(self, name: str, args: list[HirExpression]) -> MirVar:
         """Emit a MIR CALL to a grounded extern function."""

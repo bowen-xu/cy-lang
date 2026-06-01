@@ -143,7 +143,18 @@ def all_primitive_functions() -> tuple[GroundedFunction, ...]:
 
 
 def support_sources() -> tuple[str, ...]:
-    return tuple(sorted({func.support_source for func in all_grounded_functions()}))
+    sources = {func.support_source for func in all_grounded_functions()}
+    sources.add("support/basic_types.hpp")
+    sources.add("support/basic_types_arith.hpp")
+    sources.add("support/list.hpp")
+    sources.add("support/list.cpp")
+    sources.add("support/hash_table.hpp")
+    sources.add("support/hash_table.cpp")
+    sources.add("support/memory.hpp")
+    sources.add("support/memory.cpp")
+    sources.add("support/vref.hpp")
+    sources.add("support/vref.cpp")
+    return tuple(sorted(sources))
 
 
 def primitive_methods() -> dict[str, dict[str, str | None]]:

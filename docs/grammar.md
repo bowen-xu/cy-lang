@@ -103,6 +103,8 @@ x: int64 | float64 = 42          # x 是 variant[int64, float64]
 x: int64 | float64 | str          # variant[int64, float64, str]
 ```
 
+当前实现已支持 `variant[A, B](value)` 的构造、静态类型检查和 primitive/value runtime lowering：`value` 必须可赋给至少一个 member，构造表达式会记录选中的 member index，并 lower 为 `{ i64 tag, [max_member_size x i8] data }` 值。`None` member 也已支持：`variant[T, None](None)` / `optional[T] = None` 只写入对应 tag，不写 data。变量声明、重赋值、return 和函数实参的类型上下文若是 `variant[...]`、`optional[...]` 或 `A | B`，HIR/type inference 会把普通 member value 自动装箱为 `HirVariantConsExpr`；函数调用的 positional、keyword 和 default 参数都会按被调用函数签名完成同样的装箱。当前 `type(variant_value)` 会根据 tag 返回实际 member 的稳定 type id，`isinstance(variant_value, T)` 会根据 tag 做运行时判断。variant 方法派发、复杂对象析构、嵌套 variant 规范化和完整类型描述表仍属于后续工作。
+
 **约束上下文（函数参数）**: `A | B | C` 作为**可选类型组合**，编译器接受所有可能类型的并集：
 
 ```python
@@ -158,7 +160,7 @@ maybe(42)                    # "got: 42"
 maybe(None)                  # "nothing"
 ```
 
-### 1.8 反射：type 与 isinstance
+### 1.8 反射：type、isinstance 与 hasattr
 
 `type(expr)` 在编译期获取表达式的静态类型；若类型不确定（如 variant），则在运行时返回实际持有的具体类型。
 
@@ -180,6 +182,10 @@ v: variant[int64, float64] = 42
 t = type(v)                  # 运行时返回 int64 或 float64
 ```
 
+当前实现已支持静态类型上的 `type(expr)` 和 `isinstance(expr, T)`：`type(expr)` lower 为稳定的编译期 type id；`isinstance` 在编译期消解 primitive、class 同类型和 class 继承链兼容关系，例如 `isinstance(Child(), Base)` 为 `True`。对于当前已支持的 primitive/value variant，`type` / `isinstance` 会读取 runtime tag；复杂对象 variant 和方法派发仍属于后续工作。
+
+`hasattr(expr, "name")` 当前也按静态类型消解。对 class 类型，它检查该类型以及基类链上的字段和方法；对 `ref[T]` / `cref[T]` / `vref[T]`，它使用注解中的 `T` 作为可见成员表面。也就是说，`vref[Base](Child())` 上的 `hasattr(x, "child_only")` 为 `False`，因为 `vref[Base]` 的静态可见接口是 `Base`。primitive 的 `__str__` 视为总是存在。variant 成员标签驱动的运行时 `hasattr` 仍属于后续工作。
+
 ### 1.9 引用转换与生命周期
 
 安全转换：
@@ -193,7 +199,9 @@ u: uref = r                          # ref[T] -> uref，安全擦除类型
 v: vref[Animal] = vref[Animal](d)    # T/ref[T] -> vref[Animal]，显式动态引用
 ```
 
-`vref[T]` 严格按照注解类型 `T` 构造动态调用表。即使传入的是 `Dog`，`vref[Animal](d)` 的可调用方法集合也由 `Animal` 决定，不会展开成 `Dog` 或其他子类的 variant。
+`vref[T]` 严格按照注解类型 `T` 构造动态调用表。即使传入的是 `Dog`，`vref[Animal](d)` 的可调用方法集合也由 `Animal` 决定，不会展开成 `Dog` 或其他子类的 variant。若 `T` 上存在同名 overload，调用点先按 `T` 的 overload set 做静态解析；选中的接口签名对应一个独立 vtable slot，实际对象类型再为该 slot 查找最新可匹配 override。
+
+当前实现中，`ref[T]` / `vref[T]` 的空引用解引用或调用会在 LLVM codegen 中插入 runtime null check，失败时调用 support trap。`ref(...)` / `cref(...)` 目前支持局部变量、对象字段、固定数组元素、静态 tuple 元素、list 元素和 dict value（如 `ref(arr[i])`、`ref(t[0])`、`ref(list[i])`、`ref(dict[key])`）这类可寻址 lvalue；set 没有下标访问，因此不能通过下标形成 lvalue。`cref[T]` 参数会自动绑定可寻址 lvalue，例如 `read(x)` 可匹配 `def read(x: cref[int64])`；非 lvalue 表达式和 `None` 不能绑定到 `cref[T]` 参数。`cref[T]` 在普通读表达式中会自动解引用为只读 `T`，例如 `x: cref[int64]` 可直接写 `x + 1`；`c: cref[Box]` 可直接读 `c.field`；`a: cref[array[int64, N]]` 可直接读 `a[i]`；`len(cref_container)`、`for item in cref_container`、`enumerate(cref_container)`、`key in cref_dict`、`value in cref_set` 和 `cref_container.contains(...)` 会按目标容器类型处理，其中 `cref_container` 可为当前已支持迭代的 list、array、同构 tuple、dict 或 set。显式 `x()` 仍可用于强调解引用。`cref` 的只读视图会传播：不能给 `x()`、`c.field`、`a[i]`、`x().field` 或 `x()[i]` 赋值；当前也禁止通过 `cref` 调用非只读方法（例如 `add` / `append` / `remove`），const method 体系尚未设计。
 
 需要显式 unsafe 的转换：
 
@@ -202,7 +210,9 @@ r1: ref[Dog] = ref[Dog].unsafe_cast(u)    # uref -> ref[Dog]
 r2: ref[Dog] = ref[Dog].unsafe_cast(v)    # vref[Animal] -> ref[Dog]
 ```
 
-引用类型都不拥有目标对象，也不延长普通局部变量的生命周期。例外是 `vref[T](Temporary())` 这种显式构造：为了支持强类型传参，临时对象生命周期延长到当前作用域结束。
+`unsafe_cast` 当前实现不做运行时类型检查：从 `uref` 恢复时只是重新解释地址；从 `vref` 恢复时只提取 object pointer。错误 cast 的行为由程序员负责。未来可在 debug 模式引入 runtime type id 检查。
+
+引用类型都不拥有目标对象，也不延长普通局部变量的生命周期。例外是 `vref[T](Temporary())` 这种显式构造：为了支持强类型传参，临时对象生命周期延长到当前作用域结束。当前实现已将构造表达式临时对象登记为 scoped temporary，并在显式 `return` 前发射析构调用；异常路径和更复杂控制流下的完整析构仍属于后续工作。
 
 ---
 
@@ -265,6 +275,8 @@ class Vec[T]:
 v = Vec[int64]([1, 2, 3])                # items 类型为 ilist[int64]
 ```
 
+当前实现中，`[...]` 可在 `list[T]` 变量声明上下文中构造成 heap-backed raw-buffer list；已支持 `list[T] = [values]`、`append(value)`、`len(list)`、整数下标读写、`list[start:stop:step]` 切片、`list[start:stop:step] = other_list` 切片赋值、`for item in list_value` 值迭代，以及 `ref(list[i])` / `cref(list[i])` 绑定元素。局部 list 变量会在作用域退出或显式 return 前调用 `cy_list_free` 释放 raw buffer。当前 list runtime 按元素字节拷贝，适合 primitive 和平凡值；元素析构和完整迭代器协议仍属于后续工作。`len(array)` 和 `len(tuple)` 当前会静态折叠为编译期已知长度。
+
 ### 2.5 元组字面量
 
 ```
@@ -273,13 +285,18 @@ v = Vec[int64]([1, 2, 3])                # items 类型为 ilist[int64]
 ()                      # 空元组 tuple[]
 ```
 
+当前实现支持多元素 tuple 字面量、tuple 变量的静态整数字面量下标读取，以及 `ref(t[i])` / `cref(t[i])` 绑定 tuple 元素。tuple 的 `for` / `enumerate` 会在 MIR 中静态展开；同构 tuple 的循环变量使用元素类型，异构 tuple 的循环变量使用 `variant[...]` 包装每个元素值，因此可配合 `isinstance` 做类型分支。由于 tuple 是异构定长类型，下标必须是编译期整数字面量；动态下标需要等待未来的类型分支或 variant 机制。
+
 ### 2.6 字典字面量
 
 ```
 {"name": "Alice", "age": 30}     # dict[str, int64]
 {}                               # 空字典，类型由上下文推断
 {"a": 1, "b": 2, "c": 3}         # dict[str, int64]
+{1: 10, 2: 20}                   # dict[int64, int64]
 ```
+
+当前实现中，`{key: value, ...}` 可在 `dict[K, V]` 变量声明上下文中构造成 heap-backed raw-buffer dict；已支持 `dict[K, V] = {...}`、整数/布尔/浮点等 primitive key 的字节级哈希与比较、`str` key 的内容级哈希与比较、`d[key]` 读取、`d[key] = value` 写入、`ref(d[key])` / `cref(d[key])` 绑定 value lvalue、`len(d)`、`key in d` / `key not in d`、`d.contains(key)`、`d.remove(key) -> bool`、`for key in d` 遍历 key，以及 `for i, key in enumerate(d)` 带索引遍历 key。局部 dict 变量会在作用域退出或显式 return 前调用 `cy_dict_free` 释放 raw buffer。当前 dict runtime 按 value 字节拷贝；元素析构、完整迭代器协议、value 迭代/items 迭代和复杂对象 key 的相等/哈希规则仍属于后续工作。
 
 ### 2.7 集合字面量
 
@@ -287,8 +304,11 @@ v = Vec[int64]([1, 2, 3])                # items 类型为 ilist[int64]
 {1, 2, 3}               # set[int64]
 {"a", "b"}              # set[str]
 {}                      # 空花括号 = 空字典（非集合）
-                        # 空集合需用 set[T]() 构造
+set[int64]()            # 空集合
 ```
+
+当前实现中，`{value, ...}` 可在 `set[T]` 变量声明上下文中构造成 heap-backed raw-buffer set；已支持 `set[T] = {...}`、`add(value)`、`remove(value) -> bool`、`len(set)`、`value in set` / `value not in set`、`set.contains(value)`、`for value in set` 遍历元素，以及 `for i, value in enumerate(set)` 带索引遍历元素。重复插入同一 primitive 字节值或同一字符串内容不会增加长度；`set[T]` 不支持下标访问。局部 set 变量会在作用域退出或显式 return 前调用 `cy_set_free` 释放 raw buffer。当前 set runtime 对 primitive 元素按字节拷贝和比较，对 `str` 元素按内容哈希和比较；元素析构、完整迭代器协议和复杂对象的相等/哈希规则仍属于后续工作。
+`{}` 始终是空 dict，不会根据左侧类型重解释为空 set；空集合必须写 `set[T]()`。
 
 ### 2.8 数组构造
 
@@ -298,6 +318,8 @@ array[int64, ...]([1, 2, 3])         # N 由 ilist 长度推断 → 3
 array[int64]([1, 2, 3])              # 等价于上一行
 array[float64, 4]()                   # 默认初始化
 ```
+
+当前实现已支持 `array[T, N]([values])` 的固定数组构造、`array[T]([values])` / `array[T, ...]([values])` 的长度推断、`array[T, N]()` 的零值默认初始化、读写下标、`for item in array_value` 值迭代、`for i, item in enumerate(array_value)` 带索引迭代，以及 `ref(arr[i])` / `cref(arr[i])` 绑定数组元素。`N` 必须是编译期整数字面量或 `...`；`...` 会由初始化列表长度推断。
 
 ### 2.9 切片字面量
 
@@ -312,6 +334,8 @@ array[float64, 4]()                   # 默认初始化
 ```
 
 切片可用于下标访问：`lst[1:5]` 等价于 `lst[slice(1, 5)]`。
+
+当前实现已支持 list 切片读取，结果是新建的 `list[T]`，元素按字节拷贝；支持省略边界、负下标和负步长。list 切片赋值（如 `lst[1:3] = other`、`lst[1:1] = inserted`、`lst[1:3] = []`、`lst[::2] = other`）已支持，右侧必须是同元素类型的 `list[T]`。当 `step == 1` 时允许改变 list 长度；当 `step != 1` 时不改变长度，右侧长度必须与切片选中的元素数一致，否则运行时 trap。
 
 ---
 
@@ -369,6 +393,8 @@ r() = 99                    # 解引用写入: a 现在为 99
 r = ref(b)                  # 重新绑定到 b
 print(r() + 1)              # 解引用读取: 打印 100 (b的值 + 1)
 print(r + 1)                # 指针运算: 返回 ref 指向下一元素
+print((r + 0)())            # 当前实现支持 ref[T] +/- int64 typed GEP
+print(r - r)                # 当前实现支持 ref[T] - ref[T]，返回同一 T 连续区域中的元素距离
 
 # cref 必须初始化（不可延迟，不可重新绑定）
 cr: cref[int64] = cref(a)     # cr 是 a 的常量引用，自动解引用
@@ -430,7 +456,7 @@ w: int64 | str | bool       # variant[int64, str, bool]
 - 函数重写与重载是 module/class 层级的静态机制，详见 [overload-resolution.md](overload-resolution.md)
 - `*args` / `**kwargs` 变长参数已支持，见 §4.4
 - 动态解包 `foo(*dat)` 时，`args` 元素类型为 `cref[T]`（对元组元素的常量引用）
-- `ref[T]` 参数传参需显式 `ref(...)`；`cref[T]` 参数自动绑定，无需显式 `cref(...)`
+- `ref[T]` 参数传参需显式 `ref(...)`；`cref[T]` 参数自动绑定可寻址 lvalue，无需显式 `cref(...)`；非 lvalue 和 `None` 会编译时报错
 - `vref[T]` 参数传参需显式构造 `vref[T](...)`，以保证类型匹配；`vref` 绑定临时对象时，临时对象生命周期延长到当前作用域结束
 
 ```python
@@ -602,6 +628,8 @@ p.read()
 del p                           # 手动释放，触发 __del__
 ```
 
+当前实现已支持 class 对象的 `new T(args)` / `del p` 最小闭环：`new` 返回 `ref[T]`，通过 support ABI `cy_alloc(sizeof(T), 1)` 分配并调用 `T.__init__`；`ref[class]` 支持字段读取和方法调用（如 `p.value`、`p.read()`），调用时以引用目标作为 `self`；`del` 仅接受 `ref[class]`，会在对象非空时调用 `__del__`（如果存在）并通过 `cy_dealloc` 释放内存。若 `del` 的目标是名字（例如 `del p`），释放后会把该 ref slot 写为 `None`，因此重复 `del p` 或后续解引用会走已有的空引用 trap；复杂表达式形式的 `del expr` 不尝试回写来源。数组 new、placement new、重复 del 的静态诊断和异常路径释放仍属于后续工作。
+
 ### 5.2 值拷贝 vs ref 绑定
 
 | 操作 | 语义 |
@@ -635,7 +663,7 @@ del p                           # 手动释放，触发 __del__
 - **鸭子类型**：函数不加类型约束，编译期对每种实参类型生成特化
 - **variant**：`variant[A, B]` 表示封闭类型集合，按 tag 和编译期已知候选做静态封闭派发
 - **`|` 约束**：函数参数用 `A | B`，编译器以 `variant[A, B]` 为最宽类型
-- **vref**：`vref[T]` 是显式动态引用，携带针对注解类型 `T` 的 vtable，方法调用走 vtable
+- **vref**：`vref[T]` 是显式动态引用，携带针对注解类型 `T` 的 vtable；方法调用先在 `T` 视角静态选中 overload slot，再通过 vtable 调用实际对象类型的 override
 
 ```python
 class Animal:
@@ -780,6 +808,8 @@ for i in range(0, 10, 2):        # 步长为2: 0,2,4,6,8
     print(i)
 ```
 
+当前实现已支持 `range(...)` 循环、`for item in list_value`、`for i, item in enumerate(list_value)`、`for item in array_value`、`for i, item in enumerate(array_value)`、`for key in dict_value`、`for i, key in enumerate(dict_value)`、`for item in set_value`、`for i, item in enumerate(set_value)`，以及 tuple 的 `for item in tuple_value` / `for i, item in enumerate(tuple_value)`。list 循环和 `enumerate(list)` 会在 MIR 中展开为基于 `cy_list_len` / `cy_list_get_ref` 的 index loop；dict/set 循环和 `enumerate(dict/set)` 会展开为基于 `cy_dict_len` / `cy_dict_key_ref` 或 `cy_set_len` / `cy_set_elem_ref` 的 index loop；固定数组循环和 `enumerate(array)` 会展开为基于编译期长度和 GEP 的 index loop；tuple 循环会在 MIR 中静态展开为逐元素读取并重复 lower 循环体：同构 tuple 的循环变量类型为元素类型，异构 tuple 的循环变量类型为 `variant[...]`。`enumerate(...)` 的 index 类型为 `int64`。通用 iterator protocol 仍属于后续工作。
+
 ---
 
 > **match/case 模式匹配暂不支持**，未来版本引入。目前通过 `if isinstance` 实现类型分支，通过 `if/else` 实现值分支。
@@ -850,6 +880,8 @@ catch StopIteration:
 ```
 
 > 此行为与 Python 的 `StopIteration` 语义一致，for 循环内部隐式将其作为迭代终止信号处理。
+
+当前实现已支持在 `for` 循环体内将 `raise StopIteration` / `raise StopIteration()` 静态 lower 为 `break`，适用于 `range`、list、array、同构 tuple 及后续通用 for lowering。非 `for` 上下文中的 `raise StopIteration` 仍按异常处理路径处理；完整异常传播仍属于后续工作。
 
 ---
 

@@ -4,17 +4,22 @@ import sys
 import llvmlite.ir as ll
 import llvmlite.binding as llvm
 from cyc.grounding.grounding_space import all_grounded_functions, grounding_for_module
+from cyc.codegen.containers import ContainerCodegenMixin
+from cyc.codegen.variant import VariantCodegenMixin
+from cyc.codegen.vref import VrefCodegenMixin
 from cyc.mir.ir import (
     MirModule, MirFunction, MirBasicBlock, MirInstr, MirVar, MirOperand, Opcode,
 )
 from cyc.hir.nodes import (
     HirPrimitiveType, PrimitiveKind, HirFunction, HirAssign, HirAttr,
     HirNameRef, HirClass, HirUnresolvedType, HirRefType, HirCrefType,
-    HirUrefType, HirVrefType, HirConstType, HirFuncType, HirTupleType,
+    HirUrefType, HirVrefType, HirConstType, HirFuncType, HirTupleType, HirArrayType,
+    HirVariantType, HirUnionType,
+    HirListType, HirDictType, HirSetType,
 )
 
 
-class LLVMCodeGen:
+class LLVMCodeGen(ContainerCodegenMixin, VrefCodegenMixin, VariantCodegenMixin):
     """Generate LLVM IR from MIR."""
     
     def __init__(self, module_name: str = "main"):
@@ -41,7 +46,9 @@ class LLVMCodeGen:
         
         # str type: {i8*, i64}
         self._str_type = ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
-        self._vref_type = ll.LiteralStructType([ll.PointerType(self._int8), ll.PointerType(self._int8)])
+        self._vfn_ptr_type = ll.PointerType(self._int8)
+        self._vtable_type = ll.LiteralStructType([ll.PointerType(self._vfn_ptr_type), self._int64])
+        self._vref_type = ll.LiteralStructType([ll.PointerType(self._int8), ll.PointerType(self._vtable_type)])
         
         self._declare_externs()
     
@@ -98,6 +105,69 @@ class LLVMCodeGen:
         # malloc
         ll.Function(self._llvm_module,
             ll.FunctionType(ll.PointerType(self._int64), [self._int64]), "malloc")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(ll.PointerType(self._int8), [self._int64, self._int64]), "cy_alloc")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._void, [ll.PointerType(self._int8)]), "cy_dealloc")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(ll.PointerType(self._int8), [self._int64]), "cy_list_create")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._void, [ll.PointerType(self._int8)]), "cy_list_free")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._void, [ll.PointerType(self._int8), ll.PointerType(self._int8)]), "cy_list_append")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(ll.PointerType(self._int8), [ll.PointerType(self._int8), self._int64]), "cy_list_get_ref")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._int64, [ll.PointerType(self._int8)]), "cy_list_len")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(ll.PointerType(self._int8), [
+                ll.PointerType(self._int8), self._int64, self._int64,
+                self._int64, self._int64, self._int64,
+            ]), "cy_list_slice")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._void, [
+                ll.PointerType(self._int8), self._int64, self._int64,
+                self._int64, self._int64, self._int64, ll.PointerType(self._int8),
+            ]), "cy_list_set_slice")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(ll.PointerType(self._int8), [self._int64, self._int64, self._int64]), "cy_dict_create")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._void, [ll.PointerType(self._int8)]), "cy_dict_free")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._void, [
+                ll.PointerType(self._int8), ll.PointerType(self._int8), ll.PointerType(self._int8)
+            ]), "cy_dict_set")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(ll.PointerType(self._int8), [
+                ll.PointerType(self._int8), ll.PointerType(self._int8)
+            ]), "cy_dict_get_ref")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(ll.PointerType(self._int8), [
+                ll.PointerType(self._int8), self._int64
+            ]), "cy_dict_key_ref")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._int64, [ll.PointerType(self._int8), ll.PointerType(self._int8)]), "cy_dict_contains")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._int64, [ll.PointerType(self._int8), ll.PointerType(self._int8)]), "cy_dict_remove")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._int64, [ll.PointerType(self._int8)]), "cy_dict_len")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(ll.PointerType(self._int8), [self._int64, self._int64]), "cy_set_create")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._void, [ll.PointerType(self._int8)]), "cy_set_free")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._void, [ll.PointerType(self._int8), ll.PointerType(self._int8)]), "cy_set_add")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(ll.PointerType(self._int8), [
+                ll.PointerType(self._int8), self._int64
+            ]), "cy_set_elem_ref")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._int64, [ll.PointerType(self._int8), ll.PointerType(self._int8)]), "cy_set_contains")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._int64, [ll.PointerType(self._int8), ll.PointerType(self._int8)]), "cy_set_remove")
+        ll.Function(self._llvm_module,
+            ll.FunctionType(self._int64, [ll.PointerType(self._int8)]), "cy_set_len")
+        ll.Function(self._llvm_module, ll.FunctionType(self._void, []), "cy_panic_null_ref")
     
     def _declare_class_type(self, cls):
         """Declare LLVM struct type for a class. Also handles inheritance."""
@@ -235,11 +305,17 @@ class LLVMCodeGen:
             dst = self._get_operand(instr.rhs)
             # If dst is an integer (ref value), cast to pointer first
             if isinstance(dst, ll.Value) and isinstance(dst.type, ll.IntType):
+                self._trap_if_null(dst, "null_ref_store")
                 dst = self._builder.inttoptr(dst, ll.PointerType(self._int64))
+            elif self._is_nullable_ref_value(dst):
+                self._trap_if_null(dst, "null_ref_store")
             # Type conversion for store
             if isinstance(src, ll.Value) and isinstance(dst, ll.Value):
                 if hasattr(dst, 'type') and hasattr(dst.type, 'pointee'):
                     dst_pointee = dst.type.pointee
+                    # aggregate pointer → aggregate value copy
+                    if hasattr(src.type, 'pointee') and str(src.type.pointee) == str(dst_pointee):
+                        src = self._builder.load(src, name="agg_copy")
                     if isinstance(src.type, ll.IntType) and isinstance(dst_pointee, ll.LiteralStructType) and str(dst_pointee) == str(self._vref_type):
                         src = ll.Constant(self._vref_type, None)
                     # ptr → int conversion
@@ -265,7 +341,10 @@ class LLVMCodeGen:
             ptr = self._get_operand(instr.lhs)
             # If ptr is an integer (ref value), cast to pointer first
             if isinstance(ptr.type, ll.IntType):
+                self._trap_if_null(ptr, "null_ref_load")
                 ptr = self._builder.inttoptr(ptr, ll.PointerType(self._int64))
+            elif self._is_nullable_ref_value(ptr):
+                self._trap_if_null(ptr, "null_ref_load")
             if isinstance(ptr, ll.AllocaInstr) or hasattr(ptr, 'type') and hasattr(ptr.type, 'pointee'):
                 result = builder.load(ptr, name=instr.dest.name.strip('%'))
                 self._mark_unsigned(result, instr.dest.type)
@@ -440,18 +519,108 @@ class LLVMCodeGen:
             result = builder.lshr(l, r, name=instr.dest.name.strip('%')) if self._is_unsigned(l) else builder.ashr(l, r, name=instr.dest.name.strip('%'))
             self._var_cache[instr.dest.name] = result
             self._mark_unsigned(result, instr.dest.type)
+
+        elif instr.opcode == Opcode.PTR_ADD:
+            ptr = self._get_operand(instr.lhs)
+            offset = self._get_operand(instr.rhs)
+            if isinstance(ptr.type, ll.IntType):
+                self._trap_if_null(ptr, "null_ref_ptradd")
+                inner_type = self._llvm_type(instr.dest.type.inner) if isinstance(instr.dest.type, HirRefType) else self._int64
+                ptr = self._builder.inttoptr(ptr, ll.PointerType(inner_type))
+            elif self._is_nullable_ref_value(ptr):
+                self._trap_if_null(ptr, "null_ref_ptradd")
+            if not hasattr(ptr.type, "pointee"):
+                raise TypeError(f"PTR_ADD requires pointer, got {ptr.type}")
+            if not isinstance(offset.type, ll.IntType):
+                raise TypeError(f"PTR_ADD offset must be integer, got {offset.type}")
+            if offset.type.width != self._int64.width:
+                offset = self._coerce_value_to_type(offset, self._int64)
+            result = self._builder.gep(ptr, [offset], name=instr.dest.name.strip('%'))
+            self._var_cache[instr.dest.name] = result
+
+        elif instr.opcode == Opcode.PTR_DIFF:
+            left = self._get_operand(instr.lhs)
+            right = self._get_operand(instr.rhs)
+            if not hasattr(left.type, "pointee") or not hasattr(right.type, "pointee"):
+                raise TypeError(f"PTR_DIFF requires pointers, got {left.type} and {right.type}")
+            self._trap_if_null(left, "null_ref_ptrdiff_left")
+            self._trap_if_null(right, "null_ref_ptrdiff_right")
+            left_addr = self._builder.ptrtoint(left, self._int64, name=f"{instr.dest.name.strip('%')}_left_addr")
+            right_addr = self._builder.ptrtoint(right, self._int64, name=f"{instr.dest.name.strip('%')}_right_addr")
+            byte_diff = self._builder.sub(left_addr, right_addr, name=f"{instr.dest.name.strip('%')}_byte_diff")
+            elem_size = self._abi_sizeof(left.type.pointee)
+            result = self._builder.sdiv(byte_diff, ll.Constant(self._int64, elem_size), name=instr.dest.name.strip('%'))
+            self._var_cache[instr.dest.name] = result
         
         elif instr.opcode == Opcode.GEP:
             ptr = self._get_operand(instr.lhs)
-            idx = instr.rhs.value if instr.rhs else 0
+            idx_value = instr.rhs.value if instr.rhs else 0
+            if instr.rhs and instr.rhs.kind == 'var':
+                idx = self._get_operand(instr.rhs)
+                if isinstance(idx.type, ll.IntType) and idx.type.width != self._int32.width:
+                    idx = self._coerce_value_to_type(idx, self._int32)
+            else:
+                idx = ll.Constant(self._int32, idx_value)
             try:
-                result = self._builder.gep(ptr, [ll.Constant(self._int32, 0), ll.Constant(self._int32, idx)], name=instr.dest.name.strip('%'))
+                result = self._builder.gep(ptr, [ll.Constant(self._int32, 0), idx], name=instr.dest.name.strip('%'))
                 self._var_cache[instr.dest.name] = result
             except Exception as e:
                 print(f"GEP ERROR: ptr={ptr}, ptr.type={ptr.type if hasattr(ptr,'type') else 'N/A'}", file=sys.stderr)
                 print(f"  lhs={instr.lhs}", file=sys.stderr)
                 print(f"  cache keys: {list(self._var_cache.keys())}", file=sys.stderr)
                 raise
+
+        elif instr.opcode == Opcode.NEW_OBJECT:
+            meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+            class_name = meta.get("class_name")
+            struct_type = self._class_types.get(class_name)
+            if struct_type is None:
+                raise TypeError(f"Unknown class for new: {class_name}")
+            alloc = self._llvm_module.get_global("cy_alloc")
+            raw = self._builder.call(alloc, [
+                ll.Constant(self._int64, self._abi_sizeof(struct_type)),
+                ll.Constant(self._int64, 1),
+            ], name="new_raw")
+            obj_ptr = self._builder.bitcast(raw, ll.PointerType(struct_type), name=instr.dest.name.strip('%'))
+            ctor_name = f"{class_name}____init__"
+            ctor = self._func_cache.get(ctor_name)
+            if ctor is not None:
+                args = [obj_ptr]
+                for idx, arg_var in enumerate(meta.get("args", [])):
+                    arg = self._get_operand(MirOperand(kind='var', value=arg_var))
+                    if idx + 1 < len(ctor.function_type.args):
+                        arg = self._coerce_value_to_type(arg, ctor.function_type.args[idx + 1])
+                    args.append(arg)
+                self._builder.call(ctor, args)
+            self._var_cache[instr.dest.name] = obj_ptr
+
+        elif instr.opcode == Opcode.DELETE_OBJECT:
+            obj = self._get_operand(instr.lhs)
+            meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+            class_name = meta.get("class_name")
+            struct_type = self._class_types.get(class_name)
+            if struct_type is None:
+                raise TypeError(f"Unknown class for del: {class_name}")
+            obj = self._coerce_value_to_type(obj, ll.PointerType(struct_type))
+            self._trap_if_null(obj, "null_del")
+            dtor = self._func_cache.get(f"{class_name}____del__")
+            if dtor is not None:
+                self._builder.call(dtor, [obj])
+            dealloc = self._llvm_module.get_global("cy_dealloc")
+            erased = self._builder.bitcast(obj, ll.PointerType(self._int8), name="del_ptr")
+            self._builder.call(dealloc, [erased])
+
+        elif self._emit_container_instr(instr):
+            pass
+
+        elif instr.opcode == Opcode.VARIANT_NEW:
+            self._emit_variant_new(instr)
+
+        elif instr.opcode == Opcode.VARIANT_TAG:
+            self._emit_variant_tag(instr)
+
+        elif instr.opcode == Opcode.VARIANT_TYPE_ID:
+            self._emit_variant_type_id(instr)
         
         elif instr.opcode == Opcode.CALL:
             func_name = None
@@ -508,6 +677,21 @@ class LLVMCodeGen:
                     result = self._builder.call(fn, ll_args, name=instr.dest.name.strip('%'))
                     self._var_cache[instr.dest.name] = result
                 return
+
+            support_fn = self._llvm_module.globals.get(func_name)
+            if isinstance(support_fn, ll.Function):
+                args = []
+                for idx, a in enumerate(args_raw):
+                    arg = self._get_operand(MirOperand(kind='var', value=a)) if isinstance(a, MirVar) else self._get_operand(a)
+                    if idx < len(support_fn.function_type.args):
+                        arg = self._coerce_value_to_type(arg, support_fn.function_type.args[idx])
+                    args.append(arg)
+                if isinstance(support_fn.function_type.return_type, ll.VoidType):
+                    self._builder.call(support_fn, args)
+                else:
+                    result = self._builder.call(support_fn, args, name=instr.dest.name.strip('%'))
+                    self._var_cache[instr.dest.name] = result
+                return
             
             if func_name and func_name in self._func_cache:
                 callee = self._func_cache[func_name]
@@ -546,6 +730,7 @@ class LLVMCodeGen:
             meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
             if meta.get("extract_object"):
                 obj_ptr = self._builder.extract_value(vref_value, 0, name=instr.dest.name.strip('%'))
+                self._trap_if_null(obj_ptr, "null_vref_cast")
                 target_type = self._llvm_type(instr.dest.type)
                 self._var_cache[instr.dest.name] = self._coerce_value_to_type(obj_ptr, target_type)
                 return
@@ -556,9 +741,10 @@ class LLVMCodeGen:
             method_index = self._vref_method_index(method)
             obj_ptr = self._builder.extract_value(vref_value, 0, name="vref_obj")
             vtable_ptr = self._builder.extract_value(vref_value, 1, name="vref_vtable")
-            fn_slot_type = ll.PointerType(ll.PointerType(self._int8))
-            table = self._builder.bitcast(vtable_ptr, fn_slot_type)
-            slot = self._builder.gep(table, [ll.Constant(self._int32, method_index)], name="vref_slot")
+            self._trap_if_null(obj_ptr, "null_vref_obj")
+            self._trap_if_null(vtable_ptr, "null_vref_table")
+            slots_ptr = self._builder.extract_value(self._builder.load(vtable_ptr, name="vtable"), 0, name="vref_slots")
+            slot = self._builder.gep(slots_ptr, [ll.Constant(self._int32, method_index)], name="vref_slot")
             erased_fn = self._builder.load(slot, name="vref_fn_erased")
             owner_name = self._method_owner_name(method)
             concrete_fn_type = self._vref_wrapper_function_type(owner_name, method)
@@ -586,6 +772,9 @@ class LLVMCodeGen:
         if instr.opcode == Opcode.RET:
             val = self._get_operand(instr.lhs) if instr.lhs else None
             if val:
+                ret_type = self._builder.function.function_type.return_type
+                if val.type != ret_type:
+                    val = self._coerce_value_to_type(val, ret_type)
                 builder.ret(val)
             else:
                 builder.ret_void()
@@ -657,6 +846,8 @@ class LLVMCodeGen:
         llvm_type = self._llvm_type(hir_type) if hir_type is not None else None
         if isinstance(llvm_type, ll.VoidType):
             llvm_type = None
+        if hasattr(llvm_type, "pointee") and value == 0:
+            return ll.Constant(llvm_type, None)
         if isinstance(value, bool):
             return ll.Constant(llvm_type or self._int1, 1 if value else 0)
         if isinstance(value, float):
@@ -700,6 +891,34 @@ class LLVMCodeGen:
             return ll.Constant(self._vref_type, None)
         return value
 
+    def _is_nullable_ref_value(self, value: ll.Value) -> bool:
+        if not hasattr(value, "type") or not hasattr(value.type, "pointee"):
+            return False
+        return not isinstance(value, ll.AllocaInstr)
+
+    def _trap_if_null(self, value: ll.Value, label: str) -> None:
+        if self._builder is None or self._builder.block.is_terminated:
+            return
+        ptr_value = value
+        if isinstance(value.type, ll.IntType):
+            ptr_value = self._builder.inttoptr(value, ll.PointerType(self._int8), name=f"{label}_ptr")
+        elif hasattr(value.type, "pointee") and value.type != ll.PointerType(self._int8):
+            ptr_value = self._builder.bitcast(value, ll.PointerType(self._int8), name=f"{label}_ptr")
+        elif not hasattr(value.type, "pointee"):
+            return
+
+        is_null = self._builder.icmp_unsigned("==", ptr_value, ll.Constant(ptr_value.type, None), name=f"{label}_is_null")
+        ok_block = self._builder.append_basic_block(f"{label}_ok")
+        trap_block = self._builder.append_basic_block(f"{label}_trap")
+        self._builder.cbranch(is_null, trap_block, ok_block)
+
+        self._builder.position_at_end(trap_block)
+        panic = self._llvm_module.get_global("cy_panic_null_ref")
+        self._builder.call(panic, [])
+        self._builder.unreachable()
+
+        self._builder.position_at_end(ok_block)
+
     def _type_name(self, typ) -> str | None:
         if isinstance(typ, HirUnresolvedType):
             return typ.name
@@ -707,139 +926,6 @@ class LLVMCodeGen:
             return self._type_name(typ.inner)
         if isinstance(typ, HirVrefType):
             return self._type_name(typ.inner)
-        return None
-
-    def _method_owner_name(self, method: HirFunction) -> str:
-        owner = getattr(method, "_owner_class_name", None)
-        if owner:
-            return owner
-        if "__" in method.name:
-            return method.name.split("__", 1)[0]
-        raise TypeError(f"Cannot infer owner for method {method.name}")
-
-    def _method_symbol_name(self, owner_name: str, method: HirFunction) -> str:
-        if method.name.startswith(f"{owner_name}__"):
-            return method.name
-        return f"{owner_name}__{method.name}"
-
-    def _vref_method_index(self, method: HirFunction) -> int:
-        owner_name = self._method_owner_name(method)
-        cls = self._hir_class_map.get(owner_name)
-        source_name = method.source_name or method.name
-        methods = self._vref_interface_methods(cls)
-        for idx, candidate in enumerate(methods):
-            if (candidate.source_name or candidate.name) == source_name:
-                return idx
-        raise TypeError(f"Method {source_name} is not in vref interface {owner_name}")
-
-    def _vref_interface_methods(self, cls: HirClass | None) -> list[HirFunction]:
-        if cls is None:
-            return []
-        methods: list[HirFunction] = []
-        seen: set[str] = set()
-        for current in reversed(self._class_chain(cls)):
-            for member in current.members:
-                if not isinstance(member, HirFunction):
-                    continue
-                source = member.source_name or member.name
-                if source == "__init__" or source in seen:
-                    continue
-                methods.append(member)
-                seen.add(source)
-        return methods
-
-    def _class_chain(self, cls: HirClass | None) -> list[HirClass]:
-        if cls is None:
-            return []
-        chain = [cls]
-        seen = {cls.name}
-        current = cls
-        while isinstance(getattr(current, "base_type", None), HirUnresolvedType):
-            base_name = current.base_type.name
-            if base_name in seen:
-                break
-            base = self._hir_class_map.get(base_name)
-            if base is None:
-                break
-            chain.append(base)
-            seen.add(base.name)
-            current = base
-        return chain
-
-    def _vtable_pointer(self, target_name: str, actual_name: str) -> ll.Value:
-        target = self._hir_class_map.get(target_name)
-        if target is None:
-            raise TypeError(f"Unknown vref target class {target_name}")
-        methods = self._vref_interface_methods(target)
-        entries = [
-            self._vref_wrapper(actual_name, method)
-            for method in methods
-        ]
-        array_type = ll.ArrayType(ll.PointerType(self._int8), len(entries) or 1)
-        global_name = f"__cy_vtable_{actual_name}_as_{target_name}"
-        existing = self._llvm_module.globals.get(global_name)
-        if existing is None:
-            initializer = ll.Constant(array_type, entries or [ll.Constant(ll.PointerType(self._int8), None)])
-            existing = ll.GlobalVariable(self._llvm_module, array_type, name=global_name)
-            existing.linkage = "internal"
-            existing.global_constant = True
-            existing.initializer = initializer
-        zero = ll.Constant(self._int32, 0)
-        ptr = self._builder.gep(existing, [zero, zero], name="vtable_ptr")
-        return self._builder.bitcast(ptr, ll.PointerType(self._int8))
-
-    def _vref_wrapper(self, actual_name: str, interface_method: HirFunction) -> ll.Value:
-        source = interface_method.source_name or interface_method.name
-        actual_method = self._find_method(self._hir_class_map.get(actual_name), source) or interface_method
-        owner_name = self._method_owner_name(actual_method)
-        real_name = self._method_symbol_name(owner_name, actual_method)
-        real_fn = self._func_cache.get(real_name)
-        if real_fn is None:
-            raise TypeError(f"Cannot build vref wrapper for missing method {real_name}")
-
-        wrapper_name = f"__cy_vref_wrap_{actual_name}_as_{self._method_owner_name(interface_method)}_{source}"
-        existing = self._func_cache.get(wrapper_name)
-        if existing is not None:
-            return existing.bitcast(ll.PointerType(self._int8))
-
-        fn_type = self._vref_wrapper_function_type(self._method_owner_name(interface_method), interface_method)
-        wrapper = ll.Function(self._llvm_module, fn_type, wrapper_name)
-        wrapper.linkage = "internal"
-        self._func_cache[wrapper_name] = wrapper
-
-        saved_builder = self._builder
-        block = wrapper.append_basic_block("entry")
-        self._builder = ll.IRBuilder(block)
-        obj = wrapper.args[0]
-        obj.name = "obj"
-        actual_self_type = real_fn.function_type.args[0]
-        typed_obj = self._builder.bitcast(obj, actual_self_type)
-        args = [typed_obj]
-        for idx, arg in enumerate(wrapper.args[1:]):
-            target_type = real_fn.function_type.args[idx + 1]
-            args.append(self._coerce_value_to_type(arg, target_type))
-        if isinstance(real_fn.function_type.return_type, ll.VoidType):
-            self._builder.call(real_fn, args)
-            self._builder.ret_void()
-        else:
-            result = self._builder.call(real_fn, args)
-            result = self._coerce_value_to_type(result, fn_type.return_type)
-            self._builder.ret(result)
-        self._builder = saved_builder
-        return wrapper.bitcast(ll.PointerType(self._int8))
-
-    def _vref_wrapper_function_type(self, owner_name: str, method: HirFunction) -> ll.FunctionType:
-        ret_type = self._llvm_type(method.return_type) if method.return_type is not None else self._void
-        params = [ll.PointerType(self._int8)]
-        for param in method.params[1:]:
-            params.append(self._llvm_type(param.type_annotation))
-        return ll.FunctionType(ret_type, params)
-
-    def _find_method(self, cls: HirClass | None, source_name: str) -> HirFunction | None:
-        for current in self._class_chain(cls):
-            for member in current.members:
-                if isinstance(member, HirFunction) and (member.source_name or member.name) == source_name:
-                    return member
         return None
 
     def _coerce_numeric_pair(self, lhs: ll.Value, rhs: ll.Value) -> tuple[ll.Value, ll.Value]:
@@ -934,6 +1020,10 @@ class LLVMCodeGen:
             return ll.PointerType(self._int8)
         if isinstance(hir_type, HirVrefType):
             return self._vref_type
+        if isinstance(hir_type, HirListType):
+            return ll.PointerType(self._int8)
+        if isinstance(hir_type, (HirDictType, HirSetType)):
+            return ll.PointerType(self._int8)
         if isinstance(hir_type, HirConstType):
             return self._llvm_type(hir_type.inner)
         if isinstance(hir_type, HirFuncType):
@@ -941,6 +1031,32 @@ class LLVMCodeGen:
         if isinstance(hir_type, HirTupleType):
             elem_types = [self._llvm_type(t) for t in hir_type.elements]
             return ll.LiteralStructType(elem_types or [self._int64])
+        if isinstance(hir_type, HirUnionType):
+            return self._llvm_variant_type(hir_type)
+        if isinstance(hir_type, HirVariantType):
+            return self._llvm_variant_type(hir_type)
+        if isinstance(hir_type, HirArrayType):
+            size = hir_type.size
+            if size == '...' or size is None:
+                raise TypeError(f"Cannot lower array type without concrete size: {hir_type}")
+            if hasattr(size, "value"):
+                size = size.value
+            return ll.ArrayType(self._llvm_type(hir_type.inner), int(size))
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in self._class_types:
             return self._class_types[hir_type.name]
         return self._int64  # default
+
+    def _abi_sizeof(self, typ: ll.Type) -> int:
+        if isinstance(typ, ll.IntType):
+            return max(1, (typ.width + 7) // 8)
+        if isinstance(typ, ll.FloatType):
+            return 4
+        if isinstance(typ, ll.DoubleType):
+            return 8
+        if hasattr(typ, "pointee"):
+            return 8
+        if isinstance(typ, ll.ArrayType):
+            return self._abi_sizeof(typ.element) * typ.count
+        if isinstance(typ, ll.LiteralStructType):
+            return sum(self._abi_sizeof(elem) for elem in typ.elements)
+        return 8

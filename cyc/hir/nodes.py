@@ -181,6 +181,29 @@ class HirExpression(HirNode):
 
 
 @dataclass
+class HirArrayConsExpr(HirExpression):
+    """Fixed-size array constructor: array[T, N]([values])."""
+    element_type: HirType
+    size: Any
+    elements: list[HirExpression] = field(default_factory=list)
+    default_initialized: bool = False
+
+    def __repr__(self):
+        return f"ArrayCons({self.element_type}, {self.size})"
+
+
+@dataclass
+class HirVariantConsExpr(HirExpression):
+    """Explicit variant construction: variant[A, B](value)."""
+    variant_type: HirVariantType
+    value: HirExpression
+    selected_index: int | None = None
+
+    def __repr__(self):
+        return f"VariantCons({self.variant_type}, {self.value})"
+
+
+@dataclass
 class HirLiteral(HirExpression):
     """Integer, float, string, bool, or None literal."""
     value: int | float | str | bool | None = 0
@@ -333,6 +356,15 @@ class HirCrefExpr(HirExpression):
 
 
 @dataclass
+class HirCrefLoadExpr(HirExpression):
+    """Compiler-inserted rvalue load from a cref[T]."""
+    source: HirExpression
+
+    def __repr__(self):
+        return f"cref_load({self.source})"
+
+
+@dataclass
 class HirVrefExpr(HirExpression):
     """vref[T](x) expression."""
     target_type: HirType
@@ -350,6 +382,18 @@ class HirUnsafeCastExpr(HirExpression):
 
     def __repr__(self):
         return f"{self.target_type}.unsafe_cast({self.value})"
+
+
+@dataclass
+class HirNewExpr(HirExpression):
+    """Heap allocation expression: new T(args)."""
+    target_type: HirType
+    args: list[HirExpression] = field(default_factory=list)
+    kwargs: dict[str, HirExpression] = field(default_factory=dict)
+    resolved_ctor: Any = None
+
+    def __repr__(self):
+        return f"new {self.target_type}"
 
 
 @dataclass
@@ -419,6 +463,15 @@ class HirAssign(HirStatement):
 
 
 @dataclass
+class HirDel(HirStatement):
+    """Manual heap destruction: del ref_value."""
+    target: HirExpression
+
+    def __repr__(self):
+        return "Del"
+
+
+@dataclass
 class HirReturn(HirStatement):
     """Return statement."""
     value: HirExpression | None = None
@@ -464,9 +517,14 @@ class HirFor(HirStatement):
     target: str
     iterable: HirExpression
     body: list[HirStatement]
+    targets: list[str] = field(default_factory=list)
+
+    def __post_init__(self):
+        if not self.targets:
+            self.targets = [self.target]
 
     def __repr__(self):
-        return f"For({self.target})"
+        return f"For({', '.join(self.targets)})"
 
 
 @dataclass

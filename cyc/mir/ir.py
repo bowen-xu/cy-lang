@@ -32,13 +32,41 @@ class Opcode(Enum):
     CMP_LE = auto(); CMP_GT = auto(); CMP_GE = auto()
     # Memory
     ALLOCA = auto(); LOAD = auto(); STORE = auto()
-    PTR_ADD = auto(); DEREF = auto()
+    PTR_ADD = auto(); PTR_DIFF = auto(); DEREF = auto()
     # Control flow
     BR = auto(); BR_COND = auto();     RET = auto(); RET_VOID = auto()
     # Call
     CALL = auto()
     # Struct
     GEP = auto()
+    # Heap objects
+    NEW_OBJECT = auto()
+    DELETE_OBJECT = auto()
+    # Built-in list runtime
+    LIST_NEW = auto()
+    LIST_APPEND = auto()
+    LIST_GET_ADDR = auto()
+    LIST_LEN = auto()
+    LIST_SLICE = auto()
+    LIST_SET_SLICE = auto()
+    # Built-in dict/set runtime
+    DICT_NEW = auto()
+    DICT_SET = auto()
+    DICT_GET_ADDR = auto()
+    DICT_KEY_ADDR = auto()
+    DICT_CONTAINS = auto()
+    DICT_REMOVE = auto()
+    DICT_LEN = auto()
+    SET_NEW = auto()
+    SET_ADD = auto()
+    SET_ELEM_ADDR = auto()
+    SET_CONTAINS = auto()
+    SET_REMOVE = auto()
+    SET_LEN = auto()
+    # Variant runtime
+    VARIANT_NEW = auto()
+    VARIANT_TAG = auto()
+    VARIANT_TYPE_ID = auto()
     # Dynamic vref dispatch
     VREF_CONSTRUCT = auto()
     VREF_CALL = auto()
@@ -91,6 +119,12 @@ class MirFunction:
     locals: list[MirVar] = field(default_factory=list)
     
     def new_block(self, label: str) -> MirBasicBlock:
+        if label in self.blocks:
+            base = label
+            idx = 1
+            while label in self.blocks:
+                label = f"{base}_{idx}"
+                idx += 1
         bb = MirBasicBlock(label=label)
         self.blocks[label] = bb
         return bb

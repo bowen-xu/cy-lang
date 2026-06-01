@@ -1,0 +1,93 @@
+"""HIR helpers for Cy reference-like types."""
+
+from __future__ import annotations
+
+from typing import Callable, Type
+
+from cyc.hir.nodes import (
+    HirAttr,
+    HirCall,
+    HirCrefExpr,
+    HirCrefLoadExpr,
+    HirCrefType,
+    HirExpression,
+    HirNameRef,
+    HirRefType,
+    HirSubscript,
+    HirType,
+)
+
+
+class CrefTypeSupportMixin:
+    """Shared ``cref[T]`` helpers for semantic analysis.
+
+    The mixin expects the host class to provide ``_infer_expr``,
+    ``_resolve_type``, and ``_is_none_type``.
+    """
+
+    _infer_expr: Callable[[HirExpression], None]
+    _resolve_type: Callable[[HirType | None], HirType | None]
+    _is_none_type: Callable[[HirType], bool]
+    _type_error_cls: Type[Exception] = TypeError
+
+    def _value_type(self, typ: HirType | None) -> HirType | None:
+        typ = self._resolve_type(typ)
+        if isinstance(typ, HirCrefType):
+            return self._resolve_type(typ.inner)
+        return typ
+
+    def _coerce_cref_rvalue(self, expr: HirExpression, expected_type: HirType | None = None) -> HirExpression:
+        expr_type = self._resolve_type(expr.resolved_type)
+        if not isinstance(expr_type, HirCrefType):
+            return expr
+        if expected_type is not None and isinstance(self._resolve_type(expected_type), HirCrefType):
+            return expr
+        loaded = HirCrefLoadExpr(source=expr)
+        loaded.resolved_type = self._resolve_type(expr_type.inner)
+        loaded._readonly = True
+        return loaded
+
+    def _bind_cref_argument(self, expr: HirExpression, expected_type: HirCrefType) -> HirExpression:
+        expr_type = self._resolve_type(expr.resolved_type)
+        if isinstance(expr_type, HirCrefType):
+            return expr
+        if expr_type is not None and self._is_none_type(expr_type):
+            raise self._type_error_cls("Cannot bind None to cref")
+        if not self._is_lvalue_expr(expr):
+            raise self._type_error_cls("cref parameter requires an addressable lvalue")
+
+        bound = HirCrefExpr(target=expr)
+        bound.resolved_type = HirCrefType(inner=self._resolve_type(expected_type.inner))
+        return bound
+
+    def _check_writable_target(self, target: HirExpression) -> None:
+        if isinstance(target, HirCall) and not target.args:
+            self._infer_expr(target.callee)
+            callee_type = self._resolve_type(target.callee.resolved_type)
+            if isinstance(callee_type, HirCrefType):
+                raise self._type_error_cls("Cannot assign through cref")
+        if isinstance(target, HirAttr):
+            if self._is_readonly_expr(target.obj):
+                raise self._type_error_cls("Cannot assign through cref")
+        if isinstance(target, HirSubscript):
+            if self._is_readonly_expr(target.obj):
+                raise self._type_error_cls("Cannot assign through cref")
+
+    def _is_readonly_expr(self, expr: HirExpression) -> bool:
+        self._infer_expr(expr)
+        if getattr(expr, "_readonly", False):
+            return True
+        if isinstance(self._resolve_type(expr.resolved_type), HirCrefType):
+            return True
+        if isinstance(expr, HirAttr):
+            return self._is_readonly_expr(expr.obj)
+        if isinstance(expr, HirSubscript):
+            return self._is_readonly_expr(expr.obj)
+        return False
+
+    def _is_lvalue_expr(self, expr: HirExpression) -> bool:
+        if isinstance(expr, (HirNameRef, HirAttr, HirSubscript)):
+            return True
+        if isinstance(expr, HirCall) and not expr.args:
+            return isinstance(getattr(expr, "resolved_type", None), HirRefType)
+        return False

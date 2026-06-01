@@ -3,6 +3,9 @@ import unittest
 from cyc.hir.nodes import (
     HirClass,
     HirCrefType,
+    HirBinOp,
+    HirVariantType,
+    HirLiteral,
     HirPrimitiveType,
     HirRefType,
     HirUrefType,
@@ -55,6 +58,35 @@ class RefTypeTests(unittest.TestCase):
 
         self.assert_assignable(HirVrefType(animal), HirVrefType(dog))
         self.assert_not_assignable(HirVrefType(animal), dog)
+
+    def test_ref_pointer_arithmetic_type_rules(self):
+        expr = HirBinOp(left=HirLiteral(), op="+", right=HirLiteral())
+        expr.left.resolved_type = HirRefType(I64)
+        expr.right.resolved_type = I64
+        self.assertEqual(self.types._binop_type(expr), HirRefType(I64))
+
+    def test_ref_pointer_difference_requires_same_element_type(self):
+        expr = HirBinOp(left=HirLiteral(), op="-", right=HirLiteral())
+        expr.left.resolved_type = HirRefType(I64)
+        expr.right.resolved_type = HirRefType(HirPrimitiveType(PrimitiveKind.INT32))
+        with self.assertRaises(TypeInferError):
+            self.types._binop_type(expr)
+
+    def test_cref_and_vref_do_not_allow_pointer_arithmetic(self):
+        for left_type in (HirCrefType(I64), HirVrefType(HirUnresolvedType("Animal"))):
+            expr = HirBinOp(left=HirLiteral(), op="+", right=HirLiteral())
+            expr.left.resolved_type = left_type
+            expr.right.resolved_type = I64
+            with self.assertRaises(TypeInferError):
+                self.types._binop_type(expr)
+
+    def test_variant_accepts_member_type_assignment(self):
+        variant_type = HirVariantType([I64, HirPrimitiveType(PrimitiveKind.FLOAT64)])
+        self.assert_assignable(variant_type, I64)
+
+    def test_variant_rejects_non_member_type_assignment(self):
+        variant_type = HirVariantType([I64, HirPrimitiveType(PrimitiveKind.FLOAT64)])
+        self.assert_not_assignable(variant_type, HirPrimitiveType(PrimitiveKind.STR))
 
 
 if __name__ == "__main__":

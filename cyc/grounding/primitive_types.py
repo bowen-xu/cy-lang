@@ -38,7 +38,7 @@ def __register_primitive_types():
             GroundedFunction("__add__", ("int8", "uint64"), "int64", "_add_int8_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("int8", "float32"), "float32", "_add_int8_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("int8", "float64"), "float64", "_add_int8_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__add__", ("int8", "bool"), "float64", "_add_int8_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__add__", ("int8", "bool"), "int8", "_add_int8_bool", support_source="support/basic_types.cpp"),
             # sub (-)
             GroundedFunction("__sub__", ("int8", "int8"), "int8", "_sub_int8_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("int8", "int16"), "int16", "_sub_int8_int16", support_source="support/basic_types.cpp"),
@@ -50,7 +50,7 @@ def __register_primitive_types():
             GroundedFunction("__sub__", ("int8", "uint64"), "int64", "_sub_int8_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("int8", "float32"), "float32", "_sub_int8_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("int8", "float64"), "float64", "_sub_int8_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__sub__", ("int8", "bool"), "float64", "_sub_int8_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__sub__", ("int8", "bool"), "int8", "_sub_int8_bool", support_source="support/basic_types.cpp"),
             # mul (*)
             GroundedFunction("__mul__", ("int8", "int8"), "int8", "_mul_int8_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("int8", "int16"), "int16", "_mul_int8_int16", support_source="support/basic_types.cpp"),
@@ -62,7 +62,7 @@ def __register_primitive_types():
             GroundedFunction("__mul__", ("int8", "uint64"), "int64", "_mul_int8_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("int8", "float32"), "float32", "_mul_int8_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("int8", "float64"), "float64", "_mul_int8_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__mul__", ("int8", "bool"), "float64", "_mul_int8_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__mul__", ("int8", "bool"), "int8", "_mul_int8_bool", support_source="support/basic_types.cpp"),
             # truncdiv (//)
             GroundedFunction("__truncdiv__", ("int8", "int8"), "int8", "_truncdiv_int8_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__truncdiv__", ("int8", "int16"), "int16", "_truncdiv_int8_int16", support_source="support/basic_types.cpp"),
@@ -107,7 +107,7 @@ def __register_primitive_types():
             GroundedFunction("__add__", ("int16", "uint64"), "int64", "_add_int16_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("int16", "float32"), "float32", "_add_int16_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("int16", "float64"), "float64", "_add_int16_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__add__", ("int16", "bool"), "float64", "_add_int16_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__add__", ("int16", "bool"), "int16", "_add_int16_bool", support_source="support/basic_types.cpp"),
             # sub (-)
             GroundedFunction("__sub__", ("int16", "int8"), "int16", "_sub_int16_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("int16", "int16"), "int16", "_sub_int16_int16", support_source="support/basic_types.cpp"),
@@ -119,7 +119,7 @@ def __register_primitive_types():
             GroundedFunction("__sub__", ("int16", "uint64"), "int64", "_sub_int16_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("int16", "float32"), "float32", "_sub_int16_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("int16", "float64"), "float64", "_sub_int16_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__sub__", ("int16", "bool"), "float64", "_sub_int16_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__sub__", ("int16", "bool"), "int16", "_sub_int16_bool", support_source="support/basic_types.cpp"),
             # mul (*)
             GroundedFunction("__mul__", ("int16", "int8"), "int16", "_mul_int16_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("int16", "int16"), "int16", "_mul_int16_int16", support_source="support/basic_types.cpp"),
@@ -131,7 +131,7 @@ def __register_primitive_types():
             GroundedFunction("__mul__", ("int16", "uint64"), "int64", "_mul_int16_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("int16", "float32"), "float32", "_mul_int16_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("int16", "float64"), "float64", "_mul_int16_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__mul__", ("int16", "bool"), "float64", "_mul_int16_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__mul__", ("int16", "bool"), "int16", "_mul_int16_bool", support_source="support/basic_types.cpp"),
             # truncdiv (//)
             GroundedFunction("__truncdiv__", ("int16", "int8"), "int16", "_truncdiv_int16_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__truncdiv__", ("int16", "int16"), "int16", "_truncdiv_int16_int16", support_source="support/basic_types.cpp"),
@@ -176,7 +176,7 @@ def __register_primitive_types():
             GroundedFunction("__add__", ("int32", "uint64"), "int64", "_add_int32_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("int32", "float32"), "float32", "_add_int32_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("int32", "float64"), "float64", "_add_int32_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__add__", ("int32", "bool"), "float64", "_add_int32_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__add__", ("int32", "bool"), "int32", "_add_int32_bool", support_source="support/basic_types.cpp"),
             # sub (-)
             GroundedFunction("__sub__", ("int32", "int8"), "int32", "_sub_int32_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("int32", "int16"), "int32", "_sub_int32_int16", support_source="support/basic_types.cpp"),
@@ -188,7 +188,7 @@ def __register_primitive_types():
             GroundedFunction("__sub__", ("int32", "uint64"), "int64", "_sub_int32_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("int32", "float32"), "float32", "_sub_int32_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("int32", "float64"), "float64", "_sub_int32_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__sub__", ("int32", "bool"), "float64", "_sub_int32_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__sub__", ("int32", "bool"), "int32", "_sub_int32_bool", support_source="support/basic_types.cpp"),
             # mul (*)
             GroundedFunction("__mul__", ("int32", "int8"), "int32", "_mul_int32_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("int32", "int16"), "int32", "_mul_int32_int16", support_source="support/basic_types.cpp"),
@@ -200,7 +200,7 @@ def __register_primitive_types():
             GroundedFunction("__mul__", ("int32", "uint64"), "int64", "_mul_int32_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("int32", "float32"), "float32", "_mul_int32_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("int32", "float64"), "float64", "_mul_int32_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__mul__", ("int32", "bool"), "float64", "_mul_int32_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__mul__", ("int32", "bool"), "int32", "_mul_int32_bool", support_source="support/basic_types.cpp"),
             # truncdiv (//)
             GroundedFunction("__truncdiv__", ("int32", "int8"), "int32", "_truncdiv_int32_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__truncdiv__", ("int32", "int16"), "int32", "_truncdiv_int32_int16", support_source="support/basic_types.cpp"),
@@ -245,7 +245,7 @@ def __register_primitive_types():
             GroundedFunction("__add__", ("int64", "uint64"), "int64", "_add_int64_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("int64", "float32"), "float32", "_add_int64_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("int64", "float64"), "float64", "_add_int64_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__add__", ("int64", "bool"), "float64", "_add_int64_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__add__", ("int64", "bool"), "int64", "_add_int64_bool", support_source="support/basic_types.cpp"),
             # sub (-)
             GroundedFunction("__sub__", ("int64", "int8"), "int64", "_sub_int64_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("int64", "int16"), "int64", "_sub_int64_int16", support_source="support/basic_types.cpp"),
@@ -257,7 +257,7 @@ def __register_primitive_types():
             GroundedFunction("__sub__", ("int64", "uint64"), "int64", "_sub_int64_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("int64", "float32"), "float32", "_sub_int64_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("int64", "float64"), "float64", "_sub_int64_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__sub__", ("int64", "bool"), "float64", "_sub_int64_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__sub__", ("int64", "bool"), "int64", "_sub_int64_bool", support_source="support/basic_types.cpp"),
             # mul (*)
             GroundedFunction("__mul__", ("int64", "int8"), "int64", "_mul_int64_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("int64", "int16"), "int64", "_mul_int64_int16", support_source="support/basic_types.cpp"),
@@ -269,7 +269,7 @@ def __register_primitive_types():
             GroundedFunction("__mul__", ("int64", "uint64"), "int64", "_mul_int64_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("int64", "float32"), "float32", "_mul_int64_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("int64", "float64"), "float64", "_mul_int64_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__mul__", ("int64", "bool"), "float64", "_mul_int64_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__mul__", ("int64", "bool"), "int64", "_mul_int64_bool", support_source="support/basic_types.cpp"),
             # truncdiv (//)
             GroundedFunction("__truncdiv__", ("int64", "int8"), "int64", "_truncdiv_int64_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__truncdiv__", ("int64", "int16"), "int64", "_truncdiv_int64_int16", support_source="support/basic_types.cpp"),
@@ -314,7 +314,7 @@ def __register_primitive_types():
             GroundedFunction("__add__", ("uint8", "uint64"), "uint64", "_add_uint8_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("uint8", "float32"), "float32", "_add_uint8_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("uint8", "float64"), "float64", "_add_uint8_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__add__", ("uint8", "bool"), "float64", "_add_uint8_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__add__", ("uint8", "bool"), "uint8", "_add_uint8_bool", support_source="support/basic_types.cpp"),
             # sub (-)
             GroundedFunction("__sub__", ("uint8", "int8"), "int8", "_sub_uint8_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("uint8", "int16"), "int16", "_sub_uint8_int16", support_source="support/basic_types.cpp"),
@@ -326,7 +326,7 @@ def __register_primitive_types():
             GroundedFunction("__sub__", ("uint8", "uint64"), "uint64", "_sub_uint8_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("uint8", "float32"), "float32", "_sub_uint8_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("uint8", "float64"), "float64", "_sub_uint8_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__sub__", ("uint8", "bool"), "float64", "_sub_uint8_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__sub__", ("uint8", "bool"), "uint8", "_sub_uint8_bool", support_source="support/basic_types.cpp"),
             # mul (*)
             GroundedFunction("__mul__", ("uint8", "int8"), "int8", "_mul_uint8_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("uint8", "int16"), "int16", "_mul_uint8_int16", support_source="support/basic_types.cpp"),
@@ -338,7 +338,7 @@ def __register_primitive_types():
             GroundedFunction("__mul__", ("uint8", "uint64"), "uint64", "_mul_uint8_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("uint8", "float32"), "float32", "_mul_uint8_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("uint8", "float64"), "float64", "_mul_uint8_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__mul__", ("uint8", "bool"), "float64", "_mul_uint8_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__mul__", ("uint8", "bool"), "uint8", "_mul_uint8_bool", support_source="support/basic_types.cpp"),
             # truncdiv (//)
             GroundedFunction("__truncdiv__", ("uint8", "int8"), "int8", "_truncdiv_uint8_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__truncdiv__", ("uint8", "int16"), "int16", "_truncdiv_uint8_int16", support_source="support/basic_types.cpp"),
@@ -383,7 +383,7 @@ def __register_primitive_types():
             GroundedFunction("__add__", ("uint16", "uint64"), "uint64", "_add_uint16_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("uint16", "float32"), "float32", "_add_uint16_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("uint16", "float64"), "float64", "_add_uint16_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__add__", ("uint16", "bool"), "float64", "_add_uint16_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__add__", ("uint16", "bool"), "uint16", "_add_uint16_bool", support_source="support/basic_types.cpp"),
             # sub (-)
             GroundedFunction("__sub__", ("uint16", "int8"), "int16", "_sub_uint16_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("uint16", "int16"), "int16", "_sub_uint16_int16", support_source="support/basic_types.cpp"),
@@ -395,7 +395,7 @@ def __register_primitive_types():
             GroundedFunction("__sub__", ("uint16", "uint64"), "uint64", "_sub_uint16_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("uint16", "float32"), "float32", "_sub_uint16_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("uint16", "float64"), "float64", "_sub_uint16_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__sub__", ("uint16", "bool"), "float64", "_sub_uint16_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__sub__", ("uint16", "bool"), "uint16", "_sub_uint16_bool", support_source="support/basic_types.cpp"),
             # mul (*)
             GroundedFunction("__mul__", ("uint16", "int8"), "int16", "_mul_uint16_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("uint16", "int16"), "int16", "_mul_uint16_int16", support_source="support/basic_types.cpp"),
@@ -407,7 +407,7 @@ def __register_primitive_types():
             GroundedFunction("__mul__", ("uint16", "uint64"), "uint64", "_mul_uint16_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("uint16", "float32"), "float32", "_mul_uint16_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("uint16", "float64"), "float64", "_mul_uint16_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__mul__", ("uint16", "bool"), "float64", "_mul_uint16_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__mul__", ("uint16", "bool"), "uint16", "_mul_uint16_bool", support_source="support/basic_types.cpp"),
             # truncdiv (//)
             GroundedFunction("__truncdiv__", ("uint16", "int8"), "int16", "_truncdiv_uint16_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__truncdiv__", ("uint16", "int16"), "int16", "_truncdiv_uint16_int16", support_source="support/basic_types.cpp"),
@@ -452,7 +452,7 @@ def __register_primitive_types():
             GroundedFunction("__add__", ("uint32", "uint64"), "uint64", "_add_uint32_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("uint32", "float32"), "float32", "_add_uint32_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("uint32", "float64"), "float64", "_add_uint32_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__add__", ("uint32", "bool"), "float64", "_add_uint32_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__add__", ("uint32", "bool"), "uint32", "_add_uint32_bool", support_source="support/basic_types.cpp"),
             # sub (-)
             GroundedFunction("__sub__", ("uint32", "int8"), "int32", "_sub_uint32_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("uint32", "int16"), "int32", "_sub_uint32_int16", support_source="support/basic_types.cpp"),
@@ -464,7 +464,7 @@ def __register_primitive_types():
             GroundedFunction("__sub__", ("uint32", "uint64"), "uint64", "_sub_uint32_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("uint32", "float32"), "float32", "_sub_uint32_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("uint32", "float64"), "float64", "_sub_uint32_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__sub__", ("uint32", "bool"), "float64", "_sub_uint32_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__sub__", ("uint32", "bool"), "uint32", "_sub_uint32_bool", support_source="support/basic_types.cpp"),
             # mul (*)
             GroundedFunction("__mul__", ("uint32", "int8"), "int32", "_mul_uint32_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("uint32", "int16"), "int32", "_mul_uint32_int16", support_source="support/basic_types.cpp"),
@@ -476,7 +476,7 @@ def __register_primitive_types():
             GroundedFunction("__mul__", ("uint32", "uint64"), "uint64", "_mul_uint32_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("uint32", "float32"), "float32", "_mul_uint32_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("uint32", "float64"), "float64", "_mul_uint32_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__mul__", ("uint32", "bool"), "float64", "_mul_uint32_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__mul__", ("uint32", "bool"), "uint32", "_mul_uint32_bool", support_source="support/basic_types.cpp"),
             # truncdiv (//)
             GroundedFunction("__truncdiv__", ("uint32", "int8"), "int32", "_truncdiv_uint32_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__truncdiv__", ("uint32", "int16"), "int32", "_truncdiv_uint32_int16", support_source="support/basic_types.cpp"),
@@ -521,7 +521,7 @@ def __register_primitive_types():
             GroundedFunction("__add__", ("uint64", "uint64"), "uint64", "_add_uint64_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("uint64", "float32"), "float32", "_add_uint64_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__add__", ("uint64", "float64"), "float64", "_add_uint64_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__add__", ("uint64", "bool"), "float64", "_add_uint64_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__add__", ("uint64", "bool"), "uint64", "_add_uint64_bool", support_source="support/basic_types.cpp"),
             # sub (-)
             GroundedFunction("__sub__", ("uint64", "int8"), "int64", "_sub_uint64_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("uint64", "int16"), "int64", "_sub_uint64_int16", support_source="support/basic_types.cpp"),
@@ -533,7 +533,7 @@ def __register_primitive_types():
             GroundedFunction("__sub__", ("uint64", "uint64"), "uint64", "_sub_uint64_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("uint64", "float32"), "float32", "_sub_uint64_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__sub__", ("uint64", "float64"), "float64", "_sub_uint64_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__sub__", ("uint64", "bool"), "float64", "_sub_uint64_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__sub__", ("uint64", "bool"), "uint64", "_sub_uint64_bool", support_source="support/basic_types.cpp"),
             # mul (*)
             GroundedFunction("__mul__", ("uint64", "int8"), "int64", "_mul_uint64_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("uint64", "int16"), "int64", "_mul_uint64_int16", support_source="support/basic_types.cpp"),
@@ -545,7 +545,7 @@ def __register_primitive_types():
             GroundedFunction("__mul__", ("uint64", "uint64"), "uint64", "_mul_uint64_uint64", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("uint64", "float32"), "float32", "_mul_uint64_float32", support_source="support/basic_types.cpp"),
             GroundedFunction("__mul__", ("uint64", "float64"), "float64", "_mul_uint64_float64", support_source="support/basic_types.cpp"),
-            GroundedFunction("__mul__", ("uint64", "bool"), "float64", "_mul_uint64_bool", support_source="support/basic_types.cpp"),
+            GroundedFunction("__mul__", ("uint64", "bool"), "uint64", "_mul_uint64_bool", support_source="support/basic_types.cpp"),
             # truncdiv (//)
             GroundedFunction("__truncdiv__", ("uint64", "int8"), "int64", "_truncdiv_uint64_int8", support_source="support/basic_types.cpp"),
             GroundedFunction("__truncdiv__", ("uint64", "int16"), "int64", "_truncdiv_uint64_int16", support_source="support/basic_types.cpp"),

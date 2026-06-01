@@ -10,13 +10,14 @@ from cyc.grammar.antlr.CyParser import CyParser
 from cyc.grammar.antlr.CyVisitor import CyVisitor as CyVisitorBase
 from cyc.hir.nodes import (
     HirModule, HirImport, HirFunction, HirClass, HirParam,
-    HirVarDecl, HirAssign, HirReturn, HirExprStmt,
+    HirVarDecl, HirAssign, HirReturn, HirExprStmt, HirDel,
     HirIf, HirWhile, HirFor, HirBreak, HirContinue, HirPass,
     HirTry, HirRaise, HirNonlocal, HirGlobal,
     HirLiteral, HirNameRef, HirBinOp, HirUnaryOp, HirCall,
     HirSubscript, HirAttr, HirTernary,
-    HirListLiteral, HirTupleLiteral,
+    HirListLiteral, HirTupleLiteral, HirArrayConsExpr, HirVariantConsExpr,
     HirRefExpr, HirCrefExpr, HirVrefExpr, HirUnsafeCastExpr, HirDictLiteral, HirSetLiteral,
+    HirNewExpr,
     HirIsinstance, HirTypeExpr, HirHasattr,
     HirType, HirUnresolvedType, HirPrimitiveType, HirRefType,
     HirCrefType, HirUrefType, HirVrefType, HirConstType, HirListType, HirDictType,
@@ -341,8 +342,9 @@ class HirBuilder(CyVisitorBase):
             val = self.visit(exprs[0]) if exprs else None
             return HirRaise(expr=val)
         if ctx.DEL() is not None:
-            e = ctx.expr()
-            return HirExprStmt(expr=self.visit(e)) if e else HirPass()
+            exprs = self._expr_list(ctx)
+            e = exprs[0] if exprs else None
+            return HirDel(target=self.visit(e)) if e else HirPass()
         if ctx.NONLOCAL() is not None:
             names = [n.getText() for n in self._names(ctx)]
             return HirNonlocal(names=names)
@@ -413,9 +415,10 @@ class HirBuilder(CyVisitorBase):
         )
 
     def visitFor_stmt(self, ctx: CyParser.For_stmtContext) -> HirFor:
-        target = ctx.target_list().target(0).getText() if hasattr(ctx.target_list(), 'target') else "it"
+        targets = [target.getText() for target in ctx.target_list().target()] if hasattr(ctx.target_list(), 'target') else ["it"]
         return HirFor(
-            target=target,
+            target=targets[0],
+            targets=targets,
             iterable=self.visit(ctx.expr()),
             body=self._visit_block(ctx.block()),
         )
@@ -602,6 +605,11 @@ class HirBuilder(CyVisitorBase):
             elements = [self.visit(e) for e in self._expr_list(ctx.set_literal())]
             return HirSetLiteral(elements=elements)
         return HirSetLiteral(elements=[])
+
+    def visitEmptySetConsExpr(self, ctx):
+        expr = HirSetLiteral(elements=[])
+        expr.resolved_type = HirSetType(inner=self._visit_type(ctx.type_expr()))
+        return expr
     
     def visitRefExpr(self, ctx):
         return HirRefExpr(target=self.visit(ctx.expr()))
@@ -659,13 +667,42 @@ class HirBuilder(CyVisitorBase):
         return self._visit_lambda(ctx)
     
     def visitNewExpr(self, ctx):
-        raise NotImplementedError("new expressions are not implemented yet")
+        args, kwargs = self._visit_arglist(ctx.arglist())
+        return HirNewExpr(
+            target_type=self._visit_type(ctx.type_expr()),
+            args=args,
+            kwargs=kwargs,
+        )
     
     def visitArrayConsExpr(self, ctx):
-        raise NotImplementedError("array constructors are not implemented yet")
+        args, kwargs = self._visit_arglist(ctx.arglist())
+        if kwargs:
+            raise NotImplementedError("array constructor keyword arguments are not supported")
+        elements = []
+        if len(args) == 1 and isinstance(args[0], HirListLiteral):
+            elements = args[0].elements
+        elif len(args) == 0:
+            elements = []
+        else:
+            raise NotImplementedError("array constructors currently require a single list literal argument")
+        size = '...'
+        if ctx.expr():
+            size = self.visit(ctx.expr())
+        return HirArrayConsExpr(
+            element_type=self._visit_type(ctx.type_expr()),
+            size=size,
+            elements=elements,
+            default_initialized=len(args) == 0,
+        )
     
     def visitVariantConsExpr(self, ctx):
-        raise NotImplementedError("variant constructors are not implemented yet")
+        type_exprs = ctx.type_expr()
+        if not isinstance(type_exprs, list):
+            type_exprs = [type_exprs]
+        return HirVariantConsExpr(
+            variant_type=HirVariantType(members=[self._visit_type(t) for t in type_exprs]),
+            value=self.visit(ctx.expr()),
+        )
     
     def visitIsinstanceExpr(self, ctx):
         return HirIsinstance(
@@ -732,12 +769,16 @@ class HirBuilder(CyVisitorBase):
     def _build_slice(self, obj, sl):
         """Build a HirSubscript with a HirSlice index for a:b:c syntax."""
         from cyc.hir.nodes import HirSlice
-        exprs = sl.expr() if hasattr(sl, 'expr') else []
-        if not isinstance(exprs, list):
-            exprs = [exprs] if exprs else []
-        start = self.visit(exprs[0]) if len(exprs) >= 1 and exprs[0] else None
-        stop = self.visit(exprs[1]) if len(exprs) >= 2 and exprs[1] else None
-        step = self.visit(exprs[2]) if len(exprs) >= 3 and exprs[2] else None
+        parts = [None, None, None]
+        part_idx = 0
+        for child in sl.getChildren():
+            text = child.getText() if hasattr(child, 'getText') else ''
+            if text == ':':
+                part_idx += 1
+                continue
+            if part_idx < len(parts):
+                parts[part_idx] = self.visit(child)
+        start, stop, step = parts
         return HirSubscript(obj=obj, index=HirSlice(start=start, stop=stop, step=step))
 
     def visitAssignment(self, ctx: CyParser.AssignmentContext):
@@ -752,6 +793,20 @@ class HirBuilder(CyVisitorBase):
         )
 
     def _target_to_expr(self, target):
+        if hasattr(target, 'subscript') and target.subscript():
+            sub = target.subscript()
+            obj = self.visit(sub.primary())
+            sl = sub.subscript_list()
+            if sl and self._is_slice_subscript(sl):
+                return self._build_slice(obj, sl)
+            exprs = sl.expr() if hasattr(sl, 'expr') else []
+            if isinstance(exprs, list) and exprs:
+                idx = self.visit(exprs[0])
+            elif exprs:
+                idx = self.visit(exprs)
+            else:
+                idx = HirLiteral(value=0, kind='int')
+            return HirSubscript(obj=obj, index=idx)
         if hasattr(target, 'attr_access') and target.attr_access():
             attr = target.attr_access()
             if attr.SELF():

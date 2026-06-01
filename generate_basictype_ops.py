@@ -72,7 +72,7 @@ for type1 in types:
         elif is_int_or_uint(type1) and is_float(type2):
             rettyp = type2
         elif is_int_or_uint(type1) and is_bool(type2):
-            rettype = type1
+            rettyp = type1
         elif is_float(type1) and is_int_or_uint(type2):
             rettyp = type1
         elif is_float(type1) and is_float(type2):
@@ -90,11 +90,11 @@ for type1 in types:
         else:
             continue
 
-        funcdef = f'extern "C" inline cy_{rettyp}_t _add_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a + (cy_{rettyp}_t)b; }}'
+        funcdef = f'extern "C" cy_{rettyp}_t _add_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a + (cy_{rettyp}_t)b; }}'
         add_ops.append(funcdef)
-        funcdef = f'extern "C" inline cy_{rettyp}_t _sub_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a - (cy_{rettyp}_t)b; }}'
+        funcdef = f'extern "C" cy_{rettyp}_t _sub_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a - (cy_{rettyp}_t)b; }}'
         sub_ops.append(funcdef)
-        funcdef = f'extern "C" inline cy_{rettyp}_t _mul_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a * (cy_{rettyp}_t)b; }}'
+        funcdef = f'extern "C" cy_{rettyp}_t _mul_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a * (cy_{rettyp}_t)b; }}'
         mul_ops.append(funcdef)
 
         grounding = f'GroundedFunction("__add__", ("{type1}", "{type2}"), "{rettyp}", "_add_{type1}_{type2}", support_source="support/basic_types.cpp")'
@@ -168,7 +168,7 @@ for type1 in types:
         ret = f"(cy_{typea}_t)a / (cy_{typeb}_t)b"
         if trunc is not None:
             ret = f"{trunc}({ret})"
-        funcdef = f'extern "C" inline cy_{rettyp}_t _truncdiv_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return {ret}; }}'
+        funcdef = f'extern "C" cy_{rettyp}_t _truncdiv_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return {ret}; }}'
         truncdiv_ops.append(funcdef)
 
         grounding = f'GroundedFunction("__truncdiv__", ("{type1}", "{type2}"), "{rettyp}", "_truncdiv_{type1}_{type2}", support_source="support/basic_types.cpp")'
@@ -195,7 +195,7 @@ for type1 in types:
         else:
             continue
 
-        funcdef = f'extern "C" inline cy_{rettyp}_t _div_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a / (cy_{rettyp}_t)b; }}'
+        funcdef = f'extern "C" cy_{rettyp}_t _div_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a / (cy_{rettyp}_t)b; }}'
         div_ops.append(funcdef)
 
         grounding = f'GroundedFunction("__div__", ("{type1}", "{type2}"), "{rettyp}", "_div_{type1}_{type2}", support_source="support/basic_types.cpp")'
