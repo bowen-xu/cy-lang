@@ -1,0 +1,109 @@
+"""Mid-level IR: basic blocks with three-address code."""
+
+from dataclasses import dataclass, field
+from enum import Enum, auto
+from typing import Any
+
+from cyc.grounding.grounding_space import GLOBAL_FUNCTIONS, primitive_methods
+
+
+# -- shared constants ---------------------------------------------------------
+
+# Compatibility exports. New code should use cyc.grounding directly.
+GROUNDED_FUNCTIONS = frozenset(GLOBAL_FUNCTIONS)
+PRIMITIVE_METHODS = primitive_methods()
+
+# Compiler intrinsics that are legal to reference without prior definition
+COMPILER_INTRINSICS = frozenset({'range', 'StopIteration'}) | GROUNDED_FUNCTIONS
+
+
+# -- opcodes ------------------------------------------------------------------
+
+
+class Opcode(Enum):
+    # Arithmetic
+    ADD = auto(); SUB = auto(); MUL = auto(); DIV = auto()
+    IDIV = auto(); MOD = auto()
+    NEG = auto()
+    # Bitwise
+    AND = auto(); OR = auto(); XOR = auto(); SHL = auto(); SHR = auto()
+    # Comparison
+    CMP_EQ = auto(); CMP_NE = auto(); CMP_LT = auto()
+    CMP_LE = auto(); CMP_GT = auto(); CMP_GE = auto()
+    # Memory
+    ALLOCA = auto(); LOAD = auto(); STORE = auto()
+    PTR_ADD = auto(); DEREF = auto()
+    # Control flow
+    BR = auto(); BR_COND = auto();     RET = auto(); RET_VOID = auto()
+    # Call
+    CALL = auto()
+    # Struct
+    GEP = auto()
+    # Dynamic vref dispatch
+    VREF_CONSTRUCT = auto()
+    VREF_CALL = auto()
+    # I/O
+    PRINT_STR = auto()
+
+
+@dataclass
+class MirVar:
+    """A virtual register or stack slot."""
+    name: str
+    type: Any = None  # LLVM type (filled during codegen)
+    type_hint: str | None = None  # Class name for struct types
+
+
+@dataclass
+class MirOperand:
+    """An instruction operand."""
+    kind: str  # 'var', 'const', 'global'
+    value: Any
+    type: Any = None
+
+
+@dataclass
+class MirInstr:
+    """A single three-address code instruction."""
+    opcode: Opcode
+    dest: MirVar | None = None
+    lhs: MirOperand | None = None
+    rhs: MirOperand | None = None
+
+
+@dataclass
+class MirBasicBlock:
+    """A basic block: linear sequence of instructions ending with a terminator."""
+    label: str
+    instructions: list[MirInstr] = field(default_factory=list)
+    terminator: MirInstr | None = None  # BR, BR_COND, RET, RET_VOID
+    predecessors: list[str] = field(default_factory=list)
+
+
+@dataclass
+class MirFunction:
+    """A compiled function in MIR form."""
+    name: str
+    params: list[MirVar] = field(default_factory=list)
+    return_type: Any = None
+    entry_block: MirBasicBlock | None = None
+    blocks: dict[str, MirBasicBlock] = field(default_factory=dict)
+    locals: list[MirVar] = field(default_factory=list)
+    
+    def new_block(self, label: str) -> MirBasicBlock:
+        bb = MirBasicBlock(label=label)
+        self.blocks[label] = bb
+        return bb
+    
+    def new_var(self, prefix: str = "t") -> MirVar:
+        v = MirVar(name=f"%{prefix}{len(self.locals)}")
+        self.locals.append(v)
+        return v
+
+
+@dataclass
+class MirModule:
+    """Top-level MIR module."""
+    name: str
+    functions: list[MirFunction] = field(default_factory=list)
+    global_vars: list[Any] = field(default_factory=list)

@@ -90,18 +90,18 @@ for type1 in types:
         else:
             continue
 
-        funcdef = f"inline cy_{rettyp}_t _add_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a + (cy_{rettyp}_t)b; }}"
+        funcdef = f'extern "C" inline cy_{rettyp}_t _add_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a + (cy_{rettyp}_t)b; }}'
         add_ops.append(funcdef)
-        funcdef = f"inline cy_{rettyp}_t _sub_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a - (cy_{rettyp}_t)b; }}"
+        funcdef = f'extern "C" inline cy_{rettyp}_t _sub_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a - (cy_{rettyp}_t)b; }}'
         sub_ops.append(funcdef)
-        funcdef = f"inline cy_{rettyp}_t _mul_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a * (cy_{rettyp}_t)b; }}"
+        funcdef = f'extern "C" inline cy_{rettyp}_t _mul_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a * (cy_{rettyp}_t)b; }}'
         mul_ops.append(funcdef)
 
-        grounding = f'GroundedFunction("__add__", ("{type1}", "{type2}"), "{rettyp}", "_add_{type1}_{type2}", runtime_source="runtime/basic_types.cpp")'
+        grounding = f'GroundedFunction("__add__", ("{type1}", "{type2}"), "{rettyp}", "_add_{type1}_{type2}", support_source="support/basic_types.cpp")'
         add_groundings[type1].append(grounding)
-        grounding = f'GroundedFunction("__sub__", ("{type1}", "{type2}"), "{rettyp}", "_sub_{type1}_{type2}", runtime_source="runtime/basic_types.cpp")'
+        grounding = f'GroundedFunction("__sub__", ("{type1}", "{type2}"), "{rettyp}", "_sub_{type1}_{type2}", support_source="support/basic_types.cpp")'
         sub_groundings[type1].append(grounding)
-        grounding = f'GroundedFunction("__mul__", ("{type1}", "{type2}"), "{rettyp}", "_mul_{type1}_{type2}", runtime_source="runtime/basic_types.cpp")'
+        grounding = f'GroundedFunction("__mul__", ("{type1}", "{type2}"), "{rettyp}", "_mul_{type1}_{type2}", support_source="support/basic_types.cpp")'
         mul_groundings[type1].append(grounding)
 
 
@@ -168,10 +168,10 @@ for type1 in types:
         ret = f"(cy_{typea}_t)a / (cy_{typeb}_t)b"
         if trunc is not None:
             ret = f"{trunc}({ret})"
-        funcdef = f"inline cy_{rettyp}_t _truncdiv_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return {ret}; }}"
+        funcdef = f'extern "C" inline cy_{rettyp}_t _truncdiv_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return {ret}; }}'
         truncdiv_ops.append(funcdef)
 
-        grounding = f'GroundedFunction("__truncdiv__", ("{type1}", "{type2}"), "{rettyp}", "_truncdiv_{type1}_{type2}", runtime_source="runtime/basic_types.cpp")'
+        grounding = f'GroundedFunction("__truncdiv__", ("{type1}", "{type2}"), "{rettyp}", "_truncdiv_{type1}_{type2}", support_source="support/basic_types.cpp")'
         truncdiv_groundings[type1].append(grounding)
 
 
@@ -195,10 +195,10 @@ for type1 in types:
         else:
             continue
 
-        funcdef = f"inline cy_{rettyp}_t _div_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a / (cy_{rettyp}_t)b; }}"
+        funcdef = f'extern "C" inline cy_{rettyp}_t _div_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a / (cy_{rettyp}_t)b; }}'
         div_ops.append(funcdef)
 
-        grounding = f'GroundedFunction("__div__", ("{type1}", "{type2}"), "{rettyp}", "_div_{type1}_{type2}", runtime_source="runtime/basic_types.cpp")'
+        grounding = f'GroundedFunction("__div__", ("{type1}", "{type2}"), "{rettyp}", "_div_{type1}_{type2}", support_source="support/basic_types.cpp")'
         div_groundings[type1].append(grounding)
 
 
@@ -223,7 +223,7 @@ code = f"""#pragma once
 {"\n".join(div_ops)}
 """
 
-with open("runtime/basic_types_arith.hpp", "w") as f:
+with open("support/basic_types_arith.hpp", "w") as f:
     f.write(code)
 
 
@@ -255,7 +255,7 @@ def __register_primitive_types():
         "cy_int8_t",
         "i8",
         [
-            GroundedFunction("__str__", ("int8"), "str", "_int8_to_str", runtime_source="runtime/basic_types.cpp"),
+            GroundedFunction("__str__", ("int8"), "str", "_int8_to_str", support_source="support/basic_types.cpp"),
             # add (+)
             {f",\n{indent}".join(add_groundings["int8"])},
             # sub (-)
@@ -274,7 +274,7 @@ def __register_primitive_types():
         "cy_int16_t",
         "i16",
         [
-            GroundedFunction("__str__", ("int16"), "str", "_int16_to_str", runtime_source="runtime/basic_types.cpp"),
+            GroundedFunction("__str__", ("int16"), "str", "_int16_to_str", support_source="support/basic_types.cpp"),
             # add (+)
             {f",\n{indent}".join(add_groundings["int16"])},
             # sub (-)
@@ -293,7 +293,7 @@ def __register_primitive_types():
         "cy_int32_t",
         "i32",
         [
-            GroundedFunction("__str__", ("int32"), "str", "_int32_to_str", runtime_source="runtime/basic_types.cpp"),
+            GroundedFunction("__str__", ("int32"), "str", "_int32_to_str", support_source="support/basic_types.cpp"),
             # add (+)
             {f",\n{indent}".join(add_groundings["int32"])},
             # sub (-)
@@ -312,7 +312,7 @@ def __register_primitive_types():
         "cy_int64_t",
         "i64",
         [
-            GroundedFunction("__str__", ("int64"), "str", "_int64_to_str", runtime_source="runtime/basic_types.cpp"),
+            GroundedFunction("__str__", ("int64"), "str", "_int64_to_str", support_source="support/basic_types.cpp"),
             # add (+)
             {f",\n{indent}".join(add_groundings["int64"])},
             # sub (-)
@@ -331,7 +331,7 @@ def __register_primitive_types():
         "cy_uint8_t",
         "i8",
         [
-            GroundedFunction("__str__", ("uint8"), "str", "_uint8_to_str", runtime_source="runtime/basic_types.cpp"),
+            GroundedFunction("__str__", ("uint8"), "str", "_uint8_to_str", support_source="support/basic_types.cpp"),
             # add (+)
             {f",\n{indent}".join(add_groundings["uint8"])},
             # sub (-)
@@ -350,7 +350,7 @@ def __register_primitive_types():
         "cy_uint16_t",
         "i16",
         [
-            GroundedFunction("__str__", ("uint16"), "str", "_uint16_to_str", runtime_source="runtime/basic_types.cpp"),
+            GroundedFunction("__str__", ("uint16"), "str", "_uint16_to_str", support_source="support/basic_types.cpp"),
             # add (+)
             {f",\n{indent}".join(add_groundings["uint16"])},
             # sub (-)
@@ -369,7 +369,7 @@ def __register_primitive_types():
         "cy_uint32_t",
         "i32",
         [
-            GroundedFunction("__str__", ("uint32"), "str", "_uint32_to_str", runtime_source="runtime/basic_types.cpp"),
+            GroundedFunction("__str__", ("uint32"), "str", "_uint32_to_str", support_source="support/basic_types.cpp"),
             # add (+)
             {f",\n{indent}".join(add_groundings["uint32"])},
             # sub (-)
@@ -388,7 +388,7 @@ def __register_primitive_types():
         "cy_uint64_t",
         "i64",
         [
-            GroundedFunction("__str__", ("uint64"), "str", "_uint64_to_str", runtime_source="runtime/basic_types.cpp"),
+            GroundedFunction("__str__", ("uint64"), "str", "_uint64_to_str", support_source="support/basic_types.cpp"),
             # add (+)
             {f",\n{indent}".join(add_groundings["uint64"])},
             # sub (-)
@@ -407,7 +407,7 @@ def __register_primitive_types():
         "cy_float32_t",
         "float",
         [
-            GroundedFunction("__str__", ("float32"), "str", "_float32_to_str", runtime_source="runtime/basic_types.cpp"),
+            GroundedFunction("__str__", ("float32"), "str", "_float32_to_str", support_source="support/basic_types.cpp"),
             # add (+)
             {f",\n{indent}".join(add_groundings["float32"])},
             # sub (-)
@@ -426,7 +426,7 @@ def __register_primitive_types():
         "cy_float64_t",
         "double",
         [
-            GroundedFunction("__str__", ("float64"), "str", "_float64_to_str", runtime_source="runtime/basic_types.cpp"),
+            GroundedFunction("__str__", ("float64"), "str", "_float64_to_str", support_source="support/basic_types.cpp"),
             # add (+)
             {f",\n{indent}".join(add_groundings["float64"])},
             # sub (-)
@@ -445,7 +445,7 @@ def __register_primitive_types():
         "cy_bool_t",
         "i1",
         [
-            GroundedFunction("__str__", ("bool"), "str", "_bool_to_str", runtime_source="runtime/basic_types.cpp"),
+            GroundedFunction("__str__", ("bool"), "str", "_bool_to_str", support_source="support/basic_types.cpp"),
             # add (+)
             {f",\n{indent}".join(add_groundings["bool"])},
             # sub (-)
@@ -464,7 +464,7 @@ def __register_primitive_types():
         "cy_str_t",
         "{{i8*, i64}}",
         [
-            GroundedFunction("__str__", ("str",), "str", "_str_to_str", runtime_source="runtime/basic_types.cpp"),
+            GroundedFunction("__str__", ("str",), "str", "_str_to_str", support_source="support/basic_types.cpp"),
         ],
     )
 

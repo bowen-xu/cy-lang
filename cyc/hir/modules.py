@@ -1,0 +1,222 @@
+"""HIR module loading, builtin injection, and import resolution."""
+
+from __future__ import annotations
+
+import copy
+import os
+
+from cyc.grammar.lexer import parse
+from cyc.hir.builder import HirBuilder
+from cyc.hir.nodes import (
+    HirClass,
+    HirFunction,
+    HirLiteral,
+    HirModule,
+    HirScope,
+    HirVarDecl,
+)
+from cyc.hir.module_dependencies import append_resolved_import_dependencies, loading_module_refs
+from cyc.hir.module_imports import ImportSelectionError, insert_imported_modules, select_imports
+from cyc.hir.semantic_analysis import NameResolutionError, NameResolver, TypeInferrer, TypeInferError
+
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BUILTINS_HIR: dict[str, list] = {}
+
+
+class ModuleLoadError(Exception):
+    pass
+
+
+def compile_builtins() -> None:
+    """Pre-compile all supported builtins to HIR once and cache them."""
+    builtins_dir = os.path.join(PROJECT_ROOT, "builtins")
+    if not os.path.isdir(builtins_dir):
+        return
+
+    for entry in sorted(os.listdir(builtins_dir)):
+        if not entry.endswith(".cy"):
+            continue
+        filepath = os.path.join(builtins_dir, entry)
+        name = os.path.splitext(entry)[0]
+        if name == "range":
+            continue
+        if name in BUILTINS_HIR:
+            continue
+
+        with open(filepath, "r") as f:
+            source = f.read()
+        try:
+            cst = parse(source)
+        except Exception:
+            continue
+
+        builder = HirBuilder(name)
+        hir_module = builder.visit(cst)
+        try:
+            hir_module = NameResolver().resolve(hir_module)
+        except NameResolutionError:
+            continue
+
+        try:
+            hir_module = TypeInferrer().infer(hir_module)
+        except TypeInferError:
+            continue
+
+        for decl in hir_module.declarations:
+            decl._builtin_module = name
+        BUILTINS_HIR[name] = hir_module.declarations
+
+
+def inject_builtins(hir_module: HirModule) -> None:
+    if not BUILTINS_HIR:
+        compile_builtins()
+    builtins = []
+    for decls in BUILTINS_HIR.values():
+        for decl in decls:
+            builtins.append(copy.deepcopy(decl))
+    hir_module.declarations = builtins + hir_module.declarations
+    hir_module.body = builtins + hir_module.body
+
+
+def load_semantic_hir(
+    filepath: str,
+    *,
+    search_paths: list[str] | None = None,
+    compiled: dict | None = None,
+    include_entry_declarations: bool = True,
+) -> HirModule:
+    """Build HIR, inject builtins/imports, then run resolver and type inference."""
+    if compiled is None:
+        compiled = {}
+    if search_paths is None:
+        search_paths = [os.path.dirname(os.path.abspath(filepath)), "."]
+
+    abs_path = os.path.abspath(filepath)
+    cache_key = f"hir:{abs_path}:{include_entry_declarations}"
+    if cache_key in compiled:
+        return compiled[cache_key]
+
+    hir_module, builder = _build_hir(filepath)
+    inject_builtins(hir_module)
+
+    if include_entry_declarations:
+        _inject_entry_declarations(hir_module, os.path.splitext(os.path.basename(filepath))[0], builder)
+
+    _predeclare_signature_scope(hir_module)
+    compiled[cache_key] = hir_module
+    hir_module._loading = True
+
+    _resolve_imports(hir_module, search_paths, compiled)
+    try:
+        hir_module = NameResolver().resolve(hir_module)
+    except NameResolutionError as e:
+        compiled.pop(cache_key, None)
+        raise ModuleLoadError(f"Name resolution error in {filepath}: {e}") from e
+
+    try:
+        hir_module = TypeInferrer().infer(hir_module)
+    except TypeInferError as e:
+        compiled.pop(cache_key, None)
+        raise ModuleLoadError(f"Type error in {filepath}: {e}") from e
+    _check_global_initialization_cycles(hir_module)
+    append_resolved_import_dependencies(hir_module)
+
+    hir_module._loading = False
+    compiled[cache_key] = hir_module
+    return hir_module
+
+
+def find_module(name: str, search_paths: list[str]) -> str | None:
+    for path in search_paths:
+        candidate = os.path.join(path, f"{name}.cy")
+        if os.path.exists(candidate):
+            return candidate
+    return None
+
+
+def _build_hir(filepath: str):
+    with open(filepath, "r") as f:
+        source = f.read()
+    module_name = os.path.splitext(os.path.basename(filepath))[0]
+    try:
+        cst = parse(source)
+        builder = HirBuilder(module_name)
+        return builder.visit(cst), builder
+    except Exception as e:
+        raise ModuleLoadError(f"Parse error in {filepath}: {e}") from e
+
+
+def _inject_entry_declarations(hir_module: HirModule, module_name: str, builder: HirBuilder) -> None:
+    name_decl = HirVarDecl(
+        name="__name__",
+        initializer=HirLiteral(value=module_name, kind="str"),
+    )
+    hir_module.declarations.append(name_decl)
+    hir_module.body.append(name_decl)
+    if hasattr(builder, "_lambdas"):
+        for lam in builder._lambdas:
+            hir_module.declarations.append(lam)
+            hir_module.body.append(lam)
+
+
+def _predeclare_signature_scope(hir_module: HirModule) -> None:
+    resolver = NameResolver()
+    resolver._prepare_overload_metadata(hir_module)
+    scope = HirScope(parent=None)
+    hir_module.scope = scope
+    for decl in hir_module.declarations:
+        if isinstance(decl, HirFunction):
+            source_name = decl.source_name or decl.name
+            scope.add_definition(decl)
+            scope.define(source_name, decl)
+        elif isinstance(decl, HirClass):
+            scope.define(decl.name, decl)
+            cls_scope = HirScope(parent=scope)
+            decl.scope = cls_scope
+            for member in decl.members:
+                if isinstance(member, HirFunction):
+                    source_name = member.source_name or member.name
+                    cls_scope.add_definition(member)
+                    cls_scope.define(source_name, member)
+        elif isinstance(decl, HirVarDecl):
+            scope.define(decl.name, decl)
+
+
+def _resolve_imports(hir_module: HirModule, search_paths: list[str], compiled: dict) -> None:
+    imported_modules = []
+    for imp in list(hir_module.imports):
+        module_file = find_module(imp.module, search_paths)
+        if not module_file:
+            hir_module.imports.remove(imp)
+            continue
+
+        imported = load_semantic_hir(
+            module_file,
+            search_paths=search_paths,
+            compiled=compiled,
+            include_entry_declarations=False,
+        )
+        try:
+            modules, names = select_imports(imported, imp)
+        except ImportSelectionError as e:
+            raise ModuleLoadError(str(e)) from e
+        imp._resolved_modules = modules
+        imp._resolved_imports = names
+        imported_modules.extend(modules)
+        hir_module.imports.remove(imp)
+    insert_imported_modules(hir_module, imported_modules)
+
+
+def _check_global_initialization_cycles(hir_module: HirModule) -> None:
+    for decl in hir_module.declarations:
+        if getattr(decl, "_builtin_module", None) is not None:
+            continue
+        if getattr(decl, "_imported", False) or getattr(decl, "_imported_dependency", False):
+            continue
+        if not isinstance(decl, HirVarDecl) or decl.initializer is None:
+            continue
+        for module_name in loading_module_refs(decl.initializer):
+            raise ModuleLoadError(
+                f"Initialization cycle: global variable {decl.name} depends on module {module_name} while it is still loading"
+            )

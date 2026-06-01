@@ -50,12 +50,23 @@ module
     ;
 
 top_level_stmt
-    : func_def
+    : decorated_top_level_stmt
+    | import_stmt
+    | func_def
     | class_def
     | var_decl
     | const_decl
-    | import_stmt
     | NEWLINE
+    ;
+
+decorated_top_level_stmt
+    : (decorator NEWLINE)+ decorated_top_level_target
+    ;
+
+decorated_top_level_target
+    : 'import' dotted_name ('as' NAME)? NEWLINE
+    | 'from' dotted_name 'import' import_items NEWLINE
+    | 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? ':' NEWLINE block
     ;
 
 // --- Imports ---
@@ -85,11 +96,19 @@ const_decl
 // --- Functions ---
 
 func_def
-    : decorator* 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? ':' NEWLINE block
+    : (decorator NEWLINE)* 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? ':' NEWLINE block
     ;
 
 decorator
-    : '@' NAME (LPAREN arglist? RPAREN)?
+    : '@' decorator_name (LPAREN arglist? RPAREN)?
+    ;
+
+decorator_name
+    : NAME
+    | OVERLOAD
+    | PROPERTY
+    | STATICMETHOD
+    | CLASSMETHOD
     ;
 
 generic_params
@@ -303,6 +322,8 @@ atom
     | lambda_expr                               # LambdaExpr
     | 'ref' LPAREN expr RPAREN                        # RefExpr
     | 'cref' LPAREN expr RPAREN                       # CrefExpr
+    | 'vref' LBRACK type_expr RBRACK LPAREN expr RPAREN  # VrefExpr
+    | 'ref' LBRACK type_expr RBRACK '.' 'unsafe_cast' LPAREN expr RPAREN  # UnsafeCastExpr
     | 'new' type_expr LPAREN arglist? RPAREN          # NewExpr
     | 'array' LBRACK type_expr ',' (expr | '...') RBRACK LPAREN arglist? RPAREN  # ArrayConsExpr
     | 'variant' LBRACK type_expr (',' type_expr)* RBRACK LPAREN expr RPAREN      # VariantConsExpr
@@ -391,6 +412,8 @@ type_term
     : type_primary
     | 'ref' LBRACK type_expr RBRACK
     | 'cref' LBRACK type_expr RBRACK
+    | 'uref'
+    | 'vref' LBRACK type_expr RBRACK
     | 'list' LBRACK type_expr RBRACK
     | 'dict' LBRACK type_expr ',' type_expr RBRACK
     | 'set' LBRACK type_expr RBRACK

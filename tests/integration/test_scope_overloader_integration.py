@@ -1,0 +1,875 @@
+import os
+import tempfile
+import textwrap
+import unittest
+
+from cyc.compiler import compile_file
+from cyc.hir.modules import ModuleLoadError, load_semantic_hir
+from cyc.hir.nodes import HirCall, HirExprStmt, HirFunction, HirNameRef, HirPrimitiveType, HirReturn
+from cyc.hir.semantic_analysis.const_eval import ConstEvalError, ConstEvaluator
+
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DEMO = os.path.join(ROOT, "examples", "overload_model", "scope_sensitive.cy")
+IMPORT_A = os.path.join(ROOT, "examples", "overload_model", "import_user_a.cy")
+IMPORT_B = os.path.join(ROOT, "examples", "overload_model", "import_user_b.cy")
+IMPORT_OVERLOAD_USER = os.path.join(ROOT, "examples", "overload_model", "import_overload_user.cy")
+IMPORT_OVERLOAD_ALIAS = os.path.join(ROOT, "examples", "overload_model", "import_overload_alias.cy")
+IMPORT_ORDER_USER = os.path.join(ROOT, "examples", "overload_model", "import_order_user.cy")
+MODULE_WISE_SELF_CALL = os.path.join(ROOT, "examples", "overload_model", "module_wise_self_call.cy")
+INHERITED_METHOD_LATEST = os.path.join(ROOT, "examples", "overload_model", "inherited_method_latest.cy")
+GENERIC_CONSTRAINT_LATEST = os.path.join(ROOT, "examples", "overload_model", "generic_constraint_latest.cy")
+IMPORT_CYCLE_A = os.path.join(ROOT, "examples", "overload_model", "import_cycle_a.cy")
+
+
+def function(module, name):
+    for decl in module.declarations:
+        if isinstance(decl, HirFunction) and (decl.source_name or decl.name) == name and decl.name == name:
+            return decl
+    raise AssertionError(f"missing function {name}")
+
+
+def returned_call(func):
+    stmt = func.body[0]
+    if not isinstance(stmt, HirReturn):
+        raise AssertionError(f"{func.name} first statement is not return")
+    return stmt.value
+
+
+def collect_calls(expr):
+    calls = []
+    if isinstance(expr, HirCall):
+        calls.append(expr)
+        for arg in expr.args:
+            calls.extend(collect_calls(arg))
+        for arg in expr.kwargs.values():
+            calls.extend(collect_calls(arg))
+    elif hasattr(expr, "left") and hasattr(expr, "right"):
+        calls.extend(collect_calls(expr.left))
+        calls.extend(collect_calls(expr.right))
+    return calls
+
+
+def type_name(t):
+    if isinstance(t, HirPrimitiveType):
+        return t.kind.name.lower()
+    return t.name
+
+
+class ScopeOverloaderIntegrationTests(unittest.TestCase):
+    def test_demo_resolves_final_overload_sets(self):
+        module = load_semantic_hir(
+            DEMO,
+            search_paths=[os.path.dirname(DEMO), ROOT],
+            compiled={},
+            include_entry_declarations=True,
+        )
+
+        before = function(module, "before_overwrite")
+        before_calls = [
+            c for c in collect_calls(returned_call(before))
+            if isinstance(c.callee, HirNameRef) and c.callee.name == "pick"
+        ]
+        self.assertEqual([c.resolved_func.name for c in before_calls], ["pick__ov3"])
+
+        after = function(module, "after_overwrite")
+        after_calls = [
+            c for c in collect_calls(returned_call(after))
+            if isinstance(c.callee, HirNameRef) and c.callee.name == "pick"
+        ]
+        self.assertEqual([c.resolved_func.name for c in after_calls], ["pick__ov3"])
+
+        after_new = function(module, "after_new_overload")
+        call = returned_call(after_new)
+        self.assertIsInstance(call, HirCall)
+        self.assertEqual(call.resolved_func.name, "pick__ov4")
+
+        nested = function(module, "nested_scope")
+        nested_func = next(stmt for stmt in nested.body if isinstance(stmt, HirFunction))
+        self.assertEqual(nested_func.source_name, "scoped")
+        self.assertTrue(getattr(nested_func, "_local_function", False))
+        self.assertNotIn("scoped", nested.scope.overloads)
+        return_stmt = next(stmt for stmt in nested.body if isinstance(stmt, HirReturn))
+        nested_call = return_stmt.value
+        self.assertIsInstance(nested_call, HirCall)
+        self.assertEqual(nested_call.resolved_func.source_name, "scoped")
+        self.assertIs(nested_call.resolved_func, nested_func)
+
+    def test_demo_compiles_to_ir_with_selected_symbols(self):
+        from cyc.compiler import compile_file
+
+        ir = compile_file(DEMO, search_paths=[os.path.dirname(DEMO), ROOT], compiled={})
+        self.assertIn('call i64 @"pick__ov3"', ir)
+        self.assertIn('call i64 @"pick__ov4"', ir)
+
+    def test_inherited_method_latest_demo_compiles_and_selects_child_method(self):
+        module = load_semantic_hir(
+            INHERITED_METHOD_LATEST,
+            search_paths=[os.path.dirname(INHERITED_METHOD_LATEST), ROOT],
+            compiled={},
+            include_entry_declarations=True,
+        )
+
+        main = function(module, "main")
+        child = next(decl for decl in module.declarations if getattr(decl, "name", None) == "Child")
+        child_value = next(
+            member for member in child.members
+            if isinstance(member, HirFunction) and member.source_name == "value"
+        )
+        call = next(stmt.value for stmt in main.body if isinstance(stmt, HirReturn))
+        self.assertIs(call.resolved_func, child_value)
+
+        ir = compile_file(INHERITED_METHOD_LATEST, search_paths=[os.path.dirname(INHERITED_METHOD_LATEST), ROOT], compiled={})
+        self.assertIn('call i64 @"Child__value__ov1"({i64}* %"c_addr", i64 1, i64 1)', ir)
+
+    def test_inherited_method_can_fallback_to_base_candidate(self):
+        source = textwrap.dedent("""
+            class Base:
+                def __init__(self):
+                    pass
+
+                @overload
+                def value(self, x: int64) -> int64:
+                    return 1
+
+            class Child(Base):
+                def __init__(self):
+                    pass
+
+                @overload
+                def value(self, x: int64, y: int64) -> int64:
+                    return 2
+
+            def main() -> int64:
+                c = Child()
+                return c.value(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "inherited_method_fallback.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        base = next(decl for decl in module.declarations if getattr(decl, "name", None) == "Base")
+        base_value = next(
+            member for member in base.members
+            if isinstance(member, HirFunction) and member.source_name == "value"
+        )
+        call = next(stmt.value for stmt in function(module, "main").body if isinstance(stmt, HirReturn))
+        self.assertIs(call.resolved_func, base_value)
+        self.assertIn('call i64 @"Base__value__ov1"({i64}* %"c_addr", i64 1)', ir)
+
+    def test_generic_constraint_latest_demo_compiles_and_filters_candidates(self):
+        module = load_semantic_hir(
+            GENERIC_CONSTRAINT_LATEST,
+            search_paths=[os.path.dirname(GENERIC_CONSTRAINT_LATEST), ROOT],
+            compiled={},
+            include_entry_declarations=True,
+        )
+
+        use_int = returned_call(function(module, "use_int"))
+        use_fallback = returned_call(function(module, "use_fallback"))
+        self.assertTrue(use_int.resolved_func.name.startswith("pick__ov2"))
+        self.assertTrue(use_fallback.resolved_func.name.startswith("fallback__ov1"))
+
+        ir = compile_file(GENERIC_CONSTRAINT_LATEST, search_paths=[os.path.dirname(GENERIC_CONSTRAINT_LATEST), ROOT], compiled={})
+        self.assertIn('define i64 @"main"', ir)
+
+    def test_imported_overload_can_be_extended_per_importer(self):
+        compiled = {}
+        module_a = load_semantic_hir(
+            IMPORT_A,
+            search_paths=[os.path.dirname(IMPORT_A), ROOT],
+            compiled=compiled,
+            include_entry_declarations=True,
+        )
+        module_b = load_semantic_hir(
+            IMPORT_B,
+            search_paths=[os.path.dirname(IMPORT_B), ROOT],
+            compiled=compiled,
+            include_entry_declarations=True,
+        )
+
+        self.assertIn("mix", module_a.scope.imports)
+        self.assertIn("mix", module_b.scope.imports)
+        self.assertIsNot(module_a.scope.overloads["mix"], module_b.scope.overloads["mix"])
+
+        calls_a = [
+            c for c in collect_calls(returned_call(function(module_a, "main")))
+            if isinstance(c.callee, HirNameRef) and c.callee.name == "mix"
+        ]
+        calls_b = [
+            c for c in collect_calls(returned_call(function(module_b, "main")))
+            if isinstance(c.callee, HirNameRef) and c.callee.name == "mix"
+        ]
+
+        self.assertEqual([c.resolved_func.source_name for c in calls_a], ["mix", "mix"])
+        self.assertEqual([c.resolved_func.source_name for c in calls_b], ["mix", "mix"])
+        self.assertTrue(calls_a[0].resolved_func.name.startswith("import_base__"))
+        self.assertTrue(calls_b[0].resolved_func.name.startswith("import_base__"))
+        self.assertEqual(type_name(calls_a[1].resolved_func.params[0].type_annotation), "str")
+        self.assertEqual(type_name(calls_b[1].resolved_func.params[0].type_annotation), "bool")
+
+    def test_decorated_import_merges_same_name_overloads_from_multiple_modules(self):
+        module = load_semantic_hir(
+            IMPORT_OVERLOAD_USER,
+            search_paths=[os.path.dirname(IMPORT_OVERLOAD_USER), ROOT],
+            compiled={},
+            include_entry_declarations=True,
+        )
+
+        foo_overloads = module.scope.lookup_overloads("foo")
+        boo_overloads = module.scope.lookup_overloads("boo")
+        self.assertEqual([type_name(f.params[0].type_annotation) for f in foo_overloads.funcs], ["str", "float64", "bool"])
+        self.assertEqual([type_name(f.params[0].type_annotation) for f in boo_overloads.funcs], ["int64", "bool"])
+        self.assertEqual([source.source_module.name for source in foo_overloads.imported_from], ["import_overload_a", "import_overload_b"])
+        self.assertEqual([source.source_name for source in foo_overloads.imported_from], ["foo", "foo"])
+        self.assertEqual([source.source_module.name for source in boo_overloads.imported_from], ["import_overload_a", "import_overload_b"])
+
+        main_return = next(stmt.value for stmt in function(module, "main").body if isinstance(stmt, HirReturn))
+        calls = [c for c in collect_calls(main_return) if isinstance(c.callee, HirNameRef)]
+        selected = [
+            type_name(c.resolved_func.params[0].type_annotation)
+            for c in calls
+            if c.callee.name in {"foo", "boo"}
+        ]
+        self.assertEqual(selected, ["str", "float64", "bool", "int64", "bool"])
+
+        ir = compile_file(IMPORT_OVERLOAD_USER, search_paths=[os.path.dirname(IMPORT_OVERLOAD_USER), ROOT], compiled={})
+        self.assertIn('define i64 @"main"', ir)
+
+    def test_decorated_import_alias_demo_compiles(self):
+        ir = compile_file(IMPORT_OVERLOAD_ALIAS, search_paths=[os.path.dirname(IMPORT_OVERLOAD_ALIAS), ROOT], compiled={})
+        self.assertIn('define i64 @"main"', ir)
+
+    def test_import_order_demo_compiles_and_uses_later_imported_overload(self):
+        module = load_semantic_hir(
+            IMPORT_ORDER_USER,
+            search_paths=[os.path.dirname(IMPORT_ORDER_USER), ROOT],
+            compiled={},
+            include_entry_declarations=True,
+        )
+
+        main_return = next(stmt.value for stmt in function(module, "main").body if isinstance(stmt, HirReturn))
+        calls = [c for c in collect_calls(main_return) if isinstance(c.callee, HirNameRef) and c.callee.name == "choose"]
+        self.assertEqual(calls[0].resolved_func.source_name, "choose")
+        self.assertEqual(len(calls[0].resolved_func.params), 2)
+
+        ir = compile_file(IMPORT_ORDER_USER, search_paths=[os.path.dirname(IMPORT_ORDER_USER), ROOT], compiled={})
+        self.assertIn('define i64 @"main"', ir)
+
+    def test_decorated_import_alias_overloads_under_local_name(self):
+        base_source = textwrap.dedent("""
+            def foo1(x: str) -> int64:
+                return 10
+
+            def boo1(x: float64) -> int64:
+                return 20
+        """)
+        user_source = textwrap.dedent("""
+            @overload
+            from base import foo1 as foo, boo1 as boo
+
+            @overload
+            def foo(x: bool) -> int64:
+                return 30
+
+            def main() -> int64:
+                return foo("x") + foo(True) + boo(1.0)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            module = load_semantic_hir(
+                user_path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        foo_overloads = module.scope.lookup_overloads("foo")
+        boo_overloads = module.scope.lookup_overloads("boo")
+        self.assertEqual([type_name(f.params[0].type_annotation) for f in foo_overloads.funcs], ["str", "bool"])
+        self.assertEqual([type_name(f.params[0].type_annotation) for f in boo_overloads.funcs], ["float64"])
+
+        main_return = next(stmt.value for stmt in function(module, "main").body if isinstance(stmt, HirReturn))
+        calls = [c for c in collect_calls(main_return) if isinstance(c.callee, HirNameRef)]
+        self.assertEqual(
+            [type_name(c.resolved_func.params[0].type_annotation) for c in calls if c.callee.name in {"foo", "boo"}],
+            ["str", "bool", "float64"],
+        )
+
+    def test_overload_namespace_import_is_rejected(self):
+        source = textwrap.dedent("""
+            @overload
+            import base
+
+            def main() -> int64:
+                return 0
+        """)
+        base_source = textwrap.dedent("""
+            def foo(x: int64) -> int64:
+                return 1
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@overload import module does not import any functions", str(err.exception))
+
+    def test_plain_def_after_wildcard_import_restarts_local_overload_set(self):
+        base_source = textwrap.dedent("""
+            @overload
+            def foo(x: float64) -> int64:
+                return 1
+        """)
+        user_source = textwrap.dedent("""
+            from base import *
+
+            def foo(x: str) -> int64:
+                return 2
+
+            @overload
+            def foo(x: bool) -> int64:
+                return 3
+
+            def local_str() -> int64:
+                return foo("x")
+
+            def local_bool() -> int64:
+                return foo(True)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            module = load_semantic_hir(
+                user_path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        overloads = module.scope.overloads["foo"]
+        self.assertEqual(overloads.imported_from, [])
+        self.assertEqual([type_name(f.params[0].type_annotation) for f in overloads.funcs], ["str", "bool"])
+
+        self.assertEqual(returned_call(function(module, "local_str")).resolved_func.source_name, "foo")
+        self.assertEqual(type_name(returned_call(function(module, "local_str")).resolved_func.params[0].type_annotation), "str")
+        self.assertEqual(type_name(returned_call(function(module, "local_bool")).resolved_func.params[0].type_annotation), "bool")
+
+    def test_plain_def_after_wildcard_import_overwrites_import_for_all_calls(self):
+        base_source = textwrap.dedent("""
+            @overload
+            def foo(x: float64) -> int64:
+                return 1
+        """)
+        user_source = textwrap.dedent("""
+            from base import *
+
+            def foo(x: str) -> int64:
+                return 2
+
+            @overload
+            def foo(x: bool) -> int64:
+                return 3
+
+            def main() -> int64:
+                return foo("x")
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            module = load_semantic_hir(
+                user_path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        main_call = returned_call(function(module, "main"))
+        self.assertEqual(type_name(main_call.resolved_func.params[0].type_annotation), "str")
+        overloads = module.scope.overloads["foo"]
+        self.assertEqual([type_name(f.params[0].type_annotation) for f in overloads.funcs], ["str", "bool"])
+
+    def test_local_plain_function_can_shadow_module_overload(self):
+        source = textwrap.dedent("""
+            @overload
+            def foo(x: int64) -> int64:
+                return 1
+
+            def main() -> int64:
+                def foo(x: float64) -> int64:
+                    return 2
+                return foo(1.0)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "local_shadow.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        main = function(module, "main")
+        local_func = next(stmt for stmt in main.body if isinstance(stmt, HirFunction))
+        call = next(stmt.value for stmt in main.body if isinstance(stmt, HirReturn))
+        self.assertIs(call.resolved_func, local_func)
+        self.assertTrue(getattr(local_func, "_local_function", False))
+        self.assertNotIn("foo", main.scope.overloads)
+
+    def test_local_overload_function_is_rejected(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                @overload
+                def foo(x: int64) -> int64:
+                    return 1
+                return foo(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "local_overload.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@overload function foo must be defined at module or class level", str(err.exception))
+
+    def test_local_generic_function_is_rejected(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                def id[T](x: T) -> T:
+                    return x
+                return id(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "local_generic.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Generic function id must be defined at module or class level", str(err.exception))
+
+    def test_class_methods_can_be_overloaded_and_overwritten(self):
+        source = textwrap.dedent("""
+            class Box:
+                @overload
+                def value(self, x: bool) -> int64:
+                    return 1
+
+                @overload
+                def value(self, x: float64) -> int64:
+                    return 2
+
+                def value(self, x: str) -> int64:
+                    return 3
+
+                @overload
+                def value(self, x: int64) -> int64:
+                    return 4
+
+            def main() -> int64:
+                b = Box()
+                return b.value("x") + b.value(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "class_methods.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        box = next(decl for decl in module.declarations if getattr(decl, "name", None) == "Box")
+        overloads = box.scope.overloads["value"]
+        self.assertEqual([type_name(f.params[1].type_annotation) for f in overloads.funcs], ["str", "int64"])
+
+        main_return = next(stmt.value for stmt in function(module, "main").body if isinstance(stmt, HirReturn))
+        calls = [c for c in collect_calls(main_return) if getattr(c.callee, "name", None) == "value"]
+        self.assertEqual([type_name(c.resolved_func.params[1].type_annotation) for c in calls], ["str", "int64"])
+
+    def test_ambiguous_overload_matches_use_latest_candidate(self):
+        source = textwrap.dedent("""
+            def foo(x: int64, y: float64 = 1.0) -> int64:
+                return 1
+
+            @overload
+            def foo(x: int64) -> int64:
+                return 2
+
+            @overload
+            def foo(x: int64, y: bool = True) -> int64:
+                return 3
+
+            def main() -> int64:
+                return foo(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "ambiguous_latest.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        call = next(stmt.value for stmt in function(module, "main").body if isinstance(stmt, HirReturn))
+        self.assertEqual(call.resolved_func.name, "foo__ov3")
+        self.assertEqual(type_name(call.resolved_func.params[1].type_annotation), "bool")
+
+    def test_inherited_method_overload_uses_latest_candidate(self):
+        source = textwrap.dedent("""
+            class Base:
+                @overload
+                def value(self, x: int64) -> int64:
+                    return 1
+
+            class Child(Base):
+                @overload
+                def value(self, x: int64, y: int64 = 2) -> int64:
+                    return 2
+
+            def main() -> int64:
+                c = Child()
+                return c.value(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "inherited_method_latest.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        child = next(decl for decl in module.declarations if getattr(decl, "name", None) == "Child")
+        child_method = next(member for member in child.members if isinstance(member, HirFunction))
+        call = next(stmt.value for stmt in function(module, "main").body if isinstance(stmt, HirReturn))
+        self.assertIs(call.resolved_func, child_method)
+
+    def test_generic_constraints_participate_in_overload_matching(self):
+        source = textwrap.dedent("""
+            @overload
+            def pick[T](x: T) -> int64:
+                return 1
+
+            @overload
+            def pick[T: int64 | float64](x: T) -> int64:
+                return 2
+
+            def use_int() -> int64:
+                return pick(1)
+
+            def use_str() -> int64:
+                return pick("x")
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "generic_constraints.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        int_call = returned_call(function(module, "use_int"))
+        str_call = returned_call(function(module, "use_str"))
+        self.assertTrue(int_call.resolved_func.name.startswith("pick__ov2"))
+        self.assertTrue(str_call.resolved_func.name.startswith("pick__ov1"))
+
+    def test_local_function_redefinition_is_rejected(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                def foo(x: int64) -> int64:
+                    return 1
+                def foo(x: float64) -> int64:
+                    return 2
+                return foo(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "local_redefinition.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Local function foo cannot redefine another local function", str(err.exception))
+
+    def test_module_wise_overload_body_uses_final_overload_set(self):
+        module = load_semantic_hir(
+            MODULE_WISE_SELF_CALL,
+            search_paths=[os.path.dirname(MODULE_WISE_SELF_CALL), ROOT],
+            compiled={},
+            include_entry_declarations=True,
+        )
+
+        after = function(module, "after_module_scan")
+        outer_call = returned_call(after)
+        self.assertIsInstance(outer_call, HirCall)
+        self.assertEqual(outer_call.resolved_func.name, "chain__ov1")
+
+        inner_call = returned_call(outer_call.resolved_func)
+        self.assertIsInstance(inner_call, HirCall)
+        self.assertEqual(inner_call.resolved_func.source_name, "chain")
+        self.assertEqual(type_name(inner_call.resolved_func.params[0].type_annotation), "int64")
+
+    def test_global_initializer_can_call_later_function_after_prescan(self):
+        source = textwrap.dedent("""
+            x: int64 = value()
+
+            def value() -> int64:
+                return 1
+
+            def main() -> int64:
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "global_initializer.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        global_x = next(decl for decl in module.declarations if getattr(decl, "name", None) == "x")
+        self.assertIsInstance(global_x.initializer, HirCall)
+        self.assertEqual(global_x.initializer.resolved_func.source_name, "value")
+
+    def test_const_type_annotation_marks_const_and_is_evaluated(self):
+        source = textwrap.dedent("""
+            x: const[int64] = 1 + 2
+
+            def main() -> int64:
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "const_type.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        ConstEvaluator().evaluate(module)
+        const_x = next(decl for decl in module.declarations if getattr(decl, "name", None) == "x")
+        self.assertTrue(const_x.is_const)
+        self.assertEqual(getattr(const_x, "_const_value", None), 3)
+
+    def test_const_type_annotation_rejects_runtime_initializer(self):
+        source = textwrap.dedent("""
+            x: const[int64] = value()
+
+            def value() -> int64:
+                return 1
+
+            def main() -> int64:
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "const_runtime.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        with self.assertRaises(ConstEvalError):
+            ConstEvaluator().evaluate(module)
+
+    def test_module_import_can_appear_between_definitions_and_affect_overload_order(self):
+        source = textwrap.dedent("""
+            def value() -> int64:
+                return 1
+
+            @overload
+            from other import value
+
+            def main() -> int64:
+                return value(1)
+        """)
+        other_source = textwrap.dedent("""
+            def value(x: int64) -> int64:
+                return 2
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "import_after_def.cy")
+            other_path = os.path.join(tmpdir, "other.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(other_path, "w") as f:
+                f.write(other_source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        call = next(stmt.value for stmt in function(module, "main").body if isinstance(stmt, HirReturn))
+        self.assertEqual(call.resolved_func.name, "other__value")
+
+    def test_module_main_must_be_last(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                return 0
+
+            def later() -> int64:
+                return 1
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "bad_main_order.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("cannot appear after main", str(err.exception))
+
+    def test_import_cycle_allows_declaration_cycle(self):
+        a_source = textwrap.dedent("""
+            import b
+
+            def fa() -> int64:
+                return 1
+
+            def use_b() -> int64:
+                return b.fb()
+        """)
+        b_source = textwrap.dedent("""
+            import a
+
+            def fb() -> int64:
+                return a.fa()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            a_path = os.path.join(tmpdir, "a.cy")
+            b_path = os.path.join(tmpdir, "b.cy")
+            with open(a_path, "w") as f:
+                f.write(a_source)
+            with open(b_path, "w") as f:
+                f.write(b_source)
+
+            module = load_semantic_hir(a_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        use_b = function(module, "use_b")
+        call = returned_call(use_b)
+        self.assertEqual(call.resolved_func.source_name, "fb")
+
+    def test_import_cycle_demo_compiles_to_ir(self):
+        ir = compile_file(IMPORT_CYCLE_A, search_paths=[os.path.dirname(IMPORT_CYCLE_A), ROOT], compiled={})
+        self.assertIn('call i64 @"fb"', ir)
+        self.assertIn('call i64 @"fa"', ir)
+
+    def test_import_cycle_rejects_global_initialization_cycle(self):
+        a_source = textwrap.dedent("""
+            import b
+
+            x: int64 = b.y
+
+            def fa() -> int64:
+                return 1
+        """)
+        b_source = textwrap.dedent("""
+            import a
+
+            y: int64 = a.fa()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            a_path = os.path.join(tmpdir, "a.cy")
+            b_path = os.path.join(tmpdir, "b.cy")
+            with open(a_path, "w") as f:
+                f.write(a_source)
+            with open(b_path, "w") as f:
+                f.write(b_source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(a_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Initialization cycle", str(err.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

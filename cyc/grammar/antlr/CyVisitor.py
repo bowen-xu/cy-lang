@@ -19,6 +19,16 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by CyParser#decorated_top_level_stmt.
+    def visitDecorated_top_level_stmt(self, ctx:CyParser.Decorated_top_level_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#decorated_top_level_target.
+    def visitDecorated_top_level_target(self, ctx:CyParser.Decorated_top_level_targetContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by CyParser#import_stmt.
     def visitImport_stmt(self, ctx:CyParser.Import_stmtContext):
         return self.visitChildren(ctx)
@@ -51,6 +61,11 @@ class CyVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by CyParser#decorator.
     def visitDecorator(self, ctx:CyParser.DecoratorContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#decorator_name.
+    def visitDecorator_name(self, ctx:CyParser.Decorator_nameContext):
         return self.visitChildren(ctx)
 
 
@@ -326,6 +341,16 @@ class CyVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by CyParser#CrefExpr.
     def visitCrefExpr(self, ctx:CyParser.CrefExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#VrefExpr.
+    def visitVrefExpr(self, ctx:CyParser.VrefExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#UnsafeCastExpr.
+    def visitUnsafeCastExpr(self, ctx:CyParser.UnsafeCastExprContext):
         return self.visitChildren(ctx)
 
 

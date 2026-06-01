@@ -26,6 +26,24 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#decorated_top_level_stmt.
+    def enterDecorated_top_level_stmt(self, ctx:CyParser.Decorated_top_level_stmtContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#decorated_top_level_stmt.
+    def exitDecorated_top_level_stmt(self, ctx:CyParser.Decorated_top_level_stmtContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#decorated_top_level_target.
+    def enterDecorated_top_level_target(self, ctx:CyParser.Decorated_top_level_targetContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#decorated_top_level_target.
+    def exitDecorated_top_level_target(self, ctx:CyParser.Decorated_top_level_targetContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#import_stmt.
     def enterImport_stmt(self, ctx:CyParser.Import_stmtContext):
         pass
@@ -86,6 +104,15 @@ class CyListener(ParseTreeListener):
 
     # Exit a parse tree produced by CyParser#decorator.
     def exitDecorator(self, ctx:CyParser.DecoratorContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#decorator_name.
+    def enterDecorator_name(self, ctx:CyParser.Decorator_nameContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#decorator_name.
+    def exitDecorator_name(self, ctx:CyParser.Decorator_nameContext):
         pass
 
 
@@ -581,6 +608,24 @@ class CyListener(ParseTreeListener):
 
     # Exit a parse tree produced by CyParser#CrefExpr.
     def exitCrefExpr(self, ctx:CyParser.CrefExprContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#VrefExpr.
+    def enterVrefExpr(self, ctx:CyParser.VrefExprContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#VrefExpr.
+    def exitVrefExpr(self, ctx:CyParser.VrefExprContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#UnsafeCastExpr.
+    def enterUnsafeCastExpr(self, ctx:CyParser.UnsafeCastExprContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#UnsafeCastExpr.
+    def exitUnsafeCastExpr(self, ctx:CyParser.UnsafeCastExprContext):
         pass
 
 

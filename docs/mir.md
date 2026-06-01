@@ -1,0 +1,260 @@
+# 中间层 IR (MIR) 规范
+
+## 1. 设计目标
+
+MIR 是 HIR 与 LLVM IR 之间的桥梁：
+
+- **控制流图 (CFG)**：清晰的执行路径，便于 LLVM 映射
+- **三地址码**：每条指令最多两个源操作数、一个目标
+- **显式类型**：所有操作数有明确的 LLVM 类型
+- **接近 LLVM IR**：1:1 映射减少 codegen 复杂度
+
+---
+
+## 2. 核心数据结构
+
+### 2.1 MirModule
+
+```python
+@dataclass
+class MirModule:
+    name: str
+    functions: list[MirFunction]
+    global_vars: list[MirGlobal]
+    type_defs: list[MirTypeDef]       # variant/class 的类型信息
+```
+
+### 2.2 MirFunction
+
+```python
+@dataclass
+class MirFunction:
+    name: str
+    params: list[MirVar]
+    return_type: MirType
+    entry_block: MirBasicBlock
+    blocks: list[MirBasicBlock]
+    locals: list[MirVar]              # 局部变量 & 临时变量
+    exc_handlers: list[MirExcHandler] # 异常处理表
+```
+
+### 2.3 MirBasicBlock
+
+```python
+@dataclass
+class MirBasicBlock:
+    label: str
+    instructions: list[MirInstr]
+    terminator: MirTerminator | None  # 终结指令 (br/ret)
+    predecessors: list[str]           # 前驱基本块标签 (分析用)
+```
+
+### 2.4 MirInstr (三地址码)
+
+```python
+@dataclass
+class MirInstr:
+    opcode: Opcode
+    dest: MirVar | None        # 目标变量
+    lhs: MirOperand | None     # 左操作数
+    rhs: MirOperand | None     # 右操作数
+```
+
+### 2.5 MirOperand
+
+```python
+@dataclass
+class MirOperand:
+    kind: OperandKind          # VAR, CONST, GLOBAL
+    value: Any                 # 具体值
+    type: MirType
+```
+
+---
+
+## 3. 指令集 (Opcode)
+
+### 3.1 算术/逻辑
+
+| Opcode | 语法 | 说明 |
+|--------|------|------|
+| `ADD` | `d = a + b` | 整数/浮点加法 |
+| `SUB` | `d = a - b` | 减法 |
+| `MUL` | `d = a * b` | 乘法 |
+| `DIV` | `d = a / b` | 浮点除法 |
+| `IDIV` | `d = a // b` | 整数除法 |
+| `MOD` | `d = a % b` | 取模 |
+| `AND` | `d = a & b` | 按位与 |
+| `OR`  | `d = a \| b` | 按位或 |
+| `XOR` | `d = a ^ b` | 按位异或 |
+| `SHL` | `d = a << b` | 左移 |
+| `SHR` | `d = a >> b` | 右移 |
+| `NEG` | `d = -a` | 取负 |
+
+### 3.2 比较
+
+| Opcode | 语法 | 说明 |
+|--------|------|------|
+| `CMP_EQ` | `d = a == b` | 等于 |
+| `CMP_NE` | `d = a != b` | 不等于 |
+| `CMP_LT` | `d = a < b` | 小于 |
+| `CMP_LE` | `d = a <= b` | 小于等于 |
+| `CMP_GT` | `d = a > b` | 大于 |
+| `CMP_GE` | `d = a >= b` | 大于等于 |
+
+### 3.3 内存
+
+| Opcode | 语法 | 说明 |
+|--------|------|------|
+| `ALLOCA` | `d = alloca T` | 栈上分配 |
+| `LOAD` | `d = load ptr` | 加载 |
+| `STORE` | `store val, ptr` | 存储 |
+| `PTR_ADD` | `d = ptr + offset` | 指针运算 (ref[T]) |
+| `DEREF` | `d = deref ptr` | 解引用 ref |
+| `ADDR_OF` | `d = addr_of var` | 取地址 |
+
+### 3.4 控制流
+
+| Opcode | 语法 | 说明 |
+|--------|------|------|
+| `BR` | `br label` | 无条件跳转 |
+| `BR_COND` | `br cond, label1, label2` | 条件跳转 |
+| `RET` | `ret val` | 返回 |
+| `RET_VOID` | `ret` | 无返回值 |
+
+### 3.5 函数调用
+
+| Opcode | 语法 | 说明 |
+|--------|------|------|
+| `CALL` | `d = call func(args)` | 普通调用 |
+| `CALL_INDIRECT` | `d = call_indirect func_ptr(args)` | 间接调用 (虚函数) |
+
+### 3.6 类型操作
+
+| Opcode | 语法 | 说明 |
+|--------|------|------|
+| `TRUNC` | `d = trunc a to T` | 整数截断 (int64→int32) |
+| `EXT` | `d = ext a to T` | 整数扩展 |
+| `SITOFP` | `d = sitofp a` | 有符号整数→浮点 |
+| `FPTOSI` | `d = fptosi a` | 浮点→有符号整数 |
+| `BITCAST` | `d = bitcast a to T` | 位重解释 |
+
+### 3.7 异常
+
+| Opcode | 语法 | 说明 |
+|--------|------|------|
+| `LANDINGPAD` | `d = landingpad` | 异常 landing pad |
+| `RESUME` | `resume exc` | 继续传播异常 |
+| `THROW` | `throw exc` | 抛出异常 |
+
+### 3.8 运行时
+
+| Opcode | 语法 | 说明 |
+|--------|------|------|
+| `ALLOC` | `d = alloc(T, count)` | 堆分配 → ref[T] |
+| `DEALLOC` | `dealloc ptr` | 堆释放 |
+| `VARIANT_NEW` | `d = variant_new(T, idx, val)` | variant 构造 |
+| `VARIANT_TAG` | `d = variant_tag(v)` | 读取 variant 标签 |
+| `VARIANT_GET` | `d = variant_get(v, T)` | variant 取值 |
+| `VTABLE_CALL` | `d = vtable_call(v, method_idx, args)` | 虚函数调用 |
+
+---
+
+## 4. HIR → MIR Lowering 规则
+
+### 4.1 变量声明
+
+```
+HIR:  x: int64 = 42
+MIR:  %x = alloca i64
+      store i64 42, %x
+```
+
+### 4.2 二元运算
+
+```
+HIR:  z = x + y
+MIR:  %t1 = load %x
+      %t2 = load %y
+      %t3 = add %t1, %t2
+      store %t3, %z
+```
+
+### 4.3 if/else
+
+```
+HIR:  if x > 0:
+          a = 1
+      else:
+          a = 2
+
+MIR:  %cond = load %x
+      %cmp = cmp_gt %cond, 0
+      br_cond %cmp, then_block, else_block
+
+then_block:
+      store i64 1, %a
+      br merge_block
+
+else_block:
+      store i64 2, %a
+      br merge_block
+
+merge_block:
+      ...
+```
+
+### 4.4 函数调用
+
+```
+HIR:  result = foo(a, b)
+
+MIR:  %t1 = load %a
+      %t2 = load %b
+      %t3 = call @foo(%t1, %t2)
+      store %t3, %result
+```
+
+### 4.5 variant 方法调用
+
+```
+HIR:  animal.speak()        # animal: Dog | Cat
+
+MIR:  %tag = variant_tag %animal
+      %is_dog = cmp_eq %tag, DOG_TAG
+      br_cond %is_dog, dog_block, cat_block
+
+dog_block:
+      %dog = variant_get %animal, Dog
+      %r1 = call @Dog.speak(%dog)
+      br merge
+
+cat_block:
+      %cat = variant_get %animal, Cat
+      %r2 = call @Cat.speak(%cat)
+      br merge
+```
+
+---
+
+## 5. LLVM 类型映射
+
+| Cy 类型 | LLVM 类型 |
+|---------|----------|
+| `int8` | `i8` |
+| `int16` | `i16` |
+| `int32` | `i32` |
+| `int64` | `i64` |
+| `uint8..uint64` | `i8..i64` |
+| `float32` | `float` |
+| `float64` | `double` |
+| `bool` | `i1` |
+| `ref[T]` | `T*` |
+| `cref[T]` | `T*` (with dereferenceable attribute) |
+| `str` | `{i8*, i64}` (ptr + len) |
+| `list[T]` | opaque ptr (runtime handle) |
+| `variant[A,B]` | `{i32, [max_size]}` (tag + union) |
+| `array[T,N]` | `[N x T]` |
+| `tuple[T1,T2]` | `{T1, T2}` |
+| `const[T]` | same as `T` (compile-time only) |
+| `NoneType` | `void*` (null) |

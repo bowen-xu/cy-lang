@@ -111,7 +111,4 @@ cy_str_t _str_to_str(cy_str_t s) { return s; }
 
 }
 
-#include <math.h>
-#define inline extern "C" __attribute__((used))
 #include "basic_types_arith.hpp"
-#undef inline

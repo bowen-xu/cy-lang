@@ -1,4 +1,4 @@
-"""Grounded symbols and primitive runtime bindings."""
+"""Grounded symbols and primitive native support bindings."""
 
 from __future__ import annotations
 
@@ -7,37 +7,37 @@ from .primitive_types import PRIMITIVE_TYPES
 
 GLOBAL_FUNCTIONS: dict[str, GroundedFunction] = {
     "_int8_to_str": GroundedFunction(
-        "_int8_to_str", ("int8",), "str", runtime_source="runtime/basic_types.cpp"
+        "_int8_to_str", ("int8",), "str", support_source="support/basic_types.cpp"
     ),
     "_int16_to_str": GroundedFunction(
-        "_int16_to_str", ("int16",), "str", runtime_source="runtime/basic_types.cpp"
+        "_int16_to_str", ("int16",), "str", support_source="support/basic_types.cpp"
     ),
     "_int32_to_str": GroundedFunction(
-        "_int32_to_str", ("int32",), "str", runtime_source="runtime/basic_types.cpp"
+        "_int32_to_str", ("int32",), "str", support_source="support/basic_types.cpp"
     ),
     "_int64_to_str": GroundedFunction(
-        "_int64_to_str", ("int64",), "str", runtime_source="runtime/basic_types.cpp"
+        "_int64_to_str", ("int64",), "str", support_source="support/basic_types.cpp"
     ),
     "_uint8_to_str": GroundedFunction(
-        "_uint8_to_str", ("uint8",), "str", runtime_source="runtime/basic_types.cpp"
+        "_uint8_to_str", ("uint8",), "str", support_source="support/basic_types.cpp"
     ),
     "_uint16_to_str": GroundedFunction(
-        "_uint16_to_str", ("uint16",), "str", runtime_source="runtime/basic_types.cpp"
+        "_uint16_to_str", ("uint16",), "str", support_source="support/basic_types.cpp"
     ),
     "_uint32_to_str": GroundedFunction(
-        "_uint32_to_str", ("uint32",), "str", runtime_source="runtime/basic_types.cpp"
+        "_uint32_to_str", ("uint32",), "str", support_source="support/basic_types.cpp"
     ),
     "_uint64_to_str": GroundedFunction(
-        "_uint64_to_str", ("uint64",), "str", runtime_source="runtime/basic_types.cpp"
+        "_uint64_to_str", ("uint64",), "str", support_source="support/basic_types.cpp"
     ),
     "_float32_to_str": GroundedFunction(
-        "_float32_to_str", ("float32",), "str", runtime_source="runtime/basic_types.cpp"
+        "_float32_to_str", ("float32",), "str", support_source="support/basic_types.cpp"
     ),
     "_float64_to_str": GroundedFunction(
-        "_float64_to_str", ("float64",), "str", runtime_source="runtime/basic_types.cpp"
+        "_float64_to_str", ("float64",), "str", support_source="support/basic_types.cpp"
     ),
     "_bool_to_str": GroundedFunction(
-        "_bool_to_str", ("bool",), "str", runtime_source="runtime/basic_types.cpp"
+        "_bool_to_str", ("bool",), "str", support_source="support/basic_types.cpp"
     ),
 }
 
@@ -47,7 +47,7 @@ MODULE_FUNCTIONS: dict[str, dict[str, GroundedFunction]] = {
             "_print",
             ("str",),
             "NoneType",
-            runtime_source="runtime/_print.cpp",
+            support_source="support/_print.cpp",
         ),
     },
 }
@@ -142,8 +142,8 @@ def all_primitive_functions() -> tuple[GroundedFunction, ...]:
     return tuple(funcs)
 
 
-def runtime_sources() -> tuple[str, ...]:
-    return tuple(sorted({func.runtime_source for func in all_grounded_functions()}))
+def support_sources() -> tuple[str, ...]:
+    return tuple(sorted({func.support_source for func in all_grounded_functions()}))
 
 
 def primitive_methods() -> dict[str, dict[str, str | None]]:

@@ -1,4 +1,4 @@
-"""Grounded symbols and primitive runtime bindings."""
+"""Grounded symbols and primitive native support bindings."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 @dataclass(frozen=True)
 class GroundedFunction:
     """
-    所有需要在编译Cy代码时直接使用的C函数都应该使用GroundedFunction进行声明，并且在runtime目录下提供相应的C实现。
+    所有需要在编译Cy代码时直接使用的C函数都应该使用GroundedFunction进行声明，并且在support目录下提供相应的C实现。
     这些函数可以是对底层系统调用、内存管理、字符串处理等功能的封装，供Cy代码调用。
     编译器在编译过程中会根据需要将这些函数内联到生成的LLVM IR中，以实现对底层功能的访问。
     """
@@ -17,7 +17,7 @@ class GroundedFunction:
     params: tuple[str, ...]
     return_type: str
     c_symbol: str | None = None
-    runtime_source: str = ""
+    support_source: str = ""
     overloadable: bool = True
 
     def __post_init__(self):

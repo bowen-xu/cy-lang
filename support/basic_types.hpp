@@ -17,7 +17,13 @@ typedef float cy_float32_t;
 typedef double cy_float64_t;
 typedef bool cy_bool_t;
 
-struct cy_str_t {
-  const char *ptr;
-  int64_t len;
+struct cy_str_t
+{
+    const char *ptr;
+    int64_t len;
 };
+
+struct cy_NoneType_t
+{
+};
+static const cy_NoneType_t cy_None = {};

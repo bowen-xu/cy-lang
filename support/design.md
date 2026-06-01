@@ -1,4 +1,4 @@
-# C++ 运行时库设计
+# C++ 支持库设计
 
 ## 1. 设计目标
 
@@ -60,10 +60,10 @@ typedef struct { void* _impl; } cy_dict_t;
 typedef struct { void* _impl; } cy_set_t;
 
 // tuple: struct with fields in order
-// (generated per type, not a runtime type)
+// (generated per type, not a support type)
 
 // array[T,N]: [N x T] inline
-// (generated per type, not a runtime type)
+// (generated per type, not a support type)
 ```
 
 ---
@@ -216,12 +216,12 @@ void* cy_vtable_call(void* vtable, int32_t method_idx,
 
 ```cmake
 cmake_minimum_required(VERSION 3.16)
-project(cy_runtime LANGUAGES CXX)
+project(cy_support LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_library(cy_runtime STATIC
+add_library(cy_support STATIC
     src/cy_str.cpp
     src/cy_list.cpp
     src/cy_dict.cpp
@@ -231,10 +231,10 @@ add_library(cy_runtime STATIC
     src/cy_exc.cpp
 )
 
-target_include_directories(cy_runtime PUBLIC include)
+target_include_directories(cy_support PUBLIC include)
 ```
 
 ### 产物
 
-- `libcy_runtime.a` — 链接到每个 Cy 可执行程序
-- `cy_runtime.h` — 聚合头文件，供编译器 codegen 引用
+- `libcy_support.a` — 链接到每个 Cy 可执行程序
+- `cy_support.h` — 聚合头文件，供编译器 codegen 引用

@@ -1,11 +1,24 @@
 import re
+from pathlib import Path
 
 from antlr4 import Lexer, Token
 from antlr4.Token import CommonToken
 
 
-INDENT = 102
-DEDENT = 103
+def _generated_token(name: str, fallback: int) -> int:
+    tokens_path = Path(__file__).resolve().parents[1] / "antlr" / "Cy.tokens"
+    try:
+        for line in tokens_path.read_text().splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key == name:
+                return int(value)
+    except OSError:
+        pass
+    return fallback
+
+
+INDENT = _generated_token("INDENT", 105)
+DEDENT = _generated_token("DEDENT", 106)
 NEW_LINE_PATTERN = re.compile(r'[^\r\n\f]+')
 SPACES_PATTERN = re.compile(r'[\r\n\f]+')
 

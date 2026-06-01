@@ -1,0 +1,429 @@
+下面是当前最值得读和改的代码路径，按编译流水线梳理。
+
+**总入口**
+- `cyc/support.py`
+- CLI 入口：`main()`
+- JIT 运行：`run_file(filepath)`
+- 编译到 LLVM IR：`compile_file(filepath)`
+- support LLVM IR 链接：`link_support_into_module(main_ir)`
+- JIT 执行：`_jit_execute(ir_str, module_name)`
+
+核心流程：
+
+```text
+python -m cyc.main run examples/arith.cy
+  -> run_file()
+  -> compile_file()
+  -> parse()
+  -> HirBuilder
+  -> NameResolver
+  -> TypeInferrer
+  -> ConstEvaluator
+  -> Monomorphizer
+  -> NameResolver
+  -> TypeInferrer
+  -> MirLowerer
+  -> LLVMCodeGen
+  -> link_support_into_module()
+  -> _jit_execute()
+```
+
+**前端**
+- `cyc/grammar/definition/Cy.g4`
+- `cyc/grammar/definition/CyLexerBase.py`
+- `cyc/grammar/antlr/*`
+- `cyc/grammar/lexer.py`
+- `cyc/hir/builder.py`
+- `cyc/hir/nodes.py`
+
+你主要读：
+
+- `Cy.g4`：语法定义，`expr`、`arith`、`term`、`unary`、`literal` 都在这里。
+- `cyc/grammar/lexer.py`：把源码 parse 成 ANTLR CST。
+- `HirBuilder`：ANTLR CST 到 HIR。
+- `HirBinOp` / `HirUnaryOp` / `HirCall` / `HirLiteral`：HIR 表达式节点。
+
+刚改过的负 literal 折叠在：
+
+```python
+cyc/hir/builder.py
+def visitUnary(...)
+```
+
+现在 `-16` 会折成 `HirLiteral(value=-16, kind='int')`，而不是 `HirUnaryOp('-', 16)`。
+
+**HIR 语义分析**
+- `cyc/hir/semantic_analysis/__init__.py`
+- `cyc/hir/semantic_analysis/monomorphize.py`
+- `cyc/hir/semantic_analysis/const_eval.py`
+
+重点读：
+
+```python
+NameResolver
+TypeInferrer
+TypeInferrer._infer_expr()
+TypeInferrer._binop_type()
+TypeInferrer._primitive_method_target()
+TypeInferrer._grounded_call_type()
+```
+
+四则运算 primitive 类型推导现在在：
+
+```python
+TypeInferrer._binop_type()
+```
+
+逻辑是：
+
+```text
+HirBinOp('+', left, right)
+  -> infer left/right type
+  -> 如果是 primitive + primitive
+  -> op 转成 magic function name
+  -> 查 GroundingSpace.primitive_method_function(...)
+  -> 用 GroundedFunction.return_type 作为表达式类型
+```
+
+op 到 magic function 映射：
+
+```python
+'+': '__add__'
+'-': '__sub__'
+'*': '__mul__'
+'//': '__truncdiv__'
+'/': '__div__'
+```
+
+**Print**
+- `builtins/print.cy`
+- `cyc/support.py`
+- `cyc/hir/semantic_analysis/monomorphize.py`
+- `cyc/mir/lower.py`
+- `cyc/grounding/grounding_space.py`
+- `support/_print.cpp`
+- `support/basic_types.cpp`
+
+当前 print 不是 MIR 特判，而是正常 Cy builtin。
+
+流程：
+
+```text
+compile_file()
+  -> _inject_builtins()
+  -> 注入 builtins/print.cy
+  -> Monomorphizer
+  -> print(...) 静态展开成 print__va_N_type_type...
+  -> MirLowerer 正常 lower function call
+  -> print__va_* 内部调用 _print 和 x.__str__()
+```
+
+`_print` 的可见性在：
+
+```python
+cyc/grounding/grounding_space.py
+MODULE_FUNCTIONS = {
+    "print": {
+        "_print": GroundedFunction(...)
+    }
+}
+```
+
+只对：
+
+```python
+print
+print__va_*
+```
+
+可见。
+
+primitive `__str__` 在：
+
+```python
+cyc/grounding/primitive_types.py
+```
+
+support 实现在：
+
+```cpp
+support/basic_types.cpp
+_int64_to_str(...)
+_bool_to_str(...)
+_float64_to_str(...)
+_str_to_str(...)
+```
+
+真正输出函数在：
+
+```cpp
+support/_print.cpp
+extern "C" void _print(cy_str_t s)
+```
+
+**Grounding**
+- `cyc/grounding/grounded.py`
+- `cyc/grounding/grounding_space.py`
+- `cyc/grounding/primitive_types.py`
+- `generate_basictype_ops.py`
+- `support/basic_types.hpp`
+- `support/basic_types.cpp`
+- `support/basic_types_arith.hpp`
+
+数据结构：
+
+```python
+GroundedFunction
+GroundedPrimitiveType
+GroundingSpace
+```
+
+重点读：
+
+```python
+GroundingSpace.function(...)
+GroundingSpace.primitive_method(...)
+GroundingSpace.primitive_method_function(...)
+all_grounded_functions()
+support_sources()
+```
+
+primitive op 的 registry 在：
+
+```python
+cyc/grounding/primitive_types.py
+```
+
+例如：
+
+```python
+GroundedFunction(
+    "__add__",
+    ("int8", "int16"),
+    "int16",
+    "_add_int8_int16",
+    support_source="support/basic_types.cpp",
+)
+```
+
+生成来源：
+
+```python
+generate_basictype_ops.py
+```
+
+它生成：
+
+```text
+support/basic_types_arith.hpp
+cyc/grounding/primitive_types.py
+```
+
+目前如果要系统性改 primitive op 规则，应该优先改 `generate_basictype_ops.py`，然后重新生成，而不是手改大量 generated 内容。
+
+**MIR Lowering**
+- `cyc/mir/ir.py`
+- `cyc/mir/lower.py`
+
+重点读：
+
+```python
+MirInstr
+Opcode
+MirLowerer._lower_expr()
+MirLowerer._primitive_binop_target()
+MirLowerer._get_operator_method()
+MirLowerer._emit_grounded_call()
+```
+
+primitive arithmetic 的实际 lowering 在：
+
+```python
+cyc/mir/lower.py
+elif isinstance(expr, HirBinOp):
+```
+
+当前顺序大致是：
+
+```text
+lower left/right
+-> 如果是 class operator overload，走 Class____add__ 等
+-> 如果是 primitive binop，查 grounding
+-> emit Opcode.CALL 到 _add_* / _sub_* / _mul_* / _truncdiv_* / _div_*
+-> 否则 fallback 到 Opcode.ADD/SUB/MUL/DIV...
+```
+
+所以 `examples/arith.cy` 里的这些：
+
+```cy
+a = i8 + i16
+b = i16 - u8
+c = u8 * u16
+d = u16 // i8
+e = i16 / u8
+```
+
+会变成 MIR CALL，而不是 MIR `Opcode.ADD` 等。
+
+**LLVM Codegen**
+- `cyc/codegen/llvm_gen.py`
+
+重点读：
+
+```python
+LLVMCodeGen.generate()
+LLVMCodeGen._declare_externs()
+LLVMCodeGen._declare_function()
+LLVMCodeGen._generate_function()
+LLVMCodeGen._translate_instr()
+LLVMCodeGen._llvm_type()
+LLVMCodeGen._llvm_type_name()
+LLVMCodeGen._get_operand()
+```
+
+grounded support function 声明在：
+
+```python
+LLVMCodeGen._declare_externs()
+```
+
+它遍历：
+
+```python
+all_grounded_functions()
+```
+
+然后声明类似：
+
+```llvm
+declare i16 @"_add_int8_int16"(i8, i16)
+declare double @"_div_int16_uint8"(i16, i8)
+declare void @"_print"({i8*, i64})
+```
+
+MIR CALL 到 LLVM CALL 在：
+
+```python
+LLVMCodeGen._translate_instr()
+elif instr.opcode == Opcode.CALL:
+```
+
+primitive arithmetic 现在会生成：
+
+```llvm
+%"popcall19" = call i16 @"_add_int8_int16"(i8 %"load17", i16 %"load18")
+```
+
+不是：
+
+```llvm
+add i8 ...
+sub ...
+mul ...
+sdiv ...
+fdiv ...
+```
+
+注意：`Opcode.ADD/SUB/MUL/DIV` 仍然存在，因为一些内部临时逻辑、比较、旧路径还在用。不要简单删除。
+
+**Runtime LLVM IR**
+- `cyc/support.py`
+- `support/basic_types.hpp`
+- `support/basic_types.cpp`
+- `support/basic_types_arith.hpp`
+- `support/_print.cpp`
+- generated cache: `support/support.ll`
+
+support 编译在：
+
+```python
+main.ensure_support_ir()
+```
+
+现在逻辑是：
+
+```text
+support_sources()
+  -> support/_print.cpp
+  -> support/basic_types.cpp
+
+生成临时 aggregate .cpp:
+  #include ".../support/_print.cpp"
+  #include ".../support/basic_types.cpp"
+
+clang -S -emit-llvm ...
+  -> support/support.ll
+```
+
+support 链接在：
+
+```python
+main.link_support_into_module(main_ir)
+```
+
+它用 llvmlite binding：
+
+```python
+main_mod = llvm.parse_assembly(main_ir)
+runtime_mod = llvm.parse_assembly(runtime_ir)
+main_mod.link_in(runtime_mod)
+```
+
+**JIT**
+- `cyc/support.py`
+
+重点读：
+
+```python
+_init_llvm()
+_jit_execute()
+```
+
+流程：
+
+```text
+linked LLVM IR
+  -> llvm.parse_assembly()
+  -> mod.verify()
+  -> Target.from_default_triple()
+  -> create_mcjit_compiler()
+  -> finalize_object()
+  -> get_function_address("main")
+  -> ctypes.CFUNCTYPE(ctypes.c_int64)
+  -> main()
+```
+
+所以当前 `run` 要求模块中存在：
+
+```cy
+def main() -> int64:
+    ...
+```
+
+**建议阅读顺序**
+1. `cyc/support.py`
+2. `cyc/hir/nodes.py`
+3. `cyc/hir/builder.py`
+4. `cyc/hir/semantic_analysis/__init__.py`
+5. `cyc/hir/semantic_analysis/monomorphize.py`
+6. `cyc/grounding/grounded.py`
+7. `cyc/grounding/grounding_space.py`
+8. `cyc/grounding/primitive_types.py`
+9. `cyc/mir/ir.py`
+10. `cyc/mir/lower.py`
+11. `cyc/codegen/llvm_gen.py`
+12. `support/basic_types.hpp`
+13. `support/basic_types.cpp`
+14. `support/basic_types_arith.hpp`
+15. `support/_print.cpp`
+16. `generate_basictype_ops.py`
+
+**你最可能要改的点**
+- 新增语法：改 `Cy.g4`、重新生成 ANTLR、改 `HirBuilder`。
+- 新增 HIR 节点：改 `cyc/hir/nodes.py`。
+- 新增类型规则：改 `TypeInferrer`。
+- 新增 primitive magic function：优先改 `generate_basictype_ops.py`，生成 `primitive_types.py` 和 support header。
+- 新增 grounded support function：改 `grounding_space.py` 或 `primitive_types.py`，再改 `support/*.cpp`。
+- 改 print 行为：优先看 `builtins/print.cy` 和 `monomorphize.py`。
+- 改 operator lowering：看 `MirLowerer._lower_expr()` 和 `_primitive_binop_target()`。
+- 改 LLVM ABI/type mapping：看 `LLVMCodeGen._llvm_type_name()`、`_llvm_type()`、support `basic_types.hpp`。
