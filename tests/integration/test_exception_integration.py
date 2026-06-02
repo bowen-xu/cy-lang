@@ -528,3 +528,59 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "catch_reraise_outer"), 4)
+
+    def test_bare_raise_outside_catch_is_rejected(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    raise
+                    return 0
+            """)
+
+    def test_bare_raise_inside_nested_function_in_catch_is_rejected(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    try:
+                        raise ValueError
+                    catch ValueError:
+                        def inner() -> int64:
+                            raise
+                            return 0
+                        return inner()
+                    return 0
+            """)
+
+    def test_bare_raise_inside_catch_without_outer_try_lowers_to_trap(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise ValueError
+                catch ValueError:
+                    raise
+                return 9
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        catch_ir = main_ir[main_ir.index('catch_ValueError:'):main_ir.index('catch_unmatched:')]
+        self.assertIn('call void @"cy_panic_null_ref"()', catch_ir)
+        self.assertIn('unreachable', catch_ir)
+        self.assertNotIn('br label %"after_catch"', catch_ir)
+
+    def test_bare_raise_inside_catch_reraises_original_exception_to_outer_try(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    try:
+                        raise ValueError
+                    catch ValueError:
+                        raise
+                catch RuntimeError:
+                    return 1
+                catch ValueError:
+                    return 7
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "bare_reraise_outer"), 7)

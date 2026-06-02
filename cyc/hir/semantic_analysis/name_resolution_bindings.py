@@ -1,0 +1,102 @@
+"""Top-level declaration and overload binding helpers for name resolution."""
+
+from cyc.exceptions import BUILTIN_EXCEPTIONS
+from cyc.hir.nodes import *
+from cyc.hir.overloader import ImportBinding, ScopeBinding, apply_binding_to_scope
+
+
+class TopLevelNameBindingMixin:
+    """Prepare module/class scopes and overload entries before body resolution."""
+
+    def _declare_top_level(self, module: HirModule, decl: HirNode) -> None:
+        if isinstance(decl, HirImport):
+            for namespace in getattr(decl, "_resolved_modules", []):
+                self._current_scope.define(namespace.name, namespace)
+            for import_info in getattr(decl, "_resolved_imports", []):
+                self._register_import_binding(module, import_info)
+        elif isinstance(decl, HirFunction):
+            self._register_function_binding(module.scope, decl)
+        elif isinstance(decl, HirModule):
+            self._current_scope.define(decl.name, decl)
+        elif isinstance(decl, HirClass):
+            self._current_scope.define(decl.name, decl)
+        elif isinstance(decl, HirVarDecl):
+            decl.is_global = True
+            existing = self._current_scope.lookup_local(decl.name)
+            if isinstance(existing, HirVarDecl) and existing is not decl:
+                decl._is_redefinition = True
+                decl._redefined_target = existing
+            self._current_scope.define(decl.name, decl)
+
+    def _register_import_binding(self, module: HirModule, import_info) -> None:
+        local_name = import_info.local_name
+        imported_module = import_info.imported_module
+        source_name = import_info.source_name
+        mode = import_info.mode
+        representative = self._representative_export(imported_module, source_name)
+        source_scope = getattr(imported_module, "scope", None)
+        source_overloads = source_scope.lookup_overloads(source_name) if source_scope is not None else None
+        binding = None
+        if source_overloads is not None:
+            binding = ImportBinding(
+                local_name=local_name,
+                source_overloads=source_overloads,
+                source_module=imported_module,
+                source_name=source_name,
+            )
+        bind_mode = "append" if mode == "overload" else "replace"
+        if binding is not None:
+            apply_binding_to_scope(module.scope, ScopeBinding(local_name, bind_mode, binding))
+        elif bind_mode == "replace":
+            module.scope.overloads.pop(local_name, None)
+            module.scope.imports.pop(local_name, None)
+        if representative is not None:
+            module.scope.define(local_name, representative)
+
+    def _representative_export(self, module: HirModule, name: str) -> HirNode | None:
+        for decl in module.declarations:
+            if isinstance(decl, HirFunction) and (decl.source_name or decl.name) == name:
+                return decl
+            if getattr(decl, "name", None) == name:
+                return decl
+        return None
+
+    def _register_function_binding(self, scope: HirScope, func: HirFunction) -> None:
+        source_name = func.source_name or func.name
+        mode = "append" if "overload" in func.decorators else "replace"
+        apply_binding_to_scope(scope, ScopeBinding(source_name, mode, func))
+        scope.define(source_name, func)
+
+    def _build_global_scope(self) -> HirScope:
+        """Create the prelude/global scope used as every module scope parent."""
+        scope = HirScope(parent=None)
+        for name in (
+            "print", "isinstance", "type", "hasattr", "len", "range",
+            "int8", "int16", "int32", "int64",
+            "uint8", "uint16", "uint32", "uint64",
+            "float32", "float64", "bool", "str",
+            "list", "dict", "set", "tuple", "variant",
+            "None", "NoneType",
+        ):
+            scope.define(name, HirNameRef(name))
+        for name in BUILTIN_EXCEPTIONS:
+            scope.define(name, HirNameRef(name))
+        return scope
+
+    def _prepare_overload_metadata(self, module: HirModule):
+        self._mangle_duplicate_functions(module.declarations)
+        for decl in module.declarations:
+            if isinstance(decl, HirClass):
+                self._mangle_duplicate_functions(decl.members)
+
+    def _mangle_duplicate_functions(self, nodes: list[HirNode]):
+        groups: dict[str, list[HirFunction]] = {}
+        for node in nodes:
+            if isinstance(node, HirFunction):
+                node.source_name = node.source_name or node.name
+                groups.setdefault(node.source_name, []).append(node)
+        for source_name, funcs in groups.items():
+            if len(funcs) == 1 and "overload" not in funcs[0].decorators:
+                continue
+            for index, func in enumerate(funcs, start=1):
+                func.name = f"{source_name}__ov{index}"

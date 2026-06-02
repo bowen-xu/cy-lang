@@ -333,3 +333,60 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_break_inside_if_runs_loop_body_cleanup(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            def main() -> int64:
+                i = 0
+                while i < 3:
+                    value = Tracked()
+                    if i == 0:
+                        break
+                    i = i + 1
+                return destroyed
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        then_ir = ir_block(main_ir, "then")
+        self.assertIn('call void @"Tracked____del__"', then_ir)
+        self.assertLess(then_ir.index('call void @"Tracked____del__"'), then_ir.index('br label %"while_merge"'))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "break_cleanup"), 1)
+
+    def test_continue_inside_if_runs_loop_body_cleanup_once(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            def main() -> int64:
+                i = 0
+                while i < 3:
+                    value = Tracked()
+                    i = i + 1
+                    if i < 3:
+                        continue
+                return destroyed
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        then_ir = ir_block(main_ir, "then")
+        self.assertIn('call void @"Tracked____del__"', then_ir)
+        self.assertLess(then_ir.index('call void @"Tracked____del__"'), then_ir.index('br label %"while_cond"'))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "continue_cleanup_once"), 3)

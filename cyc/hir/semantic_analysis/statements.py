@@ -1,0 +1,127 @@
+"""Statement inference for HIR type analysis."""
+
+from cyc.hir.nodes import *
+
+
+class StatementInferenceMixin:
+    """Infer statement-local types and validate statement constraints."""
+
+    def _infer_stmt(self, stmt: HirStatement):
+        if isinstance(stmt, HirVarDecl):
+            self._infer_var_decl(stmt)
+        elif isinstance(stmt, HirReturn):
+            if stmt.value:
+                self._infer_expr(stmt.value)
+                if self._infer_current_return_type and self._current_return_type is None:
+                    self._current_return_type = stmt.value.resolved_type
+                if self._current_return_type is None:
+                    raise self._type_error_cls("Cannot return a value from a function without an explicit return type")
+                if self._current_return_type:
+                    stmt.value = self._coerce_cref_rvalue(stmt.value, self._current_return_type)
+                    if self._is_variant_target(self._current_return_type) and not isinstance(stmt.value, HirVariantConsExpr):
+                        stmt.value = self._box_variant_expr(self._current_return_type, stmt.value)
+                    self._check_assignable(self._current_return_type, stmt.value.resolved_type)
+            elif self._current_return_type and not self._is_none_type(self._current_return_type):
+                raise self._type_error_cls(f"Cannot return None from function returning {self._current_return_type}")
+        elif isinstance(stmt, HirExprStmt):
+            self._infer_expr(stmt.expr)
+        elif isinstance(stmt, HirAssign):
+            self._infer_assignment(stmt)
+        elif isinstance(stmt, HirDel):
+            self._infer_del_stmt(stmt)
+        elif isinstance(stmt, HirIf):
+            self._infer_if_stmt(stmt)
+        elif isinstance(stmt, HirWhile):
+            self._infer_while_stmt(stmt)
+        elif isinstance(stmt, HirFor):
+            self._infer_for_stmt_flow(stmt)
+        elif isinstance(stmt, HirTry):
+            self._infer_try_stmt(stmt)
+        elif isinstance(stmt, HirRaise):
+            self._infer_raise_stmt(stmt)
+        elif isinstance(stmt, HirNonlocal):
+            pass
+        elif isinstance(stmt, HirGlobal):
+            pass
+        elif isinstance(stmt, HirFunction):
+            self._infer_function(stmt)
+
+    def _infer_assignment(self, stmt: HirAssign) -> None:
+        self._infer_expr(stmt.value)
+        self._check_writable_target(stmt.target)
+        if isinstance(stmt.target, HirNameRef):
+            stmt.value = self._infer_name_assignment(stmt.target, stmt.value)
+            self._resolve_class_name_assignment(stmt)
+        elif isinstance(stmt.target, HirTupleLiteral):
+            self._infer_tuple_assignment(stmt.target, stmt.value)
+        elif isinstance(stmt.target, HirAttr):
+            self._infer_expr(stmt.target.obj)
+        elif isinstance(stmt.target, HirCall):
+            self._infer_expr(stmt.target.callee)
+        elif isinstance(stmt.target, HirSubscript):
+            self._infer_subscript_assignment(stmt.target, stmt.value)
+
+    def _infer_name_assignment(self, target_expr: HirNameRef, value: HirExpression) -> HirExpression:
+        target = target_expr.resolved_def
+        if isinstance(target, HirVarDecl) and target.resolved_type:
+            if getattr(target, "is_const", False):
+                raise self._type_error_cls(f"Cannot reassign const variable {target_expr.name}")
+            if isinstance(self._resolve_type(target.resolved_type), HirCrefType):
+                raise self._type_error_cls(f"Cannot reassign cref variable {target_expr.name}")
+            if self._is_variant_target(target.resolved_type) and not isinstance(value, HirVariantConsExpr):
+                value = self._box_variant_expr(target.resolved_type, value)
+            self._check_assignable(target.resolved_type, value.resolved_type)
+        self._assigned.add(target_expr.name)
+        self._mark_ref_reassigned(target_expr.name)
+        return value
+
+    def _infer_tuple_assignment(self, target: HirTupleLiteral, value: HirExpression) -> None:
+        if not isinstance(value.resolved_type, HirTupleType):
+            raise self._type_error_cls("Cannot destructure non-tuple value")
+        if len(target.elements) != len(value.resolved_type.elements):
+            raise self._type_error_cls("Tuple destructuring arity mismatch")
+        for target_expr, value_type in zip(target.elements, value.resolved_type.elements):
+            if isinstance(target_expr, HirNameRef):
+                self._infer_tuple_name_assignment(target_expr, value_type)
+            elif isinstance(target_expr, HirAttr):
+                self._infer_expr(target_expr.obj)
+            elif isinstance(target_expr, HirCall):
+                self._infer_expr(target_expr.callee)
+
+    def _infer_tuple_name_assignment(self, target_expr: HirNameRef, value_type: HirType) -> None:
+        target = target_expr.resolved_def
+        if isinstance(target, HirVarDecl) and target.resolved_type:
+            if getattr(target, "is_const", False):
+                raise self._type_error_cls(f"Cannot reassign const variable {target_expr.name}")
+            if isinstance(self._resolve_type(target.resolved_type), HirCrefType):
+                raise self._type_error_cls(f"Cannot reassign cref variable {target_expr.name}")
+            self._check_assignable(target.resolved_type, value_type)
+        elif isinstance(target, HirVarDecl):
+            target.resolved_type = value_type
+        self._assigned.add(target_expr.name)
+        self._mark_ref_reassigned(target_expr.name)
+
+    def _infer_subscript_assignment(self, target: HirSubscript, value: HirExpression) -> None:
+        self._infer_expr(target)
+        if isinstance(target.index, HirSlice):
+            target_type = self._resolve_type(target.resolved_type)
+            value_type = self._resolve_type(value.resolved_type)
+            if not isinstance(target_type, HirListType) or not isinstance(value_type, HirListType):
+                raise self._type_error_cls("Slice assignment currently requires list[T] = list[T]")
+            self._check_assignable(target_type, value_type)
+            self._check_simple_slice_assignment(target.index)
+            return
+        self._check_assignable(target.resolved_type, value.resolved_type)
+
+    def _infer_del_stmt(self, stmt: HirDel) -> None:
+        self._infer_expr(stmt.target)
+        target_type = self._resolve_type(stmt.target.resolved_type)
+        if not isinstance(target_type, HirRefType):
+            raise self._type_error_cls("del target must be ref[T]")
+        inner = self._resolve_type(target_type.inner)
+        if isinstance(inner, HirArrayType):
+            self._mark_deleted_ref_name(stmt.target)
+            return
+        if not isinstance(inner, HirUnresolvedType) or inner.name not in self._classes:
+            raise self._type_error_cls("del currently supports only ref[class] and ref[array[T, N]]")
+        self._mark_deleted_ref_name(stmt.target)

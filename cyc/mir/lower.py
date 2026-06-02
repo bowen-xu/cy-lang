@@ -14,6 +14,7 @@ from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.array_membership import ArrayMembershipLoweringMixin
 from cyc.mir.assignments import AssignmentLoweringMixin
+from cyc.mir.class_assign import ClassAssignLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expressions import ExpressionLoweringMixin
 from cyc.mir.variables import VariableLoweringMixin
@@ -26,6 +27,7 @@ from cyc.mir.dict_views import DictViewLoweringMixin
 from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
 from cyc.mir.expression_constructors import ConstructorExpressionLoweringMixin
+from cyc.mir.function_params import FunctionParamLoweringMixin
 from cyc.mir.functions import FunctionLoweringMixin
 from cyc.mir.globals import GlobalVariableLoweringMixin
 from cyc.mir.iterator_exceptions import IteratorExceptionLoweringMixin
@@ -44,6 +46,7 @@ from cyc.mir.variants import VariantLoweringMixin
 class MirLowerer(
     ArrayMembershipLoweringMixin,
     AssignmentLoweringMixin,
+    ClassAssignLoweringMixin,
     CleanupLoweringMixin,
     ContainsCallLoweringMixin,
     ControlFlowLoweringMixin,
@@ -55,6 +58,7 @@ class MirLowerer(
     ConstructorExpressionLoweringMixin,
     ExpressionHelperMixin,
     ExpressionLoweringMixin,
+    FunctionParamLoweringMixin,
     FunctionLoweringMixin,
     GlobalVariableLoweringMixin,
     IteratorExceptionLoweringMixin,
@@ -79,7 +83,7 @@ class MirLowerer(
         self._class_fields: dict[str, dict[str, int]] = {}  # class → {field: idx}
         self._class_methods: dict[str, set[str]] = {}  # class → mangled method names
         self._classes: dict[str, HirClass] = {}
-        self._loop_stack: list[dict] = []  # {merge_label, continue_label}
+        self._loop_stack: list[dict] = []  # {merge_label, continue_label, cleanup_start}
         self._for_depth = 0
         self._nested_functions: list[MirFunction] = []  # collected nested MIR functions
         self._nested_function_names: dict[int, str] = {}
@@ -151,12 +155,12 @@ class MirLowerer(
                     lhs=MirOperand(kind='var', value=val),
                 ))
                 val = load_v
-            self._emit_pending_destructors()
+            self._emit_function_exit_cleanups()
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.RET,
                 lhs=MirOperand(kind='var', value=val),
             )
         else:
-            self._emit_pending_destructors()
+            self._emit_function_exit_cleanups()
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
     

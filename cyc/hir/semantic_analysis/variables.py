@@ -1,0 +1,91 @@
+"""Variable declaration inference helpers."""
+
+from cyc.hir.nodes import *
+
+
+class VariableInferenceMixin:
+    """Infer variable declarations and track ref reassignment/delete state."""
+
+    def _infer_var_decl(self, decl: HirVarDecl):
+        if getattr(decl, "_is_redefinition", False):
+            self._infer_var_redefinition(decl)
+            return
+
+        if decl.initializer:
+            self._infer_initialized_var_decl(decl)
+        elif decl.type_annotation:
+            decl.resolved_type = self._resolve_type(decl.type_annotation)
+
+    def _infer_var_redefinition(self, decl: HirVarDecl) -> None:
+        target = getattr(decl, "_redefined_target", None)
+        if not decl.initializer:
+            return
+
+        self._infer_expr(decl.initializer)
+        if isinstance(target, HirVarDecl) and target.resolved_type:
+            if getattr(target, "is_const", False) or getattr(decl, "is_const", False):
+                raise self._type_error_cls(f"Cannot reassign const variable {decl.name}")
+            if isinstance(self._resolve_type(target.resolved_type), HirCrefType):
+                raise self._type_error_cls(f"Cannot reassign cref variable {decl.name}")
+            if self._is_variant_target(target.resolved_type) and not isinstance(decl.initializer, HirVariantConsExpr):
+                decl.initializer = self._box_variant_expr(target.resolved_type, decl.initializer)
+            self._check_assignable(target.resolved_type, decl.initializer.resolved_type)
+            decl.resolved_type = target.resolved_type
+            self._resolve_class_assign_initializer(decl)
+        self._assigned.add(decl.name)
+        self._mark_ref_reassigned(decl.name)
+
+    def _infer_initialized_var_decl(self, decl: HirVarDecl) -> None:
+        self._infer_expr(decl.initializer)
+        alias_target = self._function_alias_target(decl.initializer)
+        if alias_target is not None:
+            self._bind_function_alias(decl, alias_target)
+            return
+
+        inferred = decl.initializer.resolved_type
+        if decl.type_annotation and inferred:
+            decl_type = self._resolve_type(decl.type_annotation)
+            if self._is_variant_target(decl_type) and not isinstance(decl.initializer, HirVariantConsExpr):
+                decl.initializer = self._box_variant_expr(decl_type, decl.initializer)
+                inferred = decl.initializer.resolved_type
+            self._check_assignable(decl.type_annotation, inferred)
+            self._pin_container_literal_type(decl, decl_type)
+        decl.resolved_type = decl.type_annotation or inferred
+        self._resolve_class_assign_initializer(decl)
+        self._assigned.add(decl.name)
+        self._mark_ref_reassigned(decl.name)
+
+    def _bind_function_alias(self, decl: HirVarDecl, alias_target: HirFunction) -> None:
+        self._ensure_function_inferred(alias_target)
+        decl._function_alias = alias_target
+        decl.resolved_type = HirFuncType(
+            params=[param.type_annotation or HirUnresolvedType(name="?") for param in alias_target.params],
+            return_type=alias_target.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
+        )
+        self._assigned.add(decl.name)
+
+    def _pin_container_literal_type(self, decl: HirVarDecl, decl_type: HirType) -> None:
+        if not isinstance(decl.initializer, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+            return
+        resolved_decl = decl_type
+        if isinstance(resolved_decl, HirListType):
+            decl.initializer.resolved_type = resolved_decl
+        elif isinstance(resolved_decl, HirDictType):
+            decl.initializer.resolved_type = resolved_decl
+        elif isinstance(resolved_decl, HirSetType):
+            decl.initializer.resolved_type = resolved_decl
+
+    def _function_alias_target(self, expr: HirExpression) -> HirFunction | None:
+        if isinstance(expr, HirNameRef) and isinstance(expr.resolved_def, HirFunction):
+            return expr.resolved_def
+        return None
+
+    def _mark_ref_reassigned(self, name: str) -> None:
+        self._deleted_refs.discard(name)
+
+    def _mark_deleted_ref_name(self, target: HirExpression) -> None:
+        if not isinstance(target, HirNameRef):
+            return
+        if target.name in self._deleted_refs:
+            raise self._type_error_cls(f"ref variable {target.name} has already been deleted")
+        self._deleted_refs.add(target.name)

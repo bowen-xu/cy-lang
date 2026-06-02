@@ -143,6 +143,8 @@ class ConstructorExpressionLoweringMixin:
             value_var, _ = self._lower_expr(expr.value)
             v = self._current_func.new_var("variant")
             v.type = expr.resolved_type
+            if self._class_name_from_type(expr.value.resolved_type) is not None:
+                self._discard_class_cleanup_for_var(value_var)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.VARIANT_NEW,
                 dest=v,

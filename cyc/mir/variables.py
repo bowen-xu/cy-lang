@@ -15,28 +15,22 @@ class VariableLoweringMixin:
         mf = self._current_func
         if getattr(decl, '_is_redefinition', False):
             if decl.initializer:
-                val, _ = self._lower_expr(decl.initializer)
                 alloc = self._var_map.get(decl.name)
                 if alloc is None:
                     target = getattr(decl, "_redefined_target", None)
                     if isinstance(target, HirVarDecl) and getattr(target, "is_global", False):
                         alloc = self._module_global_for_decl(target)
                 if alloc:
-                    if hasattr(alloc, 'type_hint') and alloc.type_hint:
-                        cls_name = alloc.type_hint
-                        mangled = f"{cls_name}____assign__"
-                        dtor_call = mf.new_var("assign")
-                        self._current_block.instructions.append(MirInstr(
-                            opcode=Opcode.CALL, dest=dtor_call,
-                            lhs=MirOperand(kind='const', value=mangled),
-                            rhs=MirOperand(kind='const', value=[alloc, val]),
-                        ))
-                    else:
-                        self._current_block.instructions.append(MirInstr(
-                            opcode=Opcode.STORE,
-                            lhs=MirOperand(kind='var', value=val),
-                            rhs=MirOperand(kind='var', value=alloc),
-                        ))
+                    if self._emit_class_assign_for_decl(decl, alloc):
+                        return
+                    if self._variant_has_class_value_member(decl.resolved_type):
+                        self._emit_variant_destructor_for_addr(alloc, self._canonical_type(decl.resolved_type))
+                    val, _ = self._lower_expr(decl.initializer)
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind='var', value=val),
+                        rhs=MirOperand(kind='var', value=alloc),
+                    ))
             return
         
         # Check if constructor call
@@ -49,13 +43,9 @@ class VariableLoweringMixin:
             self._lower_ctor_var_decl(decl)
             return
         
-        # Pre-detect struct type from operator overloading
-        struct_hint = None
-        if isinstance(decl.initializer, HirBinOp):
-            struct_hint = self._get_binop_struct_hint(decl.initializer)
-        
         decl_type = decl.resolved_type or decl.type_annotation
         storage_type = self._dict_view_storage_type(decl_type)
+        struct_hint = self._class_name_from_type(storage_type)
         alloc_var = MirVar(name=f"%{decl.name}_addr", type=storage_type, type_hint=struct_hint)
         mf.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(
@@ -64,6 +54,10 @@ class VariableLoweringMixin:
         self._var_map[decl.name] = alloc_var
         
         if decl.initializer:
+            if self._emit_class_assign_for_decl(decl, alloc_var):
+                if struct_hint:
+                    self._cleanup_vars.append(("class", decl.name, struct_hint))
+                return
             if isinstance(decl_type, HirCrefType) and isinstance(decl.initializer, HirNameRef):
                 bound = self._var_map.get(decl.initializer.name)
                 if bound is not None:
@@ -82,6 +76,7 @@ class VariableLoweringMixin:
                 rhs=MirOperand(kind='var', value=alloc_var),
             ))
             self._register_owned_container(decl.name, decl_type)
+            self._register_owned_variant(decl.name, decl_type)
 
     def _dict_view_storage_type(self, typ):
         typ = self._canonical_type(typ)

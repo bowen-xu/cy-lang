@@ -9,6 +9,13 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 class AssignmentLoweringMixin:
     """Lower assignment forms and assignment-related helpers."""
     def _lower_assign(self, stmt: HirAssign):
+        if isinstance(stmt.target, HirNameRef):
+            alloc = self._assign_target_alloc(stmt.target)
+            if alloc is not None and self._emit_class_assign(stmt, alloc):
+                return
+            if alloc is not None and self._variant_has_class_value_member(stmt.target.resolved_type):
+                self._emit_variant_destructor_for_addr(alloc, self._canonical_type(stmt.target.resolved_type))
+
         val, val_type = self._lower_expr(stmt.value)
         if isinstance(stmt.target, HirTupleLiteral):
             self._lower_tuple_destructure(stmt, val, val_type)
@@ -69,11 +76,7 @@ class AssignmentLoweringMixin:
             ))
             return
         if isinstance(stmt.target, HirNameRef):
-            alloc = self._var_map.get(stmt.target.name)
-            if alloc is None:
-                resolved = getattr(stmt.target, "resolved_def", None)
-                if isinstance(resolved, HirVarDecl) and getattr(resolved, "is_global", False):
-                    alloc = self._module_global_for_decl(resolved)
+            alloc = self._assign_target_alloc(stmt.target)
             if alloc:
                 # If lhs is ref (pointer), do pointer arithmetic for ref + int
                 if isinstance(stmt.value, HirBinOp) and stmt.value.op in ('+', '-') and hasattr(alloc, 'type_hint') and alloc.type_hint == 'ref':
@@ -84,6 +87,15 @@ class AssignmentLoweringMixin:
                     lhs=MirOperand(kind='var', value=val),
                     rhs=MirOperand(kind='var', value=alloc),
                 ))
+
+    def _assign_target_alloc(self, target: HirNameRef):
+        alloc = self._var_map.get(target.name)
+        if alloc is not None:
+            return alloc
+        resolved = getattr(target, "resolved_def", None)
+        if isinstance(resolved, HirVarDecl) and getattr(resolved, "is_global", False):
+            return self._module_global_for_decl(resolved)
+        return None
 
     def _emit_destructor_for_address(self, addr: MirVar, typ) -> None:
         cls_name = self._class_name_from_type(typ)

@@ -1,0 +1,45 @@
+"""Tuple type helpers shared by HIR semantic analysis mixins."""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import (
+    HirPrimitiveType,
+    HirTupleType,
+    HirType,
+    HirVariantType,
+    PrimitiveKind,
+)
+
+
+class TupleTypeSupportMixin:
+    """Shared tuple value/lvalue type helpers."""
+
+    _type_error_cls = TypeError
+
+    def _tuple_homogeneous_lvalue_type(self, typ: HirTupleType) -> HirType | None:
+        if not typ.elements:
+            return None
+        element_type = self._resolve_type(typ.elements[0])
+        for other_type in typ.elements[1:]:
+            if repr(element_type) != repr(self._resolve_type(other_type)):
+                return None
+        return element_type
+
+    def _homogeneous_tuple_value_type(self, typ: HirTupleType) -> HirType:
+        if not typ.elements:
+            return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        element_type = typ.elements[0]
+        for other_type in typ.elements[1:]:
+            self._check_assignable(element_type, other_type)
+        return element_type
+
+    def _tuple_iter_value_type(self, typ: HirTupleType) -> HirType:
+        if not typ.elements:
+            return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        try:
+            return self._homogeneous_tuple_value_type(typ)
+        except self._type_error_cls:
+            return self._make_tuple_variant_type(typ)
+
+    def _make_tuple_variant_type(self, typ: HirTupleType) -> HirType:
+        return HirVariantType(members=list(typ.elements))

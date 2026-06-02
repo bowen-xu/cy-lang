@@ -11,6 +11,7 @@ class NumericCodegenMixin:
     """Emit scalar arithmetic and comparison instructions for ``LLVMCodeGen``."""
 
     _ARITHMETIC_OPS = {
+        Opcode.ZERO,
         Opcode.ADD,
         Opcode.SUB,
         Opcode.MUL,
@@ -50,6 +51,12 @@ class NumericCodegenMixin:
     def _emit_arithmetic_instr(self, instr) -> None:
         builder = self._builder
         name = instr.dest.name.strip("%")
+
+        if instr.opcode == Opcode.ZERO:
+            result = self._zero_constant_for_type(instr.dest.type)
+            self._bind_mir_var(instr.dest, result)
+            self._mark_unsigned(result, instr.dest.type)
+            return
 
         if instr.opcode == Opcode.ADD:
             left = self._get_operand(instr.lhs)
@@ -108,7 +115,7 @@ class NumericCodegenMixin:
         else:
             result = self._builder.icmp_signed(self._compare_predicate(instr.opcode), left, right, name=name)
 
-        self._var_cache[instr.dest.name] = result
+        self._bind_mir_var(instr.dest, result)
 
     def _emit_bitwise_instr(self, instr) -> None:
         left = self._get_operand(instr.lhs)
@@ -138,8 +145,16 @@ class NumericCodegenMixin:
 
         self._record_numeric_result(instr, result, mark_unsigned=mark_unsigned)
 
+    def _zero_constant_for_type(self, hir_type):
+        llvm_type = self._llvm_type(hir_type) if hir_type is not None else self._int64
+        if isinstance(llvm_type, (ll.LiteralStructType, ll.ArrayType)):
+            return ll.Constant(llvm_type, None)
+        if isinstance(llvm_type, ll.DoubleType):
+            return ll.Constant(llvm_type, 0.0)
+        return ll.Constant(llvm_type, 0)
+
     def _record_numeric_result(self, instr, result, *, mark_unsigned: bool) -> None:
-        self._var_cache[instr.dest.name] = result
+        self._bind_mir_var(instr.dest, result)
         if mark_unsigned:
             self._mark_unsigned(result, instr.dest.type)
 

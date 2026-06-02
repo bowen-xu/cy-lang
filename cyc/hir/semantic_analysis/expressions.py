@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import *
-from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads, resolve_call_overload
-
-BUILTIN_CALL_NAMES = {'range', 'len', 'enumerate', 'iter'}
+from cyc.hir.semantic_analysis.call_expressions import BUILTIN_CALL_NAMES
 
 
 class ExpressionInferenceMixin:
@@ -41,102 +39,7 @@ class ExpressionInferenceMixin:
             self._infer_expr(expr.operand)
             expr.resolved_type = expr.operand.resolved_type
         elif isinstance(expr, HirCall):
-            self._infer_expr(expr.callee)
-            for arg in expr.args:
-                self._infer_expr(arg)
-            for arg in expr.kwargs.values():
-                self._infer_expr(arg)
-            if not expr.args and not expr.kwargs:
-                callee_type = self._resolve_type(expr.callee.resolved_type)
-                if isinstance(callee_type, (HirRefType, HirCrefType)):
-                    expr.resolved_type = callee_type.inner
-                    if isinstance(callee_type, HirCrefType):
-                        expr._readonly = True
-                    return
-            if isinstance(expr.callee, HirAttr):
-                if self._resolve_module_attr_call(expr):
-                    return
-                if self._infer_builtin_attr_call(expr):
-                    return
-                obj_type = expr.callee.obj.resolved_type
-                if isinstance(self._resolve_type(obj_type), HirCrefType):
-                    original_obj = expr.callee.obj
-                    expr.callee.obj = self._coerce_cref_rvalue(expr.callee.obj)
-                    expr._cref_method_receiver = original_obj
-                    obj_type = expr.callee.obj.resolved_type
-                variant_method = self._resolve_variant_method_call(expr, obj_type)
-                if variant_method:
-                    expr._variant_method_cases = variant_method
-                    first_method = variant_method[0][2]
-                    expr.resolved_type = self._resolve_type(first_method.return_type) if first_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-                    return
-                if isinstance(obj_type, (HirUnresolvedType, HirVrefType, HirRefType)):
-                    method_owner_type = obj_type.inner if isinstance(obj_type, (HirVrefType, HirRefType)) else obj_type
-                    cls = self._classes.get(method_owner_type.name) if isinstance(method_owner_type, HirUnresolvedType) else None
-                    method = None
-                    const_receiver = getattr(expr, "_cref_method_receiver", None) is not None
-                    method_overloads = lookup_method_overloads(
-                        cls,
-                        expr.callee.name,
-                        self._classes,
-                        predicate=(lambda func: "const" in getattr(func, "decorators", [])) if const_receiver else None,
-                    ) if cls else None
-                    if method_overloads:
-                        method = resolve_call_overload(
-                            method_overloads,
-                            f"{method_owner_type.name}.{expr.callee.name}",
-                            expr,
-                            resolve_type=self._resolve_type,
-                            check_assignable=self._check_assignable,
-                            skip_self=True,
-                            error_type=self._type_error_cls,
-                        )
-                    if method is None:
-                        method = getattr(cls, '_method_defs', {}).get(expr.callee.name) if cls else None
-                    if method:
-                        if const_receiver and "const" not in getattr(method, "decorators", []):
-                            raise self._type_error_cls("Cannot call non-const method through cref")
-                        expr.resolved_func = method
-                        params = method.params[1:] if method.params and method.params[0].name == 'self' else method.params
-                        for arg_index, (param, arg) in enumerate(zip(params, expr.args)):
-                            if param.type_annotation and arg.resolved_type:
-                                param_type = self._resolve_type(param.type_annotation)
-                                arg = self._coerce_argument_expr(arg, param_type)
-                                expr.args[arg_index] = arg
-                                self._check_assignable(param_type, arg.resolved_type)
-                        expr.resolved_type = self._resolve_type(method.return_type) if method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-            elif isinstance(expr.callee, HirNameRef):
-                target = expr.callee.resolved_def
-                if self._infer_builtin_name_call(expr):
-                    return
-                if isinstance(target, HirVarDecl) and getattr(target, "_function_alias", None) is not None:
-                    target = target._function_alias
-                if isinstance(target, HirFunction):
-                    selected = target if getattr(target, '_local_function', False) else self._resolve_function_call(expr) or target
-                    # Monomorphize if generic
-                    if selected.generic_params:
-                        type_args = self._infer_generic_args(selected, expr.args)
-                        if type_args and not hasattr(selected, '_monomorphized'):
-                            mono = self._monomorphize(selected, type_args)
-                            if mono:
-                                self._mono_instances.append(mono)
-                                selected = mono
-                    expr.resolved_func = selected
-                    expr.callee.resolved_def = selected
-                    self._complete_and_coerce_call_args(expr, selected)
-                    expr.resolved_type = self._resolve_type(selected.return_type) if selected.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-                elif isinstance(target, HirClass):
-                    ctor = self._resolve_constructor(target, target.name, expr)
-                    if ctor:
-                        expr.resolved_ctor = ctor
-                    elif expr.args or expr.kwargs:
-                        raise self._type_error_cls(f"{target.name} has no __init__ accepting arguments")
-                    expr.resolved_type = HirUnresolvedType(name=target.name)
-                    expr.resolved_type._field_types = getattr(target, '_field_types', {})
-                elif target is None and expr.callee.name not in BUILTIN_CALL_NAMES and expr.callee.name not in BUILTIN_EXCEPTIONS and not self._grounding.is_function(expr.callee.name):
-                    raise self._type_error_cls(f"Undefined function: {expr.callee.name}")
-            if expr.resolved_type is None:
-                expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+            self._infer_call_expr(expr)
         elif isinstance(expr, HirTernary):
             self._infer_expr(expr.cond)
             self._infer_expr(expr.true_val)
@@ -209,6 +112,10 @@ class ExpressionInferenceMixin:
         lk = self._kind_name(lt)
         rk = self._kind_name(rt)
         
+        operator_func = self._resolve_operator_overload(expr)
+        if operator_func is not None:
+            return self._resolve_type(operator_func.return_type) if operator_func.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+
         # Comparison and membership operators → bool
         if expr.op in ('==', '!=', '<', '>', '<=', '>=', 'in', 'notin', 'not in'):
             if expr.op in ('in', 'notin', 'not in'):
@@ -296,15 +203,6 @@ class ExpressionInferenceMixin:
                     pass
         raise self._type_error_cls(f"Cannot compare {value_type} with any element of {tuple_type}")
 
-    def _operator_method_name(self, op: str) -> str | None:
-        return {
-            '+': '__add__',
-            '-': '__sub__',
-            '*': '__mul__',
-            '//': '__truncdiv__',
-            '/': '__div__',
-        }.get(op)
-    
     def _kind_name(self, t: HirType) -> str:
         if isinstance(t, HirPrimitiveType):
             return t.kind.name.lower()

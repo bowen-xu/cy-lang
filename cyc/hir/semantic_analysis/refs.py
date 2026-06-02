@@ -98,7 +98,9 @@ class CrefTypeSupportMixin:
             self._infer_expr(expr.obj)
             obj_type = self._resolve_type(expr.obj.resolved_type)
             if isinstance(obj_type, HirTupleType):
-                return isinstance(expr.index, HirLiteral) and expr.index.kind == "int"
+                if isinstance(expr.index, HirLiteral) and expr.index.kind == "int":
+                    return True
+                return self._tuple_homogeneous_lvalue_type(obj_type) is not None
             return True
         if isinstance(expr, (HirNameRef, HirAttr, HirSubscript)):
             return True

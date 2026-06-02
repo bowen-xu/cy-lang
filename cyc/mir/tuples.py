@@ -7,6 +7,7 @@ from cyc.hir.nodes import (
     HirExpression,
     HirLiteral,
     HirPrimitiveType,
+    HirRefType,
     HirSubscript,
     HirTupleType,
     HirType,
@@ -262,6 +263,50 @@ class TupleLoweringMixin:
         ))
         return result_var, expr.resolved_type
 
+    def _lower_dynamic_tuple_subscript_addr(self, expr: HirSubscript, tuple_type: HirTupleType) -> MirVar:
+        elem_type = self._homogeneous_tuple_lvalue_type(tuple_type)
+        if elem_type is None:
+            raise TypeError("dynamic tuple ref/cref lvalue requires a non-empty homogeneous tuple")
+
+        tuple_ptr = self._lower_lvalue_addr(expr.obj)
+        index_var, _ = self._lower_expr(expr.index)
+
+        addr_slot = self._current_func.new_var("tuple_dyn_addr_slot")
+        addr_slot.type = HirRefType(inner=elem_type)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=addr_slot))
+
+        merge_block = self._current_func.new_block("tuple_dyn_addr_merge")
+        cases = [self._current_func.new_block(f"tuple_dyn_addr_case{idx}") for idx, _ in enumerate(tuple_type.elements)]
+        trap_block = self._current_func.new_block("tuple_dyn_addr_oob")
+
+        self._emit_tuple_index_dispatch(index_var, cases, trap_block)
+
+        for idx, case_block in enumerate(cases):
+            self._current_block = case_block
+            elem_addr = self._tuple_elem_addr(tuple_ptr, elem_type, idx, "tuple_dyn_addr_elem")
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=elem_addr),
+                rhs=MirOperand(kind="var", value=addr_slot),
+            ))
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=merge_block.label),
+            )
+
+        self._current_block = trap_block
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.TRAP))
+
+        self._current_block = merge_block
+        result_var = self._current_func.new_var("tuple_dyn_addr")
+        result_var.type = HirRefType(inner=elem_type)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=result_var,
+            lhs=MirOperand(kind="var", value=addr_slot),
+        ))
+        return result_var
+
     def _emit_tuple_index_dispatch(self, index_var: MirVar, cases: list, trap_block) -> None:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         for idx, case_block in enumerate(cases):
@@ -292,3 +337,12 @@ class TupleLoweringMixin:
             rhs=MirOperand(kind="const", value=index),
         ))
         return elem_addr
+
+    def _homogeneous_tuple_lvalue_type(self, tuple_type: HirTupleType) -> HirType | None:
+        if not tuple_type.elements:
+            return None
+        elem_type = self._canonical_type(tuple_type.elements[0])
+        for other_type in tuple_type.elements[1:]:
+            if not self._types_match(elem_type, other_type):
+                return None
+        return elem_type

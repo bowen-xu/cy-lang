@@ -1,0 +1,124 @@
+"""Helpers for clearing cached HIR inference state."""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import (
+    HirArrayConsExpr,
+    HirAssign,
+    HirAttr,
+    HirBinOp,
+    HirCall,
+    HirDel,
+    HirDictLiteral,
+    HirExpression,
+    HirExprStmt,
+    HirFor,
+    HirFunction,
+    HirIf,
+    HirListLiteral,
+    HirNewExpr,
+    HirRaise,
+    HirReturn,
+    HirSetLiteral,
+    HirSlice,
+    HirSubscript,
+    HirTernary,
+    HirTry,
+    HirTupleLiteral,
+    HirUnaryOp,
+    HirVarDecl,
+    HirVariantConsExpr,
+    HirWhile,
+)
+
+
+class InferenceStateResetMixin:
+    """Clear cached type/call inference fields before reinference."""
+
+    def _clear_inference_state(self, node):
+        if isinstance(node, list):
+            for item in node:
+                self._clear_inference_state(item)
+            return
+        if isinstance(node, HirExpression):
+            node.resolved_type = None
+        if isinstance(node, HirCall):
+            node.resolved_func = None
+            node.concrete_types = None
+            self._clear_inference_state(node.callee)
+            self._clear_inference_state(node.args)
+            self._clear_inference_state(list(node.kwargs.values()))
+        elif isinstance(node, HirVarDecl):
+            node.resolved_type = None
+            if node.initializer:
+                self._clear_inference_state(node.initializer)
+        elif isinstance(node, HirDel):
+            self._clear_inference_state(node.target)
+        elif isinstance(node, HirReturn):
+            if node.value:
+                self._clear_inference_state(node.value)
+        elif isinstance(node, HirExprStmt):
+            self._clear_inference_state(node.expr)
+        elif isinstance(node, HirAssign):
+            self._clear_inference_state(node.target)
+            self._clear_inference_state(node.value)
+        elif isinstance(node, HirIf):
+            self._clear_inference_state(node.cond)
+            self._clear_inference_state(node.then_body)
+            for cond, body in node.elif_clauses:
+                self._clear_inference_state(cond)
+                self._clear_inference_state(body)
+            if node.else_body:
+                self._clear_inference_state(node.else_body)
+        elif isinstance(node, HirWhile):
+            self._clear_inference_state(node.cond)
+            self._clear_inference_state(node.body)
+        elif isinstance(node, HirFor):
+            self._clear_inference_state(node.iterable)
+            self._clear_inference_state(node.body)
+        elif isinstance(node, HirTry):
+            self._clear_inference_state(node.body)
+            for _, _, body in node.catch_clauses:
+                self._clear_inference_state(body)
+        elif isinstance(node, HirRaise):
+            if node.expr:
+                self._clear_inference_state(node.expr)
+        elif isinstance(node, HirFunction):
+            self._clear_inference_state(node.body)
+        elif isinstance(node, HirBinOp):
+            node.resolved_func = None
+            if hasattr(node, "_operator_args"):
+                delattr(node, "_operator_args")
+            self._clear_inference_state(node.left)
+            self._clear_inference_state(node.right)
+        elif isinstance(node, HirUnaryOp):
+            self._clear_inference_state(node.operand)
+        elif isinstance(node, HirAttr):
+            self._clear_inference_state(node.obj)
+        elif isinstance(node, HirSubscript):
+            self._clear_inference_state(node.obj)
+            self._clear_inference_state(node.index)
+        elif isinstance(node, HirSlice):
+            if node.start:
+                self._clear_inference_state(node.start)
+            if node.stop:
+                self._clear_inference_state(node.stop)
+            if node.step:
+                self._clear_inference_state(node.step)
+        elif isinstance(node, HirArrayConsExpr):
+            self._clear_inference_state(node.elements)
+        elif isinstance(node, HirVariantConsExpr):
+            self._clear_inference_state(node.value)
+        elif isinstance(node, HirNewExpr):
+            self._clear_inference_state(node.args)
+            self._clear_inference_state(list(node.kwargs.values()))
+        elif isinstance(node, HirTernary):
+            self._clear_inference_state(node.cond)
+            self._clear_inference_state(node.true_val)
+            self._clear_inference_state(node.false_val)
+        elif isinstance(node, (HirTupleLiteral, HirListLiteral, HirSetLiteral)):
+            self._clear_inference_state(node.elements)
+        elif isinstance(node, HirDictLiteral):
+            for key, value in node.entries:
+                self._clear_inference_state(key)
+                self._clear_inference_state(value)

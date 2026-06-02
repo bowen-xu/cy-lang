@@ -45,6 +45,7 @@ class LLVMCodeGen(
         self._llvm_module = ll.Module(name=module_name)
         self._llvm_module.triple = llvm.get_default_triple()
         self._var_cache: dict[str, ll.Value] = {}
+        self._mir_var_cache: dict[int, ll.Value] = {}
         self._block_cache: dict[str, ll.Block] = {}
         self._func_cache: dict[str, ll.Function] = {}
         self._global_var_cache: dict[str, ll.Value] = {}
@@ -133,6 +134,12 @@ class LLVMCodeGen(
 
         elif instr.opcode == Opcode.VARIANT_UNWRAP:
             self._emit_variant_unwrap(instr)
+
+        elif instr.opcode == Opcode.VARIANT_MEMBER_ADDR:
+            self._emit_variant_member_addr(instr)
+
+        elif instr.opcode == Opcode.VARIANT_DESTROY:
+            self._emit_variant_destroy(instr)
 
         elif instr.opcode == Opcode.TRAP:
             panic = self._llvm_module.get_global("cy_panic_null_ref")

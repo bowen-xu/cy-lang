@@ -737,7 +737,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
             self.assertEqual(jit_execute(link_support_into_module(ir), "global_initializer_run"), 7)
 
-    def test_module_global_class_value_is_rejected_until_global_lifetime_is_supported(self):
+    def test_module_global_class_value_is_initialized_at_main_entry(self):
         source = textwrap.dedent("""
             class Box:
                 def __init__(self):
@@ -746,7 +746,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             g: Box = Box()
 
             def main() -> int64:
-                return 0
+                return g.value
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -754,9 +754,8 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(source)
 
-            with self.assertRaises(ModuleLoadError) as err:
-                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
-            self.assertIn("module global class value g is not supported yet", str(err.exception))
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            self.assertEqual(jit_execute(link_support_into_module(ir), "global_class_value"), 7)
 
     def test_global_statement_writes_module_global(self):
         source = textwrap.dedent("""

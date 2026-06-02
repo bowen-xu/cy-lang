@@ -23,6 +23,7 @@ COMPILER_INTRINSICS = frozenset({'range'}) | BUILTIN_EXCEPTIONS | GROUNDED_FUNCT
 
 class Opcode(Enum):
     # Arithmetic
+    ZERO = auto()
     ADD = auto(); SUB = auto(); MUL = auto(); DIV = auto()
     IDIV = auto(); MOD = auto()
     NEG = auto()
@@ -75,6 +76,8 @@ class Opcode(Enum):
     VARIANT_TYPE_ID = auto()
     VARIANT_HASATTR = auto()
     VARIANT_UNWRAP = auto()
+    VARIANT_MEMBER_ADDR = auto()
+    VARIANT_DESTROY = auto()
     # Dynamic vref dispatch
     VREF_CONSTRUCT = auto()
     VREF_CALL = auto()

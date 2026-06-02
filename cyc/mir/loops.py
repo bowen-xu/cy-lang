@@ -16,16 +16,26 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.hash_loops import HashLoopLoweringMixin
+from cyc.mir.hash_iterator_loops import HashIteratorLoopLoweringMixin
 from cyc.mir.index_loops import IndexLoopLoweringMixin
+from cyc.mir.iterator_state import IteratorStateLoweringMixin
 from cyc.mir.iterator_loops import IteratorLoopLoweringMixin
+from cyc.mir.list_iterator_loops import ListIteratorLoopLoweringMixin
+from cyc.mir.dict_view_iterator_loops import DictViewIteratorLoweringMixin
+from cyc.mir.tuple_iterator_loops import TupleIteratorLoweringMixin
 from cyc.mir.range_loops import RangeLoopLoweringMixin
 from cyc.mir.sequence_loops import SequenceLoopLoweringMixin
 
 
 class LoopLoweringMixin(
     HashLoopLoweringMixin,
+    HashIteratorLoopLoweringMixin,
     IndexLoopLoweringMixin,
+    IteratorStateLoweringMixin,
     IteratorLoopLoweringMixin,
+    ListIteratorLoopLoweringMixin,
+    DictViewIteratorLoweringMixin,
+    TupleIteratorLoweringMixin,
     RangeLoopLoweringMixin,
     SequenceLoopLoweringMixin,
 ):
@@ -70,10 +80,18 @@ class LoopLoweringMixin(
     def _lower_for_enumerate(self, stmt: HirFor, source_type: HirType):
         if isinstance(source_type, HirListType):
             self._lower_for_enumerate_list(stmt, source_type)
+        elif self._is_list_iterator_type(source_type):
+            self._lower_for_enumerate_list_iterator(stmt, source_type)
+        elif self._is_hash_iterator_type(source_type):
+            self._lower_for_enumerate_hash_iterator(stmt, source_type)
+        elif self._is_dict_view_iterator_type(source_type):
+            self._lower_for_enumerate_dict_view_iterator(stmt, source_type)
         elif isinstance(source_type, HirArrayType):
             self._lower_for_enumerate_array(stmt, source_type)
         elif isinstance(source_type, HirTupleType):
             self._lower_for_enumerate_tuple(stmt, source_type)
+        elif self._is_tuple_iterator_type(source_type):
+            self._lower_for_enumerate_tuple_iterator(stmt, source_type)
         elif isinstance(source_type, HirDictType):
             self._lower_for_enumerate_dict(stmt, source_type)
         elif self._is_dict_view_type(source_type):
@@ -90,6 +108,12 @@ class LoopLoweringMixin(
     def _lower_for_iterable(self, stmt: HirFor, iterable_type: HirType):
         if isinstance(iterable_type, HirListType):
             self._lower_for_list(stmt, iterable_type)
+        elif self._is_list_iterator_type(iterable_type):
+            self._lower_for_list_iterator(stmt, iterable_type)
+        elif self._is_hash_iterator_type(iterable_type):
+            self._lower_for_hash_iterator(stmt, iterable_type)
+        elif self._is_dict_view_iterator_type(iterable_type):
+            self._lower_for_dict_view_iterator(stmt, iterable_type)
         elif isinstance(iterable_type, HirDictType):
             self._lower_for_dict(stmt, iterable_type)
         elif self._is_dict_view_type(iterable_type):
@@ -100,6 +124,8 @@ class LoopLoweringMixin(
             self._lower_for_array(stmt, iterable_type)
         elif isinstance(iterable_type, HirTupleType):
             self._lower_for_tuple(stmt, iterable_type)
+        elif self._is_tuple_iterator_type(iterable_type):
+            self._lower_for_tuple_iterator(stmt, iterable_type)
         elif self._has_sequence_protocol_lowering(stmt):
             self._lower_for_sequence_protocol(stmt, iterable_type)
         elif self._has_iterator_protocol_lowering(stmt):

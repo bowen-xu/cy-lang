@@ -1,0 +1,203 @@
+"""MIR lowering for saved list iterator objects."""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import HirFor, HirPrimitiveType, HirType, PrimitiveKind
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+
+class ListIteratorLoopLoweringMixin:
+    """Lower loops over `iter(list[T])` state objects."""
+
+    def _lower_for_list_iterator(self, stmt: HirFor, iterator_type: HirType):
+        if len(stmt.targets) != 1:
+            raise TypeError("for over list iterator expects one target")
+        iter_var, _ = self._lower_expr(stmt.iterable)
+        self._lower_list_iterator_loop(
+            stmt,
+            iterator_type,
+            iter_var,
+            [(stmt.targets[0], self._list_iterator_value_type(iterator_type), "value")],
+        )
+
+    def _lower_for_enumerate_list_iterator(self, stmt: HirFor, iterator_type: HirType):
+        if len(stmt.targets) != 2:
+            raise TypeError("enumerate(list iterator) expects two targets")
+        iter_var, _ = self._lower_expr(stmt.iterable.args[0])
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._lower_list_iterator_loop(
+            stmt,
+            iterator_type,
+            iter_var,
+            [
+                (stmt.targets[0], int64_type, "index"),
+                (stmt.targets[1], self._list_iterator_value_type(iterator_type), "value"),
+            ],
+        )
+
+    def _lower_list_iterator_loop(
+        self,
+        stmt: HirFor,
+        iterator_type: HirType,
+        iter_var: MirVar,
+        target_specs: list[tuple[str, HirType, str]],
+    ) -> None:
+        mf = self._current_func
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        elem_type = self._list_iterator_value_type(iterator_type)
+
+        old_bindings: list[tuple[str, MirVar | None]] = []
+        target_allocs: dict[str, MirVar] = {}
+        for target_name, target_type, _ in target_specs:
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            old_bindings.append((target_name, old_binding))
+            target_allocs[target_name] = alloc
+
+        loop_index_alloc = None
+        if any(source == "index" for _, _, source in target_specs):
+            loop_index_alloc = mf.new_var("list_iter_enum_idx_addr")
+            loop_index_alloc.type = int64_type
+            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=loop_index_alloc))
+            zero = self._zero_value(mf, int64_type)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind='var', value=zero),
+                rhs=MirOperand(kind='var', value=loop_index_alloc),
+            ))
+
+        cond_block = mf.new_block("for_list_iter_cond")
+        body_block = mf.new_block("for_list_iter_body")
+        step_block = mf.new_block("for_list_iter_step")
+        merge_block = mf.new_block("for_list_iter_merge")
+        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))
+
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=cond_block.label),
+        )
+
+        self._current_block = cond_block
+        list_addr = self._list_iterator_list_slot(iter_var, iterator_type)
+        list_var = mf.new_var("list_iter_list")
+        list_var.type = self._list_iterator_list_type(iterator_type)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=list_var,
+            lhs=MirOperand(kind='var', value=list_addr),
+        ))
+        idx_addr = self._list_iterator_index_slot(iter_var, iterator_type)
+        idx_val = mf.new_var("list_iter_idx")
+        idx_val.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=idx_val,
+            lhs=MirOperand(kind='var', value=idx_addr),
+        ))
+        len_var = mf.new_var("list_iter_len")
+        len_var.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LIST_LEN,
+            dest=len_var,
+            lhs=MirOperand(kind='var', value=list_var),
+        ))
+        cond_val = mf.new_var("list_iter_has_next")
+        cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_LT,
+            dest=cond_val,
+            lhs=MirOperand(kind='var', value=idx_val),
+            rhs=MirOperand(kind='var', value=len_var),
+        ))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind='var', value=cond_val),
+            rhs=MirOperand(kind='const', value=(body_block.label, merge_block.label)),
+        )
+
+        self._current_block = body_block
+        if loop_index_alloc is not None:
+            enum_idx = self._load_int64(loop_index_alloc, "list_iter_enum_idx")
+            for target_name, _, source in target_specs:
+                if source == "index":
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind='var', value=enum_idx),
+                        rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                    ))
+
+        elem_addr = mf.new_var("list_iter_elem")
+        elem_addr.type = elem_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LIST_GET_ADDR,
+            dest=elem_addr,
+            lhs=MirOperand(kind='var', value=list_var),
+            rhs=MirOperand(kind='const', value={
+                "elem_type": elem_type,
+                "index": idx_val,
+            }),
+        ))
+        elem_val = mf.new_var("list_iter_value")
+        elem_val.type = elem_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=elem_val,
+            lhs=MirOperand(kind='var', value=elem_addr),
+        ))
+        self._increment_int64_slot(idx_addr, "list_iter_idx")
+        for target_name, _, source in target_specs:
+            if source == "value":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=elem_val),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+
+        self._enter_scope()
+        for s in stmt.body:
+            self._lower_stmt(s)
+        self._leave_scope()
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind='const', value=step_block.label),
+            )
+
+        self._current_block = step_block
+        if loop_index_alloc is not None:
+            self._increment_int64_slot(loop_index_alloc, "list_iter_enum_idx")
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=cond_block.label),
+        )
+
+        self._current_block = merge_block
+        self._loop_stack.pop()
+        for target_name, old_binding in reversed(old_bindings):
+            self._restore_loop_target(target_name, old_binding)
+
+    def _list_iterator_list_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar:
+        slot = self._current_func.new_var("list_iter_list_slot")
+        slot.type = self._list_iterator_list_type(iterator_type)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=slot,
+            lhs=MirOperand(kind='var', value=iter_var),
+            rhs=MirOperand(kind='const', value=0),
+        ))
+        return slot
+
+    def _list_iterator_index_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar:
+        slot = self._current_func.new_var("list_iter_index_slot")
+        slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=slot,
+            lhs=MirOperand(kind='var', value=iter_var),
+            rhs=MirOperand(kind='const', value=1),
+        ))
+        return slot
+
+    def _list_iterator_list_type(self, iterator_type: HirType):
+        from cyc.hir.nodes import HirListType
+
+        return HirListType(inner=self._list_iterator_value_type(iterator_type))

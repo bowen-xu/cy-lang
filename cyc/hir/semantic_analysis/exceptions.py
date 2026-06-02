@@ -17,6 +17,8 @@ class ExceptionInferenceMixin:
 
     def _infer_raise_stmt(self, stmt: HirRaise) -> None:
         if stmt.expr is None:
+            if not getattr(self, "_catch_depth", 0):
+                raise self._type_error_cls("bare raise is only valid inside catch")
             return
         self._infer_expr(stmt.expr)
         if isinstance(stmt.expr, HirNameRef) and stmt.expr.name in BUILTIN_EXCEPTIONS:

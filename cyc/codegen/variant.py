@@ -2,7 +2,7 @@
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirUnionType, HirVariantType
+from cyc.hir.nodes import HirUnionType, HirUnresolvedType, HirVariantType
 from cyc.hir.type_normalization import normalize_variant_type
 
 
@@ -41,17 +41,19 @@ class VariantCodegenMixin:
                 ll.PointerType(llvm_value_type),
                 name="variant_value_ptr",
             )
+            if hasattr(value.type, "pointee") and str(value.type.pointee) == str(llvm_value_type):
+                value = self._builder.load(value, name="variant_value")
             value = self._coerce_value_to_type(value, typed_data_ptr.type.pointee)
             self._builder.store(value, typed_data_ptr)
-        self._var_cache[instr.dest.name] = self._builder.load(slot, name=instr.dest.name.strip("%"))
+        self._bind_mir_var(instr.dest, self._builder.load(slot, name=instr.dest.name.strip("%")))
 
     def _emit_variant_tag(self, instr) -> None:
         variant_value = self._get_operand(instr.lhs)
-        self._var_cache[instr.dest.name] = self._builder.extract_value(
+        self._bind_mir_var(instr.dest, self._builder.extract_value(
             variant_value,
             0,
             name=instr.dest.name.strip("%"),
-        )
+        ))
 
     def _emit_variant_type_id(self, instr) -> None:
         variant_value = self._get_operand(instr.lhs)
@@ -76,7 +78,7 @@ class VariantCodegenMixin:
                 result,
                 name=f"{instr.dest.name.strip('%')}_sel_{index}",
             )
-        self._var_cache[instr.dest.name] = result
+        self._bind_mir_var(instr.dest, result)
 
     def _emit_variant_hasattr(self, instr) -> None:
         variant_value = self._get_operand(instr.lhs)
@@ -101,7 +103,7 @@ class VariantCodegenMixin:
                 result,
                 name=f"{instr.dest.name.strip('%')}_sel_{index}",
             )
-        self._var_cache[instr.dest.name] = result
+        self._bind_mir_var(instr.dest, result)
 
     def _emit_variant_unwrap(self, instr) -> None:
         variant_value = self._get_operand(instr.lhs)
@@ -121,7 +123,93 @@ class VariantCodegenMixin:
             name=instr.dest.name.strip("%") + "_ptr",
         )
         value = self._builder.load(typed_data_ptr, name=instr.dest.name.strip("%"))
-        self._var_cache[instr.dest.name] = value
+        self._bind_mir_var(instr.dest, value)
+
+    def _emit_variant_member_addr(self, instr) -> None:
+        variant_ptr = self._get_operand(instr.lhs)
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        member_type = meta.get("member_type") or instr.dest.type
+        llvm_member_type = self._llvm_type(member_type)
+        if not hasattr(variant_ptr.type, "pointee"):
+            slot = self._builder.alloca(self._llvm_type(meta.get("variant_type")), name="variant_member_addr_slot")
+            self._builder.store(variant_ptr, slot)
+            variant_ptr = slot
+        data_ptr = self._builder.gep(
+            variant_ptr,
+            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)],
+            name="variant_member_addr_data_ptr",
+        )
+        typed_data_ptr = self._builder.bitcast(
+            data_ptr,
+            ll.PointerType(llvm_member_type),
+            name="variant_member_addr",
+        )
+        self._bind_mir_var(instr.dest, typed_data_ptr)
+
+    def _emit_variant_destroy(self, instr) -> None:
+        variant_ptr = self._get_operand(instr.lhs)
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        variant_type = normalize_variant_type(meta.get("variant_type"), lambda typ: typ)
+        class_members = [
+            (index, member.name)
+            for index, member in enumerate(variant_type.members)
+            if isinstance(member, HirUnresolvedType) and member.name in self._class_types
+        ]
+        if not class_members:
+            return
+
+        if not hasattr(variant_ptr.type, "pointee"):
+            slot = self._builder.alloca(self._llvm_type(variant_type), name="variant_destroy_slot")
+            self._builder.store(variant_ptr, slot)
+            variant_ptr = slot
+
+        tag_ptr = self._builder.gep(
+            variant_ptr,
+            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 0)],
+            name="variant_destroy_tag_ptr",
+        )
+        tag = self._builder.load(tag_ptr, name="variant_destroy_tag")
+        end_block = self._builder.block.function.append_basic_block("variant_destroy_done")
+        current_block = self._builder.block
+
+        for member_index, class_name in class_members:
+            call_block = self._builder.block.function.append_basic_block(f"variant_destroy_{class_name}")
+            next_block = self._builder.block.function.append_basic_block(f"variant_destroy_next_{member_index}")
+            self._builder.position_at_end(current_block)
+            is_member = self._builder.icmp_signed(
+                "==",
+                tag,
+                ll.Constant(self._int64, member_index),
+                name="variant_destroy_is_member",
+            )
+            self._builder.cbranch(is_member, call_block, next_block)
+
+            self._builder.position_at_end(call_block)
+            self._emit_variant_member_destructor(variant_ptr, class_name)
+            if not self._builder.block.is_terminated:
+                self._builder.branch(end_block)
+            current_block = next_block
+
+        self._builder.position_at_end(current_block)
+        if not self._builder.block.is_terminated:
+            self._builder.branch(end_block)
+        self._builder.position_at_end(end_block)
+
+    def _emit_variant_member_destructor(self, variant_ptr, class_name: str) -> None:
+        dtor = self._func_cache.get(f"{class_name}____del__")
+        if dtor is None:
+            return
+        data_ptr = self._builder.gep(
+            variant_ptr,
+            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)],
+            name="variant_destroy_data_ptr",
+        )
+        class_ptr = self._builder.bitcast(
+            data_ptr,
+            ll.PointerType(self._class_types[class_name]),
+            name="variant_destroy_obj",
+        )
+        self._builder.call(dtor, [class_ptr])
 
     def _llvm_variant_type(self, hir_type) -> ll.LiteralStructType:
         if isinstance(hir_type, HirUnionType):

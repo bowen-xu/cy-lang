@@ -125,8 +125,23 @@ class BuiltinCallInferenceMixin:
             expr.resolved_func = iter_method
             expr.resolved_type = self._resolve_type(iter_method.return_type) if iter_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
             return
+        if isinstance(arg_type, HirListType):
+            expr.resolved_type = self._list_iterator_type(arg_type)
+            return
+        if isinstance(arg_type, HirTupleType):
+            expr.resolved_type = self._tuple_iterator_type(arg_type)
+            return
+        if isinstance(arg_type, HirDictType):
+            expr.resolved_type = self._dict_iterator_type(arg_type)
+            return
+        if isinstance(arg_type, HirSetType):
+            expr.resolved_type = self._set_iterator_type(arg_type)
+            return
+        if self._is_dict_view_type(arg_type):
+            expr.resolved_type = self._dict_view_iterator_type(arg_type)
+            return
         raise self._type_error_cls(
-            "iter currently supports class/ref/vref objects with __iter__ and __next__; built-in container runtime iterator objects are not implemented"
+            "iter currently supports list[T], tuple[...], dict[K, V], dict views, set[T], and class/ref/vref objects with __iter__ and __next__"
         )
 
     def _infer_list_append(self, expr: HirCall, list_type: HirListType) -> None:

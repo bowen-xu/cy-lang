@@ -96,9 +96,8 @@ class ExpressionHelperMixin:
         v = mf.new_var("zero")
         v.type = typ
         self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ADD, dest=v,
+            opcode=Opcode.ZERO, dest=v,
             lhs=MirOperand(kind='const', value=0, type=typ),
-            rhs=MirOperand(kind='const', value=0, type=typ),
         ))
         return v
 
@@ -195,19 +194,8 @@ class ExpressionHelperMixin:
         }
         return mapping.get(op, Opcode.ADD)
 
-    def _get_binop_struct_hint(self, expr: HirBinOp) -> str | None:
-        """Pre-detect if a binop will dispatch to operator overloading."""
-        method_name = self._get_operator_method(expr.op)
-        if not method_name:
-            return None
-        if isinstance(expr.left, HirNameRef):
-            lalloc = self._var_map.get(expr.left.name)
-            if lalloc and hasattr(lalloc, 'type_hint') and lalloc.type_hint:
-                return lalloc.type_hint
-        return None
-
     def _get_operator_method(self, op: str) -> str | None:
-        """Map operator to __method__ name."""
+        """Map an operator to the primitive method name used by grounding."""
         op_methods = {
             '+': '__add__', '-': '__sub__', '*': '__mul__', '/': '__div__',
             '//': '__truncdiv__', '%': '__mod__',
@@ -227,4 +215,3 @@ class ExpressionHelperMixin:
             rhs=MirOperand(kind='const', value=lowered_args),
         ))
         return v
-

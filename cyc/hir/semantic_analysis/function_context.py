@@ -1,0 +1,72 @@
+"""Function-level state management for HIR type inference."""
+
+from cyc.grounding.grounding_space import grounding_for_module
+from cyc.hir.nodes import HirFunction
+
+
+class FunctionInferenceMixin:
+    """Infer function bodies while preserving enclosing inference state."""
+
+    def _infer_function(self, func: HirFunction):
+        if id(func) in self._inferred_functions:
+            return
+        if id(func) in self._inferring_functions:
+            return
+        self._inferring_functions.add(id(func))
+
+        prev_return_type = self._current_return_type
+        prev_infer_current_return_type = self._infer_current_return_type
+        prev_assigned = self._assigned
+        prev_deleted_refs = self._deleted_refs
+        prev_grounding = self._grounding
+        prev_generic_params = self._current_generic_params
+        prev_const_method_self = getattr(self, "_const_method_self", False)
+        prev_catch_depth = self._catch_depth
+
+        self._infer_current_return_type = getattr(func, "_lambda_function", False) and func.return_type is None
+        self._current_return_type = self._resolve_type(func.return_type) if func.return_type else None
+        self._assigned = set(self._module_assigned)
+        self._deleted_refs = set()
+        self._current_generic_params = func.generic_params
+        self._const_method_self = "const" in getattr(func, "decorators", [])
+        self._catch_depth = 0
+
+        if getattr(func, "_builtin_module", None):
+            self._grounding = grounding_for_module(func._builtin_module)
+        elif func.name.startswith("print__va_"):
+            self._grounding = grounding_for_module(func.name)
+
+        self._resolve_class_value_param_assign(func)
+
+        for param in func.params:
+            if param.default is not None:
+                self._infer_expr(param.default)
+                if param.type_annotation:
+                    param_type = self._resolve_type(param.type_annotation)
+                    param.default = self._coerce_argument_expr(param.default, param_type)
+                    self._check_assignable(param_type, param.default.resolved_type)
+            self._assigned.add(param.name)
+
+        for captured in getattr(func, "captured_vars", []):
+            self._assigned.add(captured.name)
+
+        for stmt in func.body:
+            self._infer_stmt(stmt)
+
+        if self._infer_current_return_type and self._current_return_type is not None:
+            func.return_type = self._current_return_type
+
+        self._current_return_type = prev_return_type
+        self._infer_current_return_type = prev_infer_current_return_type
+        self._assigned = prev_assigned
+        self._deleted_refs = prev_deleted_refs
+        self._grounding = prev_grounding
+        self._current_generic_params = prev_generic_params
+        self._const_method_self = prev_const_method_self
+        self._catch_depth = prev_catch_depth
+        self._inferring_functions.discard(id(func))
+        self._inferred_functions.add(id(func))
+
+    def _ensure_function_inferred(self, func: HirFunction) -> None:
+        if func.return_type is None or id(func) not in self._inferred_functions:
+            self._infer_function(func)

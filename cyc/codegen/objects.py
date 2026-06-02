@@ -33,7 +33,7 @@ class ObjectLifecycleCodegenMixin:
                 args.append(arg)
             self._append_constructor_exception_args(args, ctor, meta.get("ctor_exception"))
             self._builder.call(ctor, args)
-        self._var_cache[instr.dest.name] = obj_ptr
+        self._bind_mir_var(instr.dest, obj_ptr)
 
     def _emit_new_array(self, instr) -> None:
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
@@ -58,7 +58,7 @@ class ObjectLifecycleCodegenMixin:
                 value = self._builder.load(value, name="new_array_elem_value")
             value = self._coerce_value_to_type(value, elem_ptr.type.pointee)
             self._builder.store(value, elem_ptr)
-        self._var_cache[instr.dest.name] = array_ptr
+        self._bind_mir_var(instr.dest, array_ptr)
 
     def _emit_delete_object(self, instr) -> None:
         obj = self._get_operand(instr.lhs)

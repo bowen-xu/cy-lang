@@ -306,12 +306,234 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return item.score()
             """)
 
-    def test_variant_class_value_member_is_rejected_in_type_context(self):
-        with self.assertRaisesRegex(ModuleLoadError, "variant class value member A is not supported yet"):
+    def test_variant_class_value_member_type_context_runs(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.value = 3
+
+            class B:
+                def __init__(self):
+                    self.value = 5
+
+            def main() -> int64:
+                value: variant[A, B] = A()
+                if isinstance(value, A):
+                    return 3
+                return 0
+        """)
+
+        self.assertIn("variant_value_ptr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_class_value_context"), 3)
+
+    def test_variant_class_value_member_explicit_constructor_runs(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.value = 3
+
+            class B:
+                def __init__(self):
+                    self.value = 5
+
+            def main() -> int64:
+                value: variant[A, B] = variant[A, B](B())
+                if isinstance(value, B):
+                    return 5
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_class_value_explicit"), 5)
+
+    def test_variant_class_value_member_destructor_runs_on_scope_exit(self):
+        module, ir = compile_source("""
+            counter: int64 = 0
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global counter
+                    counter = counter + 10
+
+            class B:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global counter
+                    counter = counter + 20
+
+            def make():
+                value: variant[A, B] = B()
+
+            def main() -> int64:
+                make()
+                return counter
+        """)
+
+        self.assertIn('call void @"B____del__"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_class_value_dtor"), 20)
+
+    def test_variant_class_value_assignment_destroys_previous_member(self):
+        module, ir = compile_source("""
+            counter: int64 = 0
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global counter
+                    counter = counter + 10
+
+            class B:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global counter
+                    counter = counter + 20
+
+            def main() -> int64:
+                value: variant[A, B] = A()
+                value = B()
+                before_exit = counter
+                return before_exit
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_class_value_reassign"), 10)
+
+    def test_variant_class_value_parameter_is_destroyed_on_callee_exit(self):
+        module, ir = compile_source("""
+            counter: int64 = 0
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global counter
+                    counter = counter + 10
+
+            class B:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global counter
+                    counter = counter + 20
+
+            def take(value: variant[A, B]):
+                pass
+
+            def main() -> int64:
+                take(A())
+                return counter
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_class_value_param_dtor"), 10)
+
+    def test_variant_class_value_global_is_destroyed_before_main_return(self):
+        module, ir = compile_source("""
+            counter: int64 = 0
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global counter
+                    counter = counter + 10
+
+            class B:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global counter
+                    counter = counter + 20
+
+            value: variant[A, B] = B()
+
+            def main() -> int64:
+                return counter
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn('call void @"B____del__"', main_ir)
+
+    def test_variant_class_value_method_dispatch_returns_active_member_result(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    pass
+
+                def score(self) -> int64:
+                    return 3
+
+            class B:
+                def __init__(self):
+                    pass
+
+                def score(self) -> int64:
+                    return 5
+
+            def main() -> int64:
+                value: variant[A, B] = B()
+                return value.score()
+        """)
+
+        self.assertIn("variant_member_addr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_class_value_method"), 5)
+
+    def test_variant_class_value_mutating_method_updates_stored_member(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.value = 1
+
+                def bump(self):
+                    self.value = self.value + 10
+
+                def score(self) -> int64:
+                    return self.value
+
+            class B:
+                def __init__(self):
+                    self.value = 2
+
+                def bump(self):
+                    self.value = self.value + 20
+
+                def score(self) -> int64:
+                    return self.value
+
+            def main() -> int64:
+                value: variant[A, B] = B()
+                value.bump()
+                return value.score()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_class_value_mutating_method"), 22)
+
+    def test_variant_class_value_method_dispatch_requires_all_members_to_have_method(self):
+        with self.assertRaisesRegex(ModuleLoadError, "variant member .*B.* has no method score"):
             compile_source("""
                 class A:
                     def __init__(self):
                         pass
+
+                    def score(self) -> int64:
+                        return 3
 
                 class B:
                     def __init__(self):
@@ -319,23 +541,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
                 def main() -> int64:
                     value: variant[A, B] = A()
-                    return 0
-            """)
-
-    def test_variant_class_value_member_is_rejected_in_explicit_constructor(self):
-        with self.assertRaisesRegex(ModuleLoadError, "variant class value member A is not supported yet"):
-            compile_source("""
-                class A:
-                    def __init__(self):
-                        pass
-
-                class B:
-                    def __init__(self):
-                        pass
-
-                def main() -> int64:
-                    value: variant[A, B] = variant[A, B](A())
-                    return 0
+                    return value.score()
             """)
 
     def test_variant_ref_class_members_remain_supported(self):

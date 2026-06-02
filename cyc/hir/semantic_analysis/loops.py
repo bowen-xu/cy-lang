@@ -37,16 +37,26 @@ class LoopInferenceMixin:
             self._infer_enumerate_for(stmt, target_decls)
         elif isinstance(iter_type, HirListType):
             self._infer_single_target_for(stmt, target_decls, iter_type.inner, "for over list expects one target; use enumerate(list) for index and item")
+        elif self._is_list_iterator_type(iter_type):
+            self._infer_single_target_for(stmt, target_decls, self._list_iterator_value_type(iter_type), "for over list iterator expects one target")
         elif isinstance(iter_type, HirDictType):
             self._infer_single_target_for(stmt, target_decls, iter_type.key, "for over dict expects one key target")
+        elif self._is_dict_iterator_type(iter_type):
+            self._infer_single_target_for(stmt, target_decls, self._dict_iterator_value_type(iter_type), "for over dict iterator expects one target")
         elif self._is_dict_view_type(iter_type):
             self._infer_single_target_for(stmt, target_decls, self._iterable_value_type(iter_type), f"for over {iter_type.name} expects one target")
+        elif self._is_dict_view_iterator_type(iter_type):
+            self._infer_single_target_for(stmt, target_decls, self._dict_view_iterator_value_type(iter_type), f"for over {iter_type.name} expects one target")
         elif isinstance(iter_type, HirSetType):
             self._infer_single_target_for(stmt, target_decls, iter_type.inner, "for over set expects one element target")
+        elif self._is_set_iterator_type(iter_type):
+            self._infer_single_target_for(stmt, target_decls, self._set_iterator_value_type(iter_type), "for over set iterator expects one target")
         elif isinstance(iter_type, HirArrayType):
             self._infer_single_target_for(stmt, target_decls, iter_type.inner, "for over array expects one target")
         elif isinstance(iter_type, HirTupleType):
             self._infer_single_target_for(stmt, target_decls, self._iterable_value_type(iter_type), "for over tuple expects one target")
+        elif self._is_tuple_iterator_type(iter_type):
+            self._infer_single_target_for(stmt, target_decls, self._tuple_iterator_value_type(iter_type), "for over tuple iterator expects one target")
         else:
             sequence_methods = self._sequence_protocol_methods(iter_type)
             if sequence_methods:
@@ -157,45 +167,120 @@ class LoopInferenceMixin:
         view_type.value = dict_type.value
         return view_type
 
+    def _list_iterator_type(self, list_type: HirListType) -> HirUnresolvedType:
+        iterator_type = HirUnresolvedType(name="list.iterator")
+        iterator_type.inner = list_type.inner
+        return iterator_type
+
+    def _dict_iterator_type(self, dict_type: HirDictType) -> HirUnresolvedType:
+        iterator_type = HirUnresolvedType(name="dict.iterator")
+        iterator_type.key = dict_type.key
+        iterator_type.value = dict_type.value
+        return iterator_type
+
+    def _set_iterator_type(self, set_type: HirSetType) -> HirUnresolvedType:
+        iterator_type = HirUnresolvedType(name="set.iterator")
+        iterator_type.inner = set_type.inner
+        return iterator_type
+
+    def _dict_view_iterator_type(self, view_type: HirUnresolvedType) -> HirUnresolvedType:
+        iterator_type = HirUnresolvedType(name=f"{view_type.name}.iterator")
+        iterator_type.key = view_type.key
+        iterator_type.value = view_type.value
+        return iterator_type
+
+    def _tuple_iterator_type(self, tuple_type: HirTupleType) -> HirUnresolvedType:
+        iterator_type = HirUnresolvedType(name="tuple.iterator")
+        iterator_type.elements = list(tuple_type.elements)
+        iterator_type.value_type = self._tuple_iter_value_type(tuple_type)
+        return iterator_type
+
     def _is_dict_view_type(self, typ: HirType) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name in {'dict.values', 'dict.items'}
 
+    def _is_list_iterator_type(self, typ: HirType) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name == "list.iterator"
+
+    def _is_dict_iterator_type(self, typ: HirType) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name == "dict.iterator"
+
+    def _is_set_iterator_type(self, typ: HirType) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name == "set.iterator"
+
+    def _is_hash_iterator_type(self, typ: HirType) -> bool:
+        return self._is_dict_iterator_type(typ) or self._is_set_iterator_type(typ)
+
+    def _is_dict_view_iterator_type(self, typ: HirType) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name in {"dict.values.iterator", "dict.items.iterator"}
+
+    def _is_tuple_iterator_type(self, typ: HirType) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name == "tuple.iterator"
+
     def _is_supported_for_iterable_type(self, typ: HirType) -> bool:
-        return isinstance(typ, (HirListType, HirArrayType, HirTupleType, HirDictType, HirSetType)) or self._is_dict_view_type(typ)
+        return (
+            isinstance(typ, (HirListType, HirArrayType, HirTupleType, HirDictType, HirSetType))
+            or self._is_dict_view_type(typ)
+            or self._is_list_iterator_type(typ)
+            or self._is_hash_iterator_type(typ)
+            or self._is_dict_view_iterator_type(typ)
+            or self._is_tuple_iterator_type(typ)
+        )
 
     def _iterable_value_type(self, typ: HirType) -> HirType:
         typ = self._resolve_type(typ)
         if isinstance(typ, (HirListType, HirArrayType)):
             return typ.inner
+        if self._is_list_iterator_type(typ):
+            return self._list_iterator_value_type(typ)
         if isinstance(typ, HirTupleType):
             return self._tuple_iter_value_type(typ)
+        if self._is_tuple_iterator_type(typ):
+            return self._tuple_iterator_value_type(typ)
         if isinstance(typ, HirDictType):
             return typ.key
+        if self._is_dict_iterator_type(typ):
+            return self._dict_iterator_value_type(typ)
         if self._is_dict_view_type(typ):
             if typ.name == 'dict.values':
                 return typ.value
             return HirTupleType(elements=[typ.key, typ.value])
+        if self._is_dict_view_iterator_type(typ):
+            return self._dict_view_iterator_value_type(typ)
         if isinstance(typ, HirSetType):
             return typ.inner
+        if self._is_set_iterator_type(typ):
+            return self._set_iterator_value_type(typ)
         raise self._type_error_cls(f"Unsupported iterable type {typ}")
 
-    def _homogeneous_tuple_value_type(self, typ: HirTupleType) -> HirType:
-        if not typ.elements:
-            return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-        element_type = typ.elements[0]
-        for other_type in typ.elements[1:]:
-            self._check_assignable(element_type, other_type)
-        return element_type
+    def _list_iterator_value_type(self, typ: HirType) -> HirType:
+        inner = getattr(typ, "inner", None)
+        if inner is None:
+            raise self._type_error_cls("list.iterator is missing its element type")
+        return inner
 
-    def _tuple_iter_value_type(self, typ: HirTupleType) -> HirType:
-        if not typ.elements:
-            return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-        try:
-            return self._homogeneous_tuple_value_type(typ)
-        except self._type_error_cls:
-            return self._make_tuple_variant_type(typ)
+    def _dict_iterator_value_type(self, typ: HirType) -> HirType:
+        key = getattr(typ, "key", None)
+        if key is None:
+            raise self._type_error_cls("dict.iterator is missing its key type")
+        return key
 
-    def _make_tuple_variant_type(self, typ: HirTupleType) -> HirType:
-        from cyc.hir.nodes import HirVariantType
+    def _set_iterator_value_type(self, typ: HirType) -> HirType:
+        inner = getattr(typ, "inner", None)
+        if inner is None:
+            raise self._type_error_cls("set.iterator is missing its element type")
+        return inner
 
-        return HirVariantType(members=list(typ.elements))
+    def _dict_view_iterator_value_type(self, typ: HirType) -> HirType:
+        key = getattr(typ, "key", None)
+        value = getattr(typ, "value", None)
+        if key is None or value is None:
+            raise self._type_error_cls(f"{typ.name} is missing its key/value type")
+        if getattr(typ, "name", None) == "dict.values.iterator":
+            return value
+        return HirTupleType(elements=[key, value])
+
+    def _tuple_iterator_value_type(self, typ: HirType) -> HirType:
+        value_type = getattr(typ, "value_type", None)
+        if value_type is None:
+            raise self._type_error_cls("tuple.iterator is missing its value type")
+        return value_type

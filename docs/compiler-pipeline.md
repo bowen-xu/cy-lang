@@ -247,7 +247,7 @@ elif isinstance(expr, HirBinOp):
 
 ```text
 lower left/right
--> 如果是 class operator overload，走 Class____add__ 等
+-> 如果 HIR 已解析 class operator overload，使用 HirBinOp.resolved_func 发 method CALL
 -> 如果是 primitive binop，查 grounding
 -> emit Opcode.CALL 到 _add_* / _sub_* / _mul_* / _truncdiv_* / _div_*
 -> 否则 fallback 到 Opcode.ADD/SUB/MUL/DIV...

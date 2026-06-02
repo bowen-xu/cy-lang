@@ -3,19 +3,24 @@
 from __future__ import annotations
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
-from cyc.hir.nodes import HirCall, HirNameRef, HirPrimitiveType, HirRaise, HirTry, HirUnresolvedType, PrimitiveKind
+from cyc.hir.nodes import HirCall, HirNameRef, HirPrimitiveType, HirRaise, HirTry, PrimitiveKind
 from cyc.mir.exception_abi import ExceptionStateSlots, builtin_exception_type_id
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.scalar_slots import ScalarSlotLoweringMixin
 
 
-class ExceptionLoweringMixin:
+class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
     """Lower local ``try``/``catch`` with built-in exception type matching."""
 
     def _init_exception_lowering_state(self) -> None:
         self._exc_state: ExceptionStateSlots | None = None
         self._try_stack: list[dict] = []
+        self._catch_exception_type_stack: list[MirVar] = []
 
     def _lower_raise(self, stmt: HirRaise):
+        if stmt.expr is None:
+            self._lower_bare_raise()
+            return
         if not self._exc_state:
             self._raise_exception_name(stmt)
             self._emit_pending_destructors()
@@ -37,6 +42,8 @@ class ExceptionLoweringMixin:
             self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
 
     def _is_stop_iteration_raise(self, stmt: HirRaise) -> bool:
+        if stmt.expr is None:
+            return False
         return self._raise_exception_name(stmt) == "StopIteration"
 
     def _raise_exception_name(self, stmt: HirRaise) -> str:
@@ -128,12 +135,16 @@ class ExceptionLoweringMixin:
                     catch_decl = catch_decls[index] if index < len(catch_decls) else None
                     old_bindings.append((as_name, self._var_map.get(as_name)))
                     self._bind_catch_as_name(as_name, catch_decl, exc_type_value)
-                self._enter_scope()
-                for s in body:
-                    if self._current_block.terminator is not None:
-                        break
-                    self._lower_stmt(s)
-                self._leave_scope()
+                self._catch_exception_type_stack.append(exc_type_value)
+                try:
+                    self._enter_scope()
+                    for s in body:
+                        if self._current_block.terminator is not None:
+                            break
+                        self._lower_stmt(s)
+                    self._leave_scope()
+                finally:
+                    self._catch_exception_type_stack.pop()
                 if self._current_block.terminator is None:
                     self._current_block.terminator = MirInstr(
                         opcode=Opcode.BR,
@@ -171,6 +182,28 @@ class ExceptionLoweringMixin:
         self._var_map[as_name] = alloc
         if catch_decl is not None:
             catch_decl.resolved_type = int64_type
+
+    def _lower_bare_raise(self) -> None:
+        if not self._catch_exception_type_stack:
+            raise TypeError("bare raise is only valid inside catch")
+        exc_type_value = self._catch_exception_type_stack[-1]
+        if self._exc_state is None:
+            self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
+            return
+
+        self._store_int64(self._exc_state.flag, 1, "exc_on")
+        self._store_var_int64(self._exc_state.type_id, exc_type_value)
+        if self._try_stack:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=self._try_stack[-1]["check_label"]),
+            )
+            return
+        self._emit_pending_destructors()
+        if self._exc_state.propagates_to_caller:
+            self._current_block.terminator = self._default_exception_return()
+        else:
+            self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
 
     def _emit_exception_check_after_call(self) -> None:
         if not self._exc_state or self._current_block.terminator is not None:
@@ -299,62 +332,3 @@ class ExceptionLoweringMixin:
             opcode=Opcode.RET,
             lhs=MirOperand(kind="var", value=default_value),
         )
-
-    def _alloc_int64(self, prefix: str) -> MirVar:
-        slot = self._current_func.new_var(prefix)
-        slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=slot))
-        return slot
-
-    def _alloc_bool(self, prefix: str) -> MirVar:
-        slot = self._current_func.new_var(prefix)
-        slot.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=slot))
-        return slot
-
-    def _load_int64(self, slot: MirVar, prefix: str) -> MirVar:
-        value = self._current_func.new_var(prefix)
-        value.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=value,
-            lhs=MirOperand(kind="var", value=slot),
-        ))
-        return value
-
-    def _store_int64(self, slot: MirVar, value: int, prefix: str) -> None:
-        const_var = self._current_func.new_var(prefix)
-        const_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ADD,
-            dest=const_var,
-            lhs=MirOperand(kind="const", value=value),
-            rhs=MirOperand(kind="const", value=0),
-        ))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=const_var),
-            rhs=MirOperand(kind="var", value=slot),
-        ))
-
-    def _store_var_int64(self, slot: MirVar, value: MirVar) -> None:
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=value),
-            rhs=MirOperand(kind="var", value=slot),
-        ))
-
-    def _store_bool(self, slot: MirVar, value: int, prefix: str) -> None:
-        const_var = self._current_func.new_var(prefix)
-        const_var.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ADD,
-            dest=const_var,
-            lhs=MirOperand(kind="const", value=value),
-            rhs=MirOperand(kind="const", value=0),
-        ))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=const_var),
-            rhs=MirOperand(kind="var", value=slot),
-        ))

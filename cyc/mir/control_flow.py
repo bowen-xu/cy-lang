@@ -84,7 +84,7 @@ class ControlFlowLoweringMixin:
         body_block = mf.new_block("while_body")
         merge_block = mf.new_block("while_merge")
 
-        self._loop_stack.append({'merge': merge_block.label, 'continue': cond_block.label})
+        self._loop_stack.append(self._loop_info(merge_block.label, cond_block.label))
 
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
@@ -117,12 +117,14 @@ class ControlFlowLoweringMixin:
     def _lower_break(self):
         if self._loop_stack:
             info = self._loop_stack[-1]
+            self._emit_control_flow_cleanup(info)
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR, lhs=MirOperand(kind='const', value=info['merge']))
 
     def _lower_continue(self):
         if self._loop_stack:
             info = self._loop_stack[-1]
+            self._emit_control_flow_cleanup(info)
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR, lhs=MirOperand(kind='const', value=info['continue']))
 

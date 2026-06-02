@@ -53,13 +53,14 @@ class FunctionCodegenMixin:
         entry = llvm_func.append_basic_block("entry")
         self._builder = ll.IRBuilder(entry)
         self._var_cache = {}
+        self._mir_var_cache = {}
         self._seed_function_globals()
         self._block_cache = {"entry": entry}
 
         for i, param in enumerate(func.params):
             arg = llvm_func.args[i]
             arg.name = param.name.lstrip("%")
-            self._var_cache[param.name] = arg
+            self._bind_mir_var(param, arg)
             self._mark_unsigned(arg, param.type)
 
         for label in func.blocks:

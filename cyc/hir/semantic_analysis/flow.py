@@ -104,7 +104,11 @@ class FlowInferenceMixin:
                 if isinstance(catch_decl, HirVarDecl):
                     catch_decl.resolved_type = int64_type
                 self._assigned.add(as_name)
-            assigned, deleted_refs = self._infer_flow_body(body)
+            self._catch_depth += 1
+            try:
+                assigned, deleted_refs = self._infer_flow_body(body)
+            finally:
+                self._catch_depth -= 1
             if as_name and as_name not in incoming[0]:
                 assigned.discard(as_name)
             branch_states.append((assigned, deleted_refs))

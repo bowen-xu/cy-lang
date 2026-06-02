@@ -47,7 +47,7 @@ class RangeLoopLoweringMixin:
         body_block = mf.new_block("for_body")
         step_block = mf.new_block("for_step")
         merge_block = mf.new_block("for_merge")
-        self._loop_stack.append({'merge': merge_block.label, 'continue': step_block.label})
+        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))
 
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR, lhs=MirOperand(kind='const', value=cond_block.label))

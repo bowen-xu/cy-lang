@@ -98,6 +98,11 @@ class LvalueLoweringMixin:
             for p in self._current_func.params:
                 if p.name == f"%{expr.name}":
                     return p
+            resolved = getattr(expr, "resolved_def", None)
+            if isinstance(resolved, HirVarDecl) and getattr(resolved, "is_global", False):
+                alloc = self._module_global_for_decl(resolved)
+                if alloc is not None:
+                    return alloc
             raise NameError(f"Unknown lvalue during MIR lowering: {expr.name}")
 
         if isinstance(expr, HirAttr):
@@ -143,20 +148,12 @@ class LvalueLoweringMixin:
 
         if isinstance(obj_type, HirTupleType):
             if not isinstance(expr.index, HirLiteral) or expr.index.kind != 'int':
-                raise NotImplementedError("tuple subscript lowering requires a compile-time integer index")
+                return self._lower_dynamic_tuple_subscript_addr(expr, obj_type)
             idx = int(expr.index.value)
             if idx < 0 or idx >= len(obj_type.elements):
                 raise IndexError(f"tuple index {idx} out of bounds")
             obj_var = self._lower_lvalue_addr(expr.obj)
-            elem_addr = self._current_func.new_var("tuple_elem")
-            elem_addr.type = obj_type.elements[idx]
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.GEP,
-                dest=elem_addr,
-                lhs=MirOperand(kind='var', value=obj_var),
-                rhs=MirOperand(kind='const', value=idx),
-            ))
-            return elem_addr
+            return self._tuple_elem_addr(obj_var, obj_type.elements[idx], idx, "tuple_elem")
 
         if isinstance(obj_type, HirListType):
             obj_var, _ = self._lower_expr(expr.obj)
@@ -199,4 +196,3 @@ class LvalueLoweringMixin:
             if mangled in self._class_methods.get(cls_name, set()):
                 return None
         return None
-

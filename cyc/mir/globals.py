@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirClass, HirFunction, HirModule, HirNameRef, HirVarDecl
+from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirModule, HirNameRef, HirVarDecl
 from cyc.hir.traversal import walk_hir
 from cyc.mir.ir import MirGlobalVar, MirInstr, MirOperand, MirVar, Opcode
 
@@ -19,6 +19,7 @@ class GlobalVariableLoweringMixin:
             mir_var = MirVar(
                 name=f"@{module_name}__{decl.name}",
                 type=storage_type,
+                type_hint=self._class_name_from_type(storage_type),
             )
             self._global_var_map[self._global_key(decl)] = mir_var
             globals_.append(MirGlobalVar(
@@ -99,12 +100,44 @@ class GlobalVariableLoweringMixin:
             target = self._global_var_map.get(self._global_key(decl))
             if target is None:
                 continue
+            if self._emit_module_global_constructor_initializer(decl, target):
+                continue
+            if self._emit_class_assign_for_decl(decl, target):
+                continue
             value, _ = self._lower_expr(decl.initializer)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=value),
                 rhs=MirOperand(kind="var", value=target),
             ))
+
+    def _emit_module_global_constructor_initializer(self, decl: HirVarDecl, target: MirVar) -> bool:
+        init = decl.initializer
+        if not isinstance(init, HirCall):
+            return False
+        if not isinstance(init.callee, HirNameRef):
+            return False
+        if not isinstance(init.callee.resolved_def, HirClass):
+            return False
+        class_name = init.callee.resolved_def.name
+        ctor = self._resolved_constructor_for_call(init)
+        self._emit_constructor_call(
+            class_name=class_name,
+            self_var=target,
+            ctor=ctor,
+            args=self._lower_constructor_arg_exprs(ctor, init),
+        )
+        return True
+
+    def _emit_module_global_finalizers(self) -> None:
+        for decl in reversed(getattr(self, "_module_global_decls", [])):
+            target = self._global_var_map.get(self._global_key(decl))
+            if target is None:
+                continue
+            class_name = self._class_name_from_type(decl.resolved_type or decl.type_annotation)
+            if class_name is None:
+                continue
+            self._emit_class_destructor_for_addr(target, class_name)
 
     def _module_global_for_decl(self, decl: HirVarDecl) -> MirVar | None:
         return self._global_var_map.get(self._global_key(decl))

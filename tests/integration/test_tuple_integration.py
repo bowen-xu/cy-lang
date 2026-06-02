@@ -314,6 +314,88 @@ class TupleIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "tuple_heterogeneous_enumerate"), 114)
         self.assertIn("variant_tag", ir)
 
+    def test_iter_builtin_returns_saved_tuple_iterator(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: tuple[int64, int64, int64] = (2, 4, 6)
+                it = iter(values)
+                total = 0
+                for item in it:
+                    total = total + item
+                return total
+        """)
+
+        main = function(module, "main")
+        iter_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "it")
+        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(tuple.iterator)")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_iterator_saved"), 12)
+        self.assertIn("for_tuple_iter_cond", ir)
+
+    def test_saved_tuple_iterator_can_be_enumerated(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: tuple[int64, int64, int64] = (3, 5, 7)
+                it = iter(values)
+                total = 0
+                for i, item in enumerate(it):
+                    total = total + i * item
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_iterator_enumerate"), 19)
+
+    def test_saved_tuple_iterator_resumes_after_break(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: tuple[int64, int64, int64] = (2, 4, 6)
+                it = iter(values)
+                total = 0
+                for item in it:
+                    total = total + item
+                    break
+                for item in it:
+                    total = total + item
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_iterator_resume_after_break"), 12)
+
+    def test_saved_tuple_iterator_can_iterate_heterogeneous_values_as_variant(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: tuple[int64, float64, bool] = (1, 2.0, True)
+                it = iter(values)
+                total = 0
+                for item in it:
+                    if isinstance(item, int64):
+                        total = total + 1
+                    if isinstance(item, float64):
+                        total = total + 10
+                    if isinstance(item, bool):
+                        total = total + 100
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_iterator_heterogeneous"), 111)
+        self.assertIn("variant_tag", ir)
+
+    def test_iter_builtin_can_iterate_tuple_literal(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                it = iter((1, 2, 3))
+                total = 0
+                for item in it:
+                    total = total + item
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_iterator_literal"), 6)
+
     def test_ref_can_bind_tuple_element_lvalue(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -326,14 +408,41 @@ class TupleIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "tuple_ref_element"), 8)
 
-    def test_ref_rejects_dynamic_tuple_element_lvalue(self):
+    def test_ref_can_bind_dynamic_homogeneous_tuple_element_lvalue(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: tuple[int64, int64, int64] = (2, 5, 9)
+                index = 1
+                elem: ref[int64] = ref(values[index])
+                elem() = 40
+                return values[1]
+        """)
+
+        self.assertIn("tuple_dyn_addr_case1", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_dynamic_ref_element"), 40)
+
+    def test_cref_can_bind_dynamic_homogeneous_tuple_element_lvalue(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: tuple[int64, int64, int64] = (2, 5, 9)
+                index = 2
+                elem: cref[int64] = cref(values[index])
+                return elem()
+        """)
+
+        self.assertIn("tuple_dyn_addr_case2", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_dynamic_cref_element"), 9)
+
+    def test_ref_rejects_dynamic_heterogeneous_tuple_element_lvalue(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 def main() -> int64:
-                    values: tuple[int64, int64] = (2, 5)
+                    values: tuple[int64, bool] = (2, True)
                     index = 1
-                    elem: ref[int64] = ref(values[index])
-                    return elem()
+                    elem = ref(values[index])
+                    return 0
             """)
 
     def test_tuple_subscript_assignment_checks_element_type(self):
@@ -425,4 +534,3 @@ class TupleIntegrationTests(unittest.TestCase):
                     c, y = (2, 3)
                     return y
             """)
-

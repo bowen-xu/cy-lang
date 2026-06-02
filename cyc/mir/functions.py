@@ -149,36 +149,10 @@ class FunctionLoweringMixin:
         mf.entry_block = entry
         self._current_block = entry
 
-        if func.params:
-            self_param = func.params[0]
-            self_var = MirVar(name=f"%{self_param.name}", type=self_param.type_annotation, type_hint=cls.name)
-            mf.locals.append(self_var)
-            mf.params.append(self_var)
-            self._var_map[self_param.name] = self_var
-
-        for param in func.params[1:]:
-            is_struct = self._is_struct_type(param.type_annotation)
-            if is_struct:
-                cls_name = param.type_annotation.name if isinstance(param.type_annotation, HirUnresolvedType) else None
-                param_var = MirVar(name=f"%{param.name}", type=param.type_annotation, type_hint=cls_name)
-                mf.locals.append(param_var)
-                mf.params.append(param_var)
-                self._var_map[param.name] = param_var
-            else:
-                alloc_var = MirVar(name=f"%{param.name}_addr", type=param.type_annotation)
-                mf.locals.append(alloc_var)
-                entry.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
-                param_var = MirVar(name=f"%{param.name}", type=param.type_annotation)
-                mf.locals.append(param_var)
-                mf.params.append(param_var)
-                entry.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=param_var),
-                    rhs=MirOperand(kind='var', value=alloc_var),
-                ))
-                self._var_map[param.name] = alloc_var
-
+        self._append_method_self_param(func, cls.name)
+        pending_params = self._append_user_param_vars(func.params[1:])
         self._setup_function_exception_state(mf)
+        self._materialize_param_slots(pending_params)
         self._preallocate_implicit_destructure_locals(func)
 
         for stmt in func.body:
@@ -186,7 +160,7 @@ class FunctionLoweringMixin:
                 break
             self._lower_stmt(stmt)
 
-        self._emit_pending_destructors()
+        self._emit_function_exit_cleanups()
 
         if self._current_block and self._current_block.terminator is None:
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
@@ -214,38 +188,9 @@ class FunctionLoweringMixin:
         self._current_block = entry
         self._append_capture_params(func)
 
-        for param in func.params:
-            if getattr(param, "_captured_by_ref", False):
-                param_var = MirVar(name=f"%{param.name}", type=param.type_annotation)
-                mf.locals.append(param_var)
-                mf.params.append(param_var)
-                self._var_map[param.name] = param_var
-                self._by_ref_capture_names.add(param.name)
-                continue
-            is_struct = self._is_struct_type(param.type_annotation)
-            if is_struct:
-                cls_name = param.type_annotation.name if isinstance(param.type_annotation, HirUnresolvedType) else None
-                param_var = MirVar(name=f"%{param.name}", type=param.type_annotation, type_hint=cls_name)
-                mf.locals.append(param_var)
-                mf.params.append(param_var)
-                self._var_map[param.name] = param_var
-                continue
-            alloc_var = MirVar(name=f"%{param.name}_addr", type=param.type_annotation)
-            mf.locals.append(alloc_var)
-            entry.instructions.append(MirInstr(
-                opcode=Opcode.ALLOCA, dest=alloc_var
-            ))
-            param_var = MirVar(name=f"%{param.name}", type=param.type_annotation)
-            mf.locals.append(param_var)
-            mf.params.append(param_var)
-            entry.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind='var', value=param_var),
-                rhs=MirOperand(kind='var', value=alloc_var),
-            ))
-            self._var_map[param.name] = alloc_var
-
+        pending_params = self._append_user_param_vars(func.params)
         self._setup_function_exception_state(mf)
+        self._materialize_param_slots(pending_params)
         if func.name == "main":
             self._emit_module_global_initializers()
         self._preallocate_implicit_destructure_locals(func)
@@ -255,7 +200,7 @@ class FunctionLoweringMixin:
                 break
             self._lower_stmt(stmt)
 
-        self._emit_pending_destructors()
+        self._emit_function_exit_cleanups()
 
         if self._current_block and self._current_block.terminator is None:
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
@@ -307,6 +252,11 @@ class FunctionLoweringMixin:
         self._current_func = saved_func
         self._current_function_origin_module = saved_origin_module
         self._by_ref_capture_names = saved_by_ref_capture_names
+
+    def _emit_function_exit_cleanups(self) -> None:
+        self._emit_pending_destructors()
+        if self._current_func is not None and self._current_func.name == "main":
+            self._emit_module_global_finalizers()
 
     def _append_capture_params(self, func: HirFunction) -> None:
         by_ref_ids = {id(captured) for captured in getattr(func, "captured_by_ref", [])}

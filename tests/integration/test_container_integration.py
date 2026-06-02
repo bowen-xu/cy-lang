@@ -418,6 +418,107 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertIn('call i8* @"cy_dict_key_ref"', ir)
         self.assertIn('call i8* @"cy_dict_value_ref"', ir)
 
+    def test_iter_builtin_returns_saved_dict_values_iterator(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                it = iter(values.values())
+                total = 0
+                for value in it:
+                    total = total + value
+                return total
+        """)
+
+        main = function(module, "main")
+        iter_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "it")
+        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(dict.values.iterator)")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_iterator_saved"), 60)
+        self.assertIn("for_dict_view_iter_cond", ir)
+        self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_saved_dict_values_iterator_can_be_enumerated(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                it = iter(values.values())
+                total = 0
+                for i, value in enumerate(it):
+                    total = total + i + value
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_iterator_enumerate"), 63)
+
+    def test_saved_dict_values_iterator_resumes_after_break(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                it = iter(values.values())
+                count = 0
+                for value in it:
+                    count = count + 1
+                    break
+                for value in it:
+                    count = count + 1
+                return count
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_iterator_resume_after_break"), 3)
+
+    def test_iter_builtin_returns_saved_dict_items_iterator(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                it = iter(values.items())
+                total = 0
+                for item in it:
+                    total = total + item[0] + item[1]
+                return total
+        """)
+
+        main = function(module, "main")
+        iter_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "it")
+        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(dict.items.iterator)")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_iterator_saved"), 66)
+        self.assertIn("for_dict_view_iter_cond", ir)
+        self.assertIn('call i8* @"cy_dict_key_ref"', ir)
+        self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_saved_dict_items_iterator_can_be_enumerated(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                it = iter(values.items())
+                total = 0
+                for i, item in enumerate(it):
+                    total = total + i + item[0] + item[1]
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_iterator_enumerate"), 69)
+
+    def test_saved_dict_items_iterator_resumes_after_break(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                it = iter(values.items())
+                count = 0
+                for item in it:
+                    count = count + 1
+                    break
+                for item in it:
+                    count = count + 1
+                return count
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_iterator_resume_after_break"), 3)
+
     def test_len_saved_dict_items_view(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -565,6 +666,108 @@ class ContainerIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_enumerate_values"), 9)
         self.assertIn('call i8* @"cy_set_elem_ref"', ir)
+
+    def test_iter_builtin_returns_saved_dict_key_iterator(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                it = iter(values)
+                total = 0
+                for key in it:
+                    total = total + key
+                return total
+        """)
+
+        main = function(module, "main")
+        iter_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "it")
+        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(dict.iterator)")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_iterator_saved"), 6)
+        self.assertIn("for_dict_iter_cond", ir)
+        self.assertIn('call i8* @"cy_dict_key_ref"', ir)
+
+    def test_saved_dict_key_iterator_can_be_enumerated(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                it = iter(values)
+                total = 0
+                for i, key in enumerate(it):
+                    total = total + i + key
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_iterator_enumerate"), 9)
+        self.assertIn("for_dict_iter_cond", ir)
+
+    def test_saved_dict_key_iterator_resumes_after_break(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                it = iter(values)
+                count = 0
+                for key in it:
+                    count = count + 1
+                    break
+                for key in it:
+                    count = count + 1
+                return count
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_iterator_resume_after_break"), 3)
+
+    def test_iter_builtin_returns_saved_set_iterator(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: set[int64] = {1, 2, 3, 3}
+                it = iter(values)
+                total = 0
+                for item in it:
+                    total = total + item
+                return total
+        """)
+
+        main = function(module, "main")
+        iter_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "it")
+        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(set.iterator)")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "set_iterator_saved"), 6)
+        self.assertIn("for_set_iter_cond", ir)
+        self.assertIn('call i8* @"cy_set_elem_ref"', ir)
+
+    def test_saved_set_iterator_can_be_enumerated(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: set[int64] = {1, 2, 3, 3}
+                it = iter(values)
+                total = 0
+                for i, item in enumerate(it):
+                    total = total + i + item
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "set_iterator_enumerate"), 9)
+        self.assertIn("for_set_iter_cond", ir)
+
+    def test_saved_set_iterator_resumes_after_break(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: set[int64] = {1, 2, 3, 3}
+                it = iter(values)
+                count = 0
+                for item in it:
+                    count = count + 1
+                    break
+                for item in it:
+                    count = count + 1
+                return count
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "set_iterator_resume_after_break"), 3)
 
     def test_dict_remove_updates_len_membership_iteration_and_reinsert(self):
         module, ir = compile_source("""
@@ -900,4 +1103,3 @@ class ContainerIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('call void @"cy_list_set_slice"', ir)
-

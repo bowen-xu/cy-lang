@@ -43,26 +43,13 @@ class VariantTypeSupportMixin:
         typ = self._resolve_type(typ)
         if isinstance(typ, HirVariantType):
             variant_type = normalize_variant_type(typ, self._resolve_type)
-            self._check_variant_runtime_members_supported(variant_type)
             return variant_type
         if isinstance(typ, HirUnionType):
             variant_type = normalize_variant_type(HirVariantType(members=typ.members), self._resolve_type)
-            self._check_variant_runtime_members_supported(variant_type)
             return variant_type
         raise TypeError(f"Expected variant target type, got {typ}")
 
-    def _check_variant_runtime_members_supported(self, variant_type: HirVariantType) -> None:
-        for member in variant_type.members:
-            member = self._resolve_type(member)
-            if isinstance(member, HirUnresolvedType) and member.name in self._classes:
-                raise self._type_error_cls(
-                    f"variant class value member {member.name} is not supported yet; "
-                    f"use variant[ref[{member.name}], ...], variant[vref[{member.name}], ...], "
-                    "or keep the object outside the variant"
-                )
-
     def _select_variant_member(self, variant_type: HirVariantType, value_type: HirType) -> int | None:
-        self._check_variant_runtime_members_supported(variant_type)
         for index, member in enumerate(variant_type.members):
             try:
                 self._check_assignable(member, value_type)

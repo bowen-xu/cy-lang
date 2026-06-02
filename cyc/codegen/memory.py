@@ -49,7 +49,7 @@ class MemoryCodegenMixin:
         elif instr.dest.type is not None:
             alloc_type = self._llvm_type(instr.dest.type)
         result = self._builder.alloca(alloc_type, name=var_name)
-        self._var_cache[instr.dest.name] = result
+        self._bind_mir_var(instr.dest, result)
         self._mark_unsigned(result, instr.dest.type)
 
     def _emit_store(self, instr) -> None:
@@ -99,7 +99,7 @@ class MemoryCodegenMixin:
             raise TypeError(f"Cannot load from non-pointer value {ptr} of type {ptr.type}")
         else:
             raise TypeError(f"Cannot load from operand without LLVM type: {ptr}")
-        self._var_cache[instr.dest.name] = result
+        self._bind_mir_var(instr.dest, result)
 
     def _emit_ptr_add(self, instr) -> None:
         ptr = self._get_operand(instr.lhs)
@@ -117,7 +117,7 @@ class MemoryCodegenMixin:
         if offset.type.width != self._int64.width:
             offset = self._coerce_value_to_type(offset, self._int64)
         result = self._builder.gep(ptr, [offset], name=instr.dest.name.strip("%"))
-        self._var_cache[instr.dest.name] = result
+        self._bind_mir_var(instr.dest, result)
 
     def _emit_ptr_diff(self, instr) -> None:
         left = self._get_operand(instr.lhs)
@@ -131,7 +131,7 @@ class MemoryCodegenMixin:
         byte_diff = self._builder.sub(left_addr, right_addr, name=f"{instr.dest.name.strip('%')}_byte_diff")
         elem_size = self._abi_sizeof(left.type.pointee)
         result = self._builder.sdiv(byte_diff, ll.Constant(self._int64, elem_size), name=instr.dest.name.strip("%"))
-        self._var_cache[instr.dest.name] = result
+        self._bind_mir_var(instr.dest, result)
 
     def _emit_gep(self, instr) -> None:
         ptr = self._get_operand(instr.lhs)
@@ -144,7 +144,7 @@ class MemoryCodegenMixin:
             idx = ll.Constant(self._int32, idx_value)
         try:
             result = self._builder.gep(ptr, [ll.Constant(self._int32, 0), idx], name=instr.dest.name.strip("%"))
-            self._var_cache[instr.dest.name] = result
+            self._bind_mir_var(instr.dest, result)
         except Exception:
             print(f"GEP ERROR: ptr={ptr}, ptr.type={ptr.type if hasattr(ptr,'type') else 'N/A'}", file=sys.stderr)
             print(f"  lhs={instr.lhs}", file=sys.stderr)

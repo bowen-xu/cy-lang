@@ -1,6 +1,5 @@
 import unittest
 
-from cyc.hir.modules import ModuleLoadError
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.ref_model_helpers import compile_source
 
@@ -275,14 +274,52 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "iter_builtin_protocol"), 6)
 
-    def test_iter_builtin_rejects_builtin_container_without_runtime_iterator(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                def main() -> int64:
-                    values: list[int64] = [1, 2, 3]
-                    it = iter(values)
-                    return 0
-            """)
+    def test_iter_builtin_returns_saved_list_iterator_object(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3]
+                it = iter(values)
+                total = 0
+                for item in it:
+                    total = total + item
+                return total
+        """)
+
+        self.assertIn("for_list_iter_cond", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_iterator_saved"), 6)
+
+    def test_saved_list_iterator_can_be_enumerated(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [4, 5]
+                it = iter(values)
+                total = 0
+                for i, item in enumerate(it):
+                    total = total + i + item
+                return total
+        """)
+
+        self.assertIn("for_list_iter_cond", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_iterator_enumerate"), 10)
+
+    def test_saved_list_iterator_resumes_after_break(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3]
+                it = iter(values)
+                total = 0
+                for item in it:
+                    total = total + item
+                    break
+                for item in it:
+                    total = total + item
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_iterator_resume_after_break"), 6)
 
     def test_for_loop_can_enumerate_iterator_protocol(self):
         module, ir = compile_source("""
@@ -444,4 +481,3 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_sequence_exception"), 30)
-

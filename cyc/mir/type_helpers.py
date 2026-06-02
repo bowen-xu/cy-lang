@@ -11,6 +11,7 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirRefType,
     HirSetType,
+    HirTupleType,
     HirType,
     HirUnionType,
     HirUnresolvedType,
@@ -51,6 +52,24 @@ class MirTypeHelperMixin:
             return None
         if isinstance(typ, HirUnresolvedType) and typ.name in ('None', 'NoneType'):
             return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        if self._is_list_iterator_type(typ):
+            typ.inner = self._canonical_type(getattr(typ, "inner", None))
+            return typ
+        if self._is_dict_iterator_type(typ):
+            typ.key = self._canonical_type(getattr(typ, "key", None))
+            typ.value = self._canonical_type(getattr(typ, "value", None))
+            return typ
+        if self._is_set_iterator_type(typ):
+            typ.inner = self._canonical_type(getattr(typ, "inner", None))
+            return typ
+        if self._is_dict_view_iterator_type(typ):
+            typ.key = self._canonical_type(getattr(typ, "key", None))
+            typ.value = self._canonical_type(getattr(typ, "value", None))
+            return typ
+        if self._is_tuple_iterator_type(typ):
+            typ.elements = [self._canonical_type(element) for element in getattr(typ, "elements", [])]
+            typ.value_type = self._canonical_type(getattr(typ, "value_type", None))
+            return typ
         if isinstance(typ, HirArrayType):
             typ.inner = self._canonical_type(typ.inner)
             return typ
@@ -160,6 +179,63 @@ class MirTypeHelperMixin:
 
     def _types_match(self, left: HirType | None, right: HirType | None) -> bool:
         return repr(self._canonical_type(left)) == repr(self._canonical_type(right))
+
+    def _is_list_iterator_type(self, typ: HirType | None) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name == "list.iterator"
+
+    def _list_iterator_value_type(self, typ: HirType) -> HirType:
+        inner = getattr(typ, "inner", None)
+        if inner is None:
+            raise TypeError("list.iterator is missing its element type")
+        return inner
+
+    def _is_dict_iterator_type(self, typ: HirType | None) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name == "dict.iterator"
+
+    def _is_set_iterator_type(self, typ: HirType | None) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name == "set.iterator"
+
+    def _is_hash_iterator_type(self, typ: HirType | None) -> bool:
+        return self._is_dict_iterator_type(typ) or self._is_set_iterator_type(typ)
+
+    def _is_dict_view_iterator_type(self, typ: HirType | None) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name in {"dict.values.iterator", "dict.items.iterator"}
+
+    def _is_tuple_iterator_type(self, typ: HirType | None) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name == "tuple.iterator"
+
+    def _dict_iterator_value_type(self, typ: HirType) -> HirType:
+        key = getattr(typ, "key", None)
+        if key is None:
+            raise TypeError("dict.iterator is missing its key type")
+        return key
+
+    def _set_iterator_value_type(self, typ: HirType) -> HirType:
+        inner = getattr(typ, "inner", None)
+        if inner is None:
+            raise TypeError("set.iterator is missing its element type")
+        return inner
+
+    def _dict_view_iterator_value_type(self, typ: HirType) -> HirType:
+        key = getattr(typ, "key", None)
+        value = getattr(typ, "value", None)
+        if key is None or value is None:
+            raise TypeError(f"{typ.name} is missing its key/value type")
+        if getattr(typ, "name", None) == "dict.values.iterator":
+            return value
+        return HirTupleType(elements=[key, value])
+
+    def _tuple_iterator_tuple_type(self, typ: HirType) -> HirTupleType:
+        elements = getattr(typ, "elements", None)
+        if elements is None:
+            raise TypeError("tuple.iterator is missing its element types")
+        return HirTupleType(elements=list(elements))
+
+    def _tuple_iterator_value_type(self, typ: HirType) -> HirType:
+        value_type = getattr(typ, "value_type", None)
+        if value_type is None:
+            raise TypeError("tuple.iterator is missing its value type")
+        return value_type
 
     def _primitive_method_target(self, obj_type, method_name: str):
         if not isinstance(obj_type, HirPrimitiveType):

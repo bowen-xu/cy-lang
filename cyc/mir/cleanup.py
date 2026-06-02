@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirDictType, HirListType, HirSetType
+from cyc.hir.nodes import HirDictType, HirListType, HirSetType, HirUnresolvedType, HirVariantType
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
 
@@ -28,25 +28,54 @@ class CleanupLoweringMixin:
         current_len = len(self._cleanup_vars)
         if current_len <= saved_len:
             return
+        cleaned_start = getattr(self._current_block, "_cleanup_emitted_start", None)
+        if self._current_block.terminator is not None and cleaned_start is not None and cleaned_start <= saved_len:
+            del self._cleanup_vars[saved_len:current_len]
+            return
         self._emit_cleanup_range(saved_len, current_len)
         del self._cleanup_vars[saved_len:current_len]
+
+    def _loop_info(self, merge_label: str, continue_label: str) -> dict:
+        return {
+            "merge": merge_label,
+            "continue": continue_label,
+            "cleanup_start": len(self._cleanup_vars),
+        }
+
+    def _emit_control_flow_cleanup(self, loop_info: dict) -> None:
+        if not self._current_block:
+            return
+        start = loop_info.get("cleanup_start", len(self._cleanup_vars))
+        end = len(self._cleanup_vars)
+        if end <= start:
+            return
+        self._emit_cleanup_range(start, end)
+        previous = getattr(self._current_block, "_cleanup_emitted_start", None)
+        self._current_block._cleanup_emitted_start = start if previous is None else min(previous, start)
 
     def _emit_cleanup_range(self, start: int, end: int):
         for idx in range(end - 1, start - 1, -1):
             kind, var_name, metadata = self._cleanup_vars[idx]
             if kind == "class":
                 self._emit_class_destructor(var_name, metadata)
+            elif kind == "variant":
+                self._emit_variant_destructor(var_name, metadata)
             elif kind in {"list", "dict", "set"}:
                 self._emit_container_free(var_name, kind, metadata)
 
     def _emit_class_destructor(self, var_name: str, cls_name: str | None):
         if cls_name is None:
             return
-        mangled_dtor = f"{cls_name}____del__"
-        if mangled_dtor not in self._class_methods.get(cls_name, set()):
-            return
         alloc = self._alloc_for_name(var_name)
         if not alloc:
+            return
+        self._emit_class_destructor_for_addr(alloc, cls_name)
+
+    def _emit_class_destructor_for_addr(self, alloc, cls_name: str | None):
+        if cls_name is None:
+            return
+        mangled_dtor = f"{cls_name}____del__"
+        if mangled_dtor not in self._class_methods.get(cls_name, set()):
             return
         dtor_call = self._current_func.new_var("dtor")
         self._current_block.instructions.append(MirInstr(
@@ -75,6 +104,19 @@ class CleanupLoweringMixin:
             }),
         ))
 
+    def _emit_variant_destructor(self, var_name: str, variant_type: HirVariantType) -> None:
+        alloc = self._alloc_for_name(var_name)
+        if not alloc:
+            return
+        self._emit_variant_destructor_for_addr(alloc, variant_type)
+
+    def _emit_variant_destructor_for_addr(self, alloc, variant_type: HirVariantType) -> None:
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.VARIANT_DESTROY,
+            lhs=MirOperand(kind="var", value=alloc),
+            rhs=MirOperand(kind="const", value={"variant_type": variant_type}),
+        ))
+
     def _alloc_for_name(self, name: str):
         alloc = self._var_map.get(name)
         if alloc is not None:
@@ -94,3 +136,28 @@ class CleanupLoweringMixin:
             self._cleanup_vars.append(("dict", name, typ))
         elif isinstance(typ, HirSetType):
             self._cleanup_vars.append(("set", name, typ))
+
+    def _register_owned_variant(self, name: str, typ) -> None:
+        typ = self._canonical_type(typ)
+        if self._variant_has_class_value_member(typ):
+            self._cleanup_vars.append(("variant", name, typ))
+
+    def _variant_has_class_value_member(self, typ) -> bool:
+        typ = self._canonical_type(typ)
+        if not isinstance(typ, HirVariantType):
+            return False
+        for member in typ.members:
+            member = self._canonical_type(member)
+            if isinstance(member, HirUnresolvedType) and member.name in self._class_fields:
+                return True
+        return False
+
+    def _discard_class_cleanup_for_var(self, var) -> None:
+        var_name = getattr(var, "name", None)
+        if var_name is None:
+            return
+        for idx in range(len(self._cleanup_vars) - 1, -1, -1):
+            kind, name, _ = self._cleanup_vars[idx]
+            if kind == "class" and name == var_name:
+                del self._cleanup_vars[idx]
+                return

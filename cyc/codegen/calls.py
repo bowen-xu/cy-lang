@@ -75,7 +75,7 @@ class CallCodegenMixin:
         value = ll.Constant(self._str_llvm_type, None)
         value = self._builder.insert_value(value, ptr, 0, name="str_ptr")
         value = self._builder.insert_value(value, ll.Constant(self._int64, len(data)), 1, name="str_val")
-        self._var_cache[instr.dest.name] = value
+        self._bind_mir_var(instr.dest, value)
 
     def _emit_grounded_call(self, instr, grounded, args_raw: list) -> None:
         ll_args = []
@@ -87,7 +87,7 @@ class CallCodegenMixin:
         fn = self._llvm_module.get_global(grounded.c_symbol or grounded.name)
         if fn:
             result = self._builder.call(fn, ll_args, name=instr.dest.name.strip("%"))
-            self._var_cache[instr.dest.name] = result
+            self._bind_mir_var(instr.dest, result)
 
     def _emit_llvm_function_call(self, instr, fn: ll.Function, args_raw: list) -> None:
         args = []
@@ -103,4 +103,4 @@ class CallCodegenMixin:
             self._builder.call(fn, args)
         else:
             result = self._builder.call(fn, args, name=instr.dest.name.strip("%"))
-            self._var_cache[instr.dest.name] = result
+            self._bind_mir_var(instr.dest, result)

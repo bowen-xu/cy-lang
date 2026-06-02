@@ -67,13 +67,16 @@ class ExpressionLoweringMixin:
         return v, expr.resolved_type
 
     def _lower_name_ref_expr(self, expr: HirNameRef) -> tuple[MirVar, Any]:
+        alloc = self._var_map.get(expr.name)
+        if getattr(alloc, "type_hint", None):
+            return alloc, None
+
         for param in self._current_func.params:
             if param.name == f"%{expr.name}":
                 if expr.name in getattr(self, "_by_ref_capture_names", set()):
                     break
                 return param, None
 
-        alloc = self._var_map.get(expr.name)
         if alloc is None:
             resolved = getattr(expr, "resolved_def", None)
             if isinstance(resolved, HirVarDecl) and getattr(resolved, "is_global", False):
@@ -109,6 +112,8 @@ class ExpressionLoweringMixin:
             return self._lower_membership_expr(expr)
         if self._is_tuple_comparison_expr(expr):
             return self._lower_tuple_comparison_expr(expr)
+        if getattr(expr, "resolved_func", None) is not None:
+            return self._lower_operator_call_expr(expr)
 
         mf = self._current_func
         lv, _ = self._lower_expr(expr.left)
@@ -156,21 +161,6 @@ class ExpressionLoweringMixin:
             ))
             return v, expr.resolved_type
 
-        lalloc = self._var_map.get(expr.left.name) if isinstance(expr.left, HirNameRef) else None
-        if lalloc and getattr(lalloc, "type_hint", None):
-            method = self._get_operator_method(expr.op)
-            if method:
-                mangled = f"{lalloc.type_hint}__{method}"
-                v = self._current_func.new_var("opcall")
-                v.type = expr.resolved_type
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.CALL,
-                    dest=v,
-                    lhs=MirOperand(kind="const", value=mangled),
-                    rhs=MirOperand(kind="const", value=[lalloc, rv]),
-                ))
-                return v, expr.resolved_type
-
         primitive_target = self._primitive_binop_target(expr)
         if primitive_target:
             v = self._current_func.new_var("popcall")
@@ -191,6 +181,36 @@ class ExpressionLoweringMixin:
             lhs=MirOperand(kind="var", value=lv),
             rhs=MirOperand(kind="var", value=rv),
         ))
+        return v, expr.resolved_type
+
+    def _lower_operator_call_expr(self, expr: HirBinOp) -> tuple[MirVar, Any]:
+        receiver = self._lower_lvalue_addr(expr.left) if self._is_lowerable_lvalue_expr(expr.left) else self._lower_expr(expr.left)[0]
+        resolved_func = expr.resolved_func
+        completed_args = [receiver] + list(getattr(expr, "_operator_args", [expr.right]))
+
+        lowered_args = []
+        for arg in completed_args:
+            if isinstance(arg, MirVar):
+                lowered_args.append(arg)
+            else:
+                lowered_args.append(self._lower_expr(arg)[0])
+
+        uses_exception_abi = self._append_exception_abi_args_for_call(
+            resolved_func,
+            self._lowered_function_name(resolved_func),
+            lowered_args,
+        )
+
+        v = self._current_func.new_var("opcall")
+        v.type = expr.resolved_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CALL,
+            dest=v,
+            lhs=MirOperand(kind="const", value=self._lowered_function_name(resolved_func)),
+            rhs=MirOperand(kind="const", value=lowered_args),
+        ))
+        if uses_exception_abi:
+            self._emit_exception_check_after_call()
         return v, expr.resolved_type
 
     def _lower_unary_expr(self, expr: HirUnaryOp) -> tuple[MirVar, Any]:
