@@ -12,31 +12,41 @@ For the minimal subset, handles:
 from cyc.hir.nodes import *
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.array_membership import ArrayMembershipLoweringMixin
 from cyc.mir.assignments import AssignmentLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expressions import ExpressionLoweringMixin
 from cyc.mir.variables import VariableLoweringMixin
 from cyc.mir.cleanup import CleanupLoweringMixin
+from cyc.mir.contains_calls import ContainsCallLoweringMixin
 from cyc.mir.control_flow import ControlFlowLoweringMixin
+from cyc.mir.constructors import ConstructorCallLoweringMixin
 from cyc.mir.dict_view_membership import DictViewMembershipLoweringMixin
 from cyc.mir.dict_views import DictViewLoweringMixin
 from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
 from cyc.mir.expression_constructors import ConstructorExpressionLoweringMixin
 from cyc.mir.functions import FunctionLoweringMixin
+from cyc.mir.globals import GlobalVariableLoweringMixin
+from cyc.mir.iterator_exceptions import IteratorExceptionLoweringMixin
 from cyc.mir.list_membership import ListMembershipLoweringMixin
+from cyc.mir.membership import MembershipExpressionLoweringMixin
 from cyc.mir.lifetimes import LifetimeLoweringMixin
 from cyc.mir.loops import LoopLoweringMixin
 from cyc.mir.lvalues import LvalueLoweringMixin
+from cyc.mir.tuple_membership import TupleMembershipLoweringMixin
 from cyc.mir.tuples import TupleLoweringMixin
 from cyc.mir.type_helpers import MirTypeHelperMixin
 from cyc.mir.variants import VariantLoweringMixin
 
 
 class MirLowerer(
+    ArrayMembershipLoweringMixin,
     AssignmentLoweringMixin,
     CleanupLoweringMixin,
+    ContainsCallLoweringMixin,
     ControlFlowLoweringMixin,
+    ConstructorCallLoweringMixin,
     DictViewMembershipLoweringMixin,
     DictViewLoweringMixin,
     ExceptionLoweringMixin,
@@ -45,10 +55,14 @@ class MirLowerer(
     ExpressionHelperMixin,
     ExpressionLoweringMixin,
     FunctionLoweringMixin,
+    GlobalVariableLoweringMixin,
+    IteratorExceptionLoweringMixin,
     ListMembershipLoweringMixin,
+    MembershipExpressionLoweringMixin,
     LifetimeLoweringMixin,
     LoopLoweringMixin,
     LvalueLoweringMixin,
+    TupleMembershipLoweringMixin,
     TupleLoweringMixin,
     VariableLoweringMixin,
     VariantLoweringMixin,
@@ -66,6 +80,12 @@ class MirLowerer(
         self._loop_stack: list[dict] = []  # {merge_label, continue_label}
         self._for_depth = 0
         self._nested_functions: list[MirFunction] = []  # collected nested MIR functions
+        self._nested_function_names: dict[int, str] = {}
+        self._nested_function_counter = 0
+        self._by_ref_capture_names: set[str] = set()
+        self._global_var_map: dict[str, MirVar] = {}
+        self._module_global_decls: list[HirVarDecl] = []
+        self._current_function_origin_module: str | None = None
         self._cleanup_vars: list[tuple[str, str, str | None]] = []  # (kind, var_name, metadata)
         self._scope_stack: list[int] = []  # lengths of _cleanup_vars at scope entry
         self._init_exception_lowering_state()

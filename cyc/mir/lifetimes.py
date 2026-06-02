@@ -79,6 +79,12 @@ class LifetimeLoweringMixin:
             for arg in self._complete_call_args(ctor, [], {}, skip_self=True):
                 arg_var, _ = self._lower_expr(arg)
                 ctor_args.append(arg_var)
+        ctor_exception = None
+        if ctor is not None and elem_class_name is not None:
+            ctor_exception = self._constructor_exception_meta(
+                ctor,
+                self._constructor_name(elem_class_name, ctor),
+            )
         var = self._current_func.new_var("newarray")
         var.type = expr.resolved_type
         self._current_block.instructions.append(MirInstr(
@@ -90,8 +96,11 @@ class LifetimeLoweringMixin:
                 "elem_class_name": elem_class_name,
                 "elem_ctor": ctor,
                 "elem_ctor_args": ctor_args,
+                "elem_ctor_exception": ctor_exception,
             }),
         ))
+        if ctor_exception is not None:
+            self._emit_exception_check_after_call()
         return var, expr.resolved_type
 
     def _lower_new_object_expr(self, expr: HirNewExpr):
@@ -111,6 +120,10 @@ class LifetimeLoweringMixin:
 
         var = self._current_func.new_var("newobj")
         var.type = expr.resolved_type
+        ctor_exception = self._constructor_exception_meta(
+            ctor,
+            self._constructor_name(class_name, ctor),
+        )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.NEW_OBJECT,
             dest=var,
@@ -118,6 +131,9 @@ class LifetimeLoweringMixin:
                 "class_name": class_name,
                 "args": lowered_args,
                 "ctor": ctor,
+                "ctor_exception": ctor_exception,
             }),
         ))
+        if ctor_exception is not None:
+            self._emit_exception_check_after_call()
         return var, expr.resolved_type

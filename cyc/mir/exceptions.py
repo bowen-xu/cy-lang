@@ -175,8 +175,6 @@ class ExceptionLoweringMixin:
     def _emit_exception_check_after_call(self) -> None:
         if not self._exc_state or self._current_block.terminator is not None:
             return
-        if not self._try_stack and not self._exc_state.propagates_to_caller:
-            return
 
         mf = self._current_func
         flag_value = self._load_int64(self._exc_state.flag, "call_exc_flag")
@@ -205,8 +203,10 @@ class ExceptionLoweringMixin:
                     opcode=Opcode.BR,
                     lhs=MirOperand(kind="const", value=self._try_stack[-1]["check_label"]),
                 )
-            else:
+            elif self._exc_state.propagates_to_caller:
                 self._current_block.terminator = self._default_exception_return()
+            else:
+                self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
 
         self._current_block = normal_block
 

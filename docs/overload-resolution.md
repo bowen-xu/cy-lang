@@ -690,7 +690,9 @@ y: const[int64] = value()    # error
 z: int64 = value()           # ok at HIR/type stage
 ```
 
-注意：当前后端对 module global variable 的完整 runtime storage/lowering 仍有限。本文描述的是 HIR/name/type 阶段的初始化语义。
+当前后端会把当前 module 的非 `const` global variable lowering 为 module-level storage。被当前 executable 实际 lower 的 imported functions 若引用其 origin module 的 global variable，也会为这些 imported globals 分配独立 storage。入口 `main()` 的 entry block 会先按 module/source 顺序执行这些 initializer，再执行用户写在 `main()` 中的语句；函数体读取 global 会从该 storage load，`global x` 后写入会 store 到同一份 storage。`global x` 必须指向当前 module 顶层已经声明的变量，不能隐式创建全局变量。
+
+仍然保留的边界是：imported module 的 `main()` 不执行；完整 module init function、复杂对象 global 的析构与生命周期管理还没有作为完整运行时模型落地。
 
 ## 实现位置
 
@@ -729,4 +731,4 @@ python -m cyc.main ir examples/overload_model/import_cycle_a.cy
 - overload resolution 当前使用“最新匹配胜出”，没有更复杂的 specificity ranking。
 - `*args` / `**kwargs` 只做基础形状判断，尚未完整展开类型匹配。
 - 顶层运行时语句尚未作为 module body 执行；入口逻辑应放在 `main()`。
-- module global variables 的 runtime storage/lowering 仍不完整。
+- imported module 的 `main()` 不执行；完整 module init function、复杂对象 global 的析构与生命周期管理仍是后续工作。

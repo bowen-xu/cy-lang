@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import *
+from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.type_normalization import normalize_union_type, normalize_variant_type
 
 
@@ -36,6 +37,10 @@ class TypeCheckSupportMixin:
             t.inner = self._resolve_type(t.inner)
             return t
         if isinstance(t, HirUrefType):
+            return t
+        if isinstance(t, HirFuncType):
+            t.params = [self._resolve_type(param) for param in t.params]
+            t.return_type = self._resolve_type(t.return_type) if t.return_type else None
             return t
         if isinstance(t, HirConstType):
             t.inner = self._resolve_type(t.inner)
@@ -194,6 +199,14 @@ class TypeCheckSupportMixin:
             return size
         if isinstance(size, HirLiteral) and size.kind == 'int':
             return int(size.value)
+        if isinstance(size, HirExpression):
+            try:
+                value = eval_const_expr(size)
+            except ConstEvalError as exc:
+                raise self._type_error_cls("Array size must be a compile-time integer") from exc
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise self._type_error_cls("Array size must be a compile-time integer")
+            return int(value)
         raise self._type_error_cls("Array size must be a compile-time integer")
 
     def _is_subclass(self, cls_name: str, base_name: str) -> bool:

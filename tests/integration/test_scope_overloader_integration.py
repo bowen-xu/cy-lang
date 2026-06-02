@@ -6,6 +6,7 @@ import unittest
 from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirCall, HirExprStmt, HirFunction, HirNameRef, HirPrimitiveType, HirReturn
+from cyc.support import jit_execute, link_support_into_module
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -701,6 +702,191 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertIsInstance(global_x.initializer, HirCall)
         self.assertEqual(global_x.initializer.resolved_func.source_name, "value")
 
+    def test_module_global_read_runs(self):
+        source = textwrap.dedent("""
+            x: int64 = 41
+
+            def main() -> int64:
+                return x + 1
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "global_read.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            self.assertEqual(jit_execute(link_support_into_module(ir), "global_read"), 42)
+
+    def test_module_global_initializer_runs_at_main_entry(self):
+        source = textwrap.dedent("""
+            x: int64 = value()
+
+            def value() -> int64:
+                return 7
+
+            def main() -> int64:
+                return x
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "global_initializer_run.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            self.assertEqual(jit_execute(link_support_into_module(ir), "global_initializer_run"), 7)
+
+    def test_module_global_class_value_is_rejected_until_global_lifetime_is_supported(self):
+        source = textwrap.dedent("""
+            class Box:
+                def __init__(self):
+                    self.value = 7
+
+            g: Box = Box()
+
+            def main() -> int64:
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "global_class_value.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+            self.assertIn("module global class value g is not supported yet", str(err.exception))
+
+    def test_global_statement_writes_module_global(self):
+        source = textwrap.dedent("""
+            g: int64 = 1
+
+            def setg():
+                global g
+                g = 50
+
+            def main() -> int64:
+                setg()
+                return g
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "global_write.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            self.assertEqual(jit_execute(link_support_into_module(ir), "global_write"), 50)
+
+    def test_global_statement_requires_existing_module_variable(self):
+        source = textwrap.dedent("""
+            def setg():
+                global missing
+                missing = 1
+
+            def main() -> int64:
+                setg()
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "global_missing.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(
+                    path,
+                    search_paths=[tmpdir, ROOT],
+                    compiled={},
+                    include_entry_declarations=True,
+                )
+        self.assertIn("global variable missing is not defined at module level", str(err.exception))
+
+    def test_imported_function_reads_own_module_global(self):
+        dep = textwrap.dedent("""
+            x: int64 = 40
+
+            def get() -> int64:
+                return x + 2
+        """)
+        main = textwrap.dedent("""
+            from dep import get
+
+            def main() -> int64:
+                return get()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            path = os.path.join(tmpdir, "main.cy")
+            with open(dep_path, "w") as f:
+                f.write(dep)
+            with open(path, "w") as f:
+                f.write(main)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            self.assertIn('@"dep__x" = internal global i64 0', ir)
+            self.assertEqual(jit_execute(link_support_into_module(ir), "main"), 42)
+
+    def test_imported_and_current_module_globals_do_not_collide(self):
+        dep = textwrap.dedent("""
+            x: int64 = 40
+
+            def get() -> int64:
+                return x
+        """)
+        main = textwrap.dedent("""
+            from dep import get
+
+            x: int64 = 2
+
+            def main() -> int64:
+                return get() + x
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            path = os.path.join(tmpdir, "main.cy")
+            with open(dep_path, "w") as f:
+                f.write(dep)
+            with open(path, "w") as f:
+                f.write(main)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            self.assertIn('@"dep__x" = internal global i64 0', ir)
+            self.assertIn('@"main__x" = internal global i64 0', ir)
+            self.assertEqual(jit_execute(link_support_into_module(ir), "main"), 42)
+
+    def test_imported_global_initializer_can_call_imported_module_function(self):
+        dep = textwrap.dedent("""
+            x: int64 = value()
+
+            def value() -> int64:
+                return 9
+
+            def get() -> int64:
+                return x
+        """)
+        main = textwrap.dedent("""
+            from dep import get
+
+            def main() -> int64:
+                return get()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            path = os.path.join(tmpdir, "main.cy")
+            with open(dep_path, "w") as f:
+                f.write(dep)
+            with open(path, "w") as f:
+                f.write(main)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            self.assertEqual(jit_execute(link_support_into_module(ir), "main"), 9)
+
     def test_const_type_annotation_marks_const_and_is_evaluated(self):
         source = textwrap.dedent("""
             x: const[int64] = 1 + 2
@@ -819,6 +1005,70 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "nested_const_runtime.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError):
+                load_semantic_hir(
+                    path,
+                    search_paths=[tmpdir, ROOT],
+                    compiled={},
+                    include_entry_declarations=True,
+                )
+
+    def test_const_rejects_reassignment(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                x: const[int64] = 1
+                x = 2
+                return x
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "const_reassign.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError):
+                load_semantic_hir(
+                    path,
+                    search_paths=[tmpdir, ROOT],
+                    compiled={},
+                    include_entry_declarations=True,
+                )
+
+    def test_local_const_rejects_redefinition(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                x: const[int64] = 1
+                x: int64 = 2
+                return x
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "local_const_redefine.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError):
+                load_semantic_hir(
+                    path,
+                    search_paths=[tmpdir, ROOT],
+                    compiled={},
+                    include_entry_declarations=True,
+                )
+
+    def test_top_level_const_rejects_redefinition(self):
+        source = textwrap.dedent("""
+            x: const[int64] = 1
+            x: int64 = 2
+
+            def main() -> int64:
+                return x
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "top_level_const_redefine.cy")
             with open(path, "w") as f:
                 f.write(source)
 

@@ -265,7 +265,7 @@ class CallInferenceMixin:
     def _check_call_kwargs(self, func: HirFunction, call: HirCall):
         if not call.kwargs:
             return
-        params = {p.name: p for p in func.params if not p.is_args and not p.is_kwargs}
+        params = {p.name: p for p in self._callable_params(func) if not p.is_args and not p.is_kwargs}
         for name, value in call.kwargs.items():
             param = params.get(name)
             if param is None:
@@ -278,7 +278,7 @@ class CallInferenceMixin:
 
     def _coerce_call_args(self, call: HirCall, func: HirFunction, *, skip_self: bool = False):
         param_offset = 1 if skip_self and func.params and func.params[0].name == 'self' else 0
-        params = [p for p in func.params[param_offset:] if not p.is_args and not p.is_kwargs]
+        params = [p for p in self._callable_params(func, param_offset=param_offset) if not p.is_args and not p.is_kwargs]
         for index, (param, arg) in enumerate(zip(params, call.args)):
             if param.type_annotation and arg.resolved_type:
                 param_type = self._resolve_type(param.type_annotation)
@@ -286,7 +286,7 @@ class CallInferenceMixin:
 
     def _complete_and_coerce_call_args(self, call: HirCall, func: HirFunction, *, skip_self: bool = False):
         param_offset = 1 if skip_self and func.params and func.params[0].name == 'self' else 0
-        params = [p for p in func.params[param_offset:] if not p.is_args and not p.is_kwargs]
+        params = [p for p in self._callable_params(func, param_offset=param_offset) if not p.is_args and not p.is_kwargs]
         generic_params = func.generic_params
         if len(call.args) > len(params):
             return
@@ -316,6 +316,20 @@ class CallInferenceMixin:
 
         call.args = completed
         call.kwargs = {}
+
+    def _callable_params(self, func: HirFunction, *, param_offset: int = 0) -> list[HirParam]:
+        params = func.params[param_offset:]
+        captured_names = [captured.name for captured in getattr(func, "captured_vars", [])]
+        strip_count = 0
+        while (
+            strip_count < len(params)
+            and strip_count < len(captured_names)
+            and params[-1 - strip_count].name == captured_names[-1 - strip_count]
+        ):
+            strip_count += 1
+        if strip_count:
+            return params[:-strip_count]
+        return params
 
     def _coerce_argument_for_param(
         self,

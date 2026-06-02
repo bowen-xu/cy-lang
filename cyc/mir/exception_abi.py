@@ -17,7 +17,7 @@ from cyc.mir.ir import MirInstr, MirVar, Opcode
 
 EXC_FLAG_PARAM = "__cy_exc_flag"
 EXC_TYPE_PARAM = "__cy_exc_type"
-EXCLUDED_METHOD_NAMES = {"__init__", "__del__"}
+EXCLUDED_METHOD_NAMES = {"__del__"}
 
 
 @dataclass(frozen=True)

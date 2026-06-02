@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import *
-from cyc.mir.exception_abi import append_exception_state_args, method_uses_exception_abi
+from cyc.mir.exception_abi import append_exception_state_args, function_uses_exception_abi, method_uses_exception_abi
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
 
@@ -11,19 +11,9 @@ class CallExpressionLoweringMixin:
     """Lower direct calls, method calls, constructors, and call-like deref."""
 
     def _lower_call_expr(self, expr: HirCall):
-        # Check for dereference: x() with no args
-        if len(expr.args) == 0 and isinstance(expr.callee, HirNameRef):
-            if expr.callee.resolved_def and isinstance(expr.callee.resolved_def, (HirFunction, HirClass)):
-                pass
-            else:
-                ref_var, _ = self._lower_expr(expr.callee)
-                v = self._current_func.new_var("deref")
-                v.type = expr.resolved_type
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.LOAD, dest=v,
-                    lhs=MirOperand(kind='var', value=ref_var),
-                ))
-                return v, None
+        deref_call = self._lower_explicit_deref_call(expr)
+        if deref_call is not None:
+            return deref_call
 
         if isinstance(expr.callee, HirAttr):
             if getattr(expr, "_variant_method_cases", None):
@@ -130,25 +120,9 @@ class CallExpressionLoweringMixin:
                 v.type = expr.resolved_type
                 return v, expr.resolved_type
 
-            if isinstance(self._canonical_type(obj.resolved_type), (HirDictType, HirSetType)) and method_name == 'contains':
-                obj_var, _ = self._lower_expr(obj)
-                key_var, _ = self._lower_expr(expr.args[0])
-                collection_type = self._canonical_type(obj.resolved_type)
-                v = self._current_func.new_var("contains")
-                v.type = expr.resolved_type
-                if isinstance(collection_type, HirDictType):
-                    opcode = Opcode.DICT_CONTAINS
-                    meta = {"key_type": collection_type.key, "key": key_var}
-                else:
-                    opcode = Opcode.SET_CONTAINS
-                    meta = {"elem_type": collection_type.inner, "value": key_var}
-                self._current_block.instructions.append(MirInstr(
-                    opcode=opcode,
-                    dest=v,
-                    lhs=MirOperand(kind='var', value=obj_var),
-                    rhs=MirOperand(kind='const', value=meta),
-                ))
-                return v, expr.resolved_type
+            contains_call = self._lower_builtin_contains_method_call(expr)
+            if contains_call is not None:
+                return contains_call
 
             if isinstance(self._canonical_type(obj.resolved_type), (HirDictType, HirSetType)) and method_name == 'remove':
                 obj_var, _ = self._lower_expr(obj)
@@ -296,17 +270,13 @@ class CallExpressionLoweringMixin:
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.ALLOCA, dest=struct_var,
                 ))
-                mangled = f"{class_name}____init__"
-                ctor_args = [struct_var]
-                for arg in expr.args:
-                    av, _ = self._lower_expr(arg)
-                    ctor_args.append(av)
-                call_v = self._current_func.new_var("ctorcall")
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.CALL, dest=call_v,
-                    lhs=MirOperand(kind='const', value=mangled),
-                    rhs=MirOperand(kind='const', value=ctor_args),
-                ))
+                ctor = self._resolved_constructor_for_call(expr)
+                self._emit_constructor_call(
+                    class_name=class_name,
+                    self_var=struct_var,
+                    ctor=ctor,
+                    args=self._lower_constructor_arg_exprs(ctor, expr),
+                )
                 return struct_var, None
         
             if expr.callee.resolved_def and isinstance(expr.callee.resolved_def, HirVarDecl):
@@ -319,23 +289,29 @@ class CallExpressionLoweringMixin:
                 resolved_func = expr.callee.resolved_def
         if getattr(expr, 'resolved_func', None) is not None:
             resolved_func = expr.resolved_func
-            callee_name = resolved_func.name
+            callee_name = self._lowered_function_name(resolved_func)
     
         # Build args with captured variables
         args = list(expr.args)
         if resolved_func and expr.kwargs:
             args = self._complete_call_args(resolved_func, args, expr.kwargs)
         if resolved_func and hasattr(resolved_func, 'captured_vars'):
+            by_ref_ids = {id(captured) for captured in getattr(resolved_func, "captured_by_ref", [])}
             for captured in resolved_func.captured_vars:
-                # Add the captured variable's value from the current scope
-                args.append(HirNameRef(name=captured.name))
+                captured_expr = HirNameRef(name=captured.name, resolved_def=captured)
+                if id(captured) in by_ref_ids:
+                    captured_expr._pass_lvalue_addr = True
+                args.append(captured_expr)
     
         if resolved_func and len(args) < len(resolved_func.params):
             args = self._complete_call_args(resolved_func, args, {})
     
         lowered_args = []
         for arg in args:
-            av, _ = self._lower_expr(arg)
+            if getattr(arg, "_pass_lvalue_addr", False):
+                av = self._lower_lvalue_addr(arg)
+            else:
+                av, _ = self._lower_expr(arg)
             lowered_args.append(av)
         uses_exception_abi = self._append_exception_abi_args_for_call(
             resolved_func,
@@ -354,6 +330,23 @@ class CallExpressionLoweringMixin:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
 
+    def _lower_explicit_deref_call(self, expr: HirCall):
+        if expr.args or expr.kwargs:
+            return None
+        if isinstance(expr.callee, HirNameRef) and isinstance(expr.callee.resolved_def, (HirFunction, HirClass)):
+            return None
+        if not isinstance(self._canonical_type(expr.callee.resolved_type), (HirRefType, HirCrefType)):
+            return None
+        ref_var, _ = self._lower_expr(expr.callee)
+        v = self._current_func.new_var("deref")
+        v.type = expr.resolved_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=v,
+            lhs=MirOperand(kind='var', value=ref_var),
+        ))
+        return v, expr.resolved_type
+
     def _append_exception_abi_args_for_call(self, func: HirFunction | None, callee_name: str, args: list) -> bool:
         if not self._should_use_exception_abi_for_call(func, callee_name):
             return False
@@ -367,9 +360,12 @@ class CallExpressionLoweringMixin:
         if func is not None:
             if func.name == "main":
                 return False
+            lowered_name = self._lowered_function_name(func)
+            if lowered_name in getattr(self, "_exception_abi_function_names", set()):
+                return True
             if getattr(func, "_owner_class_name", None):
                 return method_uses_exception_abi(func)
             if func.params and func.params[0].name == "self":
                 return method_uses_exception_abi(func)
-            return func.name in getattr(self, "_exception_abi_function_names", set())
+            return function_uses_exception_abi(func)
         return False

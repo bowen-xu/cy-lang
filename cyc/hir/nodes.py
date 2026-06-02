@@ -608,6 +608,7 @@ class HirFunction(HirNode):
     body: list[HirStatement] = field(default_factory=list)
     is_template: bool = False
     captured_vars: list[HirVarDecl] = field(default_factory=list)
+    captured_by_ref: list[HirVarDecl] = field(default_factory=list)
     decorators: list[str] = field(default_factory=list)  # @decorator names
     scope: Any = None  # HirScope
 

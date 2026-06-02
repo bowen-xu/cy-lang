@@ -1,0 +1,121 @@
+"""MIR lowering support for module-level global variables."""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import HirClass, HirFunction, HirModule, HirNameRef, HirVarDecl
+from cyc.hir.traversal import walk_hir
+from cyc.mir.ir import MirGlobalVar, MirInstr, MirOperand, MirVar, Opcode
+
+
+class GlobalVariableLoweringMixin:
+    """Collect module globals and emit current-module initialization stores."""
+
+    def _collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
+        self._global_var_map = {}
+        globals_: list[MirGlobalVar] = []
+        for decl in self._module_global_decls:
+            storage_type = decl.resolved_type or decl.type_annotation
+            module_name = self._global_origin_name(decl, hir_module.name)
+            mir_var = MirVar(
+                name=f"@{module_name}__{decl.name}",
+                type=storage_type,
+            )
+            self._global_var_map[self._global_key(decl)] = mir_var
+            globals_.append(MirGlobalVar(
+                name=decl.name,
+                symbol=mir_var.name,
+                type=storage_type,
+            ))
+        return globals_
+
+    def _collect_module_global_decls(self, hir_module: HirModule) -> list[HirVarDecl]:
+        seen: set[tuple[str, str]] = set()
+        result: list[HirVarDecl] = []
+
+        def add(decl: HirVarDecl) -> None:
+            if not self._is_lowerable_module_global(decl):
+                return
+            key = self._global_key(decl)
+            if key in seen:
+                return
+            seen.add(key)
+            result.append(decl)
+
+        for decl in hir_module.declarations:
+            if isinstance(decl, HirVarDecl):
+                add(decl)
+
+        for func in self._iter_lowered_functions(hir_module):
+            for decl in self._walk_global_refs(func.body):
+                add(decl)
+
+        result.sort(key=lambda decl: (
+            0 if self._global_origin_name(decl, hir_module.name) != hir_module.name else 1,
+            self._global_origin_name(decl, hir_module.name),
+            getattr(decl, "_module_order", 0),
+            decl.name,
+        ))
+        return result
+
+    def _is_lowerable_module_global(self, decl) -> bool:
+        if not isinstance(decl, HirVarDecl):
+            return False
+        if not getattr(decl, "is_global", False):
+            return False
+        if getattr(decl, "_builtin_module", None) is not None:
+            return False
+        if decl.name.startswith("__"):
+            return False
+        if decl.is_const:
+            return False
+        return True
+
+    def _iter_lowered_functions(self, hir_module: HirModule):
+        for decl in hir_module.declarations:
+            if isinstance(decl, HirFunction):
+                if getattr(decl, "_owner_class_name", None) or self._is_class_member_alias(decl):
+                    continue
+                if self._is_varargs_template(decl):
+                    continue
+                yield decl
+            elif isinstance(decl, HirClass):
+                for member in decl.members:
+                    if isinstance(member, HirFunction):
+                        yield member
+
+    def _emit_module_global_initializers(self) -> None:
+        for decl in getattr(self, "_module_global_decls", []):
+            if decl.initializer is None:
+                continue
+            target = self._global_var_map.get(self._global_key(decl))
+            if target is None:
+                continue
+            value, _ = self._lower_expr(decl.initializer)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(kind="var", value=target),
+            ))
+
+    def _module_global_for_decl(self, decl: HirVarDecl) -> MirVar | None:
+        return self._global_var_map.get(self._global_key(decl))
+
+    def _module_global_for_name(self, name: str) -> MirVar | None:
+        current_module = getattr(self, "_current_function_origin_module", None)
+        return self._global_var_map.get((current_module, name)) or self._global_var_map.get((None, name))
+
+    def _global_key(self, decl: HirVarDecl) -> tuple[str | None, str]:
+        return (getattr(decl, "_origin_module_name", None), decl.name)
+
+    def _global_origin_name(self, decl: HirVarDecl, fallback: str) -> str:
+        return getattr(decl, "_origin_module_name", None) or fallback
+
+    def _walk_global_refs(self, nodes) -> list[HirVarDecl]:
+        refs: list[HirVarDecl] = []
+        for node in walk_hir(nodes):
+            if not isinstance(node, HirNameRef):
+                continue
+            target = getattr(node, "resolved_def", None)
+            if isinstance(target, HirVarDecl) and getattr(target, "is_global", False):
+                refs.append(target)
+        return refs

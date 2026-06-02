@@ -30,6 +30,17 @@ def function(module, name):
     raise AssertionError(f"missing function {name}")
 
 
+def ir_block(ir: str, label: str) -> str:
+    start = ir.index(f"{label}:")
+    rest = ir[start + len(label) + 2:]
+    end = len(rest)
+    for idx, line in enumerate(rest.splitlines(keepends=True)):
+        if idx > 0 and line and not line.startswith((" ", "\t", "}")) and line.rstrip().endswith(":"):
+            end = sum(len(prev) for prev in rest.splitlines(keepends=True)[:idx])
+            break
+    return rest[:end]
+
+
 class RefModelIntegrationTests(unittest.TestCase):
     def test_ref_model_demo_compiles_to_ir(self):
         ir = compile_file(REF_MODEL, search_paths=[os.path.dirname(REF_MODEL), ROOT], compiled={})
@@ -421,6 +432,56 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hasattr_cref"), 3)
 
+    def test_type_expr_uses_ref_annotation_type(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                box = Box()
+                r: ref[Box] = ref(box)
+                c: cref[Box] = box
+                total = 0
+                if type(r) == type(box):
+                    total = total + 1
+                if type(c) == type(box):
+                    total = total + 10
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "type_ref_annotation"), 11)
+
+    def test_type_expr_uses_vref_annotation_not_concrete_object_type(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+            class Child(Base):
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                child = Child()
+                base = Base()
+                v: vref[Base] = vref[Base](child)
+                total = 0
+                if isinstance(v, Base):
+                    total = total + 1
+                if isinstance(v, Child):
+                    total = total + 10
+                if type(v) == type(base):
+                    total = total + 100
+                if type(v) == type(child):
+                    total = total + 1000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "type_vref_annotation"), 101)
+
     def test_variant_hasattr_checks_active_member_tag(self):
         module, ir = compile_source("""
             class Box:
@@ -525,6 +586,144 @@ class RefModelIntegrationTests(unittest.TestCase):
                     item: variant[ref[Left], ref[Right]] = ref(left)
                     return item.score()
             """)
+
+    def test_variant_class_value_member_is_rejected_in_type_context(self):
+        with self.assertRaisesRegex(ModuleLoadError, "variant class value member A is not supported yet"):
+            compile_source("""
+                class A:
+                    def __init__(self):
+                        pass
+
+                class B:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    value: variant[A, B] = A()
+                    return 0
+            """)
+
+    def test_variant_class_value_member_is_rejected_in_explicit_constructor(self):
+        with self.assertRaisesRegex(ModuleLoadError, "variant class value member A is not supported yet"):
+            compile_source("""
+                class A:
+                    def __init__(self):
+                        pass
+
+                class B:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    value: variant[A, B] = variant[A, B](A())
+                    return 0
+            """)
+
+    def test_variant_ref_class_members_remain_supported(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    pass
+
+                def score(self) -> int64:
+                    return 3
+
+            class B:
+                def __init__(self):
+                    pass
+
+                def score(self) -> int64:
+                    return 5
+
+            def main() -> int64:
+                item = A()
+                value: variant[ref[A], ref[B]] = ref(item)
+                return value.score()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_ref_class_members"), 3)
+
+    def test_variant_ref_class_isinstance_uses_member_annotation_type(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+            class Child(Base):
+                def __init__(self):
+                    pass
+
+            class Other:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                child = Child()
+                value: variant[ref[Child], ref[Other]] = ref(child)
+                total = 0
+                if isinstance(value, Base):
+                    total = total + 1
+                if isinstance(value, Child):
+                    total = total + 10
+                if isinstance(value, Other):
+                    total = total + 100
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_ref_class_isinstance"), 11)
+
+    def test_variant_ref_base_member_does_not_infer_concrete_subclass(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+            class Child(Base):
+                def __init__(self):
+                    pass
+
+            class Other:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                child = Child()
+                value: variant[ref[Base], ref[Other]] = ref(child)
+                total = 0
+                if isinstance(value, Base):
+                    total = total + 1
+                if isinstance(value, Child):
+                    total = total + 10
+                if isinstance(value, Other):
+                    total = total + 100
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_ref_base_isinstance"), 1)
+
+    def test_variant_ref_type_expr_uses_member_annotation_type_id(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+            class Other:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                base = Base()
+                value: variant[ref[Base], ref[Other]] = ref(base)
+                if type(value) == type(base):
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_ref_type_expr"), 1)
 
     def test_arithmetic_support_symbols_are_defined(self):
         support_ll = ensure_support_ir()
@@ -654,6 +853,34 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "membership_cref"), 1111)
 
+    def test_membership_auto_dereferences_cref_sequence_containers(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                l: list[int64] = [1, 2, 3]
+                cl: cref[list[int64]] = l
+                a: array[int64, 3] = array[int64, 3]([4, 5, 6])
+                ca: cref[array[int64, 3]] = a
+                t = (7, 8, 9)
+                ct: cref[tuple[int64, int64, int64]] = t
+                total = 0
+                if 2 in cl:
+                    total = total + 1
+                if 10 not in cl:
+                    total = total + 10
+                if 5 in ca:
+                    total = total + 100
+                if 11 not in ca:
+                    total = total + 1000
+                if 8 in ct:
+                    total = total + 10000
+                if 12 not in ct:
+                    total = total + 100000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "membership_cref_sequence"), 111111)
+
     def test_contains_auto_dereferences_cref_dict_and_set(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -671,6 +898,61 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "contains_cref"), 11)
+
+    def test_contains_supports_sequence_containers(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                l: list[int64] = [1, 2, 3]
+                a: array[int64, 3] = array[int64, 3]([4, 5, 6])
+                t = (7, 8, 9)
+                total = 0
+                if l.contains(2):
+                    total = total + 1
+                if not l.contains(10):
+                    total = total + 10
+                if a.contains(5):
+                    total = total + 100
+                if not a.contains(11):
+                    total = total + 1000
+                if t.contains(8):
+                    total = total + 10000
+                if not t.contains(12):
+                    total = total + 100000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "contains_sequence"), 111111)
+
+    def test_contains_auto_dereferences_cref_sequence_containers(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                l: list[int64] = [1, 2, 3]
+                cl: cref[list[int64]] = l
+                a: array[int64, 3] = array[int64, 3]([4, 5, 6])
+                ca: cref[array[int64, 3]] = a
+                t = (7, 8, 9)
+                ct: cref[tuple[int64, int64, int64]] = t
+                total = 0
+                if cl.contains(2):
+                    total = total + 1
+                if ca.contains(5):
+                    total = total + 10
+                if ct.contains(8):
+                    total = total + 100
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "contains_cref_sequence"), 111)
+
+    def test_contains_rejects_wrong_sequence_value_type(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: list[int64] = [1, 2, 3]
+                    return values.contains(1.5)
+            """)
 
     def test_mutating_set_method_through_cref_is_rejected(self):
         with self.assertRaises(ModuleLoadError):
@@ -1249,6 +1531,56 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "array_default_init"), 0)
 
+    def test_array_size_accepts_top_level_const_name(self):
+        module, ir = compile_source("""
+            SIZE: const[int64] = 3
+
+            def main() -> int64:
+                values: array[int64, SIZE] = array[int64, SIZE]([2, 4, 6])
+                return len(values) + values[2]
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_const_size"), 9)
+        self.assertIn("[3 x i64]", ir)
+
+    def test_array_size_accepts_local_const_name(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                SIZE: const[int64] = 2
+                values: array[int64, SIZE] = array[int64, SIZE]([5, 7])
+                return len(values) + values[1]
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_local_const_size"), 9)
+        self.assertIn("[2 x i64]", ir)
+
+    def test_new_array_size_accepts_const_name(self):
+        module, ir = compile_source("""
+            SIZE: const[int64] = 2
+
+            def main() -> int64:
+                values: ref[array[int64, SIZE]] = new array[int64, SIZE]()
+                values()[0] = 4
+                values()[1] = 8
+                total = len(values()) + values()[0] + values()[1]
+                del values
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "new_array_const_size"), 14)
+
+    def test_array_size_rejects_non_const_name(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    size = 2
+                    values: array[int64, size] = array[int64, size]([1, 2])
+                    return values[0]
+            """)
+
     def test_for_loop_can_iterate_array_values(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -1401,6 +1733,35 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_value_error_match"), 2)
 
+    def test_builtin_exception_message_is_type_checked_and_caught_by_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise ValueError("bad")
+                catch ValueError:
+                    return 7
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "try_value_error_message"), 7)
+
+    def test_builtin_exception_message_must_be_str(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    raise ValueError(1)
+                    return 0
+            """)
+
+    def test_builtin_exception_constructor_rejects_multiple_messages(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    raise ValueError("a", "b")
+                    return 0
+            """)
+
     def test_try_catch_exception_catches_regular_builtin_errors(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -1477,6 +1838,24 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIn('call i64 @"fail"(i64* %"exc_flag', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_catch"), 7)
+
+    def test_uncaught_cross_function_exception_in_main_lowers_to_trap_after_call(self):
+        module, ir = compile_source("""
+            def fail() -> int64:
+                raise ValueError
+                return 1
+
+            def main() -> int64:
+                fail()
+                return 9
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("call_exc_flag", main_ir)
+        self.assertIn("call_exception_cleanup", main_ir)
+        cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
+        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_ir)
+        self.assertIn("unreachable", cleanup_ir)
 
     def test_try_catch_catches_builtin_exception_through_call_chain(self):
         module, ir = compile_source("""
@@ -1581,6 +1960,82 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "method_exception_catch"), 7)
 
+    def test_try_catch_catches_builtin_exception_from_value_constructor(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    raise ValueError("bad")
+
+            def main() -> int64:
+                try:
+                    b = Box()
+                    return 1
+                catch ValueError:
+                    return 7
+                return 0
+        """)
+
+        self.assertIn('define void @"Box____init__"', ir)
+        self.assertIn('i64* %"__cy_exc_flag", i64* %"__cy_exc_type"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "constructor_exception_value"), 7)
+
+    def test_try_catch_catches_builtin_exception_from_new_constructor(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    raise ValueError("bad")
+
+            def main() -> int64:
+                try:
+                    p: ref[Box] = new Box()
+                    return 1
+                catch ValueError:
+                    return 7
+                return 0
+        """)
+
+        self.assertIn('define void @"Box____init__"', ir)
+        self.assertIn('i64* %"__cy_exc_flag", i64* %"__cy_exc_type"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "constructor_exception_new"), 7)
+
+    def test_uncaught_constructor_exception_in_main_lowers_to_trap_after_call(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    raise ValueError("bad")
+
+            def main() -> int64:
+                b = Box()
+                return 9
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn('call void @"Box____init__"', main_ir)
+        self.assertIn("call_exc_flag", main_ir)
+        cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
+        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_ir)
+        self.assertIn("unreachable", cleanup_ir)
+
+    def test_value_constructor_uses_latest_matching_overload_with_default_args(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                @overload
+                def __init__(self, value: int64, extra: int64 = 5):
+                    self.value = value + extra
+
+            def main() -> int64:
+                b = Box(7)
+                return b.value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "constructor_overload_default"), 12)
+
     def test_method_exception_propagates_through_method_chain(self):
         module, ir = compile_source("""
             class Box:
@@ -1635,7 +2090,8 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertLess(main_ir.index('call void @"Tracked____del__"'), main_ir.index('try_check'))
+        raise_path_ir = main_ir[main_ir.index('call_no_exception:'):main_ir.index('call_exception_cleanup:')]
+        self.assertLess(raise_path_ir.index('call void @"Tracked____del__"'), raise_path_ir.index('br label %"try_check"'))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_cleanup_local"), 1)
 
@@ -1661,7 +2117,10 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertGreater(main_ir.index('call void @"Tracked____del__"'), main_ir.index('catch_ValueError'))
+        raise_path_ir = ir_block(main_ir, "call_no_exception")
+        catch_return_ir = ir_block(main_ir, "call_no_exception_1")
+        self.assertNotIn('call void @"Tracked____del__"', raise_path_ir)
+        self.assertIn('call void @"Tracked____del__"', catch_return_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_cleanup_outer"), 4)
 
@@ -1969,6 +2428,40 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "len_array_tuple"), 5)
+
+    def test_array_membership_scans_static_elements(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: array[int64, 3] = array[int64, 3]([1, 2, 3])
+                if 2 in values:
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_membership"), 1)
+        self.assertIn("array_contains_match", ir)
+
+    def test_array_not_in_membership_and_empty_array(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: array[int64, 3] = array[int64, 3]([1, 2, 3])
+                empty: array[int64, 0] = array[int64, 0]()
+                if 4 not in values and 1 not in empty:
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_not_in_membership"), 1)
+
+    def test_array_membership_rejects_wrong_value_type(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: array[int64, 3] = array[int64, 3]([1, 2, 3])
+                    return 1.5 in values
+            """)
 
     def test_len_auto_dereferences_cref_containers(self):
         module, ir = compile_source("""
@@ -2696,6 +3189,52 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "tuple_literal_equality"), 1)
 
+    def test_tuple_membership_scans_static_elements(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values = (1, 2, 3)
+                if 2 in values:
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_membership"), 1)
+        self.assertIn("tuple_contains_match", ir)
+
+    def test_tuple_not_in_membership_and_empty_tuple(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values = (1, 2, 3)
+                empty = ()
+                if 4 not in values and 1 not in empty:
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_not_in_membership"), 1)
+
+    def test_tuple_membership_skips_incompatible_heterogeneous_elements(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values = (1, True, 3)
+                if False not in values:
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_membership_heterogeneous"), 1)
+
+    def test_tuple_membership_rejects_uncomparable_value_type(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values = (1, 2, 3)
+                    return 1.5 in values
+            """)
+
     def test_tuple_less_than_uses_lexicographic_order(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -2985,6 +3524,34 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "del_clears_ref"), 0)
 
+    def test_del_attribute_ref_releases_without_clearing_source_slot(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Box:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Holder:
+                def __init__(self):
+                    self.ptr = new Box()
+
+            def main() -> int64:
+                holder = Holder()
+                del holder.ptr
+                return destroyed
+        """)
+
+        self.assertIn('call void @"Box____del__"', ir)
+        self.assertIn('call void @"cy_dealloc"', ir)
+        self.assertNotRegex(ir, r'store \{i64\}\* null, \{i64\}\*\* %".*ptr')
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "del_attr_ref"), 1)
+
     def test_repeated_del_of_same_ref_name_is_compile_time_error(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
@@ -3032,6 +3599,394 @@ class RefModelIntegrationTests(unittest.TestCase):
                     del p
                     return 0
             """)
+
+    def test_delayed_local_must_be_assigned_before_use(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value: int64
+                    return value
+            """)
+
+    def test_multi_return_can_be_destructured_into_new_locals(self):
+        module, ir = compile_source("""
+            def pair() -> int64, int64:
+                return 4, 5
+
+            def main() -> int64:
+                a, b = pair()
+                return a * 10 + b
+        """)
+
+        self.assertEqual(repr(function(module, "pair").return_type), "tuple[int64, int64]")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "multi_return_destructure"), 45)
+
+    def test_tuple_destructure_new_local_in_if_true_is_available_after_branch(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                if True:
+                    a, b = (1, 2)
+                return a * 10 + b
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_destructure_if_true"), 12)
+
+    def test_tuple_destructure_new_local_in_if_false_is_not_available_after_branch(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    if False:
+                        a, b = (1, 2)
+                    return a
+            """)
+
+    def test_tuple_destructure_new_local_shadows_outer_name(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def outer() -> int64:
+                        a = 10
+                        def inner() -> int64:
+                            a, b = (1, 2)
+                            return a * 10 + b
+                        return a
+
+                    def main() -> int64:
+                        return outer()
+                """).lstrip())
+
+            module = load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={}, include_entry_declarations=True)
+
+        outer = function(module, "outer")
+        outer_a = next(stmt for stmt in outer.body if isinstance(stmt, HirVarDecl) and stmt.name == "a")
+        inner = next(stmt for stmt in outer.body if isinstance(stmt, HirFunction))
+        destructure = next(stmt for stmt in inner.body if hasattr(stmt, "target"))
+        inner_a = destructure.target.elements[0].resolved_def
+        self.assertIsNot(inner_a, outer_a)
+        self.assertEqual(repr(inner_a.resolved_type), "int64")
+
+    def test_tuple_destructure_cannot_reassign_const_target(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    x: const[int64] = 1
+                    y = 0
+                    x, y = (2, 3)
+                    return y
+            """)
+
+    def test_tuple_destructure_cannot_reassign_cref_target(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    x = 1
+                    c: cref[int64] = x
+                    y = 0
+                    c, y = (2, 3)
+                    return y
+            """)
+
+    def test_local_functions_lower_to_unique_internal_symbols(self):
+        module, ir = compile_source("""
+            def first() -> int64:
+                def inner() -> int64:
+                    return 11
+                return inner()
+
+            def second() -> int64:
+                def inner() -> int64:
+                    return 22
+                return inner()
+
+            def main() -> int64:
+                return first() + second()
+        """)
+
+        self.assertIn('define i64 @"first__local_inner_0"', ir)
+        self.assertIn('define i64 @"second__local_inner_1"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_function_unique_symbols"), 33)
+
+    def test_local_function_direct_call_passes_captured_values(self):
+        module, ir = compile_source("""
+            def outer() -> int64:
+                base = 7
+                def inner(x: int64) -> int64:
+                    return base + x
+                return inner(5)
+
+            def main() -> int64:
+                return outer()
+        """)
+
+        self.assertIn('define i64 @"outer__local_inner_0"(i64 %"x", i64 %"base"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_function_capture"), 12)
+
+    def test_local_function_nonlocal_capture_updates_outer_slot(self):
+        module, ir = compile_source("""
+            def outer() -> int64:
+                count = 0
+                def inc() -> int64:
+                    nonlocal count
+                    count = count + 1
+                    return count
+                first = inc()
+                second = inc()
+                return count * 100 + first * 10 + second
+
+            def main() -> int64:
+                return outer()
+        """)
+
+        inner = next(stmt for stmt in function(module, "outer").body if isinstance(stmt, HirFunction))
+        self.assertEqual([decl.name for decl in inner.captured_by_ref], ["count"])
+        self.assertIn('define i64 @"outer__local_inc_0"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_function_nonlocal_capture"), 212)
+
+    def test_local_function_inside_main_receives_exception_state(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                def inner() -> int64:
+                    return 9
+                return inner()
+        """)
+
+        self.assertIn('define i64 @"main__local_inner_0"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_function_main"), 9)
+
+    def test_lambda_alias_can_be_called_directly(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                add = lambda (x: int64), (y: int64): x + y
+                return add(3, 4)
+        """)
+
+        main = function(module, "main")
+        alias = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "add")
+        self.assertEqual(repr(alias.resolved_type), "HirFuncType(params=[int64, int64], return_type=int64)")
+        self.assertIn('define i64 @"__lambda_case_0"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "lambda_direct_call"), 7)
+
+    def test_function_alias_can_be_called_directly(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def main() -> int64:
+                f = inc
+                return f(6)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_alias_direct_call"), 7)
+
+    def test_lambda_return_type_is_inferred_from_body(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                is_three = lambda (x: int64): x == 3
+                if is_three(3):
+                    return 1
+                return 0
+        """)
+
+        main = function(module, "main")
+        alias = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "is_three")
+        self.assertEqual(repr(alias.resolved_type), "HirFuncType(params=[int64], return_type=bool)")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "lambda_bool_return"), 1)
+
+    def test_lambda_alias_captures_outer_value_for_direct_call(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                add = lambda (x: int64): x + base
+                return add(5)
+        """)
+
+        main = function(module, "main")
+        alias = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "add")
+        self.assertEqual([decl.name for decl in alias._function_alias.captured_vars], ["base"])
+        self.assertEqual(repr(alias.resolved_type), "HirFuncType(params=[int64], return_type=int64)")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "lambda_capture_direct"), 15)
+
+    def test_lambda_alias_capture_uses_call_site_current_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                add = lambda (x: int64): x + base
+                first = add(1)
+                base = 20
+                second = add(1)
+                return first * 100 + second
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "lambda_capture_call_site_value"), 1121)
+
+    def test_lambda_alias_capture_allows_keyword_call(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                add = lambda (x: int64): x + base
+                return add(x=5)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "lambda_capture_keyword"), 15)
+
+    def test_lambda_alias_ref_capture_updates_with_outer_slot(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                z = 10
+                f = lambda (x: int64): x + ref(z)()
+                first = f(1)
+                z = 20
+                second = f(1)
+                return first * 100 + second
+        """)
+
+        main = function(module, "main")
+        alias = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "f")
+        self.assertEqual([decl.name for decl in alias._function_alias.captured_vars], ["z"])
+        self.assertEqual([decl.name for decl in alias._function_alias.captured_by_ref], ["z"])
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "lambda_ref_capture"), 1121)
+
+    def test_ref_expression_can_be_explicitly_dereferenced(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                a = 7
+                return ref(a)()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_expr_deref"), 7)
+
+    def test_unannotated_function_cannot_return_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def helper():
+                    return 1
+
+                def main() -> int64:
+                    helper()
+                    return 0
+            """)
+
+    def test_function_alias_is_not_runtime_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    add = lambda (x: int64), (y: int64): x + y
+                    return add
+            """)
+
+    def test_if_true_assignment_definitely_assigns_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                if True:
+                    value = 1
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_true_definite_assignment"), 1)
+
+    def test_if_false_without_else_does_not_assign_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value: int64
+                    if False:
+                        value = 1
+                    return value
+            """)
+
+    def test_if_false_else_assignment_definitely_assigns_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                if False:
+                    value = 1
+                else:
+                    value = 2
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_false_else_definite_assignment"), 2)
+
+    def test_const_bool_if_condition_guides_definite_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                FLAG: const[bool] = True
+                value: int64
+                if FLAG:
+                    value = 3
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "const_bool_if_definite_assignment"), 3)
+
+    def test_if_else_assignment_definitely_assigns_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                if True:
+                    value = 1
+                else:
+                    value = 2
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_else_definite_assignment"), 1)
+
+    def test_loop_body_assignment_does_not_definitely_assign_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value: int64
+                    while False:
+                        value = 1
+                    return value
+            """)
+
+    def test_try_assignment_must_reach_all_paths_before_use(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value: int64
+                    try:
+                        value = 1
+                    catch RuntimeError:
+                        pass
+                    return value
+            """)
+
+    def test_try_catch_assignment_definitely_assigns_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                try:
+                    value = 1
+                catch RuntimeError:
+                    value = 2
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "try_catch_definite_assignment"), 1)
 
     def test_del_requires_ref_target(self):
         with self.assertRaises(ModuleLoadError):
@@ -3110,14 +4065,66 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertEqual(main_ir.count('call void @"Counter____init__"'), 2)
-        self.assertEqual(main_ir.count('call void @"Counter____del__"'), 2)
-        self.assertLess(main_ir.index('call void @"Counter____del__"'), main_ir.index('call void @"cy_dealloc"'))
+        del_ir = main_ir[main_ir.index('null_del_array_ok:'):main_ir.index('null_del_array_trap:')]
+        self.assertEqual(del_ir.count('call void @"Counter____del__"'), 2)
+        self.assertLess(del_ir.index('call void @"Counter____del__"'), del_ir.index('call void @"cy_dealloc"'))
         self.assertLess(
-            main_ir.index('i32 0, i32 1'),
-            main_ir.index('i32 0, i32 0', main_ir.index('i32 0, i32 1')),
+            del_ir.index('i32 0, i32 1'),
+            del_ir.index('i32 0, i32 0', del_ir.index('i32 0, i32 1')),
         )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_array_lifetime"), 6)
+
+    def test_new_array_default_constructor_exception_cleans_constructed_prefix(self):
+        module, ir = compile_source("""
+            constructed: int64 = 0
+            destructed: int64 = 0
+
+            class Counter:
+                def __init__(self):
+                    global constructed
+                    constructed = constructed + 1
+                    if constructed == 2:
+                        raise ValueError("bad")
+
+                def __del__(self):
+                    global destructed
+                    destructed = destructed + 1
+
+            def main() -> int64:
+                try:
+                    values: ref[array[Counter, 3]] = new array[Counter, 3]()
+                    del values
+                    return 100
+                catch ValueError:
+                    return constructed * 10 + destructed
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("new_array_ctor_cleanup", main_ir)
+        self.assertIn('call void @"Counter____del__"', main_ir)
+        self.assertIn('call void @"cy_dealloc"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_array_ctor_exception_cleanup"), 21)
+
+    def test_uncaught_new_array_constructor_exception_in_main_lowers_to_trap(self):
+        module, ir = compile_source("""
+            class Counter:
+                def __init__(self):
+                    raise ValueError("bad")
+
+            def main() -> int64:
+                values: ref[array[Counter, 1]] = new array[Counter, 1]()
+                return 9
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("new_array_ctor_cleanup", main_ir)
+        self.assertIn("call_exception_cleanup", main_ir)
+        cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
+        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_ir)
+        self.assertIn("unreachable", cleanup_ir)
 
     def test_new_array_of_class_accepts_initializer_list_and_destructs_elements(self):
         module, ir = compile_source("""
@@ -3425,6 +4432,40 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"Tracked____del__"', ir)
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertLess(main_ir.index('call void @"Tracked____del__"'), main_ir.index('ret i64'))
+
+    def test_vref_temporary_is_cleaned_when_called_function_raises(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Animal:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+                def speak(self) -> int64:
+                    return 1
+
+            def fail(x: vref[Animal]) -> int64:
+                raise ValueError("bad")
+                return 0
+
+            def main() -> int64:
+                try:
+                    fail(vref[Animal](Animal()))
+                    return 100
+                catch ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        cleanup_ir = ir_block(main_ir, "call_exception_cleanup_1")
+        self.assertIn('call void @"Animal____del__"', cleanup_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_temp_cross_exception_cleanup"), 1)
 
     def test_cref_cannot_be_none(self):
         with self.assertRaises(ModuleLoadError):

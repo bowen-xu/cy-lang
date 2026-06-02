@@ -70,6 +70,10 @@ class AssignmentLoweringMixin:
             return
         if isinstance(stmt.target, HirNameRef):
             alloc = self._var_map.get(stmt.target.name)
+            if alloc is None:
+                resolved = getattr(stmt.target, "resolved_def", None)
+                if isinstance(resolved, HirVarDecl) and getattr(resolved, "is_global", False):
+                    alloc = self._module_global_for_decl(resolved)
             if alloc:
                 # If lhs is ref (pointer), do pointer arithmetic for ref + int
                 if isinstance(stmt.value, HirBinOp) and stmt.value.op in ('+', '-') and hasattr(alloc, 'type_hint') and alloc.type_hint == 'ref':
@@ -119,6 +123,7 @@ class AssignmentLoweringMixin:
 
         for idx, target in enumerate(stmt.target.elements):
             elem_type = stmt.value.resolved_type.elements[idx]
+            self._ensure_destructure_target_storage(target, elem_type)
             gep_var = self._current_func.new_var("tup_gep")
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.GEP, dest=gep_var,
@@ -132,6 +137,21 @@ class AssignmentLoweringMixin:
                 lhs=MirOperand(kind='var', value=gep_var),
             ))
             self._store_destructured_value(target, elem_var)
+
+    def _ensure_destructure_target_storage(self, target: HirExpression, elem_type) -> None:
+        if not isinstance(target, HirNameRef):
+            return
+        if target.name in self._var_map:
+            return
+        resolved = getattr(target, "resolved_def", None)
+        if not isinstance(resolved, HirVarDecl) or not getattr(resolved, "_implicit_from_assignment", False):
+            return
+        alloc_var = MirVar(name=f"%{target.name}_addr", type=elem_type)
+        self._current_func.locals.append(alloc_var)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ALLOCA, dest=alloc_var,
+        ))
+        self._var_map[target.name] = alloc_var
 
     def _store_destructured_value(self, target: HirExpression, val: MirVar):
         if isinstance(target, HirNameRef):
@@ -184,4 +204,3 @@ class AssignmentLoweringMixin:
             lhs=MirOperand(kind='var', value=gep_var),
             rhs=MirOperand(kind='var', value=alloc),
         ))
-

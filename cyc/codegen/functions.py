@@ -1,0 +1,121 @@
+"""LLVM lowering helpers for MIR function bodies."""
+
+from __future__ import annotations
+
+import llvmlite.ir as ll
+
+from cyc.hir.nodes import HirUnresolvedType
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, Opcode
+
+
+class FunctionCodegenMixin:
+    """Declare LLVM functions and translate MIR blocks/terminators."""
+
+    def _declare_function(self, func: MirFunction):
+        """Declare LLVM function stub for forward references."""
+        is_method = "__" in func.name and func.name not in self._func_cache
+        struct_type = None
+        if is_method:
+            cls_name = func.name.split("__")[0]
+            struct_type = self._class_types.get(cls_name)
+
+        ret_type = self._void
+        if func.return_type is not None:
+            ret_type = self._llvm_type(func.return_type)
+            if isinstance(func.return_type, HirUnresolvedType) and func.return_type.name in self._class_types:
+                ret_type = self._class_types[func.return_type.name]
+        if is_method and "init" in func.name.lower():
+            ret_type = self._void
+
+        param_types = []
+        for i, param in enumerate(func.params):
+            if i == 0 and is_method and struct_type:
+                param_types.append(ll.PointerType(struct_type))
+            elif param.type_hint and param.type_hint in self._class_types:
+                param_types.append(ll.PointerType(self._class_types[param.type_hint]))
+            elif param.type is not None:
+                param_types.append(self._llvm_type(param.type))
+            else:
+                param_types.append(self._int64)
+
+        llvm_func_type = ll.FunctionType(ret_type, param_types)
+        self._func_cache[func.name] = ll.Function(self._llvm_module, llvm_func_type, func.name)
+
+    def _generate_function(self, func: MirFunction):
+        """Translate a MIR function body to LLVM IR."""
+        llvm_func = self._func_cache.get(func.name)
+        if not llvm_func:
+            self._declare_function(func)
+            llvm_func = self._func_cache.get(func.name)
+        if not llvm_func:
+            return
+
+        entry = llvm_func.append_basic_block("entry")
+        self._builder = ll.IRBuilder(entry)
+        self._var_cache = {}
+        self._seed_function_globals()
+        self._block_cache = {"entry": entry}
+
+        for i, param in enumerate(func.params):
+            arg = llvm_func.args[i]
+            arg.name = param.name.lstrip("%")
+            self._var_cache[param.name] = arg
+            self._mark_unsigned(arg, param.type)
+
+        for label in func.blocks:
+            if label != "entry":
+                self._block_cache[label] = llvm_func.append_basic_block(label)
+
+        for bb in func.blocks.values():
+            self._translate_block(llvm_func, bb)
+
+        if not entry.is_terminated:
+            self._builder = ll.IRBuilder(entry)
+            self._builder.ret_void()
+
+    def _translate_block(self, llvm_func: ll.Function, bb: MirBasicBlock):
+        llvm_bb = self._block_cache.get(bb.label)
+        if not llvm_bb:
+            return
+
+        self._builder = ll.IRBuilder(llvm_bb)
+        for instr in bb.instructions:
+            self._translate_instr(instr)
+
+        if bb.terminator:
+            self._translate_terminator(bb.terminator)
+
+    def _translate_terminator(self, instr: MirInstr):
+        builder = self._builder
+
+        if instr.opcode == Opcode.RET:
+            val = self._get_operand(instr.lhs) if instr.lhs else None
+            if val:
+                ret_type = self._builder.function.function_type.return_type
+                if val.type != ret_type:
+                    val = self._coerce_value_to_type(val, ret_type)
+                builder.ret(val)
+            else:
+                builder.ret_void()
+
+        elif instr.opcode == Opcode.RET_VOID:
+            builder.ret_void()
+
+        elif instr.opcode == Opcode.TRAP:
+            panic = self._llvm_module.get_global("cy_panic_null_ref")
+            builder.call(panic, [])
+            builder.unreachable()
+
+        elif instr.opcode == Opcode.BR:
+            label = instr.lhs.value if instr.lhs else "entry"
+            target = self._block_cache.get(label)
+            if target:
+                builder.branch(target)
+
+        elif instr.opcode == Opcode.BR_COND:
+            cond = self._get_operand(instr.lhs)
+            true_label, false_label = instr.rhs.value if instr.rhs else ("entry", "entry")
+            true_bb = self._block_cache.get(true_label)
+            false_bb = self._block_cache.get(false_label)
+            if true_bb and false_bb:
+                builder.cbranch(cond, true_bb, false_bb)

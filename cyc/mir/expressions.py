@@ -70,13 +70,29 @@ class ExpressionLoweringMixin:
     def _lower_name_ref_expr(self, expr: HirNameRef) -> tuple[MirVar, Any]:
         for param in self._current_func.params:
             if param.name == f"%{expr.name}":
+                if expr.name in getattr(self, "_by_ref_capture_names", set()):
+                    break
                 return param, None
 
         alloc = self._var_map.get(expr.name)
         if alloc is None:
-            raise NameError(f"Unknown variable during MIR lowering: {expr.name}")
+            resolved = getattr(expr, "resolved_def", None)
+            if isinstance(resolved, HirVarDecl) and getattr(resolved, "is_global", False):
+                alloc = self._module_global_for_decl(resolved)
+            if alloc is None:
+                raise NameError(f"Unknown variable during MIR lowering: {expr.name}")
         if getattr(alloc, "type_hint", None):
             return alloc, None
+        if expr.name in getattr(self, "_by_ref_capture_names", set()):
+            inner_type = alloc.type.inner if isinstance(alloc.type, HirRefType) else expr.resolved_type
+            v = self._current_func.new_var("load")
+            v.type = expr.resolved_type or inner_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=v,
+                lhs=MirOperand(kind="var", value=alloc),
+            ))
+            return v, None
         if isinstance(self._canonical_type(expr.resolved_type or alloc.type), HirArrayType):
             return alloc, expr.resolved_type or alloc.type
 
@@ -178,52 +194,6 @@ class ExpressionLoweringMixin:
         ))
         return v, expr.resolved_type
 
-    def _lower_membership_expr(self, expr: HirBinOp) -> tuple[MirVar, Any]:
-        mf = self._current_func
-        container_type = self._canonical_type(expr.right.resolved_type)
-        v = mf.new_var("contains")
-        v.type = expr.resolved_type
-        if self._is_dict_view_type(container_type):
-            v = self._lower_dict_view_membership(expr.right, expr.left)
-        elif isinstance(container_type, HirListType):
-            v = self._lower_list_membership(expr.right, expr.left, container_type)
-        elif isinstance(container_type, HirDictType):
-            lv, _ = self._lower_expr(expr.left)
-            rv, _ = self._lower_expr(expr.right)
-            opcode = Opcode.DICT_CONTAINS
-            meta = {"key_type": container_type.key, "key": lv}
-            self._current_block.instructions.append(MirInstr(
-                opcode=opcode,
-                dest=v,
-                lhs=MirOperand(kind="var", value=rv),
-                rhs=MirOperand(kind="const", value=meta),
-            ))
-        elif isinstance(container_type, HirSetType):
-            lv, _ = self._lower_expr(expr.left)
-            rv, _ = self._lower_expr(expr.right)
-            opcode = Opcode.SET_CONTAINS
-            meta = {"elem_type": container_type.inner, "value": lv}
-            self._current_block.instructions.append(MirInstr(
-                opcode=opcode,
-                dest=v,
-                lhs=MirOperand(kind="var", value=rv),
-                rhs=MirOperand(kind="const", value=meta),
-            ))
-        else:
-            raise NotImplementedError(f"membership lowering not implemented for {container_type}")
-        if expr.op not in ("notin", "not in"):
-            return v, expr.resolved_type
-
-        neg = mf.new_var("not_contains")
-        neg.type = expr.resolved_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_EQ,
-            dest=neg,
-            lhs=MirOperand(kind="var", value=v),
-            rhs=MirOperand(kind="const", value=0),
-        ))
-        return neg, expr.resolved_type
-
     def _lower_unary_expr(self, expr: HirUnaryOp) -> tuple[MirVar, Any]:
         ov, _ = self._lower_expr(expr.operand)
         if expr.op == "-":
@@ -274,8 +244,8 @@ class ExpressionLoweringMixin:
         expr_type = self._canonical_type(expr.expr.resolved_type)
         if isinstance(expr_type, HirVariantType):
             obj_var, _ = self._lower_expr(expr.expr)
-            target_index = self._variant_member_index(expr_type, expr.type)
-            if target_index is None:
+            target_indexes = self._variant_member_indexes(expr_type, expr.type)
+            if not target_indexes:
                 result = 0
                 v = self._current_func.new_var("is_inst")
                 self._current_block.instructions.append(MirInstr(
@@ -293,14 +263,28 @@ class ExpressionLoweringMixin:
                 lhs=MirOperand(kind="var", value=obj_var),
                 rhs=MirOperand(kind="const", value={"variant_type": expr_type}),
             ))
-            result_var = self._current_func.new_var("is_inst")
-            result_var.type = expr.resolved_type
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.CMP_EQ,
-                dest=result_var,
-                lhs=MirOperand(kind="var", value=tag_var),
-                rhs=MirOperand(kind="const", value=target_index),
-            ))
+            result_var = None
+            for target_index in target_indexes:
+                tag_match = self._current_func.new_var("is_inst_tag")
+                tag_match.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.CMP_EQ,
+                    dest=tag_match,
+                    lhs=MirOperand(kind="var", value=tag_var),
+                    rhs=MirOperand(kind="const", value=target_index),
+                ))
+                if result_var is None:
+                    result_var = tag_match
+                    continue
+                combined = self._current_func.new_var("is_inst")
+                combined.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.OR,
+                    dest=combined,
+                    lhs=MirOperand(kind="var", value=result_var),
+                    rhs=MirOperand(kind="var", value=tag_match),
+                ))
+                result_var = combined
             return result_var, None
 
         self._lower_expr(expr.expr)
@@ -338,13 +322,13 @@ class ExpressionLoweringMixin:
                 lhs=MirOperand(kind="var", value=obj_var),
                 rhs=MirOperand(kind="const", value={
                     "variant_type": expr_type,
-                    "type_ids": [self._type_id(member) for member in expr_type.members],
+                    "type_ids": [self._runtime_type_id(member) for member in expr_type.members],
                 }),
             ))
             return type_id_var, None
 
         self._lower_expr(expr.expr)
-        type_id = self._type_id(expr.expr.resolved_type)
+        type_id = self._runtime_type_id(expr.expr.resolved_type)
         v = self._current_func.new_var("type_id")
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.ADD,

@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from cyc.hir.nodes import *
 from cyc.hir.semantic_analysis.call_resolution import (
-    lookup_method_overloads,
     lookup_module_decl,
-    resolve_call_overload,
 )
 
 
@@ -53,92 +51,6 @@ class ExpressionFormInferenceMixin:
         if not isinstance(source_type, (HirUrefType, HirVrefType)):
             raise self._type_error_cls("unsafe_cast from non-uref/vref value is not supported")
         expr.resolved_type = expr.target_type
-
-    def _infer_new_expr(self, expr: HirNewExpr):
-        target_type = self._resolve_type(expr.target_type)
-        if isinstance(target_type, HirArrayType):
-            self._infer_new_array_expr(expr, target_type)
-            return
-        if not isinstance(target_type, HirUnresolvedType) or target_type.name not in self._classes:
-            raise self._type_error_cls("new currently supports only class types")
-
-        cls = self._classes[target_type.name]
-        for arg in expr.args:
-            self._infer_expr(arg)
-        for arg in expr.kwargs.values():
-            self._infer_expr(arg)
-
-        fake_call = HirCall(callee=HirNameRef(name="__init__"), args=expr.args, kwargs=expr.kwargs)
-        ctor = None
-        overloads = lookup_method_overloads(cls, "__init__", self._classes)
-        if overloads:
-            ctor = resolve_call_overload(
-                overloads,
-                f"{target_type.name}.__init__",
-                fake_call,
-                resolve_type=self._resolve_type,
-                check_assignable=self._check_assignable,
-                skip_self=True,
-                error_type=self._type_error_cls,
-            )
-        if ctor is None:
-            ctor = getattr(cls, '_method_defs', {}).get("__init__")
-        if ctor:
-            params = ctor.params[1:] if ctor.params and ctor.params[0].name == 'self' else ctor.params
-            for arg_index, (param, arg) in enumerate(zip(params, expr.args)):
-                if param.type_annotation and arg.resolved_type:
-                    param_type = self._resolve_type(param.type_annotation)
-                    arg = self._coerce_argument_expr(arg, param_type)
-                    expr.args[arg_index] = arg
-                    self._check_assignable(param_type, arg.resolved_type)
-            self._check_call_kwargs(ctor, fake_call)
-            expr.resolved_ctor = ctor
-        elif expr.args or expr.kwargs:
-            raise self._type_error_cls(f"{target_type.name} has no __init__ accepting arguments")
-        expr.target_type = target_type
-        expr.resolved_type = HirRefType(inner=target_type)
-
-    def _infer_new_array_expr(self, expr: HirNewExpr, target_type: HirArrayType):
-        if expr.kwargs:
-            raise self._type_error_cls("new array[T, N] does not accept keyword arguments")
-        if len(expr.args) > 1:
-            raise self._type_error_cls("new array[T, N] expects either no arguments or one list literal")
-        initializer_elements = None
-        if expr.args:
-            if not isinstance(expr.args[0], HirListLiteral):
-                raise self._type_error_cls("new array[T, N] initializer must be a list literal")
-            initializer_elements = expr.args[0].elements
-            for element in initializer_elements:
-                self._infer_expr(element)
-                self._check_assignable(target_type.inner, element.resolved_type)
-        size = self._resolve_array_size(target_type.size)
-        if size == '...' and initializer_elements is not None:
-            size = len(initializer_elements)
-            target_type.size = size
-        if size == '...' or size is None:
-            raise self._type_error_cls("new array[T, N]() requires a concrete compile-time size")
-        if not isinstance(size, int):
-            raise self._type_error_cls("new array[T, N]() requires a concrete compile-time size")
-        if size < 0:
-            raise self._type_error_cls("Array size cannot be negative")
-        if initializer_elements is not None and len(initializer_elements) != size:
-            raise self._type_error_cls(f"Array constructor expected {size} elements, got {len(initializer_elements)}")
-
-        elem_type = self._resolve_type(target_type.inner)
-        if isinstance(elem_type, HirUnresolvedType) and elem_type.name in self._classes and initializer_elements is None:
-            cls = self._classes[elem_type.name]
-            ctor = getattr(cls, '_method_defs', {}).get("__init__")
-            if ctor:
-                params = ctor.params[1:] if ctor.params and ctor.params[0].name == 'self' else ctor.params
-                required = [
-                    param for param in params
-                    if not param.is_args and not param.is_kwargs and param.default is None
-                ]
-                if required:
-                    raise self._type_error_cls(f"new array[{elem_type.name}, N]() requires elements with a default constructor")
-                expr.resolved_elem_ctor = ctor
-        expr.target_type = target_type
-        expr.resolved_type = HirRefType(inner=target_type)
 
     def _infer_attr_expr(self, expr: HirAttr):
         self._infer_expr(expr.obj)

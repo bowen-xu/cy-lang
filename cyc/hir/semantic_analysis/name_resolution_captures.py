@@ -1,0 +1,141 @@
+"""Closure capture discovery for name resolution."""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import *
+
+
+class CaptureNameResolutionMixin:
+    """Collect outer variable captures for directly callable local functions."""
+
+    def _collect_captures(self, func: HirFunction):
+        """Scan function body for nested functions and capture outer refs."""
+        for stmt in func.body:
+            if isinstance(stmt, HirFunction):
+                self._find_outer_refs(stmt, func)
+
+    def _find_outer_refs(self, nested: HirFunction, enclosing: HirFunction):
+        """Find references to outer scope variables in a nested function."""
+        for stmt in nested.body:
+            self._scan_for_outer(stmt, nested, enclosing)
+
+    def _scan_for_outer(self, node, nested_func, enclosing_func):
+        """Scan a node for outer variable references."""
+        if isinstance(node, HirReturn):
+            if node.value:
+                self._scan_for_outer(node.value, nested_func, enclosing_func)
+        elif isinstance(node, HirExprStmt):
+            self._scan_for_outer(node.expr, nested_func, enclosing_func)
+        elif isinstance(node, HirAssign):
+            self._scan_for_outer(node.target, nested_func, enclosing_func)
+            self._scan_for_outer(node.value, nested_func, enclosing_func)
+        elif isinstance(node, HirVarDecl):
+            if node.initializer:
+                self._scan_for_outer(node.initializer, nested_func, enclosing_func)
+        elif isinstance(node, HirIf):
+            self._scan_for_outer(node.cond, nested_func, enclosing_func)
+            for stmt in node.then_body:
+                self._scan_for_outer(stmt, nested_func, enclosing_func)
+            for _, body in node.elif_clauses:
+                for stmt in body:
+                    self._scan_for_outer(stmt, nested_func, enclosing_func)
+            if node.else_body:
+                for stmt in node.else_body:
+                    self._scan_for_outer(stmt, nested_func, enclosing_func)
+        elif isinstance(node, HirWhile):
+            self._scan_for_outer(node.cond, nested_func, enclosing_func)
+            for stmt in node.body:
+                self._scan_for_outer(stmt, nested_func, enclosing_func)
+        elif isinstance(node, HirFor):
+            self._scan_for_outer(node.iterable, nested_func, enclosing_func)
+            for stmt in node.body:
+                self._scan_for_outer(stmt, nested_func, enclosing_func)
+        elif isinstance(node, HirTry):
+            for stmt in node.body:
+                self._scan_for_outer(stmt, nested_func, enclosing_func)
+            for _, _, body in node.catch_clauses:
+                for stmt in body:
+                    self._scan_for_outer(stmt, nested_func, enclosing_func)
+        elif isinstance(node, HirRaise):
+            if node.expr:
+                self._scan_for_outer(node.expr, nested_func, enclosing_func)
+        elif isinstance(node, HirNameRef):
+            self._capture_if_outer_var(node, nested_func)
+        elif isinstance(node, HirBinOp):
+            self._scan_for_outer(node.left, nested_func, enclosing_func)
+            self._scan_for_outer(node.right, nested_func, enclosing_func)
+        elif isinstance(node, HirUnaryOp):
+            self._scan_for_outer(node.operand, nested_func, enclosing_func)
+        elif isinstance(node, HirTernary):
+            self._scan_for_outer(node.cond, nested_func, enclosing_func)
+            self._scan_for_outer(node.true_val, nested_func, enclosing_func)
+            self._scan_for_outer(node.false_val, nested_func, enclosing_func)
+        elif isinstance(node, HirCall):
+            self._scan_for_outer(node.callee, nested_func, enclosing_func)
+            for arg in node.args:
+                self._scan_for_outer(arg, nested_func, enclosing_func)
+            for arg in node.kwargs.values():
+                self._scan_for_outer(arg, nested_func, enclosing_func)
+        elif isinstance(node, HirAttr):
+            self._scan_for_outer(node.obj, nested_func, enclosing_func)
+        elif isinstance(node, HirSubscript):
+            self._scan_for_outer(node.obj, nested_func, enclosing_func)
+            self._scan_for_outer(node.index, nested_func, enclosing_func)
+        elif isinstance(node, HirSlice):
+            if node.start:
+                self._scan_for_outer(node.start, nested_func, enclosing_func)
+            if node.stop:
+                self._scan_for_outer(node.stop, nested_func, enclosing_func)
+            if node.step:
+                self._scan_for_outer(node.step, nested_func, enclosing_func)
+        elif isinstance(node, (HirRefExpr, HirCrefExpr)):
+            self._capture_ref_target_if_outer_var(node.target, nested_func)
+            self._scan_for_outer(node.target, nested_func, enclosing_func)
+        elif isinstance(node, HirCrefLoadExpr):
+            self._scan_for_outer(node.source, nested_func, enclosing_func)
+        elif isinstance(node, HirVrefExpr):
+            self._scan_for_outer(node.target, nested_func, enclosing_func)
+        elif isinstance(node, HirVariantConsExpr):
+            self._scan_for_outer(node.value, nested_func, enclosing_func)
+        elif isinstance(node, HirUnsafeCastExpr):
+            self._scan_for_outer(node.value, nested_func, enclosing_func)
+        elif isinstance(node, HirNewExpr):
+            for arg in node.args:
+                self._scan_for_outer(arg, nested_func, enclosing_func)
+            for arg in node.kwargs.values():
+                self._scan_for_outer(arg, nested_func, enclosing_func)
+        elif isinstance(node, (HirTupleLiteral, HirListLiteral, HirSetLiteral)):
+            for element in node.elements:
+                self._scan_for_outer(element, nested_func, enclosing_func)
+        elif isinstance(node, HirDictLiteral):
+            for key, value in node.entries:
+                self._scan_for_outer(key, nested_func, enclosing_func)
+                self._scan_for_outer(value, nested_func, enclosing_func)
+        elif isinstance(node, HirFunction):
+            self._find_outer_refs(node, enclosing_func)
+
+    def _capture_if_outer_var(self, node: HirNameRef, nested_func: HirFunction) -> None:
+        if not node.resolved_def:
+            return
+        definition = node.resolved_def
+        if not isinstance(definition, HirVarDecl):
+            return
+
+        is_local = False
+        if nested_func.scope and definition.name in nested_func.scope.symbols:
+            is_local = nested_func.scope.symbols[definition.name] is definition
+        if definition in getattr(nested_func, "captured_by_ref", []):
+            is_local = False
+        if not is_local and definition not in nested_func.captured_vars:
+            nested_func.captured_vars.append(definition)
+
+    def _capture_ref_target_if_outer_var(self, target, nested_func: HirFunction) -> None:
+        if not isinstance(target, HirNameRef):
+            return
+        before = len(nested_func.captured_vars)
+        self._capture_if_outer_var(target, nested_func)
+        if len(nested_func.captured_vars) == before and target.resolved_def not in nested_func.captured_vars:
+            return
+        definition = target.resolved_def
+        if isinstance(definition, HirVarDecl) and definition not in nested_func.captured_by_ref:
+            nested_func.captured_by_ref.append(definition)

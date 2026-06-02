@@ -3,6 +3,8 @@
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import *
 from cyc.hir.overloader import ImportBinding, ScopeBinding, apply_binding_to_scope
+from cyc.hir.semantic_analysis.name_resolution_captures import CaptureNameResolutionMixin
+from cyc.hir.semantic_analysis.name_resolution_exprs import ExpressionNameResolutionMixin
 
 
 # ============================================================
@@ -14,7 +16,7 @@ class NameResolutionError(Exception):
         super().__init__(f"Name resolution error: {msg}")
 
 
-class NameResolver:
+class NameResolver(CaptureNameResolutionMixin, ExpressionNameResolutionMixin):
     """Resolves name references to their definitions.
     
     Walks the HIR tree, building scope chains and linking
@@ -29,6 +31,8 @@ class NameResolver:
             module._global_scope = global_scope
         module.scope = HirScope(parent=global_scope)
         self._current_scope = module.scope
+        self._module_scope = module.scope
+        self._current_function = None
         
         # Pass 1: declare top-level imports and declarations in source order.
         for decl in getattr(module, "body", module.declarations):
@@ -53,6 +57,11 @@ class NameResolver:
         elif isinstance(decl, HirClass):
             self._current_scope.define(decl.name, decl)
         elif isinstance(decl, HirVarDecl):
+            decl.is_global = True
+            existing = self._current_scope.lookup_local(decl.name)
+            if isinstance(existing, HirVarDecl) and existing is not decl:
+                decl._is_redefinition = True
+                decl._redefined_target = existing
             self._current_scope.define(decl.name, decl)
 
     def _register_import_binding(self, module: HirModule, import_info) -> None:
@@ -130,22 +139,31 @@ class NameResolver:
     
     def _resolve_decl_body(self, node: HirNode):
         if isinstance(node, HirFunction):
+            if getattr(node, "_imported_dependency", False):
+                return
+            if getattr(node, "_lambda_resolved_in_enclosing_scope", False):
+                return
             self._resolve_function_body(node)
         elif isinstance(node, HirClass):
             self._resolve_class_body(node)
         elif isinstance(node, HirVarDecl):
+            self._resolve_type_exprs(node.type_annotation)
             if node.initializer:
                 self._resolve_expr(node.initializer)
     
     def _resolve_function_body(self, func: HirFunction):
         prev_scope = self._current_scope
+        prev_function = self._current_function
         func.scope = HirScope(parent=prev_scope)
         self._current_scope = func.scope
+        self._current_function = func
         
         for param in func.params:
+            self._resolve_type_exprs(param.type_annotation)
             decl = HirVarDecl(name=param.name, type_annotation=param.type_annotation)
             decl.resolved_type = param.type_annotation
             self._current_scope.define(param.name, decl)
+        self._resolve_type_exprs(func.return_type)
         
         if 'overload' in func.decorators:
             func._is_overload = True
@@ -156,68 +174,8 @@ class NameResolver:
         # Capture outer variables referenced in nested functions
         self._collect_captures(func)
         
+        self._current_function = prev_function
         self._current_scope = prev_scope
-    
-    def _collect_captures(self, func: HirFunction):
-        """Scan function body for nested functions and capture outer refs."""
-        for stmt in func.body:
-            if isinstance(stmt, HirFunction):
-                self._find_outer_refs(stmt, func)
-    
-    def _find_outer_refs(self, nested: HirFunction, enclosing: HirFunction):
-        """Find references to outer scope variables in a nested function."""
-        for stmt in nested.body:
-            self._scan_for_outer(stmt, nested, enclosing)
-    
-    def _scan_for_outer(self, node, nested_func, enclosing_func):
-        """Scan a node for outer variable references."""
-        if isinstance(node, HirReturn):
-            if node.value:
-                self._scan_for_outer(node.value, nested_func, enclosing_func)
-        elif isinstance(node, HirExprStmt):
-            self._scan_for_outer(node.expr, nested_func, enclosing_func)
-        elif isinstance(node, HirAssign):
-            self._scan_for_outer(node.target, nested_func, enclosing_func)
-            self._scan_for_outer(node.value, nested_func, enclosing_func)
-        elif isinstance(node, HirVarDecl):
-            if node.initializer:
-                self._scan_for_outer(node.initializer, nested_func, enclosing_func)
-        elif isinstance(node, HirIf):
-            self._scan_for_outer(node.cond, nested_func, enclosing_func)
-            for s in node.then_body: self._scan_for_outer(s, nested_func, enclosing_func)
-            for _, body in node.elif_clauses:
-                for s in body: self._scan_for_outer(s, nested_func, enclosing_func)
-            if node.else_body:
-                for s in node.else_body: self._scan_for_outer(s, nested_func, enclosing_func)
-        elif isinstance(node, HirWhile):
-            self._scan_for_outer(node.cond, nested_func, enclosing_func)
-            for s in node.body: self._scan_for_outer(s, nested_func, enclosing_func)
-        elif isinstance(node, HirNameRef):
-            if node.resolved_def:
-                defn = node.resolved_def
-                if isinstance(defn, HirVarDecl):
-                    # Check if defined in nested function's own scope (params or local)
-                    is_local = False
-                    if nested_func.scope:
-                        if defn.name in nested_func.scope.symbols:
-                            if nested_func.scope.symbols[defn.name] is defn:
-                                is_local = True
-                    if not is_local and defn not in nested_func.captured_vars:
-                        nested_func.captured_vars.append(defn)
-        elif isinstance(node, HirBinOp):
-            self._scan_for_outer(node.left, nested_func, enclosing_func)
-            self._scan_for_outer(node.right, nested_func, enclosing_func)
-        elif isinstance(node, HirCall):
-            self._scan_for_outer(node.callee, nested_func, enclosing_func)
-            for arg in node.args:
-                self._scan_for_outer(arg, nested_func, enclosing_func)
-            for arg in node.kwargs.values():
-                self._scan_for_outer(arg, nested_func, enclosing_func)
-        elif isinstance(node, HirTupleLiteral):
-            for element in node.elements:
-                self._scan_for_outer(element, nested_func, enclosing_func)
-        elif isinstance(node, HirFunction):
-            self._find_outer_refs(node, enclosing_func)
     
     def _resolve_class_body(self, cls: HirClass):
         prev_scope = self._current_scope
@@ -251,6 +209,7 @@ class NameResolver:
                 raise NameResolutionError(f"Local function {source_name} cannot redefine another local function")
     
     def _resolve_var_decl(self, decl: HirVarDecl):
+        self._resolve_type_exprs(decl.type_annotation)
         existing = self._current_scope.lookup(decl.name)
         if existing and existing is not decl:
             # Variable already defined in this scope → this is an assignment
@@ -261,6 +220,24 @@ class NameResolver:
             self._current_scope.define(decl.name, decl)
         if decl.initializer:
             self._resolve_expr(decl.initializer)
+            self._resolve_lambda_alias_initializer(decl.initializer)
+
+    def _resolve_lambda_alias_initializer(self, initializer: HirExpression) -> None:
+        if not isinstance(initializer, HirNameRef):
+            return
+        func = initializer.resolved_def
+        if not isinstance(func, HirFunction):
+            return
+        if not getattr(func, "_lambda_function", False):
+            return
+        if getattr(func, "_lambda_resolved_in_enclosing_scope", False):
+            return
+
+        func._lambda_resolved_in_enclosing_scope = True
+        func._lambda_enclosing_function = self._current_function
+        func._lambda_enclosing_scope = self._current_scope
+        self._resolve_function_body(func)
+        self._find_outer_refs(func, self._current_function)
     
     def _resolve_stmt(self, stmt: HirStatement):
         stmt.scope = self._current_scope
@@ -274,8 +251,8 @@ class NameResolver:
         elif isinstance(stmt, HirDel):
             self._resolve_expr(stmt.target)
         elif isinstance(stmt, HirAssign):
-            self._resolve_expr(stmt.target)
             self._resolve_expr(stmt.value)
+            self._resolve_assignment_target(stmt.target)
         elif isinstance(stmt, HirIf):
             self._resolve_expr(stmt.cond)
             for s in stmt.then_body: self._resolve_stmt(s)
@@ -325,14 +302,19 @@ class NameResolver:
                 target = self._current_scope.parent.lookup(name) if self._current_scope.parent else None
                 if target:
                     self._current_scope.define(name, target)
+                    if isinstance(target, HirVarDecl) and isinstance(self._current_function, HirFunction):
+                        if target not in self._current_function.captured_vars:
+                            self._current_function.captured_vars.append(target)
+                        if target not in self._current_function.captured_by_ref:
+                            self._current_function.captured_by_ref.append(target)
         elif isinstance(stmt, HirGlobal):
-            scope = self._current_scope
-            while scope.parent:
-                scope = scope.parent
             for name in stmt.names:
-                target = scope.lookup(name)
-                if target:
-                    self._current_scope.define(name, target)
+                target = self._module_scope.lookup_local(name)
+                if target is None:
+                    raise NameResolutionError(f"global variable {name} is not defined at module level")
+                if not isinstance(target, HirVarDecl):
+                    raise NameResolutionError(f"global {name} does not name a module variable")
+                self._current_scope.define(name, target)
         elif isinstance(stmt, HirFunction):
             # Local functions are ordinary local bindings. They do not
             # participate in overload sets; if they share an outer name,
@@ -342,80 +324,3 @@ class NameResolver:
             stmt._local_function = True
             self._current_scope.define(source_name, stmt)
             self._resolve_function_body(stmt)
-    
-    def _resolve_expr(self, expr: HirExpression):
-        expr.scope = self._current_scope
-        if isinstance(expr, HirNameRef):
-            target = self._current_scope.lookup(expr.name)
-            if target:
-                expr.resolved_def = target
-        elif isinstance(expr, HirBinOp):
-            self._resolve_expr(expr.left)
-            self._resolve_expr(expr.right)
-        elif isinstance(expr, HirUnaryOp):
-            self._resolve_expr(expr.operand)
-        elif isinstance(expr, HirCall):
-            self._resolve_expr(expr.callee)
-            for arg in expr.args:
-                self._resolve_expr(arg)
-            for arg in expr.kwargs.values():
-                self._resolve_expr(arg)
-        elif isinstance(expr, HirTupleLiteral):
-            for element in expr.elements:
-                self._resolve_expr(element)
-        elif isinstance(expr, HirListLiteral):
-            for element in expr.elements:
-                self._resolve_expr(element)
-        elif isinstance(expr, HirSetLiteral):
-            for element in expr.elements:
-                self._resolve_expr(element)
-        elif isinstance(expr, HirDictLiteral):
-            for key, value in expr.entries:
-                self._resolve_expr(key)
-                self._resolve_expr(value)
-        elif isinstance(expr, HirArrayConsExpr):
-            for element in expr.elements:
-                self._resolve_expr(element)
-        elif isinstance(expr, HirLiteral):
-            pass
-        elif isinstance(expr, HirTernary):
-            self._resolve_expr(expr.cond)
-            self._resolve_expr(expr.true_val)
-            self._resolve_expr(expr.false_val)
-        elif isinstance(expr, HirSubscript):
-            self._resolve_expr(expr.obj)
-            self._resolve_expr(expr.index)
-        elif isinstance(expr, HirSlice):
-            if expr.start:
-                self._resolve_expr(expr.start)
-            if expr.stop:
-                self._resolve_expr(expr.stop)
-            if expr.step:
-                self._resolve_expr(expr.step)
-        elif isinstance(expr, HirAttr):
-            self._resolve_expr(expr.obj)
-        elif isinstance(expr, HirVarDecl):
-            self._resolve_var_decl(expr)
-        elif isinstance(expr, HirRefExpr):
-            self._resolve_expr(expr.target)
-        elif isinstance(expr, HirCrefExpr):
-            self._resolve_expr(expr.target)
-        elif isinstance(expr, HirCrefLoadExpr):
-            self._resolve_expr(expr.source)
-        elif isinstance(expr, HirVrefExpr):
-            self._resolve_expr(expr.target)
-        elif isinstance(expr, HirVariantConsExpr):
-            self._resolve_expr(expr.value)
-        elif isinstance(expr, HirUnsafeCastExpr):
-            self._resolve_expr(expr.value)
-        elif isinstance(expr, HirNewExpr):
-            for arg in expr.args:
-                self._resolve_expr(arg)
-            for arg in expr.kwargs.values():
-                self._resolve_expr(arg)
-        elif isinstance(expr, HirIsinstance):
-            self._resolve_expr(expr.expr)
-        elif isinstance(expr, HirTypeExpr):
-            self._resolve_expr(expr.expr)
-        elif isinstance(expr, HirHasattr):
-            self._resolve_expr(expr.obj)

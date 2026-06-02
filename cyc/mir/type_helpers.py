@@ -34,6 +34,10 @@ class MirTypeHelperMixin:
             return False
         actual = self._canonical_type(actual)
         expected = self._canonical_type(expected)
+        if isinstance(actual, (HirRefType, HirCrefType, HirVrefType)):
+            actual = self._canonical_type(actual.inner)
+        if isinstance(expected, (HirRefType, HirCrefType, HirVrefType)):
+            expected = self._canonical_type(expected.inner)
         if isinstance(actual, HirPrimitiveType) and isinstance(expected, HirPrimitiveType):
             return actual.kind == expected.kind
         if isinstance(actual, HirUnresolvedType) and isinstance(expected, HirUnresolvedType):
@@ -135,12 +139,24 @@ class MirTypeHelperMixin:
             result &= 0x7fffffffffffffff
         return result
 
+    def _runtime_type_id(self, typ: HirType | None) -> int:
+        """Type id exposed by ``type(expr)`` for runtime wrapper types."""
+        typ = self._canonical_type(typ)
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType)):
+            return self._type_id(self._canonical_type(typ.inner))
+        return self._type_id(typ)
+
     def _variant_member_index(self, variant_type: HirVariantType, target_type: HirType) -> int | None:
+        indexes = self._variant_member_indexes(variant_type, target_type)
+        return indexes[0] if indexes else None
+
+    def _variant_member_indexes(self, variant_type: HirVariantType, target_type: HirType) -> list[int]:
         target_type = self._canonical_type(target_type)
+        indexes: list[int] = []
         for index, member in enumerate(variant_type.members):
-            if self._types_match(member, target_type):
-                return index
-        return None
+            if self._type_matches(member, target_type):
+                indexes.append(index)
+        return indexes
 
     def _types_match(self, left: HirType | None, right: HirType | None) -> bool:
         return repr(self._canonical_type(left)) == repr(self._canonical_type(right))

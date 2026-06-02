@@ -145,8 +145,16 @@ class MirFunction:
 
 
 @dataclass
+class MirGlobalVar:
+    """A module-level storage slot."""
+    name: str
+    symbol: str
+    type: Any = None
+
+
+@dataclass
 class MirModule:
     """Top-level MIR module."""
     name: str
     functions: list[MirFunction] = field(default_factory=list)
-    global_vars: list[Any] = field(default_factory=list)
+    global_vars: list[MirGlobalVar] = field(default_factory=list)

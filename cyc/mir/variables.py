@@ -9,11 +9,18 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 class VariableLoweringMixin:
     """Lower variable declarations and constructor-backed locals."""
     def _lower_var_decl(self, decl: HirVarDecl):
+        if getattr(decl, "_function_alias", None) is not None:
+            return
+
         mf = self._current_func
         if getattr(decl, '_is_redefinition', False):
             if decl.initializer:
                 val, _ = self._lower_expr(decl.initializer)
                 alloc = self._var_map.get(decl.name)
+                if alloc is None:
+                    target = getattr(decl, "_redefined_target", None)
+                    if isinstance(target, HirVarDecl) and getattr(target, "is_global", False):
+                        alloc = self._module_global_for_decl(target)
                 if alloc:
                     if hasattr(alloc, 'type_hint') and alloc.type_hint:
                         cls_name = alloc.type_hint
@@ -90,23 +97,6 @@ class VariableLoweringMixin:
         mf = self._current_func
         call = decl.initializer
         class_name = call.callee.name
-        mangled = f"{class_name}____init__"
-
-        # Check for overloads: look up class init methods before emitting the call.
-        target = call.callee.resolved_def
-        if isinstance(target, HirClass):
-            for member in target.members:
-                if not isinstance(member, HirFunction):
-                    continue
-                is_init = member.name == '__init__' or member.name == mangled or member.name.endswith('____init__')
-                if is_init and len(member.params) - 1 == len(call.args):
-                    mangled = member.name if member.name.startswith(f"{class_name}__") else f"{class_name}__{member.name}"
-                    break
-                if hasattr(member, '_overloads'):
-                    for ol in member._overloads:
-                        if len(ol.params) - 1 == len(call.args):
-                            mangled = ol.name if ol.name.startswith(f"{class_name}__") else f"{class_name}__{ol.name}"
-                            break
 
         self._cleanup_vars.append(("class", decl.name, class_name))
 
@@ -116,15 +106,11 @@ class VariableLoweringMixin:
             opcode=Opcode.ALLOCA, dest=alloc_var,
         ))
         self._var_map[decl.name] = alloc_var
-        
-        args = [alloc_var]
-        for arg in call.args:
-            av, _ = self._lower_expr(arg)
-            args.append(av)
-        
-        v = mf.new_var("call")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL, dest=v,
-            lhs=MirOperand(kind='const', value=mangled),
-            rhs=MirOperand(kind='const', value=args),
-        ))
+
+        ctor = self._resolved_constructor_for_call(call)
+        self._emit_constructor_call(
+            class_name=class_name,
+            self_var=alloc_var,
+            ctor=ctor,
+            args=self._lower_constructor_arg_exprs(ctor, call),
+        )

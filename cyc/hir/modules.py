@@ -99,6 +99,7 @@ def load_semantic_hir(
         return compiled[cache_key]
 
     hir_module, builder = _build_hir(filepath)
+    _tag_module_origin(hir_module)
     inject_builtins(hir_module)
 
     if include_entry_declarations:
@@ -159,12 +160,27 @@ def _inject_entry_declarations(hir_module: HirModule, module_name: str, builder:
         name="__name__",
         initializer=HirLiteral(value=module_name, kind="str"),
     )
+    name_decl._origin_module_name = module_name
+    name_decl._module_order = len(hir_module.body)
     hir_module.declarations.append(name_decl)
     hir_module.body.append(name_decl)
     if hasattr(builder, "_lambdas"):
         for lam in builder._lambdas:
+            lam._origin_module_name = module_name
+            lam._module_order = len(hir_module.body)
             hir_module.declarations.append(lam)
             hir_module.body.append(lam)
+
+
+def _tag_module_origin(hir_module: HirModule) -> None:
+    for index, decl in enumerate(hir_module.body):
+        decl._origin_module_name = hir_module.name
+        decl._module_order = index
+        if isinstance(decl, HirClass):
+            for member_index, member in enumerate(decl.members):
+                member._origin_module_name = hir_module.name
+                member._module_order = index
+                member._class_member_order = member_index
 
 
 def _predeclare_signature_scope(hir_module: HirModule) -> None:

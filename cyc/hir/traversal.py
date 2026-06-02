@@ -1,0 +1,104 @@
+"""Shared traversal helpers for HIR trees."""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import (
+    HirAssign,
+    HirAttr,
+    HirBinOp,
+    HirCall,
+    HirClass,
+    HirCrefLoadExpr,
+    HirDictLiteral,
+    HirExprStmt,
+    HirFor,
+    HirFunction,
+    HirIf,
+    HirListLiteral,
+    HirRaise,
+    HirReturn,
+    HirSetLiteral,
+    HirTernary,
+    HirTry,
+    HirTupleLiteral,
+    HirUnaryOp,
+    HirVariantConsExpr,
+    HirVarDecl,
+    HirWhile,
+)
+
+
+def walk_hir(nodes):
+    """Yield nodes and recursive expression/statement children in preorder."""
+    for node in nodes:
+        yield node
+        yield from walk_hir_children(node)
+
+
+def walk_hir_children(node):
+    """Yield recursive semantic children of one HIR node."""
+    children = direct_hir_children(node)
+    if children:
+        yield from walk_hir(children)
+
+
+def direct_hir_children(node) -> list:
+    """Return direct HIR child nodes for common expression/statement forms."""
+    if isinstance(node, HirCall):
+        return [node.callee, *node.args, *node.kwargs.values()]
+    if isinstance(node, HirReturn):
+        return [node.value] if node.value else []
+    if isinstance(node, HirExprStmt):
+        return [node.expr]
+    if isinstance(node, HirVarDecl):
+        return [node.initializer] if node.initializer else []
+    if isinstance(node, HirAssign):
+        return [node.target, node.value]
+    if isinstance(node, HirIf):
+        children = [node.cond, *node.then_body]
+        for cond, body in node.elif_clauses:
+            children.extend([cond, *body])
+        if node.else_body:
+            children.extend(node.else_body)
+        return children
+    if isinstance(node, HirWhile):
+        return [node.cond, *node.body]
+    if isinstance(node, HirFor):
+        return [node.iterable, *node.body]
+    if isinstance(node, HirTry):
+        children = list(node.body)
+        for _, _, body in node.catch_clauses:
+            children.extend(body)
+        return children
+    if isinstance(node, HirRaise):
+        return [node.expr] if node.expr else []
+    if isinstance(node, HirFunction):
+        return list(node.body)
+    if isinstance(node, HirClass):
+        return list(node.members)
+    if isinstance(node, HirBinOp):
+        return [node.left, node.right]
+    if isinstance(node, HirUnaryOp):
+        return [node.operand]
+    if isinstance(node, HirTernary):
+        return [node.cond, node.true_val, node.false_val]
+    if isinstance(node, HirAttr):
+        return [node.obj]
+    if isinstance(node, HirVariantConsExpr):
+        return [node.value]
+    if isinstance(node, HirCrefLoadExpr):
+        return [node.source]
+    if isinstance(node, (HirTupleLiteral, HirListLiteral, HirSetLiteral)):
+        return list(node.elements)
+    if isinstance(node, HirDictLiteral):
+        children = []
+        for key, value in node.entries:
+            children.extend([key, value])
+        return children
+    return []
+
+
+def walk_functions(nodes):
+    for node in walk_hir(nodes):
+        if isinstance(node, HirFunction):
+            yield node

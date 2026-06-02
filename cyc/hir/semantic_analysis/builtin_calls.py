@@ -61,7 +61,7 @@ class BuiltinCallInferenceMixin:
         if isinstance(resolved_obj_type, HirSetType) and expr.callee.name == "add":
             self._infer_set_add(expr, resolved_obj_type)
             return True
-        if isinstance(resolved_obj_type, (HirDictType, HirSetType)) and expr.callee.name == "contains":
+        if isinstance(resolved_obj_type, (HirListType, HirArrayType, HirTupleType, HirDictType, HirSetType)) and expr.callee.name == "contains":
             self._infer_contains(expr, resolved_obj_type)
             return True
         if isinstance(resolved_obj_type, (HirDictType, HirSetType)) and expr.callee.name == "remove":
@@ -142,12 +142,21 @@ class BuiltinCallInferenceMixin:
         self._check_assignable(set_type.inner, expr.args[0].resolved_type)
         expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
 
-    def _infer_contains(self, expr: HirCall, collection_type: HirDictType | HirSetType) -> None:
+    def _infer_contains(self, expr: HirCall, collection_type: HirListType | HirArrayType | HirTupleType | HirDictType | HirSetType) -> None:
         if len(expr.args) != 1 or expr.kwargs:
             raise self._type_error_cls(f"{expr.callee.name} expects exactly one positional argument")
-        key_type = collection_type.key if isinstance(collection_type, HirDictType) else collection_type.inner
-        self._check_hashable_runtime_type(key_type, "dict key" if isinstance(collection_type, HirDictType) else "set element")
-        self._check_assignable(key_type, expr.args[0].resolved_type)
+        if isinstance(collection_type, HirDictType):
+            key_type = collection_type.key
+            self._check_hashable_runtime_type(key_type, "dict key")
+            self._check_assignable(key_type, expr.args[0].resolved_type)
+        elif isinstance(collection_type, HirSetType):
+            key_type = collection_type.inner
+            self._check_hashable_runtime_type(key_type, "set element")
+            self._check_assignable(key_type, expr.args[0].resolved_type)
+        elif isinstance(collection_type, (HirListType, HirArrayType)):
+            self._check_assignable(collection_type.inner, expr.args[0].resolved_type)
+        else:
+            self._check_tuple_membership_comparable(expr.args[0].resolved_type, collection_type)
         expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
 
     def _infer_remove(self, expr: HirCall, collection_type: HirDictType | HirSetType) -> None:

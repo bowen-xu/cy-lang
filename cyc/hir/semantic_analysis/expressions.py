@@ -109,6 +109,8 @@ class ExpressionInferenceMixin:
                 target = expr.callee.resolved_def
                 if self._infer_builtin_name_call(expr):
                     return
+                if isinstance(target, HirVarDecl) and getattr(target, "_function_alias", None) is not None:
+                    target = target._function_alias
                 if isinstance(target, HirFunction):
                     selected = target if getattr(target, '_local_function', False) else self._resolve_function_call(expr) or target
                     # Monomorphize if generic
@@ -124,6 +126,11 @@ class ExpressionInferenceMixin:
                     self._complete_and_coerce_call_args(expr, selected)
                     expr.resolved_type = self._resolve_type(selected.return_type) if selected.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
                 elif isinstance(target, HirClass):
+                    ctor = self._resolve_constructor(target, target.name, expr)
+                    if ctor:
+                        expr.resolved_ctor = ctor
+                    elif expr.args or expr.kwargs:
+                        raise self._type_error_cls(f"{target.name} has no __init__ accepting arguments")
                     expr.resolved_type = HirUnresolvedType(name=target.name)
                     expr.resolved_type._field_types = getattr(target, '_field_types', {})
                 elif target is None and expr.callee.name not in BUILTIN_CALL_NAMES and expr.callee.name not in BUILTIN_EXCEPTIONS and not self._grounding.is_function(expr.callee.name):
@@ -209,11 +216,15 @@ class ExpressionInferenceMixin:
                 if isinstance(container, HirDictType):
                     self._check_hashable_runtime_type(container.key, "dict key")
                     self._check_assignable(container.key, lt)
+                elif isinstance(container, HirArrayType):
+                    self._check_assignable(container.inner, lt)
                 elif isinstance(container, HirListType):
                     self._check_assignable(container.inner, lt)
                 elif isinstance(container, HirSetType):
                     self._check_hashable_runtime_type(container.inner, "set element")
                     self._check_assignable(container.inner, lt)
+                elif isinstance(container, HirTupleType):
+                    self._check_tuple_membership_comparable(lt, container)
                 elif self._is_dict_view_type(container):
                     if container.name == "dict.values":
                         self._check_assignable(getattr(container, "value", HirUnresolvedType(name="?")), lt)
@@ -269,6 +280,21 @@ class ExpressionInferenceMixin:
                 self._check_assignable(left_elem, right_elem)
             except Exception:
                 self._check_assignable(right_elem, left_elem)
+
+    def _check_tuple_membership_comparable(self, value_type: HirType, tuple_type: HirTupleType) -> None:
+        if not tuple_type.elements:
+            return
+        for elem_type in tuple_type.elements:
+            try:
+                self._check_assignable(elem_type, value_type)
+                return
+            except Exception:
+                try:
+                    self._check_assignable(value_type, elem_type)
+                    return
+                except Exception:
+                    pass
+        raise self._type_error_cls(f"Cannot compare {value_type} with any element of {tuple_type}")
 
     def _operator_method_name(self, op: str) -> str | None:
         return {

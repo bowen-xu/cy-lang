@@ -3,8 +3,12 @@
 from cyc.hir.nodes import *
 from cyc.hir.semantic_analysis.builtin_calls import BuiltinCallInferenceMixin
 from cyc.hir.semantic_analysis.calls import CallInferenceMixin
+from cyc.hir.semantic_analysis.classes import ClassInferenceMixin
+from cyc.hir.semantic_analysis.constructors import ConstructorInferenceMixin
+from cyc.hir.semantic_analysis.exceptions import ExceptionInferenceMixin
 from cyc.hir.semantic_analysis.expression_forms import ExpressionFormInferenceMixin
 from cyc.hir.semantic_analysis.expressions import ExpressionInferenceMixin
+from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
 from cyc.hir.semantic_analysis.loops import LoopInferenceMixin
 from cyc.hir.semantic_analysis.refs import CrefTypeSupportMixin
 from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
@@ -19,9 +23,13 @@ class TypeInferError(Exception):
 class TypeInferrer(
     BuiltinCallInferenceMixin,
     CallInferenceMixin,
+    ClassInferenceMixin,
+    ConstructorInferenceMixin,
     CrefTypeSupportMixin,
+    ExceptionInferenceMixin,
     ExpressionFormInferenceMixin,
     ExpressionInferenceMixin,
+    FlowInferenceMixin,
     LoopInferenceMixin,
     VariantTypeSupportMixin,
     TypeCheckSupportMixin,
@@ -50,18 +58,23 @@ class TypeInferrer(
         self._deleted_refs: set[str] = set()  # definitely deleted ref variables
         self._mono_instances: list[HirFunction] = []  # monomorphized functions to register
         self._current_return_type: HirType | None = None
+        self._infer_current_return_type = False
         self._classes: dict[str, HirClass] = {}
         self._grounding: GroundingSpace = grounding_for_module(None)
         self._module: HirModule | None = None
         self._module_assigned: set[str] = set()
         self._current_class: HirClass | None = None
         self._current_generic_params: list[HirGenericParam] = []
+        self._inferred_functions: set[int] = set()
+        self._inferring_functions: set[int] = set()
     
     def infer(self, module: HirModule):
         self._assigned = set()
         self._deleted_refs = set()
         self._mono_instances = []
         self._module = module
+        self._inferred_functions = set()
+        self._inferring_functions = set()
         self._classes = {decl.name: decl for decl in module.declarations if isinstance(decl, HirClass)}
         self._grounding = grounding_for_module(module.name)
         self._module_assigned = {
@@ -86,37 +99,20 @@ class TypeInferrer(
         elif isinstance(node, HirVarDecl):
             self._infer_var_decl(node)
     
-    def _infer_class(self, cls: HirClass):
-        """Infer field types from __init__ and assign to class metadata."""
-        prev_class = self._current_class
-        self._current_class = cls
-        fields: dict[str, HirType] = {}
-        methods: dict[str, HirFunction] = {}
-        functions = [member for member in cls.members if isinstance(member, HirFunction)]
-        for member in functions:
-            methods[member.source_name or member.name] = member
-        for member in functions:
-            if member.name == '__init__' or member.name.endswith('__init__'):
-                self._infer_function(member)
-                for stmt in member.body:
-                    if isinstance(stmt, HirAssign):
-                        target = stmt.target
-                        if isinstance(target, HirAttr) and isinstance(target.obj, HirNameRef) and target.obj.name == 'self':
-                            fields[target.name] = stmt.value.resolved_type
-        cls._field_types = fields
-        cls._method_defs = methods
-        for member in functions:
-            if not (member.name == '__init__' or member.name.endswith('__init__')):
-                self._infer_function(member)
-        self._current_class = prev_class
-
     def _infer_function(self, func: HirFunction):
+        if id(func) in self._inferred_functions:
+            return
+        if id(func) in self._inferring_functions:
+            return
+        self._inferring_functions.add(id(func))
         prev_return_type = self._current_return_type
+        prev_infer_current_return_type = self._infer_current_return_type
         prev_assigned = self._assigned
         prev_deleted_refs = self._deleted_refs
         prev_grounding = self._grounding
         prev_generic_params = self._current_generic_params
         prev_const_method_self = getattr(self, "_const_method_self", False)
+        self._infer_current_return_type = getattr(func, "_lambda_function", False) and func.return_type is None
         self._current_return_type = self._resolve_type(func.return_type) if func.return_type else None
         self._assigned = set(self._module_assigned)
         self._deleted_refs = set()
@@ -134,14 +130,21 @@ class TypeInferrer(
                     param.default = self._coerce_argument_expr(param.default, param_type)
                     self._check_assignable(param_type, param.default.resolved_type)
             self._assigned.add(param.name)
+        for captured in getattr(func, "captured_vars", []):
+            self._assigned.add(captured.name)
         for stmt in func.body:
             self._infer_stmt(stmt)
+        if self._infer_current_return_type and self._current_return_type is not None:
+            func.return_type = self._current_return_type
         self._current_return_type = prev_return_type
+        self._infer_current_return_type = prev_infer_current_return_type
         self._assigned = prev_assigned
         self._deleted_refs = prev_deleted_refs
         self._grounding = prev_grounding
         self._current_generic_params = prev_generic_params
         self._const_method_self = prev_const_method_self
+        self._inferring_functions.discard(id(func))
+        self._inferred_functions.add(id(func))
     
     def _infer_var_decl(self, decl: HirVarDecl):
         if getattr(decl, '_is_redefinition', False):
@@ -149,6 +152,8 @@ class TypeInferrer(
             if decl.initializer:
                 self._infer_expr(decl.initializer)
                 if isinstance(target, HirVarDecl) and target.resolved_type:
+                    if getattr(target, "is_const", False) or getattr(decl, "is_const", False):
+                        raise TypeInferError(f"Cannot reassign const variable {decl.name}")
                     if isinstance(self._resolve_type(target.resolved_type), HirCrefType):
                         raise TypeInferError(f"Cannot reassign cref variable {decl.name}")
                     if self._is_variant_target(target.resolved_type) and not isinstance(decl.initializer, HirVariantConsExpr):
@@ -161,6 +166,16 @@ class TypeInferrer(
 
         if decl.initializer:
             self._infer_expr(decl.initializer)
+            alias_target = self._function_alias_target(decl.initializer)
+            if alias_target is not None:
+                self._ensure_function_inferred(alias_target)
+                decl._function_alias = alias_target
+                decl.resolved_type = HirFuncType(
+                    params=[param.type_annotation or HirUnresolvedType(name="?") for param in alias_target.params],
+                    return_type=alias_target.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
+                )
+                self._assigned.add(decl.name)
+                return
             inferred = decl.initializer.resolved_type
             if decl.type_annotation and inferred:
                 decl_type = self._resolve_type(decl.type_annotation)
@@ -177,10 +192,31 @@ class TypeInferrer(
                     elif isinstance(resolved_decl, HirSetType):
                         decl.initializer.resolved_type = resolved_decl
             decl.resolved_type = decl.type_annotation or inferred
+            self._check_supported_module_global_type(decl)
             self._assigned.add(decl.name)
             self._mark_ref_reassigned(decl.name)
         elif decl.type_annotation:
             decl.resolved_type = self._resolve_type(decl.type_annotation)
+            self._check_supported_module_global_type(decl)
+
+    def _check_supported_module_global_type(self, decl: HirVarDecl) -> None:
+        if not getattr(decl, "is_global", False) or decl.is_const:
+            return
+        typ = self._resolve_type(decl.resolved_type or decl.type_annotation)
+        if isinstance(typ, HirUnresolvedType) and typ.name in self._classes:
+            raise TypeInferError(
+                f"module global class value {decl.name} is not supported yet; "
+                "use ref[T] with new T(...) or keep the object local"
+            )
+
+    def _function_alias_target(self, expr: HirExpression) -> HirFunction | None:
+        if isinstance(expr, HirNameRef) and isinstance(expr.resolved_def, HirFunction):
+            return expr.resolved_def
+        return None
+
+    def _ensure_function_inferred(self, func: HirFunction) -> None:
+        if func.return_type is None or id(func) not in self._inferred_functions:
+            self._infer_function(func)
 
     def _mark_ref_reassigned(self, name: str) -> None:
         self._deleted_refs.discard(name)
@@ -198,6 +234,10 @@ class TypeInferrer(
         elif isinstance(stmt, HirReturn):
             if stmt.value:
                 self._infer_expr(stmt.value)
+                if self._infer_current_return_type and self._current_return_type is None:
+                    self._current_return_type = stmt.value.resolved_type
+                if self._current_return_type is None:
+                    raise TypeInferError("Cannot return a value from a function without an explicit return type")
                 if self._current_return_type:
                     stmt.value = self._coerce_cref_rvalue(stmt.value, self._current_return_type)
                     if self._is_variant_target(self._current_return_type) and not isinstance(stmt.value, HirVariantConsExpr):
@@ -213,6 +253,8 @@ class TypeInferrer(
             if isinstance(stmt.target, HirNameRef):
                 target = stmt.target.resolved_def
                 if isinstance(target, HirVarDecl) and target.resolved_type:
+                    if getattr(target, "is_const", False):
+                        raise TypeInferError(f"Cannot reassign const variable {stmt.target.name}")
                     if isinstance(self._resolve_type(target.resolved_type), HirCrefType):
                         raise TypeInferError(f"Cannot reassign cref variable {stmt.target.name}")
                     if self._is_variant_target(target.resolved_type) and not isinstance(stmt.value, HirVariantConsExpr):
@@ -229,7 +271,13 @@ class TypeInferrer(
                     if isinstance(target_expr, HirNameRef):
                         target = target_expr.resolved_def
                         if isinstance(target, HirVarDecl) and target.resolved_type:
+                            if getattr(target, "is_const", False):
+                                raise TypeInferError(f"Cannot reassign const variable {target_expr.name}")
+                            if isinstance(self._resolve_type(target.resolved_type), HirCrefType):
+                                raise TypeInferError(f"Cannot reassign cref variable {target_expr.name}")
                             self._check_assignable(target.resolved_type, value_type)
+                        elif isinstance(target, HirVarDecl):
+                            target.resolved_type = value_type
                         self._assigned.add(target_expr.name)
                         self._mark_ref_reassigned(target_expr.name)
                     elif isinstance(target_expr, HirAttr):
@@ -264,56 +312,18 @@ class TypeInferrer(
                 raise TypeInferError("del currently supports only ref[class] and ref[array[T, N]]")
             self._mark_deleted_ref_name(stmt.target)
         elif isinstance(stmt, HirIf):
-            self._infer_expr(stmt.cond)
-            incoming_deleted_refs = set(self._deleted_refs)
-            branch_deleted_sets = []
-            self._deleted_refs = set(incoming_deleted_refs)
-            for s in stmt.then_body: self._infer_stmt(s)
-            branch_deleted_sets.append(set(self._deleted_refs))
-            for c, b in stmt.elif_clauses:
-                self._infer_expr(c)
-                self._deleted_refs = set(incoming_deleted_refs)
-                for s in b: self._infer_stmt(s)
-                branch_deleted_sets.append(set(self._deleted_refs))
-            if stmt.else_body:
-                self._deleted_refs = set(incoming_deleted_refs)
-                for s in stmt.else_body: self._infer_stmt(s)
-                branch_deleted_sets.append(set(self._deleted_refs))
-            else:
-                branch_deleted_sets.append(set(incoming_deleted_refs))
-            self._deleted_refs = set.intersection(*branch_deleted_sets) if branch_deleted_sets else incoming_deleted_refs
+            self._infer_if_stmt(stmt)
         elif isinstance(stmt, HirWhile):
-            self._infer_expr(stmt.cond)
-            incoming_deleted_refs = set(self._deleted_refs)
-            for s in stmt.body: self._infer_stmt(s)
-            self._deleted_refs = incoming_deleted_refs
+            self._infer_while_stmt(stmt)
         elif isinstance(stmt, HirFor):
-            self._infer_for_stmt(stmt)
+            self._infer_for_stmt_flow(stmt)
         elif isinstance(stmt, HirTry):
-            incoming_deleted_refs = set(self._deleted_refs)
-            for s in stmt.body: self._infer_stmt(s)
-            body_deleted_refs = set(self._deleted_refs)
-            catch_decls = getattr(stmt, "_catch_decls", [])
-            int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-            catch_deleted_sets = []
-            for index, (exc_type, as_name, body) in enumerate(stmt.catch_clauses):
-                was_assigned = as_name in self._assigned if as_name else False
-                self._deleted_refs = set(incoming_deleted_refs)
-                if as_name:
-                    catch_decl = catch_decls[index] if index < len(catch_decls) else None
-                    if isinstance(catch_decl, HirVarDecl):
-                        catch_decl.resolved_type = int64_type
-                    self._assigned.add(as_name)
-                for s in body: self._infer_stmt(s)
-                catch_deleted_sets.append(set(self._deleted_refs))
-                if as_name:
-                    if not was_assigned:
-                        self._assigned.discard(as_name)
-            all_paths = [body_deleted_refs] + catch_deleted_sets
-            self._deleted_refs = set.intersection(*all_paths) if all_paths else body_deleted_refs
+            self._infer_try_stmt(stmt)
         elif isinstance(stmt, HirRaise):
-            pass  # no value to infer
+            self._infer_raise_stmt(stmt)
         elif isinstance(stmt, HirNonlocal):
             pass
         elif isinstance(stmt, HirGlobal):
             pass
+        elif isinstance(stmt, HirFunction):
+            self._infer_function(stmt)

@@ -1,0 +1,144 @@
+"""Expression and type traversal for name resolution."""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import *
+
+
+class ExpressionNameResolutionMixin:
+    """Resolve names that appear inside HIR expressions and type expressions."""
+
+    def _resolve_assignment_target(self, target: HirExpression) -> None:
+        target.scope = self._current_scope
+        if isinstance(target, HirNameRef):
+            resolved = self._current_scope.lookup_local(target.name)
+            if resolved is None:
+                resolved = HirVarDecl(name=target.name)
+                resolved._implicit_from_assignment = True
+                self._current_scope.define(target.name, resolved)
+            target.resolved_def = resolved
+            return
+        if isinstance(target, HirTupleLiteral):
+            for element in target.elements:
+                self._resolve_assignment_target(element)
+            return
+        if isinstance(target, HirAttr):
+            self._resolve_expr(target.obj)
+            return
+        if isinstance(target, HirSubscript):
+            self._resolve_expr(target.obj)
+            self._resolve_expr(target.index)
+            return
+        if isinstance(target, HirCall):
+            self._resolve_expr(target)
+            return
+        self._resolve_expr(target)
+
+    def _resolve_expr(self, expr: HirExpression):
+        expr.scope = self._current_scope
+        if isinstance(expr, HirNameRef):
+            target = self._current_scope.lookup(expr.name)
+            if target:
+                expr.resolved_def = target
+        elif isinstance(expr, HirBinOp):
+            self._resolve_expr(expr.left)
+            self._resolve_expr(expr.right)
+        elif isinstance(expr, HirUnaryOp):
+            self._resolve_expr(expr.operand)
+        elif isinstance(expr, HirCall):
+            self._resolve_expr(expr.callee)
+            for arg in expr.args:
+                self._resolve_expr(arg)
+            for arg in expr.kwargs.values():
+                self._resolve_expr(arg)
+        elif isinstance(expr, HirTupleLiteral):
+            for element in expr.elements:
+                self._resolve_expr(element)
+        elif isinstance(expr, HirListLiteral):
+            for element in expr.elements:
+                self._resolve_expr(element)
+        elif isinstance(expr, HirSetLiteral):
+            for element in expr.elements:
+                self._resolve_expr(element)
+        elif isinstance(expr, HirDictLiteral):
+            for key, value in expr.entries:
+                self._resolve_expr(key)
+                self._resolve_expr(value)
+        elif isinstance(expr, HirArrayConsExpr):
+            self._resolve_type_exprs(expr.element_type)
+            self._resolve_array_size_expr(expr.size)
+            for element in expr.elements:
+                self._resolve_expr(element)
+        elif isinstance(expr, HirLiteral):
+            pass
+        elif isinstance(expr, HirTernary):
+            self._resolve_expr(expr.cond)
+            self._resolve_expr(expr.true_val)
+            self._resolve_expr(expr.false_val)
+        elif isinstance(expr, HirSubscript):
+            self._resolve_expr(expr.obj)
+            self._resolve_expr(expr.index)
+        elif isinstance(expr, HirSlice):
+            if expr.start:
+                self._resolve_expr(expr.start)
+            if expr.stop:
+                self._resolve_expr(expr.stop)
+            if expr.step:
+                self._resolve_expr(expr.step)
+        elif isinstance(expr, HirAttr):
+            self._resolve_expr(expr.obj)
+        elif isinstance(expr, HirVarDecl):
+            self._resolve_var_decl(expr)
+        elif isinstance(expr, HirRefExpr):
+            self._resolve_expr(expr.target)
+        elif isinstance(expr, HirCrefExpr):
+            self._resolve_expr(expr.target)
+        elif isinstance(expr, HirCrefLoadExpr):
+            self._resolve_expr(expr.source)
+        elif isinstance(expr, HirVrefExpr):
+            self._resolve_type_exprs(expr.target_type)
+            self._resolve_expr(expr.target)
+        elif isinstance(expr, HirVariantConsExpr):
+            self._resolve_type_exprs(expr.variant_type)
+            self._resolve_expr(expr.value)
+        elif isinstance(expr, HirUnsafeCastExpr):
+            self._resolve_type_exprs(expr.target_type)
+            self._resolve_expr(expr.value)
+        elif isinstance(expr, HirNewExpr):
+            self._resolve_type_exprs(expr.target_type)
+            for arg in expr.args:
+                self._resolve_expr(arg)
+            for arg in expr.kwargs.values():
+                self._resolve_expr(arg)
+        elif isinstance(expr, HirIsinstance):
+            self._resolve_expr(expr.expr)
+        elif isinstance(expr, HirTypeExpr):
+            self._resolve_expr(expr.expr)
+        elif isinstance(expr, HirHasattr):
+            self._resolve_expr(expr.obj)
+
+    def _resolve_type_exprs(self, typ) -> None:
+        if typ is None:
+            return
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType)):
+            self._resolve_type_exprs(typ.inner)
+        elif isinstance(typ, HirListType):
+            self._resolve_type_exprs(typ.inner)
+        elif isinstance(typ, HirDictType):
+            self._resolve_type_exprs(typ.key)
+            self._resolve_type_exprs(typ.value)
+        elif isinstance(typ, HirSetType):
+            self._resolve_type_exprs(typ.inner)
+        elif isinstance(typ, HirTupleType):
+            for element_type in typ.elements:
+                self._resolve_type_exprs(element_type)
+        elif isinstance(typ, HirArrayType):
+            self._resolve_type_exprs(typ.inner)
+            self._resolve_array_size_expr(typ.size)
+        elif isinstance(typ, (HirVariantType, HirUnionType)):
+            for member in typ.members:
+                self._resolve_type_exprs(member)
+
+    def _resolve_array_size_expr(self, size) -> None:
+        if isinstance(size, HirExpression):
+            self._resolve_expr(size)
