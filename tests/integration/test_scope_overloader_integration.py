@@ -887,6 +887,34 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
             self.assertEqual(jit_execute(link_support_into_module(ir), "main"), 9)
 
+    def test_imported_global_initializer_collects_transitive_global_refs(self):
+        dep = textwrap.dedent("""
+            base: int64 = 5
+            x: int64 = base + 4
+
+            def get() -> int64:
+                return x
+        """)
+        main = textwrap.dedent("""
+            from dep import get
+
+            def main() -> int64:
+                return get()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            path = os.path.join(tmpdir, "main.cy")
+            with open(dep_path, "w") as f:
+                f.write(dep)
+            with open(path, "w") as f:
+                f.write(main)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            self.assertIn('@"dep__base" = internal global i64 0', ir)
+            self.assertIn('@"dep__x" = internal global i64 0', ir)
+            self.assertEqual(jit_execute(link_support_into_module(ir), "main"), 9)
+
     def test_const_type_annotation_marks_const_and_is_evaluated(self):
         source = textwrap.dedent("""
             x: const[int64] = 1 + 2

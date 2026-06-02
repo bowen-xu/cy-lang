@@ -1,0 +1,903 @@
+import unittest
+
+from cyc.hir.modules import ModuleLoadError
+from cyc.hir.nodes import HirVarDecl
+from cyc.support import jit_execute, link_support_into_module
+from tests.integration.ref_model_helpers import compile_source, function
+
+
+class ContainerIntegrationTests(unittest.TestCase):
+    def test_dict_literal_lookup_assignment_len_and_membership_run(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20}
+                values[2] = 5
+                total = values[1] + values[2] + len(values)
+                if 1 in values:
+                    total = total + 100
+                if 3 not in values:
+                    total = total + 1000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_runtime"), 1117)
+        self.assertIn('call void @"cy_dict_free"', ir)
+
+    def test_list_membership_scans_values(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3]
+                if 2 in values:
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_membership"), 1)
+        self.assertIn('call i8* @"cy_list_get_ref"', ir)
+
+    def test_list_not_in_membership(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3]
+                if 4 not in values:
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_not_in_membership"), 1)
+        self.assertIn('call i8* @"cy_list_get_ref"', ir)
+
+    def test_list_membership_rejects_wrong_value_type(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: list[int64] = [1, 2, 3]
+                    return 1.5 in values
+            """)
+
+    def test_set_literal_add_len_and_membership_run(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: set[int64] = {1, 2, 2}
+                values.add(3)
+                total = len(values)
+                if values.contains(2):
+                    total = total + 10
+                if 4 not in values:
+                    total = total + 100
+                if 3 in values:
+                    total = total + 1000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "set_runtime"), 1113)
+        self.assertIn('call void @"cy_set_free"', ir)
+
+    def test_membership_auto_dereferences_cref_dict_and_set(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                d: dict[int64, int64] = {1: 10, 2: 20}
+                cd: cref[dict[int64, int64]] = d
+                s: set[int64] = {3, 4}
+                cs: cref[set[int64]] = s
+                total = 0
+                if 1 in cd:
+                    total = total + 1
+                if 9 not in cd:
+                    total = total + 10
+                if 3 in cs:
+                    total = total + 100
+                if 8 not in cs:
+                    total = total + 1000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "membership_cref"), 1111)
+
+    def test_membership_auto_dereferences_cref_sequence_containers(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                l: list[int64] = [1, 2, 3]
+                cl: cref[list[int64]] = l
+                a: array[int64, 3] = array[int64, 3]([4, 5, 6])
+                ca: cref[array[int64, 3]] = a
+                t = (7, 8, 9)
+                ct: cref[tuple[int64, int64, int64]] = t
+                total = 0
+                if 2 in cl:
+                    total = total + 1
+                if 10 not in cl:
+                    total = total + 10
+                if 5 in ca:
+                    total = total + 100
+                if 11 not in ca:
+                    total = total + 1000
+                if 8 in ct:
+                    total = total + 10000
+                if 12 not in ct:
+                    total = total + 100000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "membership_cref_sequence"), 111111)
+
+    def test_contains_auto_dereferences_cref_dict_and_set(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                d: dict[int64, int64] = {1: 10, 2: 20}
+                cd: cref[dict[int64, int64]] = d
+                s: set[int64] = {3, 4}
+                cs: cref[set[int64]] = s
+                total = 0
+                if cd.contains(2):
+                    total = total + 1
+                if cs.contains(4):
+                    total = total + 10
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "contains_cref"), 11)
+
+    def test_contains_supports_sequence_containers(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                l: list[int64] = [1, 2, 3]
+                a: array[int64, 3] = array[int64, 3]([4, 5, 6])
+                t = (7, 8, 9)
+                total = 0
+                if l.contains(2):
+                    total = total + 1
+                if not l.contains(10):
+                    total = total + 10
+                if a.contains(5):
+                    total = total + 100
+                if not a.contains(11):
+                    total = total + 1000
+                if t.contains(8):
+                    total = total + 10000
+                if not t.contains(12):
+                    total = total + 100000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "contains_sequence"), 111111)
+
+    def test_contains_auto_dereferences_cref_sequence_containers(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                l: list[int64] = [1, 2, 3]
+                cl: cref[list[int64]] = l
+                a: array[int64, 3] = array[int64, 3]([4, 5, 6])
+                ca: cref[array[int64, 3]] = a
+                t = (7, 8, 9)
+                ct: cref[tuple[int64, int64, int64]] = t
+                total = 0
+                if cl.contains(2):
+                    total = total + 1
+                if ca.contains(5):
+                    total = total + 10
+                if ct.contains(8):
+                    total = total + 100
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "contains_cref_sequence"), 111)
+
+    def test_contains_rejects_wrong_sequence_value_type(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: list[int64] = [1, 2, 3]
+                    return values.contains(1.5)
+            """)
+
+    def test_mutating_set_method_through_cref_is_rejected(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    s: set[int64] = {1}
+                    cs: cref[set[int64]] = s
+                    cs.add(2)
+                    return len(s)
+            """)
+
+    def test_set_subscript_is_rejected(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: set[int64] = {1, 2}
+                    return values[0]
+            """)
+
+    def test_dict_str_key_uses_content_hash_and_equality(self):
+        module, ir = compile_source("""
+            def make_a() -> str:
+                return "a"
+
+            def main() -> int64:
+                key = make_a()
+                values: dict[str, int64] = {"a": 1}
+                values[key] = 3
+                if "a" in values:
+                    return values["a"]
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_str_key"), 3)
+
+    def test_set_str_element_uses_content_hash_and_equality(self):
+        module, ir = compile_source("""
+            def make_a() -> str:
+                return "a"
+
+            def main() -> int64:
+                key = make_a()
+                values: set[str] = {"a"}
+                values.add(key)
+                if key in values:
+                    return len(values)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "set_str_key"), 1)
+
+    def test_empty_dict_uses_declared_key_and_value_types(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[str, int64] = {}
+                values["a"] = 4
+                return values["a"] + len(values)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "empty_dict_declared_type"), 5)
+
+    def test_empty_set_literal_requires_declared_set_type_context(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: set[int64] = {}
+                    return len(values)
+            """)
+
+    def test_empty_set_constructor_uses_declared_element_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: set[str] = set[str]()
+                values.add("a")
+                if "a" in values:
+                    return len(values)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "empty_set_constructor"), 1)
+
+    def test_for_loop_can_iterate_dict_keys(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                total = 0
+                for key in values:
+                    total = total + key
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_for_keys"), 6)
+        self.assertIn('call i8* @"cy_dict_key_ref"', ir)
+
+    def test_dict_subscript_read_rejects_wrong_key_type(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: dict[int64, int64] = {1: 10}
+                    return values[1.5]
+            """)
+
+    def test_dict_subscript_write_rejects_wrong_key_type(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: dict[int64, int64] = {1: 10}
+                    values[1.5] = 20
+                    return 0
+            """)
+
+    def test_dict_subscript_ref_rejects_wrong_key_type(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: dict[int64, int64] = {1: 10}
+                    item: ref[int64] = ref(values[1.5])
+                    return item()
+            """)
+
+    def test_for_loop_can_iterate_dict_values(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                total = 0
+                for value in values.values():
+                    total = total + value
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_for_values"), 60)
+        self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_saved_dict_values_view_can_be_iterated(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                view = values.values()
+                total = 0
+                for value in view:
+                    total = total + value
+                return total
+        """)
+
+        main = function(module, "main")
+        view_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "view")
+        self.assertEqual(repr(view_decl.resolved_type), "Unresolved(dict.values)")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_saved_values_view"), 60)
+        self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_len_direct_dict_values_view(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                return len(values.values())
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_view_len"), 3)
+        self.assertIn('call i64 @"cy_dict_len"', ir)
+
+    def test_dict_values_and_items_loop_targets_are_typed_in_hir(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, float64] = {1: 1.5}
+                for value in values.values():
+                    pass
+                for item in values.items():
+                    pass
+                return 0
+        """)
+
+        main = function(module, "main")
+        value_loop = next(stmt for stmt in main.body if getattr(stmt, "targets", None) == ["value"])
+        item_loop = next(stmt for stmt in main.body if getattr(stmt, "targets", None) == ["item"])
+        self.assertEqual(repr(value_loop._target_decls[0].resolved_type), "float64")
+        self.assertEqual(repr(item_loop._target_decls[0].resolved_type), "tuple[int64, float64]")
+
+    def test_for_loop_can_iterate_dict_items(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                total = 0
+                for item in values.items():
+                    total = total + item[0] + item[1]
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_for_items"), 66)
+        self.assertIn('call i8* @"cy_dict_key_ref"', ir)
+        self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_saved_dict_items_view_can_be_enumerated(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                view = values.items()
+                total = 0
+                for i, item in enumerate(view):
+                    total = total + i + item[0] + item[1]
+                return total
+        """)
+
+        main = function(module, "main")
+        view_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "view")
+        self.assertEqual(repr(view_decl.resolved_type), "Unresolved(dict.items)")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_saved_items_view"), 69)
+        self.assertIn('call i8* @"cy_dict_key_ref"', ir)
+        self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_len_saved_dict_items_view(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                view = values.items()
+                return len(view)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_saved_view_len"), 3)
+        self.assertIn('call i64 @"cy_dict_len"', ir)
+
+    def test_direct_dict_values_view_membership(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                if 20 in values.values():
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_membership"), 1)
+        self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_saved_dict_values_view_not_in_membership(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                view = values.values()
+                if 40 not in view:
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_saved_not_in"), 1)
+        self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_direct_dict_items_view_membership(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                if (2, 20) in values.items():
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_membership"), 1)
+        self.assertIn('call i8* @"cy_dict_key_ref"', ir)
+        self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_saved_dict_items_view_not_in_membership(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                view = values.items()
+                missing = (2, 30)
+                if missing not in view:
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_saved_not_in"), 1)
+        self.assertIn('call i8* @"cy_dict_key_ref"', ir)
+        self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_dict_items_view_membership_requires_tuple_pair(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: dict[int64, int64] = {1: 10}
+                    return 1 in values.items()
+            """)
+
+    def test_for_loop_can_iterate_set_elements(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: set[int64] = {1, 2, 3, 3}
+                total = 0
+                for item in values:
+                    total = total + item
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "set_for_values"), 6)
+        self.assertIn('call i8* @"cy_set_elem_ref"', ir)
+
+    def test_for_loop_can_enumerate_dict_keys(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                total = 0
+                for i, key in enumerate(values):
+                    total = total + key + i
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_enumerate_keys"), 9)
+        self.assertIn('call i8* @"cy_dict_key_ref"', ir)
+
+    def test_for_loop_can_enumerate_dict_values(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                total = 0
+                for i, value in enumerate(values.values()):
+                    total = total + value + i
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_enumerate_values"), 63)
+        self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_for_loop_can_enumerate_dict_items(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                total = 0
+                for i, item in enumerate(values.items()):
+                    total = total + i + item[0] + item[1]
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_enumerate_items"), 69)
+        self.assertIn('call i8* @"cy_dict_key_ref"', ir)
+        self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_for_loop_can_enumerate_set_elements(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: set[int64] = {1, 2, 3, 3}
+                total = 0
+                for i, item in enumerate(values):
+                    total = total + item + i
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "set_enumerate_values"), 9)
+        self.assertIn('call i8* @"cy_set_elem_ref"', ir)
+
+    def test_dict_remove_updates_len_membership_iteration_and_reinsert(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                removed = values.remove(2)
+                missing = values.remove(4)
+                values[4] = 40
+                total = len(values)
+                if removed:
+                    total = total + 10
+                if missing:
+                    total = total + 100
+                if 2 not in values:
+                    total = total + 20
+                if 4 in values:
+                    total = total + values[4]
+                for key in values:
+                    total = total + key
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_remove"), 81)
+        self.assertIn('call i64 @"cy_dict_remove"', ir)
+
+    def test_set_remove_updates_len_membership_iteration_and_reinsert(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: set[int64] = {1, 2, 3}
+                removed = values.remove(2)
+                missing = values.remove(4)
+                values.add(4)
+                total = len(values)
+                if removed:
+                    total = total + 10
+                if missing:
+                    total = total + 100
+                if 2 not in values:
+                    total = total + 20
+                if 4 in values:
+                    total = total + 40
+                for item in values:
+                    total = total + item
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "set_remove"), 81)
+        self.assertIn('call i64 @"cy_set_remove"', ir)
+
+    def test_list_literal_append_index_and_len(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3]
+                values.append(4)
+                values[1] = 9
+                return values[0] + values[1] + values[3] + len(values)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_basic"), 18)
+        self.assertIn('call void @"cy_list_free"', ir)
+
+    def test_containers_are_released_at_scope_exit(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                total = 0
+                if True:
+                    values: list[int64] = [1, 2]
+                    table: dict[int64, int64] = {1: 10}
+                    seen: set[int64] = {1}
+                    total = values[0] + table[1] + len(seen)
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "container_scope_cleanup"), 12)
+        self.assertIn('call void @"cy_list_free"', ir)
+        self.assertIn('call void @"cy_dict_free"', ir)
+        self.assertIn('call void @"cy_set_free"', ir)
+
+    def test_list_of_class_values_destructs_elements_before_free(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __del__(self):
+                    self.value = 99
+
+            def main() -> int64:
+                values: list[Box] = [Box(3), Box(4)]
+                return values[0].value + values[1].value
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn('list_cleanup_cond', main_ir)
+        self.assertIn('call i8* @"cy_list_get_ref"', main_ir)
+        self.assertLess(main_ir.index('call void @"Box____del__"'), main_ir.index('call void @"cy_list_free"'))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_class_cleanup"), 7)
+
+    def test_dict_of_class_values_destructs_values_before_free(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __del__(self):
+                    self.value = 99
+
+            def main() -> int64:
+                values: dict[int64, Box] = {1: Box(5), 2: Box(6)}
+                return values[1].value + values[2].value
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn('dict_cleanup_cond', main_ir)
+        self.assertIn('call i8* @"cy_dict_value_ref"', main_ir)
+        self.assertLess(main_ir.index('call void @"Box____del__"'), main_ir.index('call void @"cy_dict_free"'))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_class_value_cleanup"), 11)
+
+    def test_set_rejects_class_value_elements_until_hash_semantics_exist(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Box:
+                    def __init__(self, value: int64 = 0):
+                        self.value = value
+
+                def main() -> int64:
+                    values: set[Box] = {Box(1)}
+                    return len(values)
+            """)
+
+    def test_list_class_element_assignment_destructs_replaced_value(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __del__(self):
+                    self.value = 99
+
+            def main() -> int64:
+                values: list[Box] = [Box(1), Box(2)]
+                values[1] = Box(8)
+                return values[0].value + values[1].value
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn('call void @"Box____del__"({i64}* %"list_elem', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_class_replace"), 9)
+
+    def test_list_class_slice_assignment_destructs_replaced_values(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __del__(self):
+                    self.value = 99
+
+            def main() -> int64:
+                values: list[Box] = [Box(1), Box(2), Box(3), Box(4)]
+                repl: list[Box] = [Box(8)]
+                values[1:3] = repl
+                return len(values) + values[0].value + values[1].value + values[2].value
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn('list_slice_dtor_contig_cond', main_ir)
+        self.assertLess(main_ir.index('list_slice_dtor'), main_ir.index('call void @"cy_list_set_slice"'))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_class_slice_replace"), 16)
+
+    def test_list_class_extended_and_reverse_slice_assignment_destructs_replaced_values(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __del__(self):
+                    self.value = 99
+
+            def extended() -> int64:
+                values: list[Box] = [Box(1), Box(2), Box(3), Box(4)]
+                repl: list[Box] = [Box(7), Box(9)]
+                values[0:4:2] = repl
+                return values[0].value + values[1].value + values[2].value + values[3].value
+
+            def reverse() -> int64:
+                values: list[Box] = [Box(1), Box(2), Box(3), Box(4)]
+                repl: list[Box] = [Box(8), Box(9)]
+                values[3:1:-1] = repl
+                return values[0].value + values[1].value + values[2].value + values[3].value
+
+            def main() -> int64:
+                return extended() + reverse()
+        """)
+
+        self.assertIn('list_slice_dtor_pos_cond', ir)
+        self.assertIn('list_slice_dtor_neg_cond', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_class_ext_reverse_slice_replace"), 42)
+
+    def test_dict_class_value_assignment_and_remove_destruct_replaced_values(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __del__(self):
+                    self.value = 99
+
+            def main() -> int64:
+                values: dict[int64, Box] = {1: Box(1), 2: Box(2)}
+                values[1] = Box(9)
+                removed = values.remove(2)
+                if removed:
+                    return values[1].value + len(values)
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn('dict_set_replace_dtor', main_ir)
+        self.assertIn('dict_remove_dtor', main_ir)
+        self.assertIn('call i64 @"cy_dict_remove"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_class_replace_remove"), 10)
+
+    def test_empty_list_uses_declared_element_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int8] = []
+                values.append(7)
+                return values[0]
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "empty_list_declared_type"), 7)
+        self.assertIn('call i8* @"cy_list_create"(i64 1)', ir)
+
+    def test_list_slice_returns_new_list(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3, 4, 5]
+                part: list[int64] = values[1:5:2]
+                part[0] = 9
+                return part[0] + part[1] + len(part) + values[1]
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_slice"), 17)
+        self.assertIn('call i8* @"cy_list_slice"', ir)
+
+    def test_list_slice_supports_omitted_bounds_and_negative_step(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3, 4]
+                rev: list[int64] = values[::-1]
+                return rev[0] + rev[3] + len(rev)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_slice_reverse"), 9)
+
+    def test_list_slice_assignment_replaces_range(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3, 4]
+                values[1:3] = [8, 9, 10]
+                return values[0] + values[1] + values[2] + values[3] + values[4] + len(values)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_slice_set"), 37)
+        self.assertIn('call void @"cy_list_set_slice"', ir)
+
+    def test_list_slice_assignment_can_insert_and_delete(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3]
+                values[1:1] = [7, 8]
+                values[3:4] = []
+                return values[0] + values[1] + values[2] + values[3] + len(values)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_slice_insert_delete"), 23)
+
+    def test_list_extended_slice_assignment_replaces_selected_slots(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3, 4, 5]
+                values[0:5:2] = [9, 8, 7]
+                return values[0] + values[1] + values[2] + values[3] + values[4] + len(values)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_ext_slice_set"), 35)
+
+    def test_list_reverse_extended_slice_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3, 4]
+                values[::-1] = [5, 6, 7, 8]
+                return values[0] + values[1] + values[2] + values[3] + len(values)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_reverse_slice_set"), 30)
+
+    def test_list_extended_slice_assignment_copies_rhs_before_writing(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3, 4]
+                values[::2] = values[1::2]
+                return values[0] + values[1] + values[2] + values[3]
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_slice_self_assign"), 12)
+
+    def test_list_extended_slice_assignment_lowers_length_check_to_runtime(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3]
+                values[0:3:2] = [9]
+                return 0
+        """)
+
+        self.assertIn('call void @"cy_list_set_slice"', ir)
+

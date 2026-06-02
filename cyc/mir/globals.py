@@ -31,6 +31,7 @@ class GlobalVariableLoweringMixin:
     def _collect_module_global_decls(self, hir_module: HirModule) -> list[HirVarDecl]:
         seen: set[tuple[str, str]] = set()
         result: list[HirVarDecl] = []
+        pending: list[HirVarDecl] = []
 
         def add(decl: HirVarDecl) -> None:
             if not self._is_lowerable_module_global(decl):
@@ -40,6 +41,7 @@ class GlobalVariableLoweringMixin:
                 return
             seen.add(key)
             result.append(decl)
+            pending.append(decl)
 
         for decl in hir_module.declarations:
             if isinstance(decl, HirVarDecl):
@@ -48,6 +50,13 @@ class GlobalVariableLoweringMixin:
         for func in self._iter_lowered_functions(hir_module):
             for decl in self._walk_global_refs(func.body):
                 add(decl)
+
+        while pending:
+            decl = pending.pop()
+            if decl.initializer is None:
+                continue
+            for dep in self._walk_global_refs([decl.initializer]):
+                add(dep)
 
         result.sort(key=lambda decl: (
             0 if self._global_origin_name(decl, hir_module.name) != hir_module.name else 1,

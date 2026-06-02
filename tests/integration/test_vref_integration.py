@@ -1,0 +1,341 @@
+import unittest
+
+from cyc.hir.modules import ModuleLoadError
+from cyc.hir.nodes import HirCall, HirReturn, HirVrefType
+from cyc.support import jit_execute, link_support_into_module
+from tests.integration.ref_model_helpers import compile_source, function, ir_block
+
+
+class VrefIntegrationTests(unittest.TestCase):
+    def test_vref_annotation_controls_method_surface(self):
+        module, ir = compile_source("""
+            class Animal:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            class Dog(Animal):
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 2
+
+            def dyn(x: vref[Animal]) -> int64:
+                return x.speak()
+
+            def main() -> int64:
+                d = Dog()
+                return dyn(vref[Animal](d))
+        """)
+
+        dyn = function(module, "dyn")
+        self.assertIsInstance(dyn.params[0].type_annotation, HirVrefType)
+        ret = next(stmt for stmt in dyn.body if isinstance(stmt, HirReturn))
+        self.assertIsInstance(ret.value, HirCall)
+        self.assertEqual(ret.value.resolved_func.source_name, "speak")
+        self.assertIn('__cy_vtable_Dog_as_Animal', ir)
+        self.assertIn('call i64 @"Dog__speak"', ir)
+
+    def test_vref_can_be_unsafe_cast_back_to_ref(self):
+        module, ir = compile_source("""
+            class Animal:
+                def __init__(self):
+                    pass
+
+            class Dog(Animal):
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                d = Dog()
+                v: vref[Animal] = vref[Animal](d)
+                restored: ref[Dog] = ref[Dog].unsafe_cast(v)
+                return 0
+        """)
+
+        self.assertIsNotNone(function(module, "main"))
+        self.assertIn('extractvalue {i8*, {i8**, i64, i64}*}', ir)
+        self.assertIn('vref_cast_type_id', ir)
+        self.assertIn('vref_cast_type_match', ir)
+
+    def test_vref_unsafe_cast_checks_runtime_type_id(self):
+        module, ir = compile_source("""
+            class Animal:
+                def __init__(self):
+                    pass
+
+            class Dog(Animal):
+                def __init__(self):
+                    pass
+
+            class Cat(Animal):
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                c = Cat()
+                v: vref[Animal] = vref[Animal](c)
+                restored: ref[Dog] = ref[Dog].unsafe_cast(v)
+                return 0
+        """)
+
+        self.assertIsNotNone(function(module, "main"))
+        self.assertIn('bad_vref_cast_trap', ir)
+        self.assertIn('call void @"cy_panic_null_ref"()', ir)
+
+    def test_vref_uses_child_override_with_default_argument(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+                @overload
+                def value(self, x: int64) -> int64:
+                    return 1
+
+            class Child(Base):
+                def __init__(self):
+                    pass
+
+                @overload
+                def value(self, x: int64, y: int64 = 1) -> int64:
+                    return 2
+
+            def dyn(x: vref[Base]) -> int64:
+                return x.value(1)
+
+            def main() -> int64:
+                c = Child()
+                return dyn(vref[Base](c))
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_child_override"), 2)
+
+    def test_vref_distinguishes_overloaded_method_slots(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+                def value(self, x: int64) -> int64:
+                    return 1
+
+                @overload
+                def value(self, x: bool) -> int64:
+                    return 2
+
+            class Child(Base):
+                def __init__(self):
+                    pass
+
+                def value(self, x: int64) -> int64:
+                    return 10
+
+                @overload
+                def value(self, x: bool) -> int64:
+                    return 20
+
+            def dyn(x: vref[Base]) -> int64:
+                return x.value(3) + x.value(True)
+
+            def main() -> int64:
+                c = Child()
+                return dyn(vref[Base](c))
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_overload_slots"), 30)
+
+    def test_vref_method_exception_can_be_caught(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+                def fail(self) -> int64:
+                    return 1
+
+            class Child(Base):
+                def __init__(self):
+                    pass
+
+                def fail(self) -> int64:
+                    raise ValueError
+                    return 2
+
+            def dyn(x: vref[Base]) -> int64:
+                return x.fail()
+
+            def main() -> int64:
+                c = Child()
+                try:
+                    return dyn(vref[Base](c))
+                catch ValueError:
+                    return 7
+                return 0
+        """)
+
+        self.assertIn('__cy_vref_wrap_Child_as_Base_', ir)
+        self.assertIn('i64* %"__cy_exc_flag"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_exception_catch"), 7)
+
+    def test_vref_method_exception_skips_caller_statements(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+                def leaf(self) -> int64:
+                    return 1
+
+                def mark(self) -> int64:
+                    return 2
+
+            class Child(Base):
+                def __init__(self):
+                    pass
+
+                def leaf(self) -> int64:
+                    raise RuntimeError
+                    return 1
+
+                def mark(self) -> int64:
+                    raise ValueError
+                    return 2
+
+            def dyn(x: vref[Base]) -> int64:
+                x.leaf()
+                x.mark()
+                return 99
+
+            def main() -> int64:
+                c = Child()
+                try:
+                    return dyn(vref[Base](c))
+                catch RuntimeError:
+                    return 11
+                catch ValueError:
+                    return 22
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_exception_skip"), 11)
+
+    def test_vref_temporary_is_registered_for_scope_cleanup(self):
+        module, ir = compile_source("""
+            class Animal:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            class Tracked(Animal):
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 3
+
+            def dyn(x: vref[Animal]) -> int64:
+                return x.speak()
+
+            def main() -> int64:
+                return dyn(vref[Animal](Tracked()))
+        """)
+
+        self.assertIn('call void @"Tracked____del__"', ir)
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertLess(main_ir.index('call void @"Tracked____del__"'), main_ir.index('ret i64'))
+
+    def test_vref_temporary_is_cleaned_when_called_function_raises(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Animal:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+                def speak(self) -> int64:
+                    return 1
+
+            def fail(x: vref[Animal]) -> int64:
+                raise ValueError("bad")
+                return 0
+
+            def main() -> int64:
+                try:
+                    fail(vref[Animal](Animal()))
+                    return 100
+                catch ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        cleanup_ir = ir_block(main_ir, "call_exception_cleanup_1")
+        self.assertIn('call void @"Animal____del__"', cleanup_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_temp_cross_exception_cleanup"), 1)
+
+    def test_vref_temporary_is_cleaned_when_dynamic_method_raises(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Animal:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+                def fail(self) -> int64:
+                    raise ValueError
+                    return 0
+
+            def main() -> int64:
+                try:
+                    vref[Animal](Animal()).fail()
+                    return 100
+                catch ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
+        self.assertIn('call void @"Animal____del__"', cleanup_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_temp_method_exception_cleanup"), 1)
+
+    def test_vref_assignment_must_be_explicit(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Animal:
+                    def __init__(self):
+                        pass
+
+                class Dog(Animal):
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    d = Dog()
+                    x: vref[Animal] = d
+                    return 0
+            """)
+

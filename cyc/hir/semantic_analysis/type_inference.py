@@ -10,6 +10,7 @@ from cyc.hir.semantic_analysis.expression_forms import ExpressionFormInferenceMi
 from cyc.hir.semantic_analysis.expressions import ExpressionInferenceMixin
 from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
 from cyc.hir.semantic_analysis.loops import LoopInferenceMixin
+from cyc.hir.semantic_analysis.protocol import ProtocolInferenceMixin
 from cyc.hir.semantic_analysis.refs import CrefTypeSupportMixin
 from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
 from cyc.hir.semantic_analysis.variant import VariantTypeSupportMixin
@@ -31,6 +32,7 @@ class TypeInferrer(
     ExpressionInferenceMixin,
     FlowInferenceMixin,
     LoopInferenceMixin,
+    ProtocolInferenceMixin,
     VariantTypeSupportMixin,
     TypeCheckSupportMixin,
 ):

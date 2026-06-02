@@ -5,6 +5,7 @@ from cyc.hir.nodes import *
 from cyc.hir.overloader import ImportBinding, ScopeBinding, apply_binding_to_scope
 from cyc.hir.semantic_analysis.name_resolution_captures import CaptureNameResolutionMixin
 from cyc.hir.semantic_analysis.name_resolution_exprs import ExpressionNameResolutionMixin
+from cyc.hir.semantic_analysis.name_resolution_flow import FlowNameResolutionMixin
 
 
 # ============================================================
@@ -16,7 +17,7 @@ class NameResolutionError(Exception):
         super().__init__(f"Name resolution error: {msg}")
 
 
-class NameResolver(CaptureNameResolutionMixin, ExpressionNameResolutionMixin):
+class NameResolver(CaptureNameResolutionMixin, ExpressionNameResolutionMixin, FlowNameResolutionMixin):
     """Resolves name references to their definitions.
     
     Walks the HIR tree, building scope chains and linking
@@ -43,6 +44,9 @@ class NameResolver(CaptureNameResolutionMixin, ExpressionNameResolutionMixin):
             self._resolve_decl_body(decl)
         
         return module
+
+    def _name_error(self, msg: str) -> NameResolutionError:
+        return NameResolutionError(msg)
 
     def _declare_top_level(self, module: HirModule, decl: HirNode) -> None:
         if isinstance(decl, HirImport):
@@ -255,9 +259,11 @@ class NameResolver(CaptureNameResolutionMixin, ExpressionNameResolutionMixin):
             self._resolve_assignment_target(stmt.target)
         elif isinstance(stmt, HirIf):
             self._resolve_expr(stmt.cond)
+            for cond, _body in stmt.elif_clauses:
+                self._resolve_expr(cond)
+            self._check_if_outer_read_local_write_ambiguity(stmt)
             for s in stmt.then_body: self._resolve_stmt(s)
             for cond, body in stmt.elif_clauses:
-                self._resolve_expr(cond)
                 for s in body: self._resolve_stmt(s)
             if stmt.else_body:
                 for s in stmt.else_body: self._resolve_stmt(s)
@@ -278,6 +284,7 @@ class NameResolver(CaptureNameResolutionMixin, ExpressionNameResolutionMixin):
             for s in stmt.body: self._resolve_stmt(s)
             self._current_scope = prev
         elif isinstance(stmt, HirTry):
+            self._check_try_outer_read_local_write_ambiguity(stmt)
             for s in stmt.body: self._resolve_stmt(s)
             catch_decls = []
             for exc_type, as_name, body in stmt.catch_clauses:

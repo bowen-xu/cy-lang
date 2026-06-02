@@ -34,6 +34,7 @@ from cyc.mir.membership import MembershipExpressionLoweringMixin
 from cyc.mir.lifetimes import LifetimeLoweringMixin
 from cyc.mir.loops import LoopLoweringMixin
 from cyc.mir.lvalues import LvalueLoweringMixin
+from cyc.mir.reflection import ReflectionLoweringMixin
 from cyc.mir.tuple_membership import TupleMembershipLoweringMixin
 from cyc.mir.tuples import TupleLoweringMixin
 from cyc.mir.type_helpers import MirTypeHelperMixin
@@ -62,6 +63,7 @@ class MirLowerer(
     LifetimeLoweringMixin,
     LoopLoweringMixin,
     LvalueLoweringMixin,
+    ReflectionLoweringMixin,
     TupleMembershipLoweringMixin,
     TupleLoweringMixin,
     VariableLoweringMixin,
