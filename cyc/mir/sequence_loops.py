@@ -1,0 +1,216 @@
+"""MIR lowering for class sequence-protocol for-loops."""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import HirFor, HirPrimitiveType, HirType, HirUnresolvedType, HirVrefType, PrimitiveKind
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+
+class SequenceLoopLoweringMixin:
+    """Lower `__len__`/`__getitem__` sequence-protocol loops."""
+
+    def _lower_for_sequence_protocol(self, stmt: HirFor, iterable_type):
+        if len(stmt.targets) != 1:
+            raise TypeError("for over sequence protocol expects one target")
+        len_method = stmt._sequence_len_func
+        getitem_method = stmt._sequence_getitem_func
+        obj_var, _ = self._lower_expr(stmt.iterable)
+        len_var = self._emit_sequence_protocol_len(obj_var, len_method)
+        value_type = self._canonical_type(getitem_method.return_type) if getitem_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        self._lower_sequence_protocol_index_loop(
+            stmt,
+            obj_var,
+            len_var,
+            getitem_method,
+            [(stmt.targets[0], value_type, "value")],
+        )
+
+    def _lower_for_enumerate_sequence_protocol(self, stmt: HirFor, iterable_type):
+        if len(stmt.targets) != 2:
+            raise TypeError("enumerate(sequence protocol) expects two targets")
+        len_method = stmt._sequence_len_func
+        getitem_method = stmt._sequence_getitem_func
+        obj_var, _ = self._lower_expr(stmt.iterable.args[0])
+        len_var = self._emit_sequence_protocol_len(obj_var, len_method)
+        value_type = self._canonical_type(getitem_method.return_type) if getitem_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._lower_sequence_protocol_index_loop(
+            stmt,
+            obj_var,
+            len_var,
+            getitem_method,
+            [
+                (stmt.targets[0], int64_type, "index"),
+                (stmt.targets[1], value_type, "value"),
+            ],
+        )
+
+    def _lower_sequence_protocol_index_loop(self, stmt: HirFor, obj_var: MirVar, len_var: MirVar, getitem_method, target_specs: list[tuple[str, HirType, str]]):
+        mf = self._current_func
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        old_bindings: list[tuple[str, MirVar | None]] = []
+        target_allocs: dict[str, MirVar] = {}
+        for target_name, target_type, _ in target_specs:
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            old_bindings.append((target_name, old_binding))
+            target_allocs[target_name] = alloc
+
+        idx_alloc = mf.new_var("seq_idx_addr")
+        idx_alloc.type = int64_type
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc))
+        zero = self._zero_value(mf, int64_type)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=zero),
+            rhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+
+        cond_block = mf.new_block("for_seq_cond")
+        body_block = mf.new_block("for_seq_body")
+        step_block = mf.new_block("for_seq_step")
+        merge_block = mf.new_block("for_seq_merge")
+        self._loop_stack.append({'merge': merge_block.label, 'continue': step_block.label})
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=cond_block.label),
+        )
+
+        self._current_block = cond_block
+        idx_val = mf.new_var("seq_idx")
+        idx_val.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=idx_val,
+            lhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        cond_val = mf.new_var("seq_has_next")
+        cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_LT,
+            dest=cond_val,
+            lhs=MirOperand(kind='var', value=idx_val),
+            rhs=MirOperand(kind='var', value=len_var),
+        ))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind='var', value=cond_val),
+            rhs=MirOperand(kind='const', value=(body_block.label, merge_block.label)),
+        )
+
+        self._current_block = body_block
+        for target_name, _, source in target_specs:
+            if source == "index":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=idx_val),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+        value_type = next((target_type for _, target_type, source in target_specs if source == "value"), HirPrimitiveType(kind=PrimitiveKind.NONETYPE))
+        value_var = self._emit_sequence_protocol_getitem(obj_var, idx_val, getitem_method, value_type)
+        for target_name, _, source in target_specs:
+            if source == "value":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=value_var),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+        self._enter_scope()
+        for s in stmt.body:
+            self._lower_stmt(s)
+        self._leave_scope()
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind='const', value=step_block.label),
+            )
+
+        self._current_block = step_block
+        step_idx = mf.new_var("seq_idx")
+        step_idx.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=step_idx,
+            lhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        one = mf.new_var("one")
+        one.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=one,
+            lhs=MirOperand(kind='const', value=1, type=int64_type),
+            rhs=MirOperand(kind='const', value=0, type=int64_type),
+        ))
+        next_idx = mf.new_var("seq_next_idx")
+        next_idx.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=next_idx,
+            lhs=MirOperand(kind='var', value=step_idx),
+            rhs=MirOperand(kind='var', value=one),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=next_idx),
+            rhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=cond_block.label),
+        )
+
+        self._current_block = merge_block
+        self._loop_stack.pop()
+        for target_name, old_binding in reversed(old_bindings):
+            self._restore_loop_target(target_name, old_binding)
+
+    def _emit_sequence_protocol_len(self, obj_var: MirVar, len_method) -> MirVar:
+        result = self._current_func.new_var("seq_len")
+        result.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._emit_sequence_protocol_method_call(obj_var, len_method, [], result)
+        return result
+
+    def _emit_sequence_protocol_getitem(self, obj_var: MirVar, idx_var: MirVar, getitem_method, value_type: HirType) -> MirVar:
+        result = self._current_func.new_var("seq_item")
+        result.type = value_type
+        self._emit_sequence_protocol_method_call(obj_var, getitem_method, [idx_var], result)
+        return result
+
+    def _emit_sequence_protocol_method_call(self, obj_var: MirVar, method, args: list[MirVar], result: MirVar) -> None:
+        if isinstance(self._canonical_type(obj_var.type), HirVrefType):
+            uses_exception_abi = self._exc_state is not None
+            meta = {
+                "method": method,
+                "args": args,
+            }
+            if uses_exception_abi:
+                meta["exception_state"] = self._exc_state
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VREF_CALL,
+                dest=result,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='const', value=meta),
+            ))
+            if uses_exception_abi:
+                self._emit_exception_check_after_call()
+            return
+        lowered_args = [obj_var, *args]
+        mangled = self._mangle_method_name(method)
+        uses_exception_abi = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CALL,
+            dest=result,
+            lhs=MirOperand(kind='const', value=mangled),
+            rhs=MirOperand(kind='const', value=lowered_args),
+        ))
+        if uses_exception_abi:
+            self._emit_exception_check_after_call()
+
+    def _mangle_method_name(self, method) -> str:
+        owner_cls_name = getattr(method, '_owner_class_name', None)
+        if owner_cls_name is None and method.params:
+            self_type = method.params[0].type_annotation
+            if isinstance(self_type, HirUnresolvedType):
+                owner_cls_name = self_type.name
+        if owner_cls_name and not method.name.startswith(f"{owner_cls_name}__"):
+            return f"{owner_cls_name}__{method.name}"
+        return method.name

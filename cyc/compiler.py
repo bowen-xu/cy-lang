@@ -48,7 +48,10 @@ def compile_file(
 
     hir_module = _run_post_inference_hir_passes(hir_module)
 
-    mir_module = MirLowerer().lower_module(hir_module)
+    try:
+        mir_module = MirLowerer().lower_module(hir_module)
+    except (TypeError, NotImplementedError, ValueError) as e:
+        raise CompileError(str(e)) from e
     codegen = LLVMCodeGen(module_name)
     codegen.set_hir_classes([d for d in hir_module.declarations if hasattr(d, "members")])
     llvm_module = codegen.generate(mir_module)

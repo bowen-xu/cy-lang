@@ -1,0 +1,120 @@
+"""LLVM declarations for Cy runtime support symbols."""
+
+from __future__ import annotations
+
+import llvmlite.ir as ll
+
+from cyc.grounding.grounding_space import all_grounded_functions
+
+
+class ExternDeclCodegenMixin:
+    """Declare C/runtime functions used by generated LLVM IR."""
+
+    def _llvm_type_name(self, name: str):
+        mapping = {
+            "int8": self._int8,
+            "uint8": self._int8,
+            "int16": ll.IntType(16),
+            "uint16": ll.IntType(16),
+            "int32": self._int32,
+            "uint32": self._int32,
+            "int64": self._int64,
+            "uint64": self._int64,
+            "float32": ll.FloatType(),
+            "float64": self._double,
+            "bool": self._int1,
+            "str": self._str_type,
+            "None": self._void,
+            "NoneType": self._void,
+        }
+        return mapping.get(name, self._int64)
+
+    def _declare_externs(self) -> None:
+        self._str_llvm_type = ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
+        for grounded in all_grounded_functions():
+            ll.Function(
+                self._llvm_module,
+                ll.FunctionType(
+                    self._llvm_type_name(grounded.return_type),
+                    [self._llvm_type_name(t) for t in grounded.params],
+                ),
+                grounded.c_symbol or grounded.name,
+            )
+        self._declare_memory_externs()
+        self._declare_list_externs()
+        self._declare_dict_externs()
+        self._declare_set_externs()
+        ll.Function(self._llvm_module, ll.FunctionType(self._void, []), "cy_panic_null_ref")
+
+    def _declare_memory_externs(self) -> None:
+        ll.Function(self._llvm_module, ll.FunctionType(ll.PointerType(self._int64), [self._int64]), "malloc")
+        ll.Function(self._llvm_module, ll.FunctionType(ll.PointerType(self._int8), [self._int64, self._int64]), "cy_alloc")
+        ll.Function(self._llvm_module, ll.FunctionType(self._void, [ll.PointerType(self._int8)]), "cy_dealloc")
+
+    def _declare_list_externs(self) -> None:
+        ll.Function(self._llvm_module, ll.FunctionType(ll.PointerType(self._int8), [self._int64]), "cy_list_create")
+        ll.Function(self._llvm_module, ll.FunctionType(self._void, [ll.PointerType(self._int8)]), "cy_list_free")
+        ll.Function(
+            self._llvm_module,
+            ll.FunctionType(self._void, [ll.PointerType(self._int8), ll.PointerType(self._int8)]),
+            "cy_list_append",
+        )
+        ll.Function(
+            self._llvm_module,
+            ll.FunctionType(ll.PointerType(self._int8), [ll.PointerType(self._int8), self._int64]),
+            "cy_list_get_ref",
+        )
+        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [ll.PointerType(self._int8)]), "cy_list_len")
+        ll.Function(
+            self._llvm_module,
+            ll.FunctionType(
+                ll.PointerType(self._int8),
+                [
+                    ll.PointerType(self._int8),
+                    self._int64,
+                    self._int64,
+                    self._int64,
+                    self._int64,
+                    self._int64,
+                ],
+            ),
+            "cy_list_slice",
+        )
+        ll.Function(
+            self._llvm_module,
+            ll.FunctionType(
+                self._void,
+                [
+                    ll.PointerType(self._int8),
+                    self._int64,
+                    self._int64,
+                    self._int64,
+                    self._int64,
+                    self._int64,
+                    ll.PointerType(self._int8),
+                ],
+            ),
+            "cy_list_set_slice",
+        )
+
+    def _declare_dict_externs(self) -> None:
+        i8_ptr = ll.PointerType(self._int8)
+        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [self._int64, self._int64, self._int64]), "cy_dict_create")
+        ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr]), "cy_dict_free")
+        ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr, i8_ptr, i8_ptr]), "cy_dict_set")
+        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr, i8_ptr]), "cy_dict_get_ref")
+        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr, self._int64]), "cy_dict_key_ref")
+        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr, self._int64]), "cy_dict_value_ref")
+        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr, i8_ptr]), "cy_dict_contains")
+        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr, i8_ptr]), "cy_dict_remove")
+        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr]), "cy_dict_len")
+
+    def _declare_set_externs(self) -> None:
+        i8_ptr = ll.PointerType(self._int8)
+        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [self._int64, self._int64]), "cy_set_create")
+        ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr]), "cy_set_free")
+        ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr, i8_ptr]), "cy_set_add")
+        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr, self._int64]), "cy_set_elem_ref")
+        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr, i8_ptr]), "cy_set_contains")
+        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr, i8_ptr]), "cy_set_remove")
+        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr]), "cy_set_len")

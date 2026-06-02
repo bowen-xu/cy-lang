@@ -1,5 +1,6 @@
 """Name resolution and overload entry preparation."""
 
+from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import *
 from cyc.hir.overloader import ImportBinding, ScopeBinding, apply_binding_to_scope
 
@@ -102,8 +103,10 @@ class NameResolver:
             'uint8', 'uint16', 'uint32', 'uint64',
             'float32', 'float64', 'bool', 'str',
             'list', 'dict', 'set', 'tuple', 'variant',
-            'None', 'NoneType', 'StopIteration',
+            'None', 'NoneType',
         ):
+            scope.define(name, HirNameRef(name))
+        for name in BUILTIN_EXCEPTIONS:
             scope.define(name, HirNameRef(name))
         return scope
 
@@ -299,8 +302,21 @@ class NameResolver:
             self._current_scope = prev
         elif isinstance(stmt, HirTry):
             for s in stmt.body: self._resolve_stmt(s)
+            catch_decls = []
             for exc_type, as_name, body in stmt.catch_clauses:
+                prev = self._current_scope
+                self._current_scope = HirScope(parent=prev)
+                catch_decl = None
+                if as_name:
+                    catch_decl = HirVarDecl(
+                        name=as_name,
+                        type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    )
+                    self._current_scope.define(as_name, catch_decl)
+                catch_decls.append(catch_decl)
                 for s in body: self._resolve_stmt(s)
+                self._current_scope = prev
+            stmt._catch_decls = catch_decls
         elif isinstance(stmt, HirRaise):
             if stmt.expr:
                 self._resolve_expr(stmt.expr)
@@ -347,6 +363,19 @@ class NameResolver:
         elif isinstance(expr, HirTupleLiteral):
             for element in expr.elements:
                 self._resolve_expr(element)
+        elif isinstance(expr, HirListLiteral):
+            for element in expr.elements:
+                self._resolve_expr(element)
+        elif isinstance(expr, HirSetLiteral):
+            for element in expr.elements:
+                self._resolve_expr(element)
+        elif isinstance(expr, HirDictLiteral):
+            for key, value in expr.entries:
+                self._resolve_expr(key)
+                self._resolve_expr(value)
+        elif isinstance(expr, HirArrayConsExpr):
+            for element in expr.elements:
+                self._resolve_expr(element)
         elif isinstance(expr, HirLiteral):
             pass
         elif isinstance(expr, HirTernary):
@@ -379,6 +408,11 @@ class NameResolver:
             self._resolve_expr(expr.value)
         elif isinstance(expr, HirUnsafeCastExpr):
             self._resolve_expr(expr.value)
+        elif isinstance(expr, HirNewExpr):
+            for arg in expr.args:
+                self._resolve_expr(arg)
+            for arg in expr.kwargs.values():
+                self._resolve_expr(arg)
         elif isinstance(expr, HirIsinstance):
             self._resolve_expr(expr.expr)
         elif isinstance(expr, HirTypeExpr):

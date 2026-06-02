@@ -9,6 +9,7 @@ void cy_dict_free(void *dict);
 void cy_dict_set(void *dict, const void *key, const void *value);
 void *cy_dict_get_ref(void *dict, const void *key);
 void *cy_dict_key_ref(void *dict, int64_t index);
+void *cy_dict_value_ref(void *dict, int64_t index);
 int64_t cy_dict_contains(void *dict, const void *key);
 int64_t cy_dict_remove(void *dict, const void *key);
 int64_t cy_dict_len(void *dict);

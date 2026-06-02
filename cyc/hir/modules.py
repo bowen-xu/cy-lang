@@ -18,6 +18,7 @@ from cyc.hir.nodes import (
 from cyc.hir.module_dependencies import append_resolved_import_dependencies, loading_module_refs
 from cyc.hir.module_imports import ImportSelectionError, insert_imported_modules, select_imports
 from cyc.hir.semantic_analysis import NameResolutionError, NameResolver, TypeInferrer, TypeInferError
+from cyc.hir.semantic_analysis.const_eval import ConstEvalError, ConstEvaluator
 
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -119,6 +120,12 @@ def load_semantic_hir(
     except TypeInferError as e:
         compiled.pop(cache_key, None)
         raise ModuleLoadError(f"Type error in {filepath}: {e}") from e
+
+    try:
+        hir_module = ConstEvaluator().evaluate(hir_module)
+    except ConstEvalError as e:
+        compiled.pop(cache_key, None)
+        raise ModuleLoadError(f"Const eval error in {filepath}: {e}") from e
     _check_global_initialization_cycles(hir_module)
     append_resolved_import_dependencies(hir_module)
 

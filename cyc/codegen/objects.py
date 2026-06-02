@@ -1,0 +1,133 @@
+"""LLVM lowering helpers for heap-backed object and array lifetimes."""
+
+from __future__ import annotations
+
+import llvmlite.ir as ll
+
+from cyc.mir.ir import MirOperand
+
+
+class ObjectLifecycleCodegenMixin:
+    """Codegen helpers for ``new``/``del`` over class objects and fixed arrays."""
+
+    def _emit_new_object(self, instr) -> None:
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        class_name = meta.get("class_name")
+        struct_type = self._class_types.get(class_name)
+        if struct_type is None:
+            raise TypeError(f"Unknown class for new: {class_name}")
+
+        alloc = self._llvm_module.get_global("cy_alloc")
+        raw = self._builder.call(alloc, [
+            ll.Constant(self._int64, self._abi_sizeof(struct_type)),
+            ll.Constant(self._int64, 1),
+        ], name="new_raw")
+        obj_ptr = self._builder.bitcast(raw, ll.PointerType(struct_type), name=instr.dest.name.strip("%"))
+        ctor = self._func_cache.get(f"{class_name}____init__")
+        if ctor is not None:
+            args = [obj_ptr]
+            for idx, arg_var in enumerate(meta.get("args", [])):
+                arg = self._get_operand(MirOperand(kind="var", value=arg_var))
+                if idx + 1 < len(ctor.function_type.args):
+                    arg = self._coerce_value_to_type(arg, ctor.function_type.args[idx + 1])
+                args.append(arg)
+            self._builder.call(ctor, args)
+        self._var_cache[instr.dest.name] = obj_ptr
+
+    def _emit_new_array(self, instr) -> None:
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        array_type = meta.get("array_type")
+        llvm_array_type = self._llvm_type(array_type)
+        alloc = self._llvm_module.get_global("cy_alloc")
+        raw = self._builder.call(alloc, [
+            ll.Constant(self._int64, self._abi_sizeof(llvm_array_type)),
+            ll.Constant(self._int64, 1),
+        ], name="new_array_raw")
+        array_ptr = self._builder.bitcast(raw, ll.PointerType(llvm_array_type), name=instr.dest.name.strip("%"))
+        self._builder.store(ll.Constant(llvm_array_type, None), array_ptr)
+        self._emit_default_array_element_ctors(array_ptr, array_type, meta)
+        for idx, value_var in enumerate(meta.get("values", [])):
+            elem_ptr = self._builder.gep(
+                array_ptr,
+                [ll.Constant(self._int32, 0), ll.Constant(self._int32, idx)],
+                name="new_array_elem",
+            )
+            value = self._get_operand(MirOperand(kind="var", value=value_var))
+            if hasattr(value.type, "pointee") and str(value.type.pointee) == str(elem_ptr.type.pointee):
+                value = self._builder.load(value, name="new_array_elem_value")
+            value = self._coerce_value_to_type(value, elem_ptr.type.pointee)
+            self._builder.store(value, elem_ptr)
+        self._var_cache[instr.dest.name] = array_ptr
+
+    def _emit_delete_object(self, instr) -> None:
+        obj = self._get_operand(instr.lhs)
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        class_name = meta.get("class_name")
+        struct_type = self._class_types.get(class_name)
+        if struct_type is None:
+            raise TypeError(f"Unknown class for del: {class_name}")
+
+        obj = self._coerce_value_to_type(obj, ll.PointerType(struct_type))
+        self._trap_if_null(obj, "null_del")
+        dtor = self._func_cache.get(f"{class_name}____del__")
+        if dtor is not None:
+            self._builder.call(dtor, [obj])
+        self._emit_dealloc(obj, "del_ptr")
+
+    def _emit_delete_array(self, instr) -> None:
+        array_ptr = self._get_operand(instr.lhs)
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        llvm_array_type = self._llvm_type(meta.get("array_type"))
+        array_ptr = self._coerce_value_to_type(array_ptr, ll.PointerType(llvm_array_type))
+        self._trap_if_null(array_ptr, "null_del_array")
+        self._emit_array_element_dtors(array_ptr, meta.get("array_type"), meta)
+        self._emit_dealloc(array_ptr, "del_array_ptr")
+
+    def _emit_default_array_element_ctors(self, array_ptr, array_type, meta: dict) -> None:
+        if meta.get("values"):
+            return
+        class_name = meta.get("elem_class_name")
+        ctor = self._func_cache.get(f"{class_name}____init__") if class_name else None
+        if ctor is None:
+            return
+        count = self._array_static_size(array_type)
+        for idx in range(count):
+            elem_ptr = self._builder.gep(
+                array_ptr,
+                [ll.Constant(self._int32, 0), ll.Constant(self._int32, idx)],
+                name="new_array_ctor_elem",
+            )
+            args = [elem_ptr]
+            for arg_var in meta.get("elem_ctor_args", []):
+                arg = self._get_operand(MirOperand(kind="var", value=arg_var))
+                if len(args) < len(ctor.function_type.args):
+                    arg = self._coerce_value_to_type(arg, ctor.function_type.args[len(args)])
+                args.append(arg)
+            self._builder.call(ctor, args)
+
+    def _emit_array_element_dtors(self, array_ptr, array_type, meta: dict) -> None:
+        class_name = meta.get("elem_class_name")
+        dtor = self._func_cache.get(f"{class_name}____del__") if class_name else None
+        if dtor is None:
+            return
+        count = self._array_static_size(array_type)
+        for idx in range(count - 1, -1, -1):
+            elem_ptr = self._builder.gep(
+                array_ptr,
+                [ll.Constant(self._int32, 0), ll.Constant(self._int32, idx)],
+                name="del_array_elem",
+            )
+            self._builder.call(dtor, [elem_ptr])
+
+    def _array_static_size(self, array_type) -> int:
+        size = getattr(array_type, "size", None)
+        if hasattr(size, "value"):
+            size = size.value
+        if size == "..." or size is None:
+            raise TypeError(f"Cannot lower array lifetime without concrete size: {array_type}")
+        return int(size)
+
+    def _emit_dealloc(self, ptr, name: str) -> None:
+        dealloc = self._llvm_module.get_global("cy_dealloc")
+        erased = self._builder.bitcast(ptr, ll.PointerType(self._int8), name=name)
+        self._builder.call(dealloc, [erased])

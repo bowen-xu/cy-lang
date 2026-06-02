@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Any
 
+from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.grounding.grounding_space import GLOBAL_FUNCTIONS, primitive_methods
 
 
@@ -14,7 +15,7 @@ GROUNDED_FUNCTIONS = frozenset(GLOBAL_FUNCTIONS)
 PRIMITIVE_METHODS = primitive_methods()
 
 # Compiler intrinsics that are legal to reference without prior definition
-COMPILER_INTRINSICS = frozenset({'range', 'StopIteration'}) | GROUNDED_FUNCTIONS
+COMPILER_INTRINSICS = frozenset({'range'}) | BUILTIN_EXCEPTIONS | GROUNDED_FUNCTIONS
 
 
 # -- opcodes ------------------------------------------------------------------
@@ -35,13 +36,17 @@ class Opcode(Enum):
     PTR_ADD = auto(); PTR_DIFF = auto(); DEREF = auto()
     # Control flow
     BR = auto(); BR_COND = auto();     RET = auto(); RET_VOID = auto()
+    TRAP = auto()
     # Call
     CALL = auto()
     # Struct
     GEP = auto()
     # Heap objects
     NEW_OBJECT = auto()
+    NEW_ARRAY = auto()
     DELETE_OBJECT = auto()
+    DELETE_ARRAY = auto()
+    CONTAINER_FREE = auto()
     # Built-in list runtime
     LIST_NEW = auto()
     LIST_APPEND = auto()
@@ -54,6 +59,7 @@ class Opcode(Enum):
     DICT_SET = auto()
     DICT_GET_ADDR = auto()
     DICT_KEY_ADDR = auto()
+    DICT_VALUE_ADDR = auto()
     DICT_CONTAINS = auto()
     DICT_REMOVE = auto()
     DICT_LEN = auto()
@@ -67,6 +73,8 @@ class Opcode(Enum):
     VARIANT_NEW = auto()
     VARIANT_TAG = auto()
     VARIANT_TYPE_ID = auto()
+    VARIANT_HASATTR = auto()
+    VARIANT_UNWRAP = auto()
     # Dynamic vref dispatch
     VREF_CONSTRUCT = auto()
     VREF_CALL = auto()
@@ -114,6 +122,7 @@ class MirFunction:
     name: str
     params: list[MirVar] = field(default_factory=list)
     return_type: Any = None
+    uses_exception_abi: bool = False
     entry_block: MirBasicBlock | None = None
     blocks: dict[str, MirBasicBlock] = field(default_factory=dict)
     locals: list[MirVar] = field(default_factory=list)

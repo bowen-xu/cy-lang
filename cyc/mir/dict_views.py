@@ -1,0 +1,299 @@
+"""MIR lowering helpers for specialized dict view iteration."""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import (
+    HirAttr,
+    HirCall,
+    HirExpression,
+    HirFor,
+    HirPrimitiveType,
+    HirTupleType,
+    HirType,
+    HirUnresolvedType,
+    PrimitiveKind,
+)
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+
+class DictViewLoweringMixin:
+    """Lower ``dict.values()`` / ``dict.items()`` borrowed views."""
+
+    def _is_dict_view_type(self, typ) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name in {"dict.values", "dict.items"}
+
+    def _dict_view_source_expr(self, expr: HirExpression) -> HirExpression:
+        if not (
+            isinstance(expr, HirCall)
+            and isinstance(expr.callee, HirAttr)
+            and expr.callee.name in {"values", "items"}
+            and not expr.args
+            and not expr.kwargs
+        ):
+            raise TypeError("dict view iteration expects dict.values() or dict.items()")
+        return expr.callee.obj
+
+    def _lower_dict_view_expr(self, expr: HirCall):
+        view_type = self._canonical_type(expr.resolved_type)
+        if not self._is_dict_view_type(view_type):
+            return None
+        dict_var, _ = self._lower_expr(self._dict_view_source_expr(expr))
+        return dict_var, view_type
+
+    def _lower_dict_view_source(self, expr: HirExpression) -> MirVar:
+        if isinstance(expr, HirCall):
+            dict_var, _ = self._lower_expr(self._dict_view_source_expr(expr))
+            return dict_var
+        view_var, _ = self._lower_expr(expr)
+        return view_var
+
+    def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType:
+        return getattr(view_type, "key", HirUnresolvedType(name="?"))
+
+    def _dict_view_value_type(self, view_type: HirUnresolvedType) -> HirType:
+        return getattr(view_type, "value", HirUnresolvedType(name="?"))
+
+    def _dict_view_iter_type(self, view_type: HirUnresolvedType) -> HirType:
+        if view_type.name == "dict.values":
+            return self._dict_view_value_type(view_type)
+        return HirTupleType(elements=[self._dict_view_key_type(view_type), self._dict_view_value_type(view_type)])
+
+    def _lower_for_dict_view(self, stmt: HirFor, view_type: HirUnresolvedType):
+        if len(stmt.targets) != 1:
+            raise TypeError(f"for over {view_type.name} expects one target")
+        dict_var = self._lower_dict_view_source(stmt.iterable)
+        self._lower_dict_view_index_loop(
+            stmt,
+            dict_var,
+            view_type,
+            [(stmt.targets[0], self._dict_view_iter_type(view_type), "value")],
+        )
+
+    def _lower_for_enumerate_dict_view(self, stmt: HirFor, view_type: HirUnresolvedType):
+        if len(stmt.targets) != 2:
+            raise TypeError(f"enumerate({view_type.name}) expects two targets")
+        dict_var = self._lower_dict_view_source(stmt.iterable.args[0])
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._lower_dict_view_index_loop(
+            stmt,
+            dict_var,
+            view_type,
+            [
+                (stmt.targets[0], int64_type, "index"),
+                (stmt.targets[1], self._dict_view_iter_type(view_type), "value"),
+            ],
+        )
+
+    def _lower_dict_view_index_loop(self, stmt: HirFor, dict_var: MirVar, view_type: HirUnresolvedType, target_specs: list[tuple[str, HirType, str]]):
+        mf = self._current_func
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        key_type = self._dict_view_key_type(view_type)
+        value_type = self._dict_view_value_type(view_type)
+        iter_type = self._dict_view_iter_type(view_type)
+
+        old_bindings: list[tuple[str, MirVar | None]] = []
+        target_allocs: dict[str, MirVar] = {}
+        for target_name, target_type, _ in target_specs:
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            old_bindings.append((target_name, old_binding))
+            target_allocs[target_name] = alloc
+
+        len_var = mf.new_var("dict_view_len")
+        len_var.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.DICT_LEN,
+            dest=len_var,
+            lhs=MirOperand(kind='var', value=dict_var),
+        ))
+
+        idx_alloc = mf.new_var("dict_view_idx_addr")
+        idx_alloc.type = int64_type
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc))
+        zero = self._zero_value(mf, int64_type)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=zero),
+            rhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+
+        cond_block = mf.new_block("for_dict_view_cond")
+        body_block = mf.new_block("for_dict_view_body")
+        step_block = mf.new_block("for_dict_view_step")
+        merge_block = mf.new_block("for_dict_view_merge")
+        self._loop_stack.append({'merge': merge_block.label, 'continue': step_block.label})
+
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=cond_block.label),
+        )
+
+        self._current_block = cond_block
+        idx_val = mf.new_var("dict_view_idx")
+        idx_val.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=idx_val,
+            lhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        cond_val = mf.new_var("dict_view_has_next")
+        cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_LT,
+            dest=cond_val,
+            lhs=MirOperand(kind='var', value=idx_val),
+            rhs=MirOperand(kind='var', value=len_var),
+        ))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind='var', value=cond_val),
+            rhs=MirOperand(kind='const', value=(body_block.label, merge_block.label)),
+        )
+
+        self._current_block = body_block
+        for target_name, _, source in target_specs:
+            if source == "index":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=idx_val),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+
+        key_var = self._lower_dict_view_key(dict_var, key_type, idx_val) if view_type.name == "dict.items" else None
+        value_var = self._lower_dict_view_value(dict_var, value_type, idx_val)
+        iter_var = value_var
+        if view_type.name == "dict.items":
+            iter_var = self._lower_dict_view_item_tuple(key_var, value_var, key_type, value_type, iter_type)
+
+        for target_name, _, source in target_specs:
+            if source == "value":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=iter_var),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+
+        self._enter_scope()
+        for s in stmt.body:
+            self._lower_stmt(s)
+        self._leave_scope()
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind='const', value=step_block.label),
+            )
+
+        self._lower_dict_view_step(step_block, idx_alloc, cond_block.label)
+        self._current_block = merge_block
+        self._loop_stack.pop()
+        for target_name, old_binding in reversed(old_bindings):
+            self._restore_loop_target(target_name, old_binding)
+
+    def _lower_dict_view_key(self, dict_var: MirVar, key_type: HirType, idx_val: MirVar) -> MirVar:
+        key_addr = self._current_func.new_var("dict_view_key_addr")
+        key_addr.type = key_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.DICT_KEY_ADDR,
+            dest=key_addr,
+            lhs=MirOperand(kind='var', value=dict_var),
+            rhs=MirOperand(kind='const', value={
+                "key_type": key_type,
+                "index": idx_val,
+            }),
+        ))
+        key_var = self._current_func.new_var("dict_view_key")
+        key_var.type = key_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=key_var,
+            lhs=MirOperand(kind='var', value=key_addr),
+        ))
+        return key_var
+
+    def _lower_dict_view_value(self, dict_var: MirVar, value_type: HirType, idx_val: MirVar) -> MirVar:
+        value_addr = self._current_func.new_var("dict_view_value_addr")
+        value_addr.type = value_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.DICT_VALUE_ADDR,
+            dest=value_addr,
+            lhs=MirOperand(kind='var', value=dict_var),
+            rhs=MirOperand(kind='const', value={
+                "value_type": value_type,
+                "index": idx_val,
+            }),
+        ))
+        value_var = self._current_func.new_var("dict_view_value")
+        value_var.type = value_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=value_var,
+            lhs=MirOperand(kind='var', value=value_addr),
+        ))
+        return value_var
+
+    def _lower_dict_view_item_tuple(self, key_var: MirVar, value_var: MirVar, key_type: HirType, value_type: HirType, iter_type: HirType) -> MirVar:
+        iter_var = self._current_func.new_var("dict_view_item")
+        iter_var.type = iter_type
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=iter_var))
+        key_elem = self._current_func.new_var("dict_view_item_key")
+        key_elem.type = key_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=key_elem,
+            lhs=MirOperand(kind='var', value=iter_var),
+            rhs=MirOperand(kind='const', value=0),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=key_var),
+            rhs=MirOperand(kind='var', value=key_elem),
+        ))
+        value_elem = self._current_func.new_var("dict_view_item_value")
+        value_elem.type = value_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=value_elem,
+            lhs=MirOperand(kind='var', value=iter_var),
+            rhs=MirOperand(kind='const', value=1),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=value_var),
+            rhs=MirOperand(kind='var', value=value_elem),
+        ))
+        return iter_var
+
+    def _lower_dict_view_step(self, step_block, idx_alloc: MirVar, cond_label: str) -> None:
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        step_idx = self._current_func.new_var("dict_view_idx")
+        step_idx.type = int64_type
+        self._current_block = step_block
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=step_idx,
+            lhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        one = self._current_func.new_var("one")
+        one.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=one,
+            lhs=MirOperand(kind='const', value=1, type=int64_type),
+            rhs=MirOperand(kind='const', value=0, type=int64_type),
+        ))
+        next_idx = self._current_func.new_var("dict_view_next_idx")
+        next_idx.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=next_idx,
+            lhs=MirOperand(kind='var', value=step_idx),
+            rhs=MirOperand(kind='var', value=one),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=next_idx),
+            rhs=MirOperand(kind='var', value=idx_alloc),
+        ))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind='const', value=cond_label),
+        )

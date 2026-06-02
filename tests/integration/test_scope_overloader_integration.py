@@ -6,7 +6,6 @@ import unittest
 from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirCall, HirExprStmt, HirFunction, HirNameRef, HirPrimitiveType, HirReturn
-from cyc.hir.semantic_analysis.const_eval import ConstEvalError, ConstEvaluator
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -120,7 +119,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertIs(call.resolved_func, child_value)
 
         ir = compile_file(INHERITED_METHOD_LATEST, search_paths=[os.path.dirname(INHERITED_METHOD_LATEST), ROOT], compiled={})
-        self.assertIn('call i64 @"Child__value__ov1"({i64}* %"c_addr", i64 1, i64 1)', ir)
+        self.assertIn('call i64 @"Child__value__ov1"({i64}* %"c_addr", i64 1, i64 1, i64* %"entry_exc_flag', ir)
 
     def test_inherited_method_can_fallback_to_base_candidate(self):
         source = textwrap.dedent("""
@@ -165,7 +164,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         )
         call = next(stmt.value for stmt in function(module, "main").body if isinstance(stmt, HirReturn))
         self.assertIs(call.resolved_func, base_value)
-        self.assertIn('call i64 @"Base__value__ov1"({i64}* %"c_addr", i64 1)', ir)
+        self.assertIn('call i64 @"Base__value__ov1"({i64}* %"c_addr", i64 1, i64* %"entry_exc_flag', ir)
 
     def test_generic_constraint_latest_demo_compiles_and_filters_candidates(self):
         module = load_semantic_hir(
@@ -722,7 +721,6 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
                 include_entry_declarations=True,
             )
 
-        ConstEvaluator().evaluate(module)
         const_x = next(decl for decl in module.declarations if getattr(decl, "name", None) == "x")
         self.assertTrue(const_x.is_const)
         self.assertEqual(getattr(const_x, "_const_value", None), 3)
@@ -743,6 +741,26 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(source)
 
+            with self.assertRaises(ModuleLoadError):
+                load_semantic_hir(
+                    path,
+                    search_paths=[tmpdir, ROOT],
+                    compiled={},
+                    include_entry_declarations=True,
+                )
+
+    def test_local_const_type_annotation_is_evaluated_by_semantic_loader(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                x: const[int64] = 1 + 2
+                return x
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "local_const.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
             module = load_semantic_hir(
                 path,
                 search_paths=[tmpdir, ROOT],
@@ -750,8 +768,67 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
                 include_entry_declarations=True,
             )
 
-        with self.assertRaises(ConstEvalError):
-            ConstEvaluator().evaluate(module)
+        main = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
+        const_x = next(stmt for stmt in main.body if getattr(stmt, "name", None) == "x")
+        self.assertTrue(const_x.is_const)
+        self.assertEqual(getattr(const_x, "_const_value", None), 3)
+
+    def test_const_eval_supports_pure_comparison_and_boolean_expressions(self):
+        source = textwrap.dedent("""
+            BASE: const[int64] = 2 ** 3
+            FLAG: const[bool] = (BASE == 8) and not False
+
+            def main() -> int64:
+                local: const[bool] = FLAG or (BASE < 0)
+                if local:
+                    return BASE
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "const_bool.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        base = next(decl for decl in module.declarations if getattr(decl, "name", None) == "BASE")
+        flag = next(decl for decl in module.declarations if getattr(decl, "name", None) == "FLAG")
+        main = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
+        local = next(stmt for stmt in main.body if getattr(stmt, "name", None) == "local")
+        self.assertEqual(getattr(base, "_const_value", None), 8)
+        self.assertEqual(getattr(flag, "_const_value", None), True)
+        self.assertEqual(getattr(local, "_const_value", None), True)
+
+    def test_nested_local_const_rejects_runtime_initializer(self):
+        source = textwrap.dedent("""
+            def value() -> int64:
+                return 1
+
+            def main() -> int64:
+                if True:
+                    x: const[int64] = value()
+                    return x
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "nested_const_runtime.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError):
+                load_semantic_hir(
+                    path,
+                    search_paths=[tmpdir, ROOT],
+                    compiled={},
+                    include_entry_declarations=True,
+                )
 
     def test_module_import_can_appear_between_definitions_and_affect_overload_order(self):
         source = textwrap.dedent("""

@@ -1,0 +1,193 @@
+"""LLVM lowering helpers for numeric, comparison, and bitwise MIR opcodes."""
+
+from __future__ import annotations
+
+import llvmlite.ir as ll
+
+from cyc.mir.ir import Opcode
+
+
+class NumericCodegenMixin:
+    """Emit scalar arithmetic and comparison instructions for ``LLVMCodeGen``."""
+
+    _ARITHMETIC_OPS = {
+        Opcode.ADD,
+        Opcode.SUB,
+        Opcode.MUL,
+        Opcode.DIV,
+        Opcode.IDIV,
+        Opcode.MOD,
+        Opcode.NEG,
+    }
+    _COMPARE_OPS = {
+        Opcode.CMP_EQ,
+        Opcode.CMP_NE,
+        Opcode.CMP_LT,
+        Opcode.CMP_LE,
+        Opcode.CMP_GT,
+        Opcode.CMP_GE,
+    }
+    _BITWISE_OPS = {
+        Opcode.AND,
+        Opcode.OR,
+        Opcode.XOR,
+        Opcode.SHL,
+        Opcode.SHR,
+    }
+
+    def _emit_numeric_instr(self, instr) -> bool:
+        if instr.opcode in self._ARITHMETIC_OPS:
+            self._emit_arithmetic_instr(instr)
+            return True
+        if instr.opcode in self._COMPARE_OPS:
+            self._emit_compare_instr(instr)
+            return True
+        if instr.opcode in self._BITWISE_OPS:
+            self._emit_bitwise_instr(instr)
+            return True
+        return False
+
+    def _emit_arithmetic_instr(self, instr) -> None:
+        builder = self._builder
+        name = instr.dest.name.strip("%")
+
+        if instr.opcode == Opcode.ADD:
+            left = self._get_operand(instr.lhs)
+            right = self._get_operand(instr.rhs)
+            if instr.lhs and instr.rhs and instr.lhs.kind == "const" and instr.rhs.kind == "const":
+                result = self._make_const(instr.lhs.value + instr.rhs.value, instr.dest.type)
+            else:
+                left, right = self._coerce_numeric_pair(left, right)
+                result = builder.fadd(left, right, name=name) if self._is_float(left) or self._is_float(right) else builder.add(left, right, name=name)
+            self._record_numeric_result(instr, result, mark_unsigned=True)
+            return
+
+        if instr.opcode == Opcode.NEG:
+            operand = self._get_operand(instr.lhs)
+            if self._is_float(operand):
+                result = builder.fsub(ll.Constant(operand.type, 0.0), operand, name=name)
+            else:
+                result = builder.sub(ll.Constant(operand.type, 0), operand, name=name)
+            self._record_numeric_result(instr, result, mark_unsigned=True)
+            return
+
+        left = self._get_operand(instr.lhs)
+        right = self._get_operand(instr.rhs)
+        left, right = self._coerce_numeric_pair(left, right)
+
+        if instr.opcode == Opcode.SUB:
+            result = builder.fsub(left, right, name=name) if self._is_float(left) or self._is_float(right) else builder.sub(left, right, name=name)
+        elif instr.opcode == Opcode.MUL:
+            result = builder.fmul(left, right, name=name) if self._is_float(left) or self._is_float(right) else builder.mul(left, right, name=name)
+        elif instr.opcode == Opcode.DIV:
+            if self._is_float(left) or self._is_float(right):
+                result = builder.fdiv(left, right, name=name)
+            elif self._is_unsigned(left):
+                result = builder.udiv(left, right, name=name)
+            else:
+                result = builder.sdiv(left, right, name=name)
+        elif instr.opcode == Opcode.IDIV:
+            result = builder.udiv(left, right, name=name) if self._is_unsigned(left) else builder.sdiv(left, right, name=name)
+        elif instr.opcode == Opcode.MOD:
+            result = builder.urem(left, right, name=name) if self._is_unsigned(left) else builder.srem(left, right, name=name)
+        else:
+            raise NotImplementedError(f"Unsupported arithmetic opcode: {instr.opcode}")
+
+        self._record_numeric_result(instr, result, mark_unsigned=True)
+
+    def _emit_compare_instr(self, instr) -> None:
+        left = self._get_operand(instr.lhs)
+        right = self._get_operand(instr.rhs)
+        left, right = self._coerce_numeric_pair(left, right)
+        name = instr.dest.name.strip("%")
+
+        if self._is_float(left) or self._is_float(right):
+            result = self._builder.fcmp_ordered(self._compare_predicate(instr.opcode), left, right, name=name)
+        elif instr.opcode in {Opcode.CMP_LT, Opcode.CMP_LE, Opcode.CMP_GT, Opcode.CMP_GE} and self._is_unsigned(left):
+            result = self._builder.icmp_unsigned(self._compare_predicate(instr.opcode), left, right, name=name)
+        else:
+            result = self._builder.icmp_signed(self._compare_predicate(instr.opcode), left, right, name=name)
+
+        self._var_cache[instr.dest.name] = result
+
+    def _emit_bitwise_instr(self, instr) -> None:
+        left = self._get_operand(instr.lhs)
+        right = self._get_operand(instr.rhs)
+        name = instr.dest.name.strip("%")
+
+        if instr.opcode in {Opcode.SHL, Opcode.SHR}:
+            left, right = self._coerce_numeric_pair(left, right)
+
+        if instr.opcode == Opcode.AND:
+            result = self._builder.and_(left, right, name=name)
+            mark_unsigned = False
+        elif instr.opcode == Opcode.OR:
+            result = self._builder.or_(left, right, name=name)
+            mark_unsigned = False
+        elif instr.opcode == Opcode.XOR:
+            result = self._builder.xor(left, right, name=name)
+            mark_unsigned = False
+        elif instr.opcode == Opcode.SHL:
+            result = self._builder.shl(left, right, name=name)
+            mark_unsigned = True
+        elif instr.opcode == Opcode.SHR:
+            result = self._builder.lshr(left, right, name=name) if self._is_unsigned(left) else self._builder.ashr(left, right, name=name)
+            mark_unsigned = True
+        else:
+            raise NotImplementedError(f"Unsupported bitwise opcode: {instr.opcode}")
+
+        self._record_numeric_result(instr, result, mark_unsigned=mark_unsigned)
+
+    def _record_numeric_result(self, instr, result, *, mark_unsigned: bool) -> None:
+        self._var_cache[instr.dest.name] = result
+        if mark_unsigned:
+            self._mark_unsigned(result, instr.dest.type)
+
+    def _coerce_numeric_pair(self, lhs: ll.Value, rhs: ll.Value) -> tuple[ll.Value, ll.Value]:
+        """Coerce numeric operands to compatible LLVM types for arithmetic/cmp."""
+        if self._is_float(lhs) or self._is_float(rhs):
+            target_type = self._double if isinstance(lhs.type, ll.DoubleType) or isinstance(rhs.type, ll.DoubleType) else ll.FloatType()
+            if isinstance(lhs.type, ll.IntType):
+                lhs = self._builder.uitofp(lhs, target_type) if self._is_unsigned(lhs) else self._builder.sitofp(lhs, target_type)
+            if isinstance(rhs.type, ll.IntType):
+                rhs = self._builder.uitofp(rhs, target_type) if self._is_unsigned(rhs) else self._builder.sitofp(rhs, target_type)
+            return lhs, rhs
+
+        if isinstance(lhs.type, ll.IntType) and isinstance(rhs.type, ll.IntType) and lhs.type.width != rhs.type.width:
+            target_width = max(lhs.type.width, rhs.type.width)
+            target_type = ll.IntType(target_width)
+            if lhs.type.width < target_width:
+                lhs_was_unsigned = self._is_unsigned(lhs)
+                lhs = self._builder.zext(lhs, target_type)
+                if lhs_was_unsigned:
+                    self._mark_llvm_unsigned(lhs)
+            elif lhs.type.width > target_width:
+                lhs_was_unsigned = self._is_unsigned(lhs)
+                lhs = self._builder.trunc(lhs, target_type)
+                if lhs_was_unsigned:
+                    self._mark_llvm_unsigned(lhs)
+            if rhs.type.width < target_width:
+                rhs_was_unsigned = self._is_unsigned(rhs)
+                rhs = self._builder.zext(rhs, target_type)
+                if rhs_was_unsigned:
+                    self._mark_llvm_unsigned(rhs)
+            elif rhs.type.width > target_width:
+                rhs_was_unsigned = self._is_unsigned(rhs)
+                rhs = self._builder.trunc(rhs, target_type)
+                if rhs_was_unsigned:
+                    self._mark_llvm_unsigned(rhs)
+        return lhs, rhs
+
+    def _is_float(self, value: ll.Value) -> bool:
+        return isinstance(value.type, (ll.FloatType, ll.DoubleType))
+
+    def _compare_predicate(self, opcode: Opcode) -> str:
+        predicates = {
+            Opcode.CMP_EQ: "==",
+            Opcode.CMP_NE: "!=",
+            Opcode.CMP_LT: "<",
+            Opcode.CMP_LE: "<=",
+            Opcode.CMP_GT: ">",
+            Opcode.CMP_GE: ">=",
+        }
+        return predicates[opcode]

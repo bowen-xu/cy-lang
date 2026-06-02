@@ -46,6 +46,7 @@ def lookup_method_overloads(
     cls: HirClass | None,
     name: str,
     classes: dict[str, HirClass],
+    predicate: Callable[[HirFunction], bool] | None = None,
 ) -> Overloads | None:
     funcs: list[HirFunction] = []
     for current in reversed(class_hierarchy(cls, classes)):
@@ -53,7 +54,7 @@ def lookup_method_overloads(
             continue
         local = current.scope.overloads.get(name)
         if local is not None:
-            funcs.extend(local.funcs)
+            funcs.extend(func for func in local.funcs if predicate is None or predicate(func))
     if not funcs:
         return None
 

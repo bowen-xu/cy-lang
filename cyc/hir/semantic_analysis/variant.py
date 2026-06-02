@@ -6,11 +6,21 @@ from typing import Callable, Type
 
 from cyc.hir.nodes import (
     HirExpression,
+    HirCall,
+    HirCrefType,
+    HirFunction,
+    HirNameRef,
+    HirPrimitiveType,
+    HirRefType,
     HirType,
+    HirUnresolvedType,
     HirUnionType,
     HirVariantConsExpr,
     HirVariantType,
+    HirVrefType,
+    PrimitiveKind,
 )
+from cyc.hir.type_normalization import normalize_variant_type
 
 
 class VariantTypeSupportMixin:
@@ -32,9 +42,9 @@ class VariantTypeSupportMixin:
     def _variant_target_type(self, typ: HirType) -> HirVariantType:
         typ = self._resolve_type(typ)
         if isinstance(typ, HirVariantType):
-            return typ
+            return normalize_variant_type(typ, self._resolve_type)
         if isinstance(typ, HirUnionType):
-            return HirVariantType(members=typ.members)
+            return normalize_variant_type(HirVariantType(members=typ.members), self._resolve_type)
         raise TypeError(f"Expected variant target type, got {typ}")
 
     def _select_variant_member(self, variant_type: HirVariantType, value_type: HirType) -> int | None:
@@ -58,3 +68,32 @@ class VariantTypeSupportMixin:
         )
         self._infer_expr(boxed)
         return boxed
+
+    def _resolve_variant_method_call(self, expr: HirCall, obj_type: HirType | None) -> list[tuple[int, HirType, HirFunction]] | None:
+        variant_type = self._resolve_type(obj_type) if obj_type is not None else None
+        if not isinstance(variant_type, HirVariantType):
+            return None
+        cases: list[tuple[int, HirType, HirFunction]] = []
+        return_type: HirType | None = None
+        for index, member_type in enumerate(variant_type.members):
+            member_type = self._resolve_type(member_type)
+            owner_type = member_type
+            if isinstance(owner_type, (HirRefType, HirCrefType, HirVrefType)):
+                owner_type = self._resolve_type(owner_type.inner)
+            if not isinstance(owner_type, HirUnresolvedType) or owner_type.name not in self._classes:
+                raise self._type_error_cls(f"variant member {member_type} has no method {expr.callee.name}")
+            cls = self._classes[owner_type.name]
+            call = HirCall(callee=HirNameRef(name=expr.callee.name), args=expr.args, kwargs=expr.kwargs)
+            method = self._resolve_method_by_call(cls, expr.callee.name, call)
+            if method is None:
+                raise self._type_error_cls(f"variant member {member_type} has no method {expr.callee.name}")
+            self._coerce_call_args(call, method, skip_self=True)
+            self._check_call_kwargs(method, call)
+            method_return = self._resolve_type(method.return_type) if method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+            if return_type is None:
+                return_type = method_return
+            else:
+                self._check_assignable(return_type, method_return)
+                self._check_assignable(method_return, return_type)
+            cases.append((index, member_type, method))
+        return cases

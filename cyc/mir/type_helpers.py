@@ -5,9 +5,11 @@ from __future__ import annotations
 from cyc.hir.nodes import (
     HirArrayType,
     HirBinOp,
+    HirCrefType,
     HirDictType,
     HirListType,
     HirPrimitiveType,
+    HirRefType,
     HirSetType,
     HirType,
     HirUnionType,
@@ -16,6 +18,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.type_normalization import normalize_variant_type
 
 
 class MirTypeHelperMixin:
@@ -62,9 +65,12 @@ class MirTypeHelperMixin:
             return typ
         if isinstance(typ, HirVariantType):
             typ.members = [self._canonical_type(member) for member in typ.members]
-            return typ
+            return normalize_variant_type(typ, self._canonical_type)
         if isinstance(typ, HirUnionType):
-            return HirVariantType(members=[self._canonical_type(member) for member in typ.members])
+            return normalize_variant_type(
+                HirVariantType(members=[self._canonical_type(member) for member in typ.members]),
+                self._canonical_type,
+            )
         return typ
 
     def _is_subclass_name(self, cls_name: str, base_name: str) -> bool:
@@ -100,6 +106,16 @@ class MirTypeHelperMixin:
             if not isinstance(base_type, HirUnresolvedType):
                 break
             current_name = base_type.name
+        return False
+
+    def _type_has_member(self, typ: HirType | None, member_name: str) -> bool:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType)):
+            return self._type_has_member(typ.inner, member_name)
+        if isinstance(typ, HirPrimitiveType):
+            return member_name == "__str__"
+        if isinstance(typ, HirUnresolvedType):
+            return self._class_has_member(typ.name, member_name)
         return False
 
     def _type_id(self, typ: HirType | None) -> int:

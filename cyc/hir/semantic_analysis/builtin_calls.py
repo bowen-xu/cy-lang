@@ -1,0 +1,179 @@
+"""Built-in call and container method inference helpers."""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirAttr,
+    HirCall,
+    HirCrefType,
+    HirDictType,
+    HirListType,
+    HirPrimitiveType,
+    HirSetType,
+    HirTupleType,
+    HirUnresolvedType,
+    PrimitiveKind,
+)
+
+
+class BuiltinCallInferenceMixin:
+    """Infer built-in functions and container/primitive method calls."""
+
+    def _infer_builtin_name_call(self, expr: HirCall) -> bool:
+        name = expr.callee.name
+        if name == "len":
+            self._infer_len_call(expr)
+            return True
+        if name == "enumerate":
+            self._infer_enumerate_call(expr)
+            return True
+        if name == "iter":
+            self._infer_iter_call(expr)
+            return True
+        grounded_type = self._grounded_call_type(name)
+        if grounded_type:
+            expr.resolved_type = grounded_type
+            return True
+        return False
+
+    def _infer_builtin_attr_call(self, expr: HirCall) -> bool:
+        obj_type = expr.callee.obj.resolved_type
+        resolved_obj_type = self._resolve_type(obj_type)
+        if isinstance(resolved_obj_type, HirCrefType):
+            inner_type = self._resolve_type(resolved_obj_type.inner)
+            mutating_methods = {"append", "add", "remove"}
+            readonly_builtin_methods = {"contains", "values", "items"}
+            primitive_method = self._primitive_method_target(inner_type, expr.callee.name)
+
+            if expr.callee.name in mutating_methods:
+                raise self._type_error_cls("Cannot call non-const method through cref")
+            if expr.callee.name not in readonly_builtin_methods and primitive_method is False:
+                return False
+
+            expr.callee.obj = self._coerce_cref_rvalue(expr.callee.obj)
+            obj_type = expr.callee.obj.resolved_type
+            resolved_obj_type = self._resolve_type(obj_type)
+
+        if isinstance(resolved_obj_type, HirListType) and expr.callee.name == "append":
+            self._infer_list_append(expr, resolved_obj_type)
+            return True
+        if isinstance(resolved_obj_type, HirSetType) and expr.callee.name == "add":
+            self._infer_set_add(expr, resolved_obj_type)
+            return True
+        if isinstance(resolved_obj_type, (HirDictType, HirSetType)) and expr.callee.name == "contains":
+            self._infer_contains(expr, resolved_obj_type)
+            return True
+        if isinstance(resolved_obj_type, (HirDictType, HirSetType)) and expr.callee.name == "remove":
+            self._infer_remove(expr, resolved_obj_type)
+            return True
+        if isinstance(resolved_obj_type, HirDictType) and expr.callee.name in {"values", "items"}:
+            self._infer_dict_view_call(expr, resolved_obj_type)
+            return True
+
+        primitive_method = self._primitive_method_target(obj_type, expr.callee.name)
+        if primitive_method is not False:
+            if expr.args:
+                raise self._type_error_cls(f"Primitive method {expr.callee.name} takes no arguments")
+            expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+            return True
+        return False
+
+    def _infer_len_call(self, expr: HirCall) -> None:
+        if len(expr.args) != 1 or expr.kwargs:
+            raise self._type_error_cls("len expects exactly one positional argument")
+        expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
+        arg_type = self._resolve_type(expr.args[0].resolved_type)
+        if isinstance(arg_type, (HirListType, HirArrayType, HirTupleType, HirDictType, HirSetType)) or self._is_dict_view_type(arg_type):
+            expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+            return
+        sequence_methods = self._sequence_protocol_methods(arg_type)
+        if sequence_methods:
+            len_method, _ = sequence_methods
+            self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), self._resolve_type(len_method.return_type))
+            expr.resolved_func = len_method
+            expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+            return
+        raise self._type_error_cls(f"len is not supported for {arg_type}")
+
+    def _infer_enumerate_call(self, expr: HirCall) -> None:
+        if len(expr.args) != 1 or expr.kwargs:
+            raise self._type_error_cls("enumerate expects exactly one positional argument")
+        expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
+        arg_type = self._resolve_type(expr.args[0].resolved_type)
+        if self._is_supported_for_iterable_type(arg_type):
+            expr.resolved_type = HirUnresolvedType(name="enumerate")
+            return
+        if self._sequence_protocol_methods(arg_type):
+            expr.resolved_type = HirUnresolvedType(name="enumerate")
+            return
+        if self._iterator_protocol_methods(arg_type):
+            expr.resolved_type = HirUnresolvedType(name="enumerate")
+            return
+        raise self._type_error_cls(
+            "enumerate currently supports list[T], array[T, N], tuple[...], dict[K, V], dict.values(), dict.items(), set[T], sequence protocol objects, and iterator protocol objects"
+        )
+
+    def _infer_iter_call(self, expr: HirCall) -> None:
+        if len(expr.args) != 1 or expr.kwargs:
+            raise self._type_error_cls("iter expects exactly one positional argument")
+        expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
+        arg_type = self._resolve_type(expr.args[0].resolved_type)
+        iterator_methods = self._iterator_protocol_methods(arg_type)
+        if iterator_methods:
+            iter_method, _ = iterator_methods
+            expr.resolved_func = iter_method
+            expr.resolved_type = self._resolve_type(iter_method.return_type) if iter_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+            return
+        raise self._type_error_cls(
+            "iter currently supports class/ref/vref objects with __iter__ and __next__; built-in container runtime iterator objects are not implemented"
+        )
+
+    def _infer_list_append(self, expr: HirCall, list_type: HirListType) -> None:
+        if len(expr.args) != 1 or expr.kwargs:
+            raise self._type_error_cls("list.append expects exactly one positional argument")
+        self._check_assignable(list_type.inner, expr.args[0].resolved_type)
+        expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+
+    def _infer_set_add(self, expr: HirCall, set_type: HirSetType) -> None:
+        if len(expr.args) != 1 or expr.kwargs:
+            raise self._type_error_cls("set.add expects exactly one positional argument")
+        self._check_hashable_runtime_type(set_type.inner, "set element")
+        self._check_assignable(set_type.inner, expr.args[0].resolved_type)
+        expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+
+    def _infer_contains(self, expr: HirCall, collection_type: HirDictType | HirSetType) -> None:
+        if len(expr.args) != 1 or expr.kwargs:
+            raise self._type_error_cls(f"{expr.callee.name} expects exactly one positional argument")
+        key_type = collection_type.key if isinstance(collection_type, HirDictType) else collection_type.inner
+        self._check_hashable_runtime_type(key_type, "dict key" if isinstance(collection_type, HirDictType) else "set element")
+        self._check_assignable(key_type, expr.args[0].resolved_type)
+        expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+
+    def _infer_remove(self, expr: HirCall, collection_type: HirDictType | HirSetType) -> None:
+        if len(expr.args) != 1 or expr.kwargs:
+            raise self._type_error_cls(f"{expr.callee.name} expects exactly one positional argument")
+        key_type = collection_type.key if isinstance(collection_type, HirDictType) else collection_type.inner
+        self._check_hashable_runtime_type(key_type, "dict key" if isinstance(collection_type, HirDictType) else "set element")
+        self._check_assignable(key_type, expr.args[0].resolved_type)
+        expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+
+    def _infer_dict_view_call(self, expr: HirCall, dict_type: HirDictType) -> None:
+        if expr.args or expr.kwargs:
+            raise self._type_error_cls(f"dict.{expr.callee.name} expects no arguments")
+        expr.resolved_type = self._dict_view_type(dict_type, expr.callee.name)
+
+    def _grounded_call_type(self, name: str):
+        grounded = self._grounding.function(name)
+        if grounded is None:
+            return None
+        if grounded.return_type == "str":
+            return HirPrimitiveType(kind=PrimitiveKind.STR)
+        if grounded.return_type in ("None", "NoneType"):
+            return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        return None
+
+    def _primitive_method_target(self, obj_type, method_name: str):
+        if not isinstance(obj_type, HirPrimitiveType):
+            return False
+        return self._grounding.primitive_method(obj_type.kind.name.lower(), method_name)

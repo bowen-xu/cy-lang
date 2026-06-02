@@ -1,0 +1,232 @@
+"""MIR lowering for constructor-like HIR expressions."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from cyc.hir.nodes import *
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+
+class ConstructorExpressionLoweringMixin:
+    """Lower literals and reference/object construction forms that allocate MIR values."""
+
+    def _lower_constructor_expr(self, expr: HirExpression) -> tuple[MirVar, Any] | None:
+        mf = self._current_func
+        if isinstance(expr, HirTupleLiteral):
+            # Lower tuple literal to an alloca + stores; return pointer for now.
+            tmp_var = mf.new_var("tuple")
+            tmp_var.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.ALLOCA, dest=tmp_var,
+            ))
+            elem_types = []
+            if isinstance(expr.resolved_type, HirTupleType):
+                elem_types = expr.resolved_type.elements
+            for idx, element in enumerate(expr.elements):
+                elem_val, elem_type = self._lower_expr(element)
+                elem_t = elem_types[idx] if idx < len(elem_types) else elem_type
+                gep_var = self._current_func.new_var("tup_gep")
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.GEP, dest=gep_var,
+                    lhs=MirOperand(kind='var', value=tmp_var),
+                    rhs=MirOperand(kind='const', value=idx),
+                ))
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=elem_val),
+                    rhs=MirOperand(kind='var', value=gep_var),
+                ))
+            return tmp_var, expr.resolved_type
+
+        elif isinstance(expr, HirListLiteral):
+            list_type = self._canonical_type(expr.resolved_type)
+            if not isinstance(list_type, HirListType):
+                raise TypeError(f"Expected list type, got {list_type}")
+            values = []
+            for element in expr.elements:
+                elem_val, _ = self._lower_expr(element)
+                values.append(elem_val)
+            v = self._current_func.new_var("list")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LIST_NEW,
+                dest=v,
+                rhs=MirOperand(kind='const', value={
+                    "elem_type": list_type.inner,
+                    "values": values,
+                }),
+            ))
+            return v, expr.resolved_type
+
+        elif isinstance(expr, HirDictLiteral):
+            dict_type = self._canonical_type(expr.resolved_type)
+            if not isinstance(dict_type, HirDictType):
+                raise TypeError(f"Expected dict type, got {dict_type}")
+            entries = []
+            for key, value in expr.entries:
+                key_val, _ = self._lower_expr(key)
+                value_val, _ = self._lower_expr(value)
+                entries.append((key_val, value_val))
+            v = self._current_func.new_var("dict")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.DICT_NEW,
+                dest=v,
+                rhs=MirOperand(kind='const', value={
+                    "key_type": dict_type.key,
+                    "value_type": dict_type.value,
+                    "entries": entries,
+                }),
+            ))
+            return v, expr.resolved_type
+
+        elif isinstance(expr, HirSetLiteral):
+            set_type = self._canonical_type(expr.resolved_type)
+            if not isinstance(set_type, HirSetType):
+                raise TypeError(f"Expected set type, got {set_type}")
+            values = []
+            for element in expr.elements:
+                elem_val, _ = self._lower_expr(element)
+                values.append(elem_val)
+            v = self._current_func.new_var("set")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.SET_NEW,
+                dest=v,
+                rhs=MirOperand(kind='const', value={
+                    "elem_type": set_type.inner,
+                    "values": values,
+                }),
+            ))
+            return v, expr.resolved_type
+
+        elif isinstance(expr, HirArrayConsExpr):
+            tmp_var = mf.new_var("array")
+            tmp_var.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.ALLOCA, dest=tmp_var,
+            ))
+            for idx, element in enumerate(expr.elements):
+                elem_val, _ = self._lower_expr(element)
+                elem_addr = self._current_func.new_var("arr_gep")
+                elem_addr.type = expr.element_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.GEP, dest=elem_addr,
+                    lhs=MirOperand(kind='var', value=tmp_var),
+                    rhs=MirOperand(kind='const', value=idx),
+                ))
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=elem_val),
+                    rhs=MirOperand(kind='var', value=elem_addr),
+                ))
+            if expr.default_initialized:
+                size = self._array_size(expr.resolved_type)
+                for idx in range(size):
+                    elem_val = self._zero_value(mf, expr.element_type)
+                    elem_addr = self._current_func.new_var("arr_gep")
+                    elem_addr.type = expr.element_type
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.GEP, dest=elem_addr,
+                        lhs=MirOperand(kind='var', value=tmp_var),
+                        rhs=MirOperand(kind='const', value=idx),
+                    ))
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind='var', value=elem_val),
+                        rhs=MirOperand(kind='var', value=elem_addr),
+                    ))
+            return tmp_var, expr.resolved_type
+
+        elif isinstance(expr, HirVariantConsExpr):
+            value_var, _ = self._lower_expr(expr.value)
+            v = self._current_func.new_var("variant")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VARIANT_NEW,
+                dest=v,
+                lhs=MirOperand(kind='var', value=value_var),
+                rhs=MirOperand(kind='const', value={
+                    "variant_type": expr.variant_type,
+                    "selected_index": expr.selected_index,
+                    "value_type": expr.value.resolved_type,
+                }),
+            ))
+            return v, expr.resolved_type
+        
+        elif isinstance(expr, HirRefExpr):
+            return self._lower_lvalue_addr(expr.target), expr.resolved_type
+        
+        elif isinstance(expr, HirCrefExpr):
+            return self._lower_lvalue_addr(expr.target), expr.resolved_type
+
+        elif isinstance(expr, HirCrefLoadExpr):
+            ref_var, _ = self._lower_expr(expr.source)
+            v = self._current_func.new_var("cref_load")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=v,
+                lhs=MirOperand(kind='var', value=ref_var),
+            ))
+            return v, expr.resolved_type
+
+        elif isinstance(expr, HirVrefExpr):
+            target_expr = expr.target
+            if isinstance(target_expr, HirNameRef):
+                alloc = self._var_map.get(target_expr.name)
+                if alloc:
+                    obj_var = alloc
+                    actual_type = target_expr.resolved_type
+                    if isinstance(actual_type, HirRefType):
+                        actual_type = actual_type.inner
+                    v = self._current_func.new_var("vref")
+                    v.type = expr.resolved_type
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.VREF_CONSTRUCT,
+                        dest=v,
+                        lhs=MirOperand(kind='var', value=obj_var),
+                        rhs=MirOperand(kind='const', value={
+                            "target_type": expr.target_type,
+                            "actual_type": actual_type,
+                        }),
+                    ))
+                    return v, expr.resolved_type
+            obj_var, _ = self._lower_expr(target_expr)
+            v = self._current_func.new_var("vref")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VREF_CONSTRUCT,
+                dest=v,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='const', value={
+                    "target_type": expr.target_type,
+                    "actual_type": target_expr.resolved_type,
+                }),
+            ))
+            return v, expr.resolved_type
+
+        elif isinstance(expr, HirUnsafeCastExpr):
+            src_var, _ = self._lower_expr(expr.value)
+            if isinstance(getattr(expr.value, "resolved_type", None), HirVrefType):
+                v = self._current_func.new_var("vref_obj")
+                v.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.VREF_CALL,
+                    dest=v,
+                    lhs=MirOperand(kind='var', value=src_var),
+                    rhs=MirOperand(kind='const', value={
+                        "extract_object": True,
+                        "target_type": expr.target_type,
+                        "target_type_id": self._type_id(expr.target_type.inner),
+                    }),
+                ))
+                return v, expr.resolved_type
+            src_var.type = expr.resolved_type
+            return src_var, expr.resolved_type
+
+        elif isinstance(expr, HirNewExpr):
+            return self._lower_new_expr(expr)
+        
+        return None

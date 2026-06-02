@@ -11,9 +11,11 @@ from cyc.hir.nodes import (
     HirCrefLoadExpr,
     HirCrefType,
     HirExpression,
+    HirLiteral,
     HirNameRef,
     HirRefType,
     HirSubscript,
+    HirTupleType,
     HirType,
 )
 
@@ -74,6 +76,12 @@ class CrefTypeSupportMixin:
                 raise self._type_error_cls("Cannot assign through cref")
 
     def _is_readonly_expr(self, expr: HirExpression) -> bool:
+        if (
+            isinstance(expr, HirNameRef)
+            and expr.name == "self"
+            and getattr(self, "_const_method_self", False)
+        ):
+            return True
         self._infer_expr(expr)
         if getattr(expr, "_readonly", False):
             return True
@@ -86,6 +94,12 @@ class CrefTypeSupportMixin:
         return False
 
     def _is_lvalue_expr(self, expr: HirExpression) -> bool:
+        if isinstance(expr, HirSubscript):
+            self._infer_expr(expr.obj)
+            obj_type = self._resolve_type(expr.obj.resolved_type)
+            if isinstance(obj_type, HirTupleType):
+                return isinstance(expr.index, HirLiteral) and expr.index.kind == "int"
+            return True
         if isinstance(expr, (HirNameRef, HirAttr, HirSubscript)):
             return True
         if isinstance(expr, HirCall) and not expr.args:

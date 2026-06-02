@@ -105,6 +105,7 @@ decorator
 
 decorator_name
     : NAME
+    | 'const'
     | OVERLOAD
     | PROPERTY
     | STATICMETHOD

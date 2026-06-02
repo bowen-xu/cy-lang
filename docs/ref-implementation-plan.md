@@ -84,21 +84,21 @@
 
 当前主要禁止 `cref` 变量本身重新绑定，但还没有完整阻止通过 `cref` 修改目标对象。
 
-当前已禁止 `cref` 变量重新绑定，并禁止通过 `cref` 解引用赋值。`cref[T]` 参数会自动绑定可寻址 lvalue；非 lvalue 表达式和 `None` 不能绑定到 `cref[T]` 参数。`cref[T]` 在普通读表达式中会自动解引用为只读 `T`，例如 `x: cref[int64]` 可直接参与 `x + 1` 或传给普通 `int64` 参数；`c: cref[Box]` 可直接读 `c.field`；`a: cref[array[int64, N]]` 可直接读 `a[i]`；`len(cref_container)`、`for item in cref_container`、`enumerate(cref_container)`、`key in cref_dict`、`value in cref_set` 和 `cref_container.contains(...)` 会按目标容器类型处理，其中 `cref_container` 可为当前已支持迭代的 list、array、同构 tuple、dict 或 set。传给 `cref[T]` 参数时保持引用绑定，不会额外解引用。`cref` 解引用得到的只读视图会传播到字段和索引访问，因此 `c.field = ...`、`a[i] = ...`、`c().field = ...`、`c()[i] = ...` 会在类型检查阶段报错。当前也禁止通过 `cref` 调用非只读方法（例如 `add` / `append` / `remove`）；const method 体系尚未设计。
+当前已禁止 `cref` 变量重新绑定，并禁止通过 `cref` 解引用赋值。`cref[T]` 参数会自动绑定可寻址 lvalue；非 lvalue 表达式和 `None` 不能绑定到 `cref[T]` 参数。`cref[T]` 在普通读表达式中会自动解引用为只读 `T`，例如 `x: cref[int64]` 可直接参与 `x + 1` 或传给普通 `int64` 参数；`c: cref[Box]` 可直接读 `c.field`；`a: cref[array[int64, N]]` 可直接读 `a[i]`；`len(cref_container)`、`for item in cref_container`、`enumerate(cref_container)`、`key in cref_dict`、`value in cref_set` 和 `cref_container.contains(...)` 会按目标容器类型处理，其中 `cref_container` 可为当前已支持迭代的 list、array、同构 tuple、dict 或 set。传给 `cref[T]` 参数时保持引用绑定，不会额外解引用。`cref` 解引用得到的只读视图会传播到字段和索引访问，因此 `c.field = ...`、`a[i] = ...`、`c().field = ...`、`c()[i] = ...` 会在类型检查阶段报错。当前已支持 `@const` method：通过 `cref[T]` 调用同名 method 时，只在 `@const` overload set 中解析，普通方法和内建可变容器方法（例如 `add` / `append` / `remove`）会编译时报错。
 
 ### 目标语义
 
 - `cref[T]` 自动解引用为只读 `T`
 - 不能对 `cref[T]()` 或自动解引用结果赋值
 - 通过 `cref` 访问字段时，字段也应视为只读
-- 通过 `cref` 调用方法时，只能调用只读方法；如果语言尚无 const method 设计，先禁止会修改 `self` 的方法调用
+- 通过 `cref` 调用方法时，只能调用 `@const` 方法；同名 overload 解析只在 `@const` 候选中执行
 
 ### 实现入口
 
 - HIR type system: 为表达式增加 readonly/const-view 标记
 - type inference: assignment target 检查 readonly
 - method resolution: 区分普通 `self` 与只读 `self`
-- docs: 明确当前阶段是否引入 const method 语法
+- docs: 已明确当前阶段引入 `@const` method 语法
 
 ### 测试
 
@@ -311,7 +311,7 @@ struct cy_vref_t {
 ## 建议实施顺序
 
 1. 完善 list 的元素析构和完整迭代器协议；固定数组 `ref(arr[i])`、静态 tuple `ref(t[i])`、raw-buffer list `ref(list[i])`、list slice 读取、list slice assignment、`for item in list_value`、`for i, item in enumerate(list_value)`、`for item in array_value`、`for i, item in enumerate(array_value)`、同构 tuple `for item in tuple_value` / `for i, item in enumerate(tuple_value)` 已支持
-2. 设计 const method，并补齐 `cref` 字段/方法 readonly 传播
+2. 已设计 `@const` method，并补齐 `cref` 字段/方法 readonly 传播
 3. 完善 `vref` 多 overload 签名映射、缺失 slot 诊断和泛型方法边界
 4. 完善 scoped temporary 在分支、循环、异常、多 return 下的析构路径
 5. 设计 debug runtime type id，支持可选 `unsafe_cast` 检查

@@ -1,0 +1,123 @@
+"""MIR lowering helpers for explicit object/array lifetime operations."""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import HirArrayType, HirDel, HirNameRef, HirNewExpr, HirRefType
+from cyc.mir.ir import MirInstr, MirOperand, Opcode
+
+
+class LifetimeLoweringMixin:
+    """Lower ``new`` and ``del`` into lifetime-specific MIR opcodes."""
+
+    def _lower_del(self, stmt: HirDel):
+        target_var, _ = self._lower_expr(stmt.target)
+        target_type = self._canonical_type(stmt.target.resolved_type)
+        if not isinstance(target_type, HirRefType):
+            raise TypeError("del target must be ref[T]")
+
+        self._emit_delete(target_var, self._canonical_type(target_type.inner))
+        if isinstance(stmt.target, HirNameRef):
+            self._clear_deleted_name_slot(stmt.target.name, target_type)
+
+    def _emit_delete(self, target_var, inner_type) -> None:
+        if isinstance(inner_type, HirArrayType):
+            elem_class_name = self._class_name_from_type(inner_type.inner)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.DELETE_ARRAY,
+                lhs=MirOperand(kind="var", value=target_var),
+                rhs=MirOperand(kind="const", value={
+                    "array_type": inner_type,
+                    "elem_class_name": elem_class_name,
+                }),
+            ))
+            return
+
+        class_name = self._class_name_from_type(inner_type)
+        if class_name is None:
+            raise TypeError("del currently supports only ref[class] and ref[array[T, N]]")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.DELETE_OBJECT,
+            lhs=MirOperand(kind="var", value=target_var),
+            rhs=MirOperand(kind="const", value={"class_name": class_name}),
+        ))
+
+    def _clear_deleted_name_slot(self, name: str, target_type: HirRefType) -> None:
+        target_slot = self._var_map.get(name)
+        if target_slot is None:
+            return
+        null_ref = self._current_func.new_var("null_ref")
+        null_ref.type = target_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=null_ref,
+            lhs=MirOperand(kind="const", value=0, type=target_type),
+            rhs=MirOperand(kind="const", value=0, type=target_type),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=null_ref),
+            rhs=MirOperand(kind="var", value=target_slot),
+        ))
+
+    def _lower_new_expr(self, expr: HirNewExpr):
+        target_type = self._canonical_type(expr.target_type)
+        if isinstance(target_type, HirArrayType):
+            return self._lower_new_array_expr(expr, target_type)
+        return self._lower_new_object_expr(expr)
+
+    def _lower_new_array_expr(self, expr: HirNewExpr, target_type: HirArrayType):
+        values = []
+        if expr.args:
+            initializer = expr.args[0]
+            for element in initializer.elements:
+                element_var, _ = self._lower_expr(element)
+                values.append(element_var)
+        elem_class_name = self._class_name_from_type(target_type.inner)
+        ctor = getattr(expr, "resolved_elem_ctor", None)
+        ctor_args = []
+        if ctor is not None and not expr.args:
+            for arg in self._complete_call_args(ctor, [], {}, skip_self=True):
+                arg_var, _ = self._lower_expr(arg)
+                ctor_args.append(arg_var)
+        var = self._current_func.new_var("newarray")
+        var.type = expr.resolved_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.NEW_ARRAY,
+            dest=var,
+            rhs=MirOperand(kind="const", value={
+                "array_type": target_type,
+                "values": values,
+                "elem_class_name": elem_class_name,
+                "elem_ctor": ctor,
+                "elem_ctor_args": ctor_args,
+            }),
+        ))
+        return var, expr.resolved_type
+
+    def _lower_new_object_expr(self, expr: HirNewExpr):
+        class_name = self._class_name_from_type(expr.target_type)
+        if class_name is None:
+            raise TypeError("new currently supports only class types")
+
+        ctor = getattr(expr, "resolved_ctor", None)
+        ctor_args = list(expr.args)
+        if ctor is not None:
+            ctor_args = self._complete_call_args(ctor, ctor_args, expr.kwargs, skip_self=True)
+
+        lowered_args = []
+        for arg in ctor_args:
+            arg_var, _ = self._lower_expr(arg)
+            lowered_args.append(arg_var)
+
+        var = self._current_func.new_var("newobj")
+        var.type = expr.resolved_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.NEW_OBJECT,
+            dest=var,
+            rhs=MirOperand(kind="const", value={
+                "class_name": class_name,
+                "args": lowered_args,
+                "ctor": ctor,
+            }),
+        ))
+        return var, expr.resolved_type

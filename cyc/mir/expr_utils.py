@@ -1,0 +1,230 @@
+"""Shared MIR lowering helpers for expressions and lvalues."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from cyc.hir.nodes import *
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+
+class ExpressionHelperMixin:
+    """Provide expression utility helpers used across MIR lowering mixins."""
+    def _get_field_idx(self, attr: HirAttr) -> int:
+        """Resolve field name to index from class definition."""
+        field_name = attr.name
+        cls_name = self._class_hint_for_expr(attr.obj)
+        if cls_name:
+            fields = self._class_fields.get(cls_name, {})
+            if field_name in fields:
+                return fields[field_name]
+            raise AttributeError(f"Class {cls_name} has no field {field_name}")
+
+        matches = [(name, fields[field_name]) for name, fields in self._class_fields.items() if field_name in fields]
+        if len(matches) == 1:
+            return matches[0][1]
+        if len(matches) > 1:
+            classes = ', '.join(name for name, _ in matches)
+            raise AttributeError(f"Ambiguous field {field_name}; found in {classes}")
+        raise AttributeError(f"Unknown field {field_name}")
+
+    def _class_hint_for_expr(self, expr: HirExpression) -> str | None:
+        """Best-effort class name for a HIR expression in the current lowering scope."""
+        if isinstance(getattr(expr, "resolved_type", None), HirVrefType):
+            inner = expr.resolved_type.inner
+            if isinstance(inner, HirUnresolvedType):
+                return inner.name
+        if isinstance(getattr(expr, "resolved_type", None), (HirRefType, HirCrefType)):
+            inner = expr.resolved_type.inner
+            if isinstance(inner, HirUnresolvedType) and inner.name in self._class_fields:
+                return inner.name
+        if isinstance(expr, HirNameRef):
+            var = self._var_map.get(expr.name)
+            if var and getattr(var, 'type_hint', None):
+                return var.type_hint
+            if expr.resolved_type and isinstance(expr.resolved_type, HirUnresolvedType):
+                return expr.resolved_type.name if expr.resolved_type.name in self._class_fields else None
+        if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
+            target = expr.callee.resolved_def
+            if isinstance(target, HirClass):
+                return target.name
+        return None
+
+    def _complete_call_args(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
+        *,
+        skip_self: bool = False,
+    ) -> list[HirExpression]:
+        """Fill keyword/default arguments for a statically resolved call."""
+        kwargs = kwargs or {}
+        completed = list(args)
+        param_offset = 1 if skip_self and func.params and func.params[0].name == 'self' else 0
+        params = func.params[param_offset:]
+        captured_count = len(func.captured_vars if hasattr(func, 'captured_vars') else [])
+        callable_param_count = len(params) - captured_count
+
+        for param in params[len(completed):callable_param_count]:
+            if param.name in kwargs:
+                completed.append(kwargs[param.name])
+            elif param.default is not None:
+                completed.append(param.default)
+            elif kwargs:
+                # Let the existing verifier/type inference own the diagnostic for
+                # missing required arguments. Lowering keeps the original arity.
+                break
+
+        return completed
+
+    def _make_const_0(self, mf):
+        v = mf.new_var("zero")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD, dest=v,
+            lhs=MirOperand(kind='const', value=0), rhs=MirOperand(kind='const', value=0)))
+        return v
+
+    def _make_const_1(self, mf):
+        v = mf.new_var("one")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD, dest=v,
+            lhs=MirOperand(kind='const', value=1), rhs=MirOperand(kind='const', value=0)))
+        return v
+
+    def _zero_value(self, mf, typ):
+        v = mf.new_var("zero")
+        v.type = typ
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD, dest=v,
+            lhs=MirOperand(kind='const', value=0, type=typ),
+            rhs=MirOperand(kind='const', value=0, type=typ),
+        ))
+        return v
+
+    def _array_size(self, typ) -> int:
+        typ = self._canonical_type(typ)
+        if not isinstance(typ, HirArrayType):
+            raise TypeError(f"Expected array type, got {typ}")
+        size = typ.size
+        if hasattr(size, "value"):
+            size = size.value
+        return int(size)
+
+    def _emit_range_condition(self, cur_val: MirVar, end_val: MirVar, step_val: MirVar, step_expr: HirExpression | None) -> MirVar:
+        mf = self._current_func
+        if step_expr is None or self._is_positive_constant(step_expr):
+            cmp_v = mf.new_var("cmp")
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CMP_LT, dest=cmp_v,
+                lhs=MirOperand(kind='var', value=cur_val),
+                rhs=MirOperand(kind='var', value=end_val)))
+            return cmp_v
+        if self._is_negative_constant(step_expr):
+            cmp_v = mf.new_var("cmp")
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CMP_GT, dest=cmp_v,
+                lhs=MirOperand(kind='var', value=cur_val),
+                rhs=MirOperand(kind='var', value=end_val)))
+            return cmp_v
+
+        zero_v = self._make_const_0(mf)
+        step_pos = mf.new_var("step_pos")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_GT, dest=step_pos,
+            lhs=MirOperand(kind='var', value=step_val),
+            rhs=MirOperand(kind='var', value=zero_v)))
+        step_neg = mf.new_var("step_neg")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_LT, dest=step_neg,
+            lhs=MirOperand(kind='var', value=step_val),
+            rhs=MirOperand(kind='var', value=zero_v)))
+        cur_lt_end = mf.new_var("cur_lt_end")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_LT, dest=cur_lt_end,
+            lhs=MirOperand(kind='var', value=cur_val),
+            rhs=MirOperand(kind='var', value=end_val)))
+        cur_gt_end = mf.new_var("cur_gt_end")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_GT, dest=cur_gt_end,
+            lhs=MirOperand(kind='var', value=cur_val),
+            rhs=MirOperand(kind='var', value=end_val)))
+        pos_ok = mf.new_var("range_pos_ok")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.AND, dest=pos_ok,
+            lhs=MirOperand(kind='var', value=step_pos),
+            rhs=MirOperand(kind='var', value=cur_lt_end)))
+        neg_ok = mf.new_var("range_neg_ok")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.AND, dest=neg_ok,
+            lhs=MirOperand(kind='var', value=step_neg),
+            rhs=MirOperand(kind='var', value=cur_gt_end)))
+        cond_v = mf.new_var("range_cond")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.OR, dest=cond_v,
+            lhs=MirOperand(kind='var', value=pos_ok),
+            rhs=MirOperand(kind='var', value=neg_ok)))
+        return cond_v
+
+    def _is_struct_type(self, type_ann) -> bool:
+        """Check if a type annotation is a class (struct) type."""
+        if type_ann is None:
+            return False
+        if isinstance(type_ann, HirUnresolvedType):
+            # Check if the name is a known class
+            return type_ann.name in self._class_fields
+        return False
+
+    def _class_name_from_type(self, typ) -> str | None:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirUnresolvedType) and typ.name in self._class_fields:
+            return typ.name
+        return None
+
+    def _map_binop(self, op: str) -> Opcode:
+        mapping = {
+            '+': Opcode.ADD, '-': Opcode.SUB,
+            '*': Opcode.MUL, '/': Opcode.DIV,
+            '//': Opcode.IDIV, '%': Opcode.MOD,
+            '==': Opcode.CMP_EQ, '!=': Opcode.CMP_NE,
+            '<': Opcode.CMP_LT, '<=': Opcode.CMP_LE,
+            '>': Opcode.CMP_GT, '>=': Opcode.CMP_GE,
+            'and': Opcode.AND, 'or': Opcode.OR,
+            '&': Opcode.AND, '|': Opcode.OR, '^': Opcode.XOR,
+            '<<': Opcode.SHL, '>>': Opcode.SHR,
+        }
+        return mapping.get(op, Opcode.ADD)
+
+    def _get_binop_struct_hint(self, expr: HirBinOp) -> str | None:
+        """Pre-detect if a binop will dispatch to operator overloading."""
+        method_name = self._get_operator_method(expr.op)
+        if not method_name:
+            return None
+        if isinstance(expr.left, HirNameRef):
+            lalloc = self._var_map.get(expr.left.name)
+            if lalloc and hasattr(lalloc, 'type_hint') and lalloc.type_hint:
+                return lalloc.type_hint
+        return None
+
+    def _get_operator_method(self, op: str) -> str | None:
+        """Map operator to __method__ name."""
+        op_methods = {
+            '+': '__add__', '-': '__sub__', '*': '__mul__', '/': '__div__',
+            '//': '__truncdiv__', '%': '__mod__',
+            '==': '__eq__', '!=': '__ne__', '<': '__lt__', '<=': '__le__',
+            '>': '__gt__', '>=': '__ge__',
+            '[': '__getitem__',
+        }
+        return op_methods.get(op)
+
+    def _emit_grounded_call(self, name: str, args: list[HirExpression]) -> MirVar:
+        """Emit a MIR CALL to a grounded extern function."""
+        lowered_args = [self._lower_expr(a)[0] for a in args]
+        v = self._current_func.new_var("gcall")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CALL, dest=v,
+            lhs=MirOperand(kind='const', value=name),
+            rhs=MirOperand(kind='const', value=lowered_args),
+        ))
+        return v
+

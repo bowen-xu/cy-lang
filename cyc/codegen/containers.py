@@ -22,6 +22,7 @@ class ContainerCodegenMixin:
         Opcode.DICT_SET,
         Opcode.DICT_GET_ADDR,
         Opcode.DICT_KEY_ADDR,
+        Opcode.DICT_VALUE_ADDR,
         Opcode.DICT_CONTAINS,
         Opcode.DICT_REMOVE,
         Opcode.DICT_LEN,
@@ -31,6 +32,7 @@ class ContainerCodegenMixin:
         Opcode.SET_CONTAINS,
         Opcode.SET_REMOVE,
         Opcode.SET_LEN,
+        Opcode.CONTAINER_FREE,
     }
 
     def _emit_container_instr(self, instr) -> bool:
@@ -38,6 +40,10 @@ class ContainerCodegenMixin:
             return False
 
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+
+        if instr.opcode == Opcode.CONTAINER_FREE:
+            self._emit_container_free(instr.lhs, meta)
+            return True
 
         if instr.opcode == Opcode.LIST_NEW:
             elem_type = meta.get("elem_type")
@@ -87,9 +93,19 @@ class ContainerCodegenMixin:
 
         if instr.opcode == Opcode.LIST_SET_SLICE:
             list_ptr = self._get_operand(instr.lhs)
-            args = [list_ptr]
-            for key in ("start", "stop", "step"):
-                args.append(self._coerce_index_to_i64(self._get_operand(MirOperand(kind='var', value=meta.get(key)))))
+            start = self._coerce_index_to_i64(self._get_operand(MirOperand(kind='var', value=meta.get("start"))))
+            stop = self._coerce_index_to_i64(self._get_operand(MirOperand(kind='var', value=meta.get("stop"))))
+            step = self._coerce_index_to_i64(self._get_operand(MirOperand(kind='var', value=meta.get("step"))))
+            self._emit_list_slice_replaced_dtors(
+                list_ptr,
+                start,
+                stop,
+                step,
+                bool(meta.get("has_start")),
+                bool(meta.get("has_stop")),
+                meta.get("elem_type"),
+            )
+            args = [list_ptr, start, stop, step]
             args.append(ll.Constant(self._int64, 1 if meta.get("has_start") else 0))
             args.append(ll.Constant(self._int64, 1 if meta.get("has_stop") else 0))
             replacement = self._get_operand(MirOperand(kind='var', value=meta.get("replacement")))
@@ -120,7 +136,11 @@ class ContainerCodegenMixin:
             dict_ptr = self._get_operand(instr.lhs)
             key = self._get_operand(MirOperand(kind='var', value=meta.get("key")))
             value = self._get_operand(MirOperand(kind='var', value=meta.get("value")))
-            self._emit_dict_set(dict_ptr, key, value, self._llvm_type(meta.get("key_type")), self._llvm_type(meta.get("value_type")))
+            key_type = self._llvm_type(meta.get("key_type"))
+            value_type = self._llvm_type(meta.get("value_type"))
+            key_ptr = self._emit_temp_ptr(key, key_type, "dict_set_key")
+            self._emit_dict_value_dtor_if_present(dict_ptr, key_ptr, meta.get("value_type"), "dict_set_replace")
+            self._emit_dict_set_with_key_ptr(dict_ptr, key_ptr, value, value_type)
             return True
 
         if instr.opcode == Opcode.DICT_GET_ADDR:
@@ -142,6 +162,15 @@ class ContainerCodegenMixin:
             self._var_cache[instr.dest.name] = self._builder.bitcast(raw, key_ptr_type, name=instr.dest.name.strip('%'))
             return True
 
+        if instr.opcode == Opcode.DICT_VALUE_ADDR:
+            dict_ptr = self._get_operand(instr.lhs)
+            idx = self._coerce_index_to_i64(self._get_operand(MirOperand(kind='var', value=meta.get("index"))))
+            fn = self._llvm_module.get_global("cy_dict_value_ref")
+            raw = self._builder.call(fn, [dict_ptr, idx], name="dict_value_raw")
+            value_ptr_type = ll.PointerType(self._llvm_type(meta.get("value_type")))
+            self._var_cache[instr.dest.name] = self._builder.bitcast(raw, value_ptr_type, name=instr.dest.name.strip('%'))
+            return True
+
         if instr.opcode == Opcode.DICT_CONTAINS:
             dict_ptr = self._get_operand(instr.lhs)
             key = self._get_operand(MirOperand(kind='var', value=meta.get("key")))
@@ -155,6 +184,7 @@ class ContainerCodegenMixin:
             dict_ptr = self._get_operand(instr.lhs)
             key = self._get_operand(MirOperand(kind='var', value=meta.get("key")))
             key_ptr = self._emit_temp_ptr(key, self._llvm_type(meta.get("key_type")), "dict_remove_key")
+            self._emit_dict_value_dtor_if_present(dict_ptr, key_ptr, meta.get("value_type"), "dict_remove")
             fn = self._llvm_module.get_global("cy_dict_remove")
             result = self._builder.call(fn, [dict_ptr, key_ptr], name=instr.dest.name.strip('%'))
             self._var_cache[instr.dest.name] = self._bool_from_i64(result, instr.dest.name)
@@ -226,6 +256,8 @@ class ContainerCodegenMixin:
         self._builder.call(fn, [list_ptr, erased])
 
     def _emit_temp_ptr(self, value: ll.Value, target_type: ll.Type, name: str) -> ll.Value:
+        if hasattr(value.type, "pointee") and str(value.type.pointee) == str(target_type):
+            value = self._builder.load(value, name=name + "_value")
         if value.type != target_type:
             value = self._coerce_value_to_type(value, target_type)
         slot = self._builder.alloca(target_type, name=name + "_tmp")
@@ -234,6 +266,9 @@ class ContainerCodegenMixin:
 
     def _emit_dict_set(self, dict_ptr: ll.Value, key: ll.Value, value: ll.Value, key_type: ll.Type, value_type: ll.Type) -> None:
         key_ptr = self._emit_temp_ptr(key, key_type, "dict_set_key")
+        self._emit_dict_set_with_key_ptr(dict_ptr, key_ptr, value, value_type)
+
+    def _emit_dict_set_with_key_ptr(self, dict_ptr: ll.Value, key_ptr: ll.Value, value: ll.Value, value_type: ll.Type) -> None:
         value_ptr = self._emit_temp_ptr(value, value_type, "dict_set_value")
         fn = self._llvm_module.get_global("cy_dict_set")
         self._builder.call(fn, [dict_ptr, key_ptr, value_ptr])

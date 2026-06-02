@@ -29,11 +29,38 @@ class ConstEvaluator:
         elif isinstance(node, HirFunction):
             for stmt in node.body:
                 self._eval_stmt(stmt)
+        elif isinstance(node, HirClass):
+            for member in node.members:
+                self._eval_decl(member)
     
     def _eval_stmt(self, stmt: HirStatement):
         if isinstance(stmt, HirVarDecl) and stmt.is_const:
             if stmt.initializer:
                 stmt._const_value = self._eval_expr(stmt.initializer)
+            return
+        if isinstance(stmt, HirIf):
+            for nested in stmt.then_body:
+                self._eval_stmt(nested)
+            for _, body in stmt.elif_clauses:
+                for nested in body:
+                    self._eval_stmt(nested)
+            for nested in stmt.else_body or []:
+                self._eval_stmt(nested)
+            return
+        if isinstance(stmt, HirWhile):
+            for nested in stmt.body:
+                self._eval_stmt(nested)
+            return
+        if isinstance(stmt, HirFor):
+            for nested in stmt.body:
+                self._eval_stmt(nested)
+            return
+        if isinstance(stmt, HirTry):
+            for nested in stmt.body:
+                self._eval_stmt(nested)
+            for _, _, body in stmt.catch_clauses:
+                for nested in body:
+                    self._eval_stmt(nested)
     
     def _eval_expr(self, expr: HirExpression):
         if isinstance(expr, HirLiteral):
@@ -50,6 +77,15 @@ class ConstEvaluator:
                 '/': lambda a, b: a / b,
                 '//': lambda a, b: a // b,
                 '%': lambda a, b: a % b,
+                '**': lambda a, b: a ** b,
+                '==': lambda a, b: a == b,
+                '!=': lambda a, b: a != b,
+                '<': lambda a, b: a < b,
+                '<=': lambda a, b: a <= b,
+                '>': lambda a, b: a > b,
+                '>=': lambda a, b: a >= b,
+                'and': lambda a, b: bool(a) and bool(b),
+                'or': lambda a, b: bool(a) or bool(b),
             }
             if expr.op in ops:
                 return ops[expr.op](l, r)
@@ -62,6 +98,11 @@ class ConstEvaluator:
                 return -v
             if expr.op == '+':
                 return +v
+            if expr.op == 'not':
+                return not bool(v)
+            if expr.op == '~':
+                return ~v
+            raise ConstEvalError(f"Unsupported const unary op: {expr.op}")
         elif isinstance(expr, HirNameRef):
             if expr.resolved_def and isinstance(expr.resolved_def, HirVarDecl):
                 if getattr(expr.resolved_def, 'is_const', False):

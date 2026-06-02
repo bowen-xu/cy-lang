@@ -1,0 +1,202 @@
+"""MIR lowering helpers for lvalue addresses and subscript forms."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from cyc.hir.nodes import *
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+
+class LvalueLoweringMixin:
+    """Lower addressable HIR expressions into MIR address variables."""
+
+    def _is_lowerable_lvalue_expr(self, expr: HirExpression) -> bool:
+        if isinstance(expr, (HirNameRef, HirAttr, HirSubscript, HirCrefLoadExpr)):
+            return True
+        if isinstance(expr, HirCall) and not expr.args:
+            return isinstance(getattr(expr, "resolved_type", None), HirRefType)
+        return False
+
+    def _lower_slice_subscript(self, expr: HirSubscript) -> tuple[MirVar, Any]:
+        obj_type = self._canonical_type(expr.obj.resolved_type)
+        if not isinstance(obj_type, HirListType):
+            raise NotImplementedError("slice subscript lowering is currently implemented only for list[T]")
+        idx = expr.index
+        if not isinstance(idx, HirSlice):
+            raise TypeError("expected HirSlice")
+        list_var, _ = self._lower_expr(expr.obj)
+        start_var = self._lower_slice_part(idx.start, 0)
+        stop_var = self._lower_slice_part(idx.stop, 0)
+        step_var = self._lower_slice_part(idx.step, 1)
+        v = self._current_func.new_var("list_slice")
+        v.type = expr.resolved_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LIST_SLICE,
+            dest=v,
+            lhs=MirOperand(kind='var', value=list_var),
+            rhs=MirOperand(kind='const', value={
+                "start": start_var,
+                "stop": stop_var,
+                "step": step_var,
+                "has_start": idx.start is not None,
+                "has_stop": idx.stop is not None,
+            }),
+        ))
+        return v, expr.resolved_type
+
+    def _lower_slice_part(self, expr: HirExpression | None, default_value: int) -> MirVar:
+        if expr is not None:
+            value, _ = self._lower_expr(expr)
+            return value
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        v = self._current_func.new_var("slice_default")
+        v.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=v,
+            lhs=MirOperand(kind='const', value=default_value, type=int64_type),
+            rhs=MirOperand(kind='const', value=0, type=int64_type),
+        ))
+        return v
+
+    def _lower_slice_assign(self, target: HirSubscript, value: MirVar) -> bool:
+        obj_type = self._canonical_type(target.obj.resolved_type)
+        if not isinstance(obj_type, HirListType):
+            return False
+        idx = target.index
+        if not isinstance(idx, HirSlice):
+            return False
+        list_var, _ = self._lower_expr(target.obj)
+        start_var = self._lower_slice_part(idx.start, 0)
+        stop_var = self._lower_slice_part(idx.stop, 0)
+        step_var = self._lower_slice_part(idx.step, 1)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LIST_SET_SLICE,
+            lhs=MirOperand(kind='var', value=list_var),
+            rhs=MirOperand(kind='const', value={
+                "start": start_var,
+                "stop": stop_var,
+                "step": step_var,
+                "has_start": idx.start is not None,
+                "has_stop": idx.stop is not None,
+                "replacement": value,
+                "elem_type": obj_type.inner,
+            }),
+        ))
+        return True
+
+    def _lower_lvalue_addr(self, expr: HirExpression) -> MirVar:
+        if isinstance(expr, HirCrefLoadExpr):
+            ref_var, _ = self._lower_expr(expr.source)
+            return ref_var
+
+        if isinstance(expr, HirNameRef):
+            alloc = self._var_map.get(expr.name)
+            if alloc:
+                return alloc
+            for p in self._current_func.params:
+                if p.name == f"%{expr.name}":
+                    return p
+            raise NameError(f"Unknown lvalue during MIR lowering: {expr.name}")
+
+        if isinstance(expr, HirAttr):
+            obj_var, _ = self._lower_expr(expr.obj)
+            field_idx = self._get_field_idx(expr)
+            gep_var = self._current_func.new_var("lvalue_gep")
+            gep_var.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.GEP, dest=gep_var,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='const', value=field_idx),
+            ))
+            return gep_var
+
+        if isinstance(expr, HirCall) and len(expr.args) == 0:
+            ref_var, _ = self._lower_expr(expr.callee)
+            return ref_var
+
+        if isinstance(expr, HirSubscript):
+            elem_addr = self._lower_subscript_addr(expr)
+            if elem_addr is not None:
+                return elem_addr
+            raise NotImplementedError("ref/cref subscript lvalue lowering is not implemented for this type")
+
+        raise NotImplementedError(f"unsupported lvalue target: {type(expr).__name__}")
+
+    def _lower_subscript_addr(self, expr: HirSubscript) -> MirVar | None:
+        if isinstance(expr.index, HirSlice):
+            raise NotImplementedError("slice subscript lowering not implemented yet")
+        obj_type = self._canonical_type(expr.obj.resolved_type)
+        if isinstance(obj_type, HirArrayType):
+            obj_var = self._lower_lvalue_addr(expr.obj)
+            idx_var, _ = self._lower_expr(expr.index)
+            elem_addr = self._current_func.new_var("arr_elem")
+            elem_addr.type = obj_type.inner
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.GEP,
+                dest=elem_addr,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='var', value=idx_var),
+            ))
+            return elem_addr
+
+        if isinstance(obj_type, HirTupleType):
+            if not isinstance(expr.index, HirLiteral) or expr.index.kind != 'int':
+                raise NotImplementedError("tuple subscript lowering requires a compile-time integer index")
+            idx = int(expr.index.value)
+            if idx < 0 or idx >= len(obj_type.elements):
+                raise IndexError(f"tuple index {idx} out of bounds")
+            obj_var = self._lower_lvalue_addr(expr.obj)
+            elem_addr = self._current_func.new_var("tuple_elem")
+            elem_addr.type = obj_type.elements[idx]
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.GEP,
+                dest=elem_addr,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='const', value=idx),
+            ))
+            return elem_addr
+
+        if isinstance(obj_type, HirListType):
+            obj_var, _ = self._lower_expr(expr.obj)
+            idx_var, _ = self._lower_expr(expr.index)
+            elem_addr = self._current_func.new_var("list_elem")
+            elem_addr.type = obj_type.inner
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LIST_GET_ADDR,
+                dest=elem_addr,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='const', value={
+                    "elem_type": obj_type.inner,
+                    "index": idx_var,
+                }),
+            ))
+            return elem_addr
+
+        if isinstance(obj_type, HirDictType):
+            obj_var, _ = self._lower_expr(expr.obj)
+            key_var, _ = self._lower_expr(expr.index)
+            value_addr = self._current_func.new_var("dict_value")
+            value_addr.type = obj_type.value
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.DICT_GET_ADDR,
+                dest=value_addr,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='const', value={
+                    "key_type": obj_type.key,
+                    "value_type": obj_type.value,
+                    "key": key_var,
+                }),
+            ))
+            return value_addr
+
+        obj_var, _ = self._lower_expr(expr.obj)
+        idx_var, _ = self._lower_expr(expr.index)
+        if hasattr(obj_var, 'type_hint') and obj_var.type_hint:
+            cls_name = obj_var.type_hint
+            mangled = f"{cls_name}____setitem__"
+            if mangled in self._class_methods.get(cls_name, set()):
+                return None
+        return None
+

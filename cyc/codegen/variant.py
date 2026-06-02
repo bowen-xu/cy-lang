@@ -3,6 +3,7 @@
 import llvmlite.ir as ll
 
 from cyc.hir.nodes import HirUnionType, HirVariantType
+from cyc.hir.type_normalization import normalize_variant_type
 
 
 class VariantCodegenMixin:
@@ -77,8 +78,54 @@ class VariantCodegenMixin:
             )
         self._var_cache[instr.dest.name] = result
 
+    def _emit_variant_hasattr(self, instr) -> None:
+        variant_value = self._get_operand(instr.lhs)
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        member_results = [int(value) for value in meta.get("member_results", [])]
+        tag = self._builder.extract_value(
+            variant_value,
+            0,
+            name=instr.dest.name.strip("%") + "_tag",
+        )
+        result = ll.Constant(self._int1, bool(member_results[0]) if member_results else False)
+        for index, has_member in enumerate(member_results[1:], start=1):
+            is_index = self._builder.icmp_signed(
+                "==",
+                tag,
+                ll.Constant(self._int64, index),
+                name=f"{instr.dest.name.strip('%')}_is_{index}",
+            )
+            result = self._builder.select(
+                is_index,
+                ll.Constant(self._int1, bool(has_member)),
+                result,
+                name=f"{instr.dest.name.strip('%')}_sel_{index}",
+            )
+        self._var_cache[instr.dest.name] = result
+
+    def _emit_variant_unwrap(self, instr) -> None:
+        variant_value = self._get_operand(instr.lhs)
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        member_type = meta.get("member_type") or instr.dest.type
+        llvm_member_type = self._llvm_type(member_type)
+        data = self._builder.extract_value(
+            variant_value,
+            1,
+            name=instr.dest.name.strip("%") + "_data",
+        )
+        data_slot = self._builder.alloca(data.type, name=instr.dest.name.strip("%") + "_data_slot")
+        self._builder.store(data, data_slot)
+        typed_data_ptr = self._builder.bitcast(
+            data_slot,
+            ll.PointerType(llvm_member_type),
+            name=instr.dest.name.strip("%") + "_ptr",
+        )
+        value = self._builder.load(typed_data_ptr, name=instr.dest.name.strip("%"))
+        self._var_cache[instr.dest.name] = value
+
     def _llvm_variant_type(self, hir_type) -> ll.LiteralStructType:
         if isinstance(hir_type, HirUnionType):
             hir_type = HirVariantType(members=hir_type.members)
+        hir_type = normalize_variant_type(hir_type, lambda typ: typ)
         max_size = max((self._abi_sizeof(self._llvm_type(member)) for member in hir_type.members), default=1)
         return ll.LiteralStructType([self._int64, ll.ArrayType(self._int8, max_size)])

@@ -260,6 +260,28 @@ void *cy_dict_key_ref(void *ptr, int64_t index)
     abort();
 }
 
+void *cy_dict_value_ref(void *ptr, int64_t index)
+{
+    cy_dict_impl_t *dict = (cy_dict_impl_t *)ptr;
+    if (!dict || index < 0 || index >= dict->len) {
+        abort();
+    }
+    int64_t seen = 0;
+    for (int64_t i = 0; i < dict->cap; i += 1) {
+        if (!dict->states[i]) {
+            continue;
+        }
+        if (dict->states[i] != 1) {
+            continue;
+        }
+        if (seen == index) {
+            return dict->values + i * dict->value_size;
+        }
+        seen += 1;
+    }
+    abort();
+}
+
 int64_t cy_dict_contains(void *ptr, const void *key)
 {
     cy_dict_impl_t *dict = (cy_dict_impl_t *)ptr;
