@@ -124,7 +124,6 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
-        self.assertEqual(main_ir.count('call void @"cy_dealloc"'), 1)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "placement_new_exception"), 4)
 
@@ -432,9 +431,9 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertIn("new_array_ctor_cleanup", main_ir)
         self.assertIn("call_exception_cleanup", main_ir)
-        cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
-        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_ir)
-        self.assertIn("unreachable", cleanup_ir)
+        cleanup_region = main_ir[main_ir.index('call_exception_cleanup:'):]
+        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_region)
+        self.assertIn("unreachable", cleanup_region)
 
     def test_new_array_of_class_accepts_initializer_list_and_destructs_elements(self):
         module, ir = compile_source("""

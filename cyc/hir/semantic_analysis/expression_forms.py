@@ -83,6 +83,9 @@ class ExpressionFormInferenceMixin:
             if expr.name == "type_id":
                 expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
                 return
+            if expr.name == "payload":
+                expr.resolved_type = HirUrefType()
+                return
         obj_type = self._resolve_type(expr.obj.resolved_type)
         if isinstance(obj_type, (HirRefType, HirCrefType)):
             obj_type = self._resolve_type(obj_type.inner)

@@ -8,6 +8,7 @@ from cyc.hir.nodes import (
     HirFor,
     HirIf,
     HirPrimitiveType,
+    HirRefType,
     HirReturn,
     HirStatement,
     HirTry,
@@ -200,14 +201,13 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         body_state = self._infer_flow_body(stmt.body)
         branch_states = [body_state]
         catch_decls = getattr(stmt, "_catch_decls", [])
-        exception_record_type = HirUnresolvedType(name="ExceptionRecord")
 
-        for index, (_exc_type, as_name, body) in enumerate(stmt.catch_clauses):
+        for index, (exc_type, as_name, body) in enumerate(stmt.catch_clauses):
             self._flow_restore(incoming)
             if as_name:
                 catch_decl = catch_decls[index] if index < len(catch_decls) else None
                 if isinstance(catch_decl, HirVarDecl):
-                    catch_decl.resolved_type = exception_record_type
+                    catch_decl.resolved_type = self._catch_binding_inferred_type(exc_type, catch_decl)
                 self._assigned.add(as_name)
             self._catch_depth += 1
             try:
@@ -219,3 +219,10 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             branch_states.append((assigned, deleted_refs))
 
         self._flow_restore(self._flow_intersection(branch_states))
+
+    def _catch_binding_inferred_type(self, exc_type: str, catch_decl: HirVarDecl) -> HirUnresolvedType | HirRefType:
+        if catch_decl.type_annotation is not None:
+            return self._resolve_type(catch_decl.type_annotation)
+        if exc_type in getattr(self, "_classes", {}):
+            return HirRefType(inner=HirUnresolvedType(name=exc_type))
+        return HirUnresolvedType(name="ExceptionRecord")

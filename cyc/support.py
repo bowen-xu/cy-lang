@@ -8,11 +8,13 @@ import platform
 import re
 import subprocess
 import tempfile
+from contextlib import suppress
 
 from cyc.compiler import compile_file
 
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_JIT_ENGINES = []
 
 
 def link_support_into_module(main_ir: str) -> str:
@@ -86,11 +88,45 @@ def init_llvm() -> None:
         init_llvm._done = True
 
 
+def reset_jit_state(*, shutdown_llvm: bool = False) -> None:
+    """Release MCJIT engines retained by prior in-process JIT executions."""
+    while _JIT_ENGINES:
+        engine = _JIT_ENGINES.pop()
+        if not getattr(engine, "closed", False):
+            with suppress(Exception):
+                engine.close()
+
+    if shutdown_llvm:
+        import llvmlite.binding as llvm
+
+        if getattr(init_llvm, "_done", False):
+            llvm.shutdown()
+            init_llvm._done = False
+
+
+def _internalize_jit_definitions(mod) -> None:
+    """Keep repeated test modules from exporting colliding MCJIT symbols."""
+    import llvmlite.binding as llvm
+
+    for fn in mod.functions:
+        if fn.is_declaration:
+            continue
+        if fn.linkage == llvm.Linkage.external:
+            fn.linkage = llvm.Linkage.internal
+
+    for global_var in mod.global_variables:
+        if global_var.is_declaration or global_var.name.startswith("llvm."):
+            continue
+        if global_var.linkage == llvm.Linkage.external:
+            global_var.linkage = llvm.Linkage.internal
+
+
 def jit_execute(ir_str: str, module_name: str) -> int:
     import llvmlite.binding as llvm
 
     init_llvm()
     mod = llvm.parse_assembly(ir_str)
+    _internalize_jit_definitions(mod)
     mod.verify()
 
     target = llvm.Target.from_default_triple()
@@ -100,8 +136,10 @@ def jit_execute(ir_str: str, module_name: str) -> int:
 
     func_ptr = engine.get_function_address("main")
     if not func_ptr:
+        engine.close()
         raise RuntimeError(f"no entry point `main` found in {module_name}")
 
+    _JIT_ENGINES.append(engine)
     main_fn = ctypes.CFUNCTYPE(ctypes.c_int64)(func_ptr)
     return main_fn()
 

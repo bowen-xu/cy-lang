@@ -14,15 +14,21 @@ from cyc.hir.nodes import (
     HirModule,
     HirNameRef,
     HirParam,
+    HirPrimitiveType,
     HirRefType,
     HirTry,
     HirTupleLiteral,
     HirUnresolvedType,
+    HirUrefType,
     HirVarDecl,
     HirWhile,
+    PrimitiveKind,
 )
 from cyc.mir.exception_abi import (
     ExceptionStateSlots,
+    HiddenExceptionStateParam,
+    append_hidden_exception_params,
+    exception_state_value_type,
     function_uses_exception_abi,
     hidden_exception_param_vars,
     method_uses_exception_abi,
@@ -205,20 +211,53 @@ class FunctionLoweringMixin:
 
     def _setup_function_exception_state(self, mf: MirFunction) -> None:
         if mf.uses_exception_abi:
-            state = hidden_exception_param_vars()
-            mf.params.append(state.flag)
-            mf.params.append(state.type_id)
-            mf.params.append(state.message)
-            self._exc_state = state
+            hidden = hidden_exception_param_vars()
+            append_hidden_exception_params(mf.params, hidden)
+            self._bind_exception_state_param_slots(hidden)
             return
 
-        exc_flag = self._alloc_int64("entry_exc_flag")
-        exc_type = self._alloc_int64("entry_exc_type")
-        exc_message = self._alloc_str("entry_exc_message")
-        self._store_int64(exc_flag, 0, "entry_exc_off")
-        self._store_int64(exc_type, 0, "entry_exc_type_none")
-        self._store_empty_str(exc_message, "entry_exc_message_empty")
-        self._exc_state = ExceptionStateSlots(flag=exc_flag, type_id=exc_type, message=exc_message)
+        self._exc_state = self._alloc_exception_state("entry_exc_state")
+
+    def _bind_exception_state_param_slots(self, hidden: HiddenExceptionStateParam) -> None:
+        self._bind_exception_state_field_slots(hidden.param, hidden.slots)
+        self._exc_state = hidden.slots
+
+    def _alloc_exception_state(self, name: str) -> ExceptionStateSlots:
+        state_var = MirVar(name=f"%{name}", type=exception_state_value_type())
+        self._current_func.locals.append(state_var)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=state_var))
+        slots = ExceptionStateSlots(
+            flag=MirVar(name=f"%{name}_flag", type=HirPrimitiveType(kind=PrimitiveKind.INT64)),
+            type_id=MirVar(name=f"%{name}_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64)),
+            message=MirVar(name=f"%{name}_message", type=HirPrimitiveType(kind=PrimitiveKind.STR)),
+            payload=MirVar(name=f"%{name}_payload", type=HirUrefType()),
+            abi_arg=state_var,
+        )
+        self._bind_exception_state_field_slots(state_var, slots)
+        self._store_int64(slots.flag, 0, f"{name}_off")
+        self._store_int64(slots.type_id, 0, f"{name}_type_none")
+        self._store_empty_str(slots.message, f"{name}_message_empty")
+        self._store_null_payload(slots.payload)
+        return slots
+
+    def _store_null_payload(self, payload_slot: MirVar) -> None:
+        null_payload = self._current_func.new_var("exc_payload_null")
+        null_payload.type = HirUrefType()
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ZERO, dest=null_payload))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=null_payload),
+            rhs=MirOperand(kind="var", value=payload_slot),
+        ))
+
+    def _bind_exception_state_field_slots(self, state_addr: MirVar, slots: ExceptionStateSlots) -> None:
+        for index, slot in enumerate(slots.field_slots()):
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.GEP,
+                dest=slot,
+                lhs=MirOperand(kind="var", value=state_addr),
+                rhs=MirOperand(kind="const", value=index),
+            ))
 
     def _patch_exception_abi_calls(self, mir: MirModule) -> None:
         patch_exception_abi_calls(mir.functions)

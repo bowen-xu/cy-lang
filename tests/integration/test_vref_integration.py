@@ -180,7 +180,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('__cy_vref_wrap_Child_as_Base_', ir)
-        self.assertIn('i64* %"__cy_exc_flag"', ir)
+        self.assertIn('{i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_exception_catch"), 7)
 

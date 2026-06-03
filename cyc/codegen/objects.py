@@ -196,9 +196,8 @@ class ObjectLifecycleCodegenMixin:
     def _append_constructor_exception_args(self, args: list, ctor, meta: dict | None) -> None:
         if not meta:
             return
-        for key in ("flag", "type_id", "message"):
-            if len(args) >= len(ctor.function_type.args):
-                return
-            value = self._get_operand(MirOperand(kind="var", value=meta[key]))
-            value = self._coerce_value_to_type(value, ctor.function_type.args[len(args)])
-            args.append(value)
+        if "state" not in meta or len(args) >= len(ctor.function_type.args):
+            return
+        value = self._get_operand(MirOperand(kind="var", value=meta["state"]))
+        value = self._coerce_value_to_type(value, ctor.function_type.args[len(args)])
+        args.append(value)

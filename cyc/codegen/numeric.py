@@ -112,6 +112,14 @@ class NumericCodegenMixin:
             self._bind_mir_var(instr.dest, result)
             return
 
+        if hasattr(left.type, "pointee") or hasattr(right.type, "pointee"):
+            left, right = self._coerce_pointer_compare_pair(left, right)
+            if instr.opcode not in {Opcode.CMP_EQ, Opcode.CMP_NE}:
+                raise TypeError("pointer values support only == and !=")
+            result = self._builder.icmp_unsigned(self._compare_predicate(instr.opcode), left, right, name=name)
+            self._bind_mir_var(instr.dest, result)
+            return
+
         left, right = self._coerce_numeric_pair(left, right)
 
         if self._is_float(left) or self._is_float(right):
@@ -125,6 +133,17 @@ class NumericCodegenMixin:
 
     def _is_str_value(self, value: ll.Value) -> bool:
         return isinstance(value.type, ll.LiteralStructType) and str(value.type) == str(self._str_type)
+
+    def _coerce_pointer_compare_pair(self, lhs: ll.Value, rhs: ll.Value) -> tuple[ll.Value, ll.Value]:
+        if hasattr(lhs.type, "pointee") and isinstance(rhs.type, ll.IntType):
+            return lhs, ll.Constant(lhs.type, None)
+        if hasattr(rhs.type, "pointee") and isinstance(lhs.type, ll.IntType):
+            return ll.Constant(rhs.type, None), rhs
+        if lhs.type == rhs.type:
+            return lhs, rhs
+        if hasattr(lhs.type, "pointee") and hasattr(rhs.type, "pointee"):
+            return lhs, self._builder.bitcast(rhs, lhs.type)
+        raise TypeError(f"Cannot compare pointer value {lhs.type} with {rhs.type}")
 
     def _emit_str_compare(self, left: ll.Value, right: ll.Value, opcode: Opcode, name: str) -> ll.Value:
         if opcode not in {Opcode.CMP_EQ, Opcode.CMP_NE}:
@@ -211,6 +230,8 @@ class NumericCodegenMixin:
     def _zero_constant_for_type(self, hir_type):
         llvm_type = self._llvm_type(hir_type) if hir_type is not None else self._int64
         if isinstance(llvm_type, (ll.LiteralStructType, ll.ArrayType)):
+            return ll.Constant(llvm_type, None)
+        if hasattr(llvm_type, "pointee"):
             return ll.Constant(llvm_type, None)
         if isinstance(llvm_type, ll.DoubleType):
             return ll.Constant(llvm_type, 0.0)

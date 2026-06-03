@@ -11,11 +11,7 @@ class IteratorExceptionLoweringMixin:
     """Handle StopIteration termination and exception propagation for iterators."""
 
     def _alloc_iterator_exception_state(self) -> ExceptionStateSlots:
-        return ExceptionStateSlots(
-            flag=self._alloc_int64("iter_exc_flag"),
-            type_id=self._alloc_int64("iter_exc_type"),
-            message=self._alloc_str("iter_exc_message"),
-        )
+        return self._alloc_exception_state("iter_exc_state")
 
     def _emit_iterator_exception_dispatch(self, state: ExceptionStateSlots, body_block, merge_block) -> None:
         flag_value = self._load_int64(state.flag, "iter_exc_flag_value")
@@ -51,9 +47,11 @@ class IteratorExceptionLoweringMixin:
         if self._exc_state is not None:
             exc_type_value = self._load_int64(state.type_id, "iter_propagate_type")
             exc_message_value = self._load_str(state.message, "iter_propagate_message")
+            exc_payload_value = self._load_payload(state.payload, "iter_propagate_payload")
             self._store_int64(self._exc_state.flag, 1, "iter_outer_exc_on")
             self._store_var_int64(self._exc_state.type_id, exc_type_value)
             self._store_var(self._exc_state.message, exc_message_value)
+            self._store_var(self._exc_state.payload, exc_payload_value)
             self._emit_current_scope_cleanups_for_exception()
             if self._try_stack:
                 self._current_block.terminator = MirInstr(

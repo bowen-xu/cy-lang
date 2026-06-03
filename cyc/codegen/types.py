@@ -23,6 +23,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.codegen.values import LLVMValueCodegenMixin
+from cyc.mir.exception_abi import exception_state_param_type
 
 
 class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
@@ -34,11 +35,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             ret_type = ll.VoidType()
         arg_types = [ll.PointerType(self._int8)]
         arg_types.extend(self._llvm_type(param) for param in hir_type.params)
-        arg_types.extend([
-            self._llvm_type(HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))),
-            self._llvm_type(HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))),
-            self._llvm_type(HirRefType(HirPrimitiveType(kind=PrimitiveKind.STR))),
-        ])
+        arg_types.append(self._llvm_type(exception_state_param_type()))
         return ll.FunctionType(ret_type, arg_types)
 
     def _llvm_callable_type(self, hir_type: HirFuncType) -> ll.Type:
@@ -50,11 +47,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         if isinstance(ret_type, ll.VoidType):
             ret_type = ll.VoidType()
         arg_types = [self._llvm_type(param) for param in hir_type.params]
-        arg_types.extend([
-            self._llvm_type(HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))),
-            self._llvm_type(HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))),
-            self._llvm_type(HirRefType(HirPrimitiveType(kind=PrimitiveKind.STR))),
-        ])
+        arg_types.append(self._llvm_type(exception_state_param_type()))
         return ll.FunctionType(ret_type, arg_types)
 
     def _llvm_type(self, hir_type) -> ll.Type:
@@ -139,8 +132,10 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             return ll.PointerType(self._llvm_type(HirUnresolvedType(name="dict.items.iterator.storage")))
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {"dict.values.view.storage", "dict.items.view.storage"}:
             return ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "ExceptionState":
+            return ll.LiteralStructType([self._int64, self._int64, self._str_type, ll.PointerType(self._int8)])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "ExceptionRecord":
-            return ll.LiteralStructType([self._str_type, self._int64])
+            return ll.LiteralStructType([self._str_type, self._int64, ll.PointerType(self._int8)])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "tuple.iterator.storage":
             tuple_type = HirTupleType(elements=list(getattr(hir_type, "elements", [])))
             return ll.LiteralStructType([ll.PointerType(self._llvm_type(tuple_type)), self._int64])

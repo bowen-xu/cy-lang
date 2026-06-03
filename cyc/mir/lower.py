@@ -162,12 +162,22 @@ class MirLowerer(
                     lhs=MirOperand(kind='var', value=val),
                 ))
                 val = load_v
+            elif isinstance(self._canonical_type(mf.return_type), HirArrayType):
+                load_v = mf.new_var("retval")
+                load_v.type = mf.return_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.LOAD, dest=load_v,
+                    lhs=MirOperand(kind='var', value=val),
+                ))
+                val = load_v
+            self._emit_active_caught_exception_payload_cleanup()
             self._emit_function_exit_cleanups()
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.RET,
                 lhs=MirOperand(kind='var', value=val),
             )
         else:
+            self._emit_active_caught_exception_payload_cleanup()
             self._emit_function_exit_cleanups()
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
     

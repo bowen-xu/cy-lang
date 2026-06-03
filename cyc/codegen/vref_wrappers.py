@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.mir.exception_abi import exception_state_param_type
 from cyc.hir.nodes import (
     HirClass,
     HirCrefType,
@@ -123,7 +124,7 @@ class VrefWrapperCodegenMixin:
                 if param.default is None:
                     raise TypeError(f"Cannot build vref wrapper for {real_name}: missing argument {param.name}")
                 args.append(self._constant_from_hir_expr(param.default, real_fn.function_type.args[len(args)]))
-        args.extend(wrapper.args[1 + value_params:1 + value_params + 3])
+        args.extend(wrapper.args[1 + value_params:1 + value_params + 1])
         if isinstance(real_fn.function_type.return_type, ll.VoidType):
             self._builder.call(real_fn, args)
             self._builder.ret_void()
@@ -139,7 +140,7 @@ class VrefWrapperCodegenMixin:
         params = [ll.PointerType(self._int8)]
         for param in method.params[1:]:
             params.append(self._llvm_type(param.type_annotation))
-        params.extend([ll.PointerType(self._int64), ll.PointerType(self._int64), ll.PointerType(self._str_type)])
+        params.append(self._llvm_type(exception_state_param_type()))
         return ll.FunctionType(ret_type, params)
 
     def _vref_wrapper_value_param_count(self, method: HirFunction) -> int:

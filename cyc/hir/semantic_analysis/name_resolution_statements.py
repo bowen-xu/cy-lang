@@ -127,22 +127,29 @@ class StatementNameResolutionMixin:
         for child in stmt.body:
             self._resolve_stmt(child)
         catch_decls = []
-        for _exc_type, as_name, body in stmt.catch_clauses:
+        for exc_type, as_name, body in stmt.catch_clauses:
             prev = self._current_scope
             self._current_scope = HirScope(parent=prev)
             catch_decl = None
             if as_name:
                 catch_decl = HirVarDecl(
                     name=as_name,
-                    type_annotation=HirUnresolvedType(name="ExceptionRecord"),
+                    type_annotation=self._catch_binding_type_annotation(exc_type),
                 )
                 catch_decl._catch_exception_binding = True
+                catch_decl._catch_exception_type_name = exc_type
                 self._current_scope.define(as_name, catch_decl)
             catch_decls.append(catch_decl)
             for child in body:
                 self._resolve_stmt(child)
             self._current_scope = prev
         stmt._catch_decls = catch_decls
+
+    def _catch_binding_type_annotation(self, exc_type: str) -> HirType:
+        target = self._current_scope.lookup(exc_type) if self._current_scope is not None else None
+        if isinstance(target, HirClass):
+            return HirRefType(inner=HirUnresolvedType(name=exc_type))
+        return HirUnresolvedType(name="ExceptionRecord")
 
     def _resolve_nonlocal_stmt(self, stmt: HirNonlocal) -> None:
         for name in stmt.names:

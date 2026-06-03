@@ -231,6 +231,38 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "catch_type_id_field"), 1)
 
+    def test_catch_as_exposes_null_payload_field_for_builtin_exception(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise RuntimeError("bad")
+                catch RuntimeError as e:
+                    if e.payload == None:
+                        return 1
+                    return 0
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "catch_payload_field_null"), 1)
+
+    def test_catch_as_payload_field_type_is_uref(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise ValueError("bad")
+                catch ValueError as e:
+                    if e.payload == None:
+                        return 1
+                return 0
+        """)
+
+        main = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
+        try_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirTry))
+        catch_body = try_stmt.catch_clauses[0][2]
+        condition = catch_body[0].cond
+        self.assertEqual(repr(condition.left.resolved_type), "uref")
+
     def test_cross_function_exception_preserves_message_payload(self):
         module, ir = compile_source("""
             def fail() -> int64:
@@ -246,7 +278,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('%"__cy_exc_message"', ir)
+        self.assertIn('%"__cy_exc_state_message"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_message_payload"), 9)
 
@@ -266,6 +298,224 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_message_field"), 9)
+
+    def test_user_exception_payload_can_be_recovered_in_catch(self):
+        module, ir = compile_source("""
+            class MyError:
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def main() -> int64:
+                try:
+                    raise MyError(42)
+                catch MyError as e:
+                    p = ref[MyError].unsafe_cast(e.payload)
+                    return p().code
+                return 0
+        """)
+
+        self.assertIn('%"__cy_exc_state_payload"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_payload_catch"), 42)
+
+    def test_user_exception_catch_as_binds_typed_ref(self):
+        module, ir = compile_source("""
+            class MyError:
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def main() -> int64:
+                try:
+                    raise MyError(44)
+                catch MyError as e:
+                    return e().code
+                return 0
+        """)
+
+        main = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
+        try_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirTry))
+        catch_decl = try_stmt._catch_decls[0]
+        self.assertEqual(repr(catch_decl.resolved_type), "ref[Unresolved(MyError)]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_catch_as_typed_ref"), 44)
+
+    def test_user_exception_catch_as_reads_field_directly(self):
+        module, ir = compile_source("""
+            class MyError:
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def main() -> int64:
+                try:
+                    raise MyError(45)
+                catch MyError as e:
+                    return e.code
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_catch_as_direct_field"), 45)
+
+    def test_user_exception_payload_propagates_across_function_call(self):
+        module, ir = compile_source("""
+            class MyError:
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def fail() -> int64:
+                raise MyError(17)
+                return 0
+
+            def main() -> int64:
+                try:
+                    return fail()
+                catch MyError as e:
+                    p = ref[MyError].unsafe_cast(e.payload)
+                    return p().code
+                return 0
+        """)
+
+        self.assertIn('call i64 @"fail"({i64, i64, {i8*, i64}, i8*}* %"exc_state', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_payload_cross_function"), 17)
+
+    def test_cross_function_user_exception_catch_as_typed_ref(self):
+        module, ir = compile_source("""
+            class MyError:
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def fail() -> int64:
+                raise MyError(19)
+                return 0
+
+            def main() -> int64:
+                try:
+                    return fail()
+                catch MyError as e:
+                    return e().code
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "cross_function_user_exception_typed_ref"), 19)
+
+    def test_bare_reraise_preserves_user_exception_payload(self):
+        module, ir = compile_source("""
+            class MyError:
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def main() -> int64:
+                try:
+                    try:
+                        raise MyError(23)
+                    catch MyError:
+                        raise
+                catch MyError as e:
+                    p = ref[MyError].unsafe_cast(e.payload)
+                    return p().code
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_payload_bare_reraise"), 23)
+
+    def test_user_exception_payload_is_destroyed_after_catch_body(self):
+        module, ir = compile_source("""
+            class MyError:
+                def __init__(self, code: int64):
+                    self.code = code
+
+                def __del__(self):
+                    pass
+
+            def main() -> int64:
+                result = 0
+                try:
+                    raise MyError(31)
+                catch MyError as e:
+                    p = ref[MyError].unsafe_cast(e.payload)
+                    result = p().code
+                return result
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        catch_ir = main_ir[main_ir.index('catch_MyError:'):]
+        self.assertLess(catch_ir.index('call void @"MyError____del__"'), catch_ir.index('br label %"after_catch"'))
+        self.assertIn('call void @"cy_dealloc"', catch_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_payload_cleanup_after_catch"), 31)
+
+    def test_user_exception_payload_is_destroyed_before_catch_return(self):
+        module, ir = compile_source("""
+            class MyError:
+                def __init__(self, code: int64):
+                    self.code = code
+
+                def __del__(self):
+                    pass
+
+            def main() -> int64:
+                try:
+                    raise MyError(37)
+                catch MyError as e:
+                    p = ref[MyError].unsafe_cast(e.payload)
+                    value = p().code
+                    return value
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertLess(main_ir.index('call void @"MyError____del__"'), main_ir.index('ret i64 %"load'))
+        self.assertIn('call void @"cy_dealloc"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_payload_cleanup_return"), 37)
+
+    def test_user_exception_payload_is_destroyed_before_replaced_by_new_raise(self):
+        module, ir = compile_source("""
+            class MyError:
+                def __init__(self, code: int64):
+                    self.code = code
+
+                def __del__(self):
+                    pass
+
+            def main() -> int64:
+                try:
+                    try:
+                        raise MyError(41)
+                    catch MyError:
+                        raise RuntimeError
+                catch RuntimeError:
+                    return 1
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertLess(main_ir.index('call void @"MyError____del__"'), main_ir.index('store i64 1, i64* %"exc_state_flag"'))
+        self.assertIn('call void @"cy_dealloc"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_payload_cleanup_new_raise"), 1)
+
+    def test_uncaught_user_exception_payload_is_destroyed_before_trap(self):
+        module, ir = compile_source("""
+            class MyError:
+                def __init__(self, code: int64):
+                    self.code = code
+
+                def __del__(self):
+                    pass
+
+            def main() -> int64:
+                raise MyError(43)
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertLess(main_ir.index('call void @"MyError____del__"'), main_ir.rindex('call void @"cy_panic_null_ref"()'))
+        self.assertIn('call void @"cy_dealloc"', main_ir)
 
     def test_try_catch_as_name_is_scoped_to_catch_body(self):
         with self.assertRaises(ModuleLoadError):
@@ -293,8 +543,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"fail"(i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
-        self.assertIn('call i64 @"fail"(i64* %"exc_flag', ir)
+        self.assertIn('define i64 @"fail"({i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
+        self.assertIn('call i64 @"fail"({i64, i64, {i8*, i64}, i8*}* %"exc_state', ir)
+        self.assertIn('%"__cy_exc_state_payload"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_catch"), 7)
 
@@ -312,9 +563,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertIn("call_exc_flag", main_ir)
         self.assertIn("call_exception_cleanup", main_ir)
-        cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
-        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_ir)
-        self.assertIn("unreachable", cleanup_ir)
+        cleanup_region = main_ir[main_ir.index('call_exception_cleanup:'):]
+        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_region)
+        self.assertIn("unreachable", cleanup_region)
 
     def test_try_catch_catches_builtin_exception_through_call_chain(self):
         module, ir = compile_source("""
@@ -333,8 +584,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"leaf"(i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
-        self.assertIn('define i64 @"middle"(i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
+        self.assertIn('define i64 @"leaf"({i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
+        self.assertIn('define i64 @"middle"({i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_chain_catch"), 11)
 
@@ -415,7 +666,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"Box__fail"({i64}* %"self", i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
+        self.assertIn('define i64 @"Box__fail"({i64}* %"self", {i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "method_exception_catch"), 7)
 
@@ -435,7 +686,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('define void @"Box____init__"', ir)
-        self.assertIn('i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message"', ir)
+        self.assertIn('{i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "constructor_exception_value"), 7)
 
@@ -455,7 +706,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('define void @"Box____init__"', ir)
-        self.assertIn('i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message"', ir)
+        self.assertIn('{i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "constructor_exception_new"), 7)
 
@@ -473,9 +724,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertIn('call void @"Box____init__"', main_ir)
         self.assertIn("call_exc_flag", main_ir)
-        cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
-        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_ir)
-        self.assertIn("unreachable", cleanup_ir)
+        cleanup_region = main_ir[main_ir.index('call_exception_cleanup:'):]
+        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_region)
+        self.assertIn("unreachable", cleanup_region)
 
     def test_method_exception_propagates_through_method_chain(self):
         module, ir = compile_source("""
@@ -507,8 +758,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"Box__leaf"({i64}* %"self", i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
-        self.assertIn('define i64 @"Box__middle"({i64}* %"self", i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
+        self.assertIn('define i64 @"Box__leaf"({i64}* %"self", {i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
+        self.assertIn('define i64 @"Box__middle"({i64}* %"self", {i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "method_exception_chain"), 11)
 
@@ -531,8 +782,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        raise_path_ir = main_ir[main_ir.index('call_no_exception:'):main_ir.index('call_exception_cleanup:')]
-        self.assertLess(raise_path_ir.index('call void @"Tracked____del__"'), raise_path_ir.index('br label %"try_check"'))
+        self.assertLess(main_ir.index('call void @"Tracked____del__"'), main_ir.index('catch_dispatch:'))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_cleanup_local"), 1)
 
@@ -624,10 +874,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        catch_ir = main_ir[main_ir.index('catch_ValueError:'):main_ir.index('catch_unmatched:')]
-        self.assertIn('call void @"cy_panic_null_ref"()', catch_ir)
-        self.assertIn('unreachable', catch_ir)
-        self.assertNotIn('br label %"after_catch"', catch_ir)
+        catch_entry_ir = ir_block(main_ir, "catch_ValueError")
+        catch_region = main_ir[main_ir.index('catch_ValueError:'):]
+        self.assertIn('call void @"cy_panic_null_ref"()', catch_region)
+        self.assertIn('unreachable', catch_region)
+        self.assertNotIn('br label %"after_catch"', catch_entry_ir)
 
     def test_raise_inside_catch_can_be_caught_by_outer_try(self):
         module, ir = compile_source("""
@@ -678,10 +929,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        catch_ir = main_ir[main_ir.index('catch_ValueError:'):main_ir.index('catch_unmatched:')]
-        self.assertIn('call void @"cy_panic_null_ref"()', catch_ir)
-        self.assertIn('unreachable', catch_ir)
-        self.assertNotIn('br label %"after_catch"', catch_ir)
+        catch_entry_ir = ir_block(main_ir, "catch_ValueError")
+        catch_region = main_ir[main_ir.index('catch_ValueError:'):]
+        self.assertIn('call void @"cy_panic_null_ref"()', catch_region)
+        self.assertIn('unreachable', catch_region)
+        self.assertNotIn('br label %"after_catch"', catch_entry_ir)
 
     def test_bare_raise_inside_catch_reraises_original_exception_to_outer_try(self):
         module, ir = compile_source("""

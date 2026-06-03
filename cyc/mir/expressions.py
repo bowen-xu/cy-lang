@@ -329,6 +329,11 @@ class ExpressionLoweringMixin:
             if slot is None:
                 return None
             return self._load_int64(slot, f"{expr.obj.name}_type_id_field"), expr.resolved_type
+        if expr.name == "payload":
+            slot = getattr(catch_decl, "_catch_payload_slot", None)
+            if slot is None:
+                return None
+            return self._load_payload(slot, f"{expr.obj.name}_payload_field"), expr.resolved_type
         return None
 
     def _match_narrowed_expr_var(self, expr: HirExpression) -> MirVar | None:

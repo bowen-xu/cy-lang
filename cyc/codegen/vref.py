@@ -6,7 +6,7 @@ import llvmlite.ir as ll
 
 from cyc.codegen.vref_tables import VrefTableCodegenMixin
 from cyc.hir.nodes import HirFunction
-from cyc.mir.exception_abi import ExceptionStateSlots
+from cyc.mir.exception_abi import ExceptionStateSlots, exception_state_value_type
 from cyc.mir.ir import MirOperand, Opcode
 
 
@@ -132,17 +132,21 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
             self._mark_unsigned(result, instr.dest.type)
 
     def _local_exception_state_args(self) -> list[ll.Value]:
-        flag = self._builder.alloca(self._int64, name="vref_exc_flag")
-        exc_type = self._builder.alloca(self._int64, name="vref_exc_type")
-        exc_message = self._builder.alloca(self._str_type, name="vref_exc_message")
+        state_type = self._llvm_type(exception_state_value_type())
+        state = self._builder.alloca(state_type, name="vref_exc_state")
+        zero = ll.Constant(self._int32, 0)
+        flag = self._builder.gep(state, [zero, ll.Constant(self._int32, 0)], name="vref_exc_flag")
+        exc_type = self._builder.gep(state, [zero, ll.Constant(self._int32, 1)], name="vref_exc_type")
+        exc_message = self._builder.gep(state, [zero, ll.Constant(self._int32, 2)], name="vref_exc_message")
+        exc_payload = self._builder.gep(state, [zero, ll.Constant(self._int32, 3)], name="vref_exc_payload")
         self._builder.store(ll.Constant(self._int64, 0), flag)
         self._builder.store(ll.Constant(self._int64, 0), exc_type)
         self._builder.store(ll.Constant(self._str_type, None), exc_message)
-        return [flag, exc_type, exc_message]
+        self._builder.store(ll.Constant(ll.PointerType(self._int8), None), exc_payload)
+        return [state]
 
     def _exception_state_operands(self, state: ExceptionStateSlots, fn_type: ll.FunctionType, arg_count: int) -> list[ll.Value]:
         return [
-            self._coerce_value_to_type(self._get_operand(MirOperand(kind="var", value=state.flag)), fn_type.args[arg_count]),
-            self._coerce_value_to_type(self._get_operand(MirOperand(kind="var", value=state.type_id)), fn_type.args[arg_count + 1]),
-            self._coerce_value_to_type(self._get_operand(MirOperand(kind="var", value=state.message)), fn_type.args[arg_count + 2]),
+            self._coerce_value_to_type(self._get_operand(MirOperand(kind="var", value=slot)), fn_type.args[arg_count + index])
+            for index, slot in enumerate(state.as_arg_list())
         ]

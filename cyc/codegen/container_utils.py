@@ -144,15 +144,20 @@ class ContainerRuntimeUtilsMixin:
         remaining = len(real_fn.function_type.args) - len(args)
         if remaining == 0:
             return args, None
-        if remaining != 3:
+        if remaining != 1:
             raise TypeError(f"Hash callback target {real_fn.name} has unsupported ABI")
-        exc_flag = self._builder.alloca(self._int64, name="hash_cb_exc_flag")
-        exc_type = self._builder.alloca(self._int64, name="hash_cb_exc_type")
-        exc_message = self._builder.alloca(self._str_type, name="hash_cb_exc_message")
+        state_type = real_fn.function_type.args[-1].pointee
+        exc_state = self._builder.alloca(state_type, name="hash_cb_exc_state")
+        zero = ll.Constant(self._int32, 0)
+        exc_flag = self._builder.gep(exc_state, [zero, ll.Constant(self._int32, 0)], name="hash_cb_exc_flag")
+        exc_type = self._builder.gep(exc_state, [zero, ll.Constant(self._int32, 1)], name="hash_cb_exc_type")
+        exc_message = self._builder.gep(exc_state, [zero, ll.Constant(self._int32, 2)], name="hash_cb_exc_message")
+        exc_payload = self._builder.gep(exc_state, [zero, ll.Constant(self._int32, 3)], name="hash_cb_exc_payload")
         self._builder.store(ll.Constant(self._int64, 0), exc_flag)
         self._builder.store(ll.Constant(self._int64, 0), exc_type)
         self._builder.store(ll.Constant(self._str_type, None), exc_message)
-        args.extend([exc_flag, exc_type, exc_message])
+        self._builder.store(ll.Constant(ll.PointerType(self._int8), None), exc_payload)
+        args.append(exc_state)
         return args, exc_flag
 
     def _trap_if_hash_callback_raised(self, exc_flag: ll.Value | None, name: str) -> None:

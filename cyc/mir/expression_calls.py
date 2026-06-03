@@ -121,6 +121,12 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         if not isinstance(self._canonical_type(expr.callee.resolved_type), (HirRefType, HirCrefType)):
             return None
         ref_var, _ = self._lower_expr(expr.callee)
+        ref_type = self._canonical_type(expr.callee.resolved_type)
+        inner_type = self._canonical_type(ref_type.inner)
+        if isinstance(inner_type, HirUnresolvedType) and inner_type.name in getattr(self, "_class_fields", {}):
+            ref_var.type = inner_type
+            ref_var.type_hint = inner_type.name
+            return ref_var, expr.resolved_type
         v = self._current_func.new_var("deref")
         v.type = expr.resolved_type
         self._current_block.instructions.append(MirInstr(

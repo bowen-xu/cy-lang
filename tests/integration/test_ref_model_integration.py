@@ -6,11 +6,18 @@ import unittest
 from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirFunction, HirReturn, HirVariantConsExpr, HirVariantType, HirVarDecl
-from cyc.support import ensure_support_ir, jit_execute, link_support_into_module
+from cyc.support import ensure_support_ir, jit_execute, link_support_into_module, reset_jit_state
 from tests.integration.ref_model_helpers import REF_MODEL, ROOT, compile_source, function, ir_block
 
 
 class RefModelIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        reset_jit_state()
+
+    @classmethod
+    def tearDownClass(cls):
+        reset_jit_state()
+
     def test_ref_model_demo_compiles_to_ir(self):
         ir = compile_file(REF_MODEL, search_paths=[os.path.dirname(REF_MODEL), ROOT], compiled={})
         self.assertIn('define i64 @"main"', ir)
