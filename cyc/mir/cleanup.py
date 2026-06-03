@@ -233,6 +233,9 @@ class CleanupLoweringMixin:
         var_name = getattr(var, "name", None)
         if var_name is None:
             return
+        self._discard_class_cleanup_for_name(var_name)
+
+    def _discard_class_cleanup_for_name(self, var_name: str) -> None:
         for idx in range(len(self._cleanup_vars) - 1, -1, -1):
             kind, name, _ = self._cleanup_vars[idx]
             if kind == "class" and name == var_name:

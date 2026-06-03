@@ -588,9 +588,11 @@ class HirTry(HirStatement):
     """try/catch block."""
     body: list[HirStatement]
     catch_clauses: list[tuple[str, str | None, list[HirStatement]]]  # (exc_type, as_name, body)
+    finally_body: list[HirStatement] = field(default_factory=list)
 
     def __repr__(self):
-        return f"Try({len(self.catch_clauses)} catches)"
+        suffix = ", finally" if self.finally_body else ""
+        return f"Try({len(self.catch_clauses)} catches{suffix})"
 
 
 @dataclass

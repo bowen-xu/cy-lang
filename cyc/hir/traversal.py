@@ -78,6 +78,7 @@ def direct_hir_children(node) -> list:
         children = list(node.body)
         for _, _, body in node.catch_clauses:
             children.extend(body)
+        children.extend(node.finally_body)
         return children
     if isinstance(node, HirRaise):
         return [node.expr] if node.expr else []

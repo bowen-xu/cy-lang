@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirArrayType, HirDel, HirNameRef, HirNewExpr, HirRefType
+from cyc.hir.nodes import HirArrayType, HirDel, HirNameRef, HirNewExpr, HirPrimitiveType, HirRefType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
 
@@ -83,8 +83,11 @@ class LifetimeLoweringMixin:
         return var, expr.resolved_type
 
     def _lower_placement_new_array_expr(self, expr: HirNewExpr, target_type: HirArrayType):
-        place_var, place_type = self._lower_expr(expr.placement)
-        place_var.type = expr.resolved_type
+        placement_type = self._canonical_type(getattr(expr.placement, "resolved_type", None))
+        if isinstance(placement_type, HirRefType):
+            place_var, _ = self._lower_expr(expr.placement)
+        else:
+            place_var = self._lower_lvalue_addr(expr.placement)
         meta = self._new_array_meta(expr, target_type, owns_storage=False)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.PLACEMENT_ARRAY,
@@ -93,7 +96,17 @@ class LifetimeLoweringMixin:
         ))
         if meta.get("elem_ctor_exception") is not None:
             self._emit_exception_check_after_call()
-        return place_var, place_type
+        if isinstance(placement_type, HirRefType):
+            return place_var, expr.resolved_type
+        result = self._current_func.new_var("placement_array")
+        result.type = expr.resolved_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.PTR_ADD,
+            dest=result,
+            lhs=MirOperand(kind="var", value=place_var),
+            rhs=MirOperand(kind="const", value=0, type=HirPrimitiveType(kind=PrimitiveKind.INT64)),
+        ))
+        return result, expr.resolved_type
 
     def _new_array_meta(self, expr: HirNewExpr, target_type: HirArrayType, *, owns_storage: bool) -> dict:
         values = []
@@ -131,9 +144,11 @@ class LifetimeLoweringMixin:
         if class_name is None:
             raise TypeError("placement new currently supports only class types")
 
-        place_var, place_type = self._lower_expr(expr.placement)
-        place_var.type = expr.resolved_type
-
+        placement_type = self._canonical_type(getattr(expr.placement, "resolved_type", None))
+        if isinstance(placement_type, HirRefType):
+            place_var, _ = self._lower_expr(expr.placement)
+        else:
+            place_var = self._lower_lvalue_addr(expr.placement)
         ctor = getattr(expr, "resolved_ctor", None)
         ctor_args = list(expr.args)
         if ctor is not None:
@@ -150,7 +165,17 @@ class LifetimeLoweringMixin:
             ctor=ctor,
             args=lowered_args,
         )
-        return place_var, place_type
+        if isinstance(placement_type, HirRefType):
+            return place_var, expr.resolved_type
+        result = self._current_func.new_var("placement_obj")
+        result.type = expr.resolved_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.PTR_ADD,
+            dest=result,
+            lhs=MirOperand(kind="var", value=place_var),
+            rhs=MirOperand(kind="const", value=0, type=HirPrimitiveType(kind=PrimitiveKind.INT64)),
+        ))
+        return result, expr.resolved_type
 
     def _lower_new_object_expr(self, expr: HirNewExpr):
         class_name = self._class_name_from_type(expr.target_type)

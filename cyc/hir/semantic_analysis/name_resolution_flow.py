@@ -123,6 +123,8 @@ class FlowNameResolutionMixin:
             for _exc_type, _as_name, body in node.catch_clauses:
                 for stmt in body:
                     self._collect_outer_reads(stmt, reads)
+            for stmt in node.finally_body:
+                self._collect_outer_reads(stmt, reads)
             return
         if isinstance(node, HirRaise):
             if node.expr:
@@ -223,6 +225,8 @@ class FlowNameResolutionMixin:
             for _exc_type, _as_name, body in node.catch_clauses:
                 for stmt in body:
                     self._collect_implicit_local_writes(stmt, writes)
+            for stmt in node.finally_body:
+                self._collect_implicit_local_writes(stmt, writes)
 
     def _collect_implicit_local_writes_from_target(self, target: HirExpression, writes: set[str]) -> None:
         if isinstance(target, HirNameRef):

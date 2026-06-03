@@ -64,12 +64,7 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         self._builder.position_at_end(load_block)
         vtable = self._builder.load(vtable_ptr, name="vref_match_table_value")
         actual_type_id = self._builder.extract_value(vtable, 2, name="vref_cast_type_id")
-        is_match = self._builder.icmp_unsigned(
-            "==",
-            actual_type_id,
-            ll.Constant(self._int64, int(meta["check_type_id"])),
-            name="vref_cast_type_match",
-        )
+        is_match = self._vref_type_id_match(actual_type_id, meta.get("check_type_ids", [meta["check_type_id"]]))
         self._builder.branch(done_block)
         load_block = self._builder.block
 
@@ -84,19 +79,36 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         vtable_ptr = self._builder.extract_value(vref_value, 1, name="vref_cast_vtable")
         self._trap_if_null(obj_ptr, "null_vref_cast")
         self._trap_if_null(vtable_ptr, "null_vref_cast_table")
-        expected_type_id = meta.get("target_type_id")
-        if expected_type_id is not None:
+        expected_type_ids = meta.get("target_type_ids")
+        if expected_type_ids is None and meta.get("target_type_id") is not None:
+            expected_type_ids = [meta["target_type_id"]]
+        if expected_type_ids is not None:
             vtable = self._builder.load(vtable_ptr, name="vref_cast_table_value")
             actual_type_id = self._builder.extract_value(vtable, 2, name="vref_cast_type_id")
-            is_match = self._builder.icmp_unsigned(
-                "==",
-                actual_type_id,
-                ll.Constant(self._int64, int(expected_type_id)),
-                name="vref_cast_type_match",
-            )
+            is_match = self._vref_type_id_match(actual_type_id, expected_type_ids)
             self._trap_if_false(is_match, "bad_vref_cast")
         target_type = self._llvm_type(instr.dest.type)
         self._bind_mir_var(instr.dest, self._coerce_value_to_type(obj_ptr, target_type))
+
+    def _vref_type_id_match(self, actual_type_id: ll.Value, expected_type_ids) -> ll.Value:
+        expected = [int(type_id) for type_id in expected_type_ids]
+        if not expected:
+            return ll.Constant(self._int1, 0)
+        result = self._builder.icmp_unsigned(
+            "==",
+            actual_type_id,
+            ll.Constant(self._int64, expected[0]),
+            name="vref_cast_type_match",
+        )
+        for type_id in expected[1:]:
+            next_match = self._builder.icmp_unsigned(
+                "==",
+                actual_type_id,
+                ll.Constant(self._int64, type_id),
+                name="vref_cast_type_match",
+            )
+            result = self._builder.or_(result, next_match, name="vref_cast_type_match_any")
+        return result
 
     def _emit_vref_dynamic_call(self, instr, vref_value: ll.Value, meta: dict) -> None:
         method = meta.get("method")

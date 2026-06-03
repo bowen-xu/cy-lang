@@ -395,6 +395,15 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#finally_clause.
+    def enterFinally_clause(self, ctx:CyParser.Finally_clauseContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#finally_clause.
+    def exitFinally_clause(self, ctx:CyParser.Finally_clauseContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#target_list.
     def enterTarget_list(self, ctx:CyParser.Target_listContext):
         pass

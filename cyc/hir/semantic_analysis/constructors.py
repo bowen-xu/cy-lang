@@ -43,14 +43,21 @@ class ConstructorInferenceMixin:
 
         self._infer_expr(expr.placement)
         placement_type = self._resolve_type(expr.placement.resolved_type)
-        if not isinstance(placement_type, HirRefType):
-            raise self._type_error_cls("placement new target must be ref[class]")
-        placement_inner = self._resolve_type(placement_type.inner)
+        if isinstance(placement_type, HirRefType):
+            placement_inner = self._resolve_type(placement_type.inner)
+            placement_ref_name = f"ref[{getattr(placement_inner, 'name', placement_inner)}]"
+        elif self._is_lvalue_expr(expr.placement):
+            if self._is_readonly_expr(expr.placement):
+                raise self._type_error_cls("placement new target cannot be readonly")
+            placement_inner = placement_type
+            placement_ref_name = repr(placement_inner)
+        else:
+            raise self._type_error_cls("placement new target must be ref[class] or class lvalue")
         if not isinstance(placement_inner, HirUnresolvedType) or placement_inner.name not in self._classes:
-            raise self._type_error_cls("placement new target must be ref[class]")
+            raise self._type_error_cls("placement new target must be ref[class] or class lvalue")
         if placement_inner.name != target_type.name:
             raise self._type_error_cls(
-                f"placement new target ref[{placement_inner.name}] does not match {target_type.name}"
+                f"placement new target {placement_ref_name} does not match {target_type.name}"
             )
 
         cls = self._classes[target_type.name]
@@ -70,14 +77,19 @@ class ConstructorInferenceMixin:
     def _infer_placement_new_array_expr(self, expr: HirNewExpr, target_type: HirArrayType):
         self._infer_expr(expr.placement)
         placement_type = self._resolve_type(expr.placement.resolved_type)
-        if not isinstance(placement_type, HirRefType):
-            raise self._type_error_cls("array placement new target must be ref[array[T, N]]")
-        placement_inner = self._resolve_type(placement_type.inner)
+        if isinstance(placement_type, HirRefType):
+            placement_inner = self._resolve_type(placement_type.inner)
+        elif self._is_lvalue_expr(expr.placement):
+            if self._is_readonly_expr(expr.placement):
+                raise self._type_error_cls("array placement new target cannot be readonly")
+            placement_inner = placement_type
+        else:
+            raise self._type_error_cls("array placement new target must be ref[array[T, N]] or array lvalue")
         if not isinstance(placement_inner, HirArrayType):
-            raise self._type_error_cls("array placement new target must be ref[array[T, N]]")
+            raise self._type_error_cls("array placement new target must be ref[array[T, N]] or array lvalue")
 
         self._infer_new_array_expr(expr, target_type)
-        self._check_assignable(HirRefType(inner=target_type), placement_type)
+        self._check_assignable(target_type, placement_inner)
 
     def _resolve_constructor(self, cls: HirClass, class_name: str, expr) -> HirFunction | None:
         fake_call = HirCall(callee=HirNameRef(name="__init__"), args=expr.args, kwargs=expr.kwargs)

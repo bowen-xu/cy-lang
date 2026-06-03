@@ -23,6 +23,15 @@ class ObjectLifecycleCodegenMixin:
             ll.Constant(self._int64, 1),
         ], name="new_raw")
         obj_ptr = self._builder.bitcast(raw, ll.PointerType(struct_type), name=instr.dest.name.strip("%"))
+        copy_from = meta.get("copy_from")
+        if copy_from is not None:
+            source = self._get_operand(MirOperand(kind="var", value=copy_from))
+            if hasattr(source.type, "pointee") and str(source.type.pointee) == str(struct_type):
+                source = self._builder.load(source, name="new_obj_copy")
+            source = self._coerce_value_to_type(source, struct_type)
+            self._builder.store(source, obj_ptr)
+            self._bind_mir_var(instr.dest, obj_ptr)
+            return
         ctor = self._func_cache.get(f"{class_name}____init__")
         if ctor is not None:
             args = [obj_ptr]

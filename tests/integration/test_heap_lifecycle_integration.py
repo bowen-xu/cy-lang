@@ -69,16 +69,47 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "placement_new_reuses_ref"), 14)
 
-    def test_placement_new_requires_ref_class_target(self):
+    def test_placement_new_accepts_class_value_lvalue_target(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+            def main() -> int64:
+                value = Box(1)
+                p: ref[Box] = new (value) Box(9)
+                return value.value + p.value
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertNotIn('call i8* @"cy_alloc"', main_ir)
+        self.assertEqual(main_ir.count('call void @"Box____init__"'), 2)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "placement_new_class_lvalue"), 18)
+
+    def test_placement_new_requires_addressable_target(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 class Box:
-                    def __init__(self):
-                        pass
+                    def __init__(self, value: int64 = 1):
+                        self.value = value
 
                 def main() -> int64:
-                    value = Box()
-                    p = new (value) Box()
+                    p = new (Box()) Box()
+                    return 0
+            """)
+
+    def test_placement_new_rejects_readonly_class_value_target(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Box:
+                    def __init__(self, value: int64 = 1):
+                        self.value = value
+
+                def main() -> int64:
+                    value = Box(1)
+                    locked: cref[Box] = value
+                    p = new (locked) Box(2)
                     return 0
             """)
 
@@ -127,6 +158,31 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "placement_new_exception"), 4)
 
+    def test_class_value_placement_new_constructor_exception_is_catchable_without_extra_dealloc(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    if value == 2:
+                        raise ValueError("bad")
+                    self.value = value
+
+            def main() -> int64:
+                value = Box(1)
+                try:
+                    p: ref[Box] = new (value) Box(2)
+                    return 100
+                catch ValueError as e:
+                    if e == "bad":
+                        return value.value + 5
+                    return 0
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertNotIn('call i8* @"cy_alloc"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_value_placement_new_exception"), 6)
+
     def test_array_placement_new_reinitializes_existing_ref_without_allocating(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -141,6 +197,19 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
         self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "array_placement_new_reuses_ref"), 15)
+
+    def test_array_placement_new_accepts_array_value_lvalue_target(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values = array[int64, 3]([1, 2, 3])
+                new (values) array[int64, 3]([4, 5, 6])
+                return values[0] + values[1] + values[2]
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertNotIn('call i8* @"cy_alloc"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_placement_new_array_lvalue"), 15)
 
     def test_array_placement_new_default_constructs_class_elements(self):
         module, ir = compile_source("""
@@ -162,6 +231,24 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "array_placement_new_class_elems"), 18)
 
+    def test_array_value_placement_new_default_constructs_class_elements(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 9):
+                    self.value = value
+
+            def main() -> int64:
+                values = array[Box, 2]([Box(1), Box(2)])
+                new (values) array[Box, 2]()
+                return values[0].value + values[1].value
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertNotIn('call i8* @"cy_alloc"', main_ir)
+        self.assertGreaterEqual(main_ir.count('call void @"Box____init__"'), 4)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_value_placement_new_class_elems"), 18)
+
     def test_array_placement_new_requires_matching_array_type(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
@@ -169,6 +256,24 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                     p: ref[array[int64, 2]] = new array[int64, 2]()
                     q = new (p) array[int64, 3]()
                     del p
+                    return 0
+            """)
+
+    def test_array_placement_new_requires_addressable_target(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    p = new (array[int64, 3]()) array[int64, 3]()
+                    return 0
+            """)
+
+    def test_array_placement_new_rejects_readonly_array_value_target(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values = array[int64, 3]([1, 2, 3])
+                    locked: cref[array[int64, 3]] = values
+                    p = new (locked) array[int64, 3]([4, 5, 6])
                     return 0
             """)
 

@@ -42,7 +42,7 @@ def select_imports(imported: HirModule, imp) -> tuple[list[HirModule], list[HirR
 
 
 def is_overload_import(imp) -> bool:
-    return "overload" in getattr(imp, "decorators", [])
+    return any(decorator.name == "overload" for decorator in import_decorator_calls(imp))
 
 
 def validate_import_decorators(imp) -> None:

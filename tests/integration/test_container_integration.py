@@ -877,6 +877,42 @@ class ContainerIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_iterator_owns_returned_temporary"), 6)
 
+    def test_saved_set_iterator_frees_destructible_returned_temporary_source(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __hash__(self) -> int64:
+                    return self.value
+
+                def __eq__(self, other: cref[Box]) -> bool:
+                    return self.value == other.value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.value
+
+            def make_values() -> set[Box]:
+                return {Box(1), Box(2)}
+
+            def main() -> int64:
+                total = 0
+                if True:
+                    it = iter(make_values())
+                    for item in it:
+                        total = total + item.value
+                return total * 10 + destroyed
+        """)
+
+        self.assertIn("__cy_dtor_Box", ir)
+        self.assertIn("iterator_free", ir)
+        self.assertIn('call void @"cy_set_free"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "set_iterator_frees_destructible_returned_temporary"), 36)
+
     def test_saved_set_iterator_can_be_enumerated(self):
         module, ir = compile_source("""
             def main() -> int64:

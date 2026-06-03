@@ -177,12 +177,18 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             generic_params = generic_params if generic_params is not None else self._current_generic_params
             if isinstance(param_type, HirUnresolvedType) and any(generic.name == param_type.name for generic in generic_params):
                 return arg
+            protocol_type = getattr(param, "_protocol_annotation", None)
+            if protocol_type is not None:
+                arg = self._coerce_protocol_value(protocol_type, arg)
+                param_type = self._resolve_type(param.type_annotation)
             arg = self._coerce_argument_expr(arg, param_type)
             self._check_assignable(param_type, arg.resolved_type)
         return arg
 
     def _coerce_argument_expr(self, expr: HirExpression, expected_type: HirType) -> HirExpression:
         expected_type = self._resolve_type(expected_type)
+        if self._is_protocol_type(expected_type):
+            return self._coerce_protocol_value(expected_type, expr)
         if isinstance(expected_type, HirCrefType):
             return self._bind_cref_argument(expr, expected_type)
         expr = self._coerce_cref_rvalue(expr, expected_type)

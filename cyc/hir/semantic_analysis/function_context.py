@@ -23,8 +23,13 @@ class FunctionInferenceMixin:
         prev_const_method_self = getattr(self, "_const_method_self", False)
         prev_catch_depth = self._catch_depth
         prev_match_narrowing_stack = self._match_narrowing_stack
+        prev_current_function = getattr(self, "_current_function", None)
 
         self._infer_current_return_type = getattr(func, "_lambda_function", False) and func.return_type is None
+        if func.return_type:
+            original_return_type = self._resolve_type(func.return_type)
+            func._protocol_return_type = original_return_type if self._is_protocol_type(original_return_type) else None
+            func.return_type = self._protocol_storage_type(original_return_type)
         self._current_return_type = self._resolve_type(func.return_type) if func.return_type else None
         self._assigned = set(self._module_assigned)
         self._deleted_refs = set()
@@ -32,6 +37,7 @@ class FunctionInferenceMixin:
         self._const_method_self = "const" in getattr(func, "decorators", [])
         self._catch_depth = 0
         self._match_narrowing_stack = []
+        self._current_function = func
 
         if getattr(func, "_builtin_module", None):
             self._grounding = grounding_for_module(func._builtin_module)
@@ -41,9 +47,21 @@ class FunctionInferenceMixin:
         self._resolve_class_value_param_assign(func)
 
         for param in func.params:
+            if param.type_annotation:
+                original_param_type = self._resolve_type(param.type_annotation)
+                param._protocol_annotation = original_param_type if self._is_protocol_type(original_param_type) else None
+                param.type_annotation = self._protocol_storage_type(original_param_type)
+                param_decl = getattr(param, "_var_decl", None)
+                if param_decl is not None:
+                    if getattr(param, "_protocol_annotation", None) is not None:
+                        param_decl._protocol_annotation = param._protocol_annotation
+                    param_decl.type_annotation = param.type_annotation
+                    param_decl.resolved_type = param.type_annotation
             if param.default is not None:
                 self._infer_expr(param.default)
                 if param.type_annotation:
+                    protocol_type = getattr(param, "_protocol_annotation", None)
+                    param.default = self._coerce_protocol_value(protocol_type, param.default) if protocol_type else param.default
                     param_type = self._resolve_type(param.type_annotation)
                     param.default = self._coerce_argument_expr(param.default, param_type)
                     self._check_assignable(param_type, param.default.resolved_type)
@@ -67,6 +85,7 @@ class FunctionInferenceMixin:
         self._const_method_self = prev_const_method_self
         self._catch_depth = prev_catch_depth
         self._match_narrowing_stack = prev_match_narrowing_stack
+        self._current_function = prev_current_function
         self._inferring_functions.discard(id(func))
         self._inferred_functions.add(id(func))
 

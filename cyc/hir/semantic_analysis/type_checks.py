@@ -106,6 +106,13 @@ class TypeCheckSupportMixin:
                     return
                 self._check_assignable(declared.inner, inferred.inner)
                 return
+            declared_inner = self._resolve_type(declared.inner)
+            if (
+                self._is_protocol_type(declared_inner)
+                and isinstance(inferred, HirUnresolvedType)
+                and self._class_satisfies_protocol(inferred, declared_inner)
+            ):
+                return
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}; construct it with vref[{declared.inner}](...)")
         if isinstance(declared, HirListType) and isinstance(inferred, HirListType):
             if isinstance(inferred.inner, HirUnresolvedType) and inferred.inner.name == '?':

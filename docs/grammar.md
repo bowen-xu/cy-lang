@@ -212,7 +212,7 @@ r1: ref[Dog] = ref[Dog].unsafe_cast(u)    # uref -> ref[Dog]
 r2: ref[Dog] = ref[Dog].unsafe_cast(v)    # vref[Animal] -> ref[Dog]
 ```
 
-`unsafe_cast` 的检查粒度取决于来源：从 `uref` 恢复时仍只是重新解释地址，不携带也不检查类型信息，错误 cast 的行为由程序员负责；从 `vref` 恢复时会先检查 object pointer / vtable pointer 非空，再读取 vtable 中记录的实际对象 type id，并与目标 `ref[T]` 的 type id 比较，不匹配时触发 runtime trap。这个 runtime type id 是 vref 所指向的实际对象类型，不是 `type(vref_value)` 暴露的 annotation 反射表面。该检查只证明 vref 中的实际对象类型正好是 `T`；当前不把 `vref[Base]` 到 `ref[Base]` 的恢复解释为“任意子类都可通过”的向上转换。
+`unsafe_cast` 的检查粒度取决于来源：从 `uref` 恢复时仍只是重新解释地址，不携带也不检查类型信息，错误 cast 的行为由程序员负责；从 `vref` 恢复时会先检查 object pointer / vtable pointer 非空，再读取 vtable 中记录的实际对象 type id，并与目标 `ref[T]` 的 type id 及其名义子类集合比较，不匹配时触发 runtime trap。这个 runtime type id 是 vref 所指向的实际对象类型，不是 `type(vref_value)` 暴露的 annotation 反射表面。因此 `vref[Base](Child())` 可以恢复为 `ref[Base]` 或 `ref[Child]`；恢复为 `ref[Base]` 后仍只拥有 `Base` 的静态 ref 表面，普通方法调用不会变成 vref 动态派发。恢复为无关子类（例如 `ref[Sibling]`）会触发 runtime trap。
 
 引用类型都不拥有目标对象，也不延长普通局部变量的生命周期。例外是 `vref[T](Temporary())` 这种显式构造：为了支持强类型传参，临时对象生命周期延长到当前作用域结束。当前实现已将构造表达式临时对象登记为 scoped temporary，并按作用域清理规则发射析构调用：正常离开块、显式 `return`、循环体内 `break` / `continue` 跳转、`try` body 中本地 `raise` 进入 catch dispatch，以及普通函数、普通 method 或 vref 动态 method 调用后发现隐藏异常状态，都会先释放当前应离开的作用域资源，再继续对应控制流。保存的 heap-backed 内建 iterator（list、dict key、dict values/items、set）若来源是非 lvalue 临时容器，会拥有该容器并在 iterator cleanup 时释放；若来源是已有 lvalue，则仍按借用处理。
 
@@ -311,7 +311,7 @@ v = Vec[int64]([1, 2, 3])                # items 类型为 ilist[int64]
 set[int64]()            # 空集合
 ```
 
-当前实现中，`{value, ...}` 可在 `set[T]` 变量声明上下文中构造成 heap-backed raw-buffer set；已支持 `set[T] = {...}`、`add(value)`、`remove(value) -> bool`、`len(set)`、`value in set` / `value not in set`、`set.contains(value)`、`for value in set` 遍历元素、`for i, value in enumerate(set)` 带索引遍历元素，以及 `iter(set)` 创建可保存的 set iterator。重复插入同一 primitive 字节值、同一字符串内容、同一 runtime 函数值 `{code_ptr, env_ptr}` identity，或 class value hash contract 判等的元素不会增加长度；`set[T]` 不支持下标访问。class value 作为 set 元素时，class 必须定义 `__hash__(self) -> int64` 和 `__eq__(self, other: cref[SameClass]) -> bool`；runtime 会通过编译器生成的回调 wrapper 调用这两个方法。若元素是 runtime callable，或元素 class 定义了 `__del__`，编译器会生成元素析构/释放 wrapper；`set.remove(value)` 成功删除时 runtime 会清理被移除元素，`cy_set_free` 会清理所有 live 元素，rehash 迁移只搬迁字节、不析构旧 buffer 中的迁移副本。set iterator 是编译器内部小对象，保存 `{set_ptr, index, owned}`，可赋给局部变量后用于 `for value in it` 或 `for i, value in enumerate(it)`；它对已有 lvalue set 只借用，对 `iter(make_set())` 这类非 lvalue 临时 set 则拥有 set handle，并在 iterator cleanup 时释放底层 set。元素在取出时推进 cursor。局部 set 变量会在作用域退出或显式 return 前调用 `cy_set_free` 释放 raw buffer。当前 set runtime 对 primitive 使用字节哈希/比较，对 `str` 使用内容哈希/比较，对 runtime 函数值使用 `{code_ptr, env_ptr}` identity，对符合 hash contract 的 class value 使用 `__hash__` / `__eq__`；更复杂 iterator 资源管理仍属于后续工作。
+当前实现中，`{value, ...}` 可在 `set[T]` 变量声明上下文中构造成 heap-backed raw-buffer set；已支持 `set[T] = {...}`、`add(value)`、`remove(value) -> bool`、`len(set)`、`value in set` / `value not in set`、`set.contains(value)`、`for value in set` 遍历元素、`for i, value in enumerate(set)` 带索引遍历元素，以及 `iter(set)` 创建可保存的 set iterator。重复插入同一 primitive 字节值、同一字符串内容、同一 runtime 函数值 `{code_ptr, env_ptr}` identity，或 class value hash contract 判等的元素不会增加长度；`set[T]` 不支持下标访问。class value 作为 set 元素时，class 必须定义 `__hash__(self) -> int64` 和 `__eq__(self, other: cref[SameClass]) -> bool`；runtime 会通过编译器生成的回调 wrapper 调用这两个方法。若元素是 runtime callable，或元素 class 定义了 `__del__`，编译器会生成元素析构/释放 wrapper；`set.remove(value)` 成功删除时 runtime 会清理被移除元素，`cy_set_free` 会清理所有 live 元素，rehash 迁移只搬迁字节、不析构旧 buffer 中的迁移副本。set iterator 是编译器内部小对象，保存 `{set_ptr, index, owned}`，可赋给局部变量后用于 `for value in it` 或 `for i, value in enumerate(it)`；它对已有 lvalue set 只借用，对 `iter(make_set())` 这类非 lvalue 临时 set 则拥有 set handle，并在 iterator cleanup 时释放底层 set，包括 runtime callable 元素和带 `__del__` class value 元素的 live-element cleanup。元素在取出时推进 cursor，因此 `break` 后再次遍历同一个 iterator 会从下一个元素继续。局部 set 变量会在作用域退出或显式 return 前调用 `cy_set_free` 释放 raw buffer。当前 set runtime 对 primitive 使用字节哈希/比较，对 `str` 使用内容哈希/比较，对 runtime 函数值使用 `{code_ptr, env_ptr}` identity，对符合 hash contract 的 class value 使用 `__hash__` / `__eq__`。
 `{}` 始终是空 dict，不会根据左侧类型重解释为空 set；空集合必须写 `set[T]()`。
 
 ### 2.8 数组构造
@@ -658,13 +658,13 @@ del p                           # 手动释放，触发 __del__
 
 `new T(args)` 返回 `ref[T]`，通过 support ABI `cy_alloc(sizeof(T), 1)` 分配堆对象并调用 `T.__init__`。`ref[class]` 支持字段读取和方法调用（如 `p.value`、`p.read()`），调用时以引用目标作为 `self`。如果构造函数抛出 built-in exception，异常会交给外层 `try/catch` 或 main 的 uncaught trap 路径处理；堆对象构造失败时的释放策略由对应 lowering 路径负责。
 
-`new (place) T(args)` 是 placement new：`place` 必须静态推断为 `ref[T]`，且 `T` 必须是具体 class 类型或固定长度 array 类型；当前不允许 `place` 是 class value、`cref`、`vref`、primitive ref，或和目标类型不完全一致的 `ref[Other]`。placement new 不分配内存、不释放旧对象，也不会自动调用旧对象的 `__del__`；它只在 `place` 指向的已有存储上原地初始化，并返回同一个 `ref[T]`。对 class，原地初始化就是调用 `T.__init__`；如果构造函数抛出异常，异常正常传播，placement new 本身不会额外 `cy_dealloc` 这块存储。需要销毁旧对象时，调用方必须在 placement new 之前显式安排析构/释放策略。
+`new (place) T(args)` 是 placement new：`place` 对 class 目标可以是静态类型为 `ref[T]` 的引用，也可以是可写的 class value lvalue（例如局部变量、字段或可写下标元素）；对 array 目标可以是同一固定长度 array 类型的 `ref[array[T, N]]`，也可以是可写的 array value lvalue。`T` 必须是具体 class 类型或固定长度 array 类型；当前不允许 `place` 是 `cref`、`vref`、primitive ref、非 lvalue 临时表达式，或和目标类型不完全一致的 `ref[Other]` / class value / array value。placement new 不分配内存、不释放旧对象，也不会自动调用旧对象的 `__del__`；它只在 `place` 指向的已有存储上原地初始化，并返回同一个 `ref[T]`。对 class，原地初始化就是调用 `T.__init__`；如果构造函数抛出异常，异常正常传播，placement new 本身不会额外 `cy_dealloc` 这块存储。需要销毁旧对象时，调用方必须在 placement new 之前显式安排析构/释放策略。
 
 `del` 接受 `ref[class]`，会在对象非空时调用 `__del__`（如果存在）并通过 `cy_dealloc` 释放内存。
 
 局部 class value 的拷贝初始化、同名重新赋值和函数/普通方法参数值传递当前都会在 HIR type inference 阶段解析 `__assign__`：如果目标 class 存在可匹配的 `__assign__` overload，则 MIR lowering 按已解析出的函数目标发射方法调用；如果没有 `__assign__`，仍保持逐字段/raw copy fallback。`__assign__` 的参数匹配复用普通 method overload resolution，支持 `__assign__(self, other: cref[T])` 这类签名，调用点会把右侧 lvalue 绑定为 `cref` 地址。class value 参数的 ABI 仍是调用方传对象地址，但 callee entry 会立即建立本地 owned copy，函数体内读写参数都作用于本地副本；method 的 `self` 仍是接收者引用，不按值拷贝。
 
-数组 `new array[T, N]()` / `new array[T, N]([values])` 当前也已支持，返回 `ref[array[T, N]]`；无初始化列表时零初始化固定长度数组，若 `T` 是 class，则要求 `T.__init__` 可无参调用（允许全部参数都有默认值），并对每个元素调用默认构造；有初始化列表时先零初始化再按下标写入元素，class 构造表达式会按值拷贝进数组槽位。若某个 class 元素默认构造抛出 built-in exception，后续元素不会继续构造，已完成构造的前序元素会按逆序析构，随后把异常交给外层 `try/catch`；普通 heap array new 会释放刚分配的数组存储，array placement new 不释放 `place` 指向的存储。`N` 必须是编译期具体整数；若写 `new array[T, ...]([values])`，`...` 会由初始化列表长度推断。`new (place) array[T, N]()` / `new (place) array[T, N]([values])` 要求 `place` 是同一 array 类型的 `ref[array[T, N]]`，会在已有存储上执行同样的零初始化、元素默认构造或初始化列表写入。`del ref[array[T, N]]` 会释放整块数组内存；若元素类型是带 `__del__` 的 class，会在 `cy_dealloc` 前按逆序逐元素调用析构。
+数组 `new array[T, N]()` / `new array[T, N]([values])` 当前也已支持，返回 `ref[array[T, N]]`；无初始化列表时零初始化固定长度数组，若 `T` 是 class，则要求 `T.__init__` 可无参调用（允许全部参数都有默认值），并对每个元素调用默认构造；有初始化列表时先零初始化再按下标写入元素，class 构造表达式会按值拷贝进数组槽位。若某个 class 元素默认构造抛出 built-in exception，后续元素不会继续构造，已完成构造的前序元素会按逆序析构，随后把异常交给外层 `try/catch`；普通 heap array new 会释放刚分配的数组存储，array placement new 不释放 `place` 指向的存储。`N` 必须是编译期具体整数；若写 `new array[T, ...]([values])`，`...` 会由初始化列表长度推断。`new (place) array[T, N]()` / `new (place) array[T, N]([values])` 要求 `place` 是同一 array 类型的 `ref[array[T, N]]` 或可写 array value lvalue，会在已有存储上执行同样的零初始化、元素默认构造或初始化列表写入。`del ref[array[T, N]]` 会释放整块数组内存；若元素类型是带 `__del__` 的 class，会在 `cy_dealloc` 前按逆序逐元素调用析构。
 
 若 `del` 的目标是名字（例如 `del p`），释放后会把该 ref slot 写为 `None`；语义分析会跟踪 definite-deleted ref 名字，顺序代码中的重复 `del p` 会编译时报错，重新赋值或重新声明后可再次 `del`。分支中只有当所有路径都 definite 删除同一个 ref 名字时，分支后才视为已删除；循环体中的删除不会传播到循环后，因为循环可能不执行。复杂表达式形式的 `del expr`，例如 `del holder.ptr` 或 `del factory()` 返回的 `ref[T]`，只释放当前求得的地址，不尝试把来源字段/表达式写回 `None`，也不做重复删除静态诊断。
 
@@ -769,7 +769,7 @@ talk(Cat())                  # "Meow!" — Cat 继承自 Animal
 
 > 当 `x: Animal` 作为约束时，编译器可在具体调用/实例化中把实际可能出现的 `Animal` 及子类组合表示为 variant 候选集合，并走静态封闭派发。`vref[Animal]` 不按这个原则展开；它始终携带针对 `Animal` 注解类型的 vtable。
 
-当前实现已支持顶层 `protocol Name:` 声明，protocol body 只包含无函数体 method signature，例如 `def score(self) -> int64`。`T: ProtocolName` 可作为泛型参数约束参与 overload 选择；class 只要结构化提供所有同名方法，参数和返回类型兼容，即满足该 protocol，不需要继承或显式声明实现关系。protocol 目前不能作为普通变量存储类型；但 `vref[ProtocolName](value)` 已支持按 protocol 方法集合构造 runtime vtable，`value` 的 class 必须结构化满足该 protocol，动态调用会经由 protocol signature slot 派发到实际 class method。
+当前实现已支持顶层 `protocol Name:` 声明，protocol body 只包含无函数体 method signature，例如 `def score(self) -> int64`。`T: ProtocolName` 可作为泛型参数约束参与 overload 选择；class 只要结构化提供所有同名方法，参数和返回类型兼容，即满足该 protocol，不需要继承或显式声明实现关系。`vref[ProtocolName](value)` 支持按 protocol 方法集合构造 runtime vtable，`value` 的 class 必须结构化满足该 protocol，动态调用会经由 protocol signature slot 派发到实际 class method。普通变量和参数上的裸 `ProtocolName` 注解会规范化为非 owning `vref[ProtocolName]` 存储；把满足 protocol 的 class value 赋给这类变量或传给这类参数时，编译器会自动构造 vref，因此可写 `s: Speaker = Dog()` 或 `def talk(x: Speaker) -> int64: return x.speak()`。由于 vref 不拥有对象，函数返回 `ProtocolName` 时不能把本地 class value 自动包装后返回；必须返回一个已经存在的 `vref[ProtocolName]` 值，避免返回指向即将析构局部对象的悬垂引用。
 
 ### 5.6 类型作为一等公民
 
@@ -891,11 +891,14 @@ match value:
 ```
 try:
     ...
-catch ExcType as e:
+except ExcType as e:
+    ...
+finally:
     ...
 ```
 
-- `raise expr` 抛出异常，`expr` 必须继承自 `BaseException`
+- `try ... except ... finally` 遵循类似 Python 的控制流模型：`except` 按源码顺序匹配异常类型，`finally` 无论正常离开、异常传播、`return`、`break` 或 `continue` 都会执行
+- `raise expr` 抛出异常，`expr` 必须是内建异常、异常构造表达式，或继承自 `BaseException` 的用户异常对象/class 构造；非 `BaseException` 子类不能被 `raise` 或 `except/catch`
 - 内建异常类型：`BaseException`, `Exception`, `TypeError`, `ValueError`, `RuntimeError`, `StopIteration`
 - `StopIteration` 为特殊异常，见 §7.3
 
@@ -907,9 +910,11 @@ def div(a: int64, b: int64) -> int64:
 
 try:
     result = div(10, 0)
-catch ValueError as e:
+except ValueError as e:
     print("error:", e)
 ```
+
+当前 parser/lowering 已支持 `except` 和 `finally`，旧关键字 `catch` 作为兼容别名继续可用。`try` 至少需要一个 `except/catch` 或 `finally` 子句；`try/finally` 没有匹配异常处理时不会吞掉原异常，而是在 finally 正常结束后继续向外层 `try`、调用者或入口 trap 路径传播。当前实现已经执行 `BaseException` 继承约束：用户异常 class 必须直接或间接继承 `BaseException` / `Exception` / 其它内建异常或用户异常子类，才能用于 `raise` 或 `except/catch`；`except Exception` / `catch Exception` 与 `except BaseException` / `catch BaseException` 会按继承链捕获用户异常子类。
 
 ### 7.2 内建异常层次
 
@@ -947,19 +952,20 @@ catch StopIteration:
 
 > 此行为与 Python 的 `StopIteration` 语义一致，for 循环内部隐式将其作为迭代终止信号处理。
 
-当前实现已支持在 `for` 循环体内将 `raise StopIteration` / `raise StopIteration()` 静态 lower 为 `break`，适用于 `range`、list、array、tuple 及后续通用 for lowering。非 `for` 上下文中的 `raise BuiltinException` / `raise BuiltinException()` / `raise BuiltinException("message")` 可在当前函数内的 `try/catch` 中捕获；可选 message 必须是 `str`，会作为第一阶段 payload 随异常跨普通函数、普通 method、vref 动态 method 和 iterator protocol 调用传播。第一阶段用户异常对象也已支持 `raise MyError(args...)` 这类 class 构造调用形式：lowering 会在 heap 上构造 `MyError`，把 class type id 写入异常状态，并把擦除后的对象指针写入 `ExceptionState.payload`；`catch MyError as e` 可按 class type id 匹配，并把 `e` 绑定为 `ref[MyError]`，catch body 可直接写 `e.field` 或 `e().field` 读取异常对象。为兼容早期 payload 视图，`e.payload` 仍可作为 `uref` 读取并手动 `unsafe_cast`。`catch` body 内可写裸 `raise` 重抛当前捕获的异常；catch 外裸 `raise` 会编译时报错。若没有可用的本地 `try/catch`，则 lower 为运行时 trap。`raise` 后同一基本块内的后续语句不会继续执行。
+当前实现已支持在 `for` 循环体内将 `raise StopIteration` / `raise StopIteration()` 静态 lower 为 `break`，适用于 `range`、list、array、tuple 及后续通用 for lowering。非 `for` 上下文中的 `raise BuiltinException` / `raise BuiltinException()` / `raise BuiltinException("message")` 可在当前函数内的 `try/catch` 中捕获；可选 message 必须是 `str`，会作为第一阶段 payload 随异常跨普通函数、普通 method、vref 动态 method 和 iterator protocol 调用传播。第一阶段用户异常对象也已支持 `raise MyError(args...)` 这类 class 构造调用形式，其中 `MyError` 必须直接或间接继承 `BaseException`；若 `MyError` 可无参构造（无 `__init__`，或 `__init__` 的非 `self` 参数都有默认值），也可写 `raise MyError`。也可 `raise ref_to_error` 抛出静态类型为 `ref[MyError]` 的已有 heap 异常对象，或 `raise error_value` 抛出静态类型为 `MyError` / `cref[MyError]` 的异常 value；二者同样要求 `MyError` 继承 `BaseException`。`ref` 形式会把 payload ownership 转移给异常系统，后续再次 `del` 同一 ref name 会被 definite-deletion analysis 拒绝；具名 class value 形式会把该局部值 move 到异常 payload，移除原局部 RAII cleanup，避免同一对象被源局部和 payload 双重析构；非 lvalue 的 value 表达式会按当前值返回/表达式 ABI 先求得源值，再 heap-copy 到 payload，源表达式自身的正常生命周期清理仍会发生。lowering 会在 heap 上构造、移动或复制 `MyError`，把 class type id 写入异常状态，并把擦除后的对象指针写入 `ExceptionState.payload`；`catch MyError as e` 可按 class type id 和异常继承链匹配，并把 `e` 绑定为 `ref[MyError]`，catch body 可直接写 `e.field` 或 `e().field` 读取异常对象。`catch Exception` / `catch BaseException` 可捕获对应用户异常子类。为兼容早期 payload 视图，`e.payload` 仍可作为 `uref` 读取并手动 `unsafe_cast`。`catch` body 内可写裸 `raise` 重抛当前捕获的异常，也可写 `raise e` 重抛当前 `catch ... as e` 绑定；后者会复制该 binding 关联的 exception state，用户异常 payload 对象不会在重抛前释放。catch 外裸 `raise` 会编译时报错。若没有可用的本地 `try/catch`，则 lower 为运行时 trap。`raise` 后同一基本块内的后续语句不会继续执行。
 
 当前异常 lowering 是 flag + type id + message payload 模型：
 
 - `raise` 记录异常 flag、内建异常 type id 和 `str` message；无 message 的内建异常使用空字符串
-- `catch` 按源码顺序匹配异常类型
+- `catch` 按源码顺序匹配异常类型；用户异常匹配遵循 class 继承链，内建 `Exception` / `BaseException` 也可捕获对应用户异常子类
 - 匹配规则遵循 §7.2 的内建异常层次：`Exception` 捕获 `TypeError`、`ValueError`、`RuntimeError`，不捕获 `StopIteration`；`BaseException` 捕获所有内建异常
 - `catch BuiltinExc as e` 当前会把 `e` 绑定为本次异常的第一阶段内建异常记录，作用域仅限 catch body；为了兼容早期 message-only 语义，`e` 在普通值上下文中仍可作为 `str` message 使用，同时也支持 `e.message -> str`、`e.type_id -> int64` 和 `e.payload -> uref`；built-in exception 的 `payload` 当前为 `None`。`catch UserError as e` 若 `UserError` 是 class 异常类型，则把 `e` 绑定为 `ref[UserError]`，同时保留 `e.message` / `e.type_id` / `e.payload` 这些异常状态字段作为兼容视图
 - `main` 或其它无调用者传播通道的入口中，未匹配异常会编译为运行时 trap
 - `try` body 的局部作用域资源会在本地 `raise` 后、进入 catch dispatch 前释放；try 外仍可被 catch body 使用的对象不会被提前析构
 - 若 `try` body 中调用的普通 Cy 函数、普通 method 或 vref 动态 method 抛出异常，调用点会检查隐藏异常状态；若有异常，会先释放当前 try scope 内的局部资源，再进入本地 catch dispatch
 - `catch` body 拥有独立局部作用域；catch 内创建的 RAII 对象和 owned containers 会在 catch 正常结束跳往 `after_catch` 前释放，若 catch 内直接 `return`，也会在返回前释放
-- `catch` body 中显式 `raise SomeException` 或裸 `raise` 重抛当前异常时，都会按外层 `try/catch` 上下文处理；若没有外层 `try/catch` 可接收，则 lower 为 runtime trap，不会被当前已经匹配的 catch 静默吞掉。若 class 用户异常被 catch 正常消费，或 catch body 直接 `return`，payload 对象会在离开 catch 前调用 `__del__`（若存在）并释放 heap storage；若 catch body 抛出新的异常覆盖当前异常，也会先释放旧 payload；裸 `raise` 和未匹配向外传播不会释放 payload，因为同一异常对象仍继续传播
+- `catch` body 中显式 `raise SomeException`、裸 `raise` 或 `raise e` 重抛 catch binding 时，都会按外层 `try/catch` 上下文处理；若没有外层 `try/catch` 可接收，则 lower 为 runtime trap，不会被当前已经匹配的 catch 静默吞掉。若 class 用户异常被 catch 正常消费，或 catch body 直接 `return`，payload 对象会在离开 catch 前调用 `__del__`（若存在）并释放 heap storage；若 catch body 抛出新的异常覆盖当前异常，也会先释放旧 payload；裸 `raise`、`raise e` 重抛同一 catch binding 和未匹配向外传播不会释放 payload，因为同一异常对象仍继续传播
+- `finally` body 拥有独立局部作用域；正常完成 try body、匹配 catch 后继续执行、未匹配异常向外传播、`return`、`break` 和 `continue` 离开 try 语句前都会执行 finally。若 finally 自身执行 `return` / `raise` / `break` / `continue`，会按 Python-like 规则覆盖原先正在离开的控制流；finally 中调用函数抛出的异常不会被同一个 try 的 except/catch 子句捕获，而是交给外层上下文
 - 尚未实现完整异常对象模型；当前传播通道携带 exception type id、`str` message 和 `uref` payload 字段，built-in `catch as e` 绑定为内建 `ExceptionRecord` 视图，支持 `e.message -> str`、`e.type_id -> int64` 和 `e.payload -> uref`；用户 class 异常的 `catch as e` 绑定为对应 `ref[Class]`，并保留异常状态字段兼容视图。built-in exception 的 `payload` 为 `None`，用户 class 构造异常的 `payload` 为对应 heap 对象指针。为了兼容早期 message-only 语义，built-in catch binding 在普通值上下文中仍可作为 `str` message 使用。它还不是最终的可继承/可扩展异常对象绑定。
 
 实现上，MIR 层把异常状态命名为 `ExceptionStateSlots(flag, type_id, message, payload)`，LLVM ABI 中对应一个隐藏的 `ExceptionState*` 参数，当前结构字段为 `{flag: int64, type_id: int64, message: str, payload: uref}`。`main` 保持无参数外部入口 ABI，并在 entry 内部分配本地 exception state；普通 Cy 函数和普通 class method 会额外接受一个隐藏的 `ExceptionState*` 参数，并在函数 entry 通过字段 GEP 得到内部 `flag` / `type_id` / `message` / `payload` 槽。普通 Cy 函数/method 之间的 `CALL` 会追加同一个 hidden state 指针，并在调用后检查 `flag`：若有异常且当前函数有本地 `try/catch`，则跳入本地 catch dispatch；若没有本地 catch 但当前函数也有隐藏异常状态，则执行当前函数 cleanup 后返回默认值，把异常继续留给调用者处理。`vref[T]` 的动态 method 调用会把同一个隐藏异常状态传入 vtable wrapper，wrapper 再转发给实际 method，因此 vref 动态派发不会截断 built-in exception 传播。
@@ -967,7 +973,7 @@ catch StopIteration:
 当前第一阶段有意保留的边界：
 
 - 隐藏异常 ABI 当前覆盖普通 Cy 函数、普通 class method 和 vref 动态 method 调用，包括 `__init__`、sequence protocol `__len__` / `__getitem__`；`__del__` 和 support/runtime extern 调用仍按普通调用 ABI 处理
-- 当前支持 class 构造调用形式的用户异常对象传播，并支持 `catch MyError as e` 将 `e` 绑定为 `ref[MyError]`；尚未支持裸 `raise MyError` 或异常对象值/引用的重新抛出语法
+- 当前支持继承 `BaseException` 的 class 构造调用形式、可无参构造 class name、`ref[ExceptionSubclass]` 以及 exception class value 的用户异常对象传播；`catch MyError as e` 会将 `e` 绑定为 `ref[MyError]`，且可用 `raise e` 重抛该 catch binding。具名 destructible exception value 的 `raise err` 会 move ownership 到 payload；函数返回等非 lvalue value 表达式仍按当前值 ABI 产生源值并 heap-copy 到 payload，源对象的正常析构不等同于 payload double-clean
 - 用户异常 payload 对象当前由 `raise MyError(...)` heap 分配并随异常状态传播；被匹配 catch 消费或最终 uncaught trap 前会释放，向外传播和裸重抛保留同一 payload 对象
 - 当完整异常对象落地后，`ExceptionState.payload` 可能成为统一异常对象指针，或进一步替换当前 `type_id + message` 字段；`catch as e` 也会从当前的内建 `ExceptionRecord` 视图升级为异常对象绑定
 
@@ -1003,7 +1009,7 @@ from math import *
 import math
 ```
 
-语法层面它表示把导入语句交给对应 decorator 处理。当前 HIR 会保留 decorator 名称和调用参数元数据，但编译器只内建实现了无参数 `@overload` import 的语义；`@overload(...)` 和其他 import decorator 目前会编译时报错，完整宏/装饰器机制留给后续实现。
+语法层面它表示把导入语句交给对应 decorator 处理。当前 HIR 会保留 decorator 名称和调用参数元数据，但编译器只内建实现了无参数 `@overload` import 的语义；`@overload` 和空调用形式 `@overload()` 等价。带非空参数的 `@overload(...)` 和其他 import decorator 目前会编译时报错，完整宏/装饰器机制留给后续实现。
 
 ### 8.2 导出
 

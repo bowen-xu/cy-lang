@@ -101,6 +101,7 @@ class MirLowerer(
         self._init_exception_lowering_state()
         self._grounding: GroundingSpace = grounding_for_module(None)
         self._match_narrowing_stack: list[dict[str, MirVar]] = []
+        self._finally_stack: list[dict] = []
     
     def _lower_stmt(self, stmt: HirStatement):
         if isinstance(stmt, HirVarDecl):
@@ -142,6 +143,48 @@ class MirLowerer(
         elif isinstance(stmt, HirPass):
             pass
 
+    def _emit_active_finally_bodies(self, *, target_check_label: str | None = None) -> None:
+        if not self._finally_stack or self._current_block.terminator is not None:
+            return
+        frames = list(self._finally_stack)
+        for frame in reversed(frames):
+            if target_check_label is not None and frame.get("check_label") == target_check_label:
+                break
+            self._emit_finally_body(frame)
+            if self._current_block.terminator is not None:
+                break
+
+    def _emit_finally_body(self, frame_or_body) -> None:
+        body = frame_or_body.get("body") if isinstance(frame_or_body, dict) else frame_or_body
+        if not body or self._current_block.terminator is not None:
+            return
+        saved_stack = self._finally_stack
+        saved_try_stack = self._try_stack
+        saved_exc_state = self._exc_state
+        check_label = frame_or_body.get("check_label") if isinstance(frame_or_body, dict) else None
+        finally_exc_state = frame_or_body.get("exc_state") if isinstance(frame_or_body, dict) else None
+        if isinstance(frame_or_body, dict) and saved_stack and saved_stack[-1] is frame_or_body:
+            self._finally_stack = saved_stack[:-1]
+        elif isinstance(frame_or_body, dict):
+            self._finally_stack = [item for item in saved_stack if item is not frame_or_body]
+        else:
+            self._finally_stack = [item for item in saved_stack if item.get("body") is not body]
+        if check_label is not None:
+            self._try_stack = [item for item in saved_try_stack if item.get("check_label") != check_label]
+        if finally_exc_state is not None:
+            self._exc_state = finally_exc_state
+        try:
+            self._enter_scope()
+            for stmt in body:
+                if self._current_block.terminator is not None:
+                    break
+                self._lower_stmt(stmt)
+            self._leave_scope()
+        finally:
+            self._finally_stack = saved_stack
+            self._try_stack = saved_try_stack
+            self._exc_state = saved_exc_state
+
     def _lower_return(self, stmt: HirReturn):
         mf = self._current_func
         if stmt.value:
@@ -170,6 +213,9 @@ class MirLowerer(
                     lhs=MirOperand(kind='var', value=val),
                 ))
                 val = load_v
+            self._emit_active_finally_bodies()
+            if self._current_block.terminator is not None:
+                return
             self._emit_active_caught_exception_payload_cleanup()
             self._emit_function_exit_cleanups()
             self._current_block.terminator = MirInstr(
@@ -177,6 +223,9 @@ class MirLowerer(
                 lhs=MirOperand(kind='var', value=val),
             )
         else:
+            self._emit_active_finally_bodies()
+            if self._current_block.terminator is not None:
+                return
             self._emit_active_caught_exception_payload_cleanup()
             self._emit_function_exit_cleanups()
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)

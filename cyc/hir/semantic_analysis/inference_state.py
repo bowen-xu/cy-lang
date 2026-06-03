@@ -88,6 +88,7 @@ class InferenceStateResetMixin:
             self._clear_inference_state(node.body)
             for _, _, body in node.catch_clauses:
                 self._clear_inference_state(body)
+            self._clear_inference_state(node.finally_body)
         elif isinstance(node, HirRaise):
             if node.expr:
                 self._clear_inference_state(node.expr)

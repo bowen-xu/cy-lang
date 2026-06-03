@@ -223,7 +223,7 @@ class ConstructorExpressionLoweringMixin:
                     rhs=MirOperand(kind='const', value={
                         "extract_object": True,
                         "target_type": expr.target_type,
-                        "target_type_id": self._type_id(expr.target_type.inner),
+                        "target_type_ids": self._vref_unsafe_cast_type_ids(expr.target_type.inner),
                     }),
                 ))
                 return v, expr.resolved_type
@@ -234,3 +234,16 @@ class ConstructorExpressionLoweringMixin:
             return self._lower_new_expr(expr)
         
         return None
+
+    def _vref_unsafe_cast_type_ids(self, target_inner_type) -> list[int]:
+        target_inner_type = self._canonical_type(target_inner_type)
+        if not isinstance(target_inner_type, HirUnresolvedType):
+            return [self._type_id(target_inner_type)]
+        target_name = target_inner_type.name
+        ids = [self._type_id(target_inner_type)]
+        for class_name in sorted(getattr(self, "_classes", {})):
+            if class_name == target_name:
+                continue
+            if self._is_subclass_name(class_name, target_name):
+                ids.append(self._type_id(HirUnresolvedType(name=class_name)))
+        return ids

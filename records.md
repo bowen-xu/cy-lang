@@ -291,3 +291,36 @@
 - 增加进程内 JIT reset：`jit_execute` 将当前 module 定义 internalize，避免完整 unittest 中重复 `main`/support/class 符号污染 MCJIT 全局解析；新增 `reset_jit_state()` 释放暂存 engine，并在 ref_model integration 每个 case 前清理。复跑 ref_model 97 个 OK，exception/heap_lifecycle/unit exception_abi 共 79 个 OK，py_compile 与 git diff --check 通过。
 - 下一功能点计划：用户异常 catch binding typed ref。保持 built-in `catch as e` 的 `ExceptionRecord`/message 兼容语义；当 catch 类型是用户 class 时，将 `e` 绑定为 `ref[Class]` 直接访问 payload 对象，同时保留 `e.message` / `e.type_id` / `e.payload` 兼容视图。
 - 实现用户异常 catch typed ref：HIR 根据 catch 类型选择 binding annotation，MIR 从 `ExceptionState.payload` 初始化 `ref[UserError]` catch 局部；新增本地/跨函数 `e().field` 和直接 `e.field` 测试，并保留旧 `unsafe_cast(e.payload)` 路径。exception suite 52 个 OK；exception/ref_model/heap_lifecycle/unit exception_abi 相邻套件 178 个 OK；相关 py_compile 与 git diff --check 通过。
+- 下一功能点计划：用户异常裸 class raise。支持 `raise MyError` 作为 `raise MyError()` 的默认构造等价形式；HIR 仅在 class 可无参构造时接受，MIR 复用现有 heap payload 用户异常路径。对象值/引用重抛的所有权语义继续保留后续处理。
+- 实现用户异常裸 class raise：HIR 对 class name raise 跑 constructor resolution 并记录 ctor，MIR 接受 `HirNameRef(Class)` 生成 `NEW_OBJECT` 异常 payload；新增默认构造成功和缺少默认构造报错测试。exception suite 54 个 OK；ref_model/heap_lifecycle/unit exception_abi 相邻套件 127 个 OK；相关 py_compile 与 git diff --check 通过。
+- 下一功能点计划：catch binding 重抛第一阶段。允许 `raise e` 重抛当前 `catch ... as e` 绑定，复用该 binding 关联的 exception state；重抛当前用户异常 payload 时不得提前释放对象，任意非 catch binding 的 ref/object raise 继续留待完整 ownership 语义。
+- 实现 catch binding 重抛：HIR 接受 catch binding name 作为 raise 表达式，MIR 复制绑定的 type/message/payload 槽并避免当前 payload 被误清理；新增 built-in message/type、用户异常 payload 和 uncaught cleanup 覆盖。
+- 下一功能点计划：BaseException 约束收口。按用户要求，用户异常 class 必须继承内建 `BaseException` 体系才能用于 `raise` 或 `catch`；catch 匹配需按异常继承链工作，`catch Exception` / `catch BaseException` 应能捕获用户异常子类。
+- 实现 BaseException 约束：HIR 检查用户异常 raise/catch 的 class 继承链，MIR catch type-id 匹配扩展到用户异常子类；异常测试迁移为 `class MyError(Exception)`，新增拒绝非异常 class raise/catch 和内建 `Exception` 捕获用户子类测试。exception suite 60 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref/unit exception_abi 相邻套件 165 个 OK；相关 py_compile 与 git diff --check 通过。
+- 下一功能点计划：Python-like `try ... except ... finally` 第一阶段。将 `except` 作为 `catch` 兼容别名接入 parser/HIR/MIR，补齐 finally 在正常离开、异常传播、return/break/continue 和 finally 自身覆盖控制流时的 lowering；保持用户异常必须继承 `BaseException` 的约束。
+- 实现 `except/finally` 控制流：ANTLR grammar 增加 `except`/`finally`，HIR `HirTry` 携带 `finally_body` 并参与 name/flow/capture/const traversal；MIR 增加 active finally 栈，异常转移、call 后异常检查、catch unmatched、return/break/continue 会执行跨越的 finally，finally-only 不吞原异常，finally 中新异常不会被同级 except 捕获。
+- 验证 `except/finally` 控制流：exception suite 70 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref/unit exception_abi 相邻套件 165 个 OK；相关 py_compile 与 git diff --check 通过。
+- 下一功能点计划：异常对象 ref/value raise。按 `raise` 对象必须继承 `BaseException` 的规则，支持 `raise ref[UserError]` 转移已有 heap payload ownership，并支持无析构器的 `raise UserErrorValue` 通过 heap copy 创建异常 payload；带析构器 value 的 copy ownership 语义留待后续完整对象模型。
+- 实现异常对象 ref/value raise：HIR 识别异常 ref/value raise 并标注 class/mode，ref raise 标记 deleted-ref ownership 转移；MIR 复用 `NEW_OBJECT`，ref 形式直接写 payload，value 形式通过新增 `copy_from` heap copy 写 payload；codegen 支持 `NEW_OBJECT(copy_from=...)` aggregate copy。新增 ref raise、value raise、非 BaseException ref 拒绝、ref ownership transfer 和 destructible value 拒绝测试。
+- 验证异常对象 ref/value raise：exception suite 75 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref/unit exception_abi 相邻套件 165 个 OK；相关 py_compile 与 git diff --check 通过。
+- 下一功能点计划：destructible exception value raise ownership。允许带 `__del__` 的具名异常 value 直接 `raise err`，把局部对象 ownership 转移到异常 payload，避免源局部 cleanup 与 catch/uncaught payload cleanup 双重析构；非 lvalue value 表达式先保持当前值 ABI 的 heap-copy 语义。
+- 实现 destructible exception value raise ownership：HIR 不再拒绝带析构器异常 value；MIR 在 lower value raise 时识别 lvalue/source name 并移除对应 class cleanup，payload heap 对象成为唯一 owner；函数返回等非 lvalue 表达式仍按返回值 ABI 清理源对象，再把返回值复制到 payload。
+- 验证 destructible exception value raise ownership：exception suite 76 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref/unit exception_abi 相邻套件 165 个 OK；相关 py_compile 与 git diff --check 通过。
+- 下一功能点计划：vref unsafe_cast 名义子类恢复。将 `ref[T].unsafe_cast(vref_value)` 的 runtime check 从精确 actual type id 扩展为 actual type 是 `T` 或 `T` 的名义子类；恢复后的 `ref[T]` 仍保持静态 ref 表面，不引入动态派发。
+- 实现 vref unsafe_cast 名义子类恢复：MIR 为 vref unsafe_cast 传递目标类型及其子类 type id 列表，LLVM codegen 对 vtable runtime type id 生成 OR 匹配；保留无关子类 cast 的 bad-cast trap。
+- 验证 vref unsafe_cast 名义子类恢复：targeted unsafe_cast 3 个 OK；vref/reflection/ref_model 相邻套件 124 个 OK；恢复为 `ref[Base]` 的调用保持静态 Base 表面。
+- 下一功能点计划：class value lvalue placement new。允许 `new (obj) T(args)` 在可写 class value lvalue 的已有存储上原地重建对象，复用现有 placement new 不析构旧对象、不额外释放 storage 的语义；继续拒绝 cref/临时/类型不匹配目标。
+- 实现 class value lvalue placement new：HIR 接受目标 class 的可写 lvalue placement 并保留 ref[class] placement 兼容路径；MIR 对 class value placement 使用 lvalue address，ref placement 继续按 ref 表达式求值；新增 class value 成功、readonly/非 lvalue 拒绝和构造异常不释放 storage 测试。
+- 验证 class value lvalue placement new：heap lifecycle suite 31 个 OK；heap_lifecycle/class_assign/ref_model/exception 相邻套件 212 个 OK。
+- 下一功能点计划：array value lvalue placement new。对称支持 `new (arr) array[T, N](...)` 在可写固定数组 value lvalue 的已有存储上原地重建数组，继续拒绝 readonly、非 lvalue 和类型不匹配目标。
+- 实现 array value lvalue placement new：HIR array placement 接受 ref[array] 或可写 array lvalue；MIR 对 array/class value placement 返回独立 ref alias，避免把原 lvalue MIR var 改成 ref 类型污染后续下标读取；新增 primitive array、class element array、readonly/非 lvalue 负例测试。
+- 验证 array value lvalue placement new：heap lifecycle suite 35 个 OK；heap_lifecycle/ref_model/sequence_iterator/exception 相邻套件 233 个 OK。
+- 修复 Python-like exception cleanup 细节：`except Exception` / `except BaseException` 等父类 catch 消费用户异常子类时，payload cleanup 改为按异常 `type_id` 动态分派真实 class，而不是按 caught clause 静态类型判断，避免用户异常 payload 被父类 catch 正常消费、return 或新 raise 覆盖时漏析构。
+- 验证父类 catch payload cleanup：exception suite 77 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref/unit exception_abi 相邻套件 173 个 OK；相关 py_compile 与 git diff --check 通过。
+- 下一功能点计划：import decorator 空调用兼容。将 `@overload()` import 视为无参数 `@overload` 的等价形式，仍拒绝带实参/关键字参数的 `@overload(...)` 和未知 import decorator，暂不展开完整宏/装饰器机制。
+- 实现 import decorator 空调用兼容：`is_overload_import()` 改为基于 HIR decorator call 名称识别，空 `@overload()` 因无 args/kwargs 通过校验；新增 alias overload import 集成测试并更新 grammar 文档边界。
+- 验证 import decorator 空调用兼容：scope_overloader suite 51 个 OK；相关 py_compile 与 git diff --check 通过。
+- 下一功能点计划：protocol 普通注解 runtime interface。把裸 `ProtocolName` 变量/参数注解规范化为非 owning `vref[ProtocolName]` 存储，class value 赋值/传参自动构造 protocol vref；返回值保持生命周期安全，拒绝把本地 class value 自动包装后作为 protocol 返回。
+- 实现 protocol 普通注解 runtime interface：新增 protocol storage/coercion helper，函数参数 scope binding 与参数 annotation 同步规范化，变量声明/重赋值/调用实参自动插入 `HirVrefExpr`，`vref[Protocol]` assignability 接受满足结构化 protocol 的 class value；protocol return 只允许已有 vref，避免悬垂引用。
+- 验证 protocol 普通注解 runtime interface：vref suite 19 个 OK；scope_overloader/ref_model/sequence_iterator 相邻套件 173 个 OK；新增局部变量、参数、重绑定、非结构化拒绝和 return 逃逸拒绝测试。
+- 审计 set iterator lifetime：`iter(make_set())` 已拥有临时 set handle，iterator cleanup 通过 `cy_set_free` 调用 runtime element dtor callback；新增 destructible class set 元素回归测试，确认保存 iterator 释放临时 set 时会清理 live 元素。删除 grammar.md 中过期的 set iterator future note。

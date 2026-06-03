@@ -120,4 +120,6 @@ class ConstEvaluator:
             for _, _, body in stmt.catch_clauses:
                 for nested in body:
                     self._eval_stmt(nested)
+            for nested in stmt.finally_body:
+                self._eval_stmt(nested)
     

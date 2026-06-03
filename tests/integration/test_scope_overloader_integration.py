@@ -315,6 +315,44 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             ["str", "bool", "float64"],
         )
 
+    def test_empty_overload_import_decorator_call_overloads_under_local_name(self):
+        base_source = textwrap.dedent("""
+            def foo1(x: str) -> int64:
+                return 10
+        """)
+        user_source = textwrap.dedent("""
+            @overload()
+            from base import foo1 as foo
+
+            @overload
+            def foo(x: bool) -> int64:
+                return 30
+
+            def main() -> int64:
+                return foo("x") + foo(True)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            module = load_semantic_hir(
+                user_path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+            ir = compile_file(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        foo_overloads = module.scope.lookup_overloads("foo")
+        self.assertEqual([type_name(f.params[0].type_annotation) for f in foo_overloads.funcs], ["str", "bool"])
+        self.assertIn('define i64 @"main"', ir)
+
     def test_overload_namespace_import_is_rejected(self):
         source = textwrap.dedent("""
             @overload

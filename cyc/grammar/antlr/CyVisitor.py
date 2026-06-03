@@ -224,6 +224,11 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by CyParser#finally_clause.
+    def visitFinally_clause(self, ctx:CyParser.Finally_clauseContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by CyParser#target_list.
     def visitTarget_list(self, ctx:CyParser.Target_listContext):
         return self.visitChildren(ctx)

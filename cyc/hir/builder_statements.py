@@ -351,7 +351,12 @@ class StatementBuilderMixin:
             exc_type = names[0].getText() if names else "Exception"
             as_name = names[1].getText() if len(names) > 1 else None
             catches.append((exc_type, as_name, self._visit_block(catch_ctx.block())))
-        return HirTry(body=self._visit_block(ctx.block()), catch_clauses=catches)
+        finally_body = []
+        if ctx.finally_clause():
+            finally_body = self._visit_block(ctx.finally_clause().block())
+        if not catches and not finally_body:
+            raise ValueError("try statement requires at least one except/catch or finally clause")
+        return HirTry(body=self._visit_block(ctx.block()), catch_clauses=catches, finally_body=finally_body)
 
     def _merge_elif(self, stmts: list, elif_node):
         if stmts and isinstance(stmts[-1], HirIf):

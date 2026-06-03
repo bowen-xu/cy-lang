@@ -17,6 +17,10 @@ class StatementInferenceMixin:
                 if self._current_return_type is None:
                     raise self._type_error_cls("Cannot return a value from a function without an explicit return type")
                 if self._current_return_type:
+                    protocol_return = getattr(getattr(self, "_current_function", None), "_protocol_return_type", None)
+                    if protocol_return is not None:
+                        self._check_protocol_return_value(protocol_return, stmt.value)
+                        stmt.value = self._coerce_protocol_value(protocol_return, stmt.value)
                     stmt.value = self._coerce_cref_rvalue(stmt.value, self._current_return_type)
                     if self._is_variant_target(self._current_return_type) and not isinstance(stmt.value, HirVariantConsExpr):
                         stmt.value = self._box_variant_expr(self._current_return_type, stmt.value)
@@ -71,6 +75,9 @@ class StatementInferenceMixin:
                 raise self._type_error_cls(f"Cannot reassign const variable {target_expr.name}")
             if isinstance(self._resolve_type(target.resolved_type), HirCrefType):
                 raise self._type_error_cls(f"Cannot reassign cref variable {target_expr.name}")
+            if self._is_protocol_type(target.resolved_type):
+                target.resolved_type = self._protocol_storage_type(target.resolved_type)
+            value = self._coerce_protocol_value(getattr(target, "_protocol_annotation", target.resolved_type), value)
             if self._is_variant_target(target.resolved_type) and not isinstance(value, HirVariantConsExpr):
                 value = self._box_variant_expr(target.resolved_type, value)
             self._check_function_value_runtime_escape(target.resolved_type, value)

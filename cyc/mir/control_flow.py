@@ -118,6 +118,9 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
     def _lower_break(self):
         if self._loop_stack:
             info = self._loop_stack[-1]
+            self._emit_active_finally_bodies()
+            if self._current_block.terminator is not None:
+                return
             self._emit_control_flow_cleanup(info)
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR, lhs=MirOperand(kind='const', value=info['merge']))
@@ -125,6 +128,9 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
     def _lower_continue(self):
         if self._loop_stack:
             info = self._loop_stack[-1]
+            self._emit_active_finally_bodies()
+            if self._current_block.terminator is not None:
+                return
             self._emit_control_flow_cleanup(info)
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR, lhs=MirOperand(kind='const', value=info['continue']))

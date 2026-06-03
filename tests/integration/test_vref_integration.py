@@ -61,6 +61,34 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertIn('vref_cast_type_id', ir)
         self.assertIn('vref_cast_type_match', ir)
 
+    def test_vref_unsafe_cast_to_base_ref_accepts_runtime_subclass(self):
+        module, ir = compile_source("""
+            class Animal:
+                def __init__(self, base: int64 = 5):
+                    self.base = base
+
+                def value(self) -> int64:
+                    return self.base
+
+            class Dog(Animal):
+                def __init__(self):
+                    self.base = 17
+                    self.extra = 23
+
+                def value(self) -> int64:
+                    return self.base + self.extra
+
+            def main() -> int64:
+                d = Dog()
+                v: vref[Animal] = vref[Animal](d)
+                restored: ref[Animal] = ref[Animal].unsafe_cast(v)
+                return restored.value()
+        """)
+
+        self.assertIn('vref_cast_type_match_any', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_cast_subclass_to_base_ref"), 17)
+
     def test_vref_unsafe_cast_checks_runtime_type_id(self):
         module, ir = compile_source("""
             class Animal:
@@ -362,6 +390,121 @@ class VrefIntegrationTests(unittest.TestCase):
                 def main() -> int64:
                     c = Cat()
                     s: vref[Speaker] = vref[Speaker](c)
+                    return 0
+            """)
+
+    def test_protocol_annotation_auto_boxes_class_value_to_vref(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            class Dog:
+                def __init__(self):
+                    self.value = 41
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def main() -> int64:
+                d = Dog()
+                s: Speaker = d
+                return s.speak()
+        """)
+
+        self.assertIn('__cy_vtable_Dog_as_Speaker', ir)
+        self.assertIn('__cy_vref_wrap_Dog_as_Speaker_', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_annotation_local"), 42)
+
+    def test_protocol_parameter_auto_boxes_class_value_to_vref(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            class Dog:
+                def __init__(self):
+                    self.value = 41
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def call(x: Speaker) -> int64:
+                return x.speak()
+
+            def main() -> int64:
+                d = Dog()
+                return call(d)
+        """)
+
+        self.assertIn('define i64 @"call"({i8*, {i8**, i64, i64}*}', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_annotation_param"), 42)
+
+    def test_protocol_variable_can_rebind_to_another_structural_class(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            class Dog:
+                def __init__(self):
+                    self.value = 41
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            class Cat:
+                def __init__(self):
+                    self.value = 10
+
+                def speak(self) -> int64:
+                    return self.value + 2
+
+            def main() -> int64:
+                d = Dog()
+                c = Cat()
+                s: Speaker = d
+                s = c
+                return s.speak()
+        """)
+
+        self.assertIn('__cy_vtable_Cat_as_Speaker', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_annotation_rebind"), 12)
+
+    def test_protocol_annotation_rejects_non_structural_class(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                protocol Speaker:
+                    def speak(self) -> int64
+
+                class Cat:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    c = Cat()
+                    s: Speaker = c
+                    return 0
+            """)
+
+    def test_protocol_return_rejects_automatic_local_class_vref_escape(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                protocol Speaker:
+                    def speak(self) -> int64
+
+                class Dog:
+                    def __init__(self):
+                        pass
+
+                    def speak(self) -> int64:
+                        return 1
+
+                def make() -> Speaker:
+                    d = Dog()
+                    return d
+
+                def main() -> int64:
                     return 0
             """)
 

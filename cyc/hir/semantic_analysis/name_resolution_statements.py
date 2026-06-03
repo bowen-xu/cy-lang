@@ -143,6 +143,8 @@ class StatementNameResolutionMixin:
             for child in body:
                 self._resolve_stmt(child)
             self._current_scope = prev
+        for child in stmt.finally_body:
+            self._resolve_stmt(child)
         stmt._catch_decls = catch_decls
 
     def _catch_binding_type_annotation(self, exc_type: str) -> HirType:

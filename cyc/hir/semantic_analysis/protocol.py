@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirSubscript,
     HirType,
     HirUnresolvedType,
+    HirVrefExpr,
     HirVrefType,
     PrimitiveKind,
 )
@@ -45,6 +46,33 @@ class ProtocolInferenceMixin:
     def _is_protocol_type(self, typ: HirType) -> bool:
         typ = self._resolve_type(typ)
         return isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_protocols", {})
+
+    def _protocol_storage_type(self, typ: HirType) -> HirType:
+        typ = self._resolve_type(typ)
+        if self._is_protocol_type(typ):
+            return HirVrefType(inner=typ)
+        return typ
+
+    def _coerce_protocol_value(self, expected_type: HirType, expr):
+        expected_type = self._resolve_type(expected_type)
+        if not self._is_protocol_type(expected_type):
+            return expr
+        if isinstance(self._resolve_type(getattr(expr, "resolved_type", None)), HirVrefType):
+            return expr
+        wrapped = HirVrefExpr(target=expr, target_type=expected_type)
+        self._infer_vref_expr(wrapped)
+        return wrapped
+
+    def _check_protocol_return_value(self, protocol_type: HirType, expr) -> None:
+        protocol_type = self._resolve_type(protocol_type)
+        if not self._is_protocol_type(protocol_type):
+            return
+        expr_type = self._resolve_type(getattr(expr, "resolved_type", None))
+        if isinstance(expr_type, HirVrefType):
+            return
+        raise self._type_error_cls(
+            f"Cannot return {expr_type} as protocol {protocol_type.name}; return an existing vref[{protocol_type.name}] value"
+        )
 
     def _class_satisfies_protocol(self, cls_type: HirUnresolvedType, protocol_type: HirUnresolvedType) -> bool:
         protocol = getattr(self, "_protocols", {}).get(protocol_type.name)

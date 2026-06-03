@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import (
     HirBreak,
     HirContinue,
@@ -9,6 +10,7 @@ from cyc.hir.nodes import (
     HirIf,
     HirPrimitiveType,
     HirRefType,
+    HirRaise,
     HirReturn,
     HirStatement,
     HirTry,
@@ -105,7 +107,7 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             if isinstance(child, HirBreak):
                 break_states.append(self._flow_snapshot())
                 return break_states
-            if isinstance(child, (HirContinue, HirReturn)):
+            if isinstance(child, (HirContinue, HirRaise, HirReturn)):
                 return break_states
             if isinstance(child, HirIf):
                 before_if = self._flow_snapshot()
@@ -174,7 +176,7 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
 
     def _block_can_fallthrough(self, body: list[HirStatement]) -> bool:
         for child in body:
-            if isinstance(child, (HirBreak, HirContinue, HirReturn)):
+            if isinstance(child, (HirBreak, HirContinue, HirRaise, HirReturn)):
                 return False
             if isinstance(child, HirIf):
                 branch_specs = self._reachable_if_branch_specs(child)
@@ -200,10 +202,13 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
 
         body_state = self._infer_flow_body(stmt.body)
         branch_states = [body_state]
+        try_deleted_delta = body_state[1] - incoming[1]
         catch_decls = getattr(stmt, "_catch_decls", [])
 
         for index, (exc_type, as_name, body) in enumerate(stmt.catch_clauses):
             self._flow_restore(incoming)
+            self._deleted_refs.update(try_deleted_delta)
+            self._check_catch_exception_type(exc_type)
             if as_name:
                 catch_decl = catch_decls[index] if index < len(catch_decls) else None
                 if isinstance(catch_decl, HirVarDecl):
@@ -219,6 +224,8 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             branch_states.append((assigned, deleted_refs))
 
         self._flow_restore(self._flow_intersection(branch_states))
+        if stmt.finally_body:
+            self._infer_flow_body(stmt.finally_body)
 
     def _catch_binding_inferred_type(self, exc_type: str, catch_decl: HirVarDecl) -> HirUnresolvedType | HirRefType:
         if catch_decl.type_annotation is not None:
@@ -226,3 +233,10 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         if exc_type in getattr(self, "_classes", {}):
             return HirRefType(inner=HirUnresolvedType(name=exc_type))
         return HirUnresolvedType(name="ExceptionRecord")
+
+    def _check_catch_exception_type(self, exc_type: str) -> None:
+        if exc_type in BUILTIN_EXCEPTIONS:
+            return
+        if exc_type in getattr(self, "_classes", {}) and self._is_exception_class_name(exc_type):
+            return
+        raise self._type_error_cls(f"catch type {exc_type} must inherit BaseException")

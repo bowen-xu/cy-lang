@@ -273,11 +273,15 @@ for_stmt
     ;
 
 try_stmt
-    : 'try' ':' NEWLINE block NEWLINE* catch_clause+
+    : 'try' ':' NEWLINE block NEWLINE* catch_clause* finally_clause?
     ;
 
 catch_clause
-    : 'catch' NAME ('as' NAME)? ':' NEWLINE block
+    : ('catch' | 'except') NAME ('as' NAME)? ':' NEWLINE block
+    ;
+
+finally_clause
+    : 'finally' ':' NEWLINE block
     ;
 
 target_list
@@ -508,7 +512,7 @@ DEF: 'def';          CLASS: 'class';
 IF: 'if';            ELIF: 'elif';        ELSE: 'else';
 MATCH: 'match';      CASE: 'case';
 WHILE: 'while';      FOR: 'for';          IN: 'in';
-TRY: 'try';          CATCH: 'catch';      RAISE: 'raise';
+TRY: 'try';          CATCH: 'catch';      EXCEPT: 'except';    FINALLY: 'finally';    RAISE: 'raise';
 RETURN: 'return';    BREAK: 'break';      CONTINUE: 'continue';
 PASS: 'pass';        DEL: 'del';          NEW: 'new';
 IMPORT: 'import';    FROM: 'from';        AS: 'as';

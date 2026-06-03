@@ -14,7 +14,8 @@ class VariableInferenceMixin:
         if decl.initializer:
             self._infer_initialized_var_decl(decl)
         elif decl.type_annotation:
-            decl.resolved_type = self._resolve_type(decl.type_annotation)
+            decl.type_annotation = self._protocol_storage_type(self._resolve_type(decl.type_annotation))
+            decl.resolved_type = decl.type_annotation
 
     def _infer_var_redefinition(self, decl: HirVarDecl) -> None:
         target = getattr(decl, "_redefined_target", None)
@@ -27,6 +28,9 @@ class VariableInferenceMixin:
                 raise self._type_error_cls(f"Cannot reassign const variable {decl.name}")
             if isinstance(self._resolve_type(target.resolved_type), HirCrefType):
                 raise self._type_error_cls(f"Cannot reassign cref variable {decl.name}")
+            if self._is_protocol_type(target.resolved_type):
+                target.resolved_type = self._protocol_storage_type(target.resolved_type)
+            decl.initializer = self._coerce_protocol_value(getattr(target, "_protocol_annotation", target.resolved_type), decl.initializer)
             if self._is_variant_target(target.resolved_type) and not isinstance(decl.initializer, HirVariantConsExpr):
                 decl.initializer = self._box_variant_expr(target.resolved_type, decl.initializer)
             self._check_function_value_runtime_escape(target.resolved_type, decl.initializer)
@@ -46,6 +50,12 @@ class VariableInferenceMixin:
         inferred = decl.initializer.resolved_type
         if decl.type_annotation and inferred:
             decl_type = self._resolve_type(decl.type_annotation)
+            if self._is_protocol_type(decl_type):
+                decl._protocol_annotation = decl_type
+                decl.initializer = self._coerce_protocol_value(decl_type, decl.initializer)
+                inferred = decl.initializer.resolved_type
+                decl_type = self._protocol_storage_type(decl_type)
+                decl.type_annotation = decl_type
             if self._is_variant_target(decl_type) and not isinstance(decl.initializer, HirVariantConsExpr):
                 decl.initializer = self._box_variant_expr(decl_type, decl.initializer)
                 inferred = decl.initializer.resolved_type

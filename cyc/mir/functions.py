@@ -431,6 +431,7 @@ class FunctionLoweringMixin:
                 yield from self._walk_statements(stmt.body)
                 for _, _, catch_body in stmt.catch_clauses:
                     yield from self._walk_statements(catch_body)
+                yield from self._walk_statements(stmt.finally_body)
 
     def _lowered_function_name(self, func: HirFunction) -> str:
         if getattr(func, "_local_function", False):
