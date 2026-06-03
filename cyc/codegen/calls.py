@@ -193,7 +193,7 @@ class CallCodegenMixin:
             env_typed = self._builder.bitcast(env, ll.PointerType(self._closure_env_type(capture_types)), name="env_typed")
             zero = ll.Constant(self._int32, 0)
             for idx, capture_type in enumerate(capture_types):
-                slot = self._builder.gep(env_typed, [zero, ll.Constant(self._int32, idx + 1)], name=f"capture_{idx}_ptr")
+                slot = self._builder.gep(env_typed, [zero, ll.Constant(self._int32, idx + 2)], name=f"capture_{idx}_ptr")
                 captured = self._builder.load(slot, name=f"capture_{idx}")
                 param_idx = len(real_args)
                 if param_idx < len(real_fn.function_type.args):
@@ -225,7 +225,7 @@ class CallCodegenMixin:
         return types
 
     def _closure_env_type(self, capture_types: list[ll.Type]) -> ll.Type:
-        return ll.LiteralStructType([self._int64, *capture_types])
+        return ll.LiteralStructType([self._int64, ll.PointerType(self._int8), *capture_types])
 
     def _allocate_closure_env(self, hir_func: HirFunction, captured_values: list[ll.Value]) -> ll.Value:
         capture_types = self._closure_capture_types(hir_func)
@@ -242,8 +242,19 @@ class CallCodegenMixin:
         zero = ll.Constant(self._int32, 0)
         refcount_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 0)], name="closure_refcount")
         self._builder.store(ll.Constant(self._int64, 1), refcount_slot)
+        release_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 1)], name="closure_release_fn")
+        release_fn = self._closure_capture_release_fn(hir_func, capture_types)
+        if release_fn is None:
+            release_value = ll.Constant(ll.PointerType(self._int8), None)
+        else:
+            release_value = self._builder.bitcast(release_fn, ll.PointerType(self._int8), name="closure_release_fn_ptr")
+        self._builder.store(release_value, release_slot)
+        by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
         for idx, value in enumerate(captured_values):
-            slot = self._builder.gep(env, [zero, ll.Constant(self._int32, idx + 1)], name=f"closure_capture_{idx}")
+            slot = self._builder.gep(env, [zero, ll.Constant(self._int32, idx + 2)], name=f"closure_capture_{idx}")
+            captured_decl = hir_func.captured_vars[idx] if idx < len(getattr(hir_func, "captured_vars", [])) else None
+            if captured_decl is not None and id(captured_decl) in by_ref_ids:
+                self._emit_capture_cell_refcount_delta(value, 1, "closure_capture_retain")
             self._builder.store(self._coerce_value_to_type(value, capture_types[idx]), slot)
         return raw
 
@@ -308,6 +319,56 @@ class CallCodegenMixin:
             dealloc_block = self._builder.block.function.append_basic_block(f"{name}_dealloc")
             self._builder.cbranch(should_free, dealloc_block, done)
             self._builder.position_at_end(dealloc_block)
+            self._emit_closure_env_release_callback(env_ptr, name)
             self._builder.call(self._llvm_module.get_global("cy_dealloc"), [env_ptr])
         self._builder.branch(done)
         self._builder.position_at_end(done)
+
+    def _emit_closure_env_release_callback(self, env_ptr: ll.Value, name: str) -> None:
+        header_type = ll.LiteralStructType([self._int64, ll.PointerType(self._int8)])
+        header = self._builder.bitcast(env_ptr, ll.PointerType(header_type), name=f"{name}_release_header")
+        release_slot = self._builder.gep(header, [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)], name=f"{name}_release_slot")
+        release_raw = self._builder.load(release_slot, name=f"{name}_release_raw")
+        is_null = self._builder.icmp_unsigned("==", release_raw, ll.Constant(release_raw.type, None), name=f"{name}_release_is_null")
+        current = self._builder.block
+        call_block = current.function.append_basic_block(f"{name}_release_call")
+        done = current.function.append_basic_block(f"{name}_release_done")
+        self._builder.cbranch(is_null, done, call_block)
+
+        self._builder.position_at_end(call_block)
+        release_type = ll.FunctionType(self._void, [ll.PointerType(self._int8)])
+        release_fn = self._builder.bitcast(release_raw, ll.PointerType(release_type), name=f"{name}_release_fn")
+        self._builder.call(release_fn, [env_ptr])
+        self._builder.branch(done)
+        self._builder.position_at_end(done)
+
+    def _closure_capture_release_fn(self, hir_func: HirFunction, capture_types: list[ll.Type]):
+        by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
+        if not by_ref_ids:
+            return None
+        fn_name = f"__cy_closure_release_{hir_func.name}"
+        existing = self._func_cache.get(fn_name)
+        if existing is not None:
+            return existing
+        fn_type = ll.FunctionType(self._void, [ll.PointerType(self._int8)])
+        fn = ll.Function(self._llvm_module, fn_type, fn_name)
+        fn.linkage = "internal"
+        self._func_cache[fn_name] = fn
+
+        saved_builder = self._builder
+        block = fn.append_basic_block("entry")
+        self._builder = ll.IRBuilder(block)
+        env_ptr = fn.args[0]
+        env_ptr.name = "env"
+        env_typed = self._builder.bitcast(env_ptr, ll.PointerType(self._closure_env_type(capture_types)), name="env_typed")
+        zero = ll.Constant(self._int32, 0)
+        for idx, captured_decl in enumerate(getattr(hir_func, "captured_vars", [])):
+            if id(captured_decl) not in by_ref_ids:
+                continue
+            slot = self._builder.gep(env_typed, [zero, ll.Constant(self._int32, idx + 2)], name="capture_cell_slot")
+            cell = self._builder.load(slot, name="capture_cell")
+            self._emit_capture_cell_refcount_delta(cell, -1, "capture_cell_free")
+        if not self._builder.block.is_terminated:
+            self._builder.ret_void()
+        self._builder = saved_builder
+        return fn

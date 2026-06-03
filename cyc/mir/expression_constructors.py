@@ -17,6 +17,7 @@ class ConstructorExpressionLoweringMixin:
             # Lower tuple literal to an alloca + stores; return pointer for now.
             tmp_var = mf.new_var("tuple")
             tmp_var.type = expr.resolved_type
+            tmp_var._address_value = True
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.ALLOCA, dest=tmp_var,
             ))
@@ -104,6 +105,7 @@ class ConstructorExpressionLoweringMixin:
         elif isinstance(expr, HirArrayConsExpr):
             tmp_var = mf.new_var("array")
             tmp_var.type = expr.resolved_type
+            tmp_var._address_value = True
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.ALLOCA, dest=tmp_var,
             ))

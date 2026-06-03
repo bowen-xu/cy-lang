@@ -134,7 +134,7 @@ class StatementNameResolutionMixin:
             if as_name:
                 catch_decl = HirVarDecl(
                     name=as_name,
-                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.STR),
+                    type_annotation=HirUnresolvedType(name="ExceptionRecord"),
                 )
                 catch_decl._catch_exception_binding = True
                 self._current_scope.define(as_name, catch_decl)

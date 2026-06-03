@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
-from cyc.hir.nodes import HirCall, HirNameRef, HirPrimitiveType, HirRaise, HirTry, PrimitiveKind
+from cyc.hir.nodes import HirCall, HirNameRef, HirPrimitiveType, HirRaise, HirTry, HirUnresolvedType, PrimitiveKind
 from cyc.mir.exception_abi import ExceptionStateSlots, builtin_exception_type_id
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.scalar_slots import ScalarSlotLoweringMixin
@@ -173,19 +173,41 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             self._current_block.instructions.append(MirInstr(opcode=Opcode.TRAP))
 
     def _bind_catch_as_name(self, as_name: str, catch_decl, exc_state: ExceptionStateSlots) -> None:
-        str_type = HirPrimitiveType(kind=PrimitiveKind.STR)
-        alloc = MirVar(name=f"%{as_name}_addr", type=str_type)
+        record_type = HirUnresolvedType(name="ExceptionRecord")
+        alloc = MirVar(name=f"%{as_name}_addr", type=record_type)
         self._current_func.locals.append(alloc)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
         exc_message_value = self._load_str(exc_state.message, f"{as_name}_message")
+        message_slot = self._current_func.new_var(f"{as_name}_record_message_slot")
+        message_slot.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=message_slot,
+            lhs=MirOperand(kind="var", value=alloc),
+            rhs=MirOperand(kind="const", value=0),
+        ))
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=exc_message_value),
-            rhs=MirOperand(kind="var", value=alloc),
+            rhs=MirOperand(kind="var", value=message_slot),
+        ))
+        exc_type_value = self._load_int64(exc_state.type_id, f"{as_name}_type_id")
+        type_slot = self._current_func.new_var(f"{as_name}_record_type_slot")
+        type_slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=type_slot,
+            lhs=MirOperand(kind="var", value=alloc),
+            rhs=MirOperand(kind="const", value=1),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=exc_type_value),
+            rhs=MirOperand(kind="var", value=type_slot),
         ))
         self._var_map[as_name] = alloc
         if catch_decl is not None:
-            catch_decl.resolved_type = str_type
+            catch_decl.resolved_type = record_type
             catch_decl._catch_message_slot = exc_state.message
             catch_decl._catch_type_id_slot = exc_state.type_id
 

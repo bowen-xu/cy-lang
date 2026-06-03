@@ -201,6 +201,17 @@ class HashIteratorLoopLoweringMixin:
         ))
         return slot
 
+    def _hash_iterator_owned_slot(self, iter_var: MirVar, spec) -> MirVar:
+        slot = self._current_func.new_var(f"{spec.prefix}_iter_owned_slot")
+        slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=slot,
+            lhs=MirOperand(kind='var', value=iter_var),
+            rhs=MirOperand(kind='const', value=2),
+        ))
+        return slot
+
     def _hash_iterator_spec(self, iterator_type: HirType):
         if self._is_dict_iterator_type(iterator_type):
             value_type = self._dict_iterator_value_type(iterator_type)

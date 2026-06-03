@@ -91,6 +91,7 @@ class MirLowerer(
         self._nested_function_names: dict[int, str] = {}
         self._nested_function_counter = 0
         self._by_ref_capture_names: set[str] = set()
+        self._heap_capture_cell_names: set[str] = set()
         self._global_var_map: dict[str, MirVar] = {}
         self._module_global_decls: list[HirVarDecl] = []
         self._global_init_stack: list[tuple[MirVar, str]] = []

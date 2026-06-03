@@ -1356,6 +1356,52 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "ref_capturing_local_function_runtime_arg_live_scope"), 1121)
 
+    def test_ref_capturing_local_function_can_escape_returned_scope(self):
+        module, ir = compile_source("""
+            def make_counter() -> callable[[], int64]:
+                count = 0
+                def inc() -> int64:
+                    nonlocal count
+                    count = count + 1
+                    return count
+                return inc
+
+            def main() -> int64:
+                counter = make_counter()
+                first = counter()
+                second = counter()
+                return first * 10 + second
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("callable_free_env", main_ir)
+        self.assertIn("__cy_closure_release_", ir)
+        self.assertIn("capture_cell_free", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_capturing_local_function_runtime_returned_scope"), 12)
+
+    def test_ref_capturing_returned_closures_have_independent_cells(self):
+        module, ir = compile_source("""
+            def make_counter(start: int64) -> callable[[], int64]:
+                count = start
+                def inc() -> int64:
+                    nonlocal count
+                    count = count + 1
+                    return count
+                return inc
+
+            def main() -> int64:
+                left = make_counter(0)
+                right = make_counter(10)
+                a = left()
+                b = left()
+                c = right()
+                return a * 100 + b * 10 + c
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_capturing_returned_closure_cells"), 131)
+
     def test_value_capturing_local_function_can_escape_in_callable_list(self):
         module, ir = compile_source("""
             def main() -> int64:

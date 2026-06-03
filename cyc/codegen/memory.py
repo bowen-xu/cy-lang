@@ -15,6 +15,9 @@ class MemoryCodegenMixin:
 
     _MEMORY_OPS = {
         Opcode.ALLOCA,
+        Opcode.CAPTURE_CELL_NEW,
+        Opcode.CAPTURE_CELL_RETAIN,
+        Opcode.CAPTURE_CELL_FREE,
         Opcode.STORE,
         Opcode.LOAD,
         Opcode.PTR_ADD,
@@ -27,6 +30,12 @@ class MemoryCodegenMixin:
             return False
         if instr.opcode == Opcode.ALLOCA:
             self._emit_alloca(instr)
+        elif instr.opcode == Opcode.CAPTURE_CELL_NEW:
+            self._emit_capture_cell_new(instr)
+        elif instr.opcode == Opcode.CAPTURE_CELL_RETAIN:
+            self._emit_capture_cell_retain(instr)
+        elif instr.opcode == Opcode.CAPTURE_CELL_FREE:
+            self._emit_capture_cell_free(instr)
         elif instr.opcode == Opcode.STORE:
             self._emit_store(instr)
         elif instr.opcode == Opcode.LOAD:
@@ -51,6 +60,65 @@ class MemoryCodegenMixin:
         result = self._builder.alloca(alloc_type, name=var_name)
         self._bind_mir_var(instr.dest, result)
         self._mark_unsigned(result, instr.dest.type)
+
+    def _emit_capture_cell_new(self, instr) -> None:
+        cell_type = instr.rhs.value.get("type") if instr.rhs and isinstance(instr.rhs.value, dict) else instr.dest.type
+        llvm_type = self._llvm_type(cell_type)
+        storage_type = self._capture_cell_storage_type(llvm_type)
+        size = self._abi_sizeof(storage_type)
+        raw = self._builder.call(
+            self._llvm_module.get_global("cy_alloc"),
+            [ll.Constant(self._int64, size), ll.Constant(self._int64, 8)],
+            name=instr.dest.name.strip("%"),
+        )
+        storage = self._builder.bitcast(raw, ll.PointerType(storage_type), name=f"{instr.dest.name.strip('%')}_cell")
+        zero = ll.Constant(self._int32, 0)
+        refcount_slot = self._builder.gep(storage, [zero, ll.Constant(self._int32, 0)], name="capture_cell_refcount")
+        self._builder.store(ll.Constant(self._int64, 1), refcount_slot)
+        value_slot = self._builder.gep(storage, [zero, ll.Constant(self._int32, 1)], name=f"{instr.dest.name.strip('%')}_value")
+        self._bind_mir_var(instr.dest, value_slot)
+
+    def _emit_capture_cell_retain(self, instr) -> None:
+        cell = self._get_operand(instr.lhs)
+        self._emit_capture_cell_refcount_delta(cell, 1, "capture_cell_retain")
+
+    def _emit_capture_cell_free(self, instr) -> None:
+        cell = self._get_operand(instr.lhs)
+        self._emit_capture_cell_refcount_delta(cell, -1, "capture_cell_free")
+
+    def _capture_cell_storage_type(self, value_type: ll.Type) -> ll.Type:
+        return ll.LiteralStructType([self._int64, value_type])
+
+    def _capture_cell_storage_from_value_ptr(self, value_ptr: ll.Value, name: str) -> ll.Value:
+        value_type = value_ptr.type.pointee
+        storage_type = self._capture_cell_storage_type(value_type)
+        storage_ptr_type = ll.PointerType(storage_type)
+        value_addr = self._builder.ptrtoint(value_ptr, self._int64, name=f"{name}_value_addr")
+        header_size = self._abi_sizeof(self._int64)
+        storage_addr = self._builder.sub(value_addr, ll.Constant(self._int64, header_size), name=f"{name}_storage_addr")
+        return self._builder.inttoptr(storage_addr, storage_ptr_type, name=f"{name}_storage")
+
+    def _emit_capture_cell_refcount_delta(self, value_ptr: ll.Value, delta: int, name: str) -> None:
+        if not hasattr(value_ptr, "type") or not hasattr(value_ptr.type, "pointee"):
+            raise TypeError(f"capture cell refcount expects pointer value, got {getattr(value_ptr, 'type', None)}")
+        storage = self._capture_cell_storage_from_value_ptr(value_ptr, name)
+        zero = ll.Constant(self._int32, 0)
+        refcount_slot = self._builder.gep(storage, [zero, ll.Constant(self._int32, 0)], name=f"{name}_refcount_ptr")
+        current_count = self._builder.load(refcount_slot, name=f"{name}_refcount")
+        next_count = self._builder.add(current_count, ll.Constant(self._int64, delta), name=f"{name}_next_refcount")
+        self._builder.store(next_count, refcount_slot)
+        if delta >= 0:
+            return
+        should_free = self._builder.icmp_unsigned("==", next_count, ll.Constant(self._int64, 0), name=f"{name}_should_dealloc")
+        current = self._builder.block
+        dealloc_block = current.function.append_basic_block(f"{name}_dealloc")
+        done = current.function.append_basic_block(f"{name}_done")
+        self._builder.cbranch(should_free, dealloc_block, done)
+        self._builder.position_at_end(dealloc_block)
+        raw = self._builder.bitcast(storage, ll.PointerType(self._int8), name=f"{name}_raw")
+        self._builder.call(self._llvm_module.get_global("cy_dealloc"), [raw])
+        self._builder.branch(done)
+        self._builder.position_at_end(done)
 
     def _emit_store(self, instr) -> None:
         src = self._get_operand(instr.lhs)

@@ -128,6 +128,12 @@ class LLVMCodeGen(
         elif self._emit_container_instr(instr):
             pass
 
+        elif instr.opcode == Opcode.ITERATOR_FREE:
+            self._emit_iterator_free(instr)
+
+        elif instr.opcode == Opcode.DICT_VIEW_FREE:
+            self._emit_dict_view_free(instr)
+
         elif instr.opcode == Opcode.VARIANT_NEW:
             self._emit_variant_new(instr)
 

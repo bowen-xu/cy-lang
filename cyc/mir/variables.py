@@ -51,11 +51,24 @@ class VariableLoweringMixin:
         struct_hint = self._class_name_from_type(storage_type)
         alloc_var = MirVar(name=f"%{decl.name}_addr", type=storage_type, type_hint=struct_hint)
         mf.locals.append(alloc_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ALLOCA, dest=alloc_var,
-        ))
+        if self._is_heap_capture_cell_decl(decl):
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CAPTURE_CELL_NEW,
+                dest=alloc_var,
+                rhs=MirOperand(kind="const", value={"type": storage_type}),
+            ))
+            self._register_capture_cell(decl.name, storage_type)
+        else:
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.ALLOCA, dest=alloc_var,
+            ))
         self._var_map[decl.name] = alloc_var
         
+        if decl.initializer and self._is_dict_view_type(self._canonical_type(decl_type)):
+            self._init_dict_view_storage(decl.initializer, alloc_var, self._canonical_type(decl_type))
+            self._register_owned_dict_view(decl.name, decl_type)
+            return
+
         if decl.initializer:
             if self._emit_class_assign_for_decl(decl, alloc_var):
                 if struct_hint:
@@ -81,6 +94,11 @@ class VariableLoweringMixin:
             self._register_owned_container(decl.name, decl_type)
             self._register_owned_variant(decl.name, decl_type)
             self._register_owned_callable(decl.name, decl_type)
+            self._register_owned_iterator(decl.name, decl_type)
+            self._register_owned_dict_view(decl.name, decl_type)
+
+    def _is_heap_capture_cell_decl(self, decl: HirVarDecl) -> bool:
+        return decl.name in getattr(self, "_heap_capture_cell_names", set())
 
     def _function_alias_is_runtime_value(self, decl: HirVarDecl) -> bool:
         target = getattr(decl, "_function_alias", None)
@@ -126,12 +144,6 @@ class VariableLoweringMixin:
             rhs=MirOperand(kind="var", value=alloc_var),
         ))
         self._register_owned_callable(decl.name, decl_type)
-
-    def _dict_view_storage_type(self, typ):
-        typ = self._canonical_type(typ)
-        if self._is_dict_view_type(typ):
-            return HirDictType(key=typ.key, value=typ.value)
-        return typ
 
     def _is_ref_like_type(self, typ) -> bool:
         return isinstance(typ, (HirRefType, HirCrefType, HirUrefType, HirVrefType))

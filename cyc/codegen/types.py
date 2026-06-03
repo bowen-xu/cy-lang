@@ -111,7 +111,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
                 size = size.value
             return ll.ArrayType(self._llvm_type(hir_type.inner), int(size))
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "list.iterator.storage":
-            return ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
+            return ll.LiteralStructType([ll.PointerType(self._int8), self._int64, self._int64])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "list.iterator":
             return ll.PointerType(self._llvm_type(HirUnresolvedType(name="list.iterator.storage")))
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "array.iterator.storage":
@@ -126,17 +126,21 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             storage_type.size = getattr(hir_type, "size", None)
             return ll.PointerType(self._llvm_type(storage_type))
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {"dict.iterator.storage", "set.iterator.storage"}:
-            return ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
+            return ll.LiteralStructType([ll.PointerType(self._int8), self._int64, self._int64])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "dict.iterator":
             return ll.PointerType(self._llvm_type(HirUnresolvedType(name="dict.iterator.storage")))
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "set.iterator":
             return ll.PointerType(self._llvm_type(HirUnresolvedType(name="set.iterator.storage")))
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {"dict.values.iterator.storage", "dict.items.iterator.storage"}:
-            return ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
+            return ll.LiteralStructType([ll.PointerType(self._int8), self._int64, self._int64])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "dict.values.iterator":
             return ll.PointerType(self._llvm_type(HirUnresolvedType(name="dict.values.iterator.storage")))
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "dict.items.iterator":
             return ll.PointerType(self._llvm_type(HirUnresolvedType(name="dict.items.iterator.storage")))
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {"dict.values.view.storage", "dict.items.view.storage"}:
+            return ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "ExceptionRecord":
+            return ll.LiteralStructType([self._str_type, self._int64])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "tuple.iterator.storage":
             tuple_type = HirTupleType(elements=list(getattr(hir_type, "elements", [])))
             return ll.LiteralStructType([ll.PointerType(self._llvm_type(tuple_type)), self._int64])

@@ -197,6 +197,17 @@ class ListIteratorLoopLoweringMixin:
         ))
         return slot
 
+    def _list_iterator_owned_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar:
+        slot = self._current_func.new_var("list_iter_owned_slot")
+        slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=slot,
+            lhs=MirOperand(kind='var', value=iter_var),
+            rhs=MirOperand(kind='const', value=2),
+        ))
+        return slot
+
     def _list_iterator_list_type(self, iterator_type: HirType):
         from cyc.hir.nodes import HirListType
 

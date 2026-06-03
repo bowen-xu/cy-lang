@@ -346,6 +346,23 @@ class TupleIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "tuple_iterator_enumerate"), 19)
 
+    def test_saved_tuple_iterator_materializes_returned_temporary_source(self):
+        module, ir = compile_source("""
+            def make_values() -> tuple[int64, int64, int64]:
+                return 2, 4, 6
+
+            def main() -> int64:
+                it = iter(make_values())
+                total = 0
+                for item in it:
+                    total = total + item
+                return total
+        """)
+
+        self.assertIn("tuple_iter_source", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_iterator_returned_temporary"), 12)
+
     def test_saved_tuple_iterator_resumes_after_break(self):
         module, ir = compile_source("""
             def main() -> int64:

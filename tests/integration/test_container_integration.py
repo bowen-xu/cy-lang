@@ -356,6 +356,24 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "dict_saved_values_view"), 60)
         self.assertIn('call i8* @"cy_dict_value_ref"', ir)
 
+    def test_saved_dict_values_view_owns_returned_temporary_source(self):
+        module, ir = compile_source("""
+            def make_values() -> dict[int64, int64]:
+                return {1: 10, 2: 20, 3: 30}
+
+            def main() -> int64:
+                view = make_values().values()
+                total = 0
+                for value in view:
+                    total = total + value
+                return total
+        """)
+
+        self.assertIn("dict_view_free", ir)
+        self.assertIn('call void @"cy_dict_free"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_view_owns_returned_temporary"), 60)
+
     def test_len_direct_dict_values_view(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -418,6 +436,24 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertIn('call i8* @"cy_dict_key_ref"', ir)
         self.assertIn('call i8* @"cy_dict_value_ref"', ir)
 
+    def test_saved_dict_items_view_owns_returned_temporary_source(self):
+        module, ir = compile_source("""
+            def make_values() -> dict[int64, int64]:
+                return {1: 10, 2: 20, 3: 30}
+
+            def main() -> int64:
+                view = make_values().items()
+                total = 0
+                for item in view:
+                    total = total + item[0] + item[1]
+                return total
+        """)
+
+        self.assertIn("dict_view_free", ir)
+        self.assertIn('call void @"cy_dict_free"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_view_owns_returned_temporary"), 66)
+
     def test_iter_builtin_returns_saved_dict_values_iterator(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -436,6 +472,24 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "dict_values_iterator_saved"), 60)
         self.assertIn("for_dict_view_iter_cond", ir)
         self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_saved_dict_values_iterator_owns_returned_temporary_source(self):
+        module, ir = compile_source("""
+            def make_values() -> dict[int64, int64]:
+                return {1: 10, 2: 20, 3: 30}
+
+            def main() -> int64:
+                it = iter(make_values().values())
+                total = 0
+                for value in it:
+                    total = total + value
+                return total
+        """)
+
+        self.assertIn("iterator_free", ir)
+        self.assertIn('call void @"cy_dict_free"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_iterator_owns_returned_temporary"), 60)
 
     def test_saved_dict_values_iterator_can_be_enumerated(self):
         module, ir = compile_source("""
@@ -488,6 +542,24 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertIn('call i8* @"cy_dict_key_ref"', ir)
         self.assertIn('call i8* @"cy_dict_value_ref"', ir)
 
+    def test_saved_dict_items_iterator_owns_returned_temporary_source(self):
+        module, ir = compile_source("""
+            def make_values() -> dict[int64, int64]:
+                return {1: 10, 2: 20, 3: 30}
+
+            def main() -> int64:
+                it = iter(make_values().items())
+                total = 0
+                for item in it:
+                    total = total + item[0] + item[1]
+                return total
+        """)
+
+        self.assertIn("iterator_free", ir)
+        self.assertIn('call void @"cy_dict_free"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_iterator_owns_returned_temporary"), 66)
+
     def test_saved_dict_items_iterator_can_be_enumerated(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -531,6 +603,21 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "dict_items_saved_view_len"), 3)
         self.assertIn('call i64 @"cy_dict_len"', ir)
 
+    def test_len_saved_dict_values_view_owns_returned_temporary_source(self):
+        module, ir = compile_source("""
+            def make_values() -> dict[int64, int64]:
+                return {1: 10, 2: 20, 3: 30}
+
+            def main() -> int64:
+                view = make_values().values()
+                return len(view)
+        """)
+
+        self.assertIn("dict_view_free", ir)
+        self.assertIn('call void @"cy_dict_free"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_view_len_owns_returned_temporary"), 3)
+
     def test_direct_dict_values_view_membership(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -557,6 +644,23 @@ class ContainerIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_saved_not_in"), 1)
         self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_saved_dict_values_view_membership_owns_returned_temporary_source(self):
+        module, ir = compile_source("""
+            def make_values() -> dict[int64, int64]:
+                return {1: 10, 2: 20, 3: 30}
+
+            def main() -> int64:
+                view = make_values().values()
+                if 20 in view:
+                    return 1
+                return 0
+        """)
+
+        self.assertIn("dict_view_free", ir)
+        self.assertIn('call void @"cy_dict_free"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_view_membership_owns_returned_temporary"), 1)
 
     def test_direct_dict_items_view_membership(self):
         module, ir = compile_source("""
@@ -686,6 +790,24 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertIn("for_dict_iter_cond", ir)
         self.assertIn('call i8* @"cy_dict_key_ref"', ir)
 
+    def test_saved_dict_key_iterator_owns_returned_temporary_source(self):
+        module, ir = compile_source("""
+            def make_values() -> dict[int64, int64]:
+                return {1: 10, 2: 20, 3: 30}
+
+            def main() -> int64:
+                it = iter(make_values())
+                total = 0
+                for key in it:
+                    total = total + key
+                return total
+        """)
+
+        self.assertIn("iterator_free", ir)
+        self.assertIn('call void @"cy_dict_free"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_iterator_owns_returned_temporary"), 6)
+
     def test_saved_dict_key_iterator_can_be_enumerated(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -736,6 +858,24 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "set_iterator_saved"), 6)
         self.assertIn("for_set_iter_cond", ir)
         self.assertIn('call i8* @"cy_set_elem_ref"', ir)
+
+    def test_saved_set_iterator_owns_returned_temporary_source(self):
+        module, ir = compile_source("""
+            def make_values() -> set[int64]:
+                return {1, 2, 3, 3}
+
+            def main() -> int64:
+                it = iter(make_values())
+                total = 0
+                for item in it:
+                    total = total + item
+                return total
+        """)
+
+        self.assertIn("iterator_free", ir)
+        self.assertIn('call void @"cy_set_free"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "set_iterator_owns_returned_temporary"), 6)
 
     def test_saved_set_iterator_can_be_enumerated(self):
         module, ir = compile_source("""

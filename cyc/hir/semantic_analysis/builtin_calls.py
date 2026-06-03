@@ -84,6 +84,10 @@ class BuiltinCallInferenceMixin:
             raise self._type_error_cls("len expects exactly one positional argument")
         expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
         arg_type = self._resolve_type(expr.args[0].resolved_type)
+        if self._is_exception_record_type(arg_type):
+            expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+            expr._exception_record_message_arg = True
+            return
         if isinstance(arg_type, HirPrimitiveType) and arg_type.kind == PrimitiveKind.STR:
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
             return

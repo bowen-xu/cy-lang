@@ -1,6 +1,7 @@
 import unittest
 
 from cyc.hir.modules import ModuleLoadError
+from cyc.hir.nodes import HirTry
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.ref_model_helpers import compile_source, ir_block
 
@@ -186,6 +187,21 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_catch_as_message"), 1)
+
+    def test_catch_as_binds_exception_record_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise ValueError("bad")
+                catch ValueError as e:
+                    return len(e.message)
+                return 0
+        """)
+
+        main = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
+        try_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirTry))
+        catch_decl = try_stmt._catch_decls[0]
+        self.assertEqual(repr(catch_decl.resolved_type), "Unresolved(ExceptionRecord)")
 
     def test_catch_as_exposes_message_field(self):
         module, ir = compile_source("""

@@ -20,6 +20,8 @@ class ExpressionLoweringMixin:
         if isinstance(expr, HirLiteral):
             return self._lower_literal_expr(expr)
         if isinstance(expr, HirNameRef):
+            if getattr(expr, "_exception_record_message_value", False):
+                return self._lower_exception_record_message_expr(expr)
             return self._lower_name_ref_expr(expr)
         if isinstance(expr, HirBinOp):
             return self._lower_binop_expr(expr)
@@ -302,6 +304,14 @@ class ExpressionLoweringMixin:
             lhs=MirOperand(kind="var", value=gep_var),
         ))
         return v, None
+
+    def _lower_exception_record_message_expr(self, expr: HirNameRef) -> tuple[MirVar, Any]:
+        if not isinstance(expr.resolved_def, HirVarDecl) or not getattr(expr.resolved_def, "_catch_exception_binding", False):
+            return self._lower_name_ref_expr(expr)
+        slot = getattr(expr.resolved_def, "_catch_message_slot", None)
+        if slot is None:
+            return self._lower_name_ref_expr(expr)
+        return self._load_str(slot, f"{expr.name}_message_value"), HirPrimitiveType(kind=PrimitiveKind.STR)
 
     def _lower_catch_exception_attr_expr(self, expr: HirAttr) -> tuple[MirVar, Any] | None:
         if not isinstance(expr.obj, HirNameRef) or not isinstance(expr.obj.resolved_def, HirVarDecl):

@@ -342,6 +342,24 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_iterator_saved"), 6)
 
+    def test_saved_list_iterator_owns_returned_temporary_source(self):
+        module, ir = compile_source("""
+            def make_values() -> list[int64]:
+                return [1, 2, 3]
+
+            def main() -> int64:
+                it = iter(make_values())
+                total = 0
+                for item in it:
+                    total = total + item
+                return total
+        """)
+
+        self.assertIn("iterator_free", ir)
+        self.assertIn('call void @"cy_list_free"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_iterator_owns_returned_temporary"), 6)
+
     def test_saved_list_iterator_can_be_enumerated(self):
         module, ir = compile_source("""
             def main() -> int64:

@@ -11,6 +11,7 @@ from cyc.hir.nodes import (
     HirReturn,
     HirStatement,
     HirTry,
+    HirUnresolvedType,
     HirVarDecl,
     HirWhile,
     PrimitiveKind,
@@ -199,14 +200,14 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         body_state = self._infer_flow_body(stmt.body)
         branch_states = [body_state]
         catch_decls = getattr(stmt, "_catch_decls", [])
-        message_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        exception_record_type = HirUnresolvedType(name="ExceptionRecord")
 
         for index, (_exc_type, as_name, body) in enumerate(stmt.catch_clauses):
             self._flow_restore(incoming)
             if as_name:
                 catch_decl = catch_decls[index] if index < len(catch_decls) else None
                 if isinstance(catch_decl, HirVarDecl):
-                    catch_decl.resolved_type = message_type
+                    catch_decl.resolved_type = exception_record_type
                 self._assigned.add(as_name)
             self._catch_depth += 1
             try:

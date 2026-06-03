@@ -5,6 +5,7 @@ from __future__ import annotations
 from cyc.hir.nodes import (
     HirAttr,
     HirCall,
+    HirDictType,
     HirExpression,
     HirFor,
     HirPrimitiveType,
@@ -37,15 +38,78 @@ class DictViewLoweringMixin:
         view_type = self._canonical_type(expr.resolved_type)
         if not self._is_dict_view_type(view_type):
             return None
-        dict_var, _ = self._lower_expr(self._dict_view_source_expr(expr))
-        return dict_var, view_type
+        view_var = self._current_func.new_var("dict_view")
+        view_var.type = self._dict_view_storage_type(view_type)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=view_var))
+        self._init_dict_view_storage(expr, view_var, view_type)
+        return view_var, view_type
+
+    def _init_dict_view_storage(self, expr: HirCall, view_var: MirVar, view_type: HirUnresolvedType | None = None) -> None:
+        view_type = view_type or self._canonical_type(expr.resolved_type)
+        if not self._is_dict_view_type(view_type):
+            raise TypeError(f"dict view initializer expected dict view type, got {view_type}")
+        source_expr = self._dict_view_source_expr(expr)
+        dict_var, _ = self._lower_expr(source_expr)
+        dict_slot = self._dict_view_dict_slot(view_var, view_type)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=dict_var),
+            rhs=MirOperand(kind="var", value=dict_slot),
+        ))
+        self._store_iterator_owned_flag(
+            self._dict_view_owned_slot(view_var, view_type),
+            self._iterator_source_is_owned(source_expr),
+        )
 
     def _lower_dict_view_source(self, expr: HirExpression) -> MirVar:
         if isinstance(expr, HirCall):
-            dict_var, _ = self._lower_expr(self._dict_view_source_expr(expr))
+            view_var, view_type = self._lower_dict_view_expr(expr)
+            dict_var = self._load_dict_view_dict(view_var, view_type)
             return dict_var
-        view_var, _ = self._lower_expr(expr)
-        return view_var
+        view_var = self._lower_lvalue_addr(expr)
+        return self._load_dict_view_dict(view_var, self._canonical_type(expr.resolved_type))
+
+    def _dict_view_storage_type(self, typ):
+        typ = self._canonical_type(typ)
+        if self._is_dict_view_type(typ):
+            storage = HirUnresolvedType(name=f"{typ.name}.view.storage")
+            storage.key = typ.key
+            storage.value = typ.value
+            return storage
+        return typ
+
+    def _dict_view_dict_slot(self, view_var: MirVar, view_type: HirUnresolvedType) -> MirVar:
+        slot = self._current_func.new_var("dict_view_dict_slot")
+        slot.type = HirDictType(key=view_type.key, value=view_type.value)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=slot,
+            lhs=MirOperand(kind="var", value=view_var),
+            rhs=MirOperand(kind="const", value=0),
+        ))
+        return slot
+
+    def _dict_view_owned_slot(self, view_var: MirVar, view_type: HirUnresolvedType) -> MirVar:
+        slot = self._current_func.new_var("dict_view_owned_slot")
+        slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=slot,
+            lhs=MirOperand(kind="var", value=view_var),
+            rhs=MirOperand(kind="const", value=1),
+        ))
+        return slot
+
+    def _load_dict_view_dict(self, view_var: MirVar, view_type: HirUnresolvedType) -> MirVar:
+        dict_slot = self._dict_view_dict_slot(view_var, view_type)
+        dict_var = self._current_func.new_var("dict_view_dict")
+        dict_var.type = HirDictType(key=view_type.key, value=view_type.value)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=dict_var,
+            lhs=MirOperand(kind="var", value=dict_slot),
+        ))
+        return dict_var
 
     def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType:
         return getattr(view_type, "key", HirUnresolvedType(name="?"))

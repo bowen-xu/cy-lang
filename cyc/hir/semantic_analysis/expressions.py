@@ -119,6 +119,13 @@ class ExpressionInferenceMixin:
         
         if lt is None or rt is None:
             return HirPrimitiveType(kind=PrimitiveKind.INT64)
+
+        if self._is_exception_record_type(self._resolve_type(lt)):
+            expr.left._exception_record_message_value = True
+            lt = HirPrimitiveType(kind=PrimitiveKind.STR)
+        if self._is_exception_record_type(self._resolve_type(rt)):
+            expr.right._exception_record_message_value = True
+            rt = HirPrimitiveType(kind=PrimitiveKind.STR)
         
         lk = self._kind_name(lt)
         rk = self._kind_name(rt)
@@ -194,6 +201,9 @@ class ExpressionInferenceMixin:
         
         # Fallback: return left type
         return lt
+
+    def _is_exception_record_type(self, typ) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name == "ExceptionRecord"
 
     def _check_tuple_comparable(self, left: HirType, right: HirType) -> None:
         if not isinstance(left, HirTupleType) or not isinstance(right, HirTupleType):

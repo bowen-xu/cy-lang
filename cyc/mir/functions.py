@@ -133,6 +133,7 @@ class FunctionLoweringMixin:
         self._var_map = {}
         self._cleanup_vars = []
         self._by_ref_capture_names = set()
+        self._heap_capture_cell_names = self._heap_capture_cell_names_for(func)
         mf = MirFunction(name=func.name, return_type=func.return_type)
         mf.uses_exception_abi = method_uses_exception_abi(func)
         self._current_func = mf
@@ -171,6 +172,7 @@ class FunctionLoweringMixin:
         self._var_map = {}
         self._cleanup_vars = []
         self._by_ref_capture_names = set()
+        self._heap_capture_cell_names = self._heap_capture_cell_names_for(func)
         mf = MirFunction(name=func.name, return_type=func.return_type)
         mf.uses_exception_abi = function_uses_exception_abi(func)
         self._current_func = mf
@@ -228,6 +230,7 @@ class FunctionLoweringMixin:
         saved_func = self._current_func
         saved_origin_module = self._current_function_origin_module
         saved_by_ref_capture_names = set(getattr(self, "_by_ref_capture_names", set()))
+        saved_heap_capture_cell_names = set(getattr(self, "_heap_capture_cell_names", set()))
         original_name = func.name
 
         lowered_name = self._nested_function_names.get(id(func))
@@ -247,6 +250,7 @@ class FunctionLoweringMixin:
         self._current_func = saved_func
         self._current_function_origin_module = saved_origin_module
         self._by_ref_capture_names = saved_by_ref_capture_names
+        self._heap_capture_cell_names = saved_heap_capture_cell_names
 
     def _emit_function_exit_cleanups(self) -> None:
         self._emit_pending_destructors()
@@ -286,12 +290,14 @@ class FunctionLoweringMixin:
             self._var_map,
             self._cleanup_vars,
             self._by_ref_capture_names,
+            self._heap_capture_cell_names,
             self._exc_state,
             self._current_function_origin_module,
         )
         self._var_map = {}
         self._cleanup_vars = []
         self._by_ref_capture_names = set()
+        self._heap_capture_cell_names = set()
         self._current_function_origin_module = None
         mf = MirFunction(name=name, return_type=None, uses_exception_abi=False)
         self._current_func = mf
@@ -308,6 +314,7 @@ class FunctionLoweringMixin:
             self._var_map,
             self._cleanup_vars,
             self._by_ref_capture_names,
+            self._heap_capture_cell_names,
             self._exc_state,
             self._current_function_origin_module,
         ) = self._saved_internal_module_state
@@ -337,6 +344,15 @@ class FunctionLoweringMixin:
             if id(captured) in by_ref_ids:
                 param._captured_by_ref = True
             func.params.append(param)
+
+    def _heap_capture_cell_names_for(self, func: HirFunction) -> set[str]:
+        names: set[str] = set()
+        for stmt in getattr(func, "body", []):
+            if not isinstance(stmt, HirFunction):
+                continue
+            for captured in getattr(stmt, "captured_by_ref", []):
+                names.add(captured.name)
+        return names
 
     def _preallocate_implicit_destructure_locals(self, func: HirFunction) -> None:
         for stmt in self._walk_statements(func.body):

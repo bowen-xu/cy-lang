@@ -254,3 +254,9 @@
 - 实现 class pattern 基类解构第一阶段：HIR/MIR class pattern 匹配改用名义子类兼容，字段/位置 pattern 仍按 pattern class 的字段集合解释；覆盖 Child value/ref/cref/vref、位置字段、唯一 variant member 和 ambiguous variant member，targeted 7 个 OK。
 - 验证 class pattern 基类解构相邻套件通过：scope/tuple/ref_model/reflection/vref 共 247 个 OK。
 - 验证 class pattern 基类解构后完整测试通过：523 个 OK。
+- 下一功能点计划：catch 绑定显式异常记录第一阶段。将 `catch ValueError as e` 的 HIR 类型从 `str` 升级为内建 `ExceptionRecord` 视图，提供 `e.message` 和 `e.type_id` 字段；保留直接把 `e` 当 message 字符串使用的兼容 lowering，暂不改动隐藏异常 ABI 或引入完整用户异常对象指针。
+- 实现 catch 绑定显式异常记录第一阶段：新增 `ExceptionRecord` LLVM/HIR 表示，catch binding 初始化 `{message, type_id}`，`len(e)` / `e == "msg"` 兼容路径继续读取 message；新增 HIR 类型断言测试，exception suite 40 个 OK。
+- 验证 catch 绑定显式异常记录相邻套件通过：ref_model/container/tuple/exception/heap_lifecycle/sequence_iterator/vref 共 328 个 OK。
+- 修复 catch 绑定 patch 后的 ref 指针差值类型推断回归；复测 exception/ref_model 共 137 个 OK。
+- 下一功能点计划：tuple saved iterator 非 lvalue 聚合来源 materialization。保持 tuple iterator `{tuple_ptr,index}` 布局，对已有 lvalue 继续借用；对函数返回 tuple 等 aggregate rvalue，在 `iter(...)` lowering 处创建私有栈槽保存返回值，再让 iterator 借用该槽。array 函数返回值仍受 array return ABI 限制，单独后续处理。
+- 实现 tuple saved iterator 非 lvalue 聚合来源 materialization：tuple/array 构造表达式标记为地址值，函数返回 tuple 等 aggregate rvalue 在 iterator lowering 处落到私有栈槽；新增返回 tuple 临时源测试，targeted 3 个 OK。
