@@ -76,6 +76,7 @@ class ExpressionFormInferenceMixin:
             isinstance(expr.obj, HirNameRef)
             and isinstance(expr.obj.resolved_def, HirVarDecl)
             and getattr(expr.obj.resolved_def, "_except_exception_binding", False)
+            and self._is_except_binding_state_view_attr(expr)
         ):
             if expr.name == "message":
                 expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.STR)
@@ -90,6 +91,10 @@ class ExpressionFormInferenceMixin:
         if isinstance(obj_type, (HirRefType, HirCrefType)):
             obj_type = self._resolve_type(obj_type.inner)
         if isinstance(obj_type, HirUnresolvedType):
+            exception_record_field = self._exception_record_field_type(obj_type, expr.name)
+            if exception_record_field is not None:
+                expr.resolved_type = exception_record_field
+                return
             field_types = getattr(obj_type, '_field_types', {})
             if not field_types and obj_type.name in self._classes:
                 field_types = getattr(self._classes[obj_type.name], '_field_types', {})
@@ -97,6 +102,17 @@ class ExpressionFormInferenceMixin:
                 expr.resolved_type = field_types[expr.name]
                 return
         expr.resolved_type = HirUnresolvedType(name='?')
+
+    def _exception_record_field_type(self, obj_type: HirUnresolvedType, field_name: str):
+        if obj_type.name != "ExceptionRecord":
+            return None
+        if field_name == "message":
+            return HirPrimitiveType(kind=PrimitiveKind.STR)
+        if field_name == "type_id":
+            return HirPrimitiveType(kind=PrimitiveKind.INT64)
+        if field_name == "payload":
+            return HirUrefType()
+        return None
 
     def _match_narrowed_expr_type(self, expr: HirExpression):
         key = match_expr_key(expr)

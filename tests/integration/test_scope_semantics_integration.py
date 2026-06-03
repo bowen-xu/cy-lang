@@ -1430,7 +1430,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                         case _:
                             return 30
                 except RuntimeError as e:
-                    return len(e)
+                    return len(e.message)
         """)
 
         linked = link_support_into_module(ir)

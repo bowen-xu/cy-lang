@@ -24,7 +24,7 @@ class StatementInferenceMixin:
                     stmt.value = self._coerce_cref_rvalue(stmt.value, self._current_return_type)
                     if self._is_variant_target(self._current_return_type) and not isinstance(stmt.value, HirVariantConsExpr):
                         stmt.value = self._box_variant_expr(self._current_return_type, stmt.value)
-                    self._check_function_value_runtime_escape(self._current_return_type, stmt.value)
+                    self._check_function_value_runtime_escape(self._current_return_type, stmt.value, context="return")
                     self._check_assignable(self._current_return_type, stmt.value.resolved_type)
             elif self._current_return_type and not self._is_none_type(self._current_return_type):
                 raise self._type_error_cls(f"Cannot return None from function returning {self._current_return_type}")

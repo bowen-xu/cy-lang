@@ -1192,7 +1192,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 try:
                     return apply(f, 6)
                 except ValueError as e:
-                    return len(e)
+                    return len(e.message)
         """)
 
         linked = link_support_into_module(ir)
@@ -1224,7 +1224,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 try:
                     return f(6)
                 except ValueError as e:
-                    return len(e)
+                    return len(e.message)
         """)
 
         linked = link_support_into_module(ir)
@@ -1363,49 +1363,69 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "ref_capturing_local_function_runtime_arg_live_scope"), 1121)
 
-    def test_ref_capturing_returned_scope_uses_borrowed_address(self):
-        module, ir = compile_source("""
-            def make_counter() -> callable[[], int64]:
-                count = 0
-                def inc() -> int64:
-                    nonlocal count
-                    count = count + 1
-                    return count
-                return inc
+    def test_ref_capturing_local_function_cannot_be_returned(self):
+        with self.assertRaisesRegex(ModuleLoadError, "captures local variable\\(s\\) by reference: count"):
+            compile_source("""
+                def make_counter() -> callable[[], int64]:
+                    count = 0
+                    def inc() -> int64:
+                        nonlocal count
+                        count = count + 1
+                        return count
+                    return inc
 
-            def main() -> int64:
-                counter = make_counter()
-                first = counter()
-                second = counter()
-                return first * 10 + second
-        """)
+                def main() -> int64:
+                    counter = make_counter()
+                    return counter()
+            """)
 
-        self.assertIn("callable_free_env", ir)
-        self.assertNotIn("capture_cell_free", ir)
-        self.assertNotIn("capture_cell_retain", ir)
+    def test_ref_capturing_lambda_cannot_be_returned(self):
+        with self.assertRaisesRegex(ModuleLoadError, "captures local variable\\(s\\) by reference: count"):
+            compile_source("""
+                def make_counter() -> callable[[], int64]:
+                    count = 0
+                    return lambda: ref(count)()
 
-    def test_ref_capturing_returned_closures_do_not_heap_promote_cells(self):
-        module, ir = compile_source("""
-            def make_counter(start: int64) -> callable[[], int64]:
-                count = start
-                def inc() -> int64:
-                    nonlocal count
-                    count = count + 1
-                    return count
-                return inc
+                def main() -> int64:
+                    counter = make_counter()
+                    return counter()
+            """)
 
-            def main() -> int64:
-                left = make_counter(0)
-                right = make_counter(10)
-                a = left()
-                b = left()
-                c = right()
-                return a * 100 + b * 10 + c
-        """)
+    def test_ref_capturing_callable_cannot_be_stored_in_list(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot store runtime callable .* in a container"):
+            compile_source("""
+                def main() -> int64:
+                    base = 10
+                    def add(x: int64) -> int64:
+                        return x + ref(base)()
+                    funcs: list[callable[[int64], int64]] = [add]
+                    f = funcs[0]
+                    return f(1)
+            """)
 
-        self.assertIn("callable_free_env", ir)
-        self.assertNotIn("capture_cell_free", ir)
-        self.assertNotIn("capture_cell_retain", ir)
+    def test_ref_capturing_callable_cannot_be_stored_in_tuple(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot store runtime callable .* in a container"):
+            compile_source("""
+                def main() -> int64:
+                    base = 10
+                    def add(x: int64) -> int64:
+                        return x + ref(base)()
+                    funcs: tuple[callable[[int64], int64]] = (add,)
+                    f = funcs[0]
+                    return f(1)
+            """)
+
+    def test_ref_capturing_callable_cannot_be_stored_in_dict_value(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot store runtime callable .* in a container"):
+            compile_source("""
+                def main() -> int64:
+                    base = 10
+                    def add(x: int64) -> int64:
+                        return x + ref(base)()
+                    funcs: dict[int64, callable[[int64], int64]] = {1: add}
+                    f = funcs[1]
+                    return f(1)
+            """)
 
     def test_value_capturing_local_function_can_escape_in_callable_list(self):
         module, ir = compile_source("""

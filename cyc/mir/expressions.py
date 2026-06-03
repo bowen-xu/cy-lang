@@ -20,8 +20,6 @@ class ExpressionLoweringMixin:
         if isinstance(expr, HirLiteral):
             return self._lower_literal_expr(expr)
         if isinstance(expr, HirNameRef):
-            if getattr(expr, "_exception_record_message_value", False):
-                return self._lower_exception_record_message_expr(expr)
             return self._lower_name_ref_expr(expr)
         if isinstance(expr, HirBinOp):
             return self._lower_binop_expr(expr)
@@ -305,19 +303,13 @@ class ExpressionLoweringMixin:
         ))
         return v, None
 
-    def _lower_exception_record_message_expr(self, expr: HirNameRef) -> tuple[MirVar, Any]:
-        if not isinstance(expr.resolved_def, HirVarDecl) or not getattr(expr.resolved_def, "_except_exception_binding", False):
-            return self._lower_name_ref_expr(expr)
-        slot = getattr(expr.resolved_def, "_except_message_slot", None)
-        if slot is None:
-            return self._lower_name_ref_expr(expr)
-        return self._load_str(slot, f"{expr.name}_message_value"), HirPrimitiveType(kind=PrimitiveKind.STR)
-
     def _lower_except_exception_attr_expr(self, expr: HirAttr) -> tuple[MirVar, Any] | None:
         if not isinstance(expr.obj, HirNameRef) or not isinstance(expr.obj.resolved_def, HirVarDecl):
             return None
         except_decl = expr.obj.resolved_def
         if not getattr(except_decl, "_except_exception_binding", False):
+            return None
+        if self._except_binding_has_object_field(except_decl, expr.name):
             return None
         if expr.name == "message":
             slot = getattr(except_decl, "_except_message_slot", None)
@@ -335,6 +327,14 @@ class ExpressionLoweringMixin:
                 return None
             return self._load_payload(slot, f"{expr.obj.name}_payload_field"), expr.resolved_type
         return None
+
+    def _except_binding_has_object_field(self, except_decl, field_name: str) -> bool:
+        typ = self._canonical_type(getattr(except_decl, "resolved_type", None))
+        if isinstance(typ, (HirRefType, HirCrefType)):
+            typ = self._canonical_type(typ.inner)
+        if isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_class_fields", {}):
+            return field_name in self._class_fields.get(typ.name, {})
+        return False
 
     def _match_narrowed_expr_var(self, expr: HirExpression) -> MirVar | None:
         from cyc.hir.match_narrowing import match_expr_key

@@ -148,7 +148,7 @@ return_type
 // --- Classes (minimal) ---
 
 protocol_def
-    : 'protocol' NAME generic_params? ':' NEWLINE protocol_block
+    : 'protocol' NAME generic_params? (LPAREN type_expr (',' type_expr)* RPAREN)? ':' NEWLINE protocol_block
     ;
 
 protocol_block

@@ -236,6 +236,132 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "protocol_vref_runtime_reflection"), 101)
 
+    def test_isinstance_accepts_protocol_target_for_static_and_vref_values(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            class Dog:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            class Rock:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                dog = Dog()
+                rock = Rock()
+                speaker: Speaker = dog
+                total = 0
+                if isinstance(dog, Speaker):
+                    total = total + 1
+                if isinstance(rock, Speaker):
+                    total = total + 10
+                if isinstance(speaker, Speaker):
+                    total = total + 100
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_target_isinstance"), 101)
+
+    def test_isinstance_protocol_target_uses_inherited_requirements(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            protocol LoudSpeaker(Speaker):
+                def volume(self) -> int64
+
+            class Dog:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+                def volume(self) -> int64:
+                    return 2
+
+            class Quiet:
+                def __init__(self):
+                    pass
+
+                def volume(self) -> int64:
+                    return 3
+
+            def main() -> int64:
+                dog = Dog()
+                quiet = Quiet()
+                total = 0
+                if isinstance(dog, LoudSpeaker):
+                    total = total + 1
+                if isinstance(quiet, LoudSpeaker):
+                    total = total + 10
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_inherited_target_isinstance"), 1)
+
+    def test_variant_isinstance_accepts_protocol_target(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            class Dog:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            class Rock:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                value: variant[Dog, Rock] = Dog()
+                total = 0
+                if isinstance(value, Speaker):
+                    total = total + 1
+                value = Rock()
+                if isinstance(value, Speaker):
+                    total = total + 10
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_protocol_target_isinstance"), 1)
+
+    def test_type_expr_accepts_protocol_type_object(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            class Dog:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            def main() -> int64:
+                total = 0
+                if type(Speaker) == type(Speaker):
+                    total = total + 1
+                if type(Speaker) != type(Dog):
+                    total = total + 10
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_type_object"), 11)
+
     def test_variant_hasattr_checks_active_member_tag(self):
         module, ir = compile_source("""
             class Box:

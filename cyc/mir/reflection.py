@@ -53,16 +53,23 @@ class ReflectionLoweringMixin:
 
         if isinstance(expr_type, HirVrefType):
             target_type = self._canonical_type(expr.type)
-            if isinstance(target_type, HirUnresolvedType) and target_type.name in getattr(self, "_class_fields", {}):
+            if isinstance(target_type, HirUnresolvedType) and (
+                target_type.name in getattr(self, "_class_fields", {})
+                or target_type.name in getattr(self, "_protocols", {})
+            ):
                 obj_var, _ = self._lower_expr(expr.expr)
                 v = self._current_func.new_var("is_inst")
                 v.type = expr.resolved_type
+                if target_type.name in getattr(self, "_protocols", {}):
+                    check_type_ids = self._protocol_runtime_type_ids(target_type)
+                else:
+                    check_type_ids = self._class_runtime_type_ids(target_type)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.VREF_CALL,
                     dest=v,
                     lhs=MirOperand(kind="var", value=obj_var),
                     rhs=MirOperand(kind="const", value={
-                        "check_type_ids": self._class_runtime_type_ids(target_type),
+                        "check_type_ids": check_type_ids,
                     }),
                 ))
                 return v, None
@@ -112,6 +119,7 @@ class ReflectionLoweringMixin:
             and (
                 expr.expr.name in BUILTIN_EXCEPTIONS
                 or expr.expr.name in getattr(self, "_class_fields", {})
+                or expr.expr.name in getattr(self, "_protocols", {})
             )
         ):
             type_id = self._type_id(HirUnresolvedType(name=expr.expr.name))
@@ -234,3 +242,12 @@ class ReflectionLoweringMixin:
             if self._is_subclass_name(class_name, target_name):
                 ids.append(self._type_id(HirUnresolvedType(name=class_name)))
         return ids
+
+    def _protocol_runtime_type_ids(self, target_type: HirUnresolvedType) -> list[int]:
+        protocol = getattr(self, "_protocols", {}).get(target_type.name)
+        if protocol is None:
+            return []
+        return [
+            self._type_id(HirUnresolvedType(name=class_name))
+            for class_name in getattr(protocol, "_runtime_class_names", [])
+        ]

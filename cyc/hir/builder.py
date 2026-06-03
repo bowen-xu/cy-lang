@@ -288,10 +288,14 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
     def visitProtocol_def(self, ctx) -> HirProtocol:
         name = self._name_text(ctx, 0)
         generics = self._visit_generic_params(ctx.generic_params()) if ctx.generic_params() else []
+        base_types = ctx.type_expr()
+        if base_types and not isinstance(base_types, list):
+            base_types = [base_types]
+        parsed_bases = [self._visit_type(t) for t in base_types] if base_types else []
         methods = []
         for member in ctx.protocol_block().protocol_member():
             methods.append(self._visit_protocol_member(member))
-        return HirProtocol(name=name, generic_params=generics, methods=methods)
+        return HirProtocol(name=name, generic_params=generics, base_types=parsed_bases, methods=methods)
 
     def _visit_protocol_member(self, ctx) -> HirProtocolMethod:
         name = self._name_text(ctx, 0)

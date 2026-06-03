@@ -13,6 +13,9 @@ class ExpressionHelperMixin:
     def _get_field_idx(self, attr: HirAttr) -> int:
         """Resolve field name to index from class definition."""
         field_name = attr.name
+        exception_record_idx = self._exception_record_field_idx(attr.obj, field_name)
+        if exception_record_idx is not None:
+            return exception_record_idx
         cls_name = self._class_hint_for_expr(attr.obj)
         if cls_name:
             fields = self._class_fields.get(cls_name, {})
@@ -27,6 +30,16 @@ class ExpressionHelperMixin:
             classes = ', '.join(name for name, _ in matches)
             raise AttributeError(f"Ambiguous field {field_name}; found in {classes}")
         raise AttributeError(f"Unknown field {field_name}")
+
+    def _exception_record_field_idx(self, obj: HirExpression, field_name: str) -> int | None:
+        obj_type = self._canonical_type(getattr(obj, "resolved_type", None))
+        if not isinstance(obj_type, HirUnresolvedType) or obj_type.name != "ExceptionRecord":
+            return None
+        return {
+            "message": 0,
+            "type_id": 1,
+            "payload": 2,
+        }.get(field_name)
 
     def _class_hint_for_expr(self, expr: HirExpression) -> str | None:
         """Best-effort class name for a HIR expression in the current lowering scope."""

@@ -41,6 +41,8 @@ class MirTypeHelperMixin:
             expected = self._canonical_type(expected.inner)
         if isinstance(actual, HirPrimitiveType) and isinstance(expected, HirPrimitiveType):
             return actual.kind == expected.kind
+        if self._is_runtime_protocol_type(expected):
+            return self._type_satisfies_runtime_protocol(actual, expected)
         if isinstance(actual, HirUnresolvedType) and isinstance(expected, HirUnresolvedType):
             if actual.name == expected.name:
                 return True
@@ -143,6 +145,23 @@ class MirTypeHelperMixin:
         if isinstance(typ, HirUnresolvedType):
             return self._class_has_member(typ.name, member_name)
         return False
+
+    def _is_runtime_protocol_type(self, typ: HirType | None) -> bool:
+        typ = self._canonical_type(typ)
+        return isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_protocols", {})
+
+    def _type_satisfies_runtime_protocol(self, actual: HirType | None, protocol_type: HirUnresolvedType) -> bool:
+        actual = self._canonical_type(actual)
+        if isinstance(actual, (HirRefType, HirCrefType, HirVrefType)):
+            actual = self._canonical_type(actual.inner)
+        if not isinstance(actual, HirUnresolvedType):
+            return False
+        if actual.name == protocol_type.name:
+            return True
+        protocol = getattr(self, "_protocols", {}).get(protocol_type.name)
+        if protocol is None:
+            return False
+        return actual.name in getattr(protocol, "_runtime_class_names", [])
 
     def _type_id(self, typ: HirType | None) -> int:
         """Stable compile-time type id for the current static type model."""

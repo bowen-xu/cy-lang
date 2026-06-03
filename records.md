@@ -339,3 +339,11 @@
 - 明确闭包生命周期边界：按 C++ 风格处理引用捕获，runtime callable 的 env 只管理自身和值捕获资源，引用捕获仅保存外层 slot 地址、不延长生命周期；撤回 heap capture cell/atomic refcount 设计，把悬垂引用捕获逃逸检查列为后续讨论项。
 - 收束 runtime callable 为接近 `std::function` 的值语义：callable 复制、传参、返回和容器保存会复制 closure env，参数/局部/容器 cleanup 销毁各自 env；callable 不再定义 hash/equality，禁止作为 dict key 或 set 元素。
 - 统一异常捕获语法为 Python-like `except`：移除旧捕获关键字的 grammar 兼容，ANTLR 规则、HIR/MIR 命名、测试、示例和文档同步迁移；exception suite 90 个 OK，scope/vref/sequence/heap/ref_model 相邻套件 319 个 OK，compileall、全仓关键字残留扫描与 diff check 通过。
+- 实现闭包引用捕获逃逸检查第一阶段：HIR 禁止返回引用捕获 runtime callable，禁止把引用捕获 callable 保存进 list/tuple/dict value 等容器字面量；当前作用域内赋给 callable 局部、直接调用和同步传参仍允许，值捕获 callable 的返回和容器保存保持支持。新增 5 个闭包逃逸负例并更新 grammar.md。
+- 扩展 protocol runtime reflection target：HIR 缓存每个 protocol 的结构化满足 class 集合，MIR `isinstance(value, ProtocolName)` 支持静态 class、protocol vref actual type id 和 variant active member 判断；`type(ProtocolName)` 返回 protocol type object 的稳定 type id。新增 3 个 reflection 集成测试并更新 grammar.md。
+- 重构 import decorator 语义入口：`module_imports` 改为内建 handler registry，当前注册无参数 `@overload` handler 并保留原有 overload import 行为；未知 decorator、`@overload(...)` 非空参数和多 decorator 组合均明确报错。新增多 decorator 负例并更新 grammar.md。
+- 收紧 built-in exception binding 对象语义：`ExceptionRecord` 不再隐式当作 `str` message 参与 `len(e)` 或 `e == "msg"`，用户必须显式写 `e.message`；保留 `e.message` / `e.type_id` / `e.payload` / `type(e)` / `isinstance(e, ...)` 对象视图。新增 2 个负例并迁移相关测试。
+- 收紧 except binding 状态字段可变性：`e.message` / `e.type_id` / `e.payload` 作为当前异常状态只读视图，禁止普通赋值和解构赋值写入，避免 `ExceptionRecord` 栈副本与传播状态分叉；新增 3 个负例。
+- 修正用户异常字段与兼容状态视图冲突：`except MyError as e` 中若异常 class 自身定义 `message` / `type_id` / `payload` 同名字段，普通对象字段优先于状态视图并可按 `ref[MyError]` 读写；新增 2 个回归测试。
+- 实现 protocol 继承/组合第一阶段：语法支持 `protocol Child(Base1, Base2):`，HIR 合并父 protocol requirements，检测非 protocol base、继承环和冲突签名；`vref[Protocol]`、裸 protocol 注解、显式 class 实现、runtime reflection 和泛型 protocol 约束均使用合并后的接口集合。新增 7 个 protocol 继承集成测试并更新 grammar.md。
+- 完善内建 `ExceptionRecord` 值语义：`except BuiltinExc as e` 的记录拷贝后仍可读取只读 `message` / `type_id` / `payload` 字段，写入和解构写入继续被 HIR 拒绝；新增 3 个异常回归测试并更新 grammar.md。

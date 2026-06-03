@@ -431,6 +431,33 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
         self.assertIn("@overload import decorator does not accept arguments", str(err.exception))
 
+    def test_multiple_import_decorators_are_rejected_until_composition_is_defined(self):
+        source = textwrap.dedent("""
+            @overload
+            @overload
+            from base import foo
+
+            def main() -> int64:
+                return foo(1)
+        """)
+        base_source = textwrap.dedent("""
+            def foo(x: int64) -> int64:
+                return x
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Import statement accepts only one import decorator", str(err.exception))
+
     def test_import_decorator_call_metadata_is_preserved_in_hir(self):
         source = textwrap.dedent("""
             @custom("x", flag=True)
@@ -792,6 +819,63 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         plain_call = returned_call(function(module, "use_plain"))
         self.assertTrue(box_call.resolved_func.name.startswith("pick__ov2"))
         self.assertTrue(plain_call.resolved_func.name.startswith("pick__ov1"))
+
+    def test_protocol_generic_constraint_uses_inherited_requirements(self):
+        source = textwrap.dedent("""
+            protocol Named:
+                def name_len(self) -> int64
+
+            protocol Ranked(Named):
+                def rank(self) -> int64
+
+            class Entry:
+                def __init__(self):
+                    pass
+
+                def name_len(self) -> int64:
+                    return 3
+
+                def rank(self) -> int64:
+                    return 4
+
+            class OnlyRank:
+                def __init__(self):
+                    pass
+
+                def rank(self) -> int64:
+                    return 5
+
+            @overload
+            def pick[T](x: T) -> int64:
+                return 1
+
+            @overload
+            def pick[T: Ranked](x: T) -> int64:
+                return x.name_len() + x.rank()
+
+            def use_entry() -> int64:
+                return pick(Entry())
+
+            def use_only_rank() -> int64:
+                return pick(OnlyRank())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "protocol_inherited_constraints.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        entry_call = returned_call(function(module, "use_entry"))
+        only_rank_call = returned_call(function(module, "use_only_rank"))
+        self.assertTrue(entry_call.resolved_func.name.startswith("pick__ov2"))
+        self.assertTrue(only_rank_call.resolved_func.name.startswith("pick__ov1"))
 
     def test_protocol_generic_constraint_requires_matching_method_return_type(self):
         source = textwrap.dedent("""

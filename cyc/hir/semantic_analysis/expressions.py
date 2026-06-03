@@ -26,7 +26,7 @@ class ExpressionInferenceMixin:
                 expr.resolved_type = expr.resolved_def.resolved_type
                 if expr.resolved_type is None and expr.name == 'self' and self._current_class is not None:
                     expr.resolved_type = HirUnresolvedType(name=self._current_class.name)
-            elif expr.resolved_def and isinstance(expr.resolved_def, (HirFunction, HirClass, HirModule)):
+            elif expr.resolved_def and isinstance(expr.resolved_def, (HirFunction, HirClass, HirProtocol, HirModule)):
                 if isinstance(expr.resolved_def, HirFunction):
                     func = expr.resolved_def
                     self._ensure_function_inferred(func)
@@ -124,13 +124,9 @@ class ExpressionInferenceMixin:
         if lt is None or rt is None:
             return HirPrimitiveType(kind=PrimitiveKind.INT64)
 
-        if self._is_exception_record_type(self._resolve_type(lt)):
-            expr.left._exception_record_message_value = True
-            lt = HirPrimitiveType(kind=PrimitiveKind.STR)
-        if self._is_exception_record_type(self._resolve_type(rt)):
-            expr.right._exception_record_message_value = True
-            rt = HirPrimitiveType(kind=PrimitiveKind.STR)
-        
+        if self._is_exception_record_type(self._resolve_type(lt)) or self._is_exception_record_type(self._resolve_type(rt)):
+            raise self._type_error_cls("ExceptionRecord does not implicitly convert to str; use e.message")
+
         lk = self._kind_name(lt)
         rk = self._kind_name(rt)
         

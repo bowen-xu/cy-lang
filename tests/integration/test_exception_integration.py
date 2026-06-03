@@ -65,19 +65,118 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_len_supports_except_message_str(self):
+    def test_except_message_field_supports_len(self):
         module, ir = compile_source("""
             def main() -> int64:
                 try:
                     raise ValueError("bad")
                     return 0
                 except ValueError as e:
-                    return len(e)
+                    return len(e.message)
                 return 0
         """)
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "except_message_len"), 3)
+
+    def test_len_rejects_exception_record_without_message_field(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    try:
+                        raise ValueError("bad")
+                    except ValueError as e:
+                        return len(e)
+                    return 0
+            """)
+
+    def test_exception_record_does_not_compare_as_message_string(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    try:
+                        raise ValueError("bad")
+                    except ValueError as e:
+                        if e == "bad":
+                            return 1
+                    return 0
+            """)
+
+    def test_except_binding_message_field_is_readonly(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    try:
+                        raise ValueError("bad")
+                    except ValueError as e:
+                        e.message = "good"
+                    return 0
+            """)
+
+    def test_except_binding_type_id_field_is_readonly(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    try:
+                        raise ValueError("bad")
+                    except ValueError as e:
+                        e.type_id = 0
+                    return 0
+            """)
+
+    def test_except_binding_payload_field_is_readonly_in_destructure(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    try:
+                        raise ValueError("bad")
+                    except ValueError as e:
+                        e.payload, other = None, 1
+                    return 0
+            """)
+
+    def test_exception_record_copy_exposes_state_fields(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise ValueError("bad")
+                except ValueError as e:
+                    copy = e
+                    total = len(copy.message)
+                    if copy.type_id == type(ValueError):
+                        total = total + 10
+                    if copy.payload == None:
+                        total = total + 100
+                    return total
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "exception_record_copy_fields"), 113)
+
+    def test_exception_record_copy_message_field_is_readonly(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    try:
+                        raise ValueError("bad")
+                    except ValueError as e:
+                        copy = e
+                        copy.message = "good"
+                    return 0
+            """)
+
+    def test_exception_record_copy_type_id_field_is_readonly_in_destructure(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    try:
+                        raise ValueError("bad")
+                    except ValueError as e:
+                        copy = e
+                        copy.type_id, other = 0, 1
+                    return 0
+            """)
 
     def test_uncaught_stop_iteration_outside_for_lowers_to_trap(self):
         module, ir = compile_source("""
@@ -208,14 +307,14 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_base_exception"), 5)
 
-    def test_try_except_as_binds_builtin_exception_message(self):
+    def test_try_except_as_exposes_builtin_exception_message_field(self):
         module, ir = compile_source("""
             def main() -> int64:
                 result = 0
                 try:
                     raise ValueError("bad")
                 except ValueError as e:
-                    if e == "bad":
+                    if e.message == "bad":
                         result = 1
                 return result
         """)
@@ -521,7 +620,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 try:
                     fail()
                 except RuntimeError as e:
-                    if e == "from leaf":
+                    if e.message == "from leaf":
                         return 9
                 return 0
         """)
@@ -604,6 +703,41 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "user_exception_except_as_direct_field"), 45)
+
+    def test_user_exception_message_field_takes_precedence_over_state_view(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, message: str):
+                    self.message = message
+
+            def main() -> int64:
+                try:
+                    raise MyError("real")
+                except MyError as e:
+                    return len(e.message)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_message_field"), 4)
+
+    def test_user_exception_message_field_can_be_assigned_directly(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, message: str):
+                    self.message = message
+
+            def main() -> int64:
+                try:
+                    raise MyError("bad")
+                except MyError as e:
+                    e.message = "ok"
+                    return len(e.message)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_message_field_assign"), 2)
 
     def test_user_exception_can_raise_default_constructible_class_name(self):
         module, ir = compile_source("""

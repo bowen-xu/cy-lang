@@ -20,14 +20,6 @@ class BuiltinCallLoweringMixin:
         v = self._current_func.new_var("list_len")
         v.type = expr.resolved_type
         arg_type = self._canonical_type(expr.args[0].resolved_type)
-        if getattr(expr, "_exception_record_message_arg", False):
-            message_var, _ = self._lower_exception_record_message_expr(expr.args[0])
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STR_LEN,
-                dest=v,
-                lhs=MirOperand(kind='var', value=message_var),
-            ))
-            return v, expr.resolved_type
         if isinstance(arg_type, HirArrayType):
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.ADD,

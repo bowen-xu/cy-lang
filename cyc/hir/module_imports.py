@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import dataclass
 
 from cyc.hir.nodes import HirFunction, HirModule, HirResolvedImport
 
@@ -11,22 +12,45 @@ class ImportSelectionError(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class ImportDecoratorHandler:
+    """Semantics attached to an import decorator."""
+
+    name: str
+    mode: str
+    functions_only: bool = False
+    allow_namespace_import: bool = True
+    allow_arguments: bool = False
+
+    def validate(self, decorator) -> None:
+        if not self.allow_arguments and decorator.has_arguments():
+            raise ImportSelectionError(f"@{self.name} import decorator does not accept arguments")
+
+
+IMPORT_DECORATOR_HANDLERS: dict[str, ImportDecoratorHandler] = {
+    "overload": ImportDecoratorHandler(
+        name="overload",
+        mode="overload",
+        functions_only=True,
+        allow_namespace_import=False,
+    ),
+}
+
+
 def select_imports(imported: HirModule, imp) -> tuple[list[HirModule], list[HirResolvedImport]]:
-    validate_import_decorators(imp)
+    semantics = import_decorator_semantics(imp)
 
     modules: list[HirModule] = []
     names: list[HirResolvedImport] = []
-    overload_import = is_overload_import(imp)
-    mode = import_mode(imp)
 
     if imp.is_wildcard:
-        for public_name, _ in iter_exported_decls(imported, functions_only=overload_import):
-            names.append(HirResolvedImport(public_name, imported, public_name, mode))
+        for public_name, _ in iter_exported_decls(imported, functions_only=semantics.functions_only):
+            names.append(HirResolvedImport(public_name, imported, public_name, semantics.mode))
         return modules, names
 
     if not imp.names or imp.names[0][0] == imp.module:
-        if overload_import:
-            raise ImportSelectionError("@overload import module does not import any functions")
+        if not semantics.allow_namespace_import:
+            raise ImportSelectionError(f"@{semantics.name} import module does not import any functions")
         modules.append(_namespace_import(imported, imp))
         return modules, names
 
@@ -35,22 +59,34 @@ def select_imports(imported: HirModule, imp) -> tuple[list[HirModule], list[HirR
         decl = find_exported_decl(imported, name)
         if decl is None:
             continue
-        if overload_import and not isinstance(decl, HirFunction):
+        if semantics.functions_only and not isinstance(decl, HirFunction):
             continue
-        names.append(HirResolvedImport(local_name, imported, name, mode))
+        names.append(HirResolvedImport(local_name, imported, name, semantics.mode))
     return modules, names
 
 
 def is_overload_import(imp) -> bool:
-    return any(decorator.name == "overload" for decorator in import_decorator_calls(imp))
+    return import_decorator_semantics(imp).mode == "overload"
 
 
 def validate_import_decorators(imp) -> None:
+    import_decorator_semantics(imp)
+
+
+def import_decorator_semantics(imp) -> ImportDecoratorHandler:
+    handlers = []
     for decorator in import_decorator_calls(imp):
-        if decorator.name != "overload":
+        handler = IMPORT_DECORATOR_HANDLERS.get(decorator.name)
+        if handler is None:
             raise ImportSelectionError(f"Unsupported import decorator @{decorator.name}")
-        if decorator.has_arguments():
-            raise ImportSelectionError("@overload import decorator does not accept arguments")
+        handler.validate(decorator)
+        handlers.append(handler)
+    if not handlers:
+        return ImportDecoratorHandler(name="", mode="replace")
+    if len(handlers) > 1:
+        names = ", ".join(f"@{handler.name}" for handler in handlers)
+        raise ImportSelectionError(f"Import statement accepts only one import decorator, got {names}")
+    return handlers[0]
 
 
 def import_decorator_calls(imp):
@@ -69,7 +105,7 @@ class _LegacyDecorator:
 
 
 def import_mode(imp) -> str:
-    return "overload" if is_overload_import(imp) else "replace"
+    return import_decorator_semantics(imp).mode
 
 
 def iter_exported_decls(imported: HirModule, *, functions_only: bool = False):

@@ -189,34 +189,58 @@ class TypeCheckSupportMixin:
             return
         raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
 
-    def _check_function_value_runtime_escape(self, declared: HirType, value) -> None:
+    def _check_function_value_runtime_escape(self, declared: HirType, value, *, context: str = "assignment") -> None:
         declared = self._resolve_type(declared)
         if isinstance(declared, HirConstType):
-            self._check_function_value_runtime_escape(declared.inner, value)
+            self._check_function_value_runtime_escape(declared.inner, value, context=context)
             return
         if isinstance(declared, HirListType) and isinstance(value, HirListLiteral):
             for element in value.elements:
-                self._check_function_value_runtime_escape(declared.inner, element)
+                self._check_function_value_runtime_escape(declared.inner, element, context="container")
             return
         if isinstance(declared, HirTupleType) and isinstance(value, HirTupleLiteral):
             for element_type, element in zip(declared.elements, value.elements):
-                self._check_function_value_runtime_escape(element_type, element)
+                nested_context = "return" if context == "return" else "container"
+                self._check_function_value_runtime_escape(element_type, element, context=nested_context)
             return
         if isinstance(declared, HirDictType) and isinstance(value, HirDictLiteral):
             for key, item in value.entries:
-                self._check_function_value_runtime_escape(declared.key, key)
-                self._check_function_value_runtime_escape(declared.value, item)
+                self._check_function_value_runtime_escape(declared.key, key, context="container")
+                self._check_function_value_runtime_escape(declared.value, item, context="container")
             return
         if isinstance(declared, HirSetType) and isinstance(value, HirSetLiteral):
             for element in value.elements:
-                self._check_function_value_runtime_escape(declared.inner, element)
+                self._check_function_value_runtime_escape(declared.inner, element, context="container")
             return
         if not isinstance(declared, HirFuncType):
             return
-        if not isinstance(value, HirNameRef) or not isinstance(value.resolved_def, HirFunction):
+        func = self._function_value_target(value)
+        if func is None:
             return
-        func = value.resolved_def
         self._ensure_function_inferred(func)
+        if not getattr(func, "captured_by_ref", None):
+            return
+        if context not in {"return", "container"}:
+            return
+        captured = ", ".join(decl.name for decl in func.captured_by_ref)
+        if context == "return":
+            raise self._type_error_cls(
+                f"Cannot return runtime callable {func.name}; it captures local variable(s) by reference: {captured}"
+            )
+        raise self._type_error_cls(
+            f"Cannot store runtime callable {func.name} in a container; it captures local variable(s) by reference: {captured}"
+        )
+
+    def _function_value_target(self, value) -> HirFunction | None:
+        if not isinstance(value, HirNameRef):
+            return None
+        if isinstance(value.resolved_def, HirFunction):
+            return value.resolved_def
+        if isinstance(value.resolved_def, HirVarDecl):
+            target = getattr(value.resolved_def, "_function_alias", None)
+            if isinstance(target, HirFunction):
+                return target
+        return None
 
     def _is_none_type(self, t: HirType) -> bool:
         t = self._resolve_type(t)

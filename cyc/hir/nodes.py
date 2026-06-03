@@ -690,6 +690,7 @@ class HirProtocol(HirNode):
     """Compile-time structural protocol declaration."""
     name: str
     generic_params: list[HirGenericParam] = field(default_factory=list)
+    base_types: list[HirType] = field(default_factory=list)
     methods: list[HirProtocolMethod] = field(default_factory=list)
 
     def __repr__(self):

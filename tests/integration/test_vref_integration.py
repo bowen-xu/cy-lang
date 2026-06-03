@@ -393,6 +393,133 @@ class VrefIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_protocol_can_extend_parent_protocol_requirements(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            protocol LoudSpeaker(Speaker):
+                def volume(self) -> int64
+
+            class Dog:
+                def __init__(self):
+                    self.value = 40
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+                def volume(self) -> int64:
+                    return 2
+
+            def dyn(x: LoudSpeaker) -> int64:
+                return x.speak() + x.volume()
+
+            def main() -> int64:
+                d = Dog()
+                return dyn(d)
+        """)
+
+        self.assertIn('__cy_vtable_Dog_as_LoudSpeaker', ir)
+        self.assertIn('__cy_vref_wrap_Dog_as_LoudSpeaker_LoudSpeaker__speak', ir)
+        self.assertIn('__cy_vref_wrap_Dog_as_LoudSpeaker_LoudSpeaker__volume', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_inherits_parent_requirements"), 43)
+
+    def test_protocol_can_extend_multiple_parent_protocols(self):
+        module, ir = compile_source("""
+            protocol Named:
+                def name_len(self) -> int64
+
+            protocol Scored:
+                def score(self) -> int64
+
+            protocol Ranked(Named, Scored):
+                def rank(self) -> int64
+
+            class Entry:
+                def __init__(self):
+                    self.base = 10
+
+                def name_len(self) -> int64:
+                    return 3
+
+                def score(self) -> int64:
+                    return self.base + 4
+
+                def rank(self) -> int64:
+                    return 5
+
+            def total(x: Ranked) -> int64:
+                return x.name_len() + x.score() + x.rank()
+
+            def main() -> int64:
+                e = Entry()
+                return total(e)
+        """)
+
+        self.assertIn('__cy_vtable_Entry_as_Ranked', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_multiple_parents"), 22)
+
+    def test_protocol_inherited_requirement_is_checked_for_explicit_impl(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                protocol Speaker:
+                    def speak(self) -> int64
+
+                protocol LoudSpeaker(Speaker):
+                    def volume(self) -> int64
+
+                class Cat(LoudSpeaker):
+                    def __init__(self):
+                        pass
+
+                    def volume(self) -> int64:
+                        return 1
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_protocol_base_must_be_protocol(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Animal:
+                    def __init__(self):
+                        pass
+
+                protocol Speaker(Animal):
+                    def speak(self) -> int64
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_protocol_inheritance_cycle_is_rejected(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                protocol A(B):
+                    def a(self) -> int64
+
+                protocol B(A):
+                    def b(self) -> int64
+
+                class C:
+                    def __init__(self):
+                        pass
+
+                    def a(self) -> int64:
+                        return 1
+
+                    def b(self) -> int64:
+                        return 2
+
+                def main() -> int64:
+                    c = C()
+                    x: A = c
+                    return x.a()
+            """)
+
     def test_protocol_annotation_auto_boxes_class_value_to_vref(self):
         module, ir = compile_source("""
             protocol Speaker:

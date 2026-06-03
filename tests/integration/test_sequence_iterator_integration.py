@@ -152,7 +152,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                         return 1
                     return 2
                 except RuntimeError as e:
-                    return len(e)
+                    return len(e.message)
         """)
 
         linked = link_support_into_module(ir)

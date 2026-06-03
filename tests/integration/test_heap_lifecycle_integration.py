@@ -146,7 +146,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                     return 100
                 except ValueError as e:
                     result = 0
-                    if e == "bad":
+                    if e.message == "bad":
                         result = p.value + 3
                     del p
                     return result
@@ -172,7 +172,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                     p: ref[Box] = new (value) Box(2)
                     return 100
                 except ValueError as e:
-                    if e == "bad":
+                    if e.message == "bad":
                         return value.value + 5
                     return 0
                 return 0

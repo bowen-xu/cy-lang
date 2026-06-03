@@ -26,23 +26,82 @@ class ProtocolInferenceMixin:
     """Resolve currently supported structural sequence/iterator protocols."""
 
     def _infer_protocol(self, protocol: HirProtocol) -> None:
-        seen: set[str] = set()
-        interface_methods = []
-        for method in protocol.methods:
-            if method.name in seen:
-                raise self._type_error_cls(f"protocol {protocol.name} defines duplicate method {method.name}")
-            seen.add(method.name)
-            for param in method.params:
-                if param.type_annotation is not None:
-                    param.type_annotation = self._resolve_type(param.type_annotation)
-                if param.default is not None:
-                    raise self._type_error_cls(f"protocol method {protocol.name}.{method.name} cannot define default values")
-                if param.is_args or param.is_kwargs:
-                    raise self._type_error_cls(f"protocol method {protocol.name}.{method.name} cannot use *args or **kwargs")
-            if method.return_type is not None:
-                method.return_type = self._resolve_type(method.return_type)
-            interface_methods.append(self._protocol_method_function(protocol, method))
-        protocol._vref_interface_methods = interface_methods
+        if id(protocol) in getattr(self, "_inferred_protocols", set()):
+            return
+        if id(protocol) in getattr(self, "_inferring_protocols", set()):
+            raise self._type_error_cls(f"protocol inheritance cycle involving {protocol.name}")
+        self._inferring_protocols.add(id(protocol))
+        try:
+            protocol.base_types = [self._resolve_protocol_base_type(protocol, base) for base in getattr(protocol, "base_types", [])]
+            seen: set[str] = set()
+            interface_methods = []
+            all_methods: list[HirProtocolMethod] = []
+            for base_type in protocol.base_types:
+                base_protocol = self._protocols[base_type.name]
+                self._infer_protocol(base_protocol)
+                for method in self._protocol_all_methods(base_protocol):
+                    self._add_protocol_requirement(protocol, method, seen, all_methods)
+            local_seen: set[str] = set()
+            for method in protocol.methods:
+                if method.name in local_seen:
+                    raise self._type_error_cls(f"protocol {protocol.name} defines duplicate method {method.name}")
+                local_seen.add(method.name)
+                self._infer_protocol_method(protocol, method)
+                self._add_protocol_requirement(protocol, method, seen, all_methods)
+            for method in all_methods:
+                interface_methods.append(self._protocol_method_function(protocol, method))
+            protocol._all_methods = all_methods
+            protocol._vref_interface_methods = interface_methods
+            self._inferred_protocols.add(id(protocol))
+        finally:
+            self._inferring_protocols.discard(id(protocol))
+
+    def _infer_protocol_method(self, protocol: HirProtocol, method: HirProtocolMethod) -> None:
+        for param in method.params:
+            if param.type_annotation is not None:
+                param.type_annotation = self._resolve_type(param.type_annotation)
+            if param.default is not None:
+                raise self._type_error_cls(f"protocol method {protocol.name}.{method.name} cannot define default values")
+            if param.is_args or param.is_kwargs:
+                raise self._type_error_cls(f"protocol method {protocol.name}.{method.name} cannot use *args or **kwargs")
+        if method.return_type is not None:
+            method.return_type = self._resolve_type(method.return_type)
+
+    def _resolve_protocol_base_type(self, protocol: HirProtocol, base_type: HirType) -> HirUnresolvedType:
+        base_type = self._resolve_type(base_type)
+        if not isinstance(base_type, HirUnresolvedType) or base_type.name not in getattr(self, "_protocols", {}):
+            name = getattr(base_type, "name", base_type)
+            raise self._type_error_cls(f"protocol {protocol.name} base {name} must be a protocol")
+        if base_type.name == protocol.name:
+            raise self._type_error_cls(f"protocol inheritance cycle involving {protocol.name}")
+        return base_type
+
+    def _add_protocol_requirement(
+        self,
+        protocol: HirProtocol,
+        method: HirProtocolMethod,
+        seen: set[str],
+        all_methods: list[HirProtocolMethod],
+    ) -> None:
+        if method.name in seen:
+            existing = next(existing for existing in all_methods if existing.name == method.name)
+            if not self._protocol_method_signatures_match(existing, method):
+                raise self._type_error_cls(f"protocol {protocol.name} defines conflicting method {method.name}")
+            return
+        seen.add(method.name)
+        all_methods.append(method)
+
+    def _protocol_method_signatures_match(self, left: HirProtocolMethod, right: HirProtocolMethod) -> bool:
+        if len(left.params) != len(right.params):
+            return False
+        for lparam, rparam in zip(left.params, right.params):
+            if lparam.name != rparam.name:
+                return False
+            if repr(self._resolve_type(lparam.type_annotation)) != repr(self._resolve_type(rparam.type_annotation)):
+                return False
+        left_return = left.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        right_return = right.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        return repr(self._resolve_type(left_return)) == repr(self._resolve_type(right_return))
 
     def _normalize_class_protocol_impls(self, cls) -> None:
         if getattr(cls, "_protocol_impls_normalized", False):
@@ -87,6 +146,15 @@ class ProtocolInferenceMixin:
             if not self._class_satisfies_protocol(HirUnresolvedType(name=cls.name), protocol_type):
                 raise self._type_error_cls(f"class {cls.name} does not satisfy protocol {protocol_type.name}")
 
+    def _cache_protocol_runtime_classes(self) -> None:
+        for protocol in getattr(self, "_protocols", {}).values():
+            protocol_type = HirUnresolvedType(name=protocol.name)
+            protocol._runtime_class_names = [
+                class_name
+                for class_name in sorted(getattr(self, "_classes", {}))
+                if self._class_satisfies_protocol(HirUnresolvedType(name=class_name), protocol_type)
+            ]
+
     def _is_protocol_type(self, typ: HirType) -> bool:
         typ = self._resolve_type(typ)
         return isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_protocols", {})
@@ -125,7 +193,7 @@ class ProtocolInferenceMixin:
             return False
         self._infer_class(cls)
         self._infer_protocol(protocol)
-        for requirement in protocol.methods:
+        for requirement in self._protocol_all_methods(protocol):
             if self._resolve_protocol_requirement(cls, requirement) is None:
                 return False
         return True
@@ -137,8 +205,15 @@ class ProtocolInferenceMixin:
         self._infer_protocol(protocol)
         return list(getattr(protocol, "_vref_interface_methods", []))
 
+    def _protocol_all_methods(self, protocol: HirProtocol) -> list[HirProtocolMethod]:
+        return list(getattr(protocol, "_all_methods", protocol.methods))
+
     def _protocol_method_function(self, protocol: HirProtocol, method: HirProtocolMethod) -> HirFunction:
-        existing = getattr(method, "_function_signature", None)
+        signatures = getattr(method, "_function_signatures", None)
+        if signatures is None:
+            signatures = {}
+            method._function_signatures = signatures
+        existing = signatures.get(protocol.name)
         if isinstance(existing, HirFunction):
             return existing
         func = HirFunction(
@@ -150,7 +225,7 @@ class ProtocolInferenceMixin:
         )
         func.source_name = method.name
         func._owner_protocol_name = protocol.name
-        method._function_signature = func
+        signatures[protocol.name] = func
         return func
 
     def _resolve_protocol_requirement(self, cls, requirement: HirProtocolMethod) -> HirFunction | None:

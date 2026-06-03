@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirParam,
     HirPrimitiveType,
+    HirProtocol,
     HirRefType,
     HirTry,
     HirTupleLiteral,
@@ -50,6 +51,11 @@ class FunctionLoweringMixin:
             decl.name: decl
             for decl in hir_module.declarations
             if isinstance(decl, HirClass)
+        }
+        self._protocols = {
+            decl.name: decl
+            for decl in hir_module.declarations
+            if isinstance(decl, HirProtocol)
         }
         for decl in hir_module.declarations:
             if isinstance(decl, HirClass):

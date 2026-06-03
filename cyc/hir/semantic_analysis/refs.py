@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirSubscript,
     HirTupleType,
     HirType,
+    HirUnresolvedType,
 )
 
 
@@ -69,6 +70,8 @@ class CrefTypeSupportMixin:
             if isinstance(callee_type, HirCrefType):
                 raise self._type_error_cls("Cannot assign through cref")
         if isinstance(target, HirAttr):
+            if self._is_except_binding_state_view_attr(target) or self._is_exception_record_field_attr(target):
+                raise self._type_error_cls("except binding exception state fields are read-only")
             if self._is_readonly_expr(target.obj):
                 raise self._type_error_cls("Cannot assign through cref")
         if isinstance(target, HirSubscript):
@@ -107,3 +110,31 @@ class CrefTypeSupportMixin:
         if isinstance(expr, HirCall) and not expr.args:
             return isinstance(getattr(expr, "resolved_type", None), HirRefType)
         return False
+
+    def _is_except_binding_state_view_attr(self, expr: HirAttr) -> bool:
+        if expr.name not in {"message", "type_id", "payload"}:
+            return False
+        if not isinstance(expr.obj, HirNameRef):
+            return False
+        except_decl = getattr(expr.obj, "resolved_def", None)
+        if not getattr(except_decl, "_except_exception_binding", False):
+            return False
+        return not self._except_binding_has_object_field(except_decl, expr.name)
+
+    def _except_binding_has_object_field(self, except_decl, field_name: str) -> bool:
+        typ = self._resolve_type(getattr(except_decl, "resolved_type", None))
+        if typ is None:
+            typ = self._resolve_type(getattr(except_decl, "type_annotation", None))
+        if isinstance(typ, (HirRefType, HirCrefType)):
+            typ = self._resolve_type(typ.inner)
+        if isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_classes", {}):
+            field_types = getattr(self._classes[typ.name], "_field_types", {})
+            return field_name in field_types
+        return False
+
+    def _is_exception_record_field_attr(self, expr: HirAttr) -> bool:
+        if expr.name not in {"message", "type_id", "payload"}:
+            return False
+        self._infer_expr(expr.obj)
+        obj_type = self._resolve_type(getattr(expr.obj, "resolved_type", None))
+        return isinstance(obj_type, HirUnresolvedType) and obj_type.name == "ExceptionRecord"
