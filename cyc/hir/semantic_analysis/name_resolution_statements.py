@@ -126,28 +126,28 @@ class StatementNameResolutionMixin:
         self._check_try_outer_read_local_write_ambiguity(stmt)
         for child in stmt.body:
             self._resolve_stmt(child)
-        catch_decls = []
-        for exc_type, as_name, body in stmt.catch_clauses:
+        except_decls = []
+        for exc_type, as_name, body in stmt.except_clauses:
             prev = self._current_scope
             self._current_scope = HirScope(parent=prev)
-            catch_decl = None
+            except_decl = None
             if as_name:
-                catch_decl = HirVarDecl(
+                except_decl = HirVarDecl(
                     name=as_name,
-                    type_annotation=self._catch_binding_type_annotation(exc_type),
+                    type_annotation=self._except_binding_type_annotation(exc_type),
                 )
-                catch_decl._catch_exception_binding = True
-                catch_decl._catch_exception_type_name = exc_type
-                self._current_scope.define(as_name, catch_decl)
-            catch_decls.append(catch_decl)
+                except_decl._except_exception_binding = True
+                except_decl._except_exception_type_name = exc_type
+                self._current_scope.define(as_name, except_decl)
+            except_decls.append(except_decl)
             for child in body:
                 self._resolve_stmt(child)
             self._current_scope = prev
         for child in stmt.finally_body:
             self._resolve_stmt(child)
-        stmt._catch_decls = catch_decls
+        stmt._except_decls = except_decls
 
-    def _catch_binding_type_annotation(self, exc_type: str) -> HirType:
+    def _except_binding_type_annotation(self, exc_type: str) -> HirType:
         target = self._current_scope.lookup(exc_type) if self._current_scope is not None else None
         if isinstance(target, HirClass):
             return HirRefType(inner=HirUnresolvedType(name=exc_type))

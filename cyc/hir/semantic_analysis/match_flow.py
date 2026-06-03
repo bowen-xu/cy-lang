@@ -31,7 +31,7 @@ class MatchFlowInferenceMixin:
         self._infer_expr(stmt.subject)
         stmt.subject_type = stmt.subject.resolved_type
         incoming = self._flow_snapshot()
-        branch_states: list[tuple[set[str], set[str]]] = []
+        fallthrough_states: list[tuple[set[str], set[str]]] = []
         has_wildcard = False
 
         for case in stmt.cases:
@@ -50,23 +50,40 @@ class MatchFlowInferenceMixin:
             self._mark_match_pattern_bindings_assigned(case)
             self._push_match_case_narrowing(stmt, case)
             try:
-                branch_states.append(self._infer_flow_body(case.body))
+                branch_state = self._infer_flow_body(case.body)
             finally:
                 self._match_narrowing_stack.pop()
+            if self._block_can_fallthrough(case.body):
+                fallthrough_states.append(branch_state)
             if case.kind == "wildcard":
                 has_wildcard = True
                 break
 
         if not has_wildcard:
-            branch_states.append((set(incoming[0]), set(incoming[1])))
+            fallthrough_states.append((set(incoming[0]), set(incoming[1])))
 
-        self._flow_restore(self._flow_intersection(branch_states))
+        if fallthrough_states:
+            self._flow_restore(self._flow_intersection(fallthrough_states))
+        else:
+            self._flow_restore(incoming)
 
     def _match_case_is_statically_unreachable(self, stmt: HirMatch, case) -> bool:
         if case.kind != "tuple":
             return False
         subject_type = self._resolve_type(stmt.subject.resolved_type)
         return isinstance(subject_type, HirTupleType) and not tuple_pattern_matches_arity(case, len(subject_type.elements))
+
+    def _match_can_fallthrough(self, stmt: HirMatch) -> bool:
+        has_wildcard = False
+        for case in stmt.cases:
+            if self._match_case_is_statically_unreachable(stmt, case):
+                continue
+            if self._block_can_fallthrough(case.body):
+                return True
+            if case.kind == "wildcard":
+                has_wildcard = True
+                break
+        return not has_wildcard
 
     def _push_match_case_narrowing(self, stmt: HirMatch, case) -> None:
         key = match_expr_key(stmt.subject) if case.kind == "type" else None
@@ -215,11 +232,7 @@ class MatchFlowInferenceMixin:
             return
         class_name = class_type.name
         fields = self._class_field_types(class_name)
-        positional_fields = self._class_positional_pattern_fields(case, class_name, fields)
-        for field_case, field_name in positional_fields:
-            field_case.field_name = field_name
-            self._infer_match_subpattern(field_case, fields[field_name])
-        for field_case in getattr(case, "pattern_fields", []):
+        for field_case in self._class_pattern_field_cases(case, class_name, fields):
             field_name = getattr(field_case, "field_name", None)
             if field_name not in fields:
                 raise self._type_error_cls(f"class match pattern {class_name} has no field {field_name}")
@@ -283,14 +296,27 @@ class MatchFlowInferenceMixin:
         elements = list(getattr(case, "pattern_elements", []) or [])
         if not elements:
             return []
-        if getattr(case, "pattern_fields", None):
-            raise self._type_error_cls("class match pattern cannot mix positional and named fields")
         field_names = list(fields.keys())
         if len(elements) > len(field_names):
             raise self._type_error_cls(
                 f"class match pattern {class_name} has {len(elements)} positional fields but only {len(field_names)} fields"
             )
         return list(zip(elements, field_names))
+
+    def _class_pattern_field_cases(self, case, class_name: str, fields: dict[str, object]) -> list[object]:
+        cases: list[object] = []
+        seen: set[str] = set()
+        for element_case, field_name in self._class_positional_pattern_fields(case, class_name, fields):
+            element_case.field_name = field_name
+            cases.append(element_case)
+            seen.add(field_name)
+        for field_case in getattr(case, "pattern_fields", []) or []:
+            field_name = getattr(field_case, "field_name", None)
+            if field_name in seen:
+                raise self._type_error_cls(f"class match pattern field {field_name} is matched more than once")
+            cases.append(field_case)
+            seen.add(field_name)
+        return cases
 
     def _infer_match_subpattern(self, subcase, subject_type) -> None:
         if subcase.kind == "wildcard":

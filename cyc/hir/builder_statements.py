@@ -345,18 +345,18 @@ class StatementBuilderMixin:
         )
 
     def visitTry_stmt(self, ctx: CyParser.Try_stmtContext) -> HirTry:
-        catches = []
-        for catch_ctx in ctx.catch_clause():
-            names = self._names(catch_ctx)
+        except_clauses = []
+        for except_ctx in ctx.except_clause():
+            names = self._names(except_ctx)
             exc_type = names[0].getText() if names else "Exception"
             as_name = names[1].getText() if len(names) > 1 else None
-            catches.append((exc_type, as_name, self._visit_block(catch_ctx.block())))
+            except_clauses.append((exc_type, as_name, self._visit_block(except_ctx.block())))
         finally_body = []
         if ctx.finally_clause():
             finally_body = self._visit_block(ctx.finally_clause().block())
-        if not catches and not finally_body:
-            raise ValueError("try statement requires at least one except/catch or finally clause")
-        return HirTry(body=self._visit_block(ctx.block()), catch_clauses=catches, finally_body=finally_body)
+        if not except_clauses and not finally_body:
+            raise ValueError("try statement requires at least one except or finally clause")
+        return HirTry(body=self._visit_block(ctx.block()), except_clauses=except_clauses, finally_body=finally_body)
 
     def _merge_elif(self, stmts: list, elif_node):
         if stmts and isinstance(stmts[-1], HirIf):

@@ -24,7 +24,7 @@ HirNode (抽象基类)
   │     ├── HirIf            # if/elif/else
   │     ├── HirWhile         # while
   │     ├── HirFor           # for
-  │     ├── HirTry           # try/catch
+  │     ├── HirTry           # try/except
   │     ├── HirRaise         # raise
   │     ├── HirImport        # import
   │     ├── HirPass          # pass

@@ -44,7 +44,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 values = Seq()
                 try:
                     return len(values)
-                catch ValueError:
+                except ValueError:
                     return 7
                 return 0
         """)
@@ -70,7 +70,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 values = Seq()
                 try:
                     return values[1]
-                catch RuntimeError:
+                except RuntimeError:
                     return 11
                 return 0
         """)
@@ -151,14 +151,14 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                     if 9 in values:
                         return 1
                     return 2
-                catch RuntimeError as e:
+                except RuntimeError as e:
                     return len(e)
         """)
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "sequence_membership_getitem_exception"), 4)
 
-    def test_class_sequence_for_catches_getitem_exception(self):
+    def test_class_sequence_for_handles_getitem_exception(self):
         module, ir = compile_source("""
             class Seq:
                 def __init__(self):
@@ -178,7 +178,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 try:
                     for item in values:
                         total = total + item
-                catch RuntimeError:
+                except RuntimeError:
                     return total + 20
                 return total
         """)
@@ -508,7 +508,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 try:
                     for item in values:
                         total = total + item
-                catch RuntimeError:
+                except RuntimeError:
                     return total + 20
                 return total
         """)
@@ -612,7 +612,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 try:
                     for item in dyn_values:
                         total = total + item
-                catch RuntimeError:
+                except RuntimeError:
                     return total + 30
                 return total
         """)

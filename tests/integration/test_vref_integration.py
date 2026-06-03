@@ -202,7 +202,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 c = Child()
                 try:
                     return dyn(vref[Base](c))
-                catch ValueError:
+                except ValueError:
                     return 7
                 return 0
         """)
@@ -210,7 +210,7 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertIn('__cy_vref_wrap_Child_as_Base_', ir)
         self.assertIn('{i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state"', ir)
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "vref_exception_catch"), 7)
+        self.assertEqual(jit_execute(linked, "vref_exception_except"), 7)
 
     def test_vref_method_exception_skips_caller_statements(self):
         module, ir = compile_source("""
@@ -245,9 +245,9 @@ class VrefIntegrationTests(unittest.TestCase):
                 c = Child()
                 try:
                     return dyn(vref[Base](c))
-                catch RuntimeError:
+                except RuntimeError:
                     return 11
-                catch ValueError:
+                except ValueError:
                     return 22
                 return 0
         """)
@@ -308,7 +308,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 try:
                     fail(vref[Animal](Animal()))
                     return 100
-                catch ValueError:
+                except ValueError:
                     return destroyed
                 return 0
         """)
@@ -339,7 +339,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 try:
                     vref[Animal](Animal()).fail()
                     return 100
-                catch ValueError:
+                except ValueError:
                     return destroyed
                 return 0
         """)
@@ -484,6 +484,92 @@ class VrefIntegrationTests(unittest.TestCase):
                 def main() -> int64:
                     c = Cat()
                     s: Speaker = c
+                    return 0
+            """)
+
+    def test_class_can_explicitly_implement_protocol(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            class Dog(Speaker):
+                def __init__(self):
+                    self.value = 41
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def main() -> int64:
+                d = Dog()
+                s: Speaker = d
+                return s.speak()
+        """)
+
+        self.assertIn('__cy_vtable_Dog_as_Speaker', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "explicit_protocol_impl"), 42)
+
+    def test_explicit_protocol_implementation_is_checked(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                protocol Speaker:
+                    def speak(self) -> int64
+
+                class Cat(Speaker):
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_class_can_inherit_base_and_explicitly_implement_protocol(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            class Animal:
+                def __init__(self):
+                    self.base = 10
+
+                def value(self) -> int64:
+                    return self.base
+
+            class Dog(Animal, Speaker):
+                def __init__(self):
+                    self.base = 20
+                    self.extra = 22
+
+                def speak(self) -> int64:
+                    return self.value() + self.extra
+
+            def main() -> int64:
+                d = Dog()
+                s: Speaker = d
+                a: ref[Animal] = ref[Animal].unsafe_cast(vref[Animal](d))
+                return s.speak() + a.value()
+        """)
+
+        self.assertIn('__cy_vtable_Dog_as_Speaker', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "explicit_protocol_with_base"), 62)
+
+    def test_class_rejects_multiple_nominal_bases(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class A:
+                    def __init__(self):
+                        pass
+
+                class B:
+                    def __init__(self):
+                        pass
+
+                class C(A, B):
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
                     return 0
             """)
 

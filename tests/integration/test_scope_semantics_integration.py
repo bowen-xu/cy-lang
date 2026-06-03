@@ -1003,6 +1003,31 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_vref_runtime_subclass_nested_pattern"), 42)
 
+    def test_match_class_pattern_vref_runtime_subclass_mixed_fields(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    self.base = 0
+
+            class Child(Base):
+                def __init__(self):
+                    self.base = 20
+                    self.middle = 1
+                    self.child = 22
+
+            def main() -> int64:
+                child = Child()
+                ptr: vref[Base] = vref[Base](child)
+                match ptr:
+                    case Child(int64 as base, child: int64 as child_value):
+                        return base + child_value
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_vref_runtime_subclass_mixed_fields"), 42)
+
     def test_match_class_pattern_can_bind_positional_fields(self):
         module, ir = compile_source("""
             class Point:
@@ -1021,6 +1046,43 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_class_pattern_positional_fields"), 42)
+
+    def test_match_class_pattern_can_mix_positional_and_named_fields(self):
+        module, ir = compile_source("""
+            class Point:
+                def __init__(self, x: int64, y: int64, z: int64):
+                    self.x = x
+                    self.y = y
+                    self.z = z
+
+            def main() -> int64:
+                point = Point(20, 1, 22)
+                match point:
+                    case Point(int64 as x, z: int64 as z):
+                        return x + z
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_class_pattern_mixed_fields"), 42)
+
+    def test_match_class_pattern_rejects_duplicate_positional_and_named_field(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Point:
+                    def __init__(self, x: int64, y: int64):
+                        self.x = x
+                        self.y = y
+
+                def main() -> int64:
+                    point = Point(1, 2)
+                    match point:
+                        case Point(int64 as x, x: int64 as again):
+                            return x + again
+                        case _:
+                            return 0
+            """)
 
     def test_match_class_pattern_positional_literal_filters(self):
         module, ir = compile_source("""
@@ -1367,7 +1429,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                             return 20
                         case _:
                             return 30
-                catch RuntimeError as e:
+                except RuntimeError as e:
                     return len(e)
         """)
 
@@ -1756,6 +1818,52 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                     return result
             """)
 
+    def test_match_return_case_does_not_block_fallthrough_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = 2
+                result: int64
+                match value:
+                    case 1:
+                        return 0
+                    case _:
+                        result = 42
+                return result
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_return_case_definite_assignment"), 42)
+
+    def test_unreachable_after_all_match_cases_return_does_not_require_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = 1
+                result: int64
+                match value:
+                    case 1:
+                        return 4
+                    case _:
+                        return 5
+                return result
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "all_match_cases_return_unreachable_assignment"), 4)
+
+    def test_match_without_wildcard_keeps_implicit_fallthrough_after_return_case(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value = 1
+                    result: int64
+                    match value:
+                        case 1:
+                            return 4
+                        case 2:
+                            result = 42
+                    return result
+            """)
+
     def test_if_true_assignment_definitely_assigns_value(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -1891,6 +1999,82 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "while_true_if_break_definite_assignment"), 9)
+
+    def test_while_true_match_break_path_definitely_assigns_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                while True:
+                    match 1:
+                        case 1:
+                            value = 10
+                            break
+                        case _:
+                            value = 0
+                            break
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "while_true_match_break_definite_assignment"), 10)
+
+    def test_while_true_match_without_wildcard_break_path_is_rejected(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value: int64
+                    while True:
+                        match 1:
+                            case 1:
+                                value = 10
+                                break
+                        break
+                    return value
+            """)
+
+    def test_while_true_try_finally_break_path_definitely_assigns_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                while True:
+                    try:
+                        break
+                    finally:
+                        value = 12
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "while_true_try_finally_break_assignment"), 12)
+
+    def test_while_true_try_finally_read_checks_break_path_assignment(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value: int64
+                    while True:
+                        try:
+                            break
+                        finally:
+                            value = value + 1
+                    return value
+            """)
+
+    def test_while_true_except_break_path_definitely_assigns_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                while True:
+                    try:
+                        raise RuntimeError
+                    except RuntimeError:
+                        value = 14
+                        break
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "while_true_except_break_assignment"), 14)
 
     def test_while_true_unassigned_break_path_is_rejected(self):
         with self.assertRaises(ModuleLoadError):
@@ -2068,7 +2252,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "local_predecl_branch_disambiguates"), 1)
 
-    def test_try_catch_outer_read_and_local_write_of_same_name_is_ambiguous(self):
+    def test_try_except_outer_read_and_local_write_of_same_name_is_ambiguous(self):
         with self.assertRaisesRegex(ModuleLoadError, "ambiguous|outer|local"):
             compile_source("""
                 outer: int64 = 1
@@ -2076,12 +2260,12 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 def main() -> int64:
                     try:
                         y = outer
-                    catch RuntimeError:
+                    except RuntimeError:
                         outer = 2
                     return outer
             """)
 
-    def test_global_declaration_resolves_try_catch_outer_read_write_ambiguity(self):
+    def test_global_declaration_resolves_try_except_outer_read_write_ambiguity(self):
         module, ir = compile_source("""
             outer: int64 = 1
 
@@ -2089,7 +2273,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 global outer
                 try:
                     y = outer
-                catch RuntimeError:
+                except RuntimeError:
                     outer = 2
                 return outer
         """)
@@ -2097,7 +2281,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "global_try_disambiguates"), 1)
 
-    def test_nonlocal_declaration_resolves_try_catch_outer_read_write_ambiguity(self):
+    def test_nonlocal_declaration_resolves_try_except_outer_read_write_ambiguity(self):
         module, ir = compile_source("""
             def main() -> int64:
                 outer = 1
@@ -2105,7 +2289,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                     nonlocal outer
                     try:
                         y = outer
-                    catch RuntimeError:
+                    except RuntimeError:
                         outer = 2
                     return outer
                 return inner()
@@ -2121,21 +2305,148 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                     value: int64
                     try:
                         value = 1
-                    catch RuntimeError:
+                    except RuntimeError:
                         pass
                     return value
             """)
 
-    def test_try_catch_assignment_definitely_assigns_value(self):
+    def test_try_except_assignment_definitely_assigns_value(self):
         module, ir = compile_source("""
             def main() -> int64:
                 value: int64
                 try:
                     value = 1
-                catch RuntimeError:
+                except RuntimeError:
                     value = 2
                 return value
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "try_catch_definite_assignment"), 1)
+        self.assertEqual(jit_execute(linked, "try_except_definite_assignment"), 1)
+
+    def test_finally_assignment_definitely_assigns_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                try:
+                    pass
+                finally:
+                    value = 7
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "finally_definite_assignment"), 7)
+
+    def test_try_except_finally_assignment_definitely_assigns_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                try:
+                    raise RuntimeError
+                except RuntimeError:
+                    pass
+                finally:
+                    value = 9
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "try_except_finally_definite_assignment"), 9)
+
+    def test_unreachable_after_finally_return_does_not_require_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                try:
+                    pass
+                finally:
+                    return 5
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "finally_return_unreachable_assignment"), 5)
+
+    def test_unreachable_after_return_does_not_require_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                return 3
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "return_unreachable_assignment"), 3)
+
+    def test_if_return_branch_does_not_block_fallthrough_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                flag = True
+                if flag:
+                    value = 11
+                else:
+                    return 0
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_return_branch_definite_assignment"), 11)
+
+    def test_unreachable_after_all_if_branches_return_does_not_require_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                flag = True
+                if flag:
+                    return 4
+                else:
+                    return 5
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "all_if_return_unreachable_assignment"), 4)
+
+    def test_try_except_return_branch_does_not_block_fallthrough_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                try:
+                    value = 13
+                except RuntimeError:
+                    return 0
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "try_except_return_branch_definite_assignment"), 13)
+
+    def test_unreachable_after_all_try_except_paths_return_does_not_require_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                try:
+                    raise RuntimeError
+                except RuntimeError:
+                    return 6
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "all_try_except_return_unreachable_assignment"), 6)
+
+    def test_unreachable_after_try_return_with_fallthrough_finally_does_not_require_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                try:
+                    return 8
+                finally:
+                    pass
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "try_return_finally_unreachable_assignment"), 8)

@@ -61,7 +61,7 @@ class CaptureNameResolutionMixin:
         elif isinstance(node, HirTry):
             for stmt in node.body:
                 self._scan_for_outer(stmt, nested_func, enclosing_func)
-            for _, _, body in node.catch_clauses:
+            for _, _, body in node.except_clauses:
                 for stmt in body:
                     self._scan_for_outer(stmt, nested_func, enclosing_func)
             for stmt in node.finally_body:

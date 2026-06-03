@@ -2,6 +2,7 @@
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import *
+from cyc.mir.exception_abi import function_uses_exception_abi, method_uses_exception_abi
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads, resolve_call_overload
 
 BUILTIN_CALL_NAMES = {"range", "len", "enumerate", "iter"}
@@ -107,6 +108,7 @@ class CallExpressionInferenceMixin:
             if method.return_type
             else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
+        self._check_destructor_call_boundary(method)
 
     def _infer_protocol_vref_method_call(self, expr: HirCall, protocol_type: HirUnresolvedType) -> None:
         methods = [
@@ -129,6 +131,7 @@ class CallExpressionInferenceMixin:
             if method.return_type
             else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
+        self._check_destructor_call_boundary(method)
 
     def _infer_name_call_expr(self, expr: HirCall) -> None:
         target = expr.callee.resolved_def
@@ -151,6 +154,8 @@ class CallExpressionInferenceMixin:
             raise self._type_error_cls(f"Undefined function: {expr.callee.name}")
 
     def _infer_function_value_call_expr(self, expr: HirCall, func_type: HirFuncType) -> None:
+        if self._current_function_is_destructor():
+            raise self._type_error_cls("__del__ cannot call runtime function values in the current exception ABI")
         if expr.kwargs:
             raise self._type_error_cls("function value calls do not support keyword arguments yet")
         if len(expr.args) != len(func_type.params):
@@ -177,12 +182,25 @@ class CallExpressionInferenceMixin:
             if selected.return_type
             else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
+        self._check_destructor_call_boundary(selected)
 
     def _infer_constructor_call_expr(self, expr: HirCall, target: HirClass) -> None:
         ctor = self._resolve_constructor(target, target.name, expr)
         if ctor:
             expr.resolved_ctor = ctor
+            self._check_destructor_call_boundary(ctor)
         elif expr.args or expr.kwargs:
             raise self._type_error_cls(f"{target.name} has no __init__ accepting arguments")
         expr.resolved_type = HirUnresolvedType(name=target.name)
         expr.resolved_type._field_types = getattr(target, "_field_types", {})
+
+    def _check_destructor_call_boundary(self, target: HirFunction | None) -> None:
+        if target is None or not self._current_function_is_destructor():
+            return
+        if getattr(target, "_owner_class_name", None) or (target.params and target.params[0].name == "self"):
+            uses_exception_abi = method_uses_exception_abi(target)
+        else:
+            uses_exception_abi = function_uses_exception_abi(target)
+        if uses_exception_abi:
+            public_name = getattr(target, "source_name", None) or getattr(target, "name", None)
+            raise self._type_error_cls(f"__del__ cannot call exception-propagating function {public_name}")

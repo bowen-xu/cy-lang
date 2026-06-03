@@ -86,7 +86,7 @@ class TypeInferrer(
         self._inferring_functions: set[int] = set()
         self._inferred_classes: set[int] = set()
         self._inferring_classes: set[int] = set()
-        self._catch_depth = 0
+        self._except_depth = 0
         self._match_narrowing_stack: list[dict[str, HirType]] = []
     
     def infer(self, module: HirModule):
@@ -98,7 +98,7 @@ class TypeInferrer(
         self._inferring_functions = set()
         self._inferred_classes = set()
         self._inferring_classes = set()
-        self._catch_depth = 0
+        self._except_depth = 0
         self._match_narrowing_stack = []
         self._classes = {decl.name: decl for decl in module.declarations if isinstance(decl, HirClass)}
         self._protocols = {decl.name: decl for decl in module.declarations if isinstance(decl, HirProtocol)}
@@ -111,6 +111,9 @@ class TypeInferrer(
                 self._assigned.add(decl.name)
         for decl in module.declarations:
             self._infer_decl(decl)
+        for decl in module.declarations:
+            if isinstance(decl, HirClass):
+                self._check_explicit_protocol_impls(decl)
         # Register monomorphized instances
         for func in self._mono_instances:
             if func.name not in [d.name for d in module.declarations if hasattr(d, 'name')]:

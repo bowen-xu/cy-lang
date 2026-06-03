@@ -30,19 +30,54 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_len"), 5)
 
-    def test_len_supports_catch_message_str(self):
+    def test_str_subscript_read_is_rejected(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value = "hello"
+                    return value[0]
+            """)
+
+    def test_str_subscript_assignment_is_rejected(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value = "hello"
+                    value[0] = "H"
+                    return 0
+            """)
+
+    def test_str_slice_read_is_rejected(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value = "hello"
+                    part = value[1:3]
+                    return len(part)
+            """)
+
+    def test_str_slice_assignment_is_rejected(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value = "hello"
+                    value[1:3] = "yy"
+                    return 0
+            """)
+
+    def test_len_supports_except_message_str(self):
         module, ir = compile_source("""
             def main() -> int64:
                 try:
                     raise ValueError("bad")
                     return 0
-                catch ValueError as e:
+                except ValueError as e:
                     return len(e)
                 return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "catch_message_len"), 3)
+        self.assertEqual(jit_execute(linked, "except_message_len"), 3)
 
     def test_uncaught_stop_iteration_outside_for_lowers_to_trap(self):
         module, ir = compile_source("""
@@ -66,7 +101,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('unreachable', ir)
         self.assertNotIn('ret i64 0', ir)
 
-    def test_try_catch_runs_catch_and_skips_statements_after_raise(self):
+    def test_try_except_runs_except_and_skips_statements_after_raise(self):
         module, ir = compile_source("""
             def main() -> int64:
                 total = 1
@@ -74,7 +109,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     total = total + 10
                     raise StopIteration
                     total = total + 100
-                catch StopIteration:
+                except StopIteration:
                     total = total + 1000
                 return total
         """)
@@ -89,7 +124,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 total = 0
                 try:
                     raise StopIteration()
-                catch StopIteration:
+                except StopIteration:
                     total = 7
                 return total
         """)
@@ -97,16 +132,16 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_stop_iteration"), 7)
 
-    def test_try_catch_matches_later_builtin_exception_type(self):
+    def test_try_except_matches_later_builtin_exception_type(self):
         module, ir = compile_source("""
             def main() -> int64:
                 total = 0
                 try:
                     raise ValueError()
                     total = 100
-                catch StopIteration:
+                except StopIteration:
                     total = 1
-                catch ValueError:
+                except ValueError:
                     total = 2
                 return total
         """)
@@ -119,7 +154,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     raise ValueError("bad")
-                catch ValueError:
+                except ValueError:
                     return 7
                 return 0
         """)
@@ -143,13 +178,13 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_try_catch_exception_catches_regular_builtin_errors(self):
+    def test_try_except_exception_handles_regular_builtin_errors(self):
         module, ir = compile_source("""
             def main() -> int64:
                 total = 0
                 try:
                     raise RuntimeError
-                catch Exception:
+                except Exception:
                     total = 9
                 return total
         """)
@@ -157,15 +192,15 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_exception_base"), 9)
 
-    def test_try_catch_base_exception_catches_stop_iteration(self):
+    def test_try_except_base_exception_handles_stop_iteration(self):
         module, ir = compile_source("""
             def main() -> int64:
                 total = 0
                 try:
                     raise StopIteration
-                catch Exception:
+                except Exception:
                     total = 1
-                catch BaseException:
+                except BaseException:
                     total = 5
                 return total
         """)
@@ -173,80 +208,37 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_base_exception"), 5)
 
-    def test_try_catch_as_binds_builtin_exception_message(self):
+    def test_try_except_as_binds_builtin_exception_message(self):
         module, ir = compile_source("""
             def main() -> int64:
                 result = 0
                 try:
                     raise ValueError("bad")
-                catch ValueError as e:
+                except ValueError as e:
                     if e == "bad":
                         result = 1
                 return result
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "try_catch_as_message"), 1)
+        self.assertEqual(jit_execute(linked, "try_except_as_message"), 1)
 
-    def test_catch_as_binds_exception_record_type(self):
+    def test_except_as_binds_exception_record_type(self):
         module, ir = compile_source("""
             def main() -> int64:
                 try:
                     raise ValueError("bad")
-                catch ValueError as e:
+                except ValueError as e:
                     return len(e.message)
                 return 0
         """)
 
         main = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
         try_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirTry))
-        catch_decl = try_stmt._catch_decls[0]
-        self.assertEqual(repr(catch_decl.resolved_type), "Unresolved(ExceptionRecord)")
+        except_decl = try_stmt._except_decls[0]
+        self.assertEqual(repr(except_decl.resolved_type), "Unresolved(ExceptionRecord)")
 
-    def test_catch_as_exposes_message_field(self):
-        module, ir = compile_source("""
-            def main() -> int64:
-                try:
-                    raise ValueError("bad")
-                catch ValueError as e:
-                    return len(e.message)
-                return 0
-        """)
-
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "catch_message_field"), 3)
-
-    def test_catch_as_exposes_type_id_field(self):
-        module, ir = compile_source("""
-            def main() -> int64:
-                try:
-                    raise RuntimeError("bad")
-                catch RuntimeError as e:
-                    if e.type_id == type(RuntimeError):
-                        return 1
-                    return 0
-                return 0
-        """)
-
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "catch_type_id_field"), 1)
-
-    def test_catch_as_exposes_null_payload_field_for_builtin_exception(self):
-        module, ir = compile_source("""
-            def main() -> int64:
-                try:
-                    raise RuntimeError("bad")
-                catch RuntimeError as e:
-                    if e.payload == None:
-                        return 1
-                    return 0
-                return 0
-        """)
-
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "catch_payload_field_null"), 1)
-
-    def test_except_keyword_alias_catches_builtin_exception(self):
+    def test_except_as_exposes_message_field(self):
         module, ir = compile_source("""
             def main() -> int64:
                 try:
@@ -257,7 +249,85 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "except_keyword_alias"), 3)
+        self.assertEqual(jit_execute(linked, "except_message_field"), 3)
+
+    def test_except_as_exposes_type_id_field(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise RuntimeError("bad")
+                except RuntimeError as e:
+                    if e.type_id == type(RuntimeError):
+                        return 1
+                    return 0
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "except_type_id_field"), 1)
+
+    def test_except_binding_type_uses_runtime_exception_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise ValueError("bad")
+                except Exception as e:
+                    if type(e) == type(ValueError):
+                        return 1
+                    return 0
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "except_binding_runtime_type"), 1)
+
+    def test_except_binding_isinstance_uses_runtime_exception_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise ValueError("bad")
+                except BaseException as e:
+                    total = 0
+                    if isinstance(e, ValueError):
+                        total = total + 1
+                    if isinstance(e, Exception):
+                        total = total + 10
+                    if not isinstance(e, StopIteration):
+                        total = total + 100
+                    return total
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "except_binding_runtime_isinstance"), 111)
+
+    def test_except_as_exposes_null_payload_field_for_builtin_exception(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise RuntimeError("bad")
+                except RuntimeError as e:
+                    if e.payload == None:
+                        return 1
+                    return 0
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "except_payload_field_null"), 1)
+
+    def test_except_keyword_handles_builtin_exception(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise ValueError("bad")
+                except ValueError as e:
+                    return len(e.message)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "except_keyword"), 3)
 
     def test_finally_runs_after_normal_try_body(self):
         module, ir = compile_source("""
@@ -424,12 +494,12 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "finally_only_propagates"), 6)
 
-    def test_catch_as_payload_field_type_is_uref(self):
+    def test_except_as_payload_field_type_is_uref(self):
         module, ir = compile_source("""
             def main() -> int64:
                 try:
                     raise ValueError("bad")
-                catch ValueError as e:
+                except ValueError as e:
                     if e.payload == None:
                         return 1
                 return 0
@@ -437,8 +507,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         main = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
         try_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirTry))
-        catch_body = try_stmt.catch_clauses[0][2]
-        condition = catch_body[0].cond
+        except_body = try_stmt.except_clauses[0][2]
+        condition = except_body[0].cond
         self.assertEqual(repr(condition.left.resolved_type), "uref")
 
     def test_cross_function_exception_preserves_message_payload(self):
@@ -450,7 +520,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     fail()
-                catch RuntimeError as e:
+                except RuntimeError as e:
                     if e == "from leaf":
                         return 9
                 return 0
@@ -469,7 +539,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     fail()
-                catch RuntimeError as e:
+                except RuntimeError as e:
                     return len(e.message)
                 return 0
         """)
@@ -477,7 +547,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_message_field"), 9)
 
-    def test_user_exception_payload_can_be_recovered_in_catch(self):
+    def test_user_exception_payload_can_be_recovered_in_except(self):
         module, ir = compile_source("""
             class MyError(Exception):
                 def __init__(self, code: int64):
@@ -486,7 +556,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     raise MyError(42)
-                catch MyError as e:
+                except MyError as e:
                     p = ref[MyError].unsafe_cast(e.payload)
                     return p().code
                 return 0
@@ -494,9 +564,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         self.assertIn('%"__cy_exc_state_payload"', ir)
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_payload_catch"), 42)
+        self.assertEqual(jit_execute(linked, "user_exception_payload_except"), 42)
 
-    def test_user_exception_catch_as_binds_typed_ref(self):
+    def test_user_exception_except_as_binds_typed_ref(self):
         module, ir = compile_source("""
             class MyError(Exception):
                 def __init__(self, code: int64):
@@ -505,20 +575,20 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     raise MyError(44)
-                catch MyError as e:
+                except MyError as e:
                     return e().code
                 return 0
         """)
 
         main = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
         try_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirTry))
-        catch_decl = try_stmt._catch_decls[0]
-        self.assertEqual(repr(catch_decl.resolved_type), "ref[Unresolved(MyError)]")
+        except_decl = try_stmt._except_decls[0]
+        self.assertEqual(repr(except_decl.resolved_type), "ref[Unresolved(MyError)]")
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_catch_as_typed_ref"), 44)
+        self.assertEqual(jit_execute(linked, "user_exception_except_as_typed_ref"), 44)
 
-    def test_user_exception_catch_as_reads_field_directly(self):
+    def test_user_exception_except_as_reads_field_directly(self):
         module, ir = compile_source("""
             class MyError(Exception):
                 def __init__(self, code: int64):
@@ -527,13 +597,13 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     raise MyError(45)
-                catch MyError as e:
+                except MyError as e:
                     return e.code
                 return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_catch_as_direct_field"), 45)
+        self.assertEqual(jit_execute(linked, "user_exception_except_as_direct_field"), 45)
 
     def test_user_exception_can_raise_default_constructible_class_name(self):
         module, ir = compile_source("""
@@ -544,7 +614,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     raise MyError
-                catch MyError as e:
+                except MyError as e:
                     return e.code
                 return 0
         """)
@@ -576,7 +646,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_catch_type_requires_base_exception_subclass(self):
+    def test_except_type_requires_base_exception_subclass(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 class NotError:
@@ -585,12 +655,12 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 def main() -> int64:
                     try:
                         raise ValueError
-                    catch NotError:
+                    except NotError:
                         return 1
                     return 0
             """)
 
-    def test_builtin_exception_catch_matches_user_exception_subclass(self):
+    def test_builtin_exception_except_matches_user_exception_subclass(self):
         module, ir = compile_source("""
             class MyError(Exception):
                 def __init__(self, code: int64):
@@ -599,13 +669,13 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     raise MyError(47)
-                catch Exception:
+                except Exception:
                     return 47
                 return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "builtin_catch_matches_user_exception"), 47)
+        self.assertEqual(jit_execute(linked, "builtin_except_matches_user_exception"), 47)
 
     def test_user_exception_payload_propagates_across_function_call(self):
         module, ir = compile_source("""
@@ -620,7 +690,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     return fail()
-                catch MyError as e:
+                except MyError as e:
                     p = ref[MyError].unsafe_cast(e.payload)
                     return p().code
                 return 0
@@ -630,7 +700,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "user_exception_payload_cross_function"), 17)
 
-    def test_cross_function_user_exception_catch_as_typed_ref(self):
+    def test_cross_function_user_exception_except_as_typed_ref(self):
         module, ir = compile_source("""
             class MyError(Exception):
                 def __init__(self, code: int64):
@@ -643,7 +713,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     return fail()
-                catch MyError as e:
+                except MyError as e:
                     return e().code
                 return 0
         """)
@@ -661,7 +731,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 p: ref[MyError] = new MyError(51)
                 try:
                     raise p
-                catch MyError as e:
+                except MyError as e:
                     return e.code
                 return 0
         """)
@@ -679,7 +749,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 err = MyError(52)
                 try:
                     raise err
-                catch MyError as e:
+                except MyError as e:
                     return e.code
                 return 0
         """)
@@ -712,7 +782,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     p: ref[MyError] = new MyError(53)
                     try:
                         raise p
-                    catch MyError:
+                    except MyError:
                         pass
                     del p
                     return 0
@@ -735,7 +805,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 err = MyError(54)
                 try:
                     raise err
-                catch MyError as e:
+                except MyError as e:
                     return e.code + destroyed * 100
                 return 0
 
@@ -766,7 +836,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 global destroyed
                 try:
                     raise make_error()
-                catch MyError as e:
+                except MyError as e:
                     return e.code + destroyed * 100
                 return 0
 
@@ -795,9 +865,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 try:
                     try:
                         raise MyError(23)
-                    catch MyError:
+                    except MyError:
                         raise
-                catch MyError as e:
+                except MyError as e:
                     p = ref[MyError].unsafe_cast(e.payload)
                     return p().code
                 return 0
@@ -806,25 +876,25 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "user_exception_payload_bare_reraise"), 23)
 
-    def test_builtin_catch_binding_reraise_preserves_type_and_message(self):
+    def test_builtin_except_binding_reraise_preserves_type_and_message(self):
         module, ir = compile_source("""
             def main() -> int64:
                 try:
                     try:
                         raise ValueError("bad")
-                    catch ValueError as e:
+                    except ValueError as e:
                         raise e
-                catch RuntimeError:
+                except RuntimeError:
                     return 1
-                catch ValueError as e:
+                except ValueError as e:
                     return len(e.message)
                 return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "builtin_catch_binding_reraise"), 3)
+        self.assertEqual(jit_execute(linked, "builtin_except_binding_reraise"), 3)
 
-    def test_user_exception_catch_binding_reraise_preserves_payload(self):
+    def test_user_exception_except_binding_reraise_preserves_payload(self):
         module, ir = compile_source("""
             destroyed: int64 = 0
 
@@ -840,17 +910,17 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 try:
                     try:
                         raise MyError(29)
-                    catch MyError as e:
+                    except MyError as e:
                         raise e
-                catch MyError as e:
+                except MyError as e:
                     return e.code + destroyed * 100
                 return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_catch_binding_reraise"), 29)
+        self.assertEqual(jit_execute(linked, "user_exception_except_binding_reraise"), 29)
 
-    def test_uncaught_user_exception_catch_binding_reraise_cleans_payload_before_trap(self):
+    def test_uncaught_user_exception_except_binding_reraise_cleans_payload_before_trap(self):
         module, ir = compile_source("""
             class MyError(Exception):
                 def __init__(self, code: int64):
@@ -862,15 +932,15 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     raise MyError(30)
-                catch MyError as e:
+                except MyError as e:
                     raise e
                 return 0
         """)
 
-        catch_ir = ir[ir.index('catch_MyError:'):]
-        self.assertLess(catch_ir.index('call void @"MyError____del__"'), catch_ir.rindex('call void @"cy_panic_null_ref"()'))
+        except_ir = ir[ir.index('except_MyError:'):]
+        self.assertLess(except_ir.index('call void @"MyError____del__"'), except_ir.rindex('call void @"cy_panic_null_ref"()'))
 
-    def test_user_exception_payload_is_destroyed_after_catch_body(self):
+    def test_user_exception_payload_is_destroyed_after_except_body(self):
         module, ir = compile_source("""
             class MyError(Exception):
                 def __init__(self, code: int64):
@@ -883,7 +953,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 result = 0
                 try:
                     raise MyError(31)
-                catch MyError as e:
+                except MyError as e:
                     p = ref[MyError].unsafe_cast(e.payload)
                     result = p().code
                 return result
@@ -894,9 +964,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"MyError____del__"', main_ir)
         self.assertIn('call void @"cy_dealloc"', main_ir)
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_payload_cleanup_after_catch"), 31)
+        self.assertEqual(jit_execute(linked, "user_exception_payload_cleanup_after_except"), 31)
 
-    def test_user_exception_payload_is_destroyed_after_builtin_parent_catch(self):
+    def test_user_exception_payload_is_destroyed_after_builtin_parent_except(self):
         module, ir = compile_source("""
             destroyed: int64 = 0
 
@@ -921,9 +991,66 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('payload_cleanup_MyError:', main_ir)
         self.assertIn('call void @"MyError____del__"', main_ir)
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_payload_cleanup_parent_catch"), 1)
+        self.assertEqual(jit_execute(linked, "user_exception_payload_cleanup_parent_except"), 1)
 
-    def test_user_exception_payload_is_destroyed_before_catch_return(self):
+    def test_parent_except_binding_type_uses_user_exception_runtime_type(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def main() -> int64:
+                try:
+                    raise MyError(32)
+                except Exception as e:
+                    if type(e) == type(MyError):
+                        return 1
+                    return 0
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "parent_except_binding_user_runtime_type"), 1)
+
+    def test_user_exception_class_type_expr_returns_class_type_id(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                pass
+
+            def main() -> int64:
+                if type(MyError) == type(MyError):
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_class_type_expr"), 1)
+
+    def test_parent_except_binding_isinstance_uses_user_exception_runtime_type(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def main() -> int64:
+                try:
+                    raise MyError(32)
+                except BaseException as e:
+                    total = 0
+                    if isinstance(e, MyError):
+                        total = total + 1
+                    if isinstance(e, Exception):
+                        total = total + 10
+                    if isinstance(e, BaseException):
+                        total = total + 100
+                    return total
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "parent_except_binding_user_isinstance"), 111)
+
+    def test_user_exception_payload_is_destroyed_before_except_return(self):
         module, ir = compile_source("""
             class MyError(Exception):
                 def __init__(self, code: int64):
@@ -935,7 +1062,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     raise MyError(37)
-                catch MyError as e:
+                except MyError as e:
                     p = ref[MyError].unsafe_cast(e.payload)
                     value = p().code
                     return value
@@ -966,9 +1093,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 try:
                     try:
                         raise MyError(41)
-                    catch MyError:
+                    except MyError:
                         raise RuntimeError
-                catch RuntimeError:
+                except RuntimeError:
                     return destroyed
                 return 0
         """)
@@ -998,18 +1125,18 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertLess(main_ir.index('call void @"MyError____del__"'), main_ir.rindex('call void @"cy_panic_null_ref"()'))
         self.assertIn('call void @"cy_dealloc"', main_ir)
 
-    def test_try_catch_as_name_is_scoped_to_catch_body(self):
+    def test_try_except_as_name_is_scoped_to_except_body(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 def main() -> int64:
                     try:
                         raise ValueError
-                    catch ValueError as e:
+                    except ValueError as e:
                         pass
                     return e
             """)
 
-    def test_try_catch_catches_builtin_exception_from_called_function(self):
+    def test_try_except_handles_builtin_exception_from_called_function(self):
         module, ir = compile_source("""
             def fail() -> int64:
                 raise ValueError
@@ -1019,7 +1146,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 try:
                     value = fail()
                     return value
-                catch ValueError:
+                except ValueError:
                     return 7
                 return 0
         """)
@@ -1028,7 +1155,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('call i64 @"fail"({i64, i64, {i8*, i64}, i8*}* %"exc_state', ir)
         self.assertIn('%"__cy_exc_state_payload"', ir)
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "cross_function_catch"), 7)
+        self.assertEqual(jit_execute(linked, "cross_function_except"), 7)
 
     def test_uncaught_cross_function_exception_in_main_lowers_to_trap_after_call(self):
         module, ir = compile_source("""
@@ -1048,7 +1175,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"cy_panic_null_ref"()', cleanup_region)
         self.assertIn("unreachable", cleanup_region)
 
-    def test_try_catch_catches_builtin_exception_through_call_chain(self):
+    def test_try_except_handles_builtin_exception_through_call_chain(self):
         module, ir = compile_source("""
             def leaf() -> int64:
                 raise RuntimeError
@@ -1060,7 +1187,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     return middle()
-                catch RuntimeError:
+                except RuntimeError:
                     return 11
                 return 0
         """)
@@ -1068,7 +1195,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('define i64 @"leaf"({i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
         self.assertIn('define i64 @"middle"({i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "cross_function_chain_catch"), 11)
+        self.assertEqual(jit_execute(linked, "cross_function_chain_except"), 11)
 
     def test_cross_function_exception_skips_caller_statements_during_propagation(self):
         module, ir = compile_source("""
@@ -1088,9 +1215,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     return middle()
-                catch RuntimeError:
+                except RuntimeError:
                     return 11
-                catch ValueError:
+                except ValueError:
                     return 22
                 return 0
         """)
@@ -1098,7 +1225,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_skip_after_raise"), 11)
 
-    def test_cross_function_exception_runs_try_body_cleanup_before_catch(self):
+    def test_cross_function_exception_runs_try_body_cleanup_before_except(self):
         module, ir = compile_source("""
             class Tracked:
                 def __init__(self):
@@ -1115,20 +1242,20 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 try:
                     value = Tracked()
                     fail()
-                catch ValueError:
+                except ValueError:
                     return 3
                 return 0
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertIn("call_exception_cleanup", main_ir)
-        cleanup_ir = main_ir[main_ir.index('call_exception_cleanup:'):main_ir.index('catch_dispatch:')]
+        cleanup_ir = main_ir[main_ir.index('call_exception_cleanup:'):main_ir.index('except_dispatch:')]
         self.assertIn('call void @"Tracked____del__"', cleanup_ir)
         self.assertIn('br label %"try_check"', cleanup_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_cleanup"), 3)
 
-    def test_try_catch_catches_builtin_exception_from_method(self):
+    def test_try_except_handles_builtin_exception_from_method(self):
         module, ir = compile_source("""
             class Box:
                 def __init__(self):
@@ -1142,16 +1269,16 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 b = Box()
                 try:
                     return b.fail()
-                catch ValueError:
+                except ValueError:
                     return 7
                 return 0
         """)
 
         self.assertIn('define i64 @"Box__fail"({i64}* %"self", {i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "method_exception_catch"), 7)
+        self.assertEqual(jit_execute(linked, "method_exception_except"), 7)
 
-    def test_try_catch_catches_builtin_exception_from_value_constructor(self):
+    def test_try_except_handles_builtin_exception_from_value_constructor(self):
         module, ir = compile_source("""
             class Box:
                 def __init__(self):
@@ -1161,7 +1288,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 try:
                     b = Box()
                     return 1
-                catch ValueError:
+                except ValueError:
                     return 7
                 return 0
         """)
@@ -1171,7 +1298,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "constructor_exception_value"), 7)
 
-    def test_try_catch_catches_builtin_exception_from_new_constructor(self):
+    def test_try_except_handles_builtin_exception_from_new_constructor(self):
         module, ir = compile_source("""
             class Box:
                 def __init__(self):
@@ -1181,7 +1308,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 try:
                     p: ref[Box] = new Box()
                     return 1
-                catch ValueError:
+                except ValueError:
                     return 7
                 return 0
         """)
@@ -1232,9 +1359,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 b = Box()
                 try:
                     return b.middle()
-                catch RuntimeError:
+                except RuntimeError:
                     return 11
-                catch ValueError:
+                except ValueError:
                     return 22
                 return 0
         """)
@@ -1244,7 +1371,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "method_exception_chain"), 11)
 
-    def test_try_body_local_destructor_runs_before_catch_dispatch_on_raise(self):
+    def test_try_body_local_destructor_runs_before_except_dispatch_on_raise(self):
         module, ir = compile_source("""
             class Tracked:
                 def __init__(self):
@@ -1257,17 +1384,17 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 try:
                     value = Tracked()
                     raise ValueError
-                catch ValueError:
+                except ValueError:
                     return 1
                 return 0
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertLess(main_ir.index('call void @"Tracked____del__"'), main_ir.index('catch_dispatch:'))
+        self.assertLess(main_ir.index('call void @"Tracked____del__"'), main_ir.index('except_dispatch:'))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_cleanup_local"), 1)
 
-    def test_try_outer_local_is_not_cleaned_before_catch_dispatch(self):
+    def test_try_outer_local_is_not_cleaned_before_except_dispatch(self):
         module, ir = compile_source("""
             class Tracked:
                 def __init__(self):
@@ -1283,20 +1410,20 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 outer = Tracked()
                 try:
                     raise ValueError
-                catch ValueError:
+                except ValueError:
                     return outer.value()
                 return 0
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         raise_path_ir = ir_block(main_ir, "call_no_exception")
-        catch_return_ir = ir_block(main_ir, "call_no_exception_1")
+        except_return_ir = ir_block(main_ir, "call_no_exception_1")
         self.assertNotIn('call void @"Tracked____del__"', raise_path_ir)
-        self.assertIn('call void @"Tracked____del__"', catch_return_ir)
+        self.assertIn('call void @"Tracked____del__"', except_return_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_cleanup_outer"), 4)
 
-    def test_catch_body_local_destructor_runs_before_after_catch(self):
+    def test_except_body_local_destructor_runs_before_after_except(self):
         module, ir = compile_source("""
             class Tracked:
                 def __init__(self):
@@ -1309,19 +1436,19 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 result = 0
                 try:
                     raise ValueError
-                catch ValueError:
+                except ValueError:
                     value = Tracked()
                     result = 5
                 return result
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        catch_ir = main_ir[main_ir.index('catch_ValueError:'):]
-        self.assertLess(catch_ir.index('call void @"Tracked____del__"'), catch_ir.index('br label %"after_catch"'))
+        except_ir = main_ir[main_ir.index('except_ValueError:'):]
+        self.assertLess(except_ir.index('call void @"Tracked____del__"'), except_ir.index('br label %"after_except"'))
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "catch_cleanup_local"), 5)
+        self.assertEqual(jit_execute(linked, "except_cleanup_local"), 5)
 
-    def test_catch_body_local_destructor_runs_before_return(self):
+    def test_except_body_local_destructor_runs_before_return(self):
         module, ir = compile_source("""
             class Tracked:
                 def __init__(self):
@@ -1333,7 +1460,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     raise ValueError
-                catch ValueError:
+                except ValueError:
                     value = Tracked()
                     return 7
                 return 0
@@ -1342,42 +1469,42 @@ class ExceptionIntegrationTests(unittest.TestCase):
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertLess(main_ir.index('call void @"Tracked____del__"'), main_ir.index('ret i64 7'))
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "catch_cleanup_return"), 7)
+        self.assertEqual(jit_execute(linked, "except_cleanup_return"), 7)
 
-    def test_raise_inside_catch_without_outer_try_lowers_to_trap(self):
+    def test_raise_inside_except_without_outer_try_lowers_to_trap(self):
         module, ir = compile_source("""
             def main() -> int64:
                 try:
                     raise ValueError
-                catch ValueError:
+                except ValueError:
                     raise RuntimeError
                 return 9
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        catch_entry_ir = ir_block(main_ir, "catch_ValueError")
-        catch_region = main_ir[main_ir.index('catch_ValueError:'):]
-        self.assertIn('call void @"cy_panic_null_ref"()', catch_region)
-        self.assertIn('unreachable', catch_region)
-        self.assertNotIn('br label %"after_catch"', catch_entry_ir)
+        except_entry_ir = ir_block(main_ir, "except_ValueError")
+        except_region = main_ir[main_ir.index('except_ValueError:'):]
+        self.assertIn('call void @"cy_panic_null_ref"()', except_region)
+        self.assertIn('unreachable', except_region)
+        self.assertNotIn('br label %"after_except"', except_entry_ir)
 
-    def test_raise_inside_catch_can_be_caught_by_outer_try(self):
+    def test_raise_inside_except_can_be_caught_by_outer_try(self):
         module, ir = compile_source("""
             def main() -> int64:
                 try:
                     try:
                         raise ValueError
-                    catch ValueError:
+                    except ValueError:
                         raise RuntimeError
-                catch RuntimeError:
+                except RuntimeError:
                     return 4
                 return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "catch_reraise_outer"), 4)
+        self.assertEqual(jit_execute(linked, "except_reraise_outer"), 4)
 
-    def test_bare_raise_outside_catch_is_rejected(self):
+    def test_bare_raise_outside_except_is_rejected(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 def main() -> int64:
@@ -1385,13 +1512,13 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_bare_raise_inside_nested_function_in_catch_is_rejected(self):
+    def test_bare_raise_inside_nested_function_in_except_is_rejected(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 def main() -> int64:
                     try:
                         raise ValueError
-                    catch ValueError:
+                    except ValueError:
                         def inner() -> int64:
                             raise
                             return 0
@@ -1399,37 +1526,97 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_bare_raise_inside_catch_without_outer_try_lowers_to_trap(self):
+    def test_bare_raise_inside_except_without_outer_try_lowers_to_trap(self):
         module, ir = compile_source("""
             def main() -> int64:
                 try:
                     raise ValueError
-                catch ValueError:
+                except ValueError:
                     raise
                 return 9
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        catch_entry_ir = ir_block(main_ir, "catch_ValueError")
-        catch_region = main_ir[main_ir.index('catch_ValueError:'):]
-        self.assertIn('call void @"cy_panic_null_ref"()', catch_region)
-        self.assertIn('unreachable', catch_region)
-        self.assertNotIn('br label %"after_catch"', catch_entry_ir)
+        except_entry_ir = ir_block(main_ir, "except_ValueError")
+        except_region = main_ir[main_ir.index('except_ValueError:'):]
+        self.assertIn('call void @"cy_panic_null_ref"()', except_region)
+        self.assertIn('unreachable', except_region)
+        self.assertNotIn('br label %"after_except"', except_entry_ir)
 
-    def test_bare_raise_inside_catch_reraises_original_exception_to_outer_try(self):
+    def test_bare_raise_inside_except_reraises_original_exception_to_outer_try(self):
         module, ir = compile_source("""
             def main() -> int64:
                 try:
                     try:
                         raise ValueError
-                    catch ValueError:
+                    except ValueError:
                         raise
-                catch RuntimeError:
+                except RuntimeError:
                     return 1
-                catch ValueError:
+                except ValueError:
                     return 7
                 return 0
         """)
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "bare_reraise_outer"), 7)
+
+    def test_destructor_cannot_raise_exception(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Box:
+                    def __del__(self):
+                        raise ValueError
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_exception_propagating_function(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def fail():
+                    raise RuntimeError
+
+                class Box:
+                    def __del__(self):
+                        fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_exception_propagating_method(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Helper:
+                    def fail(self):
+                        raise RuntimeError
+
+                class Box:
+                    def __del__(self):
+                        h = Helper()
+                        h.fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_runtime_function_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def inc(x: int64) -> int64:
+                    return x + 1
+
+                class Box:
+                    def __del__(self):
+                        f: callable[[int64], int64] = inc
+                        f(1)
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)

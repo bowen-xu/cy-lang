@@ -4,7 +4,7 @@
 
 ## P0：当前正确性缺口
 
-- [ ] **消除剩余异常 stub** — `try/raise` 仍是 flag stub，缺异常对象、类型匹配、`catch as` 绑定和跨函数传播；循环内 `raise StopIteration` 已支持为 break。
+- [ ] **消除剩余异常 stub** — `try/raise` 仍是 flag stub，缺异常对象、类型匹配、`except as` 绑定和跨函数传播；循环内 `raise StopIteration` 已支持为 break。
 - [ ] **补齐动态类型反射** — `isinstance/type` 目前仅支持静态 primitive/class，variant/继承动态场景仍待实现。
 
 ## 类型系统与语义分析
@@ -41,7 +41,7 @@
 
 ## 控制流与异常
 
-- [ ] **真实异常模型** — `try/raise` 当前是 flag stub；需异常对象、类型匹配、`catch ... as` 绑定、传播和 cleanup。
+- [ ] **真实异常模型** — `try/raise` 当前是 flag stub；需异常对象、类型匹配、`except ... as` 绑定、传播和 cleanup。
 - [ ] **StopIteration 语义** — for 循环体内 `raise StopIteration` 应等价 break；iterator `__next__` 抛出 StopIteration 应正常终止。
 - [ ] **通用迭代器 for** — `_lower_for_general()` 只裸调用 `__iter__`/`__next__`，需接入协议检查和结束条件。
 - [ ] **range 语义（部分完成）** — 已支持字面量/动态负步长和编译期 step=0 诊断；动态 step=0 当前表现为空迭代，长期考虑切换到 `builtins/range.cy` 的 Iterator 实现。

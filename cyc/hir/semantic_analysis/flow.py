@@ -8,6 +8,7 @@ from cyc.hir.nodes import (
     HirContinue,
     HirFor,
     HirIf,
+    HirMatch,
     HirPrimitiveType,
     HirRefType,
     HirRaise,
@@ -44,18 +45,22 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
     def _infer_flow_body(self, body) -> tuple[set[str], set[str]]:
         for stmt in body:
             self._infer_stmt(stmt)
+            if self._stmt_stops_current_flow(stmt):
+                break
         return self._flow_snapshot()
 
     def _infer_if_stmt(self, stmt: HirIf) -> None:
         self._infer_expr(stmt.cond)
         incoming = self._flow_snapshot()
-        branch_states: list[tuple[set[str], set[str]]] = []
+        fallthrough_states: list[tuple[set[str], set[str]]] = []
         fallthrough_possible = True
 
         cond_value = self._const_bool(stmt.cond)
         if cond_value is not False:
             self._flow_restore(incoming)
-            branch_states.append(self._infer_flow_body(stmt.then_body))
+            branch_state = self._infer_flow_body(stmt.then_body)
+            if self._block_can_fallthrough(stmt.then_body):
+                fallthrough_states.append(branch_state)
         if cond_value is True:
             fallthrough_possible = False
 
@@ -67,17 +72,24 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             cond_value = self._const_bool(cond)
             if cond_value is not False:
                 self._flow_restore(incoming)
-                branch_states.append(self._infer_flow_body(body))
+                branch_state = self._infer_flow_body(body)
+                if self._block_can_fallthrough(body):
+                    fallthrough_states.append(branch_state)
             if cond_value is True:
                 fallthrough_possible = False
 
         if stmt.else_body and fallthrough_possible:
             self._flow_restore(incoming)
-            branch_states.append(self._infer_flow_body(stmt.else_body))
+            branch_state = self._infer_flow_body(stmt.else_body)
+            if self._block_can_fallthrough(stmt.else_body):
+                fallthrough_states.append(branch_state)
         elif fallthrough_possible:
-            branch_states.append((set(incoming[0]), set(incoming[1])))
+            fallthrough_states.append((set(incoming[0]), set(incoming[1])))
 
-        self._flow_restore(self._flow_intersection(branch_states))
+        if fallthrough_states:
+            self._flow_restore(self._flow_intersection(fallthrough_states))
+        else:
+            self._flow_restore(incoming)
 
     def _infer_while_stmt(self, stmt: HirWhile) -> None:
         self._infer_expr(stmt.cond)
@@ -117,6 +129,22 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
                     return break_states
                 self._flow_restore(fallthrough_state)
                 continue
+            if isinstance(child, HirMatch):
+                before_match = self._flow_snapshot()
+                case_breaks, fallthrough_state = self._collect_break_states_in_match(child, before_match)
+                break_states.extend(case_breaks)
+                if fallthrough_state is None:
+                    return break_states
+                self._flow_restore(fallthrough_state)
+                continue
+            if isinstance(child, HirTry):
+                before_try = self._flow_snapshot()
+                try_breaks, fallthrough_state = self._collect_break_states_in_try(child, before_try)
+                break_states.extend(try_breaks)
+                if fallthrough_state is None:
+                    return break_states
+                self._flow_restore(fallthrough_state)
+                continue
             self._infer_stmt(child)
         return break_states
 
@@ -139,6 +167,101 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         if not fallthrough_states:
             return branch_breaks, None
         return branch_breaks, self._flow_intersection(fallthrough_states)
+
+    def _collect_break_states_in_match(
+        self,
+        stmt: HirMatch,
+        incoming: tuple[set[str], set[str]],
+    ) -> tuple[list[tuple[set[str], set[str]]], tuple[set[str], set[str]] | None]:
+        case_breaks: list[tuple[set[str], set[str]]] = []
+        fallthrough_states: list[tuple[set[str], set[str]]] = []
+        has_wildcard = False
+        for case in stmt.cases:
+            if self._match_case_is_statically_unreachable(stmt, case):
+                continue
+            self._flow_restore(incoming)
+            narrowed_subject = getattr(case, "narrowed_subject_decl", None)
+            if isinstance(narrowed_subject, HirVarDecl):
+                narrowed_subject.type_annotation = case.pattern_type
+                narrowed_subject.resolved_type = case.pattern_type
+                self._assigned.add(narrowed_subject.name)
+            if case.bind_name:
+                self._assigned.add(case.bind_name)
+            self._mark_match_pattern_bindings_assigned(case)
+            self._push_match_case_narrowing(stmt, case)
+            try:
+                case_breaks.extend(self._collect_break_states_in_block(case.body))
+            finally:
+                self._match_narrowing_stack.pop()
+            if self._block_can_fallthrough(case.body):
+                fallthrough_states.append(self._flow_snapshot())
+            if case.kind == "wildcard":
+                has_wildcard = True
+                break
+        if not has_wildcard:
+            fallthrough_states.append(incoming)
+        if not fallthrough_states:
+            return case_breaks, None
+        return case_breaks, self._flow_intersection(fallthrough_states)
+
+    def _collect_break_states_in_try(
+        self,
+        stmt: HirTry,
+        incoming: tuple[set[str], set[str]],
+    ) -> tuple[list[tuple[set[str], set[str]]], tuple[set[str], set[str]] | None]:
+        self._flow_restore(incoming)
+        body_breaks = self._collect_break_states_in_block(stmt.body)
+        body_state = self._flow_snapshot()
+        all_branch_states = [body_state, *body_breaks]
+        fallthrough_states = [body_state] if self._block_can_fallthrough(stmt.body) else []
+        break_states = list(body_breaks)
+        try_deleted_delta = body_state[1] - incoming[1]
+        except_decls = getattr(stmt, "_except_decls", [])
+
+        for index, (exc_type, as_name, body) in enumerate(stmt.except_clauses):
+            self._flow_restore(incoming)
+            self._deleted_refs.update(try_deleted_delta)
+            self._check_except_exception_type(exc_type)
+            if as_name:
+                except_decl = except_decls[index] if index < len(except_decls) else None
+                if isinstance(except_decl, HirVarDecl):
+                    except_decl.resolved_type = self._except_binding_inferred_type(exc_type, except_decl)
+                self._assigned.add(as_name)
+            self._except_depth += 1
+            try:
+                except_breaks = self._collect_break_states_in_block(body)
+                assigned, deleted_refs = self._flow_snapshot()
+            finally:
+                self._except_depth -= 1
+            if as_name and as_name not in incoming[0]:
+                assigned.discard(as_name)
+            except_state = (assigned, deleted_refs)
+            break_states.extend(except_breaks)
+            all_branch_states.extend([except_state, *except_breaks])
+            if self._block_can_fallthrough(body):
+                fallthrough_states.append(except_state)
+
+        all_branch_state = self._flow_intersection(all_branch_states)
+        post_try_state = self._flow_intersection(fallthrough_states) if fallthrough_states else incoming
+        if not stmt.finally_body:
+            return break_states, post_try_state if fallthrough_states else None
+
+        self._flow_restore(all_branch_state)
+        self._infer_flow_body(stmt.finally_body)
+        after_finally_state = self._flow_snapshot()
+        if not self._block_can_fallthrough(stmt.finally_body):
+            return [], None
+        finally_assigned = after_finally_state[0] - all_branch_state[0]
+        finally_deleted_refs = after_finally_state[1] - all_branch_state[1]
+        break_states = [
+            (assigned | finally_assigned, deleted_refs | finally_deleted_refs)
+            for assigned, deleted_refs in break_states
+        ]
+        fallthrough_state = (
+            post_try_state[0] | finally_assigned,
+            post_try_state[1] | finally_deleted_refs,
+        ) if fallthrough_states else None
+        return break_states, fallthrough_state
 
     def _reachable_if_branch_specs(self, stmt: HirIf) -> list[list[HirStatement]]:
         specs: list[list[HirStatement]] = []
@@ -176,7 +299,7 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
 
     def _block_can_fallthrough(self, body: list[HirStatement]) -> bool:
         for child in body:
-            if isinstance(child, (HirBreak, HirContinue, HirRaise, HirReturn)):
+            if self._stmt_stops_current_flow(child):
                 return False
             if isinstance(child, HirIf):
                 branch_specs = self._reachable_if_branch_specs(child)
@@ -185,6 +308,23 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
                 if not any(self._block_can_fallthrough(branch) for branch in branch_specs):
                     return False
         return True
+
+    def _if_can_fallthrough(self, stmt: HirIf) -> bool:
+        branch_specs = self._reachable_if_branch_specs(stmt)
+        if not branch_specs or self._if_has_implicit_fallthrough(stmt):
+            return True
+        return any(self._block_can_fallthrough(branch) for branch in branch_specs)
+
+    def _stmt_stops_current_flow(self, stmt: HirStatement) -> bool:
+        if isinstance(stmt, (HirBreak, HirContinue, HirRaise, HirReturn)):
+            return True
+        if isinstance(stmt, HirIf):
+            return not self._if_can_fallthrough(stmt)
+        if isinstance(stmt, HirMatch):
+            return not self._match_can_fallthrough(stmt)
+        if isinstance(stmt, HirTry):
+            return not self._try_can_fallthrough(stmt)
+        return False
 
     def _const_bool(self, expr) -> bool | None:
         try:
@@ -201,42 +341,67 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         incoming = self._flow_snapshot()
 
         body_state = self._infer_flow_body(stmt.body)
-        branch_states = [body_state]
+        all_branch_states = [body_state]
+        fallthrough_states = [body_state] if self._block_can_fallthrough(stmt.body) else []
         try_deleted_delta = body_state[1] - incoming[1]
-        catch_decls = getattr(stmt, "_catch_decls", [])
+        except_decls = getattr(stmt, "_except_decls", [])
 
-        for index, (exc_type, as_name, body) in enumerate(stmt.catch_clauses):
+        for index, (exc_type, as_name, body) in enumerate(stmt.except_clauses):
             self._flow_restore(incoming)
             self._deleted_refs.update(try_deleted_delta)
-            self._check_catch_exception_type(exc_type)
+            self._check_except_exception_type(exc_type)
             if as_name:
-                catch_decl = catch_decls[index] if index < len(catch_decls) else None
-                if isinstance(catch_decl, HirVarDecl):
-                    catch_decl.resolved_type = self._catch_binding_inferred_type(exc_type, catch_decl)
+                except_decl = except_decls[index] if index < len(except_decls) else None
+                if isinstance(except_decl, HirVarDecl):
+                    except_decl.resolved_type = self._except_binding_inferred_type(exc_type, except_decl)
                 self._assigned.add(as_name)
-            self._catch_depth += 1
+            self._except_depth += 1
             try:
                 assigned, deleted_refs = self._infer_flow_body(body)
             finally:
-                self._catch_depth -= 1
+                self._except_depth -= 1
             if as_name and as_name not in incoming[0]:
                 assigned.discard(as_name)
-            branch_states.append((assigned, deleted_refs))
+            except_state = (assigned, deleted_refs)
+            all_branch_states.append(except_state)
+            if self._block_can_fallthrough(body):
+                fallthrough_states.append(except_state)
 
-        self._flow_restore(self._flow_intersection(branch_states))
+        all_branch_state = self._flow_intersection(all_branch_states)
+        if fallthrough_states:
+            post_try_state = self._flow_intersection(fallthrough_states)
+        else:
+            post_try_state = incoming
         if stmt.finally_body:
+            self._flow_restore(all_branch_state)
             self._infer_flow_body(stmt.finally_body)
+            after_finally_state = self._flow_snapshot()
+            finally_assigned = after_finally_state[0] - all_branch_state[0]
+            finally_deleted_refs = after_finally_state[1] - all_branch_state[1]
+            self._flow_restore((
+                post_try_state[0] | finally_assigned,
+                post_try_state[1] | finally_deleted_refs,
+            ))
+        else:
+            self._flow_restore(post_try_state)
 
-    def _catch_binding_inferred_type(self, exc_type: str, catch_decl: HirVarDecl) -> HirUnresolvedType | HirRefType:
-        if catch_decl.type_annotation is not None:
-            return self._resolve_type(catch_decl.type_annotation)
+    def _try_can_fallthrough(self, stmt: HirTry) -> bool:
+        if stmt.finally_body and not self._block_can_fallthrough(stmt.finally_body):
+            return False
+        if self._block_can_fallthrough(stmt.body):
+            return True
+        return any(self._block_can_fallthrough(body) for _exc_type, _as_name, body in stmt.except_clauses)
+
+    def _except_binding_inferred_type(self, exc_type: str, except_decl: HirVarDecl) -> HirUnresolvedType | HirRefType:
+        if except_decl.type_annotation is not None:
+            return self._resolve_type(except_decl.type_annotation)
         if exc_type in getattr(self, "_classes", {}):
             return HirRefType(inner=HirUnresolvedType(name=exc_type))
         return HirUnresolvedType(name="ExceptionRecord")
 
-    def _check_catch_exception_type(self, exc_type: str) -> None:
+    def _check_except_exception_type(self, exc_type: str) -> None:
         if exc_type in BUILTIN_EXCEPTIONS:
             return
         if exc_type in getattr(self, "_classes", {}) and self._is_exception_class_name(exc_type):
             return
-        raise self._type_error_cls(f"catch type {exc_type} must inherit BaseException")
+        raise self._type_error_cls(f"except type {exc_type} must inherit BaseException")

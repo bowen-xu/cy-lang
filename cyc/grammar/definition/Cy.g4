@@ -160,7 +160,7 @@ protocol_member
     ;
 
 class_def
-    : decorator* 'class' NAME generic_params? (LPAREN type_expr? RPAREN)? ':' NEWLINE block
+    : decorator* 'class' NAME generic_params? (LPAREN type_expr (',' type_expr)* RPAREN)? ':' NEWLINE block
     ;
 
 // --- Block ---
@@ -245,8 +245,7 @@ tuple_match_pattern_element
     ;
 
 class_match_pattern
-    : type_name=NAME LPAREN class_match_pattern_field (',' class_match_pattern_field)* ','? RPAREN
-    | type_name=NAME LPAREN class_match_pattern_element (',' class_match_pattern_element)* ','? RPAREN
+    : type_name=NAME LPAREN (class_match_pattern_field | class_match_pattern_element) (',' (class_match_pattern_field | class_match_pattern_element))* ','? RPAREN
     ;
 
 class_match_pattern_field
@@ -273,11 +272,11 @@ for_stmt
     ;
 
 try_stmt
-    : 'try' ':' NEWLINE block NEWLINE* catch_clause* finally_clause?
+    : 'try' ':' NEWLINE block NEWLINE* except_clause* finally_clause?
     ;
 
-catch_clause
-    : ('catch' | 'except') NAME ('as' NAME)? ':' NEWLINE block
+except_clause
+    : 'except' NAME ('as' NAME)? ':' NEWLINE block
     ;
 
 finally_clause
@@ -512,7 +511,7 @@ DEF: 'def';          CLASS: 'class';
 IF: 'if';            ELIF: 'elif';        ELSE: 'else';
 MATCH: 'match';      CASE: 'case';
 WHILE: 'while';      FOR: 'for';          IN: 'in';
-TRY: 'try';          CATCH: 'catch';      EXCEPT: 'except';    FINALLY: 'finally';    RAISE: 'raise';
+TRY: 'try';          EXCEPT: 'except';    FINALLY: 'finally';  RAISE: 'raise';
 RETURN: 'return';    BREAK: 'break';      CONTINUE: 'continue';
 PASS: 'pass';        DEL: 'del';          NEW: 'new';
 IMPORT: 'import';    FROM: 'from';        AS: 'as';

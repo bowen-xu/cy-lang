@@ -40,10 +40,8 @@ class Opcode(Enum):
     TRAP = auto()
     # Call
     CALL = auto()
+    CALLABLE_COPY = auto()
     CALLABLE_FREE = auto()
-    CAPTURE_CELL_NEW = auto()
-    CAPTURE_CELL_RETAIN = auto()
-    CAPTURE_CELL_FREE = auto()
     ITERATOR_FREE = auto()
     DICT_VIEW_FREE = auto()
     # Struct

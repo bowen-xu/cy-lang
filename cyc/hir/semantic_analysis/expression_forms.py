@@ -75,7 +75,7 @@ class ExpressionFormInferenceMixin:
         if (
             isinstance(expr.obj, HirNameRef)
             and isinstance(expr.obj.resolved_def, HirVarDecl)
-            and getattr(expr.obj.resolved_def, "_catch_exception_binding", False)
+            and getattr(expr.obj.resolved_def, "_except_exception_binding", False)
         ):
             if expr.name == "message":
                 expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.STR)
@@ -118,6 +118,8 @@ class ExpressionFormInferenceMixin:
         if isinstance(obj_type, HirCrefType):
             expr.obj = self._coerce_cref_rvalue(expr.obj)
             obj_type = self._resolve_type(expr.obj.resolved_type)
+        if isinstance(obj_type, HirPrimitiveType) and obj_type.kind == PrimitiveKind.STR:
+            raise self._type_error_cls("str is immutable and does not support subscript or slice access")
         idx = expr.index
         if isinstance(idx, HirSlice):
             self._infer_slice(idx)

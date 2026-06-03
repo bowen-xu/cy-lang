@@ -39,8 +39,11 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
     def _emit_vref_call(self, instr) -> None:
         vref_value = self._get_operand(instr.lhs)
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
-        if "check_type_id" in meta:
+        if "check_type_id" in meta or "check_type_ids" in meta:
             self._emit_vref_type_check(instr, vref_value, meta)
+            return
+        if meta.get("extract_type_id"):
+            self._emit_vref_extract_type_id(instr, vref_value)
             return
         if meta.get("extract_object"):
             self._emit_vref_extract_object(instr, vref_value, meta)
@@ -64,7 +67,10 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         self._builder.position_at_end(load_block)
         vtable = self._builder.load(vtable_ptr, name="vref_match_table_value")
         actual_type_id = self._builder.extract_value(vtable, 2, name="vref_cast_type_id")
-        is_match = self._vref_type_id_match(actual_type_id, meta.get("check_type_ids", [meta["check_type_id"]]))
+        expected_type_ids = meta.get("check_type_ids")
+        if expected_type_ids is None:
+            expected_type_ids = [meta["check_type_id"]]
+        is_match = self._vref_type_id_match(actual_type_id, expected_type_ids)
         self._builder.branch(done_block)
         load_block = self._builder.block
 
@@ -73,6 +79,15 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         result.add_incoming(ll.Constant(ll.IntType(1), 0), current)
         result.add_incoming(is_match, load_block)
         self._bind_mir_var(instr.dest, result)
+
+    def _emit_vref_extract_type_id(self, instr, vref_value: ll.Value) -> None:
+        obj_ptr = self._builder.extract_value(vref_value, 0, name="vref_type_obj")
+        vtable_ptr = self._builder.extract_value(vref_value, 1, name="vref_type_table")
+        self._trap_if_null(obj_ptr, "null_vref_type")
+        self._trap_if_null(vtable_ptr, "null_vref_type_table")
+        vtable = self._builder.load(vtable_ptr, name="vref_type_table_value")
+        actual_type_id = self._builder.extract_value(vtable, 2, name=instr.dest.name.strip("%"))
+        self._bind_mir_var(instr.dest, actual_type_id)
 
     def _emit_vref_extract_object(self, instr, vref_value: ll.Value, meta: dict) -> None:
         obj_ptr = self._builder.extract_value(vref_value, 0, name=instr.dest.name.strip("%"))

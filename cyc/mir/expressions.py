@@ -280,9 +280,9 @@ class ExpressionLoweringMixin:
                 lhs=MirOperand(kind="var", value=narrowed),
             ))
             return v, expr.resolved_type
-        catch_field = self._lower_catch_exception_attr_expr(expr)
-        if catch_field is not None:
-            return catch_field
+        except_field = self._lower_except_exception_attr_expr(expr)
+        if except_field is not None:
+            return except_field
         obj_resolved_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
         if self._is_lowerable_lvalue_expr(expr.obj) and isinstance(obj_resolved_type, HirUnresolvedType):
             obj_var = self._lower_lvalue_addr(expr.obj)
@@ -306,31 +306,31 @@ class ExpressionLoweringMixin:
         return v, None
 
     def _lower_exception_record_message_expr(self, expr: HirNameRef) -> tuple[MirVar, Any]:
-        if not isinstance(expr.resolved_def, HirVarDecl) or not getattr(expr.resolved_def, "_catch_exception_binding", False):
+        if not isinstance(expr.resolved_def, HirVarDecl) or not getattr(expr.resolved_def, "_except_exception_binding", False):
             return self._lower_name_ref_expr(expr)
-        slot = getattr(expr.resolved_def, "_catch_message_slot", None)
+        slot = getattr(expr.resolved_def, "_except_message_slot", None)
         if slot is None:
             return self._lower_name_ref_expr(expr)
         return self._load_str(slot, f"{expr.name}_message_value"), HirPrimitiveType(kind=PrimitiveKind.STR)
 
-    def _lower_catch_exception_attr_expr(self, expr: HirAttr) -> tuple[MirVar, Any] | None:
+    def _lower_except_exception_attr_expr(self, expr: HirAttr) -> tuple[MirVar, Any] | None:
         if not isinstance(expr.obj, HirNameRef) or not isinstance(expr.obj.resolved_def, HirVarDecl):
             return None
-        catch_decl = expr.obj.resolved_def
-        if not getattr(catch_decl, "_catch_exception_binding", False):
+        except_decl = expr.obj.resolved_def
+        if not getattr(except_decl, "_except_exception_binding", False):
             return None
         if expr.name == "message":
-            slot = getattr(catch_decl, "_catch_message_slot", None)
+            slot = getattr(except_decl, "_except_message_slot", None)
             if slot is None:
                 return None
             return self._load_str(slot, f"{expr.obj.name}_message_field"), expr.resolved_type
         if expr.name == "type_id":
-            slot = getattr(catch_decl, "_catch_type_id_slot", None)
+            slot = getattr(except_decl, "_except_type_id_slot", None)
             if slot is None:
                 return None
             return self._load_int64(slot, f"{expr.obj.name}_type_id_field"), expr.resolved_type
         if expr.name == "payload":
-            slot = getattr(catch_decl, "_catch_payload_slot", None)
+            slot = getattr(except_decl, "_except_payload_slot", None)
             if slot is None:
                 return None
             return self._load_payload(slot, f"{expr.obj.name}_payload_field"), expr.resolved_type

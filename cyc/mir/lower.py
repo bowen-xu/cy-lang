@@ -91,7 +91,6 @@ class MirLowerer(
         self._nested_function_names: dict[int, str] = {}
         self._nested_function_counter = 0
         self._by_ref_capture_names: set[str] = set()
-        self._heap_capture_cell_names: set[str] = set()
         self._global_var_map: dict[str, MirVar] = {}
         self._module_global_decls: list[HirVarDecl] = []
         self._global_init_stack: list[tuple[MirVar, str]] = []
@@ -213,6 +212,19 @@ class MirLowerer(
                     lhs=MirOperand(kind='var', value=val),
                 ))
                 val = load_v
+            elif isinstance(self._canonical_type(mf.return_type), HirFuncType):
+                if bool(getattr(val, "_callable_env_owned", False)):
+                    val._callable_env_moved = True
+                else:
+                    copy_v = mf.new_var("callable_ret")
+                    copy_v.type = mf.return_type
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.CALLABLE_COPY,
+                        dest=copy_v,
+                        lhs=MirOperand(kind='var', value=val),
+                        rhs=MirOperand(kind='const', value={"type": mf.return_type}),
+                    ))
+                    val = copy_v
             self._emit_active_finally_bodies()
             if self._current_block.terminator is not None:
                 return

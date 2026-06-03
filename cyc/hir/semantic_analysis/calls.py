@@ -64,6 +64,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         expr.resolved_func = selected
         expr.resolved_type = self._resolve_type(selected.return_type) if selected.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         self._check_call_kwargs(selected, expr)
+        self._check_destructor_call_boundary(selected)
         return True
 
     def _resolve_module_function_call(self, module, expr: HirCall, fallback: HirFunction) -> HirFunction:

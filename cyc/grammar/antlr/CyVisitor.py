@@ -219,8 +219,8 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by CyParser#catch_clause.
-    def visitCatch_clause(self, ctx:CyParser.Catch_clauseContext):
+    # Visit a parse tree produced by CyParser#except_clause.
+    def visitExcept_clause(self, ctx:CyParser.Except_clauseContext):
         return self.visitChildren(ctx)
 
 

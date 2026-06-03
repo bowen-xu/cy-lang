@@ -113,7 +113,7 @@ cy-lang/
   ├─[4] MIR Lowering
   │     ├─ Monomorphization   — 模板/泛型单态化
   │     ├─ Control Flow       — HIR 表达式 → CFG + 基本块
-  │     ├─ Exception Lowering — try/catch → 跳转表
+  │     ├─ Exception Lowering — try/except → 跳转表
   │     └─ Memory Layout      — 类型 → LLVM 类型映射
   │     生成：MIR (CFG + 三地址码)
   │

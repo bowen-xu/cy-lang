@@ -585,14 +585,14 @@ class HirGlobal(HirStatement):
 
 @dataclass
 class HirTry(HirStatement):
-    """try/catch block."""
+    """try/except block."""
     body: list[HirStatement]
-    catch_clauses: list[tuple[str, str | None, list[HirStatement]]]  # (exc_type, as_name, body)
+    except_clauses: list[tuple[str, str | None, list[HirStatement]]]  # (exc_type, as_name, body)
     finally_body: list[HirStatement] = field(default_factory=list)
 
     def __repr__(self):
         suffix = ", finally" if self.finally_body else ""
-        return f"Try({len(self.catch_clauses)} catches{suffix})"
+        return f"Try({len(self.except_clauses)} excepts{suffix})"
 
 
 @dataclass
@@ -668,6 +668,7 @@ class HirClass(HirNode):
     name: str
     generic_params: list[HirGenericParam] = field(default_factory=list)
     base_type: HirType | None = None
+    protocol_impls: list[HirType] = field(default_factory=list)
     members: list[HirNode] = field(default_factory=list)  # methods & field decls
     scope: Any = None
 

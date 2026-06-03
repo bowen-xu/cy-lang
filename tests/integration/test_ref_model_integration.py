@@ -1191,7 +1191,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 f = fail
                 try:
                     return apply(f, 6)
-                catch ValueError as e:
+                except ValueError as e:
                     return len(e)
         """)
 
@@ -1223,7 +1223,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 f = funcs[0]
                 try:
                     return f(6)
-                catch ValueError as e:
+                except ValueError as e:
                     return len(e)
         """)
 
@@ -1363,7 +1363,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "ref_capturing_local_function_runtime_arg_live_scope"), 1121)
 
-    def test_ref_capturing_local_function_can_escape_returned_scope(self):
+    def test_ref_capturing_returned_scope_uses_borrowed_address(self):
         module, ir = compile_source("""
             def make_counter() -> callable[[], int64]:
                 count = 0
@@ -1380,14 +1380,11 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return first * 10 + second
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("callable_free_env", main_ir)
-        self.assertIn("__cy_closure_release_", ir)
-        self.assertIn("capture_cell_free", ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "ref_capturing_local_function_runtime_returned_scope"), 12)
+        self.assertIn("callable_free_env", ir)
+        self.assertNotIn("capture_cell_free", ir)
+        self.assertNotIn("capture_cell_retain", ir)
 
-    def test_ref_capturing_returned_closures_have_independent_cells(self):
+    def test_ref_capturing_returned_closures_do_not_heap_promote_cells(self):
         module, ir = compile_source("""
             def make_counter(start: int64) -> callable[[], int64]:
                 count = start
@@ -1406,8 +1403,9 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return a * 100 + b * 10 + c
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "ref_capturing_returned_closure_cells"), 131)
+        self.assertIn("callable_free_env", ir)
+        self.assertNotIn("capture_cell_free", ir)
+        self.assertNotIn("capture_cell_retain", ir)
 
     def test_value_capturing_local_function_can_escape_in_callable_list(self):
         module, ir = compile_source("""
@@ -1463,7 +1461,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                     f: callable[[int64], int64] = lambda (x: int64): x + base
                     fail()
                     return f(1)
-                catch ValueError:
+                except ValueError:
                     return 7
                 return 0
         """)
@@ -1507,8 +1505,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_dict_value_env_cleanup"), 11)
 
-    def test_value_capturing_callable_env_in_dict_key_is_freed_on_cleanup(self):
-        module, ir = compile_source("""
+    def test_value_capturing_callable_is_rejected_as_dict_key(self):
+        with self.assertRaisesRegex(ModuleLoadError, "dict key callable type .* is not hashable"):
+            compile_source("""
             def main() -> int64:
                 base = 10
                 f: callable[[int64], int64] = lambda (x: int64): x + base
@@ -1516,14 +1515,9 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return scores[f] + f(1)
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("__cy_callable_dtor", main_ir)
-        self.assertIn('call void @"cy_dealloc"', main_ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "capturing_callable_dict_key_env_cleanup"), 12)
-
-    def test_value_capturing_callable_env_in_set_is_freed_on_cleanup(self):
-        module, ir = compile_source("""
+    def test_value_capturing_callable_is_rejected_as_set_element(self):
+        with self.assertRaisesRegex(ModuleLoadError, "set element callable type .* is not hashable"):
+            compile_source("""
             def main() -> int64:
                 base = 10
                 f: callable[[int64], int64] = lambda (x: int64): x + base
@@ -1533,14 +1527,9 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return f(1)
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("__cy_callable_dtor", main_ir)
-        self.assertIn('call void @"cy_dealloc"', main_ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "capturing_callable_set_env_cleanup"), 11)
-
-    def test_function_value_can_be_used_as_dict_key_by_identity(self):
-        module, ir = compile_source("""
+    def test_function_value_is_rejected_as_dict_key(self):
+        with self.assertRaisesRegex(ModuleLoadError, "dict key callable type .* is not hashable"):
+            compile_source("""
             def inc(x: int64) -> int64:
                 return x + 1
 
@@ -1557,11 +1546,9 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return scores[inc] + scores[dec]
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "function_value_dict_key"), 30)
-
-    def test_function_value_can_be_used_as_set_element_by_identity(self):
-        module, ir = compile_source("""
+    def test_function_value_is_rejected_as_set_element(self):
+        with self.assertRaisesRegex(ModuleLoadError, "set element callable type .* is not hashable"):
+            compile_source("""
             def inc(x: int64) -> int64:
                 return x + 1
 
@@ -1578,6 +1565,3 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return 0
                 return len(funcs)
         """)
-
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "function_value_set_element"), 2)

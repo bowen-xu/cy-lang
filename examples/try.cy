@@ -3,6 +3,6 @@ def main() -> int64:
     try:
         raise
         x = 42
-    catch Exception:
+    except Exception:
         x = 99
     return x

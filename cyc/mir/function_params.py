@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFunction, HirParam, HirUnresolvedType
+from cyc.hir.nodes import HirFuncType, HirFunction, HirParam, HirUnresolvedType
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -53,6 +53,8 @@ class FunctionParamLoweringMixin:
             rhs=MirOperand(kind="var", value=alloc_var),
         ))
         self._var_map[param.name] = alloc_var
+        if isinstance(param.type_annotation, HirFuncType):
+            self._register_owned_callable(param.name, param.type_annotation)
         self._register_owned_variant(param.name, param.type_annotation)
 
     def _materialize_class_param(self, param: HirParam, param_var: MirVar, cls_name: str) -> None:

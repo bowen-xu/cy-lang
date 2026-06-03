@@ -24,8 +24,8 @@ class ExceptionInferenceMixin:
         if self._current_function_is_destructor():
             raise self._type_error_cls("__del__ cannot raise exceptions in the current exception ABI")
         if stmt.expr is None:
-            if not getattr(self, "_catch_depth", 0):
-                raise self._type_error_cls("bare raise is only valid inside catch")
+            if not getattr(self, "_except_depth", 0):
+                raise self._type_error_cls("bare raise is only valid inside except")
             return
         self._infer_expr(stmt.expr)
         if isinstance(stmt.expr, HirNameRef) and stmt.expr.name in BUILTIN_EXCEPTIONS:
@@ -37,12 +37,12 @@ class ExceptionInferenceMixin:
             return
         if self._is_user_exception_constructor(stmt.expr):
             return
-        if self._is_catch_exception_binding_raise(stmt.expr):
+        if self._is_except_exception_binding_raise(stmt.expr):
             return
         if self._is_user_exception_object_raise(stmt):
             return
         raise self._type_error_cls(
-            "raise currently supports built-in exceptions, exception classes/constructors, exception object refs/values, or catch bindings"
+            "raise currently supports built-in exceptions, exception classes/constructors, exception object refs/values, or except bindings"
         )
 
     def _is_builtin_exception_constructor(self, expr) -> bool:
@@ -75,11 +75,11 @@ class ExceptionInferenceMixin:
             expr._resolved_exception_ctor = ctor
         return True
 
-    def _is_catch_exception_binding_raise(self, expr) -> bool:
+    def _is_except_exception_binding_raise(self, expr) -> bool:
         return (
             isinstance(expr, HirNameRef)
             and isinstance(getattr(expr, "resolved_def", None), HirVarDecl)
-            and getattr(expr.resolved_def, "_catch_exception_binding", False)
+            and getattr(expr.resolved_def, "_except_exception_binding", False)
         )
 
     def _is_user_exception_object_raise(self, stmt: HirRaise) -> bool:

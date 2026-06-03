@@ -234,7 +234,9 @@ class TypeCheckSupportMixin:
         if isinstance(t, HirPrimitiveType) and t.kind in supported:
             return
         if isinstance(t, HirFuncType):
-            return
+            raise self._type_error_cls(
+                f"{role} callable type {t} is not hashable; runtime callable uses std::function-style copied closure values"
+            )
         if isinstance(t, HirUnresolvedType) and t.name in self._classes:
             self._check_hashable_class_type(t, role)
             return

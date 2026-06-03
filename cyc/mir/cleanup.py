@@ -64,8 +64,6 @@ class CleanupLoweringMixin:
                 self._emit_container_free(var_name, kind, metadata)
             elif kind == "callable":
                 self._emit_callable_free(var_name, metadata)
-            elif kind == "capture_cell":
-                self._emit_capture_cell_free(var_name, metadata)
             elif kind == "iterator":
                 self._emit_iterator_free(var_name, metadata)
             elif kind == "dict_view":
@@ -127,16 +125,6 @@ class CleanupLoweringMixin:
             opcode=Opcode.CALLABLE_FREE,
             lhs=MirOperand(kind="var", value=value_var),
             rhs=MirOperand(kind="const", value={"type": callable_type}),
-        ))
-
-    def _emit_capture_cell_free(self, var_name: str, cell_type) -> None:
-        alloc = self._alloc_for_name(var_name)
-        if not alloc:
-            return
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CAPTURE_CELL_FREE,
-            lhs=MirOperand(kind="var", value=alloc),
-            rhs=MirOperand(kind="const", value={"type": cell_type}),
         ))
 
     def _emit_iterator_free(self, var_name: str, iterator_type) -> None:
@@ -201,9 +189,6 @@ class CleanupLoweringMixin:
         typ = self._canonical_type(typ)
         if isinstance(typ, HirFuncType):
             self._cleanup_vars.append(("callable", name, typ))
-
-    def _register_capture_cell(self, name: str, typ) -> None:
-        self._cleanup_vars.append(("capture_cell", name, typ))
 
     def _register_owned_iterator(self, name: str, typ) -> None:
         typ = self._canonical_type(typ)

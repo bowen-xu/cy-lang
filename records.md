@@ -72,9 +72,9 @@
 - support runtime symbol 冒烟测试通过，确认新 hash table ABI 已可被 support.ll 链接使用。
 - 同步 support/design.md 的 dict/set runtime ABI：hash/eq/dtor 回调随 create 传入，free/remove 负责 live key/element 析构。
 - 验证 dict/set class key 析构生命周期后完整测试通过：418 个 OK。
-- 下一功能点计划：异常 message payload 第一阶段。隐藏异常状态扩为 flag/type_id/message；catch as 绑定 str message，完整异常对象仍后续。
-- 实现异常 message payload 第一阶段：hidden exception ABI 增加 message slot，raise/catch as/跨函数传播支持 str message；异常集成测试 33 个 OK。
-- 补充 str ==/!= 内容比较 lowering，覆盖 catch message 判断；异常/sequence/vref 相关测试 63 个 OK。
+- 下一功能点计划：异常 message payload 第一阶段。隐藏异常状态扩为 flag/type_id/message；except as 绑定 str message，完整异常对象仍后续。
+- 实现异常 message payload 第一阶段：hidden exception ABI 增加 message slot，raise/except as/跨函数传播支持 str message；异常集成测试 33 个 OK。
+- 补充 str ==/!= 内容比较 lowering，覆盖 except message 判断；异常/sequence/vref 相关测试 63 个 OK。
 - 验证异常 message payload 后完整测试通过：420 个 OK。
 - 下一功能点计划：placement new 第一阶段。新增 new (place) T(args)，place 必须是 ref[class]，只原地调用构造并返回同一 ref；数组 placement 暂不纳入。
 - 完成 placement new 的 HIR 遍历接入：builder、名字解析、闭包扫描、flow read 与 inference state 已识别 placement 表达式。
@@ -103,7 +103,7 @@
 - 验证 while True definite assignment 小步增强后完整测试通过：440 个 OK。
 - 下一功能点计划：sequence protocol membership。对提供 __len__/__getitem__ 的 class/ref/vref 对象支持 value in obj / not in，语义检查按 __getitem__ 返回类型匹配，MIR lowering 复用 sequence protocol 调用并传播异常。
 - 实现 sequence protocol membership：class/ref/vref 的 `value in obj` / `not in` 线性扫描 `__len__`/`__getitem__`，并透传 method 异常 ABI。
-- 修复函数收尾兜底 terminator：有返回类型的函数不再生成 `ret void`，避免 try/catch 后空 merge block 产生非法 LLVM IR。
+- 修复函数收尾兜底 terminator：有返回类型的函数不再生成 `ret void`，避免 try/except 后空 merge block 产生非法 LLVM IR。
 - 验证 sequence iterator/membership 集成测试通过：23 个 OK。
 - 验证 sequence、exception、container 相邻集成测试通过：134 个 OK。
 - 验证完整测试通过：442 个 OK。
@@ -254,10 +254,10 @@
 - 实现 class pattern 基类解构第一阶段：HIR/MIR class pattern 匹配改用名义子类兼容，字段/位置 pattern 仍按 pattern class 的字段集合解释；覆盖 Child value/ref/cref/vref、位置字段、唯一 variant member 和 ambiguous variant member，targeted 7 个 OK。
 - 验证 class pattern 基类解构相邻套件通过：scope/tuple/ref_model/reflection/vref 共 247 个 OK。
 - 验证 class pattern 基类解构后完整测试通过：523 个 OK。
-- 下一功能点计划：catch 绑定显式异常记录第一阶段。将 `catch ValueError as e` 的 HIR 类型从 `str` 升级为内建 `ExceptionRecord` 视图，提供 `e.message` 和 `e.type_id` 字段；保留直接把 `e` 当 message 字符串使用的兼容 lowering，暂不改动隐藏异常 ABI 或引入完整用户异常对象指针。
-- 实现 catch 绑定显式异常记录第一阶段：新增 `ExceptionRecord` LLVM/HIR 表示，catch binding 初始化 `{message, type_id}`，`len(e)` / `e == "msg"` 兼容路径继续读取 message；新增 HIR 类型断言测试，exception suite 40 个 OK。
-- 验证 catch 绑定显式异常记录相邻套件通过：ref_model/container/tuple/exception/heap_lifecycle/sequence_iterator/vref 共 328 个 OK。
-- 修复 catch 绑定 patch 后的 ref 指针差值类型推断回归；复测 exception/ref_model 共 137 个 OK。
+- 下一功能点计划：except 绑定显式异常记录第一阶段。将 `except ValueError as e` 的 HIR 类型从 `str` 升级为内建 `ExceptionRecord` 视图，提供 `e.message` 和 `e.type_id` 字段；保留直接把 `e` 当 message 字符串使用的兼容 lowering，暂不改动隐藏异常 ABI 或引入完整用户异常对象指针。
+- 实现 except 绑定显式异常记录第一阶段：新增 `ExceptionRecord` LLVM/HIR 表示，except binding 初始化 `{message, type_id}`，`len(e)` / `e == "msg"` 兼容路径继续读取 message；新增 HIR 类型断言测试，exception suite 40 个 OK。
+- 验证 except 绑定显式异常记录相邻套件通过：ref_model/container/tuple/exception/heap_lifecycle/sequence_iterator/vref 共 328 个 OK。
+- 修复 except 绑定 patch 后的 ref 指针差值类型推断回归；复测 exception/ref_model 共 137 个 OK。
 - 下一功能点计划：tuple saved iterator 非 lvalue 聚合来源 materialization。保持 tuple iterator `{tuple_ptr,index}` 布局，对已有 lvalue 继续借用；对函数返回 tuple 等 aggregate rvalue，在 `iter(...)` lowering 处创建私有栈槽保存返回值，再让 iterator 借用该槽。array 函数返回值仍受 array return ABI 限制，单独后续处理。
 - 实现 tuple saved iterator 非 lvalue 聚合来源 materialization：tuple/array 构造表达式标记为地址值，函数返回 tuple 等 aggregate rvalue 在 iterator lowering 处落到私有栈槽；新增返回 tuple 临时源测试，targeted 3 个 OK。
 - 验证 tuple saved iterator materialization 相邻套件通过：tuple/sequence_iterator 共 68 个 OK。
@@ -266,8 +266,8 @@
 - 实现 array value return ABI 与 saved array iterator 临时源：array 返回类型在 `_lower_return` 中从地址槽 load aggregate value 后返回；新增 `iter(make_array())` saved iterator 测试，array/tuple returned temporary targeted 2 个 OK。
 - 验证 array value return ABI 相邻套件通过：sequence_iterator 共 25 个 OK。
 - 验证 array value return ABI 广义相邻套件通过：ref_model/container/tuple/exception/heap_lifecycle/sequence_iterator/vref 共 330 个 OK。
-- 下一功能点计划：ExceptionRecord payload 预留槽第一阶段。保持现有三槽隐藏异常 ABI 不变，先把 `catch as e` 的内建记录扩展为 `{message, type_id, payload}`；built-in exception 写入 null `uref` payload，后续完整异常对象传播再扩展跨函数 ABI。
-- 实现 ExceptionRecord payload 预留槽：HIR 支持 `e.payload -> uref`，MIR catch binding 初始化 payload 为 null，LLVM `ExceptionRecord` struct 增加第三个 `i8*` 字段；新增 payload null 运行测试和 HIR 类型断言。
+- 下一功能点计划：ExceptionRecord payload 预留槽第一阶段。保持现有三槽隐藏异常 ABI 不变，先把 `except as e` 的内建记录扩展为 `{message, type_id, payload}`；built-in exception 写入 null `uref` payload，后续完整异常对象传播再扩展跨函数 ABI。
+- 实现 ExceptionRecord payload 预留槽：HIR 支持 `e.payload -> uref`，MIR except binding 初始化 payload 为 null，LLVM `ExceptionRecord` struct 增加第三个 `i8*` 字段；新增 payload null 运行测试和 HIR 类型断言。
 - 修复 payload 验证暴露的 pointer null codegen：`ZERO` 对指针类型生成 LLVM null，`ptr == None` / `None == ptr` 比较会把整数零转为对应 null pointer；payload focused 2 个 OK，exception suite 42 个 OK。
 - 下一功能点计划：异常 ABI 结构化重构第一阶段。保持现有三指针 IR 签名不变，先把 hidden exception 参数的创建、追加、识别和恢复收束到 `exception_abi.py` helper，为后续单 exception-state 指针/对象指针 ABI 做准备。
 - 实现异常 ABI helper 收束：`ExceptionStateSlots` 增加 `as_arg_list()` / `as_meta()`，函数 lowering、call patch、constructor meta 和 vref codegen 改用统一 helper；新增 unit 测试覆盖 hidden params round-trip 和 append 幂等性。
@@ -276,34 +276,34 @@
 - 实现隐藏异常 ABI 单 state 指针：新增 `ExceptionState` 伪类型 `{flag,type_id,message}`，普通函数/method/callable/vref wrapper/sequence protocol 调用统一传递一个 hidden state 指针；函数 entry、本地 try 和 iterator protocol 异常状态通过 `GEP` 拆出字段槽；vref wrapper 和 hash callback codegen 同步迁移。
 - 更新异常 ABI 断言：exception/sequence/vref/scope overloader 测试改为检查 `ExceptionState*` 签名和 call-site，保留 JIT 语义断言；focused exception 4 个 OK，exception suite 42 个 OK，sequence+vref+scope overloader 共 88 个 OK。
 - 验证隐藏异常 ABI 单 state 指针广义相邻套件通过：ref_model/container/tuple/exception/heap_lifecycle/sequence_iterator/vref/scope_overloader 共 382 个 OK；unit exception_abi 2 个 OK；相关 py_compile 通过。
-- 下一功能点计划：ExceptionState payload 跨函数传播阶段。把预留的 `ExceptionRecord.payload` 从 catch 本地 null 字段升级为 `ExceptionState` 的真实传播字段；built-in exception 继续写入 null payload，为后续用户异常对象指针传播预留稳定位置。
-- 实现 ExceptionState payload 字段：`ExceptionState` 扩展为 `{flag,type_id,message,payload}`，本地 try/函数 entry/iterator/vref/hash callback 初始化 payload 为 null；unmatched propagation、bare raise 和 iterator exception propagation 同步复制 payload；`catch as e` 的 record payload 从 state 字段读取。
+- 下一功能点计划：ExceptionState payload 跨函数传播阶段。把预留的 `ExceptionRecord.payload` 从 except 本地 null 字段升级为 `ExceptionState` 的真实传播字段；built-in exception 继续写入 null payload，为后续用户异常对象指针传播预留稳定位置。
+- 实现 ExceptionState payload 字段：`ExceptionState` 扩展为 `{flag,type_id,message,payload}`，本地 try/函数 entry/iterator/vref/hash callback 初始化 payload 为 null；unmatched propagation、bare raise 和 iterator exception propagation 同步复制 payload；`except as e` 的 record payload 从 state 字段读取。
 - 更新 ExceptionState payload 文档与断言：`grammar.md` 说明 hidden state 当前为 `{flag,type_id,message,payload}`，exception/sequence/vref/scope overloader ABI 断言改为四字段 state；payload focused 3 个 OK，exception suite 42 个 OK，sequence+vref+scope overloader 共 88 个 OK。
 - 验证 ExceptionState payload 跨函数传播广义相邻套件通过：ref_model/container/tuple/exception/heap_lifecycle/sequence_iterator/vref/scope_overloader 共 382 个 OK；unit exception_abi 2 个 OK；相关 py_compile 通过。
-- 下一功能点计划：用户异常对象传播第一阶段。支持 `raise MyError(args...)` class 构造调用，异常状态写入 class type id 与 erased heap object payload；`catch MyError as e` 按 class type id 匹配，catch body 可通过 `ref[MyError].unsafe_cast(e.payload)` 恢复对象。先保留最终 ownership/析构策略为后续收口。
-- 实现用户异常对象传播第一阶段：HIR 允许 class constructor call 作为 raise 表达式，MIR `NEW_OBJECT` 构造异常 payload 并跨本地 catch、跨函数传播和裸重抛保留；class catch type check 改为比较稳定 class type id。
+- 下一功能点计划：用户异常对象传播第一阶段。支持 `raise MyError(args...)` class 构造调用，异常状态写入 class type id 与 erased heap object payload；`except MyError as e` 按 class type id 匹配，except body 可通过 `ref[MyError].unsafe_cast(e.payload)` 恢复对象。先保留最终 ownership/析构策略为后续收口。
+- 实现用户异常对象传播第一阶段：HIR 允许 class constructor call 作为 raise 表达式，MIR `NEW_OBJECT` 构造异常 payload 并跨本地 except、跨函数传播和裸重抛保留；class except type check 改为比较稳定 class type id。
 - 修复 `ref[class]()` 显式解引用地址语义：MIR 对 class ref/cref 解引用返回对象地址别名并保留 type hint，避免 `p().field` 字段访问对已 load 的 class value 做 GEP；用户异常 payload focused 3 个 OK。
 - 验证用户异常对象传播第一阶段：exception suite 45 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref 相邻套件 163 个 OK；相关 py_compile 和 git diff --check 通过。
-- 下一功能点计划：用户异常 payload ownership 收口。复用现有 `DELETE_OBJECT` 生命周期 opcode，在 class 用户异常被 catch 消费、catch return、catch 内抛新异常覆盖旧异常、最终 uncaught trap 前释放 payload；裸重抛和向外传播保留同一 payload。
-- 实现用户异常 payload cleanup：catch dispatch 记录当前捕获 class payload 类型，正常离开 catch、catch return 和 catch 内新 raise 前调用 payload 析构/释放；final trap 前按 runtime class type id 分派释放 payload；裸重抛不释放。
+- 下一功能点计划：用户异常 payload ownership 收口。复用现有 `DELETE_OBJECT` 生命周期 opcode，在 class 用户异常被 except 消费、except return、except 内抛新异常覆盖旧异常、最终 uncaught trap 前释放 payload；裸重抛和向外传播保留同一 payload。
+- 实现用户异常 payload cleanup：except dispatch 记录当前捕获 class payload 类型，正常离开 except、except return 和 except 内新 raise 前调用 payload 析构/释放；final trap 前按 runtime class type id 分派释放 payload；裸重抛不释放。
 - 验证用户异常 payload ownership：新增/聚焦 ownership 5 个 OK，exception suite 49 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref 相邻套件 163 个 OK；container/tuple/scope_overloader/unit exception_abi 广义套件 179 个 OK；相关 py_compile 和 git diff --check 通过。
 - 修复 ref_model 完整 suite 中疑似 JIT/LLVM 状态污染触发的段错误风险：`ExceptionStateSlots` 记录静态 payload class，final trap 前只在当前异常状态确实携带用户 class payload 时生成 cleanup，不再为 built-in 异常路径生成永远不会执行的 class cleanup/dealloc 分支；复跑 ref_model 97 个 OK，exception/heap_lifecycle/unit exception_abi 共 79 个 OK，相关 py_compile 与 git diff --check 通过。
 - 增加进程内 JIT reset：`jit_execute` 将当前 module 定义 internalize，避免完整 unittest 中重复 `main`/support/class 符号污染 MCJIT 全局解析；新增 `reset_jit_state()` 释放暂存 engine，并在 ref_model integration 每个 case 前清理。复跑 ref_model 97 个 OK，exception/heap_lifecycle/unit exception_abi 共 79 个 OK，py_compile 与 git diff --check 通过。
-- 下一功能点计划：用户异常 catch binding typed ref。保持 built-in `catch as e` 的 `ExceptionRecord`/message 兼容语义；当 catch 类型是用户 class 时，将 `e` 绑定为 `ref[Class]` 直接访问 payload 对象，同时保留 `e.message` / `e.type_id` / `e.payload` 兼容视图。
-- 实现用户异常 catch typed ref：HIR 根据 catch 类型选择 binding annotation，MIR 从 `ExceptionState.payload` 初始化 `ref[UserError]` catch 局部；新增本地/跨函数 `e().field` 和直接 `e.field` 测试，并保留旧 `unsafe_cast(e.payload)` 路径。exception suite 52 个 OK；exception/ref_model/heap_lifecycle/unit exception_abi 相邻套件 178 个 OK；相关 py_compile 与 git diff --check 通过。
+- 下一功能点计划：用户异常 except binding typed ref。保持 built-in `except as e` 的 `ExceptionRecord`/message 兼容语义；当 except 类型是用户 class 时，将 `e` 绑定为 `ref[Class]` 直接访问 payload 对象，同时保留 `e.message` / `e.type_id` / `e.payload` 兼容视图。
+- 实现用户异常 except typed ref：HIR 根据 except 类型选择 binding annotation，MIR 从 `ExceptionState.payload` 初始化 `ref[UserError]` except 局部；新增本地/跨函数 `e().field` 和直接 `e.field` 测试，并保留旧 `unsafe_cast(e.payload)` 路径。exception suite 52 个 OK；exception/ref_model/heap_lifecycle/unit exception_abi 相邻套件 178 个 OK；相关 py_compile 与 git diff --check 通过。
 - 下一功能点计划：用户异常裸 class raise。支持 `raise MyError` 作为 `raise MyError()` 的默认构造等价形式；HIR 仅在 class 可无参构造时接受，MIR 复用现有 heap payload 用户异常路径。对象值/引用重抛的所有权语义继续保留后续处理。
 - 实现用户异常裸 class raise：HIR 对 class name raise 跑 constructor resolution 并记录 ctor，MIR 接受 `HirNameRef(Class)` 生成 `NEW_OBJECT` 异常 payload；新增默认构造成功和缺少默认构造报错测试。exception suite 54 个 OK；ref_model/heap_lifecycle/unit exception_abi 相邻套件 127 个 OK；相关 py_compile 与 git diff --check 通过。
-- 下一功能点计划：catch binding 重抛第一阶段。允许 `raise e` 重抛当前 `catch ... as e` 绑定，复用该 binding 关联的 exception state；重抛当前用户异常 payload 时不得提前释放对象，任意非 catch binding 的 ref/object raise 继续留待完整 ownership 语义。
-- 实现 catch binding 重抛：HIR 接受 catch binding name 作为 raise 表达式，MIR 复制绑定的 type/message/payload 槽并避免当前 payload 被误清理；新增 built-in message/type、用户异常 payload 和 uncaught cleanup 覆盖。
-- 下一功能点计划：BaseException 约束收口。按用户要求，用户异常 class 必须继承内建 `BaseException` 体系才能用于 `raise` 或 `catch`；catch 匹配需按异常继承链工作，`catch Exception` / `catch BaseException` 应能捕获用户异常子类。
-- 实现 BaseException 约束：HIR 检查用户异常 raise/catch 的 class 继承链，MIR catch type-id 匹配扩展到用户异常子类；异常测试迁移为 `class MyError(Exception)`，新增拒绝非异常 class raise/catch 和内建 `Exception` 捕获用户子类测试。exception suite 60 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref/unit exception_abi 相邻套件 165 个 OK；相关 py_compile 与 git diff --check 通过。
-- 下一功能点计划：Python-like `try ... except ... finally` 第一阶段。将 `except` 作为 `catch` 兼容别名接入 parser/HIR/MIR，补齐 finally 在正常离开、异常传播、return/break/continue 和 finally 自身覆盖控制流时的 lowering；保持用户异常必须继承 `BaseException` 的约束。
-- 实现 `except/finally` 控制流：ANTLR grammar 增加 `except`/`finally`，HIR `HirTry` 携带 `finally_body` 并参与 name/flow/capture/const traversal；MIR 增加 active finally 栈，异常转移、call 后异常检查、catch unmatched、return/break/continue 会执行跨越的 finally，finally-only 不吞原异常，finally 中新异常不会被同级 except 捕获。
+- 下一功能点计划：except binding 重抛第一阶段。允许 `raise e` 重抛当前 `except ... as e` 绑定，复用该 binding 关联的 exception state；重抛当前用户异常 payload 时不得提前释放对象，任意非 except binding 的 ref/object raise 继续留待完整 ownership 语义。
+- 实现 except binding 重抛：HIR 接受 except binding name 作为 raise 表达式，MIR 复制绑定的 type/message/payload 槽并避免当前 payload 被误清理；新增 built-in message/type、用户异常 payload 和 uncaught cleanup 覆盖。
+- 下一功能点计划：BaseException 约束收口。按用户要求，用户异常 class 必须继承内建 `BaseException` 体系才能用于 `raise` 或 `except`；except 匹配需按异常继承链工作，`except Exception` / `except BaseException` 应能捕获用户异常子类。
+- 实现 BaseException 约束：HIR 检查用户异常 raise/except 的 class 继承链，MIR except type-id 匹配扩展到用户异常子类；异常测试迁移为 `class MyError(Exception)`，新增拒绝非异常 class raise/except 和内建 `Exception` 捕获用户子类测试。exception suite 60 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref/unit exception_abi 相邻套件 165 个 OK；相关 py_compile 与 git diff --check 通过。
+- 下一功能点计划：Python-like `try ... except ... finally` 第一阶段。将 `except` 作为 `except` 兼容别名接入 parser/HIR/MIR，补齐 finally 在正常离开、异常传播、return/break/continue 和 finally 自身覆盖控制流时的 lowering；保持用户异常必须继承 `BaseException` 的约束。
+- 实现 `except/finally` 控制流：ANTLR grammar 增加 `except`/`finally`，HIR `HirTry` 携带 `finally_body` 并参与 name/flow/capture/const traversal；MIR 增加 active finally 栈，异常转移、call 后异常检查、except unmatched、return/break/continue 会执行跨越的 finally，finally-only 不吞原异常，finally 中新异常不会被同级 except 捕获。
 - 验证 `except/finally` 控制流：exception suite 70 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref/unit exception_abi 相邻套件 165 个 OK；相关 py_compile 与 git diff --check 通过。
 - 下一功能点计划：异常对象 ref/value raise。按 `raise` 对象必须继承 `BaseException` 的规则，支持 `raise ref[UserError]` 转移已有 heap payload ownership，并支持无析构器的 `raise UserErrorValue` 通过 heap copy 创建异常 payload；带析构器 value 的 copy ownership 语义留待后续完整对象模型。
 - 实现异常对象 ref/value raise：HIR 识别异常 ref/value raise 并标注 class/mode，ref raise 标记 deleted-ref ownership 转移；MIR 复用 `NEW_OBJECT`，ref 形式直接写 payload，value 形式通过新增 `copy_from` heap copy 写 payload；codegen 支持 `NEW_OBJECT(copy_from=...)` aggregate copy。新增 ref raise、value raise、非 BaseException ref 拒绝、ref ownership transfer 和 destructible value 拒绝测试。
 - 验证异常对象 ref/value raise：exception suite 75 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref/unit exception_abi 相邻套件 165 个 OK；相关 py_compile 与 git diff --check 通过。
-- 下一功能点计划：destructible exception value raise ownership。允许带 `__del__` 的具名异常 value 直接 `raise err`，把局部对象 ownership 转移到异常 payload，避免源局部 cleanup 与 catch/uncaught payload cleanup 双重析构；非 lvalue value 表达式先保持当前值 ABI 的 heap-copy 语义。
+- 下一功能点计划：destructible exception value raise ownership。允许带 `__del__` 的具名异常 value 直接 `raise err`，把局部对象 ownership 转移到异常 payload，避免源局部 cleanup 与 except/uncaught payload cleanup 双重析构；非 lvalue value 表达式先保持当前值 ABI 的 heap-copy 语义。
 - 实现 destructible exception value raise ownership：HIR 不再拒绝带析构器异常 value；MIR 在 lower value raise 时识别 lvalue/source name 并移除对应 class cleanup，payload heap 对象成为唯一 owner；函数返回等非 lvalue 表达式仍按返回值 ABI 清理源对象，再把返回值复制到 payload。
 - 验证 destructible exception value raise ownership：exception suite 76 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref/unit exception_abi 相邻套件 165 个 OK；相关 py_compile 与 git diff --check 通过。
 - 下一功能点计划：vref unsafe_cast 名义子类恢复。将 `ref[T].unsafe_cast(vref_value)` 的 runtime check 从精确 actual type id 扩展为 actual type 是 `T` 或 `T` 的名义子类；恢复后的 `ref[T]` 仍保持静态 ref 表面，不引入动态派发。
@@ -315,8 +315,8 @@
 - 下一功能点计划：array value lvalue placement new。对称支持 `new (arr) array[T, N](...)` 在可写固定数组 value lvalue 的已有存储上原地重建数组，继续拒绝 readonly、非 lvalue 和类型不匹配目标。
 - 实现 array value lvalue placement new：HIR array placement 接受 ref[array] 或可写 array lvalue；MIR 对 array/class value placement 返回独立 ref alias，避免把原 lvalue MIR var 改成 ref 类型污染后续下标读取；新增 primitive array、class element array、readonly/非 lvalue 负例测试。
 - 验证 array value lvalue placement new：heap lifecycle suite 35 个 OK；heap_lifecycle/ref_model/sequence_iterator/exception 相邻套件 233 个 OK。
-- 修复 Python-like exception cleanup 细节：`except Exception` / `except BaseException` 等父类 catch 消费用户异常子类时，payload cleanup 改为按异常 `type_id` 动态分派真实 class，而不是按 caught clause 静态类型判断，避免用户异常 payload 被父类 catch 正常消费、return 或新 raise 覆盖时漏析构。
-- 验证父类 catch payload cleanup：exception suite 77 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref/unit exception_abi 相邻套件 173 个 OK；相关 py_compile 与 git diff --check 通过。
+- 修复 Python-like exception cleanup 细节：`except Exception` / `except BaseException` 等父类 except 消费用户异常子类时，payload cleanup 改为按异常 `type_id` 动态分派真实 class，而不是按 caught clause 静态类型判断，避免用户异常 payload 被父类 except 正常消费、return 或新 raise 覆盖时漏析构。
+- 验证父类 except payload cleanup：exception suite 77 个 OK；ref_model/heap_lifecycle/sequence_iterator/vref/unit exception_abi 相邻套件 173 个 OK；相关 py_compile 与 git diff --check 通过。
 - 下一功能点计划：import decorator 空调用兼容。将 `@overload()` import 视为无参数 `@overload` 的等价形式，仍拒绝带实参/关键字参数的 `@overload(...)` 和未知 import decorator，暂不展开完整宏/装饰器机制。
 - 实现 import decorator 空调用兼容：`is_overload_import()` 改为基于 HIR decorator call 名称识别，空 `@overload()` 因无 args/kwargs 通过校验；新增 alias overload import 集成测试并更新 grammar 文档边界。
 - 验证 import decorator 空调用兼容：scope_overloader suite 51 个 OK；相关 py_compile 与 git diff --check 通过。
@@ -324,3 +324,18 @@
 - 实现 protocol 普通注解 runtime interface：新增 protocol storage/coercion helper，函数参数 scope binding 与参数 annotation 同步规范化，变量声明/重赋值/调用实参自动插入 `HirVrefExpr`，`vref[Protocol]` assignability 接受满足结构化 protocol 的 class value；protocol return 只允许已有 vref，避免悬垂引用。
 - 验证 protocol 普通注解 runtime interface：vref suite 19 个 OK；scope_overloader/ref_model/sequence_iterator 相邻套件 173 个 OK；新增局部变量、参数、重绑定、非结构化拒绝和 return 逃逸拒绝测试。
 - 审计 set iterator lifetime：`iter(make_set())` 已拥有临时 set handle，iterator cleanup 通过 `cy_set_free` 调用 runtime element dtor callback；新增 destructible class set 元素回归测试，确认保存 iterator 释放临时 set 时会清理 live 元素。删除 grammar.md 中过期的 set iterator future note。
+- 收紧析构异常 ABI 边界：`__del__` 保持 non-throwing ABI，HIR 拒绝析构函数中直接 `raise`、调用异常传播普通函数/method/constructor 或 runtime callable；新增 4 个负例测试并更新 grammar.md 边界说明。
+- 推进异常对象视图第一阶段：except binding 支持基于当前异常 runtime type id 的 `type(e)` 和 `isinstance(e, ExcType)`，父类 except 中可识别实际内建异常或用户异常子类；`type(UserExceptionClass)` 也返回 class type id。新增 5 个异常对象视图测试并更新 grammar.md。
+- 改进 definite assignment flow：`finally` 必执行赋值已验证可传播到 try 后；函数体和 flow body 遇到 `return` / `raise` / `break` / `continue` 或 non-fallthrough `finally` 后停止分析不可达后续语句，避免不可达代码触发“读取未赋值”误报。新增 4 个 scope semantics 回归测试并更新 grammar.md。
+- 继续收紧 definite assignment fallthrough 合并：`if` / `elif` / `else` 只合并能落到后续代码的分支，`return` / `raise` / `break` / `continue` 终止分支不再阻塞其它 fallthrough 分支的赋值传播；所有可达分支都终止的 `if` 后续语句视为不可达。新增 2 个 scope semantics 回归测试并更新 grammar.md。
+- 将 try/except definite assignment 也改为 fallthrough-only 合并：终止的 try body 或 except body 不再阻塞后续赋值传播，所有 try/except 可达路径都终止时后续语句视为不可达；finally 读取仍按所有进入 finally 的路径检查，finally 赋值只作为必执行增量传播。新增 3 个 scope semantics 回归测试并更新 grammar.md。
+- 实现 class match pattern 混合位置字段与具名字段：ANTLR 语法允许同一 `ClassName(...)` 中混排位置元素和 `field: pattern`，HIR inference 将位置元素映射为字段名并拒绝重复字段，MIR lowering 增加重复字段保护。新增普通 class、重复字段拒绝和 vref runtime subclass 混合字段回归测试，并更新 grammar.md。
+- 将 match/case definite assignment 改为 fallthrough-only 合并：终止 case body 不再阻塞其它可落到后续代码的 case 赋值传播；没有 wildcard 时保留隐式未匹配 fallthrough，所有可达 case 都终止且有 wildcard 覆盖时后续语句视为不可达。新增 3 个 scope semantics 回归测试并更新 grammar.md。
+- 扩展 `while True` break 路径 definite assignment 收集：除裸 `break` 和 `if` 分支外，现在也收集 `match` case、`try` body/except body 内的静态可见 break，并把 `finally` 必执行赋值叠加到对应 break 出口；finally 读取仍检查所有进入 finally 的路径。新增 5 个 scope semantics 回归测试并更新 grammar.md。
+- 扩展 vref/protocol runtime reflection：`type(vref_value)` 读取 vtable actual type id，`isinstance(vref_value, Class)` 按实际 class 及其基类链判断；裸 protocol 注解规范化出的 vref 也遵循同一规则。新增 reflection 回归测试并更新 grammar.md。
+- 实现 protocol 显式实现声明：class 头部可写 `class Dog(Speaker)` 或 `class Dog(Animal, Speaker)`，protocol 条目不进入名义继承布局，但会在 HIR 阶段校验结构化签名；仍拒绝多个名义基类。新增 vref/protocol 回归测试并更新 grammar.md。
+- 收口 `str` 不可变语义：HIR 显式拒绝 `str` 下标/切片访问与赋值，保留 `len(str)`、内容比较和 hash/equality 用途；grammar.md 去掉“字符串可变性暂定”待讨论项。新增 4 个字符串不可变负例测试。
+- 修复 protocol 显式实现归一化对内建异常基类的误判：`class MyError(Exception)` / `BaseException` 等合法异常继承不再被当作未知基类；验证 exception suite 90 个 OK，vref/scope_overloader/reflection 88 个 OK，ref_model/sequence_iterator 122 个 OK，相关 py_compile 与 git diff --check 通过。
+- 明确闭包生命周期边界：按 C++ 风格处理引用捕获，runtime callable 的 env 只管理自身和值捕获资源，引用捕获仅保存外层 slot 地址、不延长生命周期；撤回 heap capture cell/atomic refcount 设计，把悬垂引用捕获逃逸检查列为后续讨论项。
+- 收束 runtime callable 为接近 `std::function` 的值语义：callable 复制、传参、返回和容器保存会复制 closure env，参数/局部/容器 cleanup 销毁各自 env；callable 不再定义 hash/equality，禁止作为 dict key 或 set 元素。
+- 统一异常捕获语法为 Python-like `except`：移除旧捕获关键字的 grammar 兼容，ANTLR 规则、HIR/MIR 命名、测试、示例和文档同步迁移；exception suite 90 个 OK，scope/vref/sequence/heap/ref_model 相邻套件 319 个 OK，compileall、全仓关键字残留扫描与 diff check 通过。

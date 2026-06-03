@@ -34,7 +34,7 @@ class ListContainerCodegenMixin:
             self._bind_mir_var(instr.dest, list_ptr)
             for value_var in meta.get("values", []):
                 value = self._get_operand(MirOperand(kind="var", value=value_var))
-                self._retain_callable_for_container_value(value, elem_type, value_var)
+                value = self._retain_callable_for_container_value(value, elem_type, value_var)
                 self._emit_list_append(list_ptr, value, llvm_elem_type)
             return True
 
@@ -43,7 +43,7 @@ class ListContainerCodegenMixin:
             value_var = meta.get("value")
             value = self._get_operand(MirOperand(kind="var", value=value_var))
             elem_type = meta.get("elem_type")
-            self._retain_callable_for_container_value(value, elem_type, value_var)
+            value = self._retain_callable_for_container_value(value, elem_type, value_var)
             self._emit_list_append(list_ptr, value, self._llvm_type(elem_type))
             return True
 
@@ -105,10 +105,10 @@ class ListContainerCodegenMixin:
         fn = self._llvm_module.get_global("cy_list_append")
         self._builder.call(fn, [list_ptr, erased])
 
-    def _retain_callable_for_container_value(self, value: ll.Value, hir_type, source_var=None) -> None:
+    def _retain_callable_for_container_value(self, value: ll.Value, hir_type, source_var=None) -> ll.Value:
         if not isinstance(hir_type, HirFuncType):
-            return
+            return value
         if bool(getattr(source_var, "_callable_env_owned", False)):
             source_var._callable_env_moved = True
-            return
-        self._emit_callable_retain_value(value, hir_type)
+            return value
+        return self._emit_callable_copy_value(value, hir_type)

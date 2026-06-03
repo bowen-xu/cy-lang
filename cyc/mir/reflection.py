@@ -13,6 +13,7 @@ from cyc.hir.nodes import (
     HirTypeExpr,
     HirUnresolvedType,
     HirVariantType,
+    HirVrefType,
     PrimitiveKind,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -22,6 +23,9 @@ class ReflectionLoweringMixin:
     """Lower ``isinstance``, ``type(...)``, and ``hasattr`` expressions."""
 
     def _lower_isinstance_expr(self, expr: HirIsinstance) -> tuple[MirVar, Any]:
+        if getattr(expr, "_except_exception_runtime_check", False):
+            return self._lower_except_exception_isinstance_expr(expr)
+
         expr_type = self._canonical_type(expr.expr.resolved_type)
         if isinstance(expr_type, HirVariantType):
             obj_var, _ = self._lower_expr(expr.expr)
@@ -46,6 +50,22 @@ class ReflectionLoweringMixin:
                 rhs=MirOperand(kind="const", value={"variant_type": expr_type}),
             ))
             return self._combine_variant_tag_matches(tag_var, target_indexes, expr.resolved_type), None
+
+        if isinstance(expr_type, HirVrefType):
+            target_type = self._canonical_type(expr.type)
+            if isinstance(target_type, HirUnresolvedType) and target_type.name in getattr(self, "_class_fields", {}):
+                obj_var, _ = self._lower_expr(expr.expr)
+                v = self._current_func.new_var("is_inst")
+                v.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.VREF_CALL,
+                    dest=v,
+                    lhs=MirOperand(kind="var", value=obj_var),
+                    rhs=MirOperand(kind="const", value={
+                        "check_type_ids": self._class_runtime_type_ids(target_type),
+                    }),
+                ))
+                return v, None
 
         self._lower_expr(expr.expr)
         result = 1 if self._type_matches(expr.expr.resolved_type, expr.type) else 0
@@ -84,7 +104,16 @@ class ReflectionLoweringMixin:
         return result_var
 
     def _lower_type_expr(self, expr: HirTypeExpr) -> tuple[MirVar, Any]:
-        if isinstance(expr.expr, HirNameRef) and expr.expr.name in BUILTIN_EXCEPTIONS:
+        if getattr(expr, "_except_exception_runtime_type", False):
+            return self._lower_except_exception_type_expr(expr)
+
+        if (
+            isinstance(expr.expr, HirNameRef)
+            and (
+                expr.expr.name in BUILTIN_EXCEPTIONS
+                or expr.expr.name in getattr(self, "_class_fields", {})
+            )
+        ):
             type_id = self._type_id(HirUnresolvedType(name=expr.expr.name))
             v = self._current_func.new_var("type_id")
             v.type = expr.resolved_type
@@ -112,6 +141,18 @@ class ReflectionLoweringMixin:
             ))
             return type_id_var, None
 
+        if isinstance(expr_type, HirVrefType):
+            obj_var, _ = self._lower_expr(expr.expr)
+            type_id_var = self._current_func.new_var("vref_type_id")
+            type_id_var.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VREF_CALL,
+                dest=type_id_var,
+                lhs=MirOperand(kind="var", value=obj_var),
+                rhs=MirOperand(kind="const", value={"extract_type_id": True}),
+            ))
+            return type_id_var, None
+
         self._lower_expr(expr.expr)
         type_id = self._runtime_type_id(expr.expr.resolved_type)
         v = self._current_func.new_var("type_id")
@@ -122,6 +163,35 @@ class ReflectionLoweringMixin:
             rhs=MirOperand(kind="const", value=0),
         ))
         return v, None
+
+    def _lower_except_exception_type_expr(self, expr: HirTypeExpr) -> tuple[MirVar, Any]:
+        except_decl = getattr(expr.expr, "resolved_def", None)
+        slot = getattr(except_decl, "_except_type_id_slot", None)
+        if slot is None:
+            raise TypeError("except binding is missing exception type slot")
+        return self._load_int64(slot, f"{expr.expr.name}_runtime_type"), expr.resolved_type
+
+    def _lower_except_exception_isinstance_expr(self, expr: HirIsinstance) -> tuple[MirVar, Any]:
+        except_decl = getattr(expr.expr, "resolved_def", None)
+        slot = getattr(except_decl, "_except_type_id_slot", None)
+        if slot is None:
+            raise TypeError("except binding is missing exception type slot")
+        exc_type_value = self._load_int64(slot, f"{expr.expr.name}_isinstance_type")
+        target_name = getattr(self._canonical_type(expr.type), "name", None)
+        if target_name is None or (target_name not in BUILTIN_EXCEPTIONS and target_name not in getattr(self, "_class_fields", {})):
+            return self._const_bool_reflection_var("is_inst", 0, expr.resolved_type), None
+        return self._except_match_var(exc_type_value, target_name), None
+
+    def _const_bool_reflection_var(self, name: str, value: int, result_type) -> MirVar:
+        result = self._current_func.new_var(name)
+        result.type = result_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=result,
+            lhs=MirOperand(kind="const", value=value),
+            rhs=MirOperand(kind="const", value=0),
+        ))
+        return result
 
     def _lower_hasattr_expr(self, expr: HirHasattr) -> tuple[MirVar, Any]:
         expr_type = self._canonical_type(expr.obj.resolved_type)
@@ -154,3 +224,13 @@ class ReflectionLoweringMixin:
             rhs=MirOperand(kind="const", value=0),
         ))
         return v, None
+
+    def _class_runtime_type_ids(self, target_type: HirUnresolvedType) -> list[int]:
+        target_name = target_type.name
+        ids = [self._type_id(target_type)]
+        for class_name in sorted(getattr(self, "_classes", {})):
+            if class_name == target_name:
+                continue
+            if self._is_subclass_name(class_name, target_name):
+                ids.append(self._type_id(HirUnresolvedType(name=class_name)))
+        return ids

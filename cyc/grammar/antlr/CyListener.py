@@ -386,12 +386,12 @@ class CyListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by CyParser#catch_clause.
-    def enterCatch_clause(self, ctx:CyParser.Catch_clauseContext):
+    # Enter a parse tree produced by CyParser#except_clause.
+    def enterExcept_clause(self, ctx:CyParser.Except_clauseContext):
         pass
 
-    # Exit a parse tree produced by CyParser#catch_clause.
-    def exitCatch_clause(self, ctx:CyParser.Catch_clauseContext):
+    # Exit a parse tree produced by CyParser#except_clause.
+    def exitExcept_clause(self, ctx:CyParser.Except_clauseContext):
         pass
 
 

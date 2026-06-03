@@ -310,7 +310,19 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
         if ctx.generic_params():
             generics = self._visit_generic_params(ctx.generic_params())
         base = None
-        if ctx.type_expr():
-            base = self._visit_type(ctx.type_expr())
+        protocol_impls = []
+        base_types = ctx.type_expr()
+        if base_types:
+            if not isinstance(base_types, list):
+                base_types = [base_types]
+            parsed_bases = [self._visit_type(t) for t in base_types]
+            base = parsed_bases[0]
+            protocol_impls = parsed_bases[1:]
         body = self._visit_block(ctx.block())
-        return HirClass(name=name, generic_params=generics, base_type=base, members=body)
+        return HirClass(
+            name=name,
+            generic_params=generics,
+            base_type=base,
+            protocol_impls=protocol_impls,
+            members=body,
+        )

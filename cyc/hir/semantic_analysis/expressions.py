@@ -60,9 +60,13 @@ class ExpressionInferenceMixin:
                 self._check_assignable(expr.true_val.resolved_type, expr.false_val.resolved_type)
         elif isinstance(expr, HirIsinstance):
             self._infer_expr(expr.expr)
+            if self._is_except_exception_binding_expr(expr.expr):
+                expr._except_exception_runtime_check = True
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         elif isinstance(expr, HirTypeExpr):
             self._infer_expr(expr.expr)
+            if self._is_except_exception_binding_expr(expr.expr):
+                expr._except_exception_runtime_type = True
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         elif isinstance(expr, HirHasattr):
             self._infer_expr(expr.obj)
@@ -204,6 +208,13 @@ class ExpressionInferenceMixin:
 
     def _is_exception_record_type(self, typ) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name == "ExceptionRecord"
+
+    def _is_except_exception_binding_expr(self, expr: HirExpression) -> bool:
+        return (
+            isinstance(expr, HirNameRef)
+            and isinstance(getattr(expr, "resolved_def", None), HirVarDecl)
+            and getattr(expr.resolved_def, "_except_exception_binding", False)
+        )
 
     def _check_tuple_comparable(self, left: HirType, right: HirType) -> None:
         if not isinstance(left, HirTupleType) or not isinstance(right, HirTupleType):

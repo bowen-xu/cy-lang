@@ -169,7 +169,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "type_ref_annotation"), 11)
 
-    def test_type_expr_uses_vref_annotation_not_concrete_object_type(self):
+    def test_type_expr_uses_vref_runtime_object_type(self):
         module, ir = compile_source("""
             class Base:
                 def __init__(self):
@@ -196,7 +196,45 @@ class ReflectionIntegrationTests(unittest.TestCase):
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "type_vref_annotation"), 101)
+        self.assertEqual(jit_execute(linked, "type_vref_annotation"), 1011)
+
+    def test_protocol_annotation_reflection_uses_vref_runtime_object_type(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            class Dog:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            class Cat:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 2
+
+            def main() -> int64:
+                dog = Dog()
+                cat = Cat()
+                speaker: Speaker = dog
+                total = 0
+                if isinstance(speaker, Dog):
+                    total = total + 1
+                if isinstance(speaker, Cat):
+                    total = total + 10
+                if type(speaker) == type(dog):
+                    total = total + 100
+                if type(speaker) == type(cat):
+                    total = total + 1000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_vref_runtime_reflection"), 101)
 
     def test_variant_hasattr_checks_active_member_tag(self):
         module, ir = compile_source("""

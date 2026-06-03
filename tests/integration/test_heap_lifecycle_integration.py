@@ -131,7 +131,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_placement_new_constructor_exception_is_catchable_without_extra_dealloc(self):
+    def test_placement_new_constructor_exception_is_exceptable_without_extra_dealloc(self):
         module, ir = compile_source("""
             class Box:
                 def __init__(self, value: int64):
@@ -144,7 +144,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                 try:
                     q: ref[Box] = new (p) Box(2)
                     return 100
-                catch ValueError as e:
+                except ValueError as e:
                     result = 0
                     if e == "bad":
                         result = p.value + 3
@@ -158,7 +158,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "placement_new_exception"), 4)
 
-    def test_class_value_placement_new_constructor_exception_is_catchable_without_extra_dealloc(self):
+    def test_class_value_placement_new_constructor_exception_is_exceptable_without_extra_dealloc(self):
         module, ir = compile_source("""
             class Box:
                 def __init__(self, value: int64):
@@ -171,7 +171,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                 try:
                     p: ref[Box] = new (value) Box(2)
                     return 100
-                catch ValueError as e:
+                except ValueError as e:
                     if e == "bad":
                         return value.value + 5
                     return 0
@@ -293,7 +293,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                 try:
                     q: ref[array[Box, 1]] = new (p) array[Box, 1]()
                     return 100
-                catch ValueError:
+                except ValueError:
                     del p
                     return 7
                 return 0
@@ -510,7 +510,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                     values: ref[array[Counter, 3]] = new array[Counter, 3]()
                     del values
                     return 100
-                catch ValueError:
+                except ValueError:
                     return constructed * 10 + destructed
                 return 0
         """)

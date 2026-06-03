@@ -27,7 +27,7 @@ def is_builtin_exception(name: str) -> bool:
 
 
 def exception_matches(raised: str, caught: str) -> bool:
-    """Return whether ``catch caught`` handles a value raised as ``raised``."""
+    """Return whether ``except caught`` handles a value raised as ``raised``."""
     current: str | None = raised
     while current is not None:
         if current == caught:

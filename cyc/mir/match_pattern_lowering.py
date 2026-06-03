@@ -397,7 +397,14 @@ class MatchPatternLoweringMixin:
         return fields[field_name]
 
     def _class_match_field_cases(self, case) -> list:
-        return list(getattr(case, "pattern_elements", []) or []) + list(getattr(case, "pattern_fields", []) or [])
+        cases = list(getattr(case, "pattern_elements", []) or []) + list(getattr(case, "pattern_fields", []) or [])
+        seen: set[str] = set()
+        for field_case in cases:
+            field_name = getattr(field_case, "field_name", None)
+            if field_name in seen:
+                raise TypeError(f"class match pattern field {field_name} is matched more than once")
+            seen.add(field_name)
+        return cases
 
     def _class_field_addr(self, class_addr: MirVar, class_type: HirUnresolvedType, field_name: str, field_type, prefix: str) -> MirVar:
         field_idx = self._class_fields.get(class_type.name, {}).get(field_name)

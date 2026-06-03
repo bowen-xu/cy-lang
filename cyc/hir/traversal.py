@@ -76,7 +76,7 @@ def direct_hir_children(node) -> list:
         return [node.iterable, *node.body]
     if isinstance(node, HirTry):
         children = list(node.body)
-        for _, _, body in node.catch_clauses:
+        for _, _, body in node.except_clauses:
             children.extend(body)
         children.extend(node.finally_body)
         return children

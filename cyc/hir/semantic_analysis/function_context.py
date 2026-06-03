@@ -21,7 +21,7 @@ class FunctionInferenceMixin:
         prev_grounding = self._grounding
         prev_generic_params = self._current_generic_params
         prev_const_method_self = getattr(self, "_const_method_self", False)
-        prev_catch_depth = self._catch_depth
+        prev_except_depth = self._except_depth
         prev_match_narrowing_stack = self._match_narrowing_stack
         prev_current_function = getattr(self, "_current_function", None)
 
@@ -35,7 +35,7 @@ class FunctionInferenceMixin:
         self._deleted_refs = set()
         self._current_generic_params = func.generic_params
         self._const_method_self = "const" in getattr(func, "decorators", [])
-        self._catch_depth = 0
+        self._except_depth = 0
         self._match_narrowing_stack = []
         self._current_function = func
 
@@ -72,6 +72,8 @@ class FunctionInferenceMixin:
 
         for stmt in func.body:
             self._infer_stmt(stmt)
+            if self._stmt_stops_current_flow(stmt):
+                break
 
         if self._infer_current_return_type and self._current_return_type is not None:
             func.return_type = self._current_return_type
@@ -83,7 +85,7 @@ class FunctionInferenceMixin:
         self._grounding = prev_grounding
         self._current_generic_params = prev_generic_params
         self._const_method_self = prev_const_method_self
-        self._catch_depth = prev_catch_depth
+        self._except_depth = prev_except_depth
         self._match_narrowing_stack = prev_match_narrowing_stack
         self._current_function = prev_current_function
         self._inferring_functions.discard(id(func))

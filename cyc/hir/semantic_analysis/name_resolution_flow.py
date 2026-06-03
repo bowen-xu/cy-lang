@@ -44,7 +44,7 @@ class FlowNameResolutionMixin:
 
     def _check_try_outer_read_local_write_ambiguity(self, stmt: HirTry) -> None:
         branch_bodies = [stmt.body]
-        branch_bodies.extend(body for _exc_type, _as_name, body in stmt.catch_clauses)
+        branch_bodies.extend(body for _exc_type, _as_name, body in stmt.except_clauses)
         self._check_branch_outer_read_local_write_ambiguity(branch_bodies)
 
     def _check_branch_outer_read_local_write_ambiguity(self, branch_bodies: list[list[HirStatement]]) -> None:
@@ -120,7 +120,7 @@ class FlowNameResolutionMixin:
         if isinstance(node, HirTry):
             for stmt in node.body:
                 self._collect_outer_reads(stmt, reads)
-            for _exc_type, _as_name, body in node.catch_clauses:
+            for _exc_type, _as_name, body in node.except_clauses:
                 for stmt in body:
                     self._collect_outer_reads(stmt, reads)
             for stmt in node.finally_body:
@@ -222,7 +222,7 @@ class FlowNameResolutionMixin:
         if isinstance(node, HirTry):
             for stmt in node.body:
                 self._collect_implicit_local_writes(stmt, writes)
-            for _exc_type, _as_name, body in node.catch_clauses:
+            for _exc_type, _as_name, body in node.except_clauses:
                 for stmt in body:
                     self._collect_implicit_local_writes(stmt, writes)
             for stmt in node.finally_body:

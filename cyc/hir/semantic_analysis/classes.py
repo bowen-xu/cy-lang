@@ -16,6 +16,7 @@ class ClassInferenceMixin:
         if id(cls) in self._inferring_classes:
             return
         self._inferring_classes.add(id(cls))
+        self._normalize_class_protocol_impls(cls)
         prev_class = self._current_class
         self._current_class = cls
         fields: dict[str, HirType] = {}

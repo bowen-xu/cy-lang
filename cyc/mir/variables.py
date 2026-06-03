@@ -51,17 +51,9 @@ class VariableLoweringMixin:
         struct_hint = self._class_name_from_type(storage_type)
         alloc_var = MirVar(name=f"%{decl.name}_addr", type=storage_type, type_hint=struct_hint)
         mf.locals.append(alloc_var)
-        if self._is_heap_capture_cell_decl(decl):
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.CAPTURE_CELL_NEW,
-                dest=alloc_var,
-                rhs=MirOperand(kind="const", value={"type": storage_type}),
-            ))
-            self._register_capture_cell(decl.name, storage_type)
-        else:
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.ALLOCA, dest=alloc_var,
-            ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ALLOCA, dest=alloc_var,
+        ))
         self._var_map[decl.name] = alloc_var
         
         if decl.initializer and self._is_dict_view_type(self._canonical_type(decl_type)):
@@ -96,9 +88,6 @@ class VariableLoweringMixin:
             self._register_owned_callable(decl.name, decl_type)
             self._register_owned_iterator(decl.name, decl_type)
             self._register_owned_dict_view(decl.name, decl_type)
-
-    def _is_heap_capture_cell_decl(self, decl: HirVarDecl) -> bool:
-        return decl.name in getattr(self, "_heap_capture_cell_names", set())
 
     def _function_alias_is_runtime_value(self, decl: HirVarDecl) -> bool:
         target = getattr(decl, "_function_alias", None)
@@ -138,6 +127,7 @@ class VariableLoweringMixin:
                 *captured_args,
             ] if captured_args else [self._lowered_function_name(target), target]),
         ))
+        value._callable_env_owned = bool(captured_args)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=value),

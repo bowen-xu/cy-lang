@@ -176,7 +176,7 @@ typedef struct {
 ### 5.2 API
 
 ```c
-// 抛出异常（setjmp/longjmp 实现，或 C++ exception + catch at boundary）
+// 抛出异常（setjmp/longjmp 实现，或 C++ exception + boundary handler）
 void cy_raise(int32_t type_id, cy_str_t message) __attribute__((noreturn));
 
 // 异常类型注册

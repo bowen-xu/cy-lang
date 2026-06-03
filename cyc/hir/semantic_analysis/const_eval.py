@@ -117,7 +117,7 @@ class ConstEvaluator:
         if isinstance(stmt, HirTry):
             for nested in stmt.body:
                 self._eval_stmt(nested)
-            for _, _, body in stmt.catch_clauses:
+            for _, _, body in stmt.except_clauses:
                 for nested in body:
                     self._eval_stmt(nested)
             for nested in stmt.finally_body:
