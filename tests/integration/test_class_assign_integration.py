@@ -1,7 +1,7 @@
 import unittest
 
 from cyc.support import jit_execute, link_support_into_module
-from tests.integration.ref_model_helpers import compile_source
+from tests.integration.ref_model_helpers import compile_source, ir_block, ir_function
 
 
 class ClassAssignIntegrationTests(unittest.TestCase):
@@ -97,7 +97,13 @@ class ClassAssignIntegrationTests(unittest.TestCase):
                 return g.value
         """)
 
-        self.assertIn('call void @"Box____init__"({i64}* @"case__g", i64 7', ir)
+        main_ir = ir_function(ir, "main")
+        init_ir = ir_function(ir, "__cy_module_init")
+        self.assertIn('define void @"__cy_module_init"()', init_ir)
+        self.assertIn('call void @"__cy_module_init"()', main_ir)
+        self.assertIn('call void @"__cy_module_fini"()', main_ir)
+        self.assertIn('call void @"Box____init__"({i64}* @"case__g", i64 7', init_ir)
+        self.assertNotIn('call void @"Box____init__"({i64}* @"case__g", i64 7', main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "global_class_ctor"), 7)
 
@@ -138,12 +144,40 @@ class ClassAssignIntegrationTests(unittest.TestCase):
                 return g.value
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn('call void @"Box____del__"({i64}* @"case__g")', main_ir)
+        main_ir = ir_function(ir, "main")
+        fini_ir = ir_function(ir, "__cy_module_fini")
+        self.assertIn('define void @"__cy_module_fini"()', fini_ir)
+        self.assertIn('call void @"__cy_module_fini"()', main_ir)
+        self.assertNotIn('call void @"Box____del__"({i64}* @"case__g")', main_ir)
+        self.assertIn('call void @"Box____del__"({i64}* @"case__g")', fini_ir)
         self.assertLess(
-            main_ir.index('call void @"Box____del__"({i64}* @"case__g")'),
+            main_ir.index('call void @"__cy_module_fini"()'),
             main_ir.index('ret i64'),
         )
+
+    def test_module_global_class_value_rolls_back_on_later_initializer_exception(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    if value == 2:
+                        raise ValueError("bad")
+                    self.value = value
+
+                def __del__(self):
+                    self.value = self.value + 10
+
+            first: Box = Box(1)
+            second: Box = Box(2)
+
+            def main() -> int64:
+                return first.value + second.value
+        """)
+
+        init_ir = ir_function(ir, "__cy_module_init")
+        cleanup_ir = ir_block(init_ir, "call_exception_cleanup_1")
+        self.assertIn('call void @"Box____del__"({i64}* @"case__first")', cleanup_ir)
+        self.assertNotIn('call void @"Box____del__"({i64}* @"case__second")', cleanup_ir)
+        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_ir)
 
 
 if __name__ == "__main__":

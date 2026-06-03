@@ -18,6 +18,7 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.hash_loops import HashLoopLoweringMixin
 from cyc.mir.hash_iterator_loops import HashIteratorLoopLoweringMixin
 from cyc.mir.index_loops import IndexLoopLoweringMixin
+from cyc.mir.array_iterator_loops import ArrayIteratorLoopLoweringMixin
 from cyc.mir.iterator_state import IteratorStateLoweringMixin
 from cyc.mir.iterator_loops import IteratorLoopLoweringMixin
 from cyc.mir.list_iterator_loops import ListIteratorLoopLoweringMixin
@@ -31,6 +32,7 @@ class LoopLoweringMixin(
     HashLoopLoweringMixin,
     HashIteratorLoopLoweringMixin,
     IndexLoopLoweringMixin,
+    ArrayIteratorLoopLoweringMixin,
     IteratorStateLoweringMixin,
     IteratorLoopLoweringMixin,
     ListIteratorLoopLoweringMixin,
@@ -82,6 +84,8 @@ class LoopLoweringMixin(
             self._lower_for_enumerate_list(stmt, source_type)
         elif self._is_list_iterator_type(source_type):
             self._lower_for_enumerate_list_iterator(stmt, source_type)
+        elif self._is_array_iterator_type(source_type):
+            self._lower_for_enumerate_array_iterator(stmt, source_type)
         elif self._is_hash_iterator_type(source_type):
             self._lower_for_enumerate_hash_iterator(stmt, source_type)
         elif self._is_dict_view_iterator_type(source_type):
@@ -110,6 +114,8 @@ class LoopLoweringMixin(
             self._lower_for_list(stmt, iterable_type)
         elif self._is_list_iterator_type(iterable_type):
             self._lower_for_list_iterator(stmt, iterable_type)
+        elif self._is_array_iterator_type(iterable_type):
+            self._lower_for_array_iterator(stmt, iterable_type)
         elif self._is_hash_iterator_type(iterable_type):
             self._lower_for_hash_iterator(stmt, iterable_type)
         elif self._is_dict_view_iterator_type(iterable_type):

@@ -106,7 +106,14 @@ class LvalueLoweringMixin:
             raise NameError(f"Unknown lvalue during MIR lowering: {expr.name}")
 
         if isinstance(expr, HirAttr):
-            obj_var, _ = self._lower_expr(expr.obj)
+            narrowed = self._match_narrowed_expr_var(expr)
+            if narrowed is not None:
+                return narrowed
+            obj_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
+            if self._is_lowerable_lvalue_expr(expr.obj) and isinstance(obj_type, HirUnresolvedType):
+                obj_var = self._lower_lvalue_addr(expr.obj)
+            else:
+                obj_var, _ = self._lower_expr(expr.obj)
             field_idx = self._get_field_idx(expr)
             gep_var = self._current_func.new_var("lvalue_gep")
             gep_var.type = expr.resolved_type
@@ -122,6 +129,9 @@ class LvalueLoweringMixin:
             return ref_var
 
         if isinstance(expr, HirSubscript):
+            narrowed = self._match_narrowed_expr_var(expr)
+            if narrowed is not None:
+                return narrowed
             elem_addr = self._lower_subscript_addr(expr)
             if elem_addr is not None:
                 return elem_addr

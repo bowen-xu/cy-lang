@@ -53,6 +53,7 @@ top_level_stmt
     : decorated_top_level_stmt
     | import_stmt
     | func_def
+    | protocol_def
     | class_def
     | var_decl
     | const_decl
@@ -146,6 +147,18 @@ return_type
 
 // --- Classes (minimal) ---
 
+protocol_def
+    : 'protocol' NAME generic_params? ':' NEWLINE protocol_block
+    ;
+
+protocol_block
+    : INDENT (NEWLINE* protocol_member)* NEWLINE* DEDENT
+    ;
+
+protocol_member
+    : 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? NEWLINE
+    ;
+
 class_def
     : decorator* 'class' NAME generic_params? (LPAREN type_expr? RPAREN)? ':' NEWLINE block
     ;
@@ -184,6 +197,7 @@ compound_stmt
     : if_stmt
     | elif_stmt
     | else_stmt
+    | match_stmt
     | while_stmt
     | for_stmt
     | try_stmt
@@ -199,6 +213,55 @@ elif_stmt
 
 else_stmt
     : 'else' ':' NEWLINE block
+    ;
+
+match_stmt
+    : 'match' expr ':' NEWLINE INDENT (NEWLINE* case_clause)+ NEWLINE* DEDENT
+    ;
+
+case_clause
+    : 'case' match_pattern ('as' NAME)? ('if' expr)? ':' NEWLINE block
+    ;
+
+match_pattern
+    : '_'
+    | tuple_match_pattern
+    | class_match_pattern
+    | literal
+    | type_expr
+    ;
+
+tuple_match_pattern
+    : '(' tuple_match_pattern_element ',' ')'
+    | '(' tuple_match_pattern_element ',' tuple_match_pattern_element (',' tuple_match_pattern_element)* ','? ')'
+    ;
+
+tuple_match_pattern_element
+    : '*' ('_' | NAME)
+    | '_' ('as' NAME)?
+    | tuple_match_pattern ('as' NAME)?
+    | literal ('as' NAME)?
+    | type_expr ('as' NAME)?
+    ;
+
+class_match_pattern
+    : type_name=NAME LPAREN class_match_pattern_field (',' class_match_pattern_field)* ','? RPAREN
+    | type_name=NAME LPAREN class_match_pattern_element (',' class_match_pattern_element)* ','? RPAREN
+    ;
+
+class_match_pattern_field
+    : field_name=NAME (':' tuple_match_pattern)? ('as' bind_name=NAME)?
+    | field_name=NAME ':' class_match_pattern ('as' bind_name=NAME)?
+    | field_name=NAME ':' literal ('as' bind_name=NAME)?
+    | field_name=NAME ':' type_expr ('as' bind_name=NAME)?
+    ;
+
+class_match_pattern_element
+    : '_' ('as' bind_name=NAME)?
+    | tuple_match_pattern ('as' bind_name=NAME)?
+    | class_match_pattern ('as' bind_name=NAME)?
+    | literal ('as' bind_name=NAME)?
+    | type_expr ('as' bind_name=NAME)?
     ;
 
 while_stmt
@@ -325,7 +388,7 @@ atom
     | 'cref' LPAREN expr RPAREN                       # CrefExpr
     | 'vref' LBRACK type_expr RBRACK LPAREN expr RPAREN  # VrefExpr
     | 'ref' LBRACK type_expr RBRACK '.' 'unsafe_cast' LPAREN expr RPAREN  # UnsafeCastExpr
-    | 'new' type_expr LPAREN arglist? RPAREN          # NewExpr
+    | 'new' (LPAREN expr RPAREN)? type_expr LPAREN arglist? RPAREN  # NewExpr
     | 'set' LBRACK type_expr RBRACK LPAREN RPAREN     # EmptySetConsExpr
     | 'array' LBRACK type_expr (',' (expr | '...'))? RBRACK LPAREN arglist? RPAREN  # ArrayConsExpr
     | 'variant' LBRACK type_expr (',' type_expr)* RBRACK LPAREN expr RPAREN      # VariantConsExpr
@@ -424,6 +487,7 @@ type_term
     | 'variant' LBRACK type_expr (',' type_expr)* RBRACK
     | 'const' LBRACK type_expr RBRACK
     | 'optional' LBRACK type_expr (',' type_expr)* RBRACK
+    | 'callable' LBRACK LBRACK (type_expr (',' type_expr)*)? RBRACK ',' type_expr RBRACK
     ;
 
 type_primary
@@ -442,6 +506,7 @@ type_primary
 // --- Keywords (must precede NAME) ---
 DEF: 'def';          CLASS: 'class';
 IF: 'if';            ELIF: 'elif';        ELSE: 'else';
+MATCH: 'match';      CASE: 'case';
 WHILE: 'while';      FOR: 'for';          IN: 'in';
 TRY: 'try';          CATCH: 'catch';      RAISE: 'raise';
 RETURN: 'return';    BREAK: 'break';      CONTINUE: 'continue';

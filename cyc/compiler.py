@@ -54,6 +54,7 @@ def compile_file(
         raise CompileError(str(e)) from e
     codegen = LLVMCodeGen(module_name)
     codegen.set_hir_classes([d for d in hir_module.declarations if hasattr(d, "members")])
+    codegen.set_hir_protocols([d for d in hir_module.declarations if hasattr(d, "methods")])
     llvm_module = codegen.generate(mir_module)
 
     result_ir = str(llvm_module)

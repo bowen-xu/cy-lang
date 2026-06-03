@@ -1,0 +1,256 @@
+## 2026-06-02
+
+- Added `tests/integration/test_class_assign_integration.py` to pin class value copy initialization behavior.
+- Confirmed the new `__assign__` test fails because `b = a` still lowers as aggregate raw copy.
+- Added HIR/MIR helper stubs for resolving and emitting class value `__assign__` calls.
+- Wired `ClassAssignLoweringMixin` into `MirLowerer`.
+- Updated variable lowering to call resolved class `__assign__` before falling back to raw store.
+- Verified `tests.integration.test_class_assign_integration` passes.
+- Made class assign lowering generate stable method callees from `_owner_class_name`.
+- Verified related class lifecycle/cref/operator tests pass: 50 integration tests OK.
+- Added a test for ordinary class name assignment (`b = a`) using `__assign__`.
+- Wired ordinary class name assignment through HIR-resolved `__assign__` and MIR assign-call lowering.
+- Found parser represents `b = a` as `HirVarDecl` redefinition; wired redefinitions through `__assign__` resolution too.
+- Verified all class assign integration tests pass: 3 tests OK.
+- Updated `docs/grammar.md` to document current `__assign__` implementation and remaining value-parameter boundary.
+- Verified related integration suites pass: 115 tests OK.
+- Verified full test suite passes: 401 tests OK.
+- Audited class value parameter lowering: callers pass object addresses and callees currently alias caller-owned slots.
+- Added MIR parameter-entry helper to materialize class value parameters as local owned copies.
+- Adjusted class value name lowering to prefer local class slots over ABI param pointers.
+- Implemented class value parameter copy semantics and updated `docs/grammar.md` accordingly.
+- Verified related class/ref/container suites pass: 205 tests OK.
+- Verified full test suite passes after class value parameter copy changes: 402 tests OK.
+
+- 审计 module class value global：HIR 当前显式拒绝，MIR/global 初始化尚未处理 constructor-in-place、__assign__ 与 main 退出析构。
+- 添加 module class value global 的构造、赋值与析构测试，并把旧的“拒绝 class global”用例改为新语义冒烟测试。
+- 实现 class value module global 的 HIR 放行、MIR 原地构造、__assign__ 初始化/赋值支持，以及 main 退出时逆序析构。
+- 修复全局变量 lvalue 地址解析，使 g.field 与全局 class value 赋值能定位到 module storage。
+- 放宽 class global 构造测试的 IR 断言，以兼容构造函数隐藏异常 ABI 参数。
+- 更新 grammar.md 的 module global 文档：class value global 现在在 main entry 初始化，并在 main 正常退出前逆序析构。
+- 验证通过：targeted class/global scope 集成测试 52 个 OK，完整测试 405 个 OK。
+- 清理旧的 module global class value 禁用检查，移除空壳 helper，避免保留 timeline/unsupported 语义残留。
+- 清理后再次验证通过：完整测试 405 个 OK。
+
+- 下一功能点计划：实现 `variant[A, B]` 直接持有 class value。先审计现有 variant HIR/MIR/codegen，再切出可验证的第一阶段语义。
+- 添加 class value variant 测试：类型上下文构造、显式构造、局部作用域退出按 tag 析构。
+- 实现 class value variant 的底层路径：variant 构造可拷贝 class aggregate，cleanup 新增 VARIANT_DESTROY 按 tag 调用 class 析构。
+- 调整 class value variant 构造所有权：variant 接管 constructor expression 临时对象，避免临时和 variant 内对象重复析构。
+- 更新 grammar.md：class value variant 当前支持持有、反射和按 tag 析构；方法派发保留给 address-preserving unwrap 后续设计。
+- 验证 class value variant：ref_model 65 个 OK，相邻集成套件 122 个 OK，完整测试 406 个 OK。
+- 追加 class value variant 生命周期收口计划：覆盖重赋值前析构旧值、函数参数本地副本 cleanup、module global variant 退出析构。
+- 添加 class value variant 生命周期补测：重赋值析构旧 member、参数副本析构、global variant main 退出析构。
+- 补齐 class value variant 生命周期：覆盖赋值前销毁旧 active member，variant 参数本地 slot 在 callee exit 清理。
+- 验证 class value variant 生命周期收口：ref_model 68 个 OK，相邻集成套件 122 个 OK，完整测试 409 个 OK。
+
+- 下一功能点计划：实现 class value variant method 派发。核心是 address-preserving unwrap，让 method receiver 指向 variant data 中的 active member。
+- 添加 class value variant method 派发测试：active member 返回值、可变方法写回 variant data、缺方法诊断。
+- 实现 class value variant method 的 address-preserving receiver：新增 VARIANT_MEMBER_ADDR，从 variant data 直接取 active member 地址。
+- 修复 variant method 的 None 返回路径：无返回值方法不再分配 void result slot。
+- 更新 grammar.md：class value variant method 派发已支持 address-preserving receiver，可变方法会写回 variant data。
+- 验证 class value variant method 派发：ref_model 71 个 OK，相邻集成套件 122 个 OK，完整测试 412 个 OK。
+- 计划实现同构 tuple 动态下标作为 ref/cref lvalue：同构允许取地址，异构动态下标保持只读值语义。
+- 添加 tuple 动态 ref/cref 集成测试：同构 tuple 可取地址并写回，异构动态 tuple 取地址应报错。
+- 实现同构 tuple 动态 ref/cref lvalue：HIR 做同构检查，MIR 生成按 index 分派的元素地址；tuple 集成测试 40 个 OK。
+- 更新 grammar.md：tuple 动态 ref/cref 现在记录为同构 tuple 支持、异构 tuple 仅读值。
+- 验证 tuple/ref 相邻集成套件通过：111 个 OK。
+- 验证完整测试通过：414 个 OK。
+- 审计异常 payload：当前仍是 flag + type_id ABI；完整 message/object 传播需要扩展隐藏 ABI，先不做半截实现。
+- 重构 HIR tuple 类型 helper：抽出 TupleTypeSupportMixin，区分动态读值同构和动态取地址精确同构；tuple 测试 40 个 OK。
+- 验证 tuple helper 重构相邻套件通过：ref/exception/container 174 个 OK。
+- 验证重构后完整测试通过：414 个 OK。
+- 下一功能点计划：复杂对象 hash key 第一阶段。class value 需定义 __hash__ 和 __eq__ 才可作为 set 元素/dict key；带 __del__ 的 key/element 仍暂拒绝，避免 rehash/remove/free 所有权语义半成品。
+- 实现 class value hash key 第一阶段：support hash table 接受可选 hash/eq 回调，codegen 为 __hash__/__eq__ 生成 wrapper；新增 class set/dict key 测试通过。
+- 验证 class hash key 与容器回归：container 集成测试 74 个 OK。
+- 更新 grammar.md：dict/set 记录 class value hash contract 规则，以及带析构 key/element 仍暂不开放。
+- 验证 support/hash ABI 与容器回归：ref support + container 76 个 OK。
+- 验证 class hash key 后完整测试通过：417 个 OK。
+- 扩展 hash table runtime：dict key 和 set element 支持可选析构回调，remove/free 清理 live slot，rehash 仅迁移字节。
+- Codegen 为 class hash key/element 生成可选析构 wrapper，并在 dict/set create ABI 中传递 hash/eq/dtor 三元组。
+- 更新 grammar.md：dict class key 与 set class element 现在支持析构生命周期，remove/free 析构 live slot，rehash 不析构迁移副本。
+- 新增 dict/set class hash key 带析构生命周期测试；容器集成测试 75 个通过。
+- support runtime symbol 冒烟测试通过，确认新 hash table ABI 已可被 support.ll 链接使用。
+- 同步 support/design.md 的 dict/set runtime ABI：hash/eq/dtor 回调随 create 传入，free/remove 负责 live key/element 析构。
+- 验证 dict/set class key 析构生命周期后完整测试通过：418 个 OK。
+- 下一功能点计划：异常 message payload 第一阶段。隐藏异常状态扩为 flag/type_id/message；catch as 绑定 str message，完整异常对象仍后续。
+- 实现异常 message payload 第一阶段：hidden exception ABI 增加 message slot，raise/catch as/跨函数传播支持 str message；异常集成测试 33 个 OK。
+- 补充 str ==/!= 内容比较 lowering，覆盖 catch message 判断；异常/sequence/vref 相关测试 63 个 OK。
+- 验证异常 message payload 后完整测试通过：420 个 OK。
+- 下一功能点计划：placement new 第一阶段。新增 new (place) T(args)，place 必须是 ref[class]，只原地调用构造并返回同一 ref；数组 placement 暂不纳入。
+- 完成 placement new 的 HIR 遍历接入：builder、名字解析、闭包扫描、flow read 与 inference state 已识别 placement 表达式。
+- 完成 placement new 的类型推断与 MIR lowering：仅支持 ref[class] 原地构造，复用构造函数重载解析和异常 ABI。
+- 添加 placement new 集成测试：覆盖复用 ref、非法目标、类型不匹配和构造异常；heap lifecycle targeted 测试 24 个 OK。
+- 更新 placement new 文档与 demo：docs/grammar.md 写明原地构造语义、类型限制、异常传播和析构责任，新增 examples/placement_new.cy。
+- 验证 placement new 后完整测试通过：424 个 OK。
+- 下一功能点计划：array placement new。复用 new (place) 语法，place 必须是 ref[array[T, N]]；原地零初始化/元素构造/初始化列表写入，不分配也不释放整块存储。
+- 实现 array placement new：ref[array[T,N]] 原地初始化，构造异常只清理已构造前缀不释放 placement 存储；heap lifecycle targeted 测试 28 个 OK。
+- 更新文档与 demo：grammar.md 记录 array placement new 语义，examples/placement_new.cy 同时演示 class 与 array 原地初始化。
+- 验证 array placement new 后完整测试通过：428 个 OK。
+- 下一功能点计划：module global 初始化失败回滚。main entry 初始化 class globals 时记录已构造项；若后续 initializer 抛异常，按逆序析构已构造 global，再走原异常处理路径。
+- 实现 module global 初始化失败回滚：class global 初始化成功后登记，后续 initializer 抛异常时逆序析构已构造 globals；class/global/exception 相邻测试 87 个 OK。
+- 验证 module global 初始化失败回滚后完整测试通过：429 个 OK。
+- 下一功能点计划：len(str)。str ABI 已含长度字段，类型推断接受 str，MIR 增加 STR_LEN，LLVM lowering extract 第 1 个字段返回 int64。
+- 实现 len(str)：类型推断接受 str，MIR/LLVM 通过 STR_LEN 读取 str ABI 长度字段；异常集成测试 36 个 OK。
+- 验证 len(str) 后完整测试通过：431 个 OK。
+- 下一功能点计划：解构赋值 lvalue 目标补齐。tuple 解构目标复用普通赋值的名字、字段、ref-call、subscript 写入语义，并把 MIR store 逻辑收敛成 helper。
+- 实现解构赋值 lvalue 目标补齐：语义分析递归检查解构目标，MIR 复用统一 lvalue store helper，新增 array/list/dict 下标解构测试；tuple targeted 测试 43 个 OK。
+- 验证解构赋值 lvalue 目标补齐后完整测试通过：434 个 OK。
+- 下一功能点计划：iter(array) 保存式迭代器。新增 array.iterator 内建小对象，保存 {array_ptr, index}，可用于 for/enumerate 并支持 break 后续遍历；文档同步显式 iter(array)。
+- 实现 iter(array)：新增 array.iterator 类型、MIR 保存式 iterator lowering、for/enumerate 支持和 LLVM 类型布局；sequence/ref/tuple 相邻测试 135 个 OK。
+- 验证 iter(array) 后完整测试通过：437 个 OK。
+- 下一功能点计划：while True definite assignment 小步增强。仅对编译期常量 True 且存在静态可见 break 出口的循环，按 break 出口状态交集传播赋值；无 break 或动态 while/for 仍不传播。
+- 实现 while True definite assignment 小步增强：静态可见 break 出口按交集传播 assigned/deleted 状态；无 break 与动态循环仍不传播；scope semantics targeted 测试 28 个 OK。
+- 验证 while True definite assignment 小步增强后完整测试通过：440 个 OK。
+- 下一功能点计划：sequence protocol membership。对提供 __len__/__getitem__ 的 class/ref/vref 对象支持 value in obj / not in，语义检查按 __getitem__ 返回类型匹配，MIR lowering 复用 sequence protocol 调用并传播异常。
+- 实现 sequence protocol membership：class/ref/vref 的 `value in obj` / `not in` 线性扫描 `__len__`/`__getitem__`，并透传 method 异常 ABI。
+- 修复函数收尾兜底 terminator：有返回类型的函数不再生成 `ret void`，避免 try/catch 后空 merge block 产生非法 LLVM IR。
+- 验证 sequence iterator/membership 集成测试通过：23 个 OK。
+- 验证 sequence、exception、container 相邻集成测试通过：134 个 OK。
+- 验证完整测试通过：442 个 OK。
+- 下一功能点计划：match/case 第一阶段。新增 statement-level `match expr:`，case pattern 先支持字面量、类型名和 `_`；builder lower 成 HirMatch，语义层复用 `==` / `isinstance` 检查，MIR lowering 转成 if/elif/else CFG，先不做绑定型 pattern。
+- 实现 match/case 第一阶段：grammar/parser、HIR、name/type/flow analysis 与 MIR lowering 已接入，subject 只求值一次，支持 literal/type/wildcard case。
+- 验证 match/case targeted 与 scope/reflection/ref_model 相邻集成测试通过：116 个 OK。
+- 验证 match/case 第一阶段后完整测试通过：446 个 OK。
+- 下一功能点计划：match/case guard 第一阶段。扩展 `case pattern if expr:`，guard 在 pattern 命中后求值；语义分析要求 guard 为 bool-compatible，MIR lowering 将 pattern 条件与 guard 串联，暂不做绑定/类型收窄。
+- 实现 match/case guard：grammar/HIR/builder/analysis/lowering 已接入，guard 仅在 pattern 命中后执行，false 时继续后续 case。
+- 验证 match guard targeted、scope/exception/reflection/ref_model 相邻集成测试通过：154 个 OK。
+- 验证 match/case guard 后完整测试通过：448 个 OK。
+- 下一功能点计划：match type binding 第一阶段。支持 `case Type as name:`，case body 内绑定 `name` 为匹配 member 值；先覆盖 primitive/普通非 class-value member，class value 的 address-preserving 绑定与解构 pattern 后续实现。
+- 实现 match type binding 第一阶段：grammar/HIR/builder/name/type/flow/MIR 已接入 `case Type as name:`，variant subject 会 unwrap active member 到 case-local 绑定。
+- 验证 match binding targeted、scope/reflection/ref_model 相邻集成测试通过：121 个 OK。
+- 验证 match type binding 后完整测试通过：451 个 OK。
+- 下一功能点计划：match class value binding。`case Type as name` 匹配 variant 中的 class value member 时，绑定名作为 address-preserving case-local alias 指向 variant data；不复制对象、不转移所有权、不额外析构。
+- 实现 match class value binding：variant class value member 用 VARIANT_MEMBER_ADDR 绑定为 case-local 地址别名；match subject 为 lvalue 时直接使用原地址，非 lvalue 才保存到临时 slot。
+- 添加 match class value binding 测试：覆盖读取、通过绑定调用可变方法写回 variant data、以及绑定别名不触发重复析构。
+- 验证 match class value binding 相邻套件通过：scope/ref_model/reflection 共 124 个 OK。
+- 验证 match class value binding 后完整测试通过：454 个 OK。
+- 下一功能点计划：match wildcard binding。支持 `case _ as name:` 绑定整个 subject；subject 为 class value lvalue 时用地址别名，普通值绑定到 case-local slot，绑定名仍只在该 case body 内有效。
+- 实现 match wildcard binding：`case _ as name` 绑定整个 subject；class value lvalue subject 绑定为地址别名，普通值绑定到 case-local slot，literal binding 仍拒绝。
+- 添加 match wildcard binding 测试：覆盖普通值绑定、case 作用域隔离、class value subject 通过绑定调用可变方法写回。
+- 验证 match wildcard binding 相邻套件通过：scope/ref_model/reflection 共 127 个 OK。
+- 验证 match wildcard binding 后完整测试通过：457 个 OK。
+- 下一功能点计划：match direct class type binding。`match box: case Box as item:` 中 `item` 应作为原 class value subject 的地址别名；不复制、不转移所有权、不额外析构，并与 wildcard binding 的 class subject 语义一致。
+- 实现 match direct class type binding：`case Box as item` 对 class value subject 复用 subject 地址作为 case-local alias；避免复制、receiver 形态错误和重复析构。
+- 添加 match direct class type binding 测试：覆盖可变方法写回原对象，以及绑定别名不触发重复析构。
+- 验证 match direct class type binding 相邻套件通过：scope/ref_model/reflection 共 129 个 OK。
+- 验证 match direct class type binding 后完整测试通过：459 个 OK。
+- 下一功能点计划：match case 局部类型收窄第一阶段。仅对 `match name:` 的 type pattern case，在 case-local scope 中把 `name` shadow 为 pattern type，并在 MIR 中仍映射到原 subject 地址；不处理字段/下标等复杂 subject。
+- 实现 match case 局部类型收窄第一阶段：`match name:` 的 type pattern case 在 case-local scope 中 shadow `name` 为 pattern type，MIR 中映射到 unwrap 后的值或地址别名。
+- 添加 match case narrowing 测试：覆盖 primitive variant 直接使用 subject、class variant 直接调 method、direct class subject 可变方法写回。
+- 验证 match case narrowing 相邻套件通过：scope/ref_model/reflection 共 132 个 OK。
+- 验证 match case narrowing 后完整测试通过：462 个 OK。
+- 下一功能点计划：match literal binding。支持 `case literal as name:`，pattern 命中后把整个 subject 绑定到 case-local `name`；绑定类型使用 subject 类型，guard 仍只在 pattern 命中后执行，binding 不泄漏。
+- 实现 match literal binding：`case literal as name` 命中后把 subject value 绑定到 case-local name，类型使用 subject 类型；guard false 不执行 body，绑定不泄漏。
+- 添加 match literal binding 测试：覆盖绑定值、case 作用域隔离、guard false 继续后续 case。
+- 验证 match literal binding 相邻套件通过：scope/ref_model/reflection 共 134 个 OK。
+- 验证 match literal binding 后完整测试通过：464 个 OK。
+- 下一功能点计划：match attr subject narrowing 第一阶段。仅支持 `match name.field:` 的 type pattern case，在 case body 内同一 `name.field` 表达式按 pattern type 推断/lower；MIR 映射到 match subject slot，链式字段、下标和任意表达式暂不纳入。
+- 实现 match attr subject narrowing 第一阶段：HIR/MIR 通过统一 key 识别 `name.field`，case body 内同一字段表达式按 pattern type 收窄。
+- 修复 class LLVM layout 旧实现：字段类型改用 HIR `_field_types`，避免 variant/class value 字段被硬编码成 i64。
+- 验证 match attr narrowing targeted 测试通过：2 个 OK。
+- 验证 match attr narrowing 相邻套件通过：scope/ref_model/reflection 共 136 个 OK。
+- 验证 match attr narrowing 后完整测试通过：466 个 OK。
+- 下一功能点计划：match 链式字段 subject narrowing。把 `match name.field:` 扩展到纯属性链 `match name.field.field...:`；仍只支持 type pattern case，case body 内同一属性链按 pattern type 推断/lower，下标和任意表达式暂不纳入。
+- 实现 match 链式字段 subject narrowing：统一 narrowing key 支持递归属性链，MIR 链式字段取地址保持中间 class value 地址语义，并补齐 HirAttr class hint 消除字段名歧义。
+- 添加链式字段 narrowing 测试：覆盖 primitive variant 字段和 class value variant 字段两条路径。
+- 验证 match 链式字段 narrowing targeted 测试通过：2 个 OK。
+- 验证 match 链式字段 narrowing 相邻套件通过：scope/ref_model/reflection 共 138 个 OK。
+- 验证 match 链式字段 narrowing 后完整测试通过：468 个 OK。
+- 下一功能点计划：match 字面量下标 subject narrowing 第一阶段。仅支持 `match stable_expr[literal]:`，其中 stable_expr 是已支持的名字/属性链/字面量下标组合；case body 内同一表达式按 pattern type 推断/lower。动态下标和任意表达式暂不纳入，避免 index 可变导致静态收窄失真。
+- 实现 match 字面量下标 subject narrowing：统一 narrowing key 支持 int/str/bool/None 字面量下标，HIR/MIR subscript 路径复用 narrowed slot。
+- 添加字面量下标 narrowing 测试：覆盖 array、list、dict 三种 lvalue 来源。
+- 验证 match 字面量下标 narrowing targeted 测试通过：3 个 OK。
+- 验证 match 字面量下标 narrowing 相邻套件通过：scope/ref_model/container/reflection 共 216 个 OK。
+- 验证 match 字面量下标 narrowing 后完整测试通过：471 个 OK。
+- 下一功能点计划：match tuple destructuring pattern 第一阶段。引入最小 pattern AST，支持 `case (T as a, U as b):`、literal 元素和 `_` 元素；subject 必须是 tuple 或 variant 中的 tuple，匹配时先检查 tuple 形状，再逐元素匹配并在 case scope 内绑定元素。暂不支持嵌套 tuple pattern、可变长度 pattern 或 class destructuring。
+- 实现 match tuple destructuring pattern 第一阶段：grammar/parser/HIR/name resolution/type inference/MIR lowering 已接入 tuple pattern，支持 type/literal/wildcard 元素和元素绑定。
+- 添加 tuple pattern 测试：覆盖普通 tuple 绑定、variant tuple member、arity mismatch fallthrough、literal 元素过滤。
+- 验证 match tuple destructuring targeted 测试通过：4 个 OK。
+- 验证 match tuple destructuring 相邻套件通过：scope/tuple/ref_model/reflection 共 188 个 OK。
+- 验证 match tuple destructuring 后完整测试通过：475 个 OK。
+- 下一功能点计划：match nested tuple pattern。把 tuple pattern 元素递归扩展为 match pattern，支持 `case (int64 as x, (int64 as y, int64 as z)):`；递归匹配 tuple arity、literal/type/wildcard 元素和绑定，仍不支持可变长度 pattern 或 class destructuring。
+- 实现 match nested tuple pattern：grammar 允许 tuple pattern 递归嵌套，HIR 复用 HirMatchCase 递归结构，type inference/MIR lowering 递归检查 tuple arity、literal/type/wildcard 元素并绑定内部名称。
+- 验证 match nested tuple pattern targeted 测试通过：3 个 OK。
+- 验证 match nested tuple pattern 相邻套件通过：scope/tuple/ref_model/reflection 共 191 个 OK。
+- 验证 match nested tuple pattern 后完整测试通过：478 个 OK。
+- 下一功能点计划：match tuple pattern 整体绑定。支持 `case (p1, p2) as whole:`，pattern 命中后在 case scope 内把 `whole` 绑定为匹配到的 tuple 值；subject 为 variant tuple member 时绑定 unwrap 后的 tuple，普通 tuple subject 绑定原 tuple 值副本。元素绑定和整体绑定可以同时存在，仍不支持 `(... ) as name` 作为嵌套 tuple 元素。
+- 实现 match tuple pattern 整体绑定：type inference 为 tuple case bind_decl 标注实际 tuple 类型，MIR 对普通 tuple 复制 subject 值，对 variant tuple member unwrap 后存入 case-local slot；整体绑定和元素绑定可同时使用。
+- 添加 match tuple pattern 整体绑定测试：覆盖普通 tuple、variant tuple member、整体绑定与元素绑定共存，以及 case 作用域隔离。
+- 验证 match tuple pattern 整体绑定 targeted 测试通过：4 个 OK。
+- 验证 match tuple pattern 整体绑定相邻套件通过：scope/tuple/ref_model/reflection 共 195 个 OK。
+- 验证 match tuple pattern 整体绑定后完整测试通过：482 个 OK。
+- 下一功能点计划：match 嵌套 tuple 元素整体绑定。支持 `case (int64 as a, (int64, int64) as pair):`，嵌套 tuple pattern 作为元素时可以绑定中间 tuple；递归 type inference 标注该绑定为对应 nested tuple 类型，MIR 从父 tuple 元素地址加载 nested tuple 值并存入 case-local slot。继续不支持可变长度 pattern 或 class destructuring。
+- 实现 match 嵌套 tuple 元素整体绑定：grammar 允许 `tuple_match_pattern as NAME` 作为 tuple 元素，builder 记录 nested tuple 的 bind_name，MIR 递归绑定时会先绑定中间 tuple 再继续绑定内部元素。
+- 添加 match 嵌套 tuple 元素整体绑定测试：覆盖仅绑定 nested tuple，以及 nested tuple 与内部元素同时绑定。
+- 验证 match 嵌套 tuple 元素整体绑定 targeted 测试通过：2 个 OK。
+- 验证 match 嵌套 tuple 元素整体绑定相邻套件通过：scope/tuple/ref_model/reflection 共 197 个 OK。
+- 验证 match 嵌套 tuple 元素整体绑定后完整测试通过：484 个 OK。
+- 下一功能点计划：match 单元素 tuple pattern。支持 `case (p,):` 匹配 arity=1 的 tuple 或 variant 中的单元素 tuple member，复用现有 tuple pattern 的元素匹配、整体绑定、嵌套绑定和 fallthrough 语义；仍不支持可变长度 pattern。
+- 实现 match 单元素 tuple pattern：tuple_match_pattern 语法改为一个或多个元素且以逗号标记 tuple，因此 `case (p,):` 与多元素 tuple pattern 共用现有 HIR/type/MIR 路径。
+- 添加 match 单元素 tuple pattern 测试：覆盖元素绑定、variant 单元素 tuple member、整体绑定和 arity mismatch fallthrough。
+- 验证 match 单元素 tuple pattern targeted 测试通过：4 个 OK。
+- 修复 match 单元素 tuple pattern 语法兼容性：单元素分支要求尾逗号 `case (p,):`，多元素分支继续允许 `case (p1, p2)` 和可选尾逗号，避免破坏既有 tuple pattern。
+- 验证 match 单元素 tuple pattern 兼容性 targeted 测试通过：单元素/多元素/嵌套 tuple pattern 共 7 个 OK。
+- 验证 match 单元素 tuple pattern 相邻套件通过：scope/tuple/ref_model/reflection 共 201 个 OK。
+- 验证 match 单元素 tuple pattern 后完整测试通过：488 个 OK。
+- 下一功能点计划：match 静态不可能 tuple case 跳过 body flow/type inference。若 subject 静态类型是 tuple，且 tuple pattern arity 与 subject arity 不同，则该 case 静态不可达，不应要求 case body 内的 pattern binding 完成类型标注；variant subject 暂不按此规则跳过，因为运行时 tag 仍参与匹配。
+- 实现 match 静态不可能 tuple case 跳过：HIR flow/type inference 识别静态 tuple arity mismatch case 并跳过 body，MIR lowering 对同类 case 直接跳到下一分支且不生成 body lowering；variant subject 不受此优化影响。
+- 添加 match 静态不可能 tuple case 测试：覆盖不可能命中分支中读取 pattern binding 不报错，以及 variant tuple member 仍能正常匹配。
+- 验证 match 静态不可能 tuple case targeted 测试通过：3 个 OK。
+- 验证 match 静态不可能 tuple case 相邻套件通过：scope/tuple/ref_model/reflection 共 203 个 OK。
+- 验证 match 静态不可能 tuple case 后完整测试通过：490 个 OK。
+- 下一重构计划：拆分 MIR match lowering。将 `cyc/mir/control_flow.py` 中 `_lower_match` 及其 match/tuple pattern 辅助方法移动到独立 mixin，`ControlFlowLoweringMixin` 只保留 if/while/isinstance 等通用控制流入口；保持生成 MIR 行为不变，用现有 match/tuple/reflection 套件验证。
+- 实现 MIR match lowering 拆分：新增 `cyc/mir/match_control_flow.py` 承载 match/case 和 tuple pattern lowering，`control_flow.py` 通过 mixin 继承复用，当前只做机械搬移。
+- 验证 MIR match lowering 拆分 targeted 测试通过：match tuple/narrowing 代表用例 5 个 OK。
+- 验证 MIR match lowering 拆分相邻套件通过：scope/tuple/ref_model/reflection 共 203 个 OK。
+- 验证 MIR match lowering 拆分后完整测试通过：490 个 OK。
+- 下一功能点计划：match 可变长度 tuple pattern 第一阶段。支持静态 tuple subject 的单个 rest 元素 `*_` / `*name`，允许 `case (head, *_, tail):` 和 `case (head, *mid, tail):` 按 prefix/suffix 匹配；`*name` 在 case scope 内绑定为中间段 tuple 值。variant tuple subject 的可变长度匹配先不纳入，因为需要按 runtime tag 在多个 arity tuple member 间选择绑定路径。
+- 实现 match 可变长度 tuple pattern 第一阶段：语法支持 `*_` / `*name`，HIR 标记 rest 元素并共享 prefix/suffix 索引 helper；flow/type inference 支持静态 tuple subject 的最小 arity 判断和 `*name` tuple 类型标注；MIR lowering 生成 prefix/suffix 条件，并把 rest 中间段拷贝到 case-local tuple slot。
+- 验证 match 可变长度 tuple pattern 初始 targeted 测试通过：rest wildcard、rest binding、empty rest binding 共 3 个 OK。
+- 补充 match 可变长度 tuple pattern 边界测试：静态 arity 不足 case 跳过不可达 body，variant tuple subject 使用 rest pattern 当前明确报错；targeted 共 5 个 OK。
+- 验证 match 可变长度 tuple pattern 相邻套件通过：scope/tuple/ref_model/reflection 共 208 个 OK。
+- 验证 match 可变长度 tuple pattern 后完整测试通过：495 个 OK。
+- 下一重构计划：拆分 HIR match flow/type inference。将 `cyc/hir/semantic_analysis/flow.py` 中 `_infer_match_stmt` 及其 match/tuple pattern 辅助方法移动到独立 mixin，与 MIR 的 `match_control_flow.py` 对称，降低后续扩展 class destructuring、variant rest pattern 时的文件复杂度；保持行为不变。
+- 实现 HIR match flow/type inference 拆分：新增 `cyc/hir/semantic_analysis/match_flow.py` 承载 match/case pattern flow 与 tuple pattern 类型推断，`FlowInferenceMixin` 通过 mixin 继承复用；当前为机械搬移。
+- 验证 HIR match flow 拆分 targeted 测试通过：match rest pattern 代表用例 5 个 OK。
+- 验证 HIR match flow 拆分相邻套件通过：scope/tuple/ref_model/reflection 共 208 个 OK。
+- 验证 HIR match flow 拆分后完整测试通过：495 个 OK。
+- 下一功能点计划：variant tuple subject 的 rest pattern 唯一匹配第一阶段。若 `variant[...]` subject 中恰好一个 tuple member 满足 rest pattern 的最小 arity，则允许 `case (..., *name, ...):`，按该唯一 member 推断 `*name` 类型并在 MIR 中按 tag unwrap 后匹配/绑定；若有多个 tuple member 可匹配，则编译时报错，避免不同 arity 导致 rest 绑定类型不唯一。
+- 实现 variant tuple rest pattern 唯一匹配第一阶段：共享 helper 计算可匹配 tuple members；HIR 对唯一候选推断 rest 绑定类型，多候选报错；MIR 对唯一候选按 tag unwrap 后复用 tuple rest 条件和绑定逻辑。
+- 验证 variant tuple rest pattern targeted 测试通过：唯一候选运行、多候选报错及静态 tuple rest 回归共 4 个 OK。
+- 验证 variant tuple rest pattern 相邻套件通过：scope/tuple/ref_model/reflection 共 209 个 OK。
+- 验证 variant tuple rest pattern 后完整测试通过：496 个 OK。
+- 下一功能点计划：module init/fini split 第一阶段。把当前嵌在 `main` entry/exit 的 module global initializer/finalizer lowering 拆成独立 MIR 函数 `__cy_module_init` / `__cy_module_fini`，由 `main` 调用；保持现有初始化顺序、class global 析构逆序和 initializer exception rollback 语义不变。
+- 梳理 module init/fini 当前路径：`main` entry 直接 emit globals initializer，函数退出清理直接 emit globals finalizer，构造异常 rollback 由 call 后异常检查触发。
+- 实现 module init/fini split：新增内部 MIR 函数 `__cy_module_init` / `__cy_module_fini`，`main` 只调用生命周期函数；显式 return 路径避免重复插入 exit cleanup。
+- 更新 module lifecycle 文档与 IR 测试：constructor 位于 `__cy_module_init`，destructor 位于 `__cy_module_fini`，`main` 负责调用二者；targeted 5 个 OK。
+- 验证 module init/fini split 相邻套件通过：scope/class_assign/exception/ref_model/reflection 共 173 个 OK。
+- 验证 module init/fini split 后完整测试通过：496 个 OK。
+- 下一功能点计划：match class destructuring 第一阶段。支持 `case ClassName(field as name, other: Type as value):` 这类字段名解构 pattern；subject 必须是对应 class value，或 `variant[...]` 中唯一可匹配的 class value member。字段子 pattern 复用 wildcard/literal/type/tuple pattern，绑定为 case-local；class value 字段用地址绑定，primitive 字段按值复制。暂不支持 positional class pattern、ref/cref/vref subject 解构或 protocol/interface destructuring。
+- 实现 match class destructuring 第一阶段：语法/HIR/name resolution/type inference/MIR lowering 已接入字段名 class pattern，字段绑定作用域隔离，variant class member 用 active member 地址解构；核心 targeted 6 个 OK。
+- 验证 match class destructuring 相邻套件通过：scope/tuple/ref_model/reflection 共 215 个 OK。
+- 验证 match class destructuring 后完整测试通过：502 个 OK。
+- 下一功能点计划：match ref/cref class destructuring 第一阶段。支持 `match r:` 中 `r: ref[Box]` 或 `cref[Box]` 使用 `case Box(field as x):`；按引用内层精确 class 类型匹配，字段从被引用对象地址读取，primitive/value 字段绑定为 case-local 值，class value 字段沿用地址别名。`vref` subject 暂不纳入，因为需要 runtime type-id 到具体布局的安全抽取策略。
+- 实现 match ref/cref class destructuring 第一阶段：HIR 按引用内层 class 类型检查，MIR 从 ref/cref slot load 被引用对象地址后复用 class pattern 条件和字段绑定逻辑；新增 ref/cref 读字段与 ref class 字段 alias 测试，targeted 3 个 OK。
+- 更新 match class destructuring 文档：`grammar.md` 已说明 ref/cref subject 当前支持，vref subject、positional pattern 和继承布局策略仍留待后续；相邻套件 scope/tuple/ref_model/reflection 共 218 个 OK。
+- 验证 match ref/cref class destructuring 后完整测试通过：505 个 OK。
+- 下一重构计划：拆分 MIR match pattern lowering。将 `match_control_flow.py` 中 tuple/class pattern 的条件、subject address、字段/元素绑定辅助逻辑移动到独立 mixin 文件，`MatchLoweringMixin` 保留 match 主流程和 case binding 调度；保持生成 MIR 行为不变，用 match targeted 与相邻套件验证。
+- 实现 MIR match pattern lowering 拆分：新增 `cyc/mir/match_pattern_lowering.py` 承载 tuple/class pattern 条件与字段/元素绑定，`match_control_flow.py` 从 777 行降到 360 行；py_compile 通过，targeted 5 个 OK，相邻套件 scope/tuple/ref_model/reflection 共 218 个 OK。
+- 验证 MIR match pattern lowering 拆分后完整测试通过：505 个 OK。
+- 下一功能点计划：match positional class pattern 第一阶段。支持 `case Point(int64 as x, int64 as y):` 按 class 声明字段顺序映射到字段 pattern；位置元素复用现有 `_`、literal、type、tuple、class 子 pattern 与 `as` 绑定。第一阶段禁止 named/positional 混用，超过字段数编译时报错；继续不处理 vref subject 和继承布局。
+- 实现 match positional class pattern 第一阶段：grammar/builder 生成 class 位置元素，HIR 按 class 字段声明顺序映射到字段名并推断子 pattern，MIR 复用字段 GEP/绑定路径；新增基础绑定、literal 过滤、嵌套 class、ref subject 和位置字段过多报错测试，targeted 5 个 OK。
+- 更新 match positional class pattern 文档：`grammar.md` 已说明具名字段和位置字段两种 class pattern、位置字段按 class 字段声明顺序映射、禁止混用及越界报错；py_compile/parser 探针通过，相邻套件 scope/tuple/ref_model/reflection 共 223 个 OK。
+- 验证 match positional class pattern 后完整测试通过：510 个 OK。
+- 下一功能点计划：继承字段布局与 class destructuring 第一阶段。统一 HIR/MIR/LLVM 的 class 字段顺序为“基类字段在前，派生类新增字段在后”，字段访问、具名/位置 class pattern 和 struct layout 共用该顺序；补测试覆盖派生类读取基类字段、具名/位置解构基类字段。暂不实现 vref subject 解构，也不支持把 `Child` 对象按 `Base` pattern 做子对象切片解构。
+- 实现继承字段布局第一步：新增共享 class layout helper，并让 HIR/MIR/LLVM 统一按“基类字段在前，派生类字段在后”生成字段类型表、GEP 索引表和 LLVM struct layout；补充 inherited field 访问及 class pattern 测试。
+- 更新继承字段布局文档：`grammar.md` 已说明 class layout 基类字段优先、位置 class pattern 使用该顺序、vref subject 和 Child-as-Base pattern 仍保留后续；新增 3 个 targeted 测试通过。
+- 验证继承字段布局相邻套件通过：scope/tuple/ref_model/reflection 共 226 个 OK。
+- 验证继承字段布局后完整测试通过：513 个 OK。
+- 下一功能点计划：match vref class destructuring 第一阶段。支持 `vref[T]` subject 使用精确 `case T(...)` 解构，从 vref object pointer 读取字段并复用已有 class pattern 绑定；仍不支持按 runtime concrete type 解构子类，也不支持 `Child` 按 `Base` pattern 做布局切片。
+- 实现 match vref class destructuring 第一阶段：HIR 允许 `vref[T]` 精确匹配 `case T(...)`，MIR 复用 `VREF_CALL extract_object` 抽出 object pointer 后走现有 class pattern 字段/整体绑定；新增 vref 字段绑定、整体 alias 和拒绝 runtime 子类 pattern 测试，targeted 3 个 OK。
+- 验证 match vref class destructuring 相邻套件通过：scope/tuple/ref_model/reflection/vref 共 240 个 OK。
+- 验证 match vref class destructuring 后完整测试通过：516 个 OK。
+- 下一功能点计划：class pattern 基类解构第一阶段。允许 `Child` / `ref[Child]` / `cref[Child]` / `vref[Child]` subject 使用 `case Base(...)`，仅按 `Base` 的字段集合和 base-first 前缀 layout 解构，不复制对象、不做子对象切片；variant subject 中若多个 class member 都可匹配同一 base pattern，则继续按“必须唯一”报错。
+- 实现 class pattern 基类解构第一阶段：HIR/MIR class pattern 匹配改用名义子类兼容，字段/位置 pattern 仍按 pattern class 的字段集合解释；覆盖 Child value/ref/cref/vref、位置字段、唯一 variant member 和 ambiguous variant member，targeted 7 个 OK。
+- 验证 class pattern 基类解构相邻套件通过：scope/tuple/ref_model/reflection/vref 共 247 个 OK。
+- 验证 class pattern 基类解构后完整测试通过：523 个 OK。

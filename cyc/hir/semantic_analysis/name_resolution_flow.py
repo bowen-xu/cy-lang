@@ -178,6 +178,8 @@ class FlowNameResolutionMixin:
         elif isinstance(node, HirUnsafeCastExpr):
             self._collect_outer_reads(node.value, reads)
         elif isinstance(node, HirNewExpr):
+            if node.placement is not None:
+                self._collect_outer_reads(node.placement, reads)
             for arg in node.args:
                 self._collect_outer_reads(arg, reads)
             for arg in node.kwargs.values():

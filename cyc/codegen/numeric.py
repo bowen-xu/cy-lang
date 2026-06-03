@@ -105,8 +105,14 @@ class NumericCodegenMixin:
     def _emit_compare_instr(self, instr) -> None:
         left = self._get_operand(instr.lhs)
         right = self._get_operand(instr.rhs)
-        left, right = self._coerce_numeric_pair(left, right)
         name = instr.dest.name.strip("%")
+
+        if self._is_str_value(left) and self._is_str_value(right):
+            result = self._emit_str_compare(left, right, instr.opcode, name)
+            self._bind_mir_var(instr.dest, result)
+            return
+
+        left, right = self._coerce_numeric_pair(left, right)
 
         if self._is_float(left) or self._is_float(right):
             result = self._builder.fcmp_ordered(self._compare_predicate(instr.opcode), left, right, name=name)
@@ -116,6 +122,63 @@ class NumericCodegenMixin:
             result = self._builder.icmp_signed(self._compare_predicate(instr.opcode), left, right, name=name)
 
         self._bind_mir_var(instr.dest, result)
+
+    def _is_str_value(self, value: ll.Value) -> bool:
+        return isinstance(value.type, ll.LiteralStructType) and str(value.type) == str(self._str_type)
+
+    def _emit_str_compare(self, left: ll.Value, right: ll.Value, opcode: Opcode, name: str) -> ll.Value:
+        if opcode not in {Opcode.CMP_EQ, Opcode.CMP_NE}:
+            raise TypeError("str supports only == and !=")
+        eq = self._emit_str_equal(left, right, f"{name}_eq")
+        if opcode == Opcode.CMP_EQ:
+            return eq
+        return self._builder.not_(eq, name=name)
+
+    def _emit_str_equal(self, left: ll.Value, right: ll.Value, name: str) -> ll.Value:
+        left_ptr = self._builder.extract_value(left, 0, name=f"{name}_left_ptr")
+        left_len = self._builder.extract_value(left, 1, name=f"{name}_left_len")
+        right_ptr = self._builder.extract_value(right, 0, name=f"{name}_right_ptr")
+        right_len = self._builder.extract_value(right, 1, name=f"{name}_right_len")
+        len_eq = self._builder.icmp_signed("==", left_len, right_len, name=f"{name}_len_eq")
+
+        func = self._builder.function
+        start_block = self._builder.block
+        loop_block = func.append_basic_block(f"{name}_loop")
+        body_block = func.append_basic_block(f"{name}_body")
+        mismatch_block = func.append_basic_block(f"{name}_mismatch")
+        equal_block = func.append_basic_block(f"{name}_equal")
+        done_block = func.append_basic_block(f"{name}_done")
+        self._builder.cbranch(len_eq, loop_block, mismatch_block)
+
+        self._builder.position_at_end(loop_block)
+        idx = self._builder.phi(self._int64, name=f"{name}_idx")
+        idx.add_incoming(ll.Constant(self._int64, 0), start_block)
+        done = self._builder.icmp_signed(">=", idx, left_len, name=f"{name}_done_cmp")
+        self._builder.cbranch(done, equal_block, body_block)
+
+        self._builder.position_at_end(body_block)
+        left_char_ptr = self._builder.gep(left_ptr, [idx], name=f"{name}_left_char_ptr")
+        right_char_ptr = self._builder.gep(right_ptr, [idx], name=f"{name}_right_char_ptr")
+        left_char = self._builder.load(left_char_ptr, name=f"{name}_left_char")
+        right_char = self._builder.load(right_char_ptr, name=f"{name}_right_char")
+        char_eq = self._builder.icmp_unsigned("==", left_char, right_char, name=f"{name}_char_eq")
+        next_idx = self._builder.add(idx, ll.Constant(self._int64, 1), name=f"{name}_next_idx")
+        idx.add_incoming(next_idx, body_block)
+        self._builder.cbranch(char_eq, loop_block, mismatch_block)
+
+        self._builder.position_at_end(mismatch_block)
+        self._builder.branch(done_block)
+        mismatch_incoming = self._builder.block
+
+        self._builder.position_at_end(equal_block)
+        self._builder.branch(done_block)
+        equal_incoming = self._builder.block
+
+        self._builder.position_at_end(done_block)
+        result = self._builder.phi(self._int1, name=name)
+        result.add_incoming(ll.Constant(self._int1, 0), mismatch_incoming)
+        result.add_incoming(ll.Constant(self._int1, 1), equal_incoming)
+        return result
 
     def _emit_bitwise_instr(self, instr) -> None:
         left = self._get_operand(instr.lhs)

@@ -386,13 +386,16 @@ class HirUnsafeCastExpr(HirExpression):
 
 @dataclass
 class HirNewExpr(HirExpression):
-    """Heap allocation expression: new T(args)."""
+    """Object/array lifetime expression: new T(args) or new (place) T(args)."""
     target_type: HirType
     args: list[HirExpression] = field(default_factory=list)
     kwargs: dict[str, HirExpression] = field(default_factory=dict)
+    placement: HirExpression | None = None
     resolved_ctor: Any = None
 
     def __repr__(self):
+        if self.placement is not None:
+            return f"new ({self.placement}) {self.target_type}"
         return f"new {self.target_type}"
 
 
@@ -528,6 +531,32 @@ class HirFor(HirStatement):
 
 
 @dataclass
+class HirMatchCase(HirNode):
+    """One match/case arm."""
+    kind: str  # "wildcard", "literal", "type", "tuple", or "class"
+    body: list[HirStatement]
+    pattern_expr: HirExpression | None = None
+    pattern_type: HirType | None = None
+    pattern_elements: list[Any] = field(default_factory=list)
+    pattern_fields: list[Any] = field(default_factory=list)
+    field_name: str | None = None
+    guard: HirExpression | None = None
+    bind_name: str | None = None
+    bind_decl: Any = None
+    is_rest: bool = False
+
+
+@dataclass
+class HirMatch(HirStatement):
+    """match statement with first-match case semantics."""
+    subject: HirExpression
+    cases: list[HirMatchCase] = field(default_factory=list)
+
+    def __repr__(self):
+        return f"Match({len(self.cases)} cases)"
+
+
+@dataclass
 class HirBreak(HirStatement):
     pass
 
@@ -610,6 +639,7 @@ class HirFunction(HirNode):
     captured_vars: list[HirVarDecl] = field(default_factory=list)
     captured_by_ref: list[HirVarDecl] = field(default_factory=list)
     decorators: list[str] = field(default_factory=list)  # @decorator names
+    decorator_calls: list[Any] = field(default_factory=list)
     scope: Any = None  # HirScope
 
     def __post_init__(self):
@@ -617,6 +647,17 @@ class HirFunction(HirNode):
 
     def __repr__(self):
         return f"Function({self.name})"
+
+
+@dataclass
+class HirDecorator(HirNode):
+    """Parsed decorator call metadata."""
+    name: str
+    args: list[HirExpression] = field(default_factory=list)
+    kwargs: dict[str, HirExpression] = field(default_factory=dict)
+
+    def has_arguments(self) -> bool:
+        return bool(self.args or self.kwargs)
 
 
 @dataclass
@@ -630,6 +671,26 @@ class HirClass(HirNode):
 
     def __repr__(self):
         return f"Class({self.name})"
+
+
+@dataclass
+class HirProtocolMethod(HirNode):
+    """One method signature required by a structural protocol."""
+    name: str
+    generic_params: list[HirGenericParam] = field(default_factory=list)
+    params: list[HirParam] = field(default_factory=list)
+    return_type: HirType | None = None
+
+
+@dataclass
+class HirProtocol(HirNode):
+    """Compile-time structural protocol declaration."""
+    name: str
+    generic_params: list[HirGenericParam] = field(default_factory=list)
+    methods: list[HirProtocolMethod] = field(default_factory=list)
+
+    def __repr__(self):
+        return f"Protocol({self.name})"
 
 
 # ============================================================
@@ -701,6 +762,7 @@ class HirImport(HirNode):
     names: list[tuple[str, str | None]] = field(default_factory=list)  # (name, alias)
     is_wildcard: bool = False
     decorators: list[str] = field(default_factory=list)
+    decorator_calls: list[HirDecorator] = field(default_factory=list)
 
     def __repr__(self):
         return f"Import({self.module})"
@@ -720,7 +782,7 @@ class HirModule(HirNode):
     """Top-level module (compilation unit)."""
     name: str
     imports: list[HirImport] = field(default_factory=list)
-    declarations: list[HirNode] = field(default_factory=list)  # HirFunction, HirClass, HirVarDecl
+    declarations: list[HirNode] = field(default_factory=list)  # HirFunction, HirClass, HirProtocol, HirVarDecl
     body: list[HirNode] = field(default_factory=list)  # Source-order top-level imports and declarations
     scope: HirScope | None = None
 

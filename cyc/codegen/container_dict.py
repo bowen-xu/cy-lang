@@ -29,26 +29,36 @@ class DictContainerCodegenMixin:
             key_type = self._llvm_type(meta.get("key_type"))
             value_type = self._llvm_type(meta.get("value_type"))
             create = self._llvm_module.get_global("cy_dict_create")
+            hash_fn, eq_fn, dtor_fn = self._hash_lifecycle_callbacks_for_type(meta.get("key_type"))
             dict_ptr = self._builder.call(create, [
                 ll.Constant(self._int64, self._abi_sizeof(key_type)),
                 ll.Constant(self._int64, self._abi_sizeof(value_type)),
                 ll.Constant(self._int64, self._hash_key_kind(meta.get("key_type"))),
+                hash_fn,
+                eq_fn,
+                dtor_fn,
             ], name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, dict_ptr)
             for key_var, value_var in meta.get("entries", []):
                 key = self._get_operand(MirOperand(kind="var", value=key_var))
                 value = self._get_operand(MirOperand(kind="var", value=value_var))
+                self._retain_callable_for_container_value(key, meta.get("key_type"), key_var)
+                self._retain_callable_for_container_value(value, meta.get("value_type"), value_var)
                 self._emit_dict_set(dict_ptr, key, value, key_type, value_type)
             return True
 
         if instr.opcode == Opcode.DICT_SET:
             dict_ptr = self._get_operand(instr.lhs)
-            key = self._get_operand(MirOperand(kind="var", value=meta.get("key")))
-            value = self._get_operand(MirOperand(kind="var", value=meta.get("value")))
+            key_var = meta.get("key")
+            value_var = meta.get("value")
+            key = self._get_operand(MirOperand(kind="var", value=key_var))
+            value = self._get_operand(MirOperand(kind="var", value=value_var))
             key_type = self._llvm_type(meta.get("key_type"))
             value_type = self._llvm_type(meta.get("value_type"))
             key_ptr = self._emit_temp_ptr(key, key_type, "dict_set_key")
             self._emit_dict_value_dtor_if_present(dict_ptr, key_ptr, meta.get("value_type"), "dict_set_replace")
+            self._retain_callable_for_container_value(key, meta.get("key_type"), key_var)
+            self._retain_callable_for_container_value(value, meta.get("value_type"), value_var)
             self._emit_dict_set_with_key_ptr(dict_ptr, key_ptr, value, value_type)
             return True
 

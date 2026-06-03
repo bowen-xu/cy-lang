@@ -9,9 +9,6 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 class VariableLoweringMixin:
     """Lower variable declarations and constructor-backed locals."""
     def _lower_var_decl(self, decl: HirVarDecl):
-        if getattr(decl, "_function_alias", None) is not None:
-            return
-
         mf = self._current_func
         if getattr(decl, '_is_redefinition', False):
             if decl.initializer:
@@ -44,6 +41,12 @@ class VariableLoweringMixin:
             return
         
         decl_type = decl.resolved_type or decl.type_annotation
+        if getattr(decl, "_function_alias", None) is not None and self._function_alias_is_runtime_value(decl):
+            self._lower_runtime_function_alias_decl(decl)
+            return
+        if getattr(decl, "_function_alias", None) is not None:
+            return
+
         storage_type = self._dict_view_storage_type(decl_type)
         struct_hint = self._class_name_from_type(storage_type)
         alloc_var = MirVar(name=f"%{decl.name}_addr", type=storage_type, type_hint=struct_hint)
@@ -77,6 +80,52 @@ class VariableLoweringMixin:
             ))
             self._register_owned_container(decl.name, decl_type)
             self._register_owned_variant(decl.name, decl_type)
+            self._register_owned_callable(decl.name, decl_type)
+
+    def _function_alias_is_runtime_value(self, decl: HirVarDecl) -> bool:
+        target = getattr(decl, "_function_alias", None)
+        if target is None:
+            return False
+        if getattr(target, "captured_vars", None):
+            return True
+        return isinstance(getattr(decl, "resolved_type", None), HirFuncType)
+
+    def _lower_runtime_function_alias_decl(self, decl: HirVarDecl) -> None:
+        decl_type = decl.resolved_type
+        alloc_var = MirVar(name=f"%{decl.name}_addr", type=decl_type)
+        self._current_func.locals.append(alloc_var)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
+        self._var_map[decl.name] = alloc_var
+
+        target = decl._function_alias
+        value = self._current_func.new_var("function_ptr")
+        value.type = decl_type
+        captured_args = []
+        if getattr(target, "captured_vars", None):
+            by_ref_ids = {id(captured) for captured in getattr(target, "captured_by_ref", [])}
+            for captured in target.captured_vars:
+                captured_expr = HirNameRef(name=captured.name, resolved_def=captured)
+                if id(captured) in by_ref_ids:
+                    captured_var = self._lower_lvalue_addr(captured_expr)
+                else:
+                    captured_var, _ = self._lower_expr(captured_expr)
+                captured_args.append(captured_var)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CALL,
+            dest=value,
+            lhs=MirOperand(kind="const", value="_closure_value" if captured_args else "_function_ptr"),
+            rhs=MirOperand(kind="const", value=[
+                self._lowered_function_name(target),
+                target,
+                *captured_args,
+            ] if captured_args else [self._lowered_function_name(target), target]),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=value),
+            rhs=MirOperand(kind="var", value=alloc_var),
+        ))
+        self._register_owned_callable(decl.name, decl_type)
 
     def _dict_view_storage_type(self, typ):
         typ = self._canonical_type(typ)

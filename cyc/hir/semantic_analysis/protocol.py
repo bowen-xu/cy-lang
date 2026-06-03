@@ -8,6 +8,8 @@ from cyc.hir.nodes import (
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
+    HirProtocol,
+    HirProtocolMethod,
     HirRefType,
     HirCrefType,
     HirSubscript,
@@ -20,6 +22,89 @@ from cyc.hir.nodes import (
 
 class ProtocolInferenceMixin:
     """Resolve currently supported structural sequence/iterator protocols."""
+
+    def _infer_protocol(self, protocol: HirProtocol) -> None:
+        seen: set[str] = set()
+        interface_methods = []
+        for method in protocol.methods:
+            if method.name in seen:
+                raise self._type_error_cls(f"protocol {protocol.name} defines duplicate method {method.name}")
+            seen.add(method.name)
+            for param in method.params:
+                if param.type_annotation is not None:
+                    param.type_annotation = self._resolve_type(param.type_annotation)
+                if param.default is not None:
+                    raise self._type_error_cls(f"protocol method {protocol.name}.{method.name} cannot define default values")
+                if param.is_args or param.is_kwargs:
+                    raise self._type_error_cls(f"protocol method {protocol.name}.{method.name} cannot use *args or **kwargs")
+            if method.return_type is not None:
+                method.return_type = self._resolve_type(method.return_type)
+            interface_methods.append(self._protocol_method_function(protocol, method))
+        protocol._vref_interface_methods = interface_methods
+
+    def _is_protocol_type(self, typ: HirType) -> bool:
+        typ = self._resolve_type(typ)
+        return isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_protocols", {})
+
+    def _class_satisfies_protocol(self, cls_type: HirUnresolvedType, protocol_type: HirUnresolvedType) -> bool:
+        protocol = getattr(self, "_protocols", {}).get(protocol_type.name)
+        cls = self._classes.get(cls_type.name)
+        if protocol is None or cls is None:
+            return False
+        self._infer_class(cls)
+        self._infer_protocol(protocol)
+        for requirement in protocol.methods:
+            if self._resolve_protocol_requirement(cls, requirement) is None:
+                return False
+        return True
+
+    def _protocol_interface_methods(self, protocol_type: HirUnresolvedType) -> list[HirFunction]:
+        protocol = getattr(self, "_protocols", {}).get(protocol_type.name)
+        if protocol is None:
+            return []
+        self._infer_protocol(protocol)
+        return list(getattr(protocol, "_vref_interface_methods", []))
+
+    def _protocol_method_function(self, protocol: HirProtocol, method: HirProtocolMethod) -> HirFunction:
+        existing = getattr(method, "_function_signature", None)
+        if isinstance(existing, HirFunction):
+            return existing
+        func = HirFunction(
+            name=f"{protocol.name}__{method.name}",
+            generic_params=list(method.generic_params),
+            params=list(method.params),
+            return_type=method.return_type,
+            body=[],
+        )
+        func.source_name = method.name
+        func._owner_protocol_name = protocol.name
+        method._function_signature = func
+        return func
+
+    def _resolve_protocol_requirement(self, cls, requirement: HirProtocolMethod) -> HirFunction | None:
+        call = HirCall(
+            callee=HirNameRef(name=requirement.name),
+            args=[
+                self._protocol_dummy_arg(param)
+                for param in requirement.params
+                if param.name != "self"
+            ],
+        )
+        method = self._resolve_method_by_call(cls, requirement.name, call)
+        if method is None:
+            return None
+        expected_return = requirement.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        actual_return = method.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        try:
+            self._check_assignable(expected_return, actual_return)
+        except Exception:
+            return None
+        return method
+
+    def _protocol_dummy_arg(self, param) -> HirNameRef:
+        arg = HirNameRef(name=f"__protocol_arg_{param.name}")
+        arg.resolved_type = self._resolve_type(param.type_annotation) if param.type_annotation is not None else HirUnresolvedType(name="?")
+        return arg
 
     def _sequence_protocol_methods(self, typ: HirType) -> tuple[HirFunction, HirFunction] | None:
         owner_type = self._protocol_owner_type(typ)

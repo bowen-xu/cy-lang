@@ -1,7 +1,7 @@
 import unittest
 
 from cyc.support import jit_execute, link_support_into_module
-from tests.integration.ref_model_helpers import compile_source
+from tests.integration.ref_model_helpers import compile_source, function
 
 
 class SequenceIteratorIntegrationTests(unittest.TestCase):
@@ -49,7 +49,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"Seq____len__"({i64}* %"self", i64* %"__cy_exc_flag", i64* %"__cy_exc_type")', ir)
+        self.assertIn('define i64 @"Seq____len__"({i64}* %"self", i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_len_exception"), 7)
 
@@ -75,7 +75,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", i64* %"__cy_exc_flag", i64* %"__cy_exc_type")', ir)
+        self.assertIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_getitem_exception"), 11)
 
@@ -104,6 +104,59 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertIn('call i64 @"Seq____getitem__"({i64}* %"values_addr", i64 %"seq_idx', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_for"), 15)
+
+    def test_membership_scans_class_sequence_protocol(self):
+        module, ir = compile_source("""
+            class Seq:
+                def __init__(self):
+                    self.base = 10
+
+                def __len__(self) -> int64:
+                    return 3
+
+                def __getitem__(self, index: int64) -> int64:
+                    return self.base + index
+
+            def main() -> int64:
+                values = Seq()
+                total = 0
+                if 11 in values:
+                    total = total + 1
+                if 20 not in values:
+                    total = total + 10
+                return total
+        """)
+
+        self.assertIn("seq_contains_cond", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_sequence_membership"), 11)
+
+    def test_membership_sequence_protocol_propagates_getitem_exception(self):
+        module, ir = compile_source("""
+            class Seq:
+                def __init__(self):
+                    pass
+
+                def __len__(self) -> int64:
+                    return 2
+
+                def __getitem__(self, index: int64) -> int64:
+                    if index == 1:
+                        raise RuntimeError("boom")
+                    return 7
+
+            def main() -> int64:
+                values = Seq()
+                try:
+                    if 9 in values:
+                        return 1
+                    return 2
+                catch RuntimeError as e:
+                    return len(e)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "sequence_membership_getitem_exception"), 4)
 
     def test_class_sequence_for_catches_getitem_exception(self):
         module, ir = compile_source("""
@@ -320,6 +373,56 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_iterator_resume_after_break"), 6)
+
+    def test_iter_builtin_returns_saved_array_iterator_object(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: array[int64, 3] = array[int64, 3]([1, 2, 3])
+                it = iter(values)
+                total = 0
+                for item in it:
+                    total = total + item
+                return total
+        """)
+
+        main_func = function(module, "main")
+        iter_decl = next(stmt for stmt in main_func.body if getattr(stmt, "name", None) == "it")
+        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(array.iterator)")
+        self.assertIn("for_array_iter_cond", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_iterator_saved"), 6)
+
+    def test_saved_array_iterator_can_be_enumerated(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: array[int64, 2] = array[int64, 2]([4, 5])
+                it = iter(values)
+                total = 0
+                for i, item in enumerate(it):
+                    total = total + i + item
+                return total
+        """)
+
+        self.assertIn("for_array_iter_cond", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_iterator_enumerate"), 10)
+
+    def test_saved_array_iterator_resumes_after_break(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: array[int64, 3] = array[int64, 3]([1, 2, 3])
+                it = iter(values)
+                total = 0
+                for item in it:
+                    total = total + item
+                    break
+                for item in it:
+                    total = total + item
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_iterator_resume_after_break"), 6)
 
     def test_for_loop_can_enumerate_iterator_protocol(self):
         module, ir = compile_source("""

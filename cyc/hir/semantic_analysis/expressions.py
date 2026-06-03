@@ -13,6 +13,11 @@ class ExpressionInferenceMixin:
     def _infer_expr(self, expr: HirExpression):
         if expr.resolved_type is not None:
             return
+
+        narrowed_type = self._match_narrowed_expr_type(expr)
+        if narrowed_type is not None:
+            expr.resolved_type = narrowed_type
+            return
         
         if isinstance(expr, HirNameRef):
             if expr.resolved_def and isinstance(expr.resolved_def, HirVarDecl):
@@ -22,7 +27,13 @@ class ExpressionInferenceMixin:
                 if expr.resolved_type is None and expr.name == 'self' and self._current_class is not None:
                     expr.resolved_type = HirUnresolvedType(name=self._current_class.name)
             elif expr.resolved_def and isinstance(expr.resolved_def, (HirFunction, HirClass, HirModule)):
-                pass
+                if isinstance(expr.resolved_def, HirFunction):
+                    func = expr.resolved_def
+                    self._ensure_function_inferred(func)
+                    expr.resolved_type = HirFuncType(
+                        params=[param.type_annotation or HirUnresolvedType(name="?") for param in func.params],
+                        return_type=func.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
+                    )
             elif expr.name in BUILTIN_CALL_NAMES or expr.name in BUILTIN_EXCEPTIONS or self._grounding.is_function(expr.name):
                 pass
             else:
@@ -142,7 +153,14 @@ class ExpressionInferenceMixin:
                         ])
                         self._check_assignable(item_type, lt)
                 else:
-                    raise self._type_error_cls(f"Membership is not supported for {rt}")
+                    sequence_methods = self._sequence_protocol_methods(container)
+                    if sequence_methods is None:
+                        raise self._type_error_cls(f"Membership is not supported for {rt}")
+                    len_method, getitem = sequence_methods
+                    item_type = self._resolve_type(getitem.return_type) if getitem.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+                    self._check_assignable(item_type, lt)
+                    expr._sequence_len_func = len_method
+                    expr._sequence_getitem_func = getitem
             elif isinstance(self._resolve_type(lt), HirTupleType) or isinstance(self._resolve_type(rt), HirTupleType):
                 self._check_tuple_comparable(self._resolve_type(lt), self._resolve_type(rt))
             return HirPrimitiveType(kind=PrimitiveKind.BOOL)

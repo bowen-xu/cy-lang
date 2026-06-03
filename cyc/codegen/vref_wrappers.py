@@ -19,6 +19,9 @@ class VrefWrapperCodegenMixin:
     """Build erased vref wrapper functions for concrete class methods."""
 
     def _method_owner_name(self, method: HirFunction) -> str:
+        protocol_owner = getattr(method, "_owner_protocol_name", None)
+        if protocol_owner:
+            return protocol_owner
         owner = getattr(method, "_owner_class_name", None)
         if owner:
             return owner
@@ -34,7 +37,7 @@ class VrefWrapperCodegenMixin:
     def _vref_method_index(self, method: HirFunction) -> int:
         owner_name = self._method_owner_name(method)
         cls = self._hir_class_map.get(owner_name)
-        methods = self._vref_interface_methods(cls)
+        methods = self._vref_interface_methods(cls) if cls is not None else self._vref_protocol_interface_methods(owner_name)
         for idx, candidate in enumerate(methods):
             if candidate is method:
                 return idx
@@ -58,6 +61,12 @@ class VrefWrapperCodegenMixin:
                     if isinstance(member, HirFunction) and (member.source_name or member.name) not in {"__init__", "__del__"}:
                         methods.append(member)
         return methods
+
+    def _vref_protocol_interface_methods(self, protocol_name: str) -> list[HirFunction]:
+        protocol = getattr(self, "_hir_protocol_map", {}).get(protocol_name)
+        if protocol is None:
+            return []
+        return list(getattr(protocol, "_vref_interface_methods", []))
 
     def _class_chain(self, cls: HirClass | None) -> list[HirClass]:
         if cls is None:
@@ -114,7 +123,7 @@ class VrefWrapperCodegenMixin:
                 if param.default is None:
                     raise TypeError(f"Cannot build vref wrapper for {real_name}: missing argument {param.name}")
                 args.append(self._constant_from_hir_expr(param.default, real_fn.function_type.args[len(args)]))
-        args.extend(wrapper.args[1 + value_params:1 + value_params + 2])
+        args.extend(wrapper.args[1 + value_params:1 + value_params + 3])
         if isinstance(real_fn.function_type.return_type, ll.VoidType):
             self._builder.call(real_fn, args)
             self._builder.ret_void()
@@ -130,7 +139,7 @@ class VrefWrapperCodegenMixin:
         params = [ll.PointerType(self._int8)]
         for param in method.params[1:]:
             params.append(self._llvm_type(param.type_annotation))
-        params.extend([ll.PointerType(self._int64), ll.PointerType(self._int64)])
+        params.extend([ll.PointerType(self._int64), ll.PointerType(self._int64), ll.PointerType(self._str_type)])
         return ll.FunctionType(ret_type, params)
 
     def _vref_wrapper_value_param_count(self, method: HirFunction) -> int:

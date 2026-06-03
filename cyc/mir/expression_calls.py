@@ -63,6 +63,11 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         if getattr(expr, 'resolved_func', None) is not None:
             resolved_func = expr.resolved_func
             callee_name = self._lowered_function_name(resolved_func)
+
+        callee_value = None
+        callee_func_type = self._canonical_type(getattr(expr.callee, "resolved_type", None))
+        if resolved_func is None and isinstance(callee_func_type, HirFuncType):
+            callee_value, _ = self._lower_expr(expr.callee)
     
         # Build args with captured variables
         args = list(expr.args)
@@ -86,17 +91,22 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             else:
                 av, _ = self._lower_expr(arg)
             lowered_args.append(av)
-        uses_exception_abi = self._append_exception_abi_args_for_call(
-            resolved_func,
-            callee_name,
-            lowered_args,
-        )
+        if callee_value is not None:
+            uses_exception_abi = self._exc_state is not None
+            if uses_exception_abi:
+                append_exception_state_args(lowered_args, self._exc_state)
+        else:
+            uses_exception_abi = self._append_exception_abi_args_for_call(
+                resolved_func,
+                callee_name,
+                lowered_args,
+            )
     
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.CALL, dest=v,
-            lhs=MirOperand(kind='const', value=callee_name),
+            lhs=MirOperand(kind='var', value=callee_value, type=callee_func_type) if callee_value is not None else MirOperand(kind='const', value=callee_name),
             rhs=MirOperand(kind='const', value=lowered_args),
         ))
         if uses_exception_abi:

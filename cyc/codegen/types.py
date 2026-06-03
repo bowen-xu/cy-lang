@@ -28,6 +28,35 @@ from cyc.codegen.values import LLVMValueCodegenMixin
 class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
     """Shared helpers for mapping Cy/HIR types onto LLVM IR types."""
 
+    def _llvm_function_type(self, hir_type: HirFuncType) -> ll.FunctionType:
+        ret_type = self._llvm_type(hir_type.return_type)
+        if isinstance(ret_type, ll.VoidType):
+            ret_type = ll.VoidType()
+        arg_types = [ll.PointerType(self._int8)]
+        arg_types.extend(self._llvm_type(param) for param in hir_type.params)
+        arg_types.extend([
+            self._llvm_type(HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))),
+            self._llvm_type(HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))),
+            self._llvm_type(HirRefType(HirPrimitiveType(kind=PrimitiveKind.STR))),
+        ])
+        return ll.FunctionType(ret_type, arg_types)
+
+    def _llvm_callable_type(self, hir_type: HirFuncType) -> ll.Type:
+        code_ptr = ll.PointerType(self._llvm_function_type(hir_type))
+        return ll.LiteralStructType([code_ptr, ll.PointerType(self._int8)])
+
+    def _llvm_direct_function_type(self, hir_type: HirFuncType) -> ll.FunctionType:
+        ret_type = self._llvm_type(hir_type.return_type)
+        if isinstance(ret_type, ll.VoidType):
+            ret_type = ll.VoidType()
+        arg_types = [self._llvm_type(param) for param in hir_type.params]
+        arg_types.extend([
+            self._llvm_type(HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))),
+            self._llvm_type(HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))),
+            self._llvm_type(HirRefType(HirPrimitiveType(kind=PrimitiveKind.STR))),
+        ])
+        return ll.FunctionType(ret_type, arg_types)
+
     def _llvm_type(self, hir_type) -> ll.Type:
         """Map HIR type to LLVM type."""
         if hir_type is None:
@@ -68,7 +97,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         if isinstance(hir_type, HirConstType):
             return self._llvm_type(hir_type.inner)
         if isinstance(hir_type, HirFuncType):
-            return ll.PointerType(self._int8)
+            return self._llvm_callable_type(hir_type)
         if isinstance(hir_type, HirTupleType):
             elem_types = [self._llvm_type(t) for t in hir_type.elements]
             return ll.LiteralStructType(elem_types or [self._int64])
@@ -85,6 +114,17 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             return ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "list.iterator":
             return ll.PointerType(self._llvm_type(HirUnresolvedType(name="list.iterator.storage")))
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "array.iterator.storage":
+            array_type = HirArrayType(
+                inner=getattr(hir_type, "inner", HirPrimitiveType(kind=PrimitiveKind.INT64)),
+                size=getattr(hir_type, "size", 0),
+            )
+            return ll.LiteralStructType([ll.PointerType(self._llvm_type(array_type)), self._int64])
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "array.iterator":
+            storage_type = HirUnresolvedType(name="array.iterator.storage")
+            storage_type.inner = getattr(hir_type, "inner", None)
+            storage_type.size = getattr(hir_type, "size", None)
+            return ll.PointerType(self._llvm_type(storage_type))
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {"dict.iterator.storage", "set.iterator.storage"}:
             return ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "dict.iterator":

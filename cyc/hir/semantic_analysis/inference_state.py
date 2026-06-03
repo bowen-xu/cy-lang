@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirFunction,
     HirIf,
     HirListLiteral,
+    HirMatch,
     HirNewExpr,
     HirRaise,
     HirReturn,
@@ -70,6 +71,13 @@ class InferenceStateResetMixin:
                 self._clear_inference_state(body)
             if node.else_body:
                 self._clear_inference_state(node.else_body)
+        elif isinstance(node, HirMatch):
+            self._clear_inference_state(node.subject)
+            for case in node.cases:
+                self._clear_match_pattern_inference_state(case)
+                if case.guard is not None:
+                    self._clear_inference_state(case.guard)
+                self._clear_inference_state(case.body)
         elif isinstance(node, HirWhile):
             self._clear_inference_state(node.cond)
             self._clear_inference_state(node.body)
@@ -83,6 +91,7 @@ class InferenceStateResetMixin:
         elif isinstance(node, HirRaise):
             if node.expr:
                 self._clear_inference_state(node.expr)
+
         elif isinstance(node, HirFunction):
             self._clear_inference_state(node.body)
         elif isinstance(node, HirBinOp):
@@ -110,6 +119,7 @@ class InferenceStateResetMixin:
         elif isinstance(node, HirVariantConsExpr):
             self._clear_inference_state(node.value)
         elif isinstance(node, HirNewExpr):
+            self._clear_inference_state(node.placement)
             self._clear_inference_state(node.args)
             self._clear_inference_state(list(node.kwargs.values()))
         elif isinstance(node, HirTernary):
@@ -122,3 +132,11 @@ class InferenceStateResetMixin:
             for key, value in node.entries:
                 self._clear_inference_state(key)
                 self._clear_inference_state(value)
+
+    def _clear_match_pattern_inference_state(self, case) -> None:
+        if case.pattern_expr is not None:
+            self._clear_inference_state(case.pattern_expr)
+        for element in getattr(case, "pattern_elements", []):
+            self._clear_match_pattern_inference_state(element)
+        for field in getattr(case, "pattern_fields", []):
+            self._clear_match_pattern_inference_state(field)

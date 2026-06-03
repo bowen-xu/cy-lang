@@ -94,6 +94,7 @@ class GlobalVariableLoweringMixin:
                         yield member
 
     def _emit_module_global_initializers(self) -> None:
+        self._global_init_stack = []
         for decl in getattr(self, "_module_global_decls", []):
             if decl.initializer is None:
                 continue
@@ -101,8 +102,10 @@ class GlobalVariableLoweringMixin:
             if target is None:
                 continue
             if self._emit_module_global_constructor_initializer(decl, target):
+                self._mark_module_global_initialized(decl, target)
                 continue
             if self._emit_class_assign_for_decl(decl, target):
+                self._mark_module_global_initialized(decl, target)
                 continue
             value, _ = self._lower_expr(decl.initializer)
             self._current_block.instructions.append(MirInstr(
@@ -110,6 +113,8 @@ class GlobalVariableLoweringMixin:
                 lhs=MirOperand(kind="var", value=value),
                 rhs=MirOperand(kind="var", value=target),
             ))
+            self._mark_module_global_initialized(decl, target)
+        self._global_init_stack = []
 
     def _emit_module_global_constructor_initializer(self, decl: HirVarDecl, target: MirVar) -> bool:
         init = decl.initializer
@@ -138,6 +143,19 @@ class GlobalVariableLoweringMixin:
             if class_name is None:
                 continue
             self._emit_class_destructor_for_addr(target, class_name)
+
+    def _mark_module_global_initialized(self, decl: HirVarDecl, target: MirVar) -> None:
+        class_name = self._class_name_from_type(decl.resolved_type or decl.type_annotation)
+        if class_name is None:
+            return
+        self._global_init_stack.append((target, class_name))
+
+    def _emit_module_global_init_rollback(self) -> None:
+        if not getattr(self, "_global_init_stack", None):
+            return
+        for target, class_name in reversed(self._global_init_stack):
+            self._emit_class_destructor_for_addr(target, class_name)
+        self._global_init_stack = []
 
     def _module_global_for_decl(self, decl: HirVarDecl) -> MirVar | None:
         return self._global_var_map.get(self._global_key(decl))

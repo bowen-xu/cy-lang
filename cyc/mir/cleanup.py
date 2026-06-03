@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirDictType, HirListType, HirSetType, HirUnresolvedType, HirVariantType
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirUnresolvedType, HirVariantType
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
 
@@ -62,6 +62,8 @@ class CleanupLoweringMixin:
                 self._emit_variant_destructor(var_name, metadata)
             elif kind in {"list", "dict", "set"}:
                 self._emit_container_free(var_name, kind, metadata)
+            elif kind == "callable":
+                self._emit_callable_free(var_name, metadata)
 
     def _emit_class_destructor(self, var_name: str, cls_name: str | None):
         if cls_name is None:
@@ -104,6 +106,23 @@ class CleanupLoweringMixin:
             }),
         ))
 
+    def _emit_callable_free(self, var_name: str, callable_type: HirFuncType):
+        alloc = self._alloc_for_name(var_name)
+        if not alloc:
+            return
+        value_var = self._current_func.new_var("callable_cleanup")
+        value_var.type = callable_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=value_var,
+            lhs=MirOperand(kind="var", value=alloc),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CALLABLE_FREE,
+            lhs=MirOperand(kind="var", value=value_var),
+            rhs=MirOperand(kind="const", value={"type": callable_type}),
+        ))
+
     def _emit_variant_destructor(self, var_name: str, variant_type: HirVariantType) -> None:
         alloc = self._alloc_for_name(var_name)
         if not alloc:
@@ -141,6 +160,11 @@ class CleanupLoweringMixin:
         typ = self._canonical_type(typ)
         if self._variant_has_class_value_member(typ):
             self._cleanup_vars.append(("variant", name, typ))
+
+    def _register_owned_callable(self, name: str, typ) -> None:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirFuncType):
+            self._cleanup_vars.append(("callable", name, typ))
 
     def _variant_has_class_value_member(self, typ) -> bool:
         typ = self._canonical_type(typ)

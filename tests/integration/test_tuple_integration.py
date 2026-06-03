@@ -534,3 +534,37 @@ class TupleIntegrationTests(unittest.TestCase):
                     c, y = (2, 3)
                     return y
             """)
+
+    def test_tuple_destructure_can_assign_array_and_list_elements(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                arr: array[int64, 2] = array[int64, 2]([1, 2])
+                values: list[int64] = [3, 4]
+                arr[0], values[1] = (7, 8)
+                return arr[0] * 10 + values[1]
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_destructure_lvalues"), 78)
+
+    def test_tuple_destructure_can_assign_dict_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20}
+                a = 0
+                values[2], a = (9, 4)
+                return values[2] * 10 + a
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_destructure_dict_lvalue"), 94)
+
+    def test_tuple_destructure_subscript_target_checks_element_type(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: list[int64] = [1, 2]
+                    other = 0
+                    values[0], other = (1.5, 3)
+                    return other
+            """)

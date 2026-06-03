@@ -13,6 +13,9 @@ struct cy_dict_impl_t
     int64_t key_size;
     int64_t value_size;
     int64_t key_kind;
+    cy_hash_fn_t hash_fn;
+    cy_eq_fn_t eq_fn;
+    cy_dtor_fn_t key_dtor_fn;
 };
 
 struct cy_set_impl_t
@@ -23,6 +26,9 @@ struct cy_set_impl_t
     int64_t cap;
     int64_t elem_size;
     int64_t elem_kind;
+    cy_hash_fn_t hash_fn;
+    cy_eq_fn_t eq_fn;
+    cy_dtor_fn_t elem_dtor_fn;
 };
 
 struct cy_str_key_t
@@ -42,8 +48,12 @@ static uint64_t cy_hash_bytes(const void *data, int64_t size)
     return hash ? hash : 1ULL;
 }
 
-static uint64_t cy_hash_item(const void *data, int64_t size, int64_t kind)
+static uint64_t cy_hash_item(const void *data, int64_t size, int64_t kind, cy_hash_fn_t hash_fn)
 {
+    if (hash_fn) {
+        uint64_t hash = hash_fn(data);
+        return hash ? hash : 1ULL;
+    }
     if (kind == 1) {
         const cy_str_key_t *s = (const cy_str_key_t *)data;
         if (!s->ptr && s->len != 0) {
@@ -54,8 +64,11 @@ static uint64_t cy_hash_item(const void *data, int64_t size, int64_t kind)
     return cy_hash_bytes(data, size);
 }
 
-static int64_t cy_item_eq(const void *left, const void *right, int64_t size, int64_t kind)
+static int64_t cy_item_eq(const void *left, const void *right, int64_t size, int64_t kind, cy_eq_fn_t eq_fn)
 {
+    if (eq_fn) {
+        return eq_fn(left, right) ? 1 : 0;
+    }
     if (kind == 1) {
         const cy_str_key_t *a = (const cy_str_key_t *)left;
         const cy_str_key_t *b = (const cy_str_key_t *)right;
@@ -73,14 +86,35 @@ static int64_t cy_item_eq(const void *left, const void *right, int64_t size, int
     return memcmp(left, right, (size_t)size) == 0;
 }
 
+static void cy_destroy_live_slots(char *items, unsigned char *states, int64_t cap, int64_t item_size, cy_dtor_fn_t dtor_fn)
+{
+    if (!dtor_fn) {
+        return;
+    }
+    for (int64_t i = 0; i < cap; i += 1) {
+        if (states && states[i] == 1) {
+            dtor_fn(items + i * item_size);
+        }
+    }
+}
+
 static int64_t cy_next_cap(int64_t cap)
 {
     return cap == 0 ? 8 : cap * 2;
 }
 
-static int64_t cy_probe_slot(char *items, unsigned char *states, int64_t cap, int64_t item_size, int64_t item_kind, const void *key, int64_t *found)
+static int64_t cy_probe_slot(
+    char *items,
+    unsigned char *states,
+    int64_t cap,
+    int64_t item_size,
+    int64_t item_kind,
+    cy_hash_fn_t hash_fn,
+    cy_eq_fn_t eq_fn,
+    const void *key,
+    int64_t *found)
 {
-    uint64_t hash = cy_hash_item(key, item_size, item_kind);
+    uint64_t hash = cy_hash_item(key, item_size, item_kind, hash_fn);
     int64_t start = (int64_t)(hash % (uint64_t)cap);
     int64_t first_deleted = -1;
     for (int64_t step = 0; step < cap; step += 1) {
@@ -95,7 +129,7 @@ static int64_t cy_probe_slot(char *items, unsigned char *states, int64_t cap, in
             }
             continue;
         }
-        if (cy_item_eq(items + idx * item_size, key, item_size, item_kind)) {
+        if (cy_item_eq(items + idx * item_size, key, item_size, item_kind, eq_fn)) {
             *found = 1;
             return idx;
         }
@@ -174,7 +208,7 @@ static void cy_set_reserve(cy_set_impl_t *set, int64_t needed)
 
 extern "C" {
 
-void *cy_dict_create(int64_t key_size, int64_t value_size, int64_t key_kind)
+void *cy_dict_create(int64_t key_size, int64_t value_size, int64_t key_kind, cy_hash_fn_t hash_fn, cy_eq_fn_t eq_fn, cy_dtor_fn_t key_dtor_fn)
 {
     if (key_size <= 0 || value_size <= 0) {
         abort();
@@ -191,6 +225,9 @@ void *cy_dict_create(int64_t key_size, int64_t value_size, int64_t key_kind)
     dict->key_size = key_size;
     dict->value_size = value_size;
     dict->key_kind = key_kind;
+    dict->hash_fn = hash_fn;
+    dict->eq_fn = eq_fn;
+    dict->key_dtor_fn = key_dtor_fn;
     cy_dict_reserve(dict, 1);
     return dict;
 }
@@ -201,6 +238,7 @@ void cy_dict_free(void *ptr)
     if (!dict) {
         return;
     }
+    cy_destroy_live_slots(dict->keys, dict->states, dict->cap, dict->key_size, dict->key_dtor_fn);
     free(dict->keys);
     free(dict->values);
     free(dict->states);
@@ -215,7 +253,7 @@ void cy_dict_set(void *ptr, const void *key, const void *value)
     }
     cy_dict_reserve(dict, dict->len + 1);
     int64_t found = 0;
-    int64_t idx = cy_probe_slot(dict->keys, dict->states, dict->cap, dict->key_size, dict->key_kind, key, &found);
+    int64_t idx = cy_probe_slot(dict->keys, dict->states, dict->cap, dict->key_size, dict->key_kind, dict->hash_fn, dict->eq_fn, key, &found);
     if (!found) {
         memcpy(dict->keys + idx * dict->key_size, key, (size_t)dict->key_size);
         dict->states[idx] = 1;
@@ -231,7 +269,7 @@ void *cy_dict_get_ref(void *ptr, const void *key)
         abort();
     }
     int64_t found = 0;
-    int64_t idx = cy_probe_slot(dict->keys, dict->states, dict->cap, dict->key_size, dict->key_kind, key, &found);
+    int64_t idx = cy_probe_slot(dict->keys, dict->states, dict->cap, dict->key_size, dict->key_kind, dict->hash_fn, dict->eq_fn, key, &found);
     if (!found) {
         abort();
     }
@@ -289,7 +327,7 @@ int64_t cy_dict_contains(void *ptr, const void *key)
         abort();
     }
     int64_t found = 0;
-    cy_probe_slot(dict->keys, dict->states, dict->cap, dict->key_size, dict->key_kind, key, &found);
+    cy_probe_slot(dict->keys, dict->states, dict->cap, dict->key_size, dict->key_kind, dict->hash_fn, dict->eq_fn, key, &found);
     return found ? 1 : 0;
 }
 
@@ -300,9 +338,12 @@ int64_t cy_dict_remove(void *ptr, const void *key)
         abort();
     }
     int64_t found = 0;
-    int64_t idx = cy_probe_slot(dict->keys, dict->states, dict->cap, dict->key_size, dict->key_kind, key, &found);
+    int64_t idx = cy_probe_slot(dict->keys, dict->states, dict->cap, dict->key_size, dict->key_kind, dict->hash_fn, dict->eq_fn, key, &found);
     if (!found) {
         return 0;
+    }
+    if (dict->key_dtor_fn) {
+        dict->key_dtor_fn(dict->keys + idx * dict->key_size);
     }
     dict->states[idx] = 2;
     dict->len -= 1;
@@ -318,7 +359,7 @@ int64_t cy_dict_len(void *ptr)
     return dict->len;
 }
 
-void *cy_set_create(int64_t elem_size, int64_t elem_kind)
+void *cy_set_create(int64_t elem_size, int64_t elem_kind, cy_hash_fn_t hash_fn, cy_eq_fn_t eq_fn, cy_dtor_fn_t elem_dtor_fn)
 {
     if (elem_size <= 0) {
         abort();
@@ -333,6 +374,9 @@ void *cy_set_create(int64_t elem_size, int64_t elem_kind)
     set->cap = 0;
     set->elem_size = elem_size;
     set->elem_kind = elem_kind;
+    set->hash_fn = hash_fn;
+    set->eq_fn = eq_fn;
+    set->elem_dtor_fn = elem_dtor_fn;
     cy_set_reserve(set, 1);
     return set;
 }
@@ -343,6 +387,7 @@ void cy_set_free(void *ptr)
     if (!set) {
         return;
     }
+    cy_destroy_live_slots(set->elems, set->states, set->cap, set->elem_size, set->elem_dtor_fn);
     free(set->elems);
     free(set->states);
     free(set);
@@ -356,7 +401,7 @@ void cy_set_add(void *ptr, const void *elem)
     }
     cy_set_reserve(set, set->len + 1);
     int64_t found = 0;
-    int64_t idx = cy_probe_slot(set->elems, set->states, set->cap, set->elem_size, set->elem_kind, elem, &found);
+    int64_t idx = cy_probe_slot(set->elems, set->states, set->cap, set->elem_size, set->elem_kind, set->hash_fn, set->eq_fn, elem, &found);
     if (!found) {
         memcpy(set->elems + idx * set->elem_size, elem, (size_t)set->elem_size);
         set->states[idx] = 1;
@@ -393,7 +438,7 @@ int64_t cy_set_contains(void *ptr, const void *elem)
         abort();
     }
     int64_t found = 0;
-    cy_probe_slot(set->elems, set->states, set->cap, set->elem_size, set->elem_kind, elem, &found);
+    cy_probe_slot(set->elems, set->states, set->cap, set->elem_size, set->elem_kind, set->hash_fn, set->eq_fn, elem, &found);
     return found ? 1 : 0;
 }
 
@@ -404,9 +449,12 @@ int64_t cy_set_remove(void *ptr, const void *elem)
         abort();
     }
     int64_t found = 0;
-    int64_t idx = cy_probe_slot(set->elems, set->states, set->cap, set->elem_size, set->elem_kind, elem, &found);
+    int64_t idx = cy_probe_slot(set->elems, set->states, set->cap, set->elem_size, set->elem_kind, set->hash_fn, set->eq_fn, elem, &found);
     if (!found) {
         return 0;
+    }
+    if (set->elem_dtor_fn) {
+        set->elem_dtor_fn(set->elems + idx * set->elem_size);
     }
     set->states[idx] = 2;
     set->len -= 1;

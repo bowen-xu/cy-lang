@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import *
+from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.semantic_analysis.call_resolution import (
     lookup_module_decl,
 )
@@ -38,7 +39,12 @@ class ExpressionFormInferenceMixin:
         if isinstance(source_type, HirRefType):
             source_type = source_type.inner
         if source_type is not None:
-            self._check_assignable(target_type, source_type)
+            if self._is_protocol_type(target_type):
+                source_resolved = self._resolve_type(source_type)
+                if not isinstance(source_resolved, HirUnresolvedType) or not self._class_satisfies_protocol(source_resolved, target_type):
+                    raise self._type_error_cls(f"Cannot construct vref[{target_type.name}] from {source_type}")
+            else:
+                self._check_assignable(target_type, source_type)
         expr.target_type = target_type
         expr.resolved_type = HirVrefType(inner=target_type)
 
@@ -62,6 +68,21 @@ class ExpressionFormInferenceMixin:
             if isinstance(target, HirVarDecl):
                 expr.resolved_type = target.resolved_type or target.type_annotation
                 return
+        narrowed_type = self._match_narrowed_expr_type(expr)
+        if narrowed_type is not None:
+            expr.resolved_type = narrowed_type
+            return
+        if (
+            isinstance(expr.obj, HirNameRef)
+            and isinstance(expr.obj.resolved_def, HirVarDecl)
+            and getattr(expr.obj.resolved_def, "_catch_exception_binding", False)
+        ):
+            if expr.name == "message":
+                expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+                return
+            if expr.name == "type_id":
+                expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+                return
         obj_type = self._resolve_type(expr.obj.resolved_type)
         if isinstance(obj_type, (HirRefType, HirCrefType)):
             obj_type = self._resolve_type(obj_type.inner)
@@ -74,9 +95,22 @@ class ExpressionFormInferenceMixin:
                 return
         expr.resolved_type = HirUnresolvedType(name='?')
 
+    def _match_narrowed_expr_type(self, expr: HirExpression):
+        key = match_expr_key(expr)
+        if key is None:
+            return None
+        for mapping in reversed(getattr(self, "_match_narrowing_stack", [])):
+            if key in mapping:
+                return mapping[key]
+        return None
+
     def _infer_subscript_expr(self, expr: HirSubscript):
         self._infer_expr(expr.obj)
         self._infer_expr(expr.index)
+        narrowed_type = self._match_narrowed_expr_type(expr)
+        if narrowed_type is not None:
+            expr.resolved_type = narrowed_type
+            return
         obj_type = self._resolve_type(expr.obj.resolved_type)
         if isinstance(obj_type, HirCrefType):
             expr.obj = self._coerce_cref_rvalue(expr.obj)

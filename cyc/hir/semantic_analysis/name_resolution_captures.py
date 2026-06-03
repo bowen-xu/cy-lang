@@ -42,6 +42,14 @@ class CaptureNameResolutionMixin:
             if node.else_body:
                 for stmt in node.else_body:
                     self._scan_for_outer(stmt, nested_func, enclosing_func)
+        elif isinstance(node, HirMatch):
+            self._scan_for_outer(node.subject, nested_func, enclosing_func)
+            for case in node.cases:
+                self._scan_match_pattern_for_outer(case, nested_func, enclosing_func)
+                if case.guard is not None:
+                    self._scan_for_outer(case.guard, nested_func, enclosing_func)
+                for stmt in case.body:
+                    self._scan_for_outer(stmt, nested_func, enclosing_func)
         elif isinstance(node, HirWhile):
             self._scan_for_outer(node.cond, nested_func, enclosing_func)
             for stmt in node.body:
@@ -59,6 +67,7 @@ class CaptureNameResolutionMixin:
         elif isinstance(node, HirRaise):
             if node.expr:
                 self._scan_for_outer(node.expr, nested_func, enclosing_func)
+
         elif isinstance(node, HirNameRef):
             self._capture_if_outer_var(node, nested_func)
         elif isinstance(node, HirBinOp):
@@ -100,6 +109,8 @@ class CaptureNameResolutionMixin:
         elif isinstance(node, HirUnsafeCastExpr):
             self._scan_for_outer(node.value, nested_func, enclosing_func)
         elif isinstance(node, HirNewExpr):
+            if node.placement is not None:
+                self._scan_for_outer(node.placement, nested_func, enclosing_func)
             for arg in node.args:
                 self._scan_for_outer(arg, nested_func, enclosing_func)
             for arg in node.kwargs.values():
@@ -113,6 +124,14 @@ class CaptureNameResolutionMixin:
                 self._scan_for_outer(value, nested_func, enclosing_func)
         elif isinstance(node, HirFunction):
             self._find_outer_refs(node, enclosing_func)
+
+    def _scan_match_pattern_for_outer(self, case, nested_func, enclosing_func) -> None:
+        if case.pattern_expr is not None:
+            self._scan_for_outer(case.pattern_expr, nested_func, enclosing_func)
+        for element in getattr(case, "pattern_elements", []):
+            self._scan_match_pattern_for_outer(element, nested_func, enclosing_func)
+        for field in getattr(case, "pattern_fields", []):
+            self._scan_match_pattern_for_outer(field, nested_func, enclosing_func)
 
     def _capture_if_outer_var(self, node: HirNameRef, nested_func: HirFunction) -> None:
         if not node.resolved_def:

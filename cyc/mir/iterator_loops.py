@@ -107,6 +107,7 @@ class IteratorLoopLoweringMixin:
         value_var.type = self._iterator_next_value_type(next_method)
         self._store_int64(next_state.flag, 0, "iter_exc_off")
         self._store_int64(next_state.type_id, 0, "iter_exc_type_none")
+        self._store_empty_str(next_state.message, "iter_exc_message_empty")
         self._emit_iterator_method_call(iter_obj, next_method, [], value_var, next_state, check_after=False)
         self._emit_iterator_exception_dispatch(next_state, body_block, merge_block)
 

@@ -104,6 +104,21 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by CyParser#protocol_def.
+    def visitProtocol_def(self, ctx:CyParser.Protocol_defContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#protocol_block.
+    def visitProtocol_block(self, ctx:CyParser.Protocol_blockContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#protocol_member.
+    def visitProtocol_member(self, ctx:CyParser.Protocol_memberContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by CyParser#class_def.
     def visitClass_def(self, ctx:CyParser.Class_defContext):
         return self.visitChildren(ctx)
@@ -146,6 +161,46 @@ class CyVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by CyParser#else_stmt.
     def visitElse_stmt(self, ctx:CyParser.Else_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#match_stmt.
+    def visitMatch_stmt(self, ctx:CyParser.Match_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#case_clause.
+    def visitCase_clause(self, ctx:CyParser.Case_clauseContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#match_pattern.
+    def visitMatch_pattern(self, ctx:CyParser.Match_patternContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#tuple_match_pattern.
+    def visitTuple_match_pattern(self, ctx:CyParser.Tuple_match_patternContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#tuple_match_pattern_element.
+    def visitTuple_match_pattern_element(self, ctx:CyParser.Tuple_match_pattern_elementContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#class_match_pattern.
+    def visitClass_match_pattern(self, ctx:CyParser.Class_match_patternContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#class_match_pattern_field.
+    def visitClass_match_pattern_field(self, ctx:CyParser.Class_match_pattern_fieldContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#class_match_pattern_element.
+    def visitClass_match_pattern_element(self, ctx:CyParser.Class_match_pattern_elementContext):
         return self.visitChildren(ctx)
 
 

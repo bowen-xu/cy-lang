@@ -7,7 +7,7 @@ from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirFunction, HirReturn, HirVariantConsExpr, HirVariantType, HirVarDecl
 from cyc.support import ensure_support_ir, jit_execute, link_support_into_module
-from tests.integration.ref_model_helpers import REF_MODEL, ROOT, compile_source, function
+from tests.integration.ref_model_helpers import REF_MODEL, ROOT, compile_source, function, ir_block
 
 
 class RefModelIntegrationTests(unittest.TestCase):
@@ -1125,10 +1125,406 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_function_alias_is_not_runtime_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                def main() -> int64:
-                    add = lambda (x: int64), (y: int64): x + y
-                    return add
-            """)
+    def test_function_alias_can_be_stored_as_runtime_value(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def main() -> int64:
+                f = inc
+                g = f
+                return g(6)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_alias_runtime_store"), 7)
+
+    def test_function_alias_can_be_passed_as_runtime_value(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def apply(f: callable[[int64], int64], value: int64) -> int64:
+                return f(value)
+
+            def main() -> int64:
+                f = inc
+                return apply(f, 6)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_alias_runtime_arg"), 7)
+
+    def test_function_alias_can_be_returned_as_runtime_value(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def choose() -> callable[[int64], int64]:
+                return inc
+
+            def main() -> int64:
+                f = choose()
+                return f(6)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_alias_runtime_return"), 7)
+
+    def test_function_value_call_propagates_builtin_exception(self):
+        module, ir = compile_source("""
+            def fail(x: int64) -> int64:
+                raise ValueError("bad")
+                return x
+
+            def apply(f: callable[[int64], int64], value: int64) -> int64:
+                return f(value)
+
+            def main() -> int64:
+                f = fail
+                try:
+                    return apply(f, 6)
+                catch ValueError as e:
+                    return len(e)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_value_exception"), 3)
+
+    def test_function_value_can_be_stored_in_list_and_called(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def main() -> int64:
+                funcs: list[callable[[int64], int64]] = [inc]
+                f = funcs[0]
+                return f(6)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_value_list_call"), 7)
+
+    def test_function_value_from_list_propagates_builtin_exception(self):
+        module, ir = compile_source("""
+            def fail(x: int64) -> int64:
+                raise ValueError("bad")
+                return x
+
+            def main() -> int64:
+                funcs: list[callable[[int64], int64]] = [fail]
+                f = funcs[0]
+                try:
+                    return f(6)
+                catch ValueError as e:
+                    return len(e)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_value_list_exception"), 3)
+
+    def test_function_value_can_be_stored_in_tuple_and_called(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def dec(x: int64) -> int64:
+                return x - 1
+
+            def main() -> int64:
+                funcs = (inc, dec)
+                f = funcs[0]
+                g = funcs[1]
+                return f(6) * 10 + g(6)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_value_tuple_call"), 75)
+
+    def test_no_capture_lambda_can_be_returned_as_runtime_value(self):
+        module, ir = compile_source("""
+            def choose() -> callable[[int64], int64]:
+                return lambda (x: int64): x + 1
+
+            def main() -> int64:
+                f = choose()
+                return f(6)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "lambda_runtime_return"), 7)
+
+    def test_no_capture_lambda_can_be_passed_as_runtime_value(self):
+        module, ir = compile_source("""
+            def apply(f: callable[[int64], int64], value: int64) -> int64:
+                return f(value)
+
+            def main() -> int64:
+                return apply(lambda (x: int64): x + 1, 6)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "lambda_runtime_arg"), 7)
+
+    def test_no_capture_lambda_can_be_stored_in_list_and_called(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                funcs: list[callable[[int64], int64]] = [lambda (x: int64): x + 1]
+                f = funcs[0]
+                return f(6)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "lambda_runtime_list_call"), 7)
+
+    def test_no_capture_local_function_can_be_returned_as_runtime_value(self):
+        module, ir = compile_source("""
+            def choose() -> callable[[int64], int64]:
+                def inc(x: int64) -> int64:
+                    return x + 1
+                return inc
+
+            def main() -> int64:
+                f = choose()
+                return f(6)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_function_runtime_return"), 7)
+
+    def test_no_capture_local_function_can_be_passed_as_runtime_value(self):
+        module, ir = compile_source("""
+            def apply(f: callable[[int64], int64], value: int64) -> int64:
+                return f(value)
+
+            def main() -> int64:
+                def inc(x: int64) -> int64:
+                    return x + 1
+                return apply(inc, 6)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_function_runtime_arg"), 7)
+
+    def test_value_capturing_local_function_can_escape_as_runtime_value(self):
+        module, ir = compile_source("""
+            def make() -> callable[[int64], int64]:
+                base = 10
+                def add(x: int64) -> int64:
+                    return x + base
+                return add
+
+            def main() -> int64:
+                f = make()
+                return f(1)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_local_function_runtime_return"), 11)
+
+    def test_ref_capturing_local_function_can_escape_inside_live_scope(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                def add(x: int64) -> int64:
+                    return x + ref(base)()
+                f: callable[[int64], int64] = add
+                first = f(1)
+                base = 20
+                second = f(1)
+                return first * 100 + second
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_capturing_local_function_runtime_live_scope"), 1121)
+
+    def test_ref_capturing_local_function_can_be_passed_inside_live_scope(self):
+        module, ir = compile_source("""
+            def apply(f: callable[[int64], int64], value: int64) -> int64:
+                return f(value)
+
+            def main() -> int64:
+                base = 10
+                def add(x: int64) -> int64:
+                    return x + ref(base)()
+                first = apply(add, 1)
+                base = 20
+                second = apply(add, 1)
+                return first * 100 + second
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_capturing_local_function_runtime_arg_live_scope"), 1121)
+
+    def test_value_capturing_local_function_can_escape_in_callable_list(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                def add(x: int64) -> int64:
+                    return x + base
+                funcs: list[callable[[int64], int64]] = [add]
+                f = funcs[0]
+                return f(1)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_local_function_runtime_list"), 11)
+
+    def test_value_capturing_lambda_can_escape_as_runtime_value(self):
+        module, ir = compile_source("""
+            def make() -> callable[[int64], int64]:
+                base = 10
+                return lambda (x: int64): x + base
+
+            def main() -> int64:
+                add = make()
+                return add(1)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_lambda_runtime_value"), 11)
+
+    def test_value_capturing_callable_env_is_freed_on_scope_exit(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                f: callable[[int64], int64] = lambda (x: int64): x + base
+                return f(1)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("callable_free_env", main_ir)
+        self.assertIn('call void @"cy_dealloc"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_env_cleanup"), 11)
+
+    def test_value_capturing_callable_env_is_freed_on_exception_cleanup(self):
+        module, ir = compile_source("""
+            def fail() -> int64:
+                raise ValueError
+                return 0
+
+            def main() -> int64:
+                try:
+                    base = 10
+                    f: callable[[int64], int64] = lambda (x: int64): x + base
+                    fail()
+                    return f(1)
+                catch ValueError:
+                    return 7
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
+        self.assertIn("callable_free_env", cleanup_ir)
+        self.assertIn('call void @"cy_dealloc"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_env_exception_cleanup"), 7)
+
+    def test_value_capturing_callable_env_in_list_is_freed_on_cleanup(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                funcs: list[callable[[int64], int64]] = [lambda (x: int64): x + base]
+                f = funcs[0]
+                return f(1)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("list_cleanup", main_ir)
+        self.assertIn("callable_free_env", main_ir)
+        self.assertIn('call void @"cy_dealloc"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_list_env_cleanup"), 11)
+
+    def test_value_capturing_callable_env_in_dict_value_is_freed_on_cleanup(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                funcs: dict[int64, callable[[int64], int64]] = {1: lambda (x: int64): x + base}
+                f = funcs[1]
+                return f(1)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("dict_cleanup", main_ir)
+        self.assertIn("callable_free_env", main_ir)
+        self.assertIn('call void @"cy_dealloc"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_dict_value_env_cleanup"), 11)
+
+    def test_value_capturing_callable_env_in_dict_key_is_freed_on_cleanup(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                f: callable[[int64], int64] = lambda (x: int64): x + base
+                scores: dict[callable[[int64], int64], int64] = {f: 1}
+                return scores[f] + f(1)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("__cy_callable_dtor", main_ir)
+        self.assertIn('call void @"cy_dealloc"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_dict_key_env_cleanup"), 12)
+
+    def test_value_capturing_callable_env_in_set_is_freed_on_cleanup(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                f: callable[[int64], int64] = lambda (x: int64): x + base
+                funcs: set[callable[[int64], int64]] = {f}
+                if f not in funcs:
+                    return 0
+                return f(1)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("__cy_callable_dtor", main_ir)
+        self.assertIn('call void @"cy_dealloc"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_set_env_cleanup"), 11)
+
+    def test_function_value_can_be_used_as_dict_key_by_identity(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def dec(x: int64) -> int64:
+                return x - 1
+
+            def main() -> int64:
+                scores: dict[callable[[int64], int64], int64] = {inc: 10}
+                scores[dec] = 20
+                if inc not in scores:
+                    return 0
+                if dec not in scores:
+                    return 0
+                return scores[inc] + scores[dec]
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_value_dict_key"), 30)
+
+    def test_function_value_can_be_used_as_set_element_by_identity(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def dec(x: int64) -> int64:
+                return x - 1
+
+            def main() -> int64:
+                funcs: set[callable[[int64], int64]] = {inc}
+                funcs.add(dec)
+                funcs.add(inc)
+                if inc not in funcs:
+                    return 0
+                if dec not in funcs:
+                    return 0
+                return len(funcs)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_value_set_element"), 2)

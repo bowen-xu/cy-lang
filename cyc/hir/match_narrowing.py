@@ -1,0 +1,133 @@
+"""Helpers for conservative match/case subject narrowing."""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import (
+    HirArrayConsExpr,
+    HirAttr,
+    HirBinOp,
+    HirCall,
+    HirCrefExpr,
+    HirExpression,
+    HirHasattr,
+    HirIsinstance,
+    HirLiteral,
+    HirNameRef,
+    HirRefExpr,
+    HirSubscript,
+    HirTernary,
+    HirTupleLiteral,
+    HirTypeExpr,
+    HirUnaryOp,
+    HirUnsafeCastExpr,
+    HirVariantConsExpr,
+    HirVrefExpr,
+)
+
+
+def match_narrowing_key(expr: HirExpression) -> str | None:
+    """Return a stable key for subject expressions we can safely narrow."""
+    return _stable_expr_key(expr)
+
+
+def match_expr_key(expr: HirExpression) -> str | None:
+    """Return a structural key for a repeated match subject expression.
+
+    Unlike ``match_narrowing_key``, this accepts non-lvalue expressions such as
+    calls and arithmetic.  It is used only inside a case body to map an exact
+    repetition of the already-evaluated match subject back to the subject slot.
+    """
+    return _expr_key(expr)
+
+
+def _stable_expr_key(expr: HirExpression) -> str | None:
+    if isinstance(expr, HirNameRef):
+        return f"name:{expr.name}"
+    if isinstance(expr, HirAttr):
+        obj_key = _stable_expr_key(expr.obj)
+        if obj_key is not None:
+            return f"attr:{obj_key}.{expr.name}"
+    if isinstance(expr, HirSubscript):
+        obj_key = _stable_expr_key(expr.obj)
+        index_key = _stable_expr_key(expr.index)
+        if obj_key is not None and index_key is not None:
+            return f"sub:{obj_key}[{index_key}]"
+    if isinstance(expr, HirLiteral):
+        return _literal_key(expr)
+    return None
+
+
+def _expr_key(expr: HirExpression) -> str | None:
+    stable = _stable_expr_key(expr)
+    if stable is not None:
+        return stable
+    if isinstance(expr, HirUnaryOp):
+        operand = _expr_key(expr.operand)
+        if operand is not None:
+            return f"unary:{expr.op}({operand})"
+    if isinstance(expr, HirBinOp):
+        left = _expr_key(expr.left)
+        right = _expr_key(expr.right)
+        if left is not None and right is not None:
+            return f"bin:{expr.op}({left},{right})"
+    if isinstance(expr, HirCall):
+        callee = _expr_key(expr.callee)
+        args = [_expr_key(arg) for arg in expr.args]
+        kwargs = {name: _expr_key(value) for name, value in expr.kwargs.items()}
+        if callee is not None and all(arg is not None for arg in args) and all(value is not None for value in kwargs.values()):
+            kw_key = ",".join(f"{name}={kwargs[name]}" for name in sorted(kwargs))
+            return f"call:{callee}({','.join(args)};{kw_key})"
+    if isinstance(expr, HirTernary):
+        cond = _expr_key(expr.cond)
+        true_val = _expr_key(expr.true_val)
+        false_val = _expr_key(expr.false_val)
+        if cond is not None and true_val is not None and false_val is not None:
+            return f"tern:{cond}?{true_val}:{false_val}"
+    if isinstance(expr, HirTupleLiteral):
+        elements = [_expr_key(element) for element in expr.elements]
+        if all(element is not None for element in elements):
+            return f"tuple:({','.join(elements)})"
+    if isinstance(expr, HirRefExpr):
+        target = _expr_key(expr.target)
+        if target is not None:
+            return f"ref:{target}"
+    if isinstance(expr, HirCrefExpr):
+        target = _expr_key(expr.target)
+        if target is not None:
+            return f"cref:{target}"
+    if isinstance(expr, HirVrefExpr):
+        target = _expr_key(expr.target)
+        if target is not None:
+            return f"vref:{repr(expr.target_type)}({target})"
+    if isinstance(expr, HirUnsafeCastExpr):
+        value = _expr_key(expr.value)
+        if value is not None:
+            return f"unsafe_cast:{repr(expr.target_type)}({value})"
+    if isinstance(expr, HirIsinstance):
+        value = _expr_key(expr.expr)
+        if value is not None:
+            return f"isinstance:{value},{repr(expr.type)}"
+    if isinstance(expr, HirHasattr):
+        obj = _expr_key(expr.obj)
+        if obj is not None:
+            return f"hasattr:{obj},{expr.name!r}"
+    if isinstance(expr, HirTypeExpr):
+        value = _expr_key(expr.expr)
+        if value is not None:
+            return f"type:{value}"
+    if isinstance(expr, HirVariantConsExpr):
+        value = _expr_key(expr.value)
+        if value is not None:
+            return f"variant:{repr(expr.variant_type)}({value})"
+    if isinstance(expr, HirArrayConsExpr):
+        elements = [_expr_key(element) for element in expr.elements]
+        size = expr.size if isinstance(expr.size, (int, str)) else _expr_key(expr.size)
+        if all(element is not None for element in elements) and size is not None:
+            return f"array:{repr(expr.element_type)}[{size}]({','.join(elements)})"
+    return None
+
+
+def _literal_key(expr: HirLiteral) -> str | None:
+    if expr.kind in {"int", "float", "str", "bool", "none"}:
+        return f"lit:{expr.kind}:{expr.value!r}"
+    return None

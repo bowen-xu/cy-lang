@@ -322,6 +322,49 @@ class VrefIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_temp_method_exception_cleanup"), 1)
 
+    def test_vref_protocol_dispatches_to_structural_implementation(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            class Dog:
+                def __init__(self):
+                    self.value = 41
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def dyn(x: vref[Speaker]) -> int64:
+                return x.speak()
+
+            def main() -> int64:
+                d = Dog()
+                s: vref[Speaker] = vref[Speaker](d)
+                return dyn(s)
+        """)
+
+        self.assertIsNotNone(function(module, "dyn"))
+        self.assertIn('__cy_vtable_Dog_as_Speaker', ir)
+        self.assertIn('__cy_vref_wrap_Dog_as_Speaker_', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_protocol_dispatch"), 42)
+
+    def test_vref_protocol_requires_structural_implementation(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                protocol Speaker:
+                    def speak(self) -> int64
+
+                class Cat:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    c = Cat()
+                    s: vref[Speaker] = vref[Speaker](c)
+                    return 0
+            """)
+
     def test_vref_assignment_must_be_explicit(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
@@ -338,4 +381,3 @@ class VrefIntegrationTests(unittest.TestCase):
                     x: vref[Animal] = d
                     return 0
             """)
-

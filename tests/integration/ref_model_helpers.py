@@ -37,3 +37,17 @@ def ir_block(ir: str, label: str) -> str:
             end = sum(len(prev) for prev in rest.splitlines(keepends=True)[:idx])
             break
     return rest[:end]
+
+
+def ir_function(ir: str, name: str) -> str:
+    start = ir.index(f'define ')
+    while True:
+        define_start = ir.index("define ", start)
+        line_end = ir.index("\n", define_start)
+        header = ir[define_start:line_end]
+        if f'@"{name}"' in header:
+            next_define = ir.find("\ndefine ", line_end)
+            if next_define == -1:
+                return ir[define_start:]
+            return ir[define_start:next_define]
+        start = line_end + 1

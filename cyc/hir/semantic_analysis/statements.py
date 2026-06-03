@@ -20,6 +20,7 @@ class StatementInferenceMixin:
                     stmt.value = self._coerce_cref_rvalue(stmt.value, self._current_return_type)
                     if self._is_variant_target(self._current_return_type) and not isinstance(stmt.value, HirVariantConsExpr):
                         stmt.value = self._box_variant_expr(self._current_return_type, stmt.value)
+                    self._check_function_value_runtime_escape(self._current_return_type, stmt.value)
                     self._check_assignable(self._current_return_type, stmt.value.resolved_type)
             elif self._current_return_type and not self._is_none_type(self._current_return_type):
                 raise self._type_error_cls(f"Cannot return None from function returning {self._current_return_type}")
@@ -31,6 +32,8 @@ class StatementInferenceMixin:
             self._infer_del_stmt(stmt)
         elif isinstance(stmt, HirIf):
             self._infer_if_stmt(stmt)
+        elif isinstance(stmt, HirMatch):
+            self._infer_match_stmt(stmt)
         elif isinstance(stmt, HirWhile):
             self._infer_while_stmt(stmt)
         elif isinstance(stmt, HirFor):
@@ -70,6 +73,7 @@ class StatementInferenceMixin:
                 raise self._type_error_cls(f"Cannot reassign cref variable {target_expr.name}")
             if self._is_variant_target(target.resolved_type) and not isinstance(value, HirVariantConsExpr):
                 value = self._box_variant_expr(target.resolved_type, value)
+            self._check_function_value_runtime_escape(target.resolved_type, value)
             self._check_assignable(target.resolved_type, value.resolved_type)
         self._assigned.add(target_expr.name)
         self._mark_ref_reassigned(target_expr.name)
@@ -81,12 +85,29 @@ class StatementInferenceMixin:
         if len(target.elements) != len(value.resolved_type.elements):
             raise self._type_error_cls("Tuple destructuring arity mismatch")
         for target_expr, value_type in zip(target.elements, value.resolved_type.elements):
-            if isinstance(target_expr, HirNameRef):
-                self._infer_tuple_name_assignment(target_expr, value_type)
-            elif isinstance(target_expr, HirAttr):
-                self._infer_expr(target_expr.obj)
-            elif isinstance(target_expr, HirCall):
-                self._infer_expr(target_expr.callee)
+            self._infer_destructure_target(target_expr, value_type)
+
+    def _infer_destructure_target(self, target: HirExpression, value_type: HirType) -> None:
+        self._check_writable_target(target)
+        if isinstance(target, HirNameRef):
+            self._infer_tuple_name_assignment(target, value_type)
+            return
+        if isinstance(target, HirAttr):
+            self._infer_expr(target)
+            self._check_assignable(target.resolved_type, value_type)
+            return
+        if isinstance(target, HirCall):
+            self._infer_expr(target.callee)
+            target_type = self._resolve_type(target.callee.resolved_type)
+            if not isinstance(target_type, HirRefType):
+                raise self._type_error_cls("Destructuring call target must be ref[T] dereference")
+            self._check_assignable(target_type.inner, value_type)
+            return
+        if isinstance(target, HirSubscript):
+            self._infer_expr(target)
+            self._check_assignable(target.resolved_type, value_type)
+            return
+        raise self._type_error_cls(f"Unsupported destructuring target: {type(target).__name__}")
 
     def _infer_tuple_name_assignment(self, target_expr: HirNameRef, value_type: HirType) -> None:
         target = target_expr.resolved_def

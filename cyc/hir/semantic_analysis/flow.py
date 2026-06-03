@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import (
+    HirBreak,
+    HirContinue,
     HirFor,
     HirIf,
     HirPrimitiveType,
+    HirReturn,
+    HirStatement,
     HirTry,
     HirVarDecl,
     HirWhile,
     PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
+from cyc.hir.semantic_analysis.match_flow import MatchFlowInferenceMixin
 
 
-class FlowInferenceMixin:
+class FlowInferenceMixin(MatchFlowInferenceMixin):
     """Track definite assignment and definite ref deletion across statements."""
 
     def _flow_snapshot(self) -> tuple[set[str], set[str]]:
@@ -72,11 +77,110 @@ class FlowInferenceMixin:
 
     def _infer_while_stmt(self, stmt: HirWhile) -> None:
         self._infer_expr(stmt.cond)
-        if self._const_bool(stmt.cond) is False:
+        cond_value = self._const_bool(stmt.cond)
+        if cond_value is False:
             return
         incoming = self._flow_snapshot()
         self._infer_flow_body(stmt.body)
+        if cond_value is True:
+            break_states = self._while_true_break_states(stmt.body, incoming)
+            if break_states:
+                self._flow_restore(self._flow_intersection(break_states))
+                return
         self._flow_restore(incoming)
+
+    def _while_true_break_states(
+        self,
+        body: list[HirStatement],
+        incoming: tuple[set[str], set[str]],
+    ) -> list[tuple[set[str], set[str]]]:
+        self._flow_restore(incoming)
+        return self._collect_break_states_in_block(body)
+
+    def _collect_break_states_in_block(self, body: list[HirStatement]) -> list[tuple[set[str], set[str]]]:
+        break_states: list[tuple[set[str], set[str]]] = []
+        for child in body:
+            if isinstance(child, HirBreak):
+                break_states.append(self._flow_snapshot())
+                return break_states
+            if isinstance(child, (HirContinue, HirReturn)):
+                return break_states
+            if isinstance(child, HirIf):
+                before_if = self._flow_snapshot()
+                branch_breaks, fallthrough_state = self._collect_break_states_in_if(child, before_if)
+                break_states.extend(branch_breaks)
+                if fallthrough_state is None:
+                    return break_states
+                self._flow_restore(fallthrough_state)
+                continue
+            self._infer_stmt(child)
+        return break_states
+
+    def _collect_break_states_in_if(
+        self,
+        stmt: HirIf,
+        incoming: tuple[set[str], set[str]],
+    ) -> tuple[list[tuple[set[str], set[str]]], tuple[set[str], set[str]] | None]:
+        branch_specs = self._reachable_if_branch_specs(stmt)
+        branch_breaks: list[tuple[set[str], set[str]]] = []
+        fallthrough_states: list[tuple[set[str], set[str]]] = []
+        for body in branch_specs:
+            self._flow_restore(incoming)
+            breaks = self._collect_break_states_in_block(body)
+            branch_breaks.extend(breaks)
+            if self._block_can_fallthrough(body):
+                fallthrough_states.append(self._flow_snapshot())
+        if not branch_specs or self._if_has_implicit_fallthrough(stmt):
+            fallthrough_states.append(incoming)
+        if not fallthrough_states:
+            return branch_breaks, None
+        return branch_breaks, self._flow_intersection(fallthrough_states)
+
+    def _reachable_if_branch_specs(self, stmt: HirIf) -> list[list[HirStatement]]:
+        specs: list[list[HirStatement]] = []
+        fallthrough_possible = True
+        cond_value = self._const_bool(stmt.cond)
+        if cond_value is not False:
+            specs.append(stmt.then_body)
+        if cond_value is True:
+            fallthrough_possible = False
+        for cond, body in stmt.elif_clauses:
+            if not fallthrough_possible:
+                break
+            self._infer_expr(cond)
+            cond_value = self._const_bool(cond)
+            if cond_value is not False:
+                specs.append(body)
+            if cond_value is True:
+                fallthrough_possible = False
+        if stmt.else_body and fallthrough_possible:
+            specs.append(stmt.else_body)
+        return specs
+
+    def _if_has_implicit_fallthrough(self, stmt: HirIf) -> bool:
+        fallthrough_possible = True
+        cond_value = self._const_bool(stmt.cond)
+        if cond_value is True:
+            fallthrough_possible = False
+        for cond, _body in stmt.elif_clauses:
+            if not fallthrough_possible:
+                return False
+            cond_value = self._const_bool(cond)
+            if cond_value is True:
+                fallthrough_possible = False
+        return fallthrough_possible and stmt.else_body is None
+
+    def _block_can_fallthrough(self, body: list[HirStatement]) -> bool:
+        for child in body:
+            if isinstance(child, (HirBreak, HirContinue, HirReturn)):
+                return False
+            if isinstance(child, HirIf):
+                branch_specs = self._reachable_if_branch_specs(child)
+                if not branch_specs or self._if_has_implicit_fallthrough(child):
+                    continue
+                if not any(self._block_can_fallthrough(branch) for branch in branch_specs):
+                    return False
+        return True
 
     def _const_bool(self, expr) -> bool | None:
         try:
@@ -95,14 +199,14 @@ class FlowInferenceMixin:
         body_state = self._infer_flow_body(stmt.body)
         branch_states = [body_state]
         catch_decls = getattr(stmt, "_catch_decls", [])
-        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        message_type = HirPrimitiveType(kind=PrimitiveKind.STR)
 
         for index, (_exc_type, as_name, body) in enumerate(stmt.catch_clauses):
             self._flow_restore(incoming)
             if as_name:
                 catch_decl = catch_decls[index] if index < len(catch_decls) else None
                 if isinstance(catch_decl, HirVarDecl):
-                    catch_decl.resolved_type = int64_type
+                    catch_decl.resolved_type = message_type
                 self._assigned.add(as_name)
             self._catch_depth += 1
             try:

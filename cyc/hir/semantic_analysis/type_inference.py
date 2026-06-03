@@ -80,10 +80,14 @@ class TypeInferrer(
         self._module: HirModule | None = None
         self._module_assigned: set[str] = set()
         self._current_class: HirClass | None = None
+        self._protocols: dict[str, HirProtocol] = {}
         self._current_generic_params: list[HirGenericParam] = []
         self._inferred_functions: set[int] = set()
         self._inferring_functions: set[int] = set()
+        self._inferred_classes: set[int] = set()
+        self._inferring_classes: set[int] = set()
         self._catch_depth = 0
+        self._match_narrowing_stack: list[dict[str, HirType]] = []
     
     def infer(self, module: HirModule):
         self._assigned = set()
@@ -92,8 +96,12 @@ class TypeInferrer(
         self._module = module
         self._inferred_functions = set()
         self._inferring_functions = set()
+        self._inferred_classes = set()
+        self._inferring_classes = set()
         self._catch_depth = 0
+        self._match_narrowing_stack = []
         self._classes = {decl.name: decl for decl in module.declarations if isinstance(decl, HirClass)}
+        self._protocols = {decl.name: decl for decl in module.declarations if isinstance(decl, HirProtocol)}
         self._grounding = grounding_for_module(module.name)
         self._module_assigned = {
             decl.name for decl in module.declarations if isinstance(decl, HirVarDecl)
@@ -114,5 +122,7 @@ class TypeInferrer(
             self._infer_function(node)
         elif isinstance(node, HirClass):
             self._infer_class(node)
+        elif isinstance(node, HirProtocol):
+            self._infer_protocol(node)
         elif isinstance(node, HirVarDecl):
             self._infer_var_decl(node)

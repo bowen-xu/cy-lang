@@ -55,6 +55,9 @@ class MirTypeHelperMixin:
         if self._is_list_iterator_type(typ):
             typ.inner = self._canonical_type(getattr(typ, "inner", None))
             return typ
+        if self._is_array_iterator_type(typ):
+            typ.inner = self._canonical_type(getattr(typ, "inner", None))
+            return typ
         if self._is_dict_iterator_type(typ):
             typ.key = self._canonical_type(getattr(typ, "key", None))
             typ.value = self._canonical_type(getattr(typ, "value", None))
@@ -183,11 +186,31 @@ class MirTypeHelperMixin:
     def _is_list_iterator_type(self, typ: HirType | None) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name == "list.iterator"
 
+    def _is_array_iterator_type(self, typ: HirType | None) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name == "array.iterator"
+
     def _list_iterator_value_type(self, typ: HirType) -> HirType:
         inner = getattr(typ, "inner", None)
         if inner is None:
             raise TypeError("list.iterator is missing its element type")
         return inner
+
+    def _array_iterator_value_type(self, typ: HirType) -> HirType:
+        inner = getattr(typ, "inner", None)
+        if inner is None:
+            raise TypeError("array.iterator is missing its element type")
+        return inner
+
+    def _array_iterator_array_type(self, typ: HirType) -> HirArrayType:
+        inner = self._array_iterator_value_type(typ)
+        size = getattr(typ, "size", None)
+        if size is None:
+            raise TypeError("array.iterator is missing its array size")
+        return HirArrayType(inner=inner, size=size)
+
+    def _array_iterator_size(self, typ: HirType) -> int:
+        return self._array_size(self._array_iterator_array_type(typ))
+
 
     def _is_dict_iterator_type(self, typ: HirType | None) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name == "dict.iterator"

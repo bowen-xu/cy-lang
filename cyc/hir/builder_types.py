@@ -7,6 +7,7 @@ from cyc.hir.nodes import (
     HirConstType,
     HirCrefType,
     HirDictType,
+    HirFuncType,
     HirListType,
     HirPrimitiveType,
     HirRefType,
@@ -97,6 +98,11 @@ class TypeBuilderMixin:
             members = [self._visit_type(t) for t in type_exprs]
             members.append(HirPrimitiveType(kind=PrimitiveKind.NONETYPE))
             return HirVariantType(members=members)
+        if text.startswith("callable["):
+            return HirFuncType(
+                params=[self._visit_type(t) for t in type_exprs[:-1]],
+                return_type=self._visit_type(type_exprs[-1]) if type_exprs else HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
+            )
 
         if hasattr(ctx, "type_primary") and ctx.type_primary():
             return self._visit_type_name(ctx.type_primary().getText())

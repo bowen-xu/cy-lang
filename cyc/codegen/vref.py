@@ -39,11 +39,45 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
     def _emit_vref_call(self, instr) -> None:
         vref_value = self._get_operand(instr.lhs)
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        if "check_type_id" in meta:
+            self._emit_vref_type_check(instr, vref_value, meta)
+            return
         if meta.get("extract_object"):
             self._emit_vref_extract_object(instr, vref_value, meta)
             return
 
         self._emit_vref_dynamic_call(instr, vref_value, meta)
+
+    def _emit_vref_type_check(self, instr, vref_value: ll.Value, meta: dict) -> None:
+        obj_ptr = self._builder.extract_value(vref_value, 0, name="vref_match_obj")
+        vtable_ptr = self._builder.extract_value(vref_value, 1, name="vref_match_table")
+        has_obj = self._builder.icmp_unsigned("!=", obj_ptr, ll.Constant(obj_ptr.type, None), name="vref_match_has_obj")
+        has_table = self._builder.icmp_unsigned("!=", vtable_ptr, ll.Constant(vtable_ptr.type, None), name="vref_match_has_table")
+        has_ref = self._builder.and_(has_obj, has_table, name="vref_match_has_ref")
+
+        current = self._builder.block
+        fn = current.function
+        load_block = fn.append_basic_block("vref_match_type_load")
+        done_block = fn.append_basic_block("vref_match_type_done")
+        self._builder.cbranch(has_ref, load_block, done_block)
+
+        self._builder.position_at_end(load_block)
+        vtable = self._builder.load(vtable_ptr, name="vref_match_table_value")
+        actual_type_id = self._builder.extract_value(vtable, 2, name="vref_cast_type_id")
+        is_match = self._builder.icmp_unsigned(
+            "==",
+            actual_type_id,
+            ll.Constant(self._int64, int(meta["check_type_id"])),
+            name="vref_cast_type_match",
+        )
+        self._builder.branch(done_block)
+        load_block = self._builder.block
+
+        self._builder.position_at_end(done_block)
+        result = self._builder.phi(ll.IntType(1), name=instr.dest.name.strip("%"))
+        result.add_incoming(ll.Constant(ll.IntType(1), 0), current)
+        result.add_incoming(is_match, load_block)
+        self._bind_mir_var(instr.dest, result)
 
     def _emit_vref_extract_object(self, instr, vref_value: ll.Value, meta: dict) -> None:
         obj_ptr = self._builder.extract_value(vref_value, 0, name=instr.dest.name.strip("%"))
@@ -100,12 +134,15 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
     def _local_exception_state_args(self) -> list[ll.Value]:
         flag = self._builder.alloca(self._int64, name="vref_exc_flag")
         exc_type = self._builder.alloca(self._int64, name="vref_exc_type")
+        exc_message = self._builder.alloca(self._str_type, name="vref_exc_message")
         self._builder.store(ll.Constant(self._int64, 0), flag)
         self._builder.store(ll.Constant(self._int64, 0), exc_type)
-        return [flag, exc_type]
+        self._builder.store(ll.Constant(self._str_type, None), exc_message)
+        return [flag, exc_type, exc_message]
 
     def _exception_state_operands(self, state: ExceptionStateSlots, fn_type: ll.FunctionType, arg_count: int) -> list[ll.Value]:
         return [
             self._coerce_value_to_type(self._get_operand(MirOperand(kind="var", value=state.flag)), fn_type.args[arg_count]),
             self._coerce_value_to_type(self._get_operand(MirOperand(kind="var", value=state.type_id)), fn_type.args[arg_count + 1]),
+            self._coerce_value_to_type(self._get_operand(MirOperand(kind="var", value=state.message)), fn_type.args[arg_count + 2]),
         ]

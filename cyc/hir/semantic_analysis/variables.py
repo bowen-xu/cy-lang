@@ -29,6 +29,7 @@ class VariableInferenceMixin:
                 raise self._type_error_cls(f"Cannot reassign cref variable {decl.name}")
             if self._is_variant_target(target.resolved_type) and not isinstance(decl.initializer, HirVariantConsExpr):
                 decl.initializer = self._box_variant_expr(target.resolved_type, decl.initializer)
+            self._check_function_value_runtime_escape(target.resolved_type, decl.initializer)
             self._check_assignable(target.resolved_type, decl.initializer.resolved_type)
             decl.resolved_type = target.resolved_type
             self._resolve_class_assign_initializer(decl)
@@ -48,6 +49,7 @@ class VariableInferenceMixin:
             if self._is_variant_target(decl_type) and not isinstance(decl.initializer, HirVariantConsExpr):
                 decl.initializer = self._box_variant_expr(decl_type, decl.initializer)
                 inferred = decl.initializer.resolved_type
+            self._check_function_value_runtime_escape(decl.type_annotation, decl.initializer)
             self._check_assignable(decl.type_annotation, inferred)
             self._pin_container_literal_type(decl, decl_type)
         decl.resolved_type = decl.type_annotation or inferred

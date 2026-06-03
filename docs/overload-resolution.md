@@ -690,9 +690,9 @@ y: const[int64] = value()    # error
 z: int64 = value()           # ok at HIR/type stage
 ```
 
-当前后端会把当前 module 的非 `const` global variable lowering 为 module-level storage。被当前 executable 实际 lower 的 imported functions 若引用其 origin module 的 global variable，也会为这些 imported globals 分配独立 storage；若这些 imported global initializer 继续引用同 module 的其它 global，编译器会闭包式收集这些传递依赖。入口 `main()` 的 entry block 会先按 module/source 顺序执行这些 initializer，再执行用户写在 `main()` 中的语句；函数体读取 global 会从该 storage load，`global x` 后写入会 store 到同一份 storage。`global x` 必须指向当前 module 顶层已经声明的变量，不能隐式创建全局变量。
+当前后端会把当前 module 的非 `const` global variable lowering 为 module-level storage。被当前 executable 实际 lower 的 imported functions 若引用其 origin module 的 global variable，也会为这些 imported globals 分配独立 storage；若这些 imported global initializer 继续引用同 module 的其它 global，编译器会闭包式收集这些传递依赖。后端会生成内部 `__cy_module_init()`，按 module/source 顺序执行这些 initializer；入口 `main()` 的 entry block 会先调用 `__cy_module_init()`，再执行用户写在 `main()` 中的语句。函数体读取 global 会从该 storage load，`global x` 后写入会 store 到同一份 storage。`global x` 必须指向当前 module 顶层已经声明的变量，不能隐式创建全局变量。
 
-仍然保留的边界是：imported module 的 `main()` 不执行；完整 module init function、复杂对象 global 的析构与生命周期管理还没有作为完整运行时模型落地。
+class value global 会在内部 `__cy_module_fini()` 中按初始化列表逆序析构；`main()` 正常返回前会先释放局部 RAII 对象，再调用 `__cy_module_fini()`。如果 global 初始化期间抛出 built-in exception，`__cy_module_init()` 会按逆序析构已经完成初始化的 class value globals，再走 uncaught exception trap 路径。仍然保留的边界是：imported module 的 `main()` 不执行。
 
 ## 实现位置
 
@@ -731,4 +731,4 @@ python -m cyc.main ir examples/overload_model/import_cycle_a.cy
 - overload resolution 当前使用“最新匹配胜出”，没有更复杂的 specificity ranking。
 - `*args` / `**kwargs` 只做基础形状判断，尚未完整展开类型匹配。
 - 顶层运行时语句尚未作为 module body 执行；入口逻辑应放在 `main()`。
-- imported module 的 `main()` 不执行；完整 module init function、复杂对象 global 的析构与生命周期管理仍是后续工作。
+- imported module 的 `main()` 不执行；当前 executable 只从入口 module 的 `main()` 调用内部 module init/fini。

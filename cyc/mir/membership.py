@@ -34,6 +34,8 @@ class MembershipExpressionLoweringMixin:
         return negated, expr.resolved_type
 
     def _lower_positive_membership_expr(self, expr: HirBinOp) -> MirVar:
+        if getattr(expr, "_sequence_len_func", None) is not None:
+            return self._lower_sequence_protocol_membership(expr)
         container_type = self._canonical_type(expr.right.resolved_type)
         if self._is_dict_view_type(container_type):
             return self._lower_dict_view_membership(expr.right, expr.left)

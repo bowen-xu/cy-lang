@@ -64,4 +64,4 @@ class ConstructorCallLoweringMixin:
             return None
         if self._exc_state is None:
             return None
-        return {"flag": self._exc_state.flag, "type_id": self._exc_state.type_id}
+        return {"flag": self._exc_state.flag, "type_id": self._exc_state.type_id, "message": self._exc_state.message}

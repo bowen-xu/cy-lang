@@ -68,6 +68,9 @@ class CallExpressionInferenceMixin:
 
     def _infer_class_method_call(self, expr: HirCall, obj_type: HirType) -> None:
         method_owner_type = obj_type.inner if isinstance(obj_type, (HirVrefType, HirRefType)) else obj_type
+        if isinstance(obj_type, HirVrefType) and self._is_protocol_type(method_owner_type):
+            self._infer_protocol_vref_method_call(expr, method_owner_type)
+            return
         cls = self._classes.get(method_owner_type.name) if isinstance(method_owner_type, HirUnresolvedType) else None
         if cls is None:
             return
@@ -105,6 +108,28 @@ class CallExpressionInferenceMixin:
             else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
 
+    def _infer_protocol_vref_method_call(self, expr: HirCall, protocol_type: HirUnresolvedType) -> None:
+        methods = [
+            method for method in self._protocol_interface_methods(protocol_type)
+            if (method.source_name or method.name) == expr.callee.name
+        ]
+        method = None
+        for candidate in reversed(methods):
+            try:
+                self._complete_and_coerce_call_args(expr, candidate, skip_self=True)
+                method = candidate
+                break
+            except Exception:
+                continue
+        if method is None:
+            return
+        expr.resolved_func = method
+        expr.resolved_type = (
+            self._resolve_type(method.return_type)
+            if method.return_type
+            else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        )
+
     def _infer_name_call_expr(self, expr: HirCall) -> None:
         target = expr.callee.resolved_def
         if self._infer_builtin_name_call(expr):
@@ -115,6 +140,8 @@ class CallExpressionInferenceMixin:
             self._infer_function_call_expr(expr, target)
         elif isinstance(target, HirClass):
             self._infer_constructor_call_expr(expr, target)
+        elif isinstance(target, HirVarDecl) and isinstance(self._resolve_type(target.resolved_type), HirFuncType):
+            self._infer_function_value_call_expr(expr, self._resolve_type(target.resolved_type))
         elif (
             target is None
             and expr.callee.name not in BUILTIN_CALL_NAMES
@@ -122,6 +149,16 @@ class CallExpressionInferenceMixin:
             and not self._grounding.is_function(expr.callee.name)
         ):
             raise self._type_error_cls(f"Undefined function: {expr.callee.name}")
+
+    def _infer_function_value_call_expr(self, expr: HirCall, func_type: HirFuncType) -> None:
+        if expr.kwargs:
+            raise self._type_error_cls("function value calls do not support keyword arguments yet")
+        if len(expr.args) != len(func_type.params):
+            raise self._type_error_cls(f"function value expects {len(func_type.params)} arguments, got {len(expr.args)}")
+        for arg, param_type in zip(expr.args, func_type.params):
+            self._infer_expr(arg)
+            self._check_assignable(param_type, arg.resolved_type)
+        expr.resolved_type = self._resolve_type(func_type.return_type) if func_type.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
 
     def _infer_function_call_expr(self, expr: HirCall, target: HirFunction) -> None:
         selected = target if getattr(target, "_local_function", False) else self._resolve_function_call(expr) or target

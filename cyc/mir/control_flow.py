@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from cyc.hir.nodes import HirIf, HirLiteral, HirUnaryOp, HirWhile
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.match_control_flow import MatchLoweringMixin
 
 
-class ControlFlowLoweringMixin:
+class ControlFlowLoweringMixin(MatchLoweringMixin):
     """Lower if/elif/else, while, and loop control statements."""
 
     def _ensure_i1(self, val: MirVar) -> MirVar:

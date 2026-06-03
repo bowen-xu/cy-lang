@@ -16,6 +16,9 @@ from cyc.hir.nodes import (
     HirType, HirUnresolvedType,
     HirTupleType,
     HirGenericParam,
+    HirDecorator,
+    HirProtocol,
+    HirProtocolMethod,
 )
 
 
@@ -111,36 +114,51 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
         return self.visitChildren(ctx)
 
     def visitDecorated_top_level_stmt(self, ctx: CyParser.Decorated_top_level_stmtContext):
-        decorators = self._decorator_names(ctx)
+        decorator_calls = self._decorator_calls(ctx)
+        decorators = [d.name for d in decorator_calls]
         target = ctx.decorated_top_level_target()
         if target.IMPORT() is not None or target.FROM() is not None:
-            return self._visit_import_like(target, decorators)
+            return self._visit_import_like(target, decorators, decorator_calls)
         if target.DEF() is not None:
-            return self._visit_function_like(target, decorators)
+            return self._visit_function_like(target, decorators, decorator_calls)
         return None
 
     def visitImport_stmt(self, ctx: CyParser.Import_stmtContext) -> HirImport:
-        return self._visit_import_like(ctx, [])
+        return self._visit_import_like(ctx, [], [])
 
     def _decorator_names(self, ctx) -> list[str]:
+        return [d.name for d in self._decorator_calls(ctx)]
+
+    def _decorator_calls(self, ctx) -> list[HirDecorator]:
         decorators = []
         if hasattr(ctx, "decorator"):
             for d in ctx.decorator():
                 if d.getChildCount() > 1:
-                    decorators.append(d.getChild(1).getText())
+                    args, kwargs = self._visit_arglist(d.arglist())
+                    decorators.append(HirDecorator(d.decorator_name().getText(), args, kwargs))
         return decorators
 
-    def _visit_import_like(self, ctx, decorators: list[str]) -> HirImport:
+    def _visit_import_like(self, ctx, decorators: list[str], decorator_calls: list[HirDecorator]) -> HirImport:
         module_path = ctx.dotted_name().getText()
         # import math (no from)
         if ctx.FROM() is None:
             names_raw = ctx.NAME() if hasattr(ctx, 'NAME') else None
             alias = names_raw[1].getText() if isinstance(names_raw, list) and len(names_raw) > 1 else None
-            return HirImport(module=module_path, names=[(module_path, alias)], decorators=decorators)
+            return HirImport(
+                module=module_path,
+                names=[(module_path, alias)],
+                decorators=decorators,
+                decorator_calls=decorator_calls,
+            )
         # from math import x, y or from math import *
         items_ctx = ctx.import_items()
         if items_ctx and hasattr(items_ctx, 'getText') and items_ctx.getText() == '*':
-            return HirImport(module=module_path, is_wildcard=True, decorators=decorators)
+            return HirImport(
+                module=module_path,
+                is_wildcard=True,
+                decorators=decorators,
+                decorator_calls=decorator_calls,
+            )
         names = []
         if items_ctx:
             children = list(items_ctx.getChildren())
@@ -159,27 +177,25 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
                 else:
                     index += 1
                 names.append((name, alias))
-        return HirImport(module=module_path, names=names, decorators=decorators)
+        return HirImport(
+            module=module_path,
+            names=names,
+            decorators=decorators,
+            decorator_calls=decorator_calls,
+        )
 
     # ============================================================
     # Functions
     # ============================================================
 
     def visitFunc_def(self, ctx: CyParser.Func_defContext) -> HirFunction:
-        return self._visit_function_like(ctx, self._decorator_names(ctx))
+        decorator_calls = self._decorator_calls(ctx)
+        return self._visit_function_like(ctx, [d.name for d in decorator_calls], decorator_calls)
 
-    def _visit_function_like(self, ctx, decorators: list[str]) -> HirFunction:
-        name = self._name_text(ctx, 0)
-
-        generics = []
-        gp = ctx.generic_params()
-        if gp:
-            generics = self._visit_generic_params(gp)
-        
+    def _visit_params(self, ctx) -> list[HirParam]:
         params = []
-        pp = ctx.params()
-        if pp:
-            for child in pp.getChildren():
+        if ctx:
+            for child in ctx.getChildren():
                 ctype = type(child).__name__
                 if ctype == 'ParamContext':
                     params.append(self._visit_param(child))
@@ -191,6 +207,22 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
                     rest_name = child.NAME().getText()
                     type_ann = self._visit_type(child.type_expr()) if child.type_expr() else None
                     params.append(HirParam(name=rest_name, type_annotation=type_ann, is_kwargs=True))
+        return params
+
+    def _visit_function_like(
+        self,
+        ctx,
+        decorators: list[str],
+        decorator_calls: list[HirDecorator] | None = None,
+    ) -> HirFunction:
+        name = self._name_text(ctx, 0)
+
+        generics = []
+        gp = ctx.generic_params()
+        if gp:
+            generics = self._visit_generic_params(gp)
+        
+        params = self._visit_params(ctx.params())
         
         # Apply @staticmethod: remove self param
         if 'staticmethod' in decorators and params and params[0].name == 'self':
@@ -211,6 +243,7 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             body=body,
             is_template=len(generics) > 0,
             decorators=decorators,
+            decorator_calls=decorator_calls or [],
         )
 
     def _visit_generic_params(self, ctx) -> list[HirGenericParam]:
@@ -251,6 +284,25 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
     # ============================================================
     # Classes
     # ============================================================
+
+    def visitProtocol_def(self, ctx) -> HirProtocol:
+        name = self._name_text(ctx, 0)
+        generics = self._visit_generic_params(ctx.generic_params()) if ctx.generic_params() else []
+        methods = []
+        for member in ctx.protocol_block().protocol_member():
+            methods.append(self._visit_protocol_member(member))
+        return HirProtocol(name=name, generic_params=generics, methods=methods)
+
+    def _visit_protocol_member(self, ctx) -> HirProtocolMethod:
+        name = self._name_text(ctx, 0)
+        generics = self._visit_generic_params(ctx.generic_params()) if ctx.generic_params() else []
+        ret_type = self._visit_return_type(ctx.return_type()) if ctx.return_type() else None
+        return HirProtocolMethod(
+            name=name,
+            generic_params=generics,
+            params=self._visit_params(ctx.params()),
+            return_type=ret_type,
+        )
 
     def visitClass_def(self, ctx: CyParser.Class_defContext) -> HirClass:
         name = self._name_text(ctx, 0)

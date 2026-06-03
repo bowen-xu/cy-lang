@@ -99,7 +99,10 @@ class ExternDeclCodegenMixin:
 
     def _declare_dict_externs(self) -> None:
         i8_ptr = ll.PointerType(self._int8)
-        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [self._int64, self._int64, self._int64]), "cy_dict_create")
+        hash_fn = ll.PointerType(ll.FunctionType(self._int64, [i8_ptr]))
+        eq_fn = ll.PointerType(ll.FunctionType(self._int64, [i8_ptr, i8_ptr]))
+        dtor_fn = ll.PointerType(ll.FunctionType(self._void, [i8_ptr]))
+        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [self._int64, self._int64, self._int64, hash_fn, eq_fn, dtor_fn]), "cy_dict_create")
         ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr]), "cy_dict_free")
         ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr, i8_ptr, i8_ptr]), "cy_dict_set")
         ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr, i8_ptr]), "cy_dict_get_ref")
@@ -111,7 +114,10 @@ class ExternDeclCodegenMixin:
 
     def _declare_set_externs(self) -> None:
         i8_ptr = ll.PointerType(self._int8)
-        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [self._int64, self._int64]), "cy_set_create")
+        hash_fn = ll.PointerType(ll.FunctionType(self._int64, [i8_ptr]))
+        eq_fn = ll.PointerType(ll.FunctionType(self._int64, [i8_ptr, i8_ptr]))
+        dtor_fn = ll.PointerType(ll.FunctionType(self._void, [i8_ptr]))
+        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [self._int64, self._int64, hash_fn, eq_fn, dtor_fn]), "cy_set_create")
         ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr]), "cy_set_free")
         ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr, i8_ptr]), "cy_set_add")
         ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr, self._int64]), "cy_set_elem_ref")

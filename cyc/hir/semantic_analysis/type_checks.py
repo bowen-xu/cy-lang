@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import *
+from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.type_normalization import normalize_union_type, normalize_variant_type
 
@@ -101,6 +102,8 @@ class TypeCheckSupportMixin:
             return
         if isinstance(declared, HirVrefType):
             if isinstance(inferred, HirVrefType):
+                if repr(self._resolve_type(declared.inner)) == repr(self._resolve_type(inferred.inner)):
+                    return
                 self._check_assignable(declared.inner, inferred.inner)
                 return
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}; construct it with vref[{declared.inner}](...)")
@@ -145,6 +148,10 @@ class TypeCheckSupportMixin:
         if isinstance(declared, HirUnionType):
             self._check_assignable(HirVariantType(members=declared.members), inferred)
             return
+        if self._is_protocol_type(declared):
+            if isinstance(inferred, HirUnresolvedType) and self._class_satisfies_protocol(inferred, declared):
+                return
+            raise self._type_error_cls(f"Cannot assign {inferred} to protocol {declared.name}")
         if isinstance(declared, HirPrimitiveType) and isinstance(inferred, HirPrimitiveType):
             if declared.kind == inferred.kind:
                 return
@@ -175,6 +182,35 @@ class TypeCheckSupportMixin:
             return
         raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
 
+    def _check_function_value_runtime_escape(self, declared: HirType, value) -> None:
+        declared = self._resolve_type(declared)
+        if isinstance(declared, HirConstType):
+            self._check_function_value_runtime_escape(declared.inner, value)
+            return
+        if isinstance(declared, HirListType) and isinstance(value, HirListLiteral):
+            for element in value.elements:
+                self._check_function_value_runtime_escape(declared.inner, element)
+            return
+        if isinstance(declared, HirTupleType) and isinstance(value, HirTupleLiteral):
+            for element_type, element in zip(declared.elements, value.elements):
+                self._check_function_value_runtime_escape(element_type, element)
+            return
+        if isinstance(declared, HirDictType) and isinstance(value, HirDictLiteral):
+            for key, item in value.entries:
+                self._check_function_value_runtime_escape(declared.key, key)
+                self._check_function_value_runtime_escape(declared.value, item)
+            return
+        if isinstance(declared, HirSetType) and isinstance(value, HirSetLiteral):
+            for element in value.elements:
+                self._check_function_value_runtime_escape(declared.inner, element)
+            return
+        if not isinstance(declared, HirFuncType):
+            return
+        if not isinstance(value, HirNameRef) or not isinstance(value.resolved_def, HirFunction):
+            return
+        func = value.resolved_def
+        self._ensure_function_inferred(func)
+
     def _is_none_type(self, t: HirType) -> bool:
         t = self._resolve_type(t)
         return isinstance(t, HirPrimitiveType) and t.kind == PrimitiveKind.NONETYPE
@@ -190,7 +226,45 @@ class TypeCheckSupportMixin:
             return
         if isinstance(t, HirPrimitiveType) and t.kind in supported:
             return
+        if isinstance(t, HirFuncType):
+            return
+        if isinstance(t, HirUnresolvedType) and t.name in self._classes:
+            self._check_hashable_class_type(t, role)
+            return
         raise self._type_error_cls(f"{role} type {t} is not supported by the current raw-buffer hash runtime")
+
+    def _check_hashable_class_type(self, typ: HirUnresolvedType, role: str) -> None:
+        cls = self._classes.get(typ.name)
+        if cls is None:
+            raise self._type_error_cls(f"{role} type {typ} is not a known class")
+
+        hash_overloads = lookup_method_overloads(cls, "__hash__", self._classes)
+        if hash_overloads is None:
+            raise self._type_error_cls(f"{role} type {typ.name} must define __hash__(self) -> int64")
+        hash_func = hash_overloads.resolve(
+            [],
+            {},
+            resolve_type=self._resolve_type,
+            check_assignable=self._check_assignable,
+            skip_self=True,
+        )
+        if hash_func is None:
+            raise self._type_error_cls(f"{role} type {typ.name} must define __hash__(self) -> int64")
+        self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), hash_func.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE))
+
+        eq_overloads = lookup_method_overloads(cls, "__eq__", self._classes)
+        if eq_overloads is None:
+            raise self._type_error_cls(f"{role} type {typ.name} must define __eq__(self, other: cref[{typ.name}]) -> bool")
+        eq_func = eq_overloads.resolve(
+            [HirCrefType(inner=typ)],
+            {},
+            resolve_type=self._resolve_type,
+            check_assignable=self._check_assignable,
+            skip_self=True,
+        )
+        if eq_func is None:
+            raise self._type_error_cls(f"{role} type {typ.name} must define __eq__(self, other: cref[{typ.name}]) -> bool")
+        self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.BOOL), eq_func.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE))
 
     def _resolve_array_size(self, size):
         if size == '...' or size is None:

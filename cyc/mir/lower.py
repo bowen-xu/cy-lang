@@ -37,6 +37,7 @@ from cyc.mir.lifetimes import LifetimeLoweringMixin
 from cyc.mir.loops import LoopLoweringMixin
 from cyc.mir.lvalues import LvalueLoweringMixin
 from cyc.mir.reflection import ReflectionLoweringMixin
+from cyc.mir.sequence_membership import SequenceMembershipLoweringMixin
 from cyc.mir.tuple_membership import TupleMembershipLoweringMixin
 from cyc.mir.tuples import TupleLoweringMixin
 from cyc.mir.type_helpers import MirTypeHelperMixin
@@ -68,6 +69,7 @@ class MirLowerer(
     LoopLoweringMixin,
     LvalueLoweringMixin,
     ReflectionLoweringMixin,
+    SequenceMembershipLoweringMixin,
     TupleMembershipLoweringMixin,
     TupleLoweringMixin,
     VariableLoweringMixin,
@@ -91,11 +93,13 @@ class MirLowerer(
         self._by_ref_capture_names: set[str] = set()
         self._global_var_map: dict[str, MirVar] = {}
         self._module_global_decls: list[HirVarDecl] = []
+        self._global_init_stack: list[tuple[MirVar, str]] = []
         self._current_function_origin_module: str | None = None
         self._cleanup_vars: list[tuple[str, str, str | None]] = []  # (kind, var_name, metadata)
         self._scope_stack: list[int] = []  # lengths of _cleanup_vars at scope entry
         self._init_exception_lowering_state()
         self._grounding: GroundingSpace = grounding_for_module(None)
+        self._match_narrowing_stack: list[dict[str, MirVar]] = []
     
     def _lower_stmt(self, stmt: HirStatement):
         if isinstance(stmt, HirVarDecl):
@@ -108,6 +112,8 @@ class MirLowerer(
             self._lower_assign(stmt)
         elif isinstance(stmt, HirIf):
             self._lower_if(stmt)
+        elif isinstance(stmt, HirMatch):
+            self._lower_match(stmt)
         elif isinstance(stmt, HirWhile):
             self._lower_while(stmt)
         elif isinstance(stmt, HirFor):

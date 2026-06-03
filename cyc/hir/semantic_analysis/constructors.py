@@ -11,6 +11,9 @@ class ConstructorInferenceMixin:
 
     def _infer_new_expr(self, expr: HirNewExpr):
         target_type = self._resolve_type(expr.target_type)
+        if expr.placement is not None:
+            self._infer_placement_new_expr(expr, target_type)
+            return
         if isinstance(target_type, HirArrayType):
             self._infer_new_array_expr(expr, target_type)
             return
@@ -30,6 +33,51 @@ class ConstructorInferenceMixin:
             raise self._type_error_cls(f"{target_type.name} has no __init__ accepting arguments")
         expr.target_type = target_type
         expr.resolved_type = HirRefType(inner=target_type)
+
+    def _infer_placement_new_expr(self, expr: HirNewExpr, target_type: HirType):
+        if isinstance(target_type, HirArrayType):
+            self._infer_placement_new_array_expr(expr, target_type)
+            return
+        if not isinstance(target_type, HirUnresolvedType) or target_type.name not in self._classes:
+            raise self._type_error_cls("placement new currently supports only class types")
+
+        self._infer_expr(expr.placement)
+        placement_type = self._resolve_type(expr.placement.resolved_type)
+        if not isinstance(placement_type, HirRefType):
+            raise self._type_error_cls("placement new target must be ref[class]")
+        placement_inner = self._resolve_type(placement_type.inner)
+        if not isinstance(placement_inner, HirUnresolvedType) or placement_inner.name not in self._classes:
+            raise self._type_error_cls("placement new target must be ref[class]")
+        if placement_inner.name != target_type.name:
+            raise self._type_error_cls(
+                f"placement new target ref[{placement_inner.name}] does not match {target_type.name}"
+            )
+
+        cls = self._classes[target_type.name]
+        for arg in expr.args:
+            self._infer_expr(arg)
+        for arg in expr.kwargs.values():
+            self._infer_expr(arg)
+
+        ctor = self._resolve_constructor(cls, target_type.name, expr)
+        if ctor:
+            expr.resolved_ctor = ctor
+        elif expr.args or expr.kwargs:
+            raise self._type_error_cls(f"{target_type.name} has no __init__ accepting arguments")
+        expr.target_type = target_type
+        expr.resolved_type = HirRefType(inner=target_type)
+
+    def _infer_placement_new_array_expr(self, expr: HirNewExpr, target_type: HirArrayType):
+        self._infer_expr(expr.placement)
+        placement_type = self._resolve_type(expr.placement.resolved_type)
+        if not isinstance(placement_type, HirRefType):
+            raise self._type_error_cls("array placement new target must be ref[array[T, N]]")
+        placement_inner = self._resolve_type(placement_type.inner)
+        if not isinstance(placement_inner, HirArrayType):
+            raise self._type_error_cls("array placement new target must be ref[array[T, N]]")
+
+        self._infer_new_array_expr(expr, target_type)
+        self._check_assignable(HirRefType(inner=target_type), placement_type)
 
     def _resolve_constructor(self, cls: HirClass, class_name: str, expr) -> HirFunction | None:
         fake_call = HirCall(callee=HirNameRef(name="__init__"), args=expr.args, kwargs=expr.kwargs)

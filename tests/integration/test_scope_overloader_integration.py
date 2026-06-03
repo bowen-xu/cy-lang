@@ -4,8 +4,10 @@ import textwrap
 import unittest
 
 from cyc.compiler import compile_file
+from cyc.grammar.lexer import parse
+from cyc.hir.builder import HirBuilder
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
-from cyc.hir.nodes import HirCall, HirExprStmt, HirFunction, HirNameRef, HirPrimitiveType, HirReturn
+from cyc.hir.nodes import HirCall, HirExprStmt, HirFunction, HirLiteral, HirNameRef, HirPrimitiveType, HirReturn
 from cyc.support import jit_execute, link_support_into_module
 
 
@@ -339,6 +341,74 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
         self.assertIn("@overload import module does not import any functions", str(err.exception))
 
+    def test_unknown_import_decorator_is_rejected(self):
+        source = textwrap.dedent("""
+            @custom
+            from base import foo
+
+            def main() -> int64:
+                return foo(1)
+        """)
+        base_source = textwrap.dedent("""
+            def foo(x: int64) -> int64:
+                return x
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Unsupported import decorator @custom", str(err.exception))
+
+    def test_overload_import_decorator_arguments_are_rejected(self):
+        source = textwrap.dedent("""
+            @overload("base")
+            from base import foo
+
+            def main() -> int64:
+                return foo(1)
+        """)
+        base_source = textwrap.dedent("""
+            def foo(x: int64) -> int64:
+                return x
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@overload import decorator does not accept arguments", str(err.exception))
+
+    def test_import_decorator_call_metadata_is_preserved_in_hir(self):
+        source = textwrap.dedent("""
+            @custom("x", flag=True)
+            from base import foo
+
+            def main() -> int64:
+                return 0
+        """)
+        module = HirBuilder("user").visit(parse(source))
+        decorator = module.imports[0].decorator_calls[0]
+
+        self.assertEqual(decorator.name, "custom")
+        self.assertIsInstance(decorator.args[0], HirLiteral)
+        self.assertEqual(decorator.args[0].value, "x")
+        self.assertIn("flag", decorator.kwargs)
+
     def test_plain_def_after_wildcard_import_restarts_local_overload_set(self):
         base_source = textwrap.dedent("""
             @overload
@@ -636,6 +706,86 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         str_call = returned_call(function(module, "use_str"))
         self.assertTrue(int_call.resolved_func.name.startswith("pick__ov2"))
         self.assertTrue(str_call.resolved_func.name.startswith("pick__ov1"))
+
+    def test_protocol_generic_constraint_filters_overload_candidates_structurally(self):
+        source = textwrap.dedent("""
+            protocol Scored:
+                def score(self) -> int64
+
+            class Box:
+                def __init__(self):
+                    pass
+
+                def score(self) -> int64:
+                    return 10
+
+            class Plain:
+                def __init__(self):
+                    pass
+
+            @overload
+            def pick[T](x: T) -> int64:
+                return 1
+
+            @overload
+            def pick[T: Scored](x: T) -> int64:
+                return x.score()
+
+            def use_box() -> int64:
+                return pick(Box())
+
+            def use_plain() -> int64:
+                return pick(Plain())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "protocol_constraints.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        box_call = returned_call(function(module, "use_box"))
+        plain_call = returned_call(function(module, "use_plain"))
+        self.assertTrue(box_call.resolved_func.name.startswith("pick__ov2"))
+        self.assertTrue(plain_call.resolved_func.name.startswith("pick__ov1"))
+
+    def test_protocol_generic_constraint_requires_matching_method_return_type(self):
+        source = textwrap.dedent("""
+            protocol Scored:
+                def score(self) -> int64
+
+            class BadBox:
+                def __init__(self):
+                    pass
+
+                def score(self) -> str:
+                    return "bad"
+
+            def pick[T: Scored](x: T) -> int64:
+                return 1
+
+            def main() -> int64:
+                return pick(BadBox())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "protocol_bad_return.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError):
+                load_semantic_hir(
+                    path,
+                    search_paths=[tmpdir, ROOT],
+                    compiled={},
+                    include_entry_declarations=True,
+                )
 
     def test_local_function_redefinition_is_rejected(self):
         source = textwrap.dedent("""

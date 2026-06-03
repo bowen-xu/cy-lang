@@ -179,6 +179,33 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#protocol_def.
+    def enterProtocol_def(self, ctx:CyParser.Protocol_defContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#protocol_def.
+    def exitProtocol_def(self, ctx:CyParser.Protocol_defContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#protocol_block.
+    def enterProtocol_block(self, ctx:CyParser.Protocol_blockContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#protocol_block.
+    def exitProtocol_block(self, ctx:CyParser.Protocol_blockContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#protocol_member.
+    def enterProtocol_member(self, ctx:CyParser.Protocol_memberContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#protocol_member.
+    def exitProtocol_member(self, ctx:CyParser.Protocol_memberContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#class_def.
     def enterClass_def(self, ctx:CyParser.Class_defContext):
         pass
@@ -257,6 +284,78 @@ class CyListener(ParseTreeListener):
 
     # Exit a parse tree produced by CyParser#else_stmt.
     def exitElse_stmt(self, ctx:CyParser.Else_stmtContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#match_stmt.
+    def enterMatch_stmt(self, ctx:CyParser.Match_stmtContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#match_stmt.
+    def exitMatch_stmt(self, ctx:CyParser.Match_stmtContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#case_clause.
+    def enterCase_clause(self, ctx:CyParser.Case_clauseContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#case_clause.
+    def exitCase_clause(self, ctx:CyParser.Case_clauseContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#match_pattern.
+    def enterMatch_pattern(self, ctx:CyParser.Match_patternContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#match_pattern.
+    def exitMatch_pattern(self, ctx:CyParser.Match_patternContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#tuple_match_pattern.
+    def enterTuple_match_pattern(self, ctx:CyParser.Tuple_match_patternContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#tuple_match_pattern.
+    def exitTuple_match_pattern(self, ctx:CyParser.Tuple_match_patternContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#tuple_match_pattern_element.
+    def enterTuple_match_pattern_element(self, ctx:CyParser.Tuple_match_pattern_elementContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#tuple_match_pattern_element.
+    def exitTuple_match_pattern_element(self, ctx:CyParser.Tuple_match_pattern_elementContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#class_match_pattern.
+    def enterClass_match_pattern(self, ctx:CyParser.Class_match_patternContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#class_match_pattern.
+    def exitClass_match_pattern(self, ctx:CyParser.Class_match_patternContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#class_match_pattern_field.
+    def enterClass_match_pattern_field(self, ctx:CyParser.Class_match_pattern_fieldContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#class_match_pattern_field.
+    def exitClass_match_pattern_field(self, ctx:CyParser.Class_match_pattern_fieldContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#class_match_pattern_element.
+    def enterClass_match_pattern_element(self, ctx:CyParser.Class_match_pattern_elementContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#class_match_pattern_element.
+    def exitClass_match_pattern_element(self, ctx:CyParser.Class_match_pattern_elementContext):
         pass
 
 

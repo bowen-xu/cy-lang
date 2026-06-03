@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirFunction,
     HirIf,
     HirListLiteral,
+    HirMatch,
     HirRaise,
     HirReturn,
     HirSetLiteral,
@@ -61,6 +62,14 @@ def direct_hir_children(node) -> list:
         if node.else_body:
             children.extend(node.else_body)
         return children
+    if isinstance(node, HirMatch):
+        children = [node.subject]
+        for case in node.cases:
+            children.extend(_match_pattern_expr_children(case))
+            if case.guard is not None:
+                children.append(case.guard)
+            children.extend(case.body)
+        return children
     if isinstance(node, HirWhile):
         return [node.cond, *node.body]
     if isinstance(node, HirFor):
@@ -96,6 +105,17 @@ def direct_hir_children(node) -> list:
             children.extend([key, value])
         return children
     return []
+
+
+def _match_pattern_expr_children(case):
+    children = []
+    if case.pattern_expr is not None:
+        children.append(case.pattern_expr)
+    for element in getattr(case, "pattern_elements", []):
+        children.extend(_match_pattern_expr_children(element))
+    for field in getattr(case, "pattern_fields", []):
+        children.extend(_match_pattern_expr_children(field))
+    return children
 
 
 def walk_functions(nodes):

@@ -55,6 +55,15 @@ class Monomorphizer:
                 for s in body: self._scan_stmt(s, instances, module)
             if stmt.else_body:
                 for s in stmt.else_body: self._scan_stmt(s, instances, module)
+        elif isinstance(stmt, HirMatch):
+            self._scan_expr(stmt.subject, instances, module)
+            for case in stmt.cases:
+                if case.pattern_expr is not None:
+                    self._scan_expr(case.pattern_expr, instances, module)
+                if case.guard is not None:
+                    self._scan_expr(case.guard, instances, module)
+                for s in case.body:
+                    self._scan_stmt(s, instances, module)
         elif isinstance(stmt, HirWhile):
             self._scan_expr(stmt.cond, instances, module)
             for s in stmt.body: self._scan_stmt(s, instances, module)
@@ -241,6 +250,12 @@ class Monomorphizer:
             node.args = [self._substitute_names(arg, replacements) for arg in node.args]
             node.kwargs = {name: self._substitute_names(arg, replacements) for name, arg in node.kwargs.items()}
             return node
+        if isinstance(node, HirNewExpr):
+            if node.placement is not None:
+                node.placement = self._substitute_names(node.placement, replacements)
+            node.args = [self._substitute_names(arg, replacements) for arg in node.args]
+            node.kwargs = {name: self._substitute_names(arg, replacements) for name, arg in node.kwargs.items()}
+            return node
         if isinstance(node, HirAttr):
             node.obj = self._substitute_names(node.obj, replacements)
             return node
@@ -258,7 +273,23 @@ class Monomorphizer:
             if node.else_body:
                 node.else_body = [self._substitute_names(s, replacements) for s in node.else_body]
             return node
+        if isinstance(node, HirMatch):
+            node.subject = self._substitute_names(node.subject, replacements)
+            for case in node.cases:
+                self._substitute_match_pattern_names(case, replacements)
+                if case.guard is not None:
+                    case.guard = self._substitute_names(case.guard, replacements)
+                case.body = [self._substitute_names(s, replacements) for s in case.body]
+            return node
         return node
+
+    def _substitute_match_pattern_names(self, case, replacements) -> None:
+        if case.pattern_expr is not None:
+            case.pattern_expr = self._substitute_names(case.pattern_expr, replacements)
+        for element in getattr(case, "pattern_elements", []):
+            self._substitute_match_pattern_names(element, replacements)
+        for field in getattr(case, "pattern_fields", []):
+            self._substitute_match_pattern_names(field, replacements)
 
     def _type_key(self, typ) -> str:
         if typ is None:

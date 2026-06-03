@@ -52,6 +52,7 @@ class LLVMCodeGen(
         self._class_types: dict[str, ll.Type] = {}
         self._hir_classes: list[HirClass] = []
         self._hir_class_map: dict[str, HirClass] = {}
+        self._hir_protocol_map: dict[str, object] = {}
         self._builder: ll.IRBuilder | None = None
         self._global_strs: list = []
         self._unsigned_values: set[str] = set()
@@ -97,6 +98,10 @@ class LLVMCodeGen(
         """Set HIR class definitions for type generation."""
         self._hir_classes = classes
         self._hir_class_map = {cls.name: cls for cls in classes}
+
+    def set_hir_protocols(self, protocols: list):
+        """Set HIR protocol definitions for vref interface generation."""
+        self._hir_protocol_map = {protocol.name: protocol for protocol in protocols}
     
     def _translate_instr(self, instr: MirInstr):
         if self._emit_memory_instr(instr):
@@ -110,6 +115,9 @@ class LLVMCodeGen(
 
         elif instr.opcode == Opcode.NEW_ARRAY:
             self._emit_new_array(instr)
+
+        elif instr.opcode == Opcode.PLACEMENT_ARRAY:
+            self._emit_placement_array(instr)
 
         elif instr.opcode == Opcode.DELETE_OBJECT:
             self._emit_delete_object(instr)
@@ -146,6 +154,9 @@ class LLVMCodeGen(
             self._builder.call(panic, [])
             self._builder.unreachable()
         
+        elif instr.opcode == Opcode.STR_LEN:
+            self._emit_str_len(instr)
+
         elif self._emit_call_instr(instr):
             pass
 

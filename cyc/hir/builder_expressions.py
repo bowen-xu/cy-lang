@@ -220,10 +220,12 @@ class ExpressionBuilderMixin:
 
     def visitNewExpr(self, ctx):
         args, kwargs = self._visit_arglist(ctx.arglist())
+        placement = self.visit(ctx.expr()) if ctx.expr() else None
         return HirNewExpr(
             target_type=self._visit_type(ctx.type_expr()),
             args=args,
             kwargs=kwargs,
+            placement=placement,
         )
 
     def visitArrayConsExpr(self, ctx):

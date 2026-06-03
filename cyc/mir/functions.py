@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from cyc.grounding.grounding_space import grounding_for_module
+from cyc.hir.class_layout import ordered_class_field_names
 from cyc.hir.nodes import (
     HirAssign,
-    HirAttr,
     HirClass,
     HirFor,
     HirFunction,
     HirIf,
+    HirMatch,
     HirModule,
     HirNameRef,
     HirParam,
@@ -30,6 +31,10 @@ from cyc.mir.exception_abi import (
 from cyc.mir.ir import MirFunction, MirInstr, MirModule, MirOperand, MirVar, Opcode
 
 
+MODULE_INIT_FUNCTION_NAME = "__cy_module_init"
+MODULE_FINI_FUNCTION_NAME = "__cy_module_fini"
+
+
 class FunctionLoweringMixin:
     """Lower function-shaped HIR declarations into MIR functions."""
 
@@ -42,32 +47,16 @@ class FunctionLoweringMixin:
         }
         for decl in hir_module.declarations:
             if isinstance(decl, HirClass):
-                fields: dict[str, int] = {}
                 methods: set[str] = set()
                 for member in decl.members:
                     if isinstance(member, HirFunction):
                         member._owner_class_name = decl.name
                         methods.add(member.name)
                         methods.add(f"{decl.name}__{member.name}")
-                for member in self._class_init_functions(decl):
-                    for stmt in member.body:
-                        if isinstance(stmt, HirAssign):
-                            target = stmt.target
-                            if isinstance(target, HirAttr) and isinstance(target.obj, HirNameRef) and target.obj.name == 'self':
-                                if target.name not in fields:
-                                    fields[target.name] = len(fields)
+                field_names = ordered_class_field_names(decl, self._classes)
+                fields = {name: idx for idx, name in enumerate(field_names)}
                 self._class_fields[decl.name] = fields
                 self._class_methods[decl.name] = methods
-
-    def _class_init_functions(self, cls: HirClass) -> list[HirFunction]:
-        overloads = cls.scope.lookup_overloads("__init__") if cls.scope else None
-        if overloads is not None:
-            return list(overloads.funcs)
-        return [
-            member for member in cls.members
-            if isinstance(member, HirFunction)
-            and (member.name == '__init__' or member.name.endswith('____init__'))
-        ]
 
     def lower_module(self, hir_module: HirModule) -> MirModule:
         self._grounding = grounding_for_module(hir_module.name)
@@ -87,6 +76,9 @@ class FunctionLoweringMixin:
                 mir.functions.append(mir_func)
             elif isinstance(decl, HirClass):
                 self._lower_class(decl, mir)
+        if self._needs_module_lifecycle_functions():
+            mir.functions.append(self._lower_module_init_function())
+            mir.functions.append(self._lower_module_fini_function())
         mir.functions.extend(self._nested_functions)
         self._patch_exception_abi_calls(mir)
         return mir
@@ -160,10 +152,10 @@ class FunctionLoweringMixin:
                 break
             self._lower_stmt(stmt)
 
-        self._emit_function_exit_cleanups()
+        if self._current_block.terminator is None:
+            self._emit_function_exit_cleanups()
 
-        if self._current_block and self._current_block.terminator is None:
-            self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
+        self._terminate_open_function_block()
 
         self._exc_state = prev_exc_state
         self._current_function_origin_module = prev_origin_module
@@ -192,7 +184,7 @@ class FunctionLoweringMixin:
         self._setup_function_exception_state(mf)
         self._materialize_param_slots(pending_params)
         if func.name == "main":
-            self._emit_module_global_initializers()
+            self._emit_module_lifecycle_call(MODULE_INIT_FUNCTION_NAME)
         self._preallocate_implicit_destructure_locals(func)
 
         for stmt in func.body:
@@ -200,10 +192,10 @@ class FunctionLoweringMixin:
                 break
             self._lower_stmt(stmt)
 
-        self._emit_function_exit_cleanups()
+        if self._current_block.terminator is None:
+            self._emit_function_exit_cleanups()
 
-        if self._current_block and self._current_block.terminator is None:
-            self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
+        self._terminate_open_function_block()
         self._grounding = prev_grounding
         self._exc_state = prev_exc_state
         self._current_function_origin_module = prev_origin_module
@@ -214,14 +206,17 @@ class FunctionLoweringMixin:
             state = hidden_exception_param_vars()
             mf.params.append(state.flag)
             mf.params.append(state.type_id)
+            mf.params.append(state.message)
             self._exc_state = state
             return
 
         exc_flag = self._alloc_int64("entry_exc_flag")
         exc_type = self._alloc_int64("entry_exc_type")
+        exc_message = self._alloc_str("entry_exc_message")
         self._store_int64(exc_flag, 0, "entry_exc_off")
         self._store_int64(exc_type, 0, "entry_exc_type_none")
-        self._exc_state = ExceptionStateSlots(flag=exc_flag, type_id=exc_type)
+        self._store_empty_str(exc_message, "entry_exc_message_empty")
+        self._exc_state = ExceptionStateSlots(flag=exc_flag, type_id=exc_type, message=exc_message)
 
     def _patch_exception_abi_calls(self, mir: MirModule) -> None:
         patch_exception_abi_calls(mir.functions)
@@ -256,7 +251,79 @@ class FunctionLoweringMixin:
     def _emit_function_exit_cleanups(self) -> None:
         self._emit_pending_destructors()
         if self._current_func is not None and self._current_func.name == "main":
-            self._emit_module_global_finalizers()
+            self._emit_module_lifecycle_call(MODULE_FINI_FUNCTION_NAME)
+
+    def _needs_module_lifecycle_functions(self) -> bool:
+        return bool(getattr(self, "_module_global_decls", []))
+
+    def _emit_module_lifecycle_call(self, name: str) -> None:
+        if not self._needs_module_lifecycle_functions():
+            return
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CALL,
+            lhs=MirOperand(kind="const", value=name),
+            rhs=MirOperand(kind="const", value=[]),
+        ))
+
+    def _lower_module_init_function(self) -> MirFunction:
+        mf = self._begin_internal_module_function(MODULE_INIT_FUNCTION_NAME)
+        self._emit_module_global_initializers()
+        self._terminate_open_function_block()
+        self._end_internal_module_function()
+        return mf
+
+    def _lower_module_fini_function(self) -> MirFunction:
+        mf = self._begin_internal_module_function(MODULE_FINI_FUNCTION_NAME)
+        self._emit_module_global_finalizers()
+        self._terminate_open_function_block()
+        self._end_internal_module_function()
+        return mf
+
+    def _begin_internal_module_function(self, name: str) -> MirFunction:
+        self._saved_internal_module_state = (
+            self._current_func,
+            self._current_block,
+            self._var_map,
+            self._cleanup_vars,
+            self._by_ref_capture_names,
+            self._exc_state,
+            self._current_function_origin_module,
+        )
+        self._var_map = {}
+        self._cleanup_vars = []
+        self._by_ref_capture_names = set()
+        self._current_function_origin_module = None
+        mf = MirFunction(name=name, return_type=None, uses_exception_abi=False)
+        self._current_func = mf
+        entry = mf.new_block("entry")
+        mf.entry_block = entry
+        self._current_block = entry
+        self._setup_function_exception_state(mf)
+        return mf
+
+    def _end_internal_module_function(self) -> None:
+        (
+            self._current_func,
+            self._current_block,
+            self._var_map,
+            self._cleanup_vars,
+            self._by_ref_capture_names,
+            self._exc_state,
+            self._current_function_origin_module,
+        ) = self._saved_internal_module_state
+        self._saved_internal_module_state = None
+
+    def _terminate_open_function_block(self) -> None:
+        if self._current_block is None or self._current_block.terminator is not None:
+            return
+        if self._current_func is None or self._current_func.return_type is None:
+            self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
+            return
+        default_value = self._zero_value(self._current_func, self._current_func.return_type)
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.RET,
+            lhs=MirOperand(kind="var", value=default_value),
+        )
 
     def _append_capture_params(self, func: HirFunction) -> None:
         by_ref_ids = {id(captured) for captured in getattr(func, "captured_by_ref", [])}
@@ -298,6 +365,9 @@ class FunctionLoweringMixin:
                     yield from self._walk_statements(elif_body)
                 if stmt.else_body:
                     yield from self._walk_statements(stmt.else_body)
+            elif isinstance(stmt, HirMatch):
+                for case in stmt.cases:
+                    yield from self._walk_statements(case.body)
             elif isinstance(stmt, HirWhile):
                 yield from self._walk_statements(stmt.body)
             elif isinstance(stmt, HirFor):

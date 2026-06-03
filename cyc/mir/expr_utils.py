@@ -44,6 +44,10 @@ class ExpressionHelperMixin:
                 return var.type_hint
             if expr.resolved_type and isinstance(expr.resolved_type, HirUnresolvedType):
                 return expr.resolved_type.name if expr.resolved_type.name in self._class_fields else None
+        if isinstance(expr, HirAttr):
+            expr_type = getattr(expr, "resolved_type", None)
+            if isinstance(expr_type, HirUnresolvedType) and expr_type.name in self._class_fields:
+                return expr_type.name
         if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
             target = expr.callee.resolved_def
             if isinstance(target, HirClass):

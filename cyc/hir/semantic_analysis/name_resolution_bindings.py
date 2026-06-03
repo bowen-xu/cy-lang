@@ -20,6 +20,8 @@ class TopLevelNameBindingMixin:
             self._current_scope.define(decl.name, decl)
         elif isinstance(decl, HirClass):
             self._current_scope.define(decl.name, decl)
+        elif isinstance(decl, HirProtocol):
+            self._current_scope.define(decl.name, decl)
         elif isinstance(decl, HirVarDecl):
             decl.is_global = True
             existing = self._current_scope.lookup_local(decl.name)

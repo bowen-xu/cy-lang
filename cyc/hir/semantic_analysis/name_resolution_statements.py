@@ -22,6 +22,8 @@ class StatementNameResolutionMixin:
             self._resolve_assignment_target(stmt.target)
         elif isinstance(stmt, HirIf):
             self._resolve_if_stmt(stmt)
+        elif isinstance(stmt, HirMatch):
+            self._resolve_match_stmt(stmt)
         elif isinstance(stmt, HirWhile):
             self._resolve_expr(stmt.cond)
             for child in stmt.body:
@@ -54,6 +56,57 @@ class StatementNameResolutionMixin:
             for child in stmt.else_body:
                 self._resolve_stmt(child)
 
+    def _resolve_match_stmt(self, stmt: HirMatch) -> None:
+        self._resolve_expr(stmt.subject)
+        for case in stmt.cases:
+            self._resolve_match_case_pattern(case)
+            if case.guard is not None:
+                self._resolve_expr(case.guard)
+            prev = self._current_scope
+            self._current_scope = HirScope(parent=prev)
+            self._define_match_case_subject_narrowing(stmt, case)
+            if case.bind_name:
+                case.bind_decl = HirVarDecl(name=case.bind_name)
+                self._current_scope.define(case.bind_name, case.bind_decl)
+            self._define_match_pattern_bindings(case)
+            for child in case.body:
+                self._resolve_stmt(child)
+            self._current_scope = prev
+
+    def _resolve_match_case_pattern(self, case: HirMatchCase) -> None:
+        if case.pattern_expr is not None:
+            self._resolve_expr(case.pattern_expr)
+        if case.pattern_type is not None:
+            self._resolve_type_exprs(case.pattern_type)
+        for element in getattr(case, "pattern_elements", []):
+            self._resolve_match_case_pattern(element)
+        for field in getattr(case, "pattern_fields", []):
+            self._resolve_match_case_pattern(field)
+
+    def _define_match_pattern_bindings(self, case: HirMatchCase) -> None:
+        for element in getattr(case, "pattern_elements", []):
+            if element.bind_name:
+                element.bind_decl = HirVarDecl(name=element.bind_name)
+                self._current_scope.define(element.bind_name, element.bind_decl)
+            self._define_match_pattern_bindings(element)
+        for field in getattr(case, "pattern_fields", []):
+            if field.bind_name:
+                field.bind_decl = HirVarDecl(name=field.bind_name)
+                self._current_scope.define(field.bind_name, field.bind_decl)
+            self._define_match_pattern_bindings(field)
+
+    def _define_match_case_subject_narrowing(self, stmt: HirMatch, case) -> None:
+        if case.kind != "type" or not isinstance(stmt.subject, HirNameRef):
+            return
+        original = stmt.subject.resolved_def
+        if not isinstance(original, HirVarDecl):
+            return
+        narrowed = HirVarDecl(name=stmt.subject.name, type_annotation=case.pattern_type)
+        narrowed._match_subject_decl = original
+        narrowed._match_case = case
+        case.narrowed_subject_decl = narrowed
+        self._current_scope.define(stmt.subject.name, narrowed)
+
     def _resolve_for_stmt(self, stmt: HirFor) -> None:
         self._resolve_expr(stmt.iterable)
         prev = self._current_scope
@@ -81,8 +134,9 @@ class StatementNameResolutionMixin:
             if as_name:
                 catch_decl = HirVarDecl(
                     name=as_name,
-                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.STR),
                 )
+                catch_decl._catch_exception_binding = True
                 self._current_scope.define(as_name, catch_decl)
             catch_decls.append(catch_decl)
             for child in body:

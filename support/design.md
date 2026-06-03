@@ -133,29 +133,31 @@ int64_t cy_list_len(cy_list_t lst);
 ```c
 cy_dict_t cy_dict_create(int64_t key_size, int64_t val_size,
                          uint64_t (*hash)(const void*),
-                         int (*cmp)(const void*, const void*));
-void      cy_dict_free(cy_dict_t d, void (*kdtor)(void*), void (*vdtor)(void*));
+                         int (*cmp)(const void*, const void*),
+                         void (*key_dtor)(void*));
+void      cy_dict_free(cy_dict_t d);
 void*     cy_dict_get(cy_dict_t d, void* key);
 void      cy_dict_set(cy_dict_t d, void* key, void* val);
 int64_t   cy_dict_len(cy_dict_t d);
 bool      cy_dict_contains(cy_dict_t d, void* key);
 ```
 
-**内部实现**: `std::unordered_map`，自定义 hash/eq 函数传入。
+**内部实现**: C-styled open-addressing hash table。key/value 以 raw bytes 存储；primitive 默认按字节 hash/eq，`str` 使用内容 hash/eq，class value 由编译器传入 hash/eq/key destructor wrapper。`free` 和成功 `remove` 会析构 live key，rehash 只迁移字节。
 
 ### 4.4 set[T]
 
 ```c
 cy_set_t cy_set_create(int64_t elem_size,
                        uint64_t (*hash)(const void*),
-                       int (*cmp)(const void*, const void*));
-void     cy_set_free(cy_set_t s, void (*dtor)(void*));
+                       int (*cmp)(const void*, const void*),
+                       void (*elem_dtor)(void*));
+void     cy_set_free(cy_set_t s);
 void     cy_set_add(cy_set_t s, void* elem);
 bool     cy_set_contains(cy_set_t s, void* elem);
 int64_t  cy_set_len(cy_set_t s);
 ```
 
-**内部实现**: `std::unordered_set`
+**内部实现**: C-styled open-addressing hash table。元素以 raw bytes 存储；primitive/`str` 使用内置 hash/eq，class value 由编译器传入 hash/eq/element destructor wrapper。`free` 和成功 `remove` 会析构 live 元素，rehash 只迁移字节。
 
 ---
 

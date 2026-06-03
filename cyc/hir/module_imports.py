@@ -12,6 +12,8 @@ class ImportSelectionError(Exception):
 
 
 def select_imports(imported: HirModule, imp) -> tuple[list[HirModule], list[HirResolvedImport]]:
+    validate_import_decorators(imp)
+
     modules: list[HirModule] = []
     names: list[HirResolvedImport] = []
     overload_import = is_overload_import(imp)
@@ -41,6 +43,29 @@ def select_imports(imported: HirModule, imp) -> tuple[list[HirModule], list[HirR
 
 def is_overload_import(imp) -> bool:
     return "overload" in getattr(imp, "decorators", [])
+
+
+def validate_import_decorators(imp) -> None:
+    for decorator in import_decorator_calls(imp):
+        if decorator.name != "overload":
+            raise ImportSelectionError(f"Unsupported import decorator @{decorator.name}")
+        if decorator.has_arguments():
+            raise ImportSelectionError("@overload import decorator does not accept arguments")
+
+
+def import_decorator_calls(imp):
+    calls = getattr(imp, "decorator_calls", None)
+    if calls:
+        return calls
+    return [_LegacyDecorator(name) for name in getattr(imp, "decorators", [])]
+
+
+class _LegacyDecorator:
+    def __init__(self, name: str):
+        self.name = name
+
+    def has_arguments(self) -> bool:
+        return False
 
 
 def import_mode(imp) -> str:

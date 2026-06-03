@@ -40,14 +40,18 @@ class Opcode(Enum):
     TRAP = auto()
     # Call
     CALL = auto()
+    CALLABLE_FREE = auto()
     # Struct
     GEP = auto()
     # Heap objects
     NEW_OBJECT = auto()
     NEW_ARRAY = auto()
+    PLACEMENT_ARRAY = auto()
     DELETE_OBJECT = auto()
     DELETE_ARRAY = auto()
     CONTAINER_FREE = auto()
+    # Built-in str runtime/value helpers
+    STR_LEN = auto()
     # Built-in list runtime
     LIST_NEW = auto()
     LIST_APPEND = auto()

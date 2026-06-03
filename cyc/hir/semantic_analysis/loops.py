@@ -53,6 +53,8 @@ class LoopInferenceMixin:
             self._infer_single_target_for(stmt, target_decls, self._set_iterator_value_type(iter_type), "for over set iterator expects one target")
         elif isinstance(iter_type, HirArrayType):
             self._infer_single_target_for(stmt, target_decls, iter_type.inner, "for over array expects one target")
+        elif self._is_array_iterator_type(iter_type):
+            self._infer_single_target_for(stmt, target_decls, self._array_iterator_value_type(iter_type), "for over array iterator expects one target")
         elif isinstance(iter_type, HirTupleType):
             self._infer_single_target_for(stmt, target_decls, self._iterable_value_type(iter_type), "for over tuple expects one target")
         elif self._is_tuple_iterator_type(iter_type):
@@ -172,6 +174,12 @@ class LoopInferenceMixin:
         iterator_type.inner = list_type.inner
         return iterator_type
 
+    def _array_iterator_type(self, array_type: HirArrayType) -> HirUnresolvedType:
+        iterator_type = HirUnresolvedType(name="array.iterator")
+        iterator_type.inner = array_type.inner
+        iterator_type.size = array_type.size
+        return iterator_type
+
     def _dict_iterator_type(self, dict_type: HirDictType) -> HirUnresolvedType:
         iterator_type = HirUnresolvedType(name="dict.iterator")
         iterator_type.key = dict_type.key
@@ -201,6 +209,9 @@ class LoopInferenceMixin:
     def _is_list_iterator_type(self, typ: HirType) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name == "list.iterator"
 
+    def _is_array_iterator_type(self, typ: HirType) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name == "array.iterator"
+
     def _is_dict_iterator_type(self, typ: HirType) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name == "dict.iterator"
 
@@ -221,6 +232,7 @@ class LoopInferenceMixin:
             isinstance(typ, (HirListType, HirArrayType, HirTupleType, HirDictType, HirSetType))
             or self._is_dict_view_type(typ)
             or self._is_list_iterator_type(typ)
+            or self._is_array_iterator_type(typ)
             or self._is_hash_iterator_type(typ)
             or self._is_dict_view_iterator_type(typ)
             or self._is_tuple_iterator_type(typ)
@@ -232,6 +244,8 @@ class LoopInferenceMixin:
             return typ.inner
         if self._is_list_iterator_type(typ):
             return self._list_iterator_value_type(typ)
+        if self._is_array_iterator_type(typ):
+            return self._array_iterator_value_type(typ)
         if isinstance(typ, HirTupleType):
             return self._tuple_iter_value_type(typ)
         if self._is_tuple_iterator_type(typ):
@@ -256,6 +270,12 @@ class LoopInferenceMixin:
         inner = getattr(typ, "inner", None)
         if inner is None:
             raise self._type_error_cls("list.iterator is missing its element type")
+        return inner
+
+    def _array_iterator_value_type(self, typ: HirType) -> HirType:
+        inner = getattr(typ, "inner", None)
+        if inner is None:
+            raise self._type_error_cls("array.iterator is missing its element type")
         return inner
 
     def _dict_iterator_value_type(self, typ: HirType) -> HirType:

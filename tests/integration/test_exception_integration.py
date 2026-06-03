@@ -6,6 +6,43 @@ from tests.integration.ref_model_helpers import compile_source, ir_block
 
 
 class ExceptionIntegrationTests(unittest.TestCase):
+    def test_str_equality_compares_content(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                if "bad" == "bad":
+                    if "bad" != "good":
+                        return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_equality_content"), 1)
+
+    def test_len_supports_str_values(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "hello"
+                return len(value) + len("")
+        """)
+
+        self.assertIn('extractvalue {i8*, i64}', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_len"), 5)
+
+    def test_len_supports_catch_message_str(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise ValueError("bad")
+                    return 0
+                catch ValueError as e:
+                    return len(e)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "catch_message_len"), 3)
+
     def test_uncaught_stop_iteration_outside_for_lowers_to_trap(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -135,21 +172,84 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_base_exception"), 5)
 
-    def test_try_catch_as_binds_builtin_exception_type_id(self):
+    def test_try_catch_as_binds_builtin_exception_message(self):
         module, ir = compile_source("""
             def main() -> int64:
-                expected = type(ValueError)
                 result = 0
                 try:
-                    raise ValueError()
+                    raise ValueError("bad")
                 catch ValueError as e:
-                    if e == expected:
+                    if e == "bad":
                         result = 1
                 return result
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "try_catch_as_type_id"), 1)
+        self.assertEqual(jit_execute(linked, "try_catch_as_message"), 1)
+
+    def test_catch_as_exposes_message_field(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise ValueError("bad")
+                catch ValueError as e:
+                    return len(e.message)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "catch_message_field"), 3)
+
+    def test_catch_as_exposes_type_id_field(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise RuntimeError("bad")
+                catch RuntimeError as e:
+                    if e.type_id == type(RuntimeError):
+                        return 1
+                    return 0
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "catch_type_id_field"), 1)
+
+    def test_cross_function_exception_preserves_message_payload(self):
+        module, ir = compile_source("""
+            def fail() -> int64:
+                raise RuntimeError("from leaf")
+                return 1
+
+            def main() -> int64:
+                try:
+                    fail()
+                catch RuntimeError as e:
+                    if e == "from leaf":
+                        return 9
+                return 0
+        """)
+
+        self.assertIn('%"__cy_exc_message"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "cross_function_message_payload"), 9)
+
+    def test_cross_function_exception_exposes_message_field(self):
+        module, ir = compile_source("""
+            def fail() -> int64:
+                raise RuntimeError("from leaf")
+                return 1
+
+            def main() -> int64:
+                try:
+                    fail()
+                catch RuntimeError as e:
+                    return len(e.message)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "cross_function_message_field"), 9)
 
     def test_try_catch_as_name_is_scoped_to_catch_body(self):
         with self.assertRaises(ModuleLoadError):
@@ -177,7 +277,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"fail"(i64* %"__cy_exc_flag", i64* %"__cy_exc_type")', ir)
+        self.assertIn('define i64 @"fail"(i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
         self.assertIn('call i64 @"fail"(i64* %"exc_flag', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_catch"), 7)
@@ -217,8 +317,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"leaf"(i64* %"__cy_exc_flag", i64* %"__cy_exc_type")', ir)
-        self.assertIn('define i64 @"middle"(i64* %"__cy_exc_flag", i64* %"__cy_exc_type")', ir)
+        self.assertIn('define i64 @"leaf"(i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
+        self.assertIn('define i64 @"middle"(i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_chain_catch"), 11)
 
@@ -299,7 +399,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"Box__fail"({i64}* %"self", i64* %"__cy_exc_flag", i64* %"__cy_exc_type")', ir)
+        self.assertIn('define i64 @"Box__fail"({i64}* %"self", i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "method_exception_catch"), 7)
 
@@ -319,7 +419,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('define void @"Box____init__"', ir)
-        self.assertIn('i64* %"__cy_exc_flag", i64* %"__cy_exc_type"', ir)
+        self.assertIn('i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "constructor_exception_value"), 7)
 
@@ -339,7 +439,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('define void @"Box____init__"', ir)
-        self.assertIn('i64* %"__cy_exc_flag", i64* %"__cy_exc_type"', ir)
+        self.assertIn('i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "constructor_exception_new"), 7)
 
@@ -391,8 +491,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"Box__leaf"({i64}* %"self", i64* %"__cy_exc_flag", i64* %"__cy_exc_type")', ir)
-        self.assertIn('define i64 @"Box__middle"({i64}* %"self", i64* %"__cy_exc_flag", i64* %"__cy_exc_type")', ir)
+        self.assertIn('define i64 @"Box__leaf"({i64}* %"self", i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
+        self.assertIn('define i64 @"Box__middle"({i64}* %"self", i64* %"__cy_exc_flag", i64* %"__cy_exc_type", {i8*, i64}* %"__cy_exc_message")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "method_exception_chain"), 11)
 

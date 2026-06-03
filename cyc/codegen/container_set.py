@@ -26,19 +26,26 @@ class SetContainerCodegenMixin:
         if instr.opcode == Opcode.SET_NEW:
             elem_type = self._llvm_type(meta.get("elem_type"))
             create = self._llvm_module.get_global("cy_set_create")
+            hash_fn, eq_fn, dtor_fn = self._hash_lifecycle_callbacks_for_type(meta.get("elem_type"))
             set_ptr = self._builder.call(create, [
                 ll.Constant(self._int64, self._abi_sizeof(elem_type)),
                 ll.Constant(self._int64, self._hash_key_kind(meta.get("elem_type"))),
+                hash_fn,
+                eq_fn,
+                dtor_fn,
             ], name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, set_ptr)
             for value_var in meta.get("values", []):
                 value = self._get_operand(MirOperand(kind="var", value=value_var))
+                self._retain_callable_for_container_value(value, meta.get("elem_type"), value_var)
                 self._emit_set_add(set_ptr, value, elem_type)
             return True
 
         if instr.opcode == Opcode.SET_ADD:
             set_ptr = self._get_operand(instr.lhs)
-            value = self._get_operand(MirOperand(kind="var", value=meta.get("value")))
+            value_var = meta.get("value")
+            value = self._get_operand(MirOperand(kind="var", value=value_var))
+            self._retain_callable_for_container_value(value, meta.get("elem_type"), value_var)
             self._emit_set_add(set_ptr, value, self._llvm_type(meta.get("elem_type")))
             return True
 

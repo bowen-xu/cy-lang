@@ -45,6 +45,19 @@ class ObjectLifecycleCodegenMixin:
             ll.Constant(self._int64, 1),
         ], name="new_array_raw")
         array_ptr = self._builder.bitcast(raw, ll.PointerType(llvm_array_type), name=instr.dest.name.strip("%"))
+        self._initialize_array_storage(array_ptr, array_type, meta)
+        self._bind_mir_var(instr.dest, array_ptr)
+
+    def _emit_placement_array(self, instr) -> None:
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        array_type = meta.get("array_type")
+        llvm_array_type = self._llvm_type(array_type)
+        array_ptr = self._get_operand(instr.lhs)
+        array_ptr = self._coerce_value_to_type(array_ptr, ll.PointerType(llvm_array_type))
+        self._initialize_array_storage(array_ptr, array_type, meta)
+
+    def _initialize_array_storage(self, array_ptr, array_type, meta: dict) -> None:
+        llvm_array_type = self._llvm_type(array_type)
         self._builder.store(ll.Constant(llvm_array_type, None), array_ptr)
         self._emit_default_array_element_ctors(array_ptr, array_type, meta)
         for idx, value_var in enumerate(meta.get("values", [])):
@@ -58,7 +71,6 @@ class ObjectLifecycleCodegenMixin:
                 value = self._builder.load(value, name="new_array_elem_value")
             value = self._coerce_value_to_type(value, elem_ptr.type.pointee)
             self._builder.store(value, elem_ptr)
-        self._bind_mir_var(instr.dest, array_ptr)
 
     def _emit_delete_object(self, instr) -> None:
         obj = self._get_operand(instr.lhs)
@@ -143,7 +155,8 @@ class ObjectLifecycleCodegenMixin:
 
         self._builder.position_at_end(cleanup_block)
         self._emit_array_element_dtors_prefix(array_ptr, class_name, constructed_count)
-        self._emit_dealloc(array_ptr, "new_array_ctor_failed_ptr")
+        if exception_meta.get("owns_storage", True):
+            self._emit_dealloc(array_ptr, "new_array_ctor_failed_ptr")
         self._builder.branch(exception_block)
         self._builder.position_at_end(normal_block)
 
@@ -183,7 +196,7 @@ class ObjectLifecycleCodegenMixin:
     def _append_constructor_exception_args(self, args: list, ctor, meta: dict | None) -> None:
         if not meta:
             return
-        for key in ("flag", "type_id"):
+        for key in ("flag", "type_id", "message"):
             if len(args) >= len(ctor.function_type.args):
                 return
             value = self._get_operand(MirOperand(kind="var", value=meta[key]))

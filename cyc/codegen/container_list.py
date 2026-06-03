@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.hir.nodes import HirFuncType
 from cyc.mir.ir import MirOperand, Opcode
 
 
@@ -33,13 +34,17 @@ class ListContainerCodegenMixin:
             self._bind_mir_var(instr.dest, list_ptr)
             for value_var in meta.get("values", []):
                 value = self._get_operand(MirOperand(kind="var", value=value_var))
+                self._retain_callable_for_container_value(value, elem_type, value_var)
                 self._emit_list_append(list_ptr, value, llvm_elem_type)
             return True
 
         if instr.opcode == Opcode.LIST_APPEND:
             list_ptr = self._get_operand(instr.lhs)
-            value = self._get_operand(MirOperand(kind="var", value=meta.get("value")))
-            self._emit_list_append(list_ptr, value, self._llvm_type(meta.get("elem_type")))
+            value_var = meta.get("value")
+            value = self._get_operand(MirOperand(kind="var", value=value_var))
+            elem_type = meta.get("elem_type")
+            self._retain_callable_for_container_value(value, elem_type, value_var)
+            self._emit_list_append(list_ptr, value, self._llvm_type(elem_type))
             return True
 
         if instr.opcode == Opcode.LIST_GET_ADDR:
@@ -99,3 +104,11 @@ class ListContainerCodegenMixin:
         erased = self._emit_temp_ptr(value, elem_type, "list_append_elem")
         fn = self._llvm_module.get_global("cy_list_append")
         self._builder.call(fn, [list_ptr, erased])
+
+    def _retain_callable_for_container_value(self, value: ll.Value, hir_type, source_var=None) -> None:
+        if not isinstance(hir_type, HirFuncType):
+            return
+        if bool(getattr(source_var, "_callable_env_owned", False)):
+            source_var._callable_env_moved = True
+            return
+        self._emit_callable_retain_value(value, hir_type)

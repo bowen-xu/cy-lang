@@ -1,0 +1,335 @@
+"""HIR flow/type inference helpers for match statements."""
+
+from __future__ import annotations
+
+from cyc.hir.match_narrowing import match_expr_key
+from cyc.hir.match_patterns import (
+    tuple_pattern_fixed_element_indexes,
+    tuple_pattern_matching_tuple_members,
+    tuple_pattern_matches_arity,
+    tuple_pattern_rest_index,
+    tuple_pattern_rest_type,
+)
+from cyc.hir.nodes import (
+    HirBinOp,
+    HirCrefType,
+    HirLiteral,
+    HirMatch,
+    HirRefType,
+    HirTupleType,
+    HirUnresolvedType,
+    HirVariantType,
+    HirVrefType,
+    HirVarDecl,
+)
+
+
+class MatchFlowInferenceMixin:
+    """Infer match/case pattern types and case-local assignment flow."""
+
+    def _infer_match_stmt(self, stmt: HirMatch) -> None:
+        self._infer_expr(stmt.subject)
+        stmt.subject_type = stmt.subject.resolved_type
+        incoming = self._flow_snapshot()
+        branch_states: list[tuple[set[str], set[str]]] = []
+        has_wildcard = False
+
+        for case in stmt.cases:
+            self._infer_match_case_pattern(stmt, case)
+            self._infer_match_case_guard(case)
+            if self._match_case_is_statically_unreachable(stmt, case):
+                continue
+            self._flow_restore(incoming)
+            narrowed_subject = getattr(case, "narrowed_subject_decl", None)
+            if isinstance(narrowed_subject, HirVarDecl):
+                narrowed_subject.type_annotation = case.pattern_type
+                narrowed_subject.resolved_type = case.pattern_type
+                self._assigned.add(narrowed_subject.name)
+            if case.bind_name:
+                self._assigned.add(case.bind_name)
+            self._mark_match_pattern_bindings_assigned(case)
+            self._push_match_case_narrowing(stmt, case)
+            try:
+                branch_states.append(self._infer_flow_body(case.body))
+            finally:
+                self._match_narrowing_stack.pop()
+            if case.kind == "wildcard":
+                has_wildcard = True
+                break
+
+        if not has_wildcard:
+            branch_states.append((set(incoming[0]), set(incoming[1])))
+
+        self._flow_restore(self._flow_intersection(branch_states))
+
+    def _match_case_is_statically_unreachable(self, stmt: HirMatch, case) -> bool:
+        if case.kind != "tuple":
+            return False
+        subject_type = self._resolve_type(stmt.subject.resolved_type)
+        return isinstance(subject_type, HirTupleType) and not tuple_pattern_matches_arity(case, len(subject_type.elements))
+
+    def _push_match_case_narrowing(self, stmt: HirMatch, case) -> None:
+        key = match_expr_key(stmt.subject) if case.kind == "type" else None
+        if key and case.pattern_type is not None:
+            self._match_narrowing_stack.append({key: case.pattern_type})
+        else:
+            self._match_narrowing_stack.append({})
+
+    def _infer_match_case_pattern(self, stmt: HirMatch, case) -> None:
+        subject_type = stmt.subject.resolved_type
+        if case.bind_name and case.kind not in ("type", "wildcard", "literal", "tuple", "class"):
+            raise self._type_error_cls("match binding currently requires a type, wildcard, literal, tuple, or class pattern")
+        if case.kind == "wildcard":
+            if case.bind_name:
+                self._infer_match_case_binding(case, subject_type)
+            return
+        if case.kind == "literal":
+            if case.pattern_expr is None:
+                raise self._type_error_cls("literal match case is missing its pattern")
+            self._infer_expr(case.pattern_expr)
+            comparison = HirBinOp("==", stmt.subject, case.pattern_expr)
+            comparison.left.resolved_type = subject_type
+            comparison.right.resolved_type = case.pattern_expr.resolved_type
+            self._binop_type(comparison)
+            if case.bind_name:
+                self._infer_match_case_binding(case, subject_type)
+            return
+        if case.kind == "tuple":
+            self._infer_tuple_match_case_pattern(case, subject_type)
+            return
+        if case.kind == "class":
+            self._infer_class_match_case_pattern(case, subject_type)
+            return
+        if case.pattern_type is None:
+            raise self._type_error_cls("type match case is missing its pattern")
+        case.pattern_type = self._resolve_type(case.pattern_type)
+        if case.bind_name:
+            self._infer_match_case_binding(case, case.pattern_type)
+        subject_resolved = self._resolve_type(subject_type)
+        if isinstance(subject_resolved, HirVariantType):
+            for member in subject_resolved.members:
+                try:
+                    self._check_assignable(case.pattern_type, member)
+                    return
+                except Exception:
+                    continue
+            return
+        try:
+            self._check_assignable(case.pattern_type, subject_resolved)
+        except Exception:
+            try:
+                self._check_assignable(subject_resolved, case.pattern_type)
+            except Exception as exc:
+                raise self._type_error_cls(f"match case type {case.pattern_type} is not compatible with {subject_resolved}") from exc
+
+    def _infer_match_case_binding(self, case, bind_source_type) -> None:
+        bind_decl = getattr(case, "bind_decl", None)
+        if not isinstance(bind_decl, HirVarDecl):
+            raise self._type_error_cls(f"match binding {case.bind_name} was not resolved")
+        bind_type = self._resolve_type(bind_source_type)
+        bind_decl.type_annotation = bind_type
+        bind_decl.resolved_type = bind_type
+
+    def _mark_match_pattern_bindings_assigned(self, case) -> None:
+        for element in getattr(case, "pattern_elements", []):
+            if element.bind_name:
+                self._assigned.add(element.bind_name)
+            self._mark_match_pattern_bindings_assigned(element)
+        for field in getattr(case, "pattern_fields", []):
+            if field.bind_name:
+                self._assigned.add(field.bind_name)
+            self._mark_match_pattern_bindings_assigned(field)
+
+    def _infer_tuple_match_case_pattern(self, case, subject_type) -> None:
+        tuple_type = self._tuple_pattern_subject_type(case, subject_type)
+        if tuple_type is None:
+            return
+        if not tuple_pattern_matches_arity(case, len(tuple_type.elements)):
+            return
+        rest_index = tuple_pattern_rest_index(case)
+        if rest_index is not None:
+            rest_case = case.pattern_elements[rest_index]
+            if rest_case.bind_name:
+                rest_type = tuple_pattern_rest_type(case, tuple_type)
+                self._infer_match_case_binding(rest_case, rest_type)
+        for element_index, element_case in tuple_pattern_fixed_element_indexes(case, tuple_type):
+            element_type = tuple_type.elements[element_index]
+            self._infer_tuple_match_element_pattern(element_case, element_type)
+        case.pattern_type = tuple_type
+        if case.bind_name:
+            self._infer_match_case_binding(case, tuple_type)
+
+    def _tuple_pattern_subject_type(self, case, subject_type) -> HirTupleType | None:
+        subject_resolved = self._resolve_type(subject_type)
+        if isinstance(subject_resolved, HirTupleType):
+            return subject_resolved
+        if isinstance(subject_resolved, HirVariantType):
+            matches = tuple_pattern_matching_tuple_members(case, subject_resolved.members, self._resolve_type)
+            if tuple_pattern_rest_index(case) is not None and len(matches) > 1:
+                raise self._type_error_cls("tuple rest match pattern on variant subject must match exactly one tuple member")
+            if matches:
+                return matches[0]
+        return None
+
+    def _infer_tuple_match_element_pattern(self, element_case, element_type) -> None:
+        if element_case.kind == "wildcard":
+            if element_case.bind_name:
+                self._infer_match_case_binding(element_case, element_type)
+            return
+        if element_case.kind == "tuple":
+            self._infer_tuple_match_case_pattern(element_case, element_type)
+            return
+        if element_case.kind == "class":
+            self._infer_class_match_case_pattern(element_case, element_type)
+            return
+        if element_case.kind == "literal":
+            if element_case.pattern_expr is None:
+                raise self._type_error_cls("literal tuple match element is missing its pattern")
+            self._infer_expr(element_case.pattern_expr)
+            comparison = HirBinOp("==", HirLiteral(value=0, kind="int"), element_case.pattern_expr)
+            comparison.left.resolved_type = element_type
+            comparison.right.resolved_type = element_case.pattern_expr.resolved_type
+            self._binop_type(comparison)
+            if element_case.bind_name:
+                self._infer_match_case_binding(element_case, element_type)
+            return
+        if element_case.kind == "type":
+            element_case.pattern_type = self._resolve_type(element_case.pattern_type)
+            try:
+                self._check_assignable(element_case.pattern_type, element_type)
+            except Exception:
+                try:
+                    self._check_assignable(element_type, element_case.pattern_type)
+                except Exception as exc:
+                    raise self._type_error_cls(
+                        f"tuple match element type {element_case.pattern_type} is not compatible with {element_type}"
+                    ) from exc
+            if element_case.bind_name:
+                self._infer_match_case_binding(element_case, element_case.pattern_type)
+            return
+        raise self._type_error_cls(f"unsupported tuple match element pattern {element_case.kind}")
+
+    def _infer_class_match_case_pattern(self, case, subject_type) -> None:
+        class_type = self._class_pattern_subject_type(case, subject_type)
+        if class_type is None:
+            return
+        class_name = class_type.name
+        fields = self._class_field_types(class_name)
+        positional_fields = self._class_positional_pattern_fields(case, class_name, fields)
+        for field_case, field_name in positional_fields:
+            field_case.field_name = field_name
+            self._infer_match_subpattern(field_case, fields[field_name])
+        for field_case in getattr(case, "pattern_fields", []):
+            field_name = getattr(field_case, "field_name", None)
+            if field_name not in fields:
+                raise self._type_error_cls(f"class match pattern {class_name} has no field {field_name}")
+            field_type = fields[field_name]
+            self._infer_match_subpattern(field_case, field_type)
+        case.pattern_type = class_type
+        if case.bind_name:
+            self._infer_match_case_binding(case, class_type)
+
+    def _class_pattern_subject_type(self, case, subject_type) -> HirUnresolvedType | None:
+        pattern_type = self._resolve_type(case.pattern_type)
+        if not isinstance(pattern_type, HirUnresolvedType):
+            raise self._type_error_cls("class match pattern must name a class type")
+        if pattern_type.name not in self._classes:
+            raise self._type_error_cls(f"class match pattern {pattern_type.name} is not a known class")
+        case.pattern_type = pattern_type
+        subject_resolved = self._resolve_type(subject_type)
+        if isinstance(subject_resolved, HirUnresolvedType):
+            if self._class_pattern_type_matches(subject_resolved, pattern_type):
+                return pattern_type
+            raise self._type_error_cls(
+                f"class match pattern {pattern_type} is not compatible with {subject_resolved}"
+            )
+        if isinstance(subject_resolved, (HirRefType, HirCrefType)):
+            inner_type = self._resolve_type(subject_resolved.inner)
+            if self._class_pattern_type_matches(inner_type, pattern_type):
+                return pattern_type
+            raise self._type_error_cls(
+                f"class match pattern {pattern_type} is not compatible with {subject_resolved}"
+            )
+        if isinstance(subject_resolved, HirVrefType):
+            inner_type = self._resolve_type(subject_resolved.inner)
+            if self._class_pattern_type_matches(inner_type, pattern_type) or self._class_pattern_type_matches(pattern_type, inner_type):
+                return pattern_type
+            raise self._type_error_cls(
+                f"class match pattern {pattern_type} is not compatible with {subject_resolved}"
+            )
+        if isinstance(subject_resolved, HirVariantType):
+            matches = []
+            for member in subject_resolved.members:
+                member = self._resolve_type(member)
+                if self._class_pattern_type_matches(member, pattern_type):
+                    matches.append(pattern_type)
+            if len(matches) > 1:
+                raise self._type_error_cls("class match pattern on variant subject must match exactly one class member")
+            if matches:
+                return matches[0]
+        return None
+
+    def _class_pattern_type_matches(self, subject_type, pattern_type: HirUnresolvedType) -> bool:
+        subject_type = self._resolve_type(subject_type)
+        if not isinstance(subject_type, HirUnresolvedType):
+            return False
+        return self._is_subclass(subject_type.name, pattern_type.name)
+
+    def _class_field_types(self, class_name: str) -> dict[str, object]:
+        cls = self._classes.get(class_name)
+        return dict(getattr(cls, "_field_types", {}) or {})
+
+    def _class_positional_pattern_fields(self, case, class_name: str, fields: dict[str, object]) -> list[tuple[object, str]]:
+        elements = list(getattr(case, "pattern_elements", []) or [])
+        if not elements:
+            return []
+        if getattr(case, "pattern_fields", None):
+            raise self._type_error_cls("class match pattern cannot mix positional and named fields")
+        field_names = list(fields.keys())
+        if len(elements) > len(field_names):
+            raise self._type_error_cls(
+                f"class match pattern {class_name} has {len(elements)} positional fields but only {len(field_names)} fields"
+            )
+        return list(zip(elements, field_names))
+
+    def _infer_match_subpattern(self, subcase, subject_type) -> None:
+        if subcase.kind == "wildcard":
+            if subcase.bind_name:
+                self._infer_match_case_binding(subcase, subject_type)
+            return
+        if subcase.kind == "tuple":
+            self._infer_tuple_match_case_pattern(subcase, subject_type)
+            return
+        if subcase.kind == "class":
+            self._infer_class_match_case_pattern(subcase, subject_type)
+            return
+        if subcase.kind == "literal":
+            if subcase.pattern_expr is None:
+                raise self._type_error_cls("literal match subpattern is missing its pattern")
+            self._infer_expr(subcase.pattern_expr)
+            comparison = HirBinOp("==", HirLiteral(value=0, kind="int"), subcase.pattern_expr)
+            comparison.left.resolved_type = subject_type
+            comparison.right.resolved_type = subcase.pattern_expr.resolved_type
+            self._binop_type(comparison)
+            if subcase.bind_name:
+                self._infer_match_case_binding(subcase, subject_type)
+            return
+        if subcase.kind == "type":
+            subcase.pattern_type = self._resolve_type(subcase.pattern_type)
+            try:
+                self._check_assignable(subcase.pattern_type, subject_type)
+            except Exception:
+                try:
+                    self._check_assignable(subject_type, subcase.pattern_type)
+                except Exception as exc:
+                    raise self._type_error_cls(
+                        f"match subpattern type {subcase.pattern_type} is not compatible with {subject_type}"
+                    ) from exc
+            if subcase.bind_name:
+                self._infer_match_case_binding(subcase, subcase.pattern_type)
+            return
+        raise self._type_error_cls(f"unsupported match subpattern {subcase.kind}")
+
+    def _infer_match_case_guard(self, case) -> None:
+        if case.guard is not None:
+            self._infer_expr(case.guard)

@@ -892,7 +892,61 @@ class ContainerIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_class_value_cleanup"), 11)
 
-    def test_set_rejects_class_value_elements_until_hash_semantics_exist(self):
+    def test_set_accepts_class_value_elements_with_hash_and_eq(self):
+        module, ir = compile_source("""
+            class Key:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __hash__(self) -> int64:
+                    return self.value
+
+                def __eq__(self, other: cref[Key]) -> bool:
+                    return self.value == other.value
+
+            def main() -> int64:
+                values: set[Key] = {Key(1), Key(1), Key(2)}
+                total = len(values)
+                if Key(1) in values:
+                    total = total + 10
+                if values.contains(Key(2)):
+                    total = total + 100
+                return total
+        """)
+
+        self.assertIn("__cy_hash_Key", ir)
+        self.assertIn("__cy_eq_Key", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "set_class_hash_eq"), 112)
+
+    def test_dict_accepts_class_value_keys_with_hash_and_eq(self):
+        module, ir = compile_source("""
+            class Key:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __hash__(self) -> int64:
+                    return self.value
+
+                def __eq__(self, other: cref[Key]) -> bool:
+                    return self.value == other.value
+
+            def main() -> int64:
+                values: dict[Key, int64] = {Key(1): 10, Key(1): 20, Key(2): 3}
+                total = len(values)
+                total = total + values[Key(1)]
+                values[Key(2)] = 30
+                if Key(2) in values:
+                    total = total + values[Key(2)]
+                return total
+        """)
+
+        self.assertIn("__cy_hash_Key", ir)
+        self.assertIn("__cy_eq_Key", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_class_key_hash_eq"), 52)
+
+    def test_set_rejects_class_value_elements_without_hash_semantics(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 class Box:
@@ -903,6 +957,75 @@ class ContainerIntegrationTests(unittest.TestCase):
                     values: set[Box] = {Box(1)}
                     return len(values)
             """)
+
+    def test_set_class_value_elements_with_destructor_are_destroyed_on_remove_and_free(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __hash__(self) -> int64:
+                    return self.value
+
+                def __eq__(self, other: cref[Box]) -> bool:
+                    return self.value == other.value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.value
+
+            def main() -> int64:
+                before_free = 0
+                if True:
+                    values: set[Box] = {Box(1), Box(1), Box(2)}
+                    values.add(Box(2))
+                    removed = values.remove(Box(1))
+                    if removed:
+                        before_free = destroyed * 10 + len(values)
+                return before_free * 100 + destroyed
+        """)
+
+        self.assertIn("__cy_dtor_Box", ir)
+        self.assertIn('call i64 @"cy_set_remove"', ir)
+        linked = link_support_into_module(ir)
+        # Final count includes scoped constructor temporaries as well as stored set elements.
+        self.assertEqual(jit_execute(linked, "set_class_key_dtor"), 1110)
+
+    def test_dict_class_value_keys_with_destructor_are_destroyed_on_remove_and_free(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Key:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __hash__(self) -> int64:
+                    return self.value
+
+                def __eq__(self, other: cref[Key]) -> bool:
+                    return self.value == other.value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.value
+
+            def main() -> int64:
+                before_free = 0
+                if True:
+                    values: dict[Key, int64] = {Key(1): 10, Key(1): 20, Key(2): 30}
+                    removed = values.remove(Key(1))
+                    if removed:
+                        before_free = destroyed * 10 + len(values)
+                return before_free * 100 + destroyed
+        """)
+
+        self.assertIn("__cy_dtor_Key", ir)
+        self.assertIn('call i64 @"cy_dict_remove"', ir)
+        linked = link_support_into_module(ir)
+        # Final count includes scoped constructor temporaries as well as stored dict keys.
+        self.assertEqual(jit_execute(linked, "dict_class_key_dtor"), 1108)
 
     def test_list_class_element_assignment_destructs_replaced_value(self):
         module, ir = compile_source("""

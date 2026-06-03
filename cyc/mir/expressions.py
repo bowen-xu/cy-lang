@@ -13,6 +13,10 @@ class ExpressionLoweringMixin:
 
     def _lower_expr(self, expr: HirExpression) -> tuple[MirVar, Any]:
         """Lower expression, return ``(result_var, result_type)``."""
+        narrowed = self._match_narrowed_expr_var(expr)
+        if narrowed is not None:
+            return self._lower_match_narrowed_expr_value(expr, narrowed)
+
         if isinstance(expr, HirLiteral):
             return self._lower_literal_expr(expr)
         if isinstance(expr, HirNameRef):
@@ -67,6 +71,32 @@ class ExpressionLoweringMixin:
         return v, expr.resolved_type
 
     def _lower_name_ref_expr(self, expr: HirNameRef) -> tuple[MirVar, Any]:
+        resolved = getattr(expr, "resolved_def", None)
+        if isinstance(resolved, HirFunction):
+            v = self._current_func.new_var("function_ptr")
+            v.type = expr.resolved_type
+            captured_args = []
+            by_ref_ids = {id(captured) for captured in getattr(resolved, "captured_by_ref", [])}
+            for captured in getattr(resolved, "captured_vars", []):
+                captured_expr = HirNameRef(name=captured.name, resolved_def=captured)
+                if id(captured) in by_ref_ids:
+                    captured_var = self._lower_lvalue_addr(captured_expr)
+                else:
+                    captured_var, _ = self._lower_expr(captured_expr)
+                captured_args.append(captured_var)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CALL,
+                dest=v,
+                lhs=MirOperand(kind="const", value="_closure_value" if captured_args else "_function_ptr"),
+                rhs=MirOperand(kind="const", value=[
+                    self._lowered_function_name(resolved),
+                    resolved,
+                    *captured_args,
+                ] if captured_args else [self._lowered_function_name(resolved), resolved]),
+            ))
+            v._callable_env_owned = bool(captured_args)
+            return v, expr.resolved_type
+
         alloc = self._var_map.get(expr.name)
         if getattr(alloc, "type_hint", None):
             return alloc, None
@@ -78,7 +108,6 @@ class ExpressionLoweringMixin:
                 return param, None
 
         if alloc is None:
-            resolved = getattr(expr, "resolved_def", None)
             if isinstance(resolved, HirVarDecl) and getattr(resolved, "is_global", False):
                 alloc = self._module_global_for_decl(resolved)
             if alloc is None:
@@ -237,6 +266,21 @@ class ExpressionLoweringMixin:
         return ov, expr.resolved_type
 
     def _lower_attr_expr(self, expr: HirAttr) -> tuple[MirVar, Any]:
+        narrowed = self._match_narrowed_expr_var(expr)
+        if narrowed is not None:
+            if getattr(narrowed, "type_hint", None):
+                return narrowed, expr.resolved_type
+            v = self._current_func.new_var("match_narrow_load")
+            v.type = expr.resolved_type or narrowed.type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=v,
+                lhs=MirOperand(kind="var", value=narrowed),
+            ))
+            return v, expr.resolved_type
+        catch_field = self._lower_catch_exception_attr_expr(expr)
+        if catch_field is not None:
+            return catch_field
         obj_resolved_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
         if self._is_lowerable_lvalue_expr(expr.obj) and isinstance(obj_resolved_type, HirUnresolvedType):
             obj_var = self._lower_lvalue_addr(expr.obj)
@@ -258,6 +302,47 @@ class ExpressionLoweringMixin:
             lhs=MirOperand(kind="var", value=gep_var),
         ))
         return v, None
+
+    def _lower_catch_exception_attr_expr(self, expr: HirAttr) -> tuple[MirVar, Any] | None:
+        if not isinstance(expr.obj, HirNameRef) or not isinstance(expr.obj.resolved_def, HirVarDecl):
+            return None
+        catch_decl = expr.obj.resolved_def
+        if not getattr(catch_decl, "_catch_exception_binding", False):
+            return None
+        if expr.name == "message":
+            slot = getattr(catch_decl, "_catch_message_slot", None)
+            if slot is None:
+                return None
+            return self._load_str(slot, f"{expr.obj.name}_message_field"), expr.resolved_type
+        if expr.name == "type_id":
+            slot = getattr(catch_decl, "_catch_type_id_slot", None)
+            if slot is None:
+                return None
+            return self._load_int64(slot, f"{expr.obj.name}_type_id_field"), expr.resolved_type
+        return None
+
+    def _match_narrowed_expr_var(self, expr: HirExpression) -> MirVar | None:
+        from cyc.hir.match_narrowing import match_expr_key
+
+        key = match_expr_key(expr)
+        if key is None:
+            return None
+        for mapping in reversed(getattr(self, "_match_narrowing_stack", [])):
+            if key in mapping:
+                return mapping[key]
+        return None
+
+    def _lower_match_narrowed_expr_value(self, expr: HirExpression, narrowed: MirVar) -> tuple[MirVar, Any]:
+        if getattr(narrowed, "type_hint", None):
+            return narrowed, expr.resolved_type
+        v = self._current_func.new_var("match_narrow_load")
+        v.type = expr.resolved_type or narrowed.type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=v,
+            lhs=MirOperand(kind="var", value=narrowed),
+        ))
+        return v, expr.resolved_type
 
     def _lower_ternary_expr(self, expr: HirTernary) -> tuple[MirVar, Any]:
         mf = self._current_func
@@ -307,6 +392,18 @@ class ExpressionLoweringMixin:
         return v, expr.resolved_type
 
     def _lower_subscript_expr(self, expr: HirSubscript) -> tuple[MirVar, Any]:
+        narrowed = self._match_narrowed_expr_var(expr)
+        if narrowed is not None:
+            if getattr(narrowed, "type_hint", None):
+                return narrowed, expr.resolved_type
+            v = self._current_func.new_var("match_narrow_load")
+            v.type = expr.resolved_type or narrowed.type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=v,
+                lhs=MirOperand(kind="var", value=narrowed),
+            ))
+            return v, expr.resolved_type
         if isinstance(expr.index, HirSlice):
             return self._lower_slice_subscript(expr)
         obj_type = self._canonical_type(expr.obj.resolved_type)

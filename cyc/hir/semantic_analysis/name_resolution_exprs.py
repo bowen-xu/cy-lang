@@ -40,6 +40,7 @@ class ExpressionNameResolutionMixin:
             target = self._current_scope.lookup(expr.name)
             if target:
                 expr.resolved_def = target
+                self._resolve_lambda_alias_initializer(expr)
         elif isinstance(expr, HirBinOp):
             self._resolve_expr(expr.left)
             self._resolve_expr(expr.right)
@@ -106,6 +107,8 @@ class ExpressionNameResolutionMixin:
             self._resolve_expr(expr.value)
         elif isinstance(expr, HirNewExpr):
             self._resolve_type_exprs(expr.target_type)
+            if expr.placement is not None:
+                self._resolve_expr(expr.placement)
             for arg in expr.args:
                 self._resolve_expr(arg)
             for arg in expr.kwargs.values():

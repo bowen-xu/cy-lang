@@ -84,6 +84,9 @@ class BuiltinCallInferenceMixin:
             raise self._type_error_cls("len expects exactly one positional argument")
         expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
         arg_type = self._resolve_type(expr.args[0].resolved_type)
+        if isinstance(arg_type, HirPrimitiveType) and arg_type.kind == PrimitiveKind.STR:
+            expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+            return
         if isinstance(arg_type, (HirListType, HirArrayType, HirTupleType, HirDictType, HirSetType)) or self._is_dict_view_type(arg_type):
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
             return
@@ -128,6 +131,9 @@ class BuiltinCallInferenceMixin:
         if isinstance(arg_type, HirListType):
             expr.resolved_type = self._list_iterator_type(arg_type)
             return
+        if isinstance(arg_type, HirArrayType):
+            expr.resolved_type = self._array_iterator_type(arg_type)
+            return
         if isinstance(arg_type, HirTupleType):
             expr.resolved_type = self._tuple_iterator_type(arg_type)
             return
@@ -141,7 +147,7 @@ class BuiltinCallInferenceMixin:
             expr.resolved_type = self._dict_view_iterator_type(arg_type)
             return
         raise self._type_error_cls(
-            "iter currently supports list[T], tuple[...], dict[K, V], dict views, set[T], and class/ref/vref objects with __iter__ and __next__"
+            "iter currently supports list[T], array[T, N], tuple[...], dict[K, V], dict views, set[T], and class/ref/vref objects with __iter__ and __next__"
         )
 
     def _infer_list_append(self, expr: HirCall, list_type: HirListType) -> None:

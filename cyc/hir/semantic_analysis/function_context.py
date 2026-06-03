@@ -22,6 +22,7 @@ class FunctionInferenceMixin:
         prev_generic_params = self._current_generic_params
         prev_const_method_self = getattr(self, "_const_method_self", False)
         prev_catch_depth = self._catch_depth
+        prev_match_narrowing_stack = self._match_narrowing_stack
 
         self._infer_current_return_type = getattr(func, "_lambda_function", False) and func.return_type is None
         self._current_return_type = self._resolve_type(func.return_type) if func.return_type else None
@@ -30,6 +31,7 @@ class FunctionInferenceMixin:
         self._current_generic_params = func.generic_params
         self._const_method_self = "const" in getattr(func, "decorators", [])
         self._catch_depth = 0
+        self._match_narrowing_stack = []
 
         if getattr(func, "_builtin_module", None):
             self._grounding = grounding_for_module(func._builtin_module)
@@ -64,6 +66,7 @@ class FunctionInferenceMixin:
         self._current_generic_params = prev_generic_params
         self._const_method_self = prev_const_method_self
         self._catch_depth = prev_catch_depth
+        self._match_narrowing_stack = prev_match_narrowing_stack
         self._inferring_functions.discard(id(func))
         self._inferred_functions.add(id(func))
 

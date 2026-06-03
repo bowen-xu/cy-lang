@@ -42,38 +42,14 @@ class AssignmentLoweringMixin:
                 return
             elem_addr = self._lower_subscript_addr(stmt.target)
             if elem_addr is not None:
-                self._emit_destructor_for_address(elem_addr, stmt.target.resolved_type)
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=val),
-                    rhs=MirOperand(kind='var', value=elem_addr),
-                ))
+                self._store_to_addr(elem_addr, val, stmt.target.resolved_type)
                 return
             raise NotImplementedError("subscript assignment lowering not implemented for this type")
         if isinstance(stmt.target, HirAttr):
-            # Field assignment: obj.field = expr → GEP + store
-            obj_var, _ = self._lower_expr(stmt.target.obj)
-            field_idx = self._get_field_idx(stmt.target)
-            gep_var = self._current_func.new_var("gep")
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.GEP, dest=gep_var,
-                lhs=MirOperand(kind='var', value=obj_var),
-                rhs=MirOperand(kind='const', value=field_idx),
-            ))
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind='var', value=val),
-                rhs=MirOperand(kind='var', value=gep_var),
-            ))
+            self._store_to_existing_target(stmt.target, val)
             return
         if isinstance(stmt.target, HirCall) and len(stmt.target.args) == 0:
-            # Deref assignment: x() = expr
-            ref_var, _ = self._lower_expr(stmt.target.callee)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind='var', value=val),
-                rhs=MirOperand(kind='var', value=ref_var),
-            ))
+            self._store_to_existing_target(stmt.target, val)
             return
         if isinstance(stmt.target, HirNameRef):
             alloc = self._assign_target_alloc(stmt.target)
@@ -87,6 +63,64 @@ class AssignmentLoweringMixin:
                     lhs=MirOperand(kind='var', value=val),
                     rhs=MirOperand(kind='var', value=alloc),
                 ))
+
+    def _store_to_existing_target(self, target: HirExpression, val: MirVar) -> None:
+        if isinstance(target, HirNameRef):
+            alloc = self._assign_target_alloc(target)
+            if not alloc:
+                raise NameError(f"Unknown assignment target: {target.name}")
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind='var', value=val),
+                rhs=MirOperand(kind='var', value=alloc),
+            ))
+            return
+
+        if isinstance(target, HirAttr):
+            addr = self._lower_lvalue_addr(target)
+            self._store_to_addr(addr, val, target.resolved_type)
+            return
+
+        if isinstance(target, HirCall) and len(target.args) == 0:
+            ref_var, _ = self._lower_expr(target.callee)
+            self._store_to_addr(ref_var, val, target.resolved_type)
+            return
+
+        if isinstance(target, HirSubscript):
+            if isinstance(target.index, HirSlice):
+                if self._lower_slice_assign(target, val):
+                    return
+                raise NotImplementedError("slice assignment lowering not implemented for this type")
+            obj_type = self._canonical_type(target.obj.resolved_type)
+            if isinstance(obj_type, HirDictType):
+                dict_var, _ = self._lower_expr(target.obj)
+                key_var, _ = self._lower_expr(target.index)
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.DICT_SET,
+                    lhs=MirOperand(kind='var', value=dict_var),
+                    rhs=MirOperand(kind='const', value={
+                        "key_type": obj_type.key,
+                        "value_type": obj_type.value,
+                        "key": key_var,
+                        "value": val,
+                    }),
+                ))
+                return
+            addr = self._lower_subscript_addr(target)
+            if addr is not None:
+                self._store_to_addr(addr, val, target.resolved_type)
+                return
+            raise NotImplementedError("subscript assignment lowering not implemented for this type")
+
+        raise NotImplementedError(f"unsupported assignment target: {type(target).__name__}")
+
+    def _store_to_addr(self, addr: MirVar, val: MirVar, target_type) -> None:
+        self._emit_destructor_for_address(addr, target_type)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind='var', value=val),
+            rhs=MirOperand(kind='var', value=addr),
+        ))
 
     def _assign_target_alloc(self, target: HirNameRef):
         alloc = self._var_map.get(target.name)
@@ -166,40 +200,7 @@ class AssignmentLoweringMixin:
         self._var_map[target.name] = alloc_var
 
     def _store_destructured_value(self, target: HirExpression, val: MirVar):
-        if isinstance(target, HirNameRef):
-            alloc = self._var_map.get(target.name)
-            if not alloc:
-                raise NameError(f"Unknown destructuring target: {target.name}")
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind='var', value=val),
-                rhs=MirOperand(kind='var', value=alloc),
-            ))
-            return
-        if isinstance(target, HirAttr):
-            obj_var, _ = self._lower_expr(target.obj)
-            field_idx = self._get_field_idx(target)
-            gep_var = self._current_func.new_var("gep")
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.GEP, dest=gep_var,
-                lhs=MirOperand(kind='var', value=obj_var),
-                rhs=MirOperand(kind='const', value=field_idx),
-            ))
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind='var', value=val),
-                rhs=MirOperand(kind='var', value=gep_var),
-            ))
-            return
-        if isinstance(target, HirCall) and len(target.args) == 0:
-            ref_var, _ = self._lower_expr(target.callee)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind='var', value=val),
-                rhs=MirOperand(kind='var', value=ref_var),
-            ))
-            return
-        raise NotImplementedError(f"unsupported destructuring target: {type(target).__name__}")
+        self._store_to_existing_target(target, val)
 
     def _lower_ref_ptr_arith(self, stmt, alloc, val):
         """Lower ref pointer arithmetic: r = r + n → GEP."""

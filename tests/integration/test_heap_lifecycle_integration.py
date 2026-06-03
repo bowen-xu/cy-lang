@@ -49,6 +49,159 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "new_del"), 14)
 
+    def test_placement_new_constructs_existing_ref_without_allocating(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+            def main() -> int64:
+                p: ref[Box] = new Box(1)
+                q: ref[Box] = new (p) Box(7)
+                result = p.value + q.value
+                del p
+                return result
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
+        self.assertEqual(main_ir.count('call void @"Box____init__"'), 2)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "placement_new_reuses_ref"), 14)
+
+    def test_placement_new_requires_ref_class_target(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Box:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    value = Box()
+                    p = new (value) Box()
+                    return 0
+            """)
+
+    def test_placement_new_requires_matching_class_type(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Box:
+                    def __init__(self):
+                        pass
+
+                class Other:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    p: ref[Box] = new Box()
+                    q = new (p) Other()
+                    del p
+                    return 0
+            """)
+
+    def test_placement_new_constructor_exception_is_catchable_without_extra_dealloc(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    if value == 2:
+                        raise ValueError("bad")
+                    self.value = value
+
+            def main() -> int64:
+                p: ref[Box] = new Box(1)
+                try:
+                    q: ref[Box] = new (p) Box(2)
+                    return 100
+                catch ValueError as e:
+                    result = 0
+                    if e == "bad":
+                        result = p.value + 3
+                    del p
+                    return result
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
+        self.assertEqual(main_ir.count('call void @"cy_dealloc"'), 1)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "placement_new_exception"), 4)
+
+    def test_array_placement_new_reinitializes_existing_ref_without_allocating(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                p: ref[array[int64, 3]] = new array[int64, 3]([1, 2, 3])
+                q: ref[array[int64, 3]] = new (p) array[int64, 3]([4, 5, 6])
+                result = p()[0] + q()[1] + p()[2]
+                del p
+                return result
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_placement_new_reuses_ref"), 15)
+
+    def test_array_placement_new_default_constructs_class_elements(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 9):
+                    self.value = value
+
+            def main() -> int64:
+                p: ref[array[Box, 2]] = new array[Box, 2]([Box(1), Box(2)])
+                q: ref[array[Box, 2]] = new (p) array[Box, 2]()
+                result = p()[0].value + q()[1].value
+                del p
+                return result
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
+        self.assertGreaterEqual(main_ir.count('call void @"Box____init__"'), 4)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_placement_new_class_elems"), 18)
+
+    def test_array_placement_new_requires_matching_array_type(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    p: ref[array[int64, 2]] = new array[int64, 2]()
+                    q = new (p) array[int64, 3]()
+                    del p
+                    return 0
+            """)
+
+    def test_array_placement_new_constructor_exception_does_not_deallocate_storage(self):
+        module, ir = compile_source("""
+            should_raise: bool = False
+
+            class Box:
+                def __init__(self):
+                    global should_raise
+                    if should_raise:
+                        raise ValueError("bad")
+
+            def main() -> int64:
+                p: ref[array[Box, 1]] = new array[Box, 1]()
+                should_raise = True
+                try:
+                    q: ref[array[Box, 1]] = new (p) array[Box, 1]()
+                    return 100
+                catch ValueError:
+                    del p
+                    return 7
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
+        placement_cleanup = ir_block(main_ir, "new_array_ctor_cleanup.1")
+        self.assertNotIn('call void @"cy_dealloc"', placement_cleanup)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_placement_new_exception"), 7)
+
     def test_del_name_clears_ref_slot_after_deallocation(self):
         module, ir = compile_source("""
             class Box:
