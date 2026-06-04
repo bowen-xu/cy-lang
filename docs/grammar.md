@@ -7,6 +7,14 @@
 - **泛型**: 所有函数默认都是模板函数，类型注释 = 约束，非强制声明
 - **引用/指针**: 显式 `ref[T]` / `cref[T]` / `uref` / `vref[T]` 管理引用，`variant[A,B]` 管理封闭类型集合
 
+### 防回退规则
+
+下面几条是语言级设计决定，不是当前实现的临时 workaround；后续修改 parser、HIR、MIR 或测试时不应退回旧语义：
+
+- `class C(A, B, ...)` 支持多个名义基类；protocol 条目只表示结构化接口检查。实现可以对 diamond、重复祖先或无消歧语法的布局给出明确诊断，但不能整体退回“最多一个名义基类，其余只能是 protocol”。
+- 引用捕获闭包可以逃逸，包括作为返回值、赋值给外层变量、传参、进入 `list` / `tuple` / `dict` value 等容器后再间接调用。`nonlocal` / 显式引用捕获不延长目标生命周期，安全由用户负责；编译器不做 Rust 式借用逃逸禁止。
+- 不做普通分支赋值的自动 variant 合流。需要同一 storage 保存多种类型时，必须在第一次写入或分支前显式声明存储类型，例如 `value: A | B`、`value: variant[A, B]`、`value: tuple[A, int64] | tuple[B, int64]` 或 `value: variant[tuple[A, int64], tuple[B, int64]]`。函数形式参数和泛型约束中的 `A | B` 仍是静态联合约束，不是 tagged storage。
+
 ---
 
 ## 1. 类型系统
@@ -96,39 +104,66 @@ def add_i64(a: int64, b: int64) -> int64:
 
 `A | B` 在不同上下文中语义不同：
 
-**类型上下文（变量声明）**: `A | B` 等价于 `variant[A, B]`
+**存储类型上下文（变量/字段/返回值声明）**: `A | B` 等价于 `variant[A, B]`
 
 ```python
 x: int64 | float64 = 42          # x 是 variant[int64, float64]
 x: int64 | float64 | str          # variant[int64, float64, str]
+
+# 显式声明后，后续赋值共享同一份 tagged storage
+value: A | B
+if cond:
+    value = A()
+else:
+    value = B()
+
+# 也可以在完整控制流的第一次写入处声明
+if cond:
+    value2: A | B = A()
+else:
+    value2 = B()
+
+# 嵌套 variant 同样必须显式声明；不会从分支自动推断
+pair: tuple[A, int64] | tuple[B, int64]
+if cond:
+    pair = (A(), 1)
+else:
+    pair = (B(), 2)
+
+pair2: variant[tuple[A, int64], tuple[B, int64]]
+if cond:
+    pair2 = (A(), 1)
+else:
+    pair2 = (B(), 2)
 ```
 
-当前实现已支持 `variant[A, B](value)` 的构造、静态类型检查和 primitive/value/class-value runtime lowering：`value` 必须可赋给至少一个 member，构造表达式会记录选中的 member index，并 lower 为 `{ i64 tag, [max_member_size x i8] data }` 值。`None` member 也已支持：`variant[T, None](None)` / `optional[T] = None` 只写入对应 tag，不写 data。class value member 会按值拷贝进 variant data；若 member 类型定义了 `__del__`，局部 variant 在作用域退出、`return` 或异常 cleanup 路径上会按 runtime tag 调用当前 member 的析构函数。变量声明、重赋值、return 和函数实参的类型上下文若是 `variant[...]`、`optional[...]` 或 `A | B`，HIR/type inference 会把普通 member value 自动装箱为 `HirVariantConsExpr`；函数调用的 positional、keyword 和 default 参数都会按被调用函数签名完成同样的装箱。嵌套 variant/union 会在类型解析阶段规范化：递归展开 `variant[...]`、`A | B` 和 `optional[...]`，并按从左到右的首次出现顺序去重；例如 `variant[int64, variant[float64, bool], int64]` 等价于 `variant[int64, float64, bool]`，`optional[optional[int64]]` 等价于 `variant[int64, None]`。这个顺序也是 runtime tag 的顺序，因此重复 member 不会引入新的 tag。当前 `type(variant_value)` 会根据 tag 返回实际 member 的稳定 type id，`isinstance(variant_value, T)` 会根据 tag 做运行时判断。
+当前实现已支持 `variant[A, B](value)` 的构造、静态类型检查和 primitive/value/class-value runtime lowering：`value` 必须可赋给至少一个 member，构造表达式会记录选中的 member index，并 lower 为 `{ i64 tag, [max_member_size x i8] data }` 值。`None` member 也已支持：`variant[T, None](None)` / `optional[T] = None` 只写入对应 tag，不写 data。class value member 会按值拷贝进 variant data；若 member 类型定义了 `__del__`，局部 variant 在作用域退出、`return` 或异常 cleanup 路径上会按 runtime tag 调用当前 member 的析构函数。变量声明、重赋值和 return 的存储类型若是 `variant[...]`、`optional[...]` 或 `A | B`，HIR/type inference 会把普通 member value 自动装箱为 `HirVariantConsExpr`；函数参数位置的 `A | B` 不表示存储型 variant，若参数需要 runtime tag，必须显式写 `variant[A, B]` 或 `optional[...]`。嵌套 variant/union 会在类型解析阶段规范化：递归展开 `variant[...]`、存储上下文中的 `A | B` 和 `optional[...]`，并按从左到右的首次出现顺序去重；例如 `variant[int64, variant[float64, bool], int64]` 等价于 `variant[int64, float64, bool]`，`optional[optional[int64]]` 等价于 `variant[int64, None]`。这个顺序也是 runtime tag 的顺序，因此重复 member 不会引入新的 tag。当前 `type(variant_value)` 会根据 tag 返回实际 member 的稳定 type id，`isinstance(variant_value, T)` 会根据 tag 做运行时判断。
+
+这里的“存储类型上下文”特指需要真实保存值的类型位置，包括局部变量、module/global storage、class field、容器元素、函数返回类型以及已经显式声明过的变量重赋值目标。只要类型位置需要 runtime storage，`A | B` 就是 tagged `variant[A, B]`，不是函数参数那种静态约束。分支中的 `value = A()` / `value = B()` 不会自动合流推断为 variant；必须在第一次写入处或路径分叉前显式声明 `value: A | B`、`value: variant[A, B]` 或对应的嵌套 variant 类型。所谓“第一次使用”指第一次让该名字/字段/容器元素承担多候选 storage 语义的位置：声明可以单独出现在控制流之前，也可以和完整控制流中的第一次赋值合并出现，但不能先让编译器推断成普通单一类型，再期待后续分支自动升级为 variant。
+
+这是一条语言级规则，不是当前实现的临时限制：编译器不应为了“更聪明”而重新引入普通分支赋值的自动 variant 合流。需要 tagged storage 时，程序必须先有显式类型表面，之后的赋值、return、容器元素写入再按该表面装箱。嵌套形态同样如此，例如 `tuple[A, int64] | tuple[B, int64]`、`list[A | B]`、`dict[str, A | B]` 都以声明处的存储类型为准；嵌套 member 可以继续展开和规范化，但触发点仍必须是显式 storage 类型声明。实现层也不得从 tuple return、container literal 或 name-ref 分支来源自动合成新的 owned variant storage；这些路径只能消费已经声明好的 storage 类型并执行装箱。
 
 variant 方法派发当前支持第一阶段的封闭静态派发：若 `variant[A, B, ...]`、`variant[ref[A], ref[B], ...]` 或 `variant[vref[A], vref[B], ...]` 的所有 class member 都能静态解析同名方法，且返回类型一致，则 `value.method(args...)` 会按 runtime tag 解出 active member 并调用对应方法；如果任一 member 缺少该方法或返回类型不兼容，编译期报错。`variant[A, B]` 直接持有 class value 时，method receiver 会指向 variant data 中的 active member，因此可变 method 会写回 variant 内对象，而不是写入临时副本。
 
-**约束上下文（函数参数）**: `A | B | C` 作为**可选类型组合**，编译器接受所有可能类型的并集：
+**约束上下文（函数形式参数/泛型约束）**: `A | B | C` 作为**可选类型组合**，编译器接受所有可能类型的并集：
 
 ```python
-# 约束: value 可以是 int64, float64, 或 variant[int64, float64]
+# 约束: value 可以是 int64 或 float64；它本身不是 tagged variant
 def f(value: int64 | float64):
     pass
 
 f(42)                            # ✓ int64
 f(3.14)                          # ✓ float64
-f(variant[int64, float64](42))   # ✓ variant
+f(variant[int64, float64](42))   # 错误：不会隐式 unwrap tagged value
 ```
 
-对于 `A | B | C` 约束，可选类型包括：
-- 单类型：`A`, `B`, `C`
-- 组合类型：`variant[A, B]`, `variant[A, C]`, `variant[B, C]`, `variant[A, B, C]`
+对于 `A | B | C` 约束，调用解析和泛型约束可把实参类型分别匹配到 `A`、`B` 或 `C`。这和变量声明中的 `A | B | C` 不同：变量声明需要实际存储一个值，因此使用 `variant[A, B, C]` 的 tagged representation。
 
-若包含 `None`，如 `A | B | None`，则：
-- 等价于 `optional[A, B]`（即 `variant[A, B, None]`）
-- `None` 可直接作为实参传入，编译器视为 variant 中持有 None
-- `optional[T]` 是 `variant[T, None]` 的语法糖
+若包含 `None`，如 `A | None`，函数参数语义仍是“允许 `A` 或 `None` 作为实参”；若要在函数体内保存并通过 tag 判断当前是哪一种，参数应写成 `optional[A]` 或 `variant[A, None]`。
 
-即参数的「最宽」类型为 `variant[A, B, C]`，编译器保证在该 variant 上所有操作一致。
+当前普通函数、普通方法和 module namespace 调用中的参数 `A | B` 会按实参类型做静态特化/monomorphization：函数体内看到的是具体实参类型，不携带 runtime tag，也不使用 `variant[A, B]` ABI。运行时 tagged 参数必须写成 `variant[A, B]` / `optional[...]`。函数值类型 `callable[[A | B], R]` 是边界特例：callable storage 中仍记录“参数可为 A 或 B”的约束，但实际函数值 ABI 会把该参数 lowering 为 tagged `variant[A, B]`；间接调用 `f(arg)` 会在调用点把 `arg` 装箱为 variant，callable thunk 再按 runtime tag 解包 active member，并分派到对应的静态特化函数实例。多个 union 参数按各自 tag 的笛卡尔组合分派。这样普通直接调用仍保持 monomorphized ABI，只有函数值边界承担 tagged dispatch 成本。
+
+因此同一个文本 `A | B` 的含义由语法位置决定：出现在函数形式参数或泛型约束中是静态联合约束；出现在变量、字段、返回值、容器元素、type alias 等存储类型位置中是 `variant[A, B]`。后续实现和文档示例不得把这两种语义混写；尤其不能把 `def f(x: A | B)` 解释成“参数 ABI 是 tagged variant”，也不能把 `x: A | B` 解释成“只是接受 A 或 B 的静态约束”。
 
 ### 1.7 None — 多义空值
 
@@ -151,8 +186,8 @@ v: vref[Animal] = None      # 空虚引用
 opt: optional[int64] = None  # 等价于 variant[int64, None](None)
 opt = 42                     # 现在持有 42
 
-# 约束上下文中的 None
-def maybe(x: int64 | None):
+# 参数中需要 runtime tag 时使用 optional / variant
+def maybe(x: optional[int64]):
     if x == None:
         print("nothing")
     else:
@@ -171,7 +206,7 @@ maybe(None)                  # "nothing"
 - **编译期不确定**（如 `variant[A, B]`） → 运行时通过 variant 标签动态检查
 
 ```python
-def describe(x: int64 | float64 | str):
+def describe(x: variant[int64, float64, str]):
     if isinstance(x, int64):
         print("int:", x)
     elif isinstance(x, float64):
@@ -186,7 +221,7 @@ t = type(v)                  # 运行时返回 int64 或 float64
 
 当前实现已支持静态类型上的 `type(expr)` 和 `isinstance(expr, T)`：`type(expr)` lower 为稳定的编译期 type id；`isinstance` 在编译期消解 primitive、class 同类型和 class 继承链兼容关系，例如 `isinstance(Child(), Base)` 为 `True`。`type(ClassName)` 和 `type(ProtocolName)` 返回对应 runtime type object 的稳定 type id；protocol type object 不表示名义基类，而表示结构化接口目标。对 `ref[T]` / `cref[T]`，`type(expr)` 和 `isinstance(expr, U)` 使用 annotation 中的 `T` 作为反射表面。`vref[T]` 会读取 vtable 中记录的实际对象 type id：因此 `vref[Base](Child())` 的 `type(...)` 是 `Child`，`isinstance(..., Base)` 和 `isinstance(..., Child)` 都为 `True`。裸 `ProtocolName` 变量/参数注解规范化成 `vref[ProtocolName]` 后也遵循同一规则，`type(protocol_value)` 返回当前实际 class，`isinstance(protocol_value, SomeClass)` 按 vref 的 runtime type id 判断；`isinstance(value, ProtocolName)` 会按结构化 protocol 满足关系判断，静态 class value、protocol vref 和 variant member 都支持这种 protocol target。对于 primitive/value/class-value variant，`type` / `isinstance` 会读取 runtime tag；对于 `variant[ref[A], ref[B]]`、`variant[cref[A], ...]`、`variant[vref[A], ...]` 这类引用形态的 class member，tag 判断基于 member annotation 的对象类型：`variant[ref[Child], ref[Other]]` 可被 `isinstance(value, Base)` 命中，但 `variant[ref[Base], ref[Other]]` 中装入 `ref(Child())` 时不会反推出 `Child`，因为普通 `ref[Base]` 不携带实际对象 type descriptor。
 
-`hasattr(expr, "name")` 对静态类型可确定的表达式会静态消解。对 class 类型，它检查该类型以及基类链上的字段和方法；对 `ref[T]` / `cref[T]` / `vref[T]`，它使用注解中的 `T` 作为可见成员表面。也就是说，`vref[Base](Child())` 上的 `hasattr(x, "child_only")` 为 `False`，因为 `vref[Base]` 的静态可见接口是 `Base`；`vref[ProtocolName]` 和裸 protocol 注解规范化出的 vref 则按 protocol 合并后的 method interface 判断，不暴露实际 class 字段。primitive 的 `__str__` 视为总是存在。对当前已支持的 primitive/value variant，`hasattr(variant_value, "name")` 会读取 runtime tag，并按当前持有 member 的规则返回结果；这只是反射查询。
+`hasattr(expr, "name")` 对静态类型可确定的表达式会静态消解。对 class 类型，它检查该类型以及基类链上的字段和方法；对 `ref[T]` / `cref[T]` / `vref[T]`，它使用注解中的 `T` 作为可见成员表面。也就是说，`vref[Base](Child())` 上的 `hasattr(x, "child_only")` 为 `False`，因为 `vref[Base]` 的静态可见接口是 `Base`；`vref[ProtocolName]` 和裸 protocol 注解规范化出的 vref 则按 protocol 合并后的 method interface 判断，不暴露实际 class 字段。primitive 的 `__str__` 视为总是存在，此外会按 grounding 中登记的 primitive method 表面判断，例如 `str` 的 `byte_at` / `byte_slice` / `codepoint_at` / `codepoint_len` / `grapheme_len`。对当前已支持的 primitive/value variant，`hasattr(variant_value, "name")` 会读取 runtime tag，并按当前持有 member 的规则返回结果；这只是反射查询。
 
 ### 1.9 引用转换与生命周期
 
@@ -250,7 +285,7 @@ line
 """                     # 多行字符串
 ```
 
-当前实现中，`str` 是不可变 UTF-8 字节序列值，ABI 形态为 `{ptr, len}`；`len(s)` 返回保存的字节长度，字符串字面量、异常 message 和普通 `str` 变量都可直接使用 `len(...)`。`str` 不支持下标或切片语法，也不支持任何原地修改；需要按 UTF-8 byte 读取时应使用显式只读 API：`s.byte_at(i) -> uint8` 返回第 `i` 个 byte，`s.byte_slice(start, stop) -> str` 返回 `[start, stop)` byte 区间的借用视图。两者都要求 index 为 `int64`，并在负数、反向区间或越界时走当前 runtime trap。需要按 Unicode scalar 读取时应使用 `s.codepoint_at(byte_index) -> int64` 和 `s.codepoint_len() -> int64`；`codepoint_at` 的参数仍是 UTF-8 byte offset，必须指向一个合法 scalar 的起始 byte，返回 Unicode code point 数值。`codepoint_len` 会校验 UTF-8 并统计 scalar 数量；若字符串 view 从半个 UTF-8 scalar 中间开始、byte offset 不在 scalar 起点、序列截断或编码非法，都会走当前 runtime trap。Grapheme cluster 级别索引仍保留给后续更明确的文本 API。
+当前实现中，`str` 是不可变 UTF-8 字节序列值，ABI 形态为 `{ptr, len}`；`len(s)` 返回保存的字节长度，字符串字面量、异常 message 和普通 `str` 变量都可直接使用 `len(...)`。`str` 不支持下标或切片语法，也不支持任何原地修改；需要按 UTF-8 byte 读取时应使用显式只读 API：`s.byte_at(i) -> uint8` 返回第 `i` 个 byte，`s.byte_slice(start, stop) -> str` 返回 `[start, stop)` byte 区间的借用视图。两者都要求 index 为 `int64`，并在负数、反向区间或越界时走当前 runtime trap。需要按 Unicode scalar 读取时应使用 `s.codepoint_at(byte_index) -> int64` 和 `s.codepoint_len() -> int64`；`codepoint_at` 的参数仍是 UTF-8 byte offset，必须指向一个合法 scalar 的起始 byte，返回 Unicode code point 数值。`codepoint_len` 会校验 UTF-8 并统计 scalar 数量；若字符串 view 从半个 UTF-8 scalar 中间开始、byte offset 不在 scalar 起点、序列截断或编码非法，都会走当前 runtime trap。第一阶段 grapheme cluster 计数 API 为 `s.grapheme_len() -> int64`，会先按 UTF-8 scalar 校验，再把 CRLF、Prepend codepoint、Hangul L/V/T/LV/LVT 序列、常见 combining mark、ZWNJ、Vedic marks、Hebrew / Arabic / Syriac / Thaana / Samaritan / Mandaic / Ethiopic / Mongolian / Cyrillic marks、Indic/Sinhala/Philippine Brahmic/Buginese/Tai Tham/Balinese/Javanese/Lepcha/Sundanese/Batak/Brahmi/Kaithi/Sharada/Limbu/New Tai Lue spacing/nonspacing mark、CJK tone mark、Kana voicing mark、variation selector、emoji modifier、emoji tag characters、Extended_Pictographic ZWJ 序列，以及 regional indicator 成对 flag 合并到当前 cluster；Control/CR/LF 除 CRLF 特例外会在前后强制断开。当前 Grapheme_Extend、Prepend 和 Extended_Pictographic 的第一阶段 range 表集中在 codegen 的 Unicode grapheme data 模块中；`tools/generate_unicode_grapheme_data.py` 可从本地 `GraphemeBreakProperty.txt` 与 `emoji-data.txt` 离线生成同形态 Python 表。它用于用户可见字符计数，不提供 grapheme 下标或切片。完整 UAX #29 断词规则仍可在后续替换内部算法，但不改变 `grapheme_len()` 的表面 API。
 
 ### 2.4 列表字面量（ilist）
 
@@ -350,6 +385,7 @@ array[float64, 4]()                   # 默认初始化
 - **变量定义**：作用域内首次赋值即定义变量，类型由赋值对象推断
 - **类型推断**：默认缺省类型声明，采用懒惰求解——泛型/模板类型在实际调用时确定具体类型
 - **延迟初始化**：允许声明 `x: T` 不赋初值，但使用前必须确定赋值（definite assignment analysis）
+- **显式 variant storage**：若同一变量需要在不同路径保存多种类型，必须在首次写入或路径分叉前显式声明 `variant[...]`、`optional[...]` 或存储上下文 `A | B`
 - **作用域查找**：当前作用域未定义的变量，默认查找外层作用域
 - **隔离作用域**：`x: T` 类型声明或 `x = ...` 首次赋值均在本作用域创建新变量，隔离外层同名变量
 - **显式外层声明**：`nonlocal x` 或 `global x` 声明外层作用域变量
@@ -496,7 +532,7 @@ def first[T](a: T, b: T) -> T:
 def talk[T: Animal](a: T) -> str:
     return a.speak()
 
-# T: A | B（联合约束）→ T 必须是 A、B 或 variant 组合
+# T: A | B（联合约束）→ T 必须是 A 或 B
 def pick[T: A | B](a: T, b: T) -> T:
     return a
 
@@ -551,7 +587,9 @@ q, r = divrem(17, 5)       # q=3, r=2
 
 ### 4.3 闭包与 Lambda
 
-函数内可通过 `def` 定义闭包，语法与普通函数一致。引用捕获采用保守的编译期逃逸检查。
+函数内可通过 `def` 定义闭包，语法与普通函数一致。引用捕获采用显式生命周期责任模型：闭包可以逃逸，但引用目标生命周期安全由用户负责。
+
+这也是语言级选择：引用捕获闭包不做 Rust 式借用/逃逸禁止。编译器可以在明显错误处诊断，但不能把“返回引用捕获闭包”或“把引用捕获闭包放入容器”作为默认非法语义。
 
 **闭包捕获规则**：
 - 默认**值传递**（捕获时拷贝变量值）
@@ -565,7 +603,7 @@ def make_counter(start: int64):
         nonlocal count         # 声明 count 为外层变量（引用传递）
         count = count + 1
         return count
-    return inc                 # 编译错误：引用捕获闭包不能逃逸出 count 的作用域
+    return inc                 # 允许；若 count 已失效后再调用，安全自负
 
 f = make_counter(0)
 
@@ -574,9 +612,16 @@ def make_greeter(name: str):
     def greet() -> str:        # name 默认值捕获
         return "Hello, " + name
     return greet
+
+def store_ref_capture(xs: list[callable[[], int64]]):
+    local = 1
+    def read() -> int64:
+        nonlocal local
+        return local
+    xs.append(read)            # 允许进入容器；local 生命周期安全由用户负责
 ```
 
-当前实现支持局部函数定义后在同一词法作用域内直接调用；MIR/LLVM lowering 会给局部函数生成唯一内部符号名，避免不同外层函数中的同名局部函数冲突。局部函数读取外层变量时，默认按值捕获：直接调用点会把捕获变量作为隐藏实参传入局部函数；构造成 runtime `callable` 时，值捕获会复制到闭包环境中。若局部函数内使用 `nonlocal` 声明外层变量，则按 C++ 风格引用捕获：编译器只保存外层变量 slot 地址，闭包调用时直接读写该地址，不拥有也不延长被引用对象生命周期。引用捕获闭包可以在被捕获局部仍存活的当前作用域内赋给 callable 局部、直接调用或作为普通参数传入同步调用；但不能作为 runtime callable 返回，也不能放入 list / tuple / dict value / set 等容器字面量中，因为这些路径会让闭包值脱离编译器当前能证明的生命周期。无捕获和只按值捕获的局部函数可作为 runtime `callable` 函数值传参、存入局部变量或容器并间接调用，也可作为返回值返回。runtime `callable` 接近 C++ `std::function` 的值语义：每个 owning callable value 拥有自己的 closure env；复制、传参、返回或插入容器会复制 closure env，而不是共享 closure env 生命周期。局部 callable 变量拥有自己的闭包环境，作用域正常退出、`return`、循环控制流和异常 cleanup 路径都会销毁该环境；无捕获 callable 的 `env_ptr` 为 null，cleanup 是空操作。闭包 env 的析构只管理 env 自身和值捕获资源，不解决循环引用回收机制。
+当前实现支持局部函数定义后在同一词法作用域内直接调用；MIR/LLVM lowering 会给局部函数生成唯一内部符号名，避免不同外层函数中的同名局部函数冲突。局部函数读取外层变量时，默认按值捕获：直接调用点会把捕获变量作为隐藏实参传入局部函数；构造成 runtime `callable` 时，值捕获会复制到闭包环境中。若局部函数内使用 `nonlocal` 声明外层变量，则按 C++ 风格引用捕获：编译器只保存外层变量 slot 地址，闭包调用时直接读写该地址，不拥有也不延长被引用对象生命周期。引用捕获闭包可以和其它 runtime callable 一样逃逸：可返回、赋给外层变量、传参、放入 list / tuple / dict value 等容器并在之后间接调用。编译器不会为这类引用捕获做借用检查或自动延长被捕获局部的生命周期；如果闭包在引用目标析构或离开作用域后被调用，行为属于用户责任。无捕获、只按值捕获、以及引用捕获的局部函数都可作为 runtime `callable` 函数值传参、存入局部变量或容器并间接调用，也可作为返回值返回。runtime `callable` 接近 C++ `std::function` 的值语义：每个 owning callable value 拥有自己的 closure env；复制、传参、返回或插入容器会复制 closure env，而不是共享 closure env 生命周期。局部 callable 变量拥有自己的闭包环境，作用域正常退出、`return`、循环控制流和异常 cleanup 路径都会销毁该环境；无捕获 callable 的 `env_ptr` 为 null，cleanup 是空操作。闭包 env 的析构只管理 env 自身和值捕获资源，不解决引用目标生命周期，也不解决循环引用回收机制。
 
 **Lambda 表达式**：
 
@@ -598,7 +643,7 @@ z = 10
 f = lambda (x: int64): x + ref(z)()    # z 引用捕获
 ```
 
-当前实现支持 lambda 的直接调用闭环：lambda 会 lower 为带 module 前缀的匿名普通函数，`add = lambda ...` 创建的是编译期 callee alias，随后可直接写 `add(args...)` 或 keyword 形式调用。lambda alias 在定义处词法作用域内解析；若 lambda body 读取外层局部变量，编译器会把这些变量记录为值捕获，并在每个直接调用点把当前值作为隐藏实参传入匿名函数。因此 `base = 10; add = lambda (x: int64): x + base; add(5)` 会返回 `15`，若之后 `base` 被重新赋值，后续调用会传入调用点处的新值。若 lambda body 中出现 `ref(z)` / `cref(z)` 这类显式引用构造，且 `z` 是外层局部变量，则 `z` 会记录为引用捕获；直接调用 alias 时会传入外层 slot 地址，因此 lambda 内读取 `ref(z)()` 或直接读取 `z` 都会看到调用时外层 slot 的当前值；这类引用捕获 lambda 不能作为 runtime callable 返回或保存进容器。普通函数名也可用同样方式创建编译期别名，例如 `f = inc; f(1)`。普通函数、无捕获局部函数、无捕获 lambda、只按值捕获的局部函数/lambda，以及当前作用域内使用的引用捕获局部函数/lambda 都可作为 runtime 函数值在局部变量间传递、作为普通参数传入并间接调用，例如 `f = inc; g = f; g(1)`、`return inc`、`return lambda (x: int64): x + 1`，或 `base = 10; return lambda (x: int64): x + base`。函数值类型注解当前写作 `callable[[T1, T2], R]`，例如 `def apply(f: callable[[int64], int64], x: int64) -> int64: return f(x)`。函数值调用会携带当前隐藏异常状态，因此通过函数值间接调用的普通 Cy 函数抛出 built-in exception 时，外层 `try/except` 可以正常捕获。函数值可作为普通平凡值放入 list、tuple 或 dict value 并在取出后调用，例如 `funcs: list[callable[[int64], int64]] = [inc]`、`funcs: list[callable[[int64], int64]] = [lambda (x: int64): x + 1]` 或 `funcs = (inc, dec)`；这些容器保存路径要求 callable 不含引用捕获。局部 callable 变量会在作用域清理时销毁其闭包环境；runtime callable 不定义 hash/equality，不能作为 dict key 或 set 元素。
+当前实现支持 lambda 的直接调用闭环：lambda 会 lower 为带 module 前缀的匿名普通函数，`add = lambda ...` 创建的是编译期 callee alias，随后可直接写 `add(args...)` 或 keyword 形式调用。lambda alias 在定义处词法作用域内解析；若 lambda body 读取外层局部变量，编译器会把这些变量记录为值捕获，并在每个直接调用点把当前值作为隐藏实参传入匿名函数。因此 `base = 10; add = lambda (x: int64): x + base; add(5)` 会返回 `15`，若之后 `base` 被重新赋值，后续调用会传入调用点处的新值。若 lambda body 中出现 `ref(z)` / `cref(z)` 这类显式引用构造，且 `z` 是外层局部变量，则 `z` 会记录为引用捕获；直接调用 alias 时会传入外层 slot 地址，因此 lambda 内读取 `ref(z)()` 或直接读取 `z` 都会看到调用时外层 slot 的当前值。引用捕获 lambda 和引用捕获局部函数一样可以作为 runtime callable 返回或保存进容器，但编译器不保证被引用对象仍然存活。普通函数名也可用同样方式创建编译期别名，例如 `f = inc; f(1)`。普通函数、无捕获局部函数、无捕获 lambda、只按值捕获的局部函数/lambda，以及引用捕获局部函数/lambda 都可作为 runtime 函数值在局部变量间传递、作为普通参数传入并间接调用，例如 `f = inc; g = f; g(1)`、`return inc`、`return lambda (x: int64): x + 1`，或 `base = 10; return lambda (x: int64): x + base`。函数值类型注解当前写作 `callable[[T1, T2], R]`，例如 `def apply(f: callable[[int64], int64], x: int64) -> int64: return f(x)`。函数值调用会携带当前隐藏异常状态，因此通过函数值间接调用的普通 Cy 函数抛出 built-in exception 时，外层 `try/except` 可以正常捕获。函数值可作为普通平凡值放入 list、tuple 或 dict value 并在取出后调用，例如 `funcs: list[callable[[int64], int64]] = [inc]`、`funcs: list[callable[[int64], int64]] = [lambda (x: int64): x + 1]` 或 `funcs = (inc, dec)`。局部 callable 变量会在作用域清理时销毁其闭包环境；runtime callable 不定义 hash/equality，不能作为 dict key 或 set 元素。
 
 ---
 
@@ -613,6 +658,7 @@ f = lambda (x: int64): x + ref(z)()    # z 引用捕获
 - 拷贝赋值初始化：`__assign__(self, other: T)` — 新变量通过 `=` 从已有值初始化时调用。若未定义，编译器生成逐字段拷贝
 - 字段声明：在 `__init__` 中通过 `self.field = ...` 声明
 - 类支持泛型参数，可带类型约束与默认值：`class MyCls[T1, T2: int32 | float32 = int32]`
+- 类支持多个名义基类：`class C(A, B):`，基类按声明顺序线性化；protocol 条目可混写但不占用名义 layout
 - `ref[T]`、`cref[T]`、`uref`、`vref[T]` 都不拥有引用目标，离开作用域时不触发析构
 
 ```python
@@ -665,6 +711,30 @@ del p                           # 手动释放，触发 __del__
 
 若 `del` 的目标是名字（例如 `del p`），释放后会把该 ref slot 写为 `None`；语义分析会跟踪 definite-deleted ref 名字，顺序代码中的重复 `del p` 会编译时报错，重新赋值或重新声明后可再次 `del`。分支中只有当所有路径都 definite 删除同一个 ref 名字时，分支后才视为已删除；循环体中的删除不会传播到循环后，因为循环可能不执行。复杂表达式形式的 `del expr`，例如 `del holder.ptr` 或 `del factory()` 返回的 `ref[T]`，只释放当前求得的地址，不尝试把来源字段/表达式写回 `None`，也不做重复删除静态诊断。
 
+**多基类规则**：
+
+```python
+class A:
+    def __init__(self):
+        self.a = 1
+
+class B:
+    def __init__(self):
+        self.b = 2
+
+class C(A, B):
+    def __init__(self):
+        self.a = 10
+        self.b = 20
+        self.c = 30
+```
+
+class 头部可以声明多个名义基类，也可以混合 protocol 条目，例如 `class C(A, B, Speaker):`。名义基类按声明顺序线性化，基类字段排在派生类字段之前；非首基类的方法调用、`vref[Base]` 动态调用和从 vref cast 回 `ref[Base]` 时，receiver/pointer 会调整到对应 base 子对象。protocol 条目只表示结构化接口检查，不占用名义基类 layout。
+
+多名义基类是正式 class 语义，不应退回到“最多一个名义基类，其余只能是 protocol”的旧规则。若某个多继承布局暂时无法表达，应针对该形态给出明确诊断，而不是整体禁止 `class C(A, B):`。
+
+当前实现为保持 flat struct layout 可解释，保守拒绝以下多基类形态：多个基类引入同名字段；不同继承路径共享同一个祖先 class；需要通过字段名区分两个 base subobject 的 diamond/重复继承。后续若要支持这些形态，需要引入显式消歧语法或更完整的 base-subobject layout。
+
 ### 5.2 值拷贝 vs ref 绑定
 
 | 操作 | 语义 |
@@ -696,10 +766,29 @@ del p                           # 手动释放，触发 __del__
 
 子类方法覆盖父类同名方法，编译期静态决议。不采用 C++ 虚函数机制。
 
+`class C(A, B, ...)` 允许多个名义基类。protocol 出现在 class 头部时只表示结构化接口实现检查，不占用名义基类位置；因此 `class C(A, B, Speaker):` 中若 `A` / `B` 是 class、`Speaker` 是 protocol，则 `C` 同时名义继承 `A` 和 `B`，并显式承诺满足 `Speaker`。多个名义基类按声明顺序线性化，基类字段在派生类字段之前布局；实现可以对同名字段、重复祖先、diamond 或缺少消歧语法的布局报错，但不能把语言规则退回成“最多一个名义基类，其余只能是 protocol”。
+
+```python
+class A:
+    a: int64
+
+class B:
+    b: int64
+
+protocol Speaker:
+    def speak(self) -> str
+
+class C(A, B, Speaker):
+    c: int64
+
+    def speak(self) -> str:
+        return "C"
+```
+
 多态通过以下方式实现：
 - **鸭子类型**：函数不加类型约束，编译期对每种实参类型生成特化
 - **variant**：`variant[A, B]` 表示封闭类型集合，按 tag 和编译期已知候选做静态封闭派发
-- **`|` 约束**：函数参数用 `A | B`，编译器以 `variant[A, B]` 为最宽类型
+- **`|` 约束**：函数参数用 `A | B` 表示可接受的静态类型集合；它不是 tagged storage
 - **vref**：`vref[T]` 是显式动态引用，携带针对注解类型 `T` 的 vtable；方法调用先在 `T` 视角静态选中 overload slot，再通过 vtable 调用实际对象类型的 override
 
 ```python
@@ -718,8 +807,10 @@ d.speak()                      # "Woof!" — 静态决议，调用 Dog.speak
 def make_sound(a: variant[ref[Animal], ref[Dog]]):
     print(a.speak())           # variant 静态封闭派发
 
-make_sound(Dog())              # "Woof!"
-make_sound(Animal())           # "..."
+dog = Dog()
+animal = Animal()
+make_sound(ref(dog))           # "Woof!"
+make_sound(ref(animal))        # "..."
 
 # 开放/动态多态通过 vref 显式表达：
 def make_sound_dyn(a: vref[Animal]):
@@ -758,15 +849,17 @@ talk(Cat())                  # "Meow!" — Cat 继承自 Animal
 
 | 约束形式 | 语义 | 示例 |
 |---------|------|------|
-| `x: Animal`（参数类型） | 可接受 Animal 及其任意子类；在具体调用/实例化中形成对应的 variant 候选集合 | Animal 或任意子类实例 |
+| `x: Animal`（参数类型） | 可接受 Animal 及其任意子类；按普通静态约束或特化规则处理 | Animal 或任意子类实例 |
 | `T: Animal`（泛型约束） | 名义子类型（继承） | 仅 Animal 及其子类 |
 | `T: ProtocolName`（泛型约束） | 结构化方法签名约束；实际类型不需要显式继承 protocol，只需提供同名兼容方法 | 满足 protocol 方法集合的 class |
-| `x: A \| B`（联合约束） | variant 静态封闭派发 | A、B 或 variant 组合 |
+| `def f(x: A \| B)`（函数参数联合约束） | 可接受 A 或 B；不携带 runtime tag | A 或 B |
+| `x: A \| B`（存储类型） | 等价于 `variant[A, B]`；携带 runtime tag | A、B 或显式 variant value |
+| `x: variant[A, B]` | variant 静态封闭派发 | A、B 或显式 variant value |
 | `x: vref[Animal]`（虚引用） | 严格按照注解类型 Animal 的 vtable 进行动态派发，不展开为子类 variant | 显式传入 `vref[Animal](value)` |
 
-> 当 `x: Animal` 作为约束时，编译器可在具体调用/实例化中把实际可能出现的 `Animal` 及子类组合表示为 variant 候选集合，并走静态封闭派发。`vref[Animal]` 不按这个原则展开；它始终携带针对 `Animal` 注解类型的 vtable。
+> 当函数参数需要 runtime tag 分派时，应显式使用 `variant[...]`；`vref[Animal]` 始终携带针对 `Animal` 注解类型的 vtable。
 
-当前实现已支持顶层 `protocol Name:` 声明，protocol body 可包含无函数体 method signature，例如 `def score(self) -> int64`，也可包含默认方法实现，例如 `def score(self) -> int64: ...`。默认方法属于 protocol interface 视角，不会注入 class 的普通 method 表面；当 class 自己没有实现该 method 时，`vref[ProtocolName]` 动态调用会经由 protocol default body 执行，default body 内的 `self` 类型是 `vref[声明该默认方法的 Protocol]`，因此可调用同一 protocol 的其它 requirement。若 class 自己提供同名兼容 method，则 class method 优先于 default。protocol 也支持关联类型声明，例如 `type Item`，以及默认关联类型，例如 `type Item = int64`；class 可在 class body 中用 `type Item = str` 绑定或覆盖具体类型。关联类型 requirement 会随 protocol 继承合并，class 必须提供所有没有默认值的继承关联类型绑定才算满足该 protocol；多个父 protocol 提供同名默认且默认类型不一致时会编译时报错，除非子 protocol 用本地 `type Item = ...` 明确消解。protocol 方法签名可写 `Self.Item` 或同 protocol 内的裸 `Item` 引用关联类型，泛型约束和显式 protocol 实现检查会用 class 的具体绑定或 protocol 默认绑定替换后比较方法参数/返回类型。含关联类型签名的 protocol 可用于 runtime existential：裸 `ProtocolName` / `vref[ProtocolName]` 要求签名中出现的关联类型都有 protocol 默认值，且进入该 runtime vref 的实际 class 最终绑定与默认值一致；显式 `ProtocolName[Item = int64]` 或 `vref[ProtocolName[Item = int64]]` 会创建带约束的独立 runtime interface，实际 class 必须结构化满足 protocol 且关联类型绑定与约束一致。约束化 protocol 也参与 runtime reflection，`isinstance(value, ProtocolName[Item = int64])` 会按该约束过滤可匹配的实际 class。protocol 可继承一个或多个父 protocol，例如 `protocol LoudSpeaker(Speaker): ...` 或 `protocol Ranked(Named, Scored): ...`；子 protocol 的 requirement 是父 protocol requirements 与自身 methods/关联类型的扁平合并，多个父 protocol 提供同名且签名一致的方法时会去重，子 protocol 可用同名同签名 default method 覆盖父 default，签名冲突、继承非 protocol 或形成 protocol 继承环都会编译时报错。`T: ProtocolName` 可作为泛型参数约束参与 overload 选择；class 只要结构化提供所有没有默认实现的同名方法、所有必需关联类型绑定，且参数和返回类型兼容，即满足该 protocol，不需要继承或显式声明实现关系。class 也可以显式声明实现 protocol：`class Dog(Speaker):` 中若 `Speaker` 是 protocol，则它不会成为名义基类，只表示 `Dog` 必须满足 `Speaker`；`class Dog(Animal, Speaker):` 表示名义继承 `Animal` 并显式实现 `Speaker`。当前仍只支持一个名义基类，class 头部中除第一个名义基类外的其它条目必须是 protocol，否则编译时报错。`vref[ProtocolName](value)` 支持按合并后的 protocol 方法集合构造 runtime vtable，`value` 的 class 必须结构化满足该 protocol 及其父 protocol requirements，动态调用会经由 protocol signature slot 派发到实际 class method 或 protocol default method。普通变量和参数上的裸 `ProtocolName` 注解会规范化为非 owning `vref[ProtocolName]` 存储；把满足 protocol 的 class value 赋给这类变量或传给这类参数时，编译器会自动构造 vref，因此可写 `s: Speaker = Dog()` 或 `def talk(x: Speaker) -> int64: return x.speak()`。protocol 也可作为 runtime reflection target：`type(Speaker)` 返回 protocol type object 的稳定 type id；`isinstance(value, Speaker)` 会检查 value 的静态 class、vref actual type id 或 variant active member 是否结构化满足 `Speaker`。由于 vref 不拥有对象，函数返回 `ProtocolName` 时不能把本地 class value 自动包装后返回；必须返回一个已经存在的 `vref[ProtocolName]` 值，避免返回指向即将析构局部对象的悬垂引用。
+当前实现已支持顶层 `protocol Name:` 声明，protocol body 可包含无函数体 method signature，例如 `def score(self) -> int64`，也可包含默认方法实现，例如 `def score(self) -> int64: ...`。默认方法属于 protocol interface 视角，不会注入 class 的普通 method 表面；当 class 自己没有实现该 method 时，`vref[ProtocolName]` 动态调用会经由 protocol default body 执行，default body 内的 `self` 类型是 `vref[声明该默认方法的 Protocol]`，因此可调用同一 protocol 的其它 requirement。若 class 自己提供同名兼容 method，则 class method 优先于 default。protocol 也支持关联类型声明，例如 `type Item`，以及默认关联类型，例如 `type Item = int64`；class 可在 class body 中用 `type Item = str` 绑定或覆盖具体类型。关联类型 requirement 会随 protocol 继承合并，class 必须提供所有没有默认值的继承关联类型绑定才算满足该 protocol；多个父 protocol 提供同名默认且默认类型不一致时会编译时报错，除非子 protocol 用本地 `type Item = ...` 明确消解。protocol 方法签名可写 `Self.Item` 或同 protocol 内的裸 `Item` 引用关联类型，泛型约束和显式 protocol 实现检查会用 class 的具体绑定或 protocol 默认绑定替换后比较方法参数/返回类型。含关联类型签名的 protocol 可用于 runtime existential：裸 `ProtocolName` / `vref[ProtocolName]` 要求签名中出现的关联类型都有 protocol 默认值，且进入该 runtime vref 的实际 class 最终绑定与默认值一致；显式 `ProtocolName[Item = int64]` 或 `vref[ProtocolName[Item = int64]]` 会创建带约束的独立 runtime interface，实际 class 必须结构化满足 protocol 且关联类型绑定与约束一致。约束化 protocol 也参与 runtime reflection，`isinstance(value, ProtocolName[Item = int64])` 会按该约束过滤可匹配的实际 class。protocol 可继承一个或多个父 protocol，例如 `protocol LoudSpeaker(Speaker): ...` 或 `protocol Ranked(Named, Scored): ...`；子 protocol 的 requirement 是父 protocol requirements 与自身 methods/关联类型的扁平合并，多个父 protocol 提供同名且签名一致的方法时会去重，子 protocol 可用同名同签名 default method 覆盖父 default，签名冲突、继承非 protocol 或形成 protocol 继承环都会编译时报错。`T: ProtocolName` 可作为泛型参数约束参与 overload 选择；class 只要结构化提供所有没有默认实现的同名方法、所有必需关联类型绑定，且参数和返回类型兼容，即满足该 protocol，不需要继承或显式声明实现关系。class 也可以显式声明实现 protocol：`class Dog(Speaker):` 中若 `Speaker` 是 protocol，则它不会成为名义基类，只表示 `Dog` 必须满足 `Speaker`；`class Dog(Animal, Speaker):` 表示名义继承 `Animal` 并显式实现 `Speaker`。class 头部支持多个名义基类和多个 protocol 条目，例如 `class C(A, B, Speaker):`；名义基类按声明顺序线性化，基类字段在派生类字段之前布局，调用非首基类方法或构造 `vref[Base]` 动态调用时会调整 receiver 到对应 base 子对象。当前为避免无语法可消歧的布局，多个名义基类之间若引入同名字段，或通过不同路径共享同一个祖先 class，会编译时报错。`vref[ProtocolName](value)` 支持按合并后的 protocol 方法集合构造 runtime vtable，`value` 的 class 必须结构化满足该 protocol 及其父 protocol requirements，动态调用会经由 protocol signature slot 派发到实际 class method 或 protocol default method。普通变量和参数上的裸 `ProtocolName` 注解会规范化为非 owning `vref[ProtocolName]` 存储；把满足 protocol 的 class value 赋给这类变量或传给这类参数时，编译器会自动构造 vref，因此可写 `s: Speaker = Dog()` 或 `def talk(x: Speaker) -> int64: return x.speak()`。protocol 也可作为 runtime reflection target：`type(Speaker)` 返回 protocol type object 的稳定 type id；`isinstance(value, Speaker)` 会检查 value 的静态 class、vref actual type id 或 variant active member 是否结构化满足 `Speaker`。由于 vref 不拥有对象，函数返回 `ProtocolName` 时不能把本地 class value 自动包装后返回；必须返回一个已经存在的 `vref[ProtocolName]` 值，避免返回指向即将析构局部对象的悬垂引用。
 
 ### 5.6 类型作为一等公民
 
@@ -785,21 +878,38 @@ DogAlias = Dog
 d = DogAlias()              # 等价于 Dog()
 ```
 
-当前实现已支持普通函数名作为编译期别名和 runtime callable 值，也支持 class 名称别名第一阶段：`DogAlias = Dog` 会被记录为编译期 class alias，不分配运行时 storage；别名可用于构造调用 `DogAlias()`、变量/参数/返回类型注解、容器元素类型等类型位置，以及 `type(DogAlias)` 这类 class type object 反射，语义等价于原始 class `Dog`。class alias 支持 module scope 和函数局部词法 scope；局部 alias 只在定义所在 scope 及其后续可见子 scope 内解析，不泄漏到其它函数。module scope 和函数局部词法 scope 都支持显式 type-expression alias 第一阶段：`MyInt = int64`、`Nums = list[int64]`、`Vec3 = array[float64, 3]`、`Op = callable[[int64], int64]` 等 RHS 以 primitive、ref/cref/vref、container、variant/optional/const 或 callable 类型构造开头的声明会记录为编译期类型别名，不分配运行时 storage；`NoneType` 可作为类型别名 RHS，裸 `None` 始终按值处理。别名可用于变量/参数/返回类型注解和嵌套类型位置。module scope 和函数局部词法 scope 都支持类型别名之间的 `NAME = NAME` 转发，例如 `OtherInt = MyInt`，包括显式导入的 type alias 再导出；这类声明同样不分配 runtime storage，局部 alias 只在当前词法 scope 内可见。显式 `type[Class]` 类型注解、参数和返回类型也已支持第一阶段 class type object 值：`T: type[Dog] = Dog` 会把 `Dog` 或 class alias lower 为稳定 runtime type id，并可作为普通 `int64` ABI 值存储、传参、返回和比较；若 type object 的静态类型是唯一 class，`T(args...)` 会在编译期解析回该 class 并复用现有 constructor overload、RAII cleanup 和异常 ABI。显式 `variant[type[A], type[B]]` 注解下也可存储和重赋值 class type object 值，并用 `isinstance(t, type[A])` 按 active variant member 判断当前持有哪个 type object；此时 `type(t)` 返回的是 active member `type[A]` 的 type id，而不是内层 class `A` 的 type id。若 type object union 的所有成员 class 都能用同一组参数解析 constructor，则 `T(args...)` 会按 type-object variant tag 动态分派构造对应 class value，并返回 `variant[A, B]`；任一成员 constructor 不匹配都会编译时报错。简单 `if` / `elif` / `else` 中若所有可落地分支都对同一个新局部恰好一次写入 class 名称，例如各分支包含 `T = Dog` / `T = Cat`，当前也会自动把 `T` 建模为 `variant[type[Dog], type[Cat]]` 并支持后续 `T(args...)`；分支内可以有其它顶层语句，且完整嵌套 `if` / `elif` / `else` 中的同名 class type object 写入也可折叠进外层合流。带 `case _` 覆盖的 `match` 也支持同类合流：若所有可落到后续的 case body 都对同一个新局部恰好一次写入 class 名称，则后续可用 `T(args...)` 动态构造结果 variant；case guard 为 false 的路径会继续匹配后续 case，因此可参与这种合流。普通值合流也支持第一阶段：完整 `if` / `elif` / `else` 或带 `case _` 覆盖的 `match` 中，所有可落地分支若对同一个新局部恰好一次写入 primitive literal、`None`、简单 primitive 算术/比较表达式、非空且元素类型可静态确定的 list/dict/set literal、只包含平凡元素的 tuple literal、显式返回 primitive/`NoneType`/class value/list/dict/set 的直接普通函数或函数别名调用，或静态 class constructor call，会自动预声明为 `variant[...]` 并在各分支装箱，例如 `value = 1` / `value = 2.5` 得到 `variant[int64, float64]`，`value = 1 + 2` / `value = 2.5` 得到 `variant[int64, float64]`，`value = [1, 2]` / `value = {"a": 3}` 得到 `variant[list[int64], dict[str, int64]]`，`value = (1, 2)` / `value = (3.5, 4.5)` 得到 `variant[tuple[int64, int64], tuple[float64, float64]]`，`value = make_int()` / `value = make_float()` 或 `value = int_factory()` / `value = float_factory()` 可根据函数显式返回类型得到 `variant[int64, float64]`，`value = make_a()` / `value = make_b()` 可得到 `variant[A, B]`，`value = make_list()` / `value = make_dict()` 可得到 `variant[list[int64], dict[str, int64]]`，`value = 1` / `value = None` 得到 `variant[int64, None]`，`value = A()` / `value = B()` 得到 `variant[A, B]` 且按 active member 执行析构。没有 `else` 的隐式 fallthrough、无 wildcard 的 match、空 container literal、含 class/container/callable 等 owned member 的 tuple literal，或同一分支多次写入同名目标不参与该自动合流。无显式 `type[...]` 上下文的 `DogAlias = Dog` 仍保持编译期 class alias 语义。当前尚未支持把普通 class 名以外的一般 runtime 表达式提升为 type object 值，或把任意复杂表达式等一般变量赋值自动合流成 variant。
+当前实现已支持普通函数名作为编译期别名和 runtime callable 值，也支持 class 名称别名第一阶段：`DogAlias = Dog` 会被记录为编译期 class alias，不分配运行时 storage；别名可用于构造调用 `DogAlias()`、变量/参数/返回类型注解、容器元素类型等类型位置，以及 `type(DogAlias)` 这类 class type object 反射，语义等价于原始 class `Dog`。class alias 支持 module scope 和函数局部词法 scope；局部 alias 只在定义所在 scope 及其后续可见子 scope 内解析，不泄漏到其它函数。module scope 和函数局部词法 scope 都支持显式 type-expression alias 第一阶段：`MyInt = int64`、`Nums = list[int64]`、`Vec3 = array[float64, 3]`、`Op = callable[[int64], int64]` 等 RHS 以 primitive、ref/cref/vref、container、variant/optional/const 或 callable 类型构造开头的声明会记录为编译期类型别名，不分配运行时 storage；`NoneType` 可作为类型别名 RHS，裸 `None` 始终按值处理。别名可用于变量/参数/返回类型注解和嵌套类型位置。module scope 和函数局部词法 scope 都支持类型别名之间的 `NAME = NAME` 转发，例如 `OtherInt = MyInt`，包括显式导入的 type alias 再导出；这类声明同样不分配 runtime storage，局部 alias 只在当前词法 scope 内可见。显式 `type[Class]` 类型注解、参数和返回类型也已支持第一阶段 class type object 值：`T: type[Dog] = Dog` 会把 `Dog` 或 class alias lower 为稳定 runtime type id，并可作为普通 `int64` ABI 值存储、传参、返回和比较；若 type object 的静态类型是唯一 class，`T(args...)` 会在编译期解析回该 class 并复用现有 constructor overload、RAII cleanup 和异常 ABI。显式 `variant[type[A], type[B]]` 注解下也可存储和重赋值 class type object 值，并用 `isinstance(t, type[A])` 按 active variant member 判断当前持有哪个 type object；此时 `type(t)` 返回的是 active member `type[A]` 的 type id，而不是内层 class `A` 的 type id。若 type object variant 的所有成员 class 都能用同一组参数解析 constructor，则 `T(args...)` 会按 type-object variant tag 动态分派构造对应 class value，并返回 `variant[A, B]`；任一成员 constructor 不匹配都会编译时报错。
 
-完整一等类型设计中，变量、函数、类的类型由编译器推断：
+分支中产生不同类型的同名变量不再自动合流。需要 variant storage 时，必须在第一次写入或分支前显式声明：
+
+```python
+if cond:
+    value: A | B = A()
+else:
+    value = B()
+
+value2: variant[tuple[A, int64], tuple[B, int64]]
+if cond:
+    value2 = (A(), 1)
+else:
+    value2 = (B(), 2)
+```
+
+完整覆盖的 `if` / `elif` / `else` 和带 `case _` 的 `match` 中，只要某个分支第一次写入处显式声明了 `variant[...]`、`optional[...]` 或存储上下文的 `A | B`，后续分支对同名变量的写入会共享这份外层 storage 并自动装箱。没有显式声明时，`value = A()` / `value = B()` 会按普通变量重定义和赋值规则处理，不会推断成 `variant[A, B]`。无显式 `type[...]` 上下文的 `DogAlias = Dog` 仍保持编译期 class alias 语义。
+
+完整一等类型设计中，变量、函数、类的类型由编译器推断或由用户显式声明：
 - **编译期可确定具体类型** → 静态类型，如 `type[int64]`、`type[Dog]`
-- **编译期无法确定**（如条件分支产生不同类型） → 动态类型 `variant[type[A], type[B], ...]`
+- **需要在同一 storage 中保存多种可能类型** → 显式 `variant[...]` 或存储上下文的 `A | B`
 
 ```python
 if condition:
-    T = Dog           # T 类型为 variant[type[Dog], type[Cat]]
+    T: variant[type[Dog], type[Cat]] = Dog
 else:
     T = Cat
 obj = T()             # obj 类型为 variant[Dog, Cat]
 ```
 
-上例这种简单同名 class type object 分支合流已支持；显式 union 上的 `T(args...)` 也已支持，返回 `variant[Dog, Cat]`。完整嵌套 `if` 和带 wildcard 覆盖的 `match` 中的同类写入可参与合流；普通 primitive literal、`None`、简单 primitive 算术/比较表达式、非空且元素类型可静态确定的 list/dict/set literal、只包含平凡元素的 tuple literal、显式返回 primitive/`NoneType`/class value/list/dict/set 的直接普通函数或函数别名调用，以及静态 class constructor call 的完整 `if` 分支和带 wildcard 覆盖的 `match` case 合流也已支持。更一般的变量类型合流仍留给后续路径敏感推断。
+显式 type-object variant 上的 `T(args...)` 已支持，返回 `variant[Dog, Cat]`。自动 branch union inference 已从当前路线中移除；后续若重新引入，也应作为独立的可控推断规则，而不是默认把所有不同分支类型合成 variant。
 
 ---
 
@@ -1013,7 +1123,7 @@ from math import *
 import math
 ```
 
-语法层面它表示把导入语句交给对应 decorator handler 处理。当前 HIR 会保留 decorator 名称和调用参数元数据，import selection 阶段通过内建 handler registry 解释 decorator；目前唯一内建 handler 是无参数 `@overload`，`@overload` 和空调用形式 `@overload()` 等价。带非空参数的 `@overload(...)`、未知 import decorator，以及同一 import 上叠加多个 decorator 目前都会编译时报错；完整用户宏/装饰器机制留给后续实现。
+语法层面它表示把导入语句交给对应 decorator handler 处理。当前 HIR 会保留 decorator 名称和调用参数元数据，import selection 阶段通过内建 handler registry 解释 decorator；目前唯一内建 handler 是无参数 `@overload`，`@overload` 和空调用形式 `@overload()` 等价。同一 import 上重复叠加 `@overload` 是幂等的，语义仍是 overload import。带非空参数的 `@overload(...)`、未知 import decorator，以及不同 import decorator 的组合目前都会编译时报错；完整用户宏/装饰器机制留给后续实现。
 
 ### 8.2 导出
 
@@ -1158,12 +1268,12 @@ class Cat:
     def speak(self) -> str:
         return "Meow!"
 
-def make_sound(animal: Dog | Cat):
-    # | 约束：编译器生成 variant[Dog, Cat]，按 tag 静态封闭派发
+def make_sound(animal: variant[Dog, Cat]):
+    # 显式 variant：按 tag 静态封闭派发
     print(animal.speak())
 
-make_sound(Dog())              # "Woof!"
-make_sound(Cat())              # "Meow!"
+make_sound(variant[Dog, Cat](Dog()))  # "Woof!"
+make_sound(variant[Dog, Cat](Cat()))  # "Meow!"
 make_sound(variant[Dog, Cat](Dog()))  # "Woof!"
 
 # === 联合约束示例 ===

@@ -14,7 +14,6 @@ from cyc.hir.nodes import (
     HirModule,
     HirNameRef,
     HirParam,
-    HirPrimitiveType,
     HirProtocol,
     HirRefType,
     HirTry,
@@ -23,13 +22,14 @@ from cyc.hir.nodes import (
     HirUrefType,
     HirVarDecl,
     HirWhile,
-    PrimitiveKind,
 )
 from cyc.hir.protocol_defaults import protocol_default_function
 from cyc.mir.exception_abi import (
+    EXCEPTION_STATE_FIELDS,
     ExceptionStateSlots,
     HiddenExceptionStateParam,
     append_hidden_exception_params,
+    exception_state_slots,
     exception_state_value_type,
     function_uses_exception_abi,
     hidden_exception_param_vars,
@@ -86,6 +86,8 @@ class FunctionLoweringMixin:
                     continue
                 if self._is_varargs_template(decl):
                     continue
+                if self._is_union_param_template(decl):
+                    continue
                 mir_func = self._lower_function(decl)
                 mir.functions.append(mir_func)
             elif isinstance(decl, HirClass):
@@ -116,6 +118,8 @@ class FunctionLoweringMixin:
                     for member in decl.members:
                         if not isinstance(member, HirFunction):
                             continue
+                        if self._is_union_param_template(member):
+                            continue
                         if method_uses_exception_abi(member):
                             names.add(f"{decl.name}__{member.name}")
                 elif isinstance(decl, HirProtocol):
@@ -130,12 +134,21 @@ class FunctionLoweringMixin:
                 continue
             if self._is_varargs_template(decl):
                 continue
+            if self._is_union_param_template(decl):
+                continue
             names.add(decl.name)
         return names
 
     def _is_varargs_template(self, func: HirFunction) -> bool:
         """Static *args calls are lowered through generated fixed-arity instances."""
         return any(param.is_args for param in func.params)
+
+    def _is_union_param_template(self, func: HirFunction) -> bool:
+        """Static union-constraint calls are lowered through concrete instances."""
+        return (
+            getattr(func, "_union_param_template", False)
+            and not getattr(func, "_union_param_instance", False)
+        )
 
     def _is_class_member_alias(self, func: HirFunction) -> bool:
         if not func.params or func.params[0].name != 'self':
@@ -151,6 +164,8 @@ class FunctionLoweringMixin:
         """Lower class methods as functions with mangled names."""
         for member in cls.members:
             if isinstance(member, HirFunction):
+                if self._is_union_param_template(member):
+                    continue
                 member.name = f"{cls.name}__{member.name}"
                 mir_func = self._lower_method(member, cls)
                 mir.functions.append(mir_func)
@@ -248,18 +263,14 @@ class FunctionLoweringMixin:
         state_var = MirVar(name=f"%{name}", type=exception_state_value_type())
         self._current_func.locals.append(state_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=state_var))
-        slots = ExceptionStateSlots(
-            flag=MirVar(name=f"%{name}_flag", type=HirPrimitiveType(kind=PrimitiveKind.INT64)),
-            type_id=MirVar(name=f"%{name}_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64)),
-            message=MirVar(name=f"%{name}_message", type=HirPrimitiveType(kind=PrimitiveKind.STR)),
-            payload=MirVar(name=f"%{name}_payload", type=HirUrefType()),
-            abi_arg=state_var,
-        )
+        slots = exception_state_slots(name, abi_arg=state_var)
         self._bind_exception_state_field_slots(state_var, slots)
-        self._store_int64(slots.flag, 0, f"{name}_off")
-        self._store_int64(slots.type_id, 0, f"{name}_type_none")
-        self._store_empty_str(slots.message, f"{name}_message_empty")
-        self._store_null_payload(slots.payload)
+        self._store_inactive_exception_state(
+            slots,
+            flag_name=f"{name}_off",
+            type_name=f"{name}_type_none",
+            message_name=f"{name}_message_empty",
+        )
         return slots
 
     def _store_null_payload(self, payload_slot: MirVar) -> None:
@@ -273,12 +284,13 @@ class FunctionLoweringMixin:
         ))
 
     def _bind_exception_state_field_slots(self, state_addr: MirVar, slots: ExceptionStateSlots) -> None:
-        for index, slot in enumerate(slots.field_slots()):
+        slot_by_name = slots.as_meta()
+        for field in EXCEPTION_STATE_FIELDS:
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.GEP,
-                dest=slot,
+                dest=slot_by_name[field.name],
                 lhs=MirOperand(kind="var", value=state_addr),
-                rhs=MirOperand(kind="const", value=index),
+                rhs=MirOperand(kind="const", value=field.index),
             ))
 
     def _patch_exception_abi_calls(self, mir: MirModule) -> None:

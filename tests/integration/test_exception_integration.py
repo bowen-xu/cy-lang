@@ -154,6 +154,489 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertRegex(ir, r"str_codepoints\d+_cp_truncated_trap:")
         self.assertIn('call void @"cy_panic_null_ref"()', ir)
 
+    def test_str_grapheme_len_counts_ascii_clusters(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "hello"
+                return value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_ascii"), 5)
+
+    def test_str_grapheme_len_merges_combining_marks(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "éö"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_combining"), 42)
+
+    def test_str_grapheme_len_merges_supplementary_variation_selector(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "漢󠄀"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_variation_sup"), 21)
+
+    def test_str_grapheme_len_merges_spacing_marks(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "का"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_spacing_mark"), 21)
+
+    def test_str_grapheme_len_merges_devanagari_virama(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "क्"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_devanagari_virama"), 21)
+
+    def test_str_grapheme_len_merges_bengali_virama(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ক্"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_bengali_virama"), 21)
+
+    def test_str_grapheme_len_merges_tamil_virama(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "க்"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_tamil_virama"), 21)
+
+    def test_str_grapheme_len_merges_gujarati_virama(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ક્"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_gujarati_virama"), 21)
+
+    def test_str_grapheme_len_merges_gurmukhi_virama(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ਕ੍"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_gurmukhi_virama"), 21)
+
+    def test_str_grapheme_len_merges_odia_virama(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "କ୍"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_odia_virama"), 21)
+
+    def test_str_grapheme_len_merges_malayalam_virama(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ക്"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_malayalam_virama"), 21)
+
+    def test_str_grapheme_len_merges_telugu_virama(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "క్"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_telugu_virama"), 21)
+
+    def test_str_grapheme_len_merges_kannada_virama(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ಕ್"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_kannada_virama"), 21)
+
+    def test_str_grapheme_len_merges_sinhala_virama(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ක්"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_sinhala_virama"), 21)
+
+    def test_str_grapheme_len_merges_tagalog_vowel_sign(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ᜃᜒ"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_tagalog_vowel"), 21)
+
+    def test_str_grapheme_len_merges_buginese_vowel_sign(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ᨀᨗ"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_buginese_vowel"), 21)
+
+    def test_str_grapheme_len_merges_tai_tham_mark(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ᨠᩘ"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_tai_tham_mark"), 21)
+
+    def test_str_grapheme_len_merges_balinese_virama(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ᬓ᭄"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_balinese_virama"), 21)
+
+    def test_str_grapheme_len_merges_vedic_tone(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "क᳐"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_vedic_tone"), 21)
+
+    def test_str_grapheme_len_merges_javanese_vowel_sign(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ꦏꦶ"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_javanese_vowel"), 21)
+
+    def test_str_grapheme_len_merges_additional_brahmic_marks(self):
+        cases = [
+            ("lepcha_mark", [0x1C00, 0x1C27]),
+            ("sundanese_mark", [0x1B8A, 0x1BA2]),
+            ("batak_mark", [0x1BC0, 0x1BE8]),
+            ("brahmi_mark", [0x11005, 0x11038]),
+            ("kaithi_mark", [0x11083, 0x110B0]),
+            ("sharada_mark", [0x11183, 0x11127]),
+        ]
+        for name, codepoints in cases:
+            with self.subTest(name=name):
+                value = "".join(chr(cp) for cp in codepoints)
+                module, ir = compile_source(f"""
+                    def main() -> int64:
+                        value = "{value}"
+                        return value.codepoint_len() * 10 + value.grapheme_len()
+                """)
+
+                linked = link_support_into_module(ir)
+                self.assertEqual(jit_execute(linked, f"str_grapheme_len_{name}"), 21)
+
+    def test_str_grapheme_len_merges_additional_script_marks(self):
+        cases = [
+            ("samaritan_mark", [0x0800, 0x0816]),
+            ("mandaic_mark", [0x0840, 0x0859]),
+            ("ethiopic_mark", [0x12A0, 0x135D]),
+            ("mongolian_variation", [0x1820, 0x180B]),
+            ("limbu_mark", [0x1900, 0x1920]),
+            ("new_tai_lue_mark", [0x1980, 0x19B0]),
+            ("bopomofo_tone", [0x3105, 0x302A]),
+            ("kana_voicing_mark", [0x304B, 0x3099]),
+            ("cyrillic_combining_mark", [0x0430, 0xA66F]),
+        ]
+        for name, codepoints in cases:
+            with self.subTest(name=name):
+                value = "".join(chr(cp) for cp in codepoints)
+                module, ir = compile_source(f"""
+                    def main() -> int64:
+                        value = "{value}"
+                        return value.codepoint_len() * 10 + value.grapheme_len()
+                """)
+
+                linked = link_support_into_module(ir)
+                self.assertEqual(jit_execute(linked, f"str_grapheme_len_{name}"), 21)
+
+    def test_str_grapheme_len_merges_thai_tone_mark(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ก้"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_thai_tone"), 21)
+
+    def test_str_grapheme_len_merges_myanmar_asat(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "က်"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_myanmar_asat"), 21)
+
+    def test_str_grapheme_len_merges_khmer_sign(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ក់"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_khmer_sign"), 21)
+
+    def test_str_grapheme_len_merges_tibetan_vowel_sign(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ཀཱ"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_tibetan_vowel"), 21)
+
+    def test_str_grapheme_len_merges_arabic_sukun(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "نْ"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_arabic_sukun"), 21)
+
+    def test_str_grapheme_len_merges_hebrew_shin_dot(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "שׁ"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_hebrew_shin_dot"), 21)
+
+    def test_str_grapheme_len_merges_syriac_mark(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ܒ݁"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_syriac_mark"), 21)
+
+    def test_str_grapheme_len_merges_thaana_vowel(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ހަ"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_thaana_vowel"), 21)
+
+    def test_str_grapheme_len_merges_crlf_boundary(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "a\\r\\nb"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_crlf"), 43)
+
+    def test_str_grapheme_len_merges_zero_width_non_joiner(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "a‌b"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_zwnj"), 32)
+
+    def test_str_grapheme_len_breaks_after_control_before_extend(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "\\ń"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_control_extend"), 22)
+
+    def test_str_grapheme_len_keeps_crlf_but_breaks_after_lf(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "\\r\\ń"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_crlf_extend"), 32)
+
+    def test_str_grapheme_len_merges_hangul_jamo_sequence(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "각"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_hangul_jamo"), 31)
+
+    def test_str_grapheme_len_merges_hangul_syllable_and_trailing_jamo(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "각"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_hangul_syllable"), 21)
+
+    def test_str_grapheme_len_merges_prepend_with_following_scalar(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "؀A"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_prepend"), 21)
+
+    def test_str_grapheme_len_merges_zwj_emoji_sequence(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "👨‍👩"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_zwj"), 31)
+
+    def test_str_grapheme_len_merges_emoji_modifier_before_zwj_sequence(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "👨🏻‍👩"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_emoji_modifier_zwj"), 41)
+
+    def test_str_grapheme_len_does_not_merge_plain_scalar_after_zwj(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "a‍b"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_plain_zwj"), 32)
+
+    def test_str_grapheme_len_pairs_regional_indicator_flags(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "🇨🇳"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_flag"), 21)
+
+    def test_str_grapheme_len_starts_new_cluster_after_regional_indicator_pair(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "🇨🇳🇺"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_odd_flag"), 32)
+
+    def test_str_grapheme_len_merges_emoji_tag_sequence(self):
+        tag_flag = "".join(chr(cp) for cp in [
+            0x1F3F4,
+            0xE0067,
+            0xE0062,
+            0xE0073,
+            0xE0063,
+            0xE0074,
+            0xE007F,
+        ])
+        module, ir = compile_source(f"""
+            def main() -> int64:
+                value = "{tag_flag}"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_tag_flag"), 71)
+
+    def test_str_grapheme_len_works_on_borrowed_byte_slice(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "xéy"
+                part = value.byte_slice(1, 4)
+                return part.codepoint_len() * 10 + part.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_slice"), 21)
+
+    def test_str_grapheme_len_rejects_arguments(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value = "hello"
+                    return value.grapheme_len(0)
+            """)
+
     def test_str_subscript_read_is_rejected(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
@@ -994,6 +1477,41 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "user_exception_message_field_assign"), 2)
 
+    def test_user_exception_type_id_field_takes_precedence_over_state_view(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, type_id: int64):
+                    self.type_id = type_id
+
+            def main() -> int64:
+                try:
+                    raise MyError(71)
+                except MyError as e:
+                    e.type_id = e.type_id + 1
+                    return e.type_id
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_type_id_field"), 72)
+
+    def test_user_exception_payload_field_takes_precedence_over_state_view(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, payload: int64):
+                    self.payload = payload
+
+            def main() -> int64:
+                try:
+                    raise MyError(73)
+                except MyError as e:
+                    return e.payload
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_payload_field"), 73)
+
     def test_user_exception_can_raise_default_constructible_class_name(self):
         module, ir = compile_source("""
             class MyError(Exception):
@@ -1178,6 +1696,101 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn("new_obj_copy", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "user_exception_value_raise"), 52)
+
+    def test_user_exception_cref_value_can_be_raised_by_heap_copy(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def main() -> int64:
+                err = MyError(81)
+                borrowed: cref[MyError] = err
+                try:
+                    raise borrowed
+                except MyError as e:
+                    return e.code
+                return 0
+        """)
+
+        self.assertIn("new_obj_copy", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_cref_value_raise"), 81)
+
+    def test_raise_destructible_exception_cref_heap_copies_without_moving_source(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            def run() -> int64:
+                global destroyed
+                err = MyError(82)
+                borrowed: cref[MyError] = err
+                try:
+                    raise borrowed
+                except MyError as e:
+                    return e.code + destroyed * 100
+                return 0
+
+            def main() -> int64:
+                value = run()
+                return value + destroyed * 1000
+        """)
+
+        self.assertIn("new_obj_copy", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "destructible_exception_cref_copy"), 2082)
+
+    def test_user_exception_cref_field_can_be_raised_by_heap_copy(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+            class Holder:
+                def __init__(self, err: cref[MyError]):
+                    self.err = err
+
+            def main() -> int64:
+                err = MyError(92)
+                holder = Holder(err)
+                try:
+                    raise holder.err
+                except MyError as e:
+                    return e.code
+                return 0
+        """)
+
+        self.assertIn("new_obj_copy", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_cref_field_raise"), 92)
+
+    def test_user_exception_cref_subscript_can_be_raised_by_heap_copy(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def main() -> int64:
+                err = MyError(93)
+                items: list[cref[MyError]] = [err]
+                try:
+                    raise items[0]
+                except MyError as e:
+                    return e.code
+                return 0
+        """)
+
+        self.assertIn("new_obj_copy", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_cref_subscript_raise"), 93)
 
     def test_raise_ref_requires_base_exception_subclass(self):
         with self.assertRaises(ModuleLoadError):
@@ -2148,6 +2761,42 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     def __del__(self):
                         f: callable[[int64], int64] = inc
                         f(1)
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_exception_propagating_vref_method(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Base:
+                    def fail(self):
+                        raise RuntimeError
+
+                class Box(Base):
+                    def __del__(self):
+                        v: vref[Base] = vref[Base](self)
+                        v.fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_exception_propagating_protocol_vref_method(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                protocol Failable:
+                    def fail(self)
+
+                class Box:
+                    def fail(self):
+                        raise RuntimeError
+
+                    def __del__(self):
+                        v: vref[Failable] = vref[Failable](self)
+                        v.fail()
 
                 def main() -> int64:
                     b = Box()

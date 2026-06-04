@@ -13,7 +13,10 @@ class StatementInferenceMixin:
             self._resolve_type_alias(stmt)
         elif isinstance(stmt, HirReturn):
             if stmt.value:
-                self._infer_expr(stmt.value)
+                if self._current_return_type and isinstance(stmt.value, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+                    stmt.value = self._infer_storage_expr(stmt.value, self._current_return_type)
+                else:
+                    self._infer_expr(stmt.value)
                 if self._infer_current_return_type and self._current_return_type is None:
                     self._current_return_type = stmt.value.resolved_type
                 if self._current_return_type is None:
@@ -23,10 +26,7 @@ class StatementInferenceMixin:
                     if protocol_return is not None:
                         self._check_protocol_return_value(protocol_return, stmt.value)
                         stmt.value = self._coerce_protocol_value(protocol_return, stmt.value)
-                    stmt.value = self._coerce_type_object_value(stmt.value, self._current_return_type)
-                    stmt.value = self._coerce_cref_rvalue(stmt.value, self._current_return_type)
-                    if self._is_variant_target(self._current_return_type) and not isinstance(stmt.value, HirVariantConsExpr):
-                        stmt.value = self._box_variant_expr(self._current_return_type, stmt.value)
+                    stmt.value = self._coerce_storage_value(stmt.value, self._current_return_type)
                     self._check_function_value_runtime_escape(self._current_return_type, stmt.value, context="return")
                     self._check_assignable(self._current_return_type, stmt.value.resolved_type)
             elif self._current_return_type and not self._is_none_type(self._current_return_type):
@@ -69,7 +69,7 @@ class StatementInferenceMixin:
         elif isinstance(stmt.target, HirCall):
             self._infer_expr(stmt.target.callee)
         elif isinstance(stmt.target, HirSubscript):
-            self._infer_subscript_assignment(stmt.target, stmt.value)
+            stmt.value = self._infer_subscript_assignment(stmt.target, stmt.value)
 
     def _infer_name_assignment(self, target_expr: HirNameRef, value: HirExpression) -> HirExpression:
         target = target_expr.resolved_def
@@ -132,7 +132,7 @@ class StatementInferenceMixin:
         self._assigned.add(target_expr.name)
         self._mark_ref_reassigned(target_expr.name)
 
-    def _infer_subscript_assignment(self, target: HirSubscript, value: HirExpression) -> None:
+    def _infer_subscript_assignment(self, target: HirSubscript, value: HirExpression) -> HirExpression:
         self._infer_expr(target)
         if isinstance(target.index, HirSlice):
             target_type = self._resolve_type(target.resolved_type)
@@ -141,8 +141,13 @@ class StatementInferenceMixin:
                 raise self._type_error_cls("Slice assignment currently requires list[T] = list[T]")
             self._check_assignable(target_type, value_type)
             self._check_simple_slice_assignment(target.index)
-            return
+            return value
+        obj_type = self._resolve_type(target.obj.resolved_type)
+        if isinstance(obj_type, HirDictType):
+            target.index = self._coerce_storage_value(target.index, obj_type.key)
+        value = self._coerce_storage_value(value, target.resolved_type)
         self._check_assignable(target.resolved_type, value.resolved_type)
+        return value
 
     def _infer_del_stmt(self, stmt: HirDel) -> None:
         self._infer_expr(stmt.target)

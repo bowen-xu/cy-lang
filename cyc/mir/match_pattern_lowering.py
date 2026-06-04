@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.hir.class_layout import class_base_field_offset
 from cyc.hir.match_patterns import (
     tuple_pattern_fixed_element_indexes,
     tuple_pattern_matching_tuple_members,
@@ -185,7 +186,7 @@ class MatchPatternLoweringMixin:
         if self._class_pattern_type_matches(subject_type, class_type):
             subject_slot.type = subject_slot.type or subject_type
             subject_slot.type_hint = subject_slot.type_hint or subject_type.name
-            return subject_slot
+            return self._adjust_class_pattern_addr(subject_slot, subject_type, class_type)
         if isinstance(subject_type, (HirRefType, HirCrefType)):
             inner_type = self._canonical_type(subject_type.inner)
             if not self._class_pattern_type_matches(inner_type, class_type):
@@ -198,7 +199,7 @@ class MatchPatternLoweringMixin:
                 dest=subject_addr,
                 lhs=MirOperand(kind="var", value=subject_slot),
             ))
-            return subject_addr
+            return self._adjust_class_pattern_addr(subject_addr, inner_type, class_type)
         if isinstance(subject_type, HirVrefType):
             inner_type = self._canonical_type(subject_type.inner)
             if not (
@@ -222,6 +223,7 @@ class MatchPatternLoweringMixin:
                 lhs=MirOperand(kind="var", value=subject_value),
                 rhs=MirOperand(kind="const", value={
                     "extract_object": True,
+                    "target_type": class_type,
                     **self._vref_extract_type_check_meta(inner_type, class_type),
                 }),
             ))
@@ -233,9 +235,10 @@ class MatchPatternLoweringMixin:
             if len(member_indexes) > 1:
                 raise TypeError("class match pattern on variant subject must match exactly one class member")
             member_index = member_indexes[0]
+            member_type = self._canonical_type(subject_type.members[member_index])
             member_addr = self._current_func.new_var("match_class_subject")
-            member_addr.type = class_type
-            member_addr.type_hint = class_type.name
+            member_addr.type = member_type
+            member_addr.type_hint = self._class_name_from_type(member_type)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.VARIANT_MEMBER_ADDR,
                 dest=member_addr,
@@ -243,11 +246,42 @@ class MatchPatternLoweringMixin:
                 rhs=MirOperand(kind="const", value={
                     "variant_type": subject_type,
                     "member_index": member_index,
-                    "member_type": class_type,
+                    "member_type": member_type,
                 }),
             ))
-            return member_addr
+            return self._adjust_class_pattern_addr(member_addr, member_type, class_type)
         return subject_slot
+
+    def _adjust_class_pattern_addr(self, class_addr: MirVar, actual_type, pattern_type: HirUnresolvedType) -> MirVar:
+        actual_type = self._canonical_type(actual_type)
+        if not isinstance(actual_type, HirUnresolvedType):
+            return class_addr
+        if actual_type.name == pattern_type.name:
+            class_addr.type = class_addr.type or pattern_type
+            class_addr.type_hint = class_addr.type_hint or pattern_type.name
+            return class_addr
+        actual_cls = self._classes.get(actual_type.name)
+        if actual_cls is None:
+            return class_addr
+        offset = class_base_field_offset(actual_cls, pattern_type.name, self._classes)
+        if offset is None or offset == 0:
+            class_addr.type = pattern_type
+            class_addr.type_hint = pattern_type.name
+            return class_addr
+        base_addr = self._current_func.new_var("match_base_class_subject")
+        base_addr.type = pattern_type
+        base_addr.type_hint = pattern_type.name
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CLASS_BASE_ADDR,
+            dest=base_addr,
+            lhs=MirOperand(kind="var", value=class_addr),
+            rhs=MirOperand(kind="const", value={
+                "actual_type": actual_type,
+                "target_type": pattern_type,
+                "field_offset": offset,
+            }),
+        ))
+        return base_addr
 
     def _vref_extract_type_check_meta(self, inner_type, class_type: HirUnresolvedType) -> dict:
         if self._class_pattern_type_matches(class_type, inner_type):

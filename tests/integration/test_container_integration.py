@@ -252,6 +252,43 @@ class ContainerIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_str_key"), 1)
 
+    def test_set_variant_element_uses_tagged_hash_and_equality(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: set[int64 | float64] = {1}
+                values.add(1.0)
+                values.add(1)
+                total = len(values)
+                if 1 in values:
+                    total = total + 10
+                if 1.0 in values:
+                    total = total + 100
+                if 2 not in values:
+                    total = total + 1000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "set_variant_element"), 1112)
+        self.assertIn("__cy_hash_variant_int64_float64", ir)
+        self.assertIn("__cy_eq_variant_int64_float64", ir)
+
+    def test_dict_variant_key_uses_tagged_hash_and_equality(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64 | str, int64] = {1: 10, "1": 20}
+                values[1] = 30
+                total = values[1] + values["1"] + len(values)
+                if 2 not in values:
+                    total = total + 100
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_variant_key"), 152)
+        self.assertIn("__cy_hash_variant_int64_str", ir)
+        self.assertIn("__cy_eq_variant_int64_str", ir)
+
     def test_empty_dict_uses_declared_key_and_value_types(self):
         module, ir = compile_source("""
             def main() -> int64:

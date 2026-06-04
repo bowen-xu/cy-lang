@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
+from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.nodes import (
     HirCall,
     HirNameRef,
@@ -14,7 +15,15 @@ from cyc.hir.nodes import (
     HirUrefType,
     PrimitiveKind,
 )
-from cyc.mir.exception_abi import ExceptionStateSlots, builtin_exception_type_id
+from cyc.mir.exception_abi import (
+    ExceptionStateSlots,
+    ExceptionStateValues,
+    builtin_exception_type_id,
+    except_binding_state,
+    exception_record_field,
+    exception_record_value_type,
+    set_except_binding_state,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.scalar_slots import ScalarSlotLoweringMixin
 
@@ -61,7 +70,12 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
     def _is_stop_iteration_raise(self, stmt: HirRaise) -> bool:
         if stmt.expr is None:
             return False
-        return self._raise_exception_name(stmt) == "StopIteration"
+        expr = stmt.expr
+        if isinstance(expr, HirNameRef):
+            return expr.name == "StopIteration"
+        if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
+            return expr.callee.name == "StopIteration"
+        return False
 
     def _raise_exception_name(self, stmt: HirRaise) -> str:
         expr = stmt.expr
@@ -196,14 +210,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
 
         self._current_block = unmatched_block
         if outer_exc_state is not None:
-            exc_type_value = self._load_int64(exc_state.type_id, "unmatched_exc_type")
-            exc_message_value = self._load_str(exc_state.message, "unmatched_exc_message")
-            exc_payload_value = self._load_payload(exc_state.payload, "unmatched_exc_payload")
-            self._store_int64(outer_exc_state.flag, 1, "outer_exc_on")
-            self._store_var_int64(outer_exc_state.type_id, exc_type_value)
-            self._store_var(outer_exc_state.message, exc_message_value)
-            self._store_var(outer_exc_state.payload, exc_payload_value)
-            outer_exc_state.payload_class_name = exc_state.payload_class_name
+            self._copy_exception_state(exc_state, outer_exc_state, "unmatched_exc", flag_name="outer_exc_on")
             self._emit_exception_transfer(outer_exc_state, emit_pending_destructors=True)
         else:
             self._emit_active_finally_bodies()
@@ -245,52 +252,28 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         self._var_map[as_name] = alloc
         if except_decl is not None:
             except_decl.resolved_type = ref_type
-            except_decl._except_message_slot = exc_state.message
-            except_decl._except_type_id_slot = exc_state.type_id
-            except_decl._except_payload_slot = exc_state.payload
-            except_decl._except_payload_class_name = exc_state.payload_class_name
+            set_except_binding_state(except_decl, exc_state, payload_class_name=exc_state.payload_class_name)
 
     def _bind_exception_record_as_name(self, as_name: str, except_decl, exc_state: ExceptionStateSlots) -> None:
-        record_type = HirUnresolvedType(name="ExceptionRecord")
+        record_type = exception_record_value_type()
         alloc = MirVar(name=f"%{as_name}_addr", type=record_type)
         self._current_func.locals.append(alloc)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
         exc_message_value = self._load_str(exc_state.message, f"{as_name}_message")
-        message_slot = self._current_func.new_var(f"{as_name}_record_message_slot")
-        message_slot.type = HirPrimitiveType(kind=PrimitiveKind.STR)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=message_slot,
-            lhs=MirOperand(kind="var", value=alloc),
-            rhs=MirOperand(kind="const", value=0),
-        ))
+        message_slot = self._exception_record_field_slot(alloc, "message", f"{as_name}_record_message_slot")
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=exc_message_value),
             rhs=MirOperand(kind="var", value=message_slot),
         ))
         exc_type_value = self._load_int64(exc_state.type_id, f"{as_name}_type_id")
-        type_slot = self._current_func.new_var(f"{as_name}_record_type_slot")
-        type_slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=type_slot,
-            lhs=MirOperand(kind="var", value=alloc),
-            rhs=MirOperand(kind="const", value=1),
-        ))
+        type_slot = self._exception_record_field_slot(alloc, "type_id", f"{as_name}_record_type_slot")
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=exc_type_value),
             rhs=MirOperand(kind="var", value=type_slot),
         ))
-        record_payload_slot = self._current_func.new_var(f"{as_name}_record_payload_slot")
-        record_payload_slot.type = HirUrefType()
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=record_payload_slot,
-            lhs=MirOperand(kind="var", value=alloc),
-            rhs=MirOperand(kind="const", value=2),
-        ))
+        record_payload_slot = self._exception_record_field_slot(alloc, "payload", f"{as_name}_record_payload_slot")
         exc_payload_value = self._load_payload(exc_state.payload, f"{as_name}_payload")
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
@@ -300,27 +283,17 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         self._var_map[as_name] = alloc
         if except_decl is not None:
             except_decl.resolved_type = record_type
-            except_decl._except_message_slot = exc_state.message
-            except_decl._except_type_id_slot = exc_state.type_id
-            except_decl._except_payload_slot = exc_state.payload
-            except_decl._except_payload_class_name = None
+            set_except_binding_state(except_decl, exc_state, payload_class_name=None)
 
     def _lower_bare_raise(self) -> None:
         if not self._except_exception_type_stack:
             raise TypeError("bare raise is only valid inside except")
         caught_state = self._except_exception_type_stack[-1]
-        exc_type_value = self._load_int64(caught_state.type_id, "bare_raise_exc_type")
-        exc_message_value = self._load_str(caught_state.message, "bare_raise_exc_message")
-        exc_payload_value = self._load_payload(caught_state.payload, "bare_raise_exc_payload")
         if self._exc_state is None:
             self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
             return
 
-        self._store_int64(self._exc_state.flag, 1, "exc_on")
-        self._store_var_int64(self._exc_state.type_id, exc_type_value)
-        self._store_var(self._exc_state.message, exc_message_value)
-        self._store_var(self._exc_state.payload, exc_payload_value)
-        self._exc_state.payload_class_name = caught_state.payload_class_name
+        self._copy_exception_state(caught_state, self._exc_state, "bare_raise_exc", flag_name="exc_on")
         self._emit_exception_transfer(self._exc_state, emit_pending_destructors=True)
 
     def _is_except_binding_reraise(self, stmt: HirRaise) -> bool:
@@ -339,26 +312,28 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if self._active_except_binding_decl() is not except_decl:
             self._emit_active_caught_exception_payload_cleanup()
 
-        type_slot = getattr(except_decl, "_except_type_id_slot", None)
-        message_slot = getattr(except_decl, "_except_message_slot", None)
-        payload_slot = getattr(except_decl, "_except_payload_slot", None)
-        if type_slot is None or message_slot is None or payload_slot is None:
+        binding_state = except_binding_state(except_decl)
+        if binding_state is None:
             raise TypeError("except binding is missing exception state slots")
 
-        payload_class_name = getattr(except_decl, "_except_payload_class_name", None)
         if self._exc_state is None:
-            self._emit_exception_payload_cleanup_by_slots(payload_slot, type_slot, payload_class_name)
+            self._emit_exception_payload_cleanup_by_slots(
+                binding_state.payload,
+                binding_state.type_id,
+                binding_state.payload_class_name,
+            )
             self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
             return
 
-        exc_type_value = self._load_int64(type_slot, "except_raise_exc_type")
-        exc_message_value = self._load_str(message_slot, "except_raise_exc_message")
-        exc_payload_value = self._load_payload(payload_slot, "except_raise_exc_payload")
-        self._store_int64(self._exc_state.flag, 1, "exc_on")
-        self._store_var_int64(self._exc_state.type_id, exc_type_value)
-        self._store_var(self._exc_state.message, exc_message_value)
-        self._store_var(self._exc_state.payload, exc_payload_value)
-        self._exc_state.payload_class_name = payload_class_name
+        self._copy_exception_slots_to_state(
+            binding_state.type_id,
+            binding_state.message,
+            binding_state.payload,
+            self._exc_state,
+            "except_raise_exc",
+            payload_class_name=binding_state.payload_class_name,
+            flag_name="exc_on",
+        )
         self._emit_exception_transfer(self._exc_state, emit_pending_destructors=True)
 
     def _is_exception_record_raise(self, stmt: HirRaise) -> bool:
@@ -369,20 +344,25 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
             return
         record_addr = self._lower_lvalue_addr(stmt.expr) if self._is_lowerable_lvalue_expr(stmt.expr) else self._lower_record_temp_addr(stmt.expr)
-        message_value = self._load_exception_record_field(record_addr, 0, HirPrimitiveType(kind=PrimitiveKind.STR), "record_raise_message")
-        type_value = self._load_exception_record_field(record_addr, 1, HirPrimitiveType(kind=PrimitiveKind.INT64), "record_raise_type")
-        payload_value = self._load_exception_record_field(record_addr, 2, HirUrefType(), "record_raise_payload")
+        message_value = self._load_exception_record_field(record_addr, "message", "record_raise_message")
+        type_value = self._load_exception_record_field(record_addr, "type_id", "record_raise_type")
+        payload_value = self._load_exception_record_field(record_addr, "payload", "record_raise_payload")
         self._emit_active_caught_exception_payload_cleanup_unless_payload(payload_value)
-        self._store_int64(self._exc_state.flag, 1, "exc_on")
-        self._store_var(self._exc_state.message, message_value)
-        self._store_var_int64(self._exc_state.type_id, type_value)
-        self._store_var(self._exc_state.payload, payload_value)
-        self._exc_state.payload_class_name = None
+        self._store_exception_values(
+            self._exc_state,
+            ExceptionStateValues(
+                type_id=type_value,
+                message=message_value,
+                payload=payload_value,
+                payload_class_name=None,
+            ),
+            flag_name="exc_on",
+        )
 
     def _lower_record_temp_addr(self, expr) -> MirVar:
         value, _ = self._lower_expr(expr)
         slot = self._current_func.new_var("record_raise_tmp")
-        slot.type = getattr(value, "type", HirUnresolvedType(name="ExceptionRecord"))
+        slot.type = getattr(value, "type", exception_record_value_type())
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=slot))
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
@@ -391,17 +371,27 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         ))
         return slot
 
-    def _load_exception_record_field(self, record_addr: MirVar, index: int, field_type, name: str) -> MirVar:
-        slot = self._current_func.new_var(f"{name}_slot")
-        slot.type = field_type
+    def _exception_record_field_slot(self, record_addr: MirVar, field_name: str, name: str) -> MirVar:
+        field = exception_record_field(field_name)
+        if field is None:
+            raise KeyError(f"Unknown ExceptionRecord field {field_name}")
+        slot = self._current_func.new_var(name)
+        slot.type = field.type
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=slot,
             lhs=MirOperand(kind="var", value=record_addr),
-            rhs=MirOperand(kind="const", value=index),
+            rhs=MirOperand(kind="const", value=field.index),
         ))
+        return slot
+
+    def _load_exception_record_field(self, record_addr: MirVar, field_name: str, name: str) -> MirVar:
+        slot = self._exception_record_field_slot(record_addr, field_name, f"{name}_slot")
+        field = exception_record_field(field_name)
+        if field is None:
+            raise KeyError(f"Unknown ExceptionRecord field {field_name}")
         value = self._current_func.new_var(name)
-        value.type = field_type
+        value.type = field.type
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=value,
@@ -477,14 +467,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         self._current_block = propagate_block
         transfer_state = exc_state
         if outer_exc_state is not None:
-            exc_type_value = self._load_int64(exc_state.type_id, "finally_exc_type")
-            exc_message_value = self._load_str(exc_state.message, "finally_exc_message")
-            exc_payload_value = self._load_payload(exc_state.payload, "finally_exc_payload")
-            self._store_int64(outer_exc_state.flag, 1, "outer_exc_on")
-            self._store_var_int64(outer_exc_state.type_id, exc_type_value)
-            self._store_var(outer_exc_state.message, exc_message_value)
-            self._store_var(outer_exc_state.payload, exc_payload_value)
-            outer_exc_state.payload_class_name = exc_state.payload_class_name
+            self._copy_exception_state(exc_state, outer_exc_state, "finally_exc", flag_name="outer_exc_on")
             transfer_state = outer_exc_state
         self._emit_exception_transfer(transfer_state, emit_pending_destructors=True)
 
@@ -588,31 +571,27 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return self._is_subclass_name(raised_class, caught_name)
         if caught_name not in BUILTIN_EXCEPTIONS:
             return False
-        seen = {raised_class}
-        current = self._classes.get(raised_class)
-        while current is not None:
-            base_type = getattr(current, "base_type", None)
-            base_name = getattr(base_type, "name", None)
-            if base_name is None:
-                return False
-            if base_name in BUILTIN_EXCEPTIONS:
-                return exception_matches(base_name, caught_name)
-            if base_name in seen:
-                return False
-            seen.add(base_name)
-            current = self._classes.get(base_name)
+        seen: set[str] = set()
+        stack = [raised_class]
+        while stack:
+            class_name = stack.pop()
+            if class_name in seen:
+                continue
+            seen.add(class_name)
+            current = self._classes.get(class_name)
+            if current is None:
+                continue
+            for base_name in direct_nominal_base_names(current):
+                if base_name in self._classes:
+                    stack.append(base_name)
+                    continue
+                if base_name in BUILTIN_EXCEPTIONS:
+                    return exception_matches(base_name, caught_name)
         return False
 
     def _store_exception_payload(self, state: ExceptionStateSlots, stmt: HirRaise) -> None:
-        self._store_int64(state.flag, 1, "exc_on")
-        self._store_int64(state.type_id, self._exception_type_id(self._raise_exception_name(stmt)), "exc_type_value")
-        self._store_null_payload(state.payload)
-        state.payload_class_name = None
         message_var = self._raise_message_value(stmt)
-        if message_var is None:
-            self._store_empty_str(state.message, "exc_message_empty")
-        else:
-            self._store_var(state.message, message_var)
+        self._store_builtin_exception_state(state, self._raise_exception_name(stmt), message_var)
 
     def _load_payload(self, slot: MirVar, name: str) -> MirVar:
         value = self._current_func.new_var(name)
@@ -743,11 +722,156 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         self._emit_caught_exception_payload_cleanup(exc_state)
 
     def _clear_exception_state(self, exc_state: ExceptionStateSlots) -> None:
-        self._store_int64(exc_state.flag, 0, "exc_off")
-        self._store_int64(exc_state.type_id, 0, "exc_type_none")
-        self._store_empty_str(exc_state.message, "exc_message_empty")
-        self._store_null_payload(exc_state.payload)
-        exc_state.payload_class_name = None
+        self._store_inactive_exception_state(exc_state)
+
+    def _copy_exception_state(
+        self,
+        source: ExceptionStateSlots,
+        target: ExceptionStateSlots,
+        name: str,
+        *,
+        flag_name: str = "exc_on",
+    ) -> None:
+        self._store_exception_values(
+            target,
+            self._load_exception_state_values(source, name),
+            flag_name=flag_name,
+        )
+
+    def _copy_exception_slots_to_state(
+        self,
+        type_slot: MirVar,
+        message_slot: MirVar,
+        payload_slot: MirVar,
+        target: ExceptionStateSlots,
+        name: str,
+        *,
+        payload_class_name: str | None,
+        flag_name: str = "exc_on",
+    ) -> None:
+        self._store_exception_values(
+            target,
+            self._load_exception_values_from_slots(
+                type_slot,
+                message_slot,
+                payload_slot,
+                name,
+                payload_class_name=payload_class_name,
+            ),
+            flag_name=flag_name,
+        )
+
+    def _load_exception_state_values(
+        self,
+        source: ExceptionStateSlots,
+        name: str,
+    ) -> ExceptionStateValues:
+        return self._load_exception_values_from_slots(
+            source.type_id,
+            source.message,
+            source.payload,
+            name,
+            payload_class_name=source.payload_class_name,
+        )
+
+    def _load_exception_values_from_slots(
+        self,
+        type_slot: MirVar,
+        message_slot: MirVar,
+        payload_slot: MirVar,
+        name: str,
+        *,
+        payload_class_name: str | None,
+    ) -> ExceptionStateValues:
+        return ExceptionStateValues(
+            type_id=self._load_int64(type_slot, f"{name}_type"),
+            message=self._load_str(message_slot, f"{name}_message"),
+            payload=self._load_payload(payload_slot, f"{name}_payload"),
+            payload_class_name=payload_class_name,
+        )
+
+    def _store_exception_values(
+        self,
+        target: ExceptionStateSlots,
+        values: ExceptionStateValues,
+        *,
+        flag_name: str = "exc_on",
+    ) -> None:
+        self._store_active_exception_state(
+            target,
+            values,
+            flag_name=flag_name,
+        )
+
+    def _store_builtin_exception_state(
+        self,
+        target: ExceptionStateSlots,
+        exception_name: str,
+        message_value: MirVar | None,
+    ) -> None:
+        self._store_active_exception_state(
+            target,
+            ExceptionStateValues(
+                type_id=self._exception_type_id(exception_name),
+                message=message_value,
+                payload=None,
+                payload_class_name=None,
+            ),
+        )
+
+    def _store_user_exception_object_state(
+        self,
+        target: ExceptionStateSlots,
+        class_name: str,
+        payload_value: MirVar,
+    ) -> None:
+        self._store_active_exception_state(
+            target,
+            ExceptionStateValues(
+                type_id=self._type_id(HirUnresolvedType(name=class_name)),
+                message=None,
+                payload=payload_value,
+                payload_class_name=class_name,
+            ),
+        )
+
+    def _store_active_exception_state(
+        self,
+        target: ExceptionStateSlots,
+        values: ExceptionStateValues,
+        *,
+        flag_name: str = "exc_on",
+        type_name: str = "exc_type_value",
+        message_name: str = "exc_message_empty",
+    ) -> None:
+        self._store_int64(target.flag, 1, flag_name)
+        if isinstance(values.type_id, MirVar):
+            self._store_var_int64(target.type_id, values.type_id)
+        else:
+            self._store_int64(target.type_id, values.type_id, type_name)
+        if values.message is None:
+            self._store_empty_str(target.message, message_name)
+        else:
+            self._store_var(target.message, values.message)
+        if values.payload is None:
+            self._store_null_payload(target.payload)
+        else:
+            self._store_var(target.payload, values.payload)
+        target.payload_class_name = values.payload_class_name
+
+    def _store_inactive_exception_state(
+        self,
+        target: ExceptionStateSlots,
+        *,
+        flag_name: str = "exc_off",
+        type_name: str = "exc_type_none",
+        message_name: str = "exc_message_empty",
+    ) -> None:
+        self._store_int64(target.flag, 0, flag_name)
+        self._store_int64(target.type_id, 0, type_name)
+        self._store_empty_str(target.message, message_name)
+        self._store_null_payload(target.payload)
+        target.payload_class_name = None
 
     def _emit_finally_override_exception_cleanup(self) -> None:
         if not self._finally_pending_exception_stack or self._current_block.terminator is not None:
@@ -811,14 +935,14 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
     def _lower_user_exception_object_raise(self, stmt: HirRaise) -> None:
         class_name = getattr(stmt, "_raise_object_class_name", None)
         mode = getattr(stmt, "_raise_object_mode", None)
-        if class_name is None or mode not in {"ref", "value"}:
+        if class_name is None or mode not in {"ref", "value", "cref"}:
             raise TypeError("user exception object raise is missing lowering metadata")
         if mode == "ref":
             obj, _ = self._lower_expr(stmt.expr)
         else:
             obj = self._current_func.new_var("exception_obj")
             obj.type = HirRefType(inner=HirUnresolvedType(name=class_name))
-            source = self._raise_value_source(stmt)
+            source = self._raise_cref_value_source(stmt) if mode == "cref" else self._raise_value_source(stmt)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.NEW_OBJECT,
                 dest=obj,
@@ -830,11 +954,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 }),
             ))
         obj.type = HirRefType(inner=HirUnresolvedType(name=class_name))
-        self._store_int64(self._exc_state.flag, 1, "exc_on")
-        self._store_int64(self._exc_state.type_id, self._type_id(HirUnresolvedType(name=class_name)), "exc_type_value")
-        self._store_empty_str(self._exc_state.message, "exc_message_empty")
-        self._store_var(self._exc_state.payload, obj)
-        self._exc_state.payload_class_name = class_name
+        self._store_user_exception_object_state(self._exc_state, class_name, obj)
 
     def _raise_value_source(self, stmt: HirRaise) -> MirVar:
         if self._is_lowerable_lvalue_expr(stmt.expr):
@@ -847,6 +967,10 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         source, _ = self._lower_expr(stmt.expr)
         self._discard_class_cleanup_for_var(source)
         return source
+
+    def _raise_cref_value_source(self, stmt: HirRaise) -> MirVar:
+        source_ref, _ = self._lower_expr(stmt.expr)
+        return source_ref
 
     def _lower_user_exception_raise(self, stmt: HirRaise) -> None:
         expr = stmt.expr
@@ -878,11 +1002,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             self._emit_exception_check_after_call()
             if self._current_block.terminator is not None:
                 return
-        self._store_int64(self._exc_state.flag, 1, "exc_on")
-        self._store_int64(self._exc_state.type_id, self._type_id(HirUnresolvedType(name=class_name)), "exc_type_value")
-        self._store_empty_str(self._exc_state.message, "exc_message_empty")
-        self._store_var(self._exc_state.payload, obj)
-        self._exc_state.payload_class_name = class_name
+        self._store_user_exception_object_state(self._exc_state, class_name, obj)
 
     def _compare_exception_type(self, exc_type_value: MirVar, expected_type_id: int) -> MirVar:
         match_var = self._current_func.new_var("except_is_type")

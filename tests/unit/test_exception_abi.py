@@ -1,12 +1,24 @@
 import unittest
 
-from cyc.hir.nodes import HirPrimitiveType, HirRefType, PrimitiveKind
+from cyc.hir.nodes import HirPrimitiveType, HirRefType, HirUrefType, PrimitiveKind
 from cyc.mir.exception_abi import (
+    EXCEPTION_RECORD_FIELDS,
+    EXCEPTION_STATE_FIELDS,
     ExceptionStateSlots,
+    ExceptionStateValues,
     append_exception_state_args,
     append_hidden_exception_params,
+    except_binding_state,
+    except_binding_state_slot,
+    exception_record_field_index,
+    exception_record_field_type,
+    exception_state_field_index,
+    exception_state_field_type,
     exception_state_param_from_hidden_params,
+    exception_state_slot,
+    exception_state_slots,
     hidden_exception_param_vars,
+    set_except_binding_state,
     is_hidden_exception_param_set,
 )
 from cyc.mir.ir import MirVar
@@ -41,6 +53,102 @@ class ExceptionAbiTests(unittest.TestCase):
 
         self.assertEqual([arg.name for arg in args], ["%value", "%state"])
         self.assertEqual([slot.name for slot in state.field_slots()], ["%flag", "%type", "%message", "%payload"])
+
+    def test_exception_record_descriptor_field_order(self):
+        self.assertEqual([field.name for field in EXCEPTION_RECORD_FIELDS], ["message", "type_id", "payload"])
+        self.assertEqual(exception_record_field_index("message"), 0)
+        self.assertEqual(exception_record_field_index("type_id"), 1)
+        self.assertEqual(exception_record_field_index("payload"), 2)
+        self.assertIsNone(exception_record_field_index("unknown"))
+
+    def test_exception_record_descriptor_field_types(self):
+        message_type = exception_record_field_type("message")
+        type_id_type = exception_record_field_type("type_id")
+        payload_type = exception_record_field_type("payload")
+
+        self.assertIsInstance(message_type, HirPrimitiveType)
+        self.assertEqual(message_type.kind, PrimitiveKind.STR)
+        self.assertIsInstance(type_id_type, HirPrimitiveType)
+        self.assertEqual(type_id_type.kind, PrimitiveKind.INT64)
+        self.assertIsInstance(payload_type, HirUrefType)
+        self.assertIsNone(exception_record_field_type("unknown"))
+
+    def test_exception_state_descriptor_field_order(self):
+        self.assertEqual([field.name for field in EXCEPTION_STATE_FIELDS], ["flag", "type_id", "message", "payload"])
+        self.assertEqual(exception_state_field_index("flag"), 0)
+        self.assertEqual(exception_state_field_index("type_id"), 1)
+        self.assertEqual(exception_state_field_index("message"), 2)
+        self.assertEqual(exception_state_field_index("payload"), 3)
+        self.assertIsNone(exception_state_field_index("unknown"))
+
+    def test_exception_state_descriptor_field_types(self):
+        flag_type = exception_state_field_type("flag")
+        type_id_type = exception_state_field_type("type_id")
+        message_type = exception_state_field_type("message")
+        payload_type = exception_state_field_type("payload")
+
+        self.assertIsInstance(flag_type, HirPrimitiveType)
+        self.assertEqual(flag_type.kind, PrimitiveKind.INT64)
+        self.assertIsInstance(type_id_type, HirPrimitiveType)
+        self.assertEqual(type_id_type.kind, PrimitiveKind.INT64)
+        self.assertIsInstance(message_type, HirPrimitiveType)
+        self.assertEqual(message_type.kind, PrimitiveKind.STR)
+        self.assertIsInstance(payload_type, HirUrefType)
+        self.assertIsNone(exception_state_field_type("unknown"))
+
+    def test_exception_state_slots_follow_descriptor_order_and_types(self):
+        slots = exception_state_slots("local_exc", abi_arg=MirVar(name="%state", type=HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))))
+
+        self.assertEqual([slot.name for slot in slots.field_slots()], ["%local_exc_flag", "%local_exc_type", "%local_exc_message", "%local_exc_payload"])
+        self.assertIsInstance(slots.flag.type, HirPrimitiveType)
+        self.assertEqual(slots.flag.type.kind, PrimitiveKind.INT64)
+        self.assertIsInstance(slots.type_id.type, HirPrimitiveType)
+        self.assertEqual(slots.type_id.type.kind, PrimitiveKind.INT64)
+        self.assertIsInstance(slots.message.type, HirPrimitiveType)
+        self.assertEqual(slots.message.type.kind, PrimitiveKind.STR)
+        self.assertIsInstance(slots.payload.type, HirUrefType)
+        self.assertEqual(slots.as_arg_list()[0].name, "%state")
+
+    def test_exception_state_slot_helper_validates_field_name(self):
+        slots = {"flag": "flag-slot", "unknown": "ignored"}
+
+        self.assertEqual(exception_state_slot(slots, "flag"), "flag-slot")
+        self.assertIsNone(exception_state_slot(slots, "message"))
+        self.assertIsNone(exception_state_slot(slots, "unknown"))
+
+    def test_exception_state_values_groups_current_runtime_exception_fields(self):
+        type_id = MirVar(name="%exc_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        message = MirVar(name="%exc_message", type=HirPrimitiveType(kind=PrimitiveKind.STR))
+        payload = MirVar(name="%exc_payload", type=HirUrefType())
+
+        values = ExceptionStateValues(
+            type_id=type_id,
+            message=message,
+            payload=payload,
+            payload_class_name="MyError",
+        )
+
+        self.assertIs(values.type_id, type_id)
+        self.assertIs(values.message, message)
+        self.assertIs(values.payload, payload)
+        self.assertEqual(values.payload_class_name, "MyError")
+
+    def test_except_binding_state_helpers(self):
+        class Decl:
+            pass
+
+        decl = Decl()
+        slots = exception_state_slots("caught")
+
+        set_except_binding_state(decl, slots, payload_class_name="MyError")
+        binding = except_binding_state(decl)
+
+        self.assertIsNotNone(binding)
+        self.assertEqual(binding.payload_class_name, "MyError")
+        self.assertEqual(except_binding_state_slot(decl, "message").name, "%caught_message")
+        self.assertEqual(except_binding_state_slot(decl, "type_id").name, "%caught_type")
+        self.assertEqual(except_binding_state_slot(decl, "payload").name, "%caught_payload")
+        self.assertIsNone(except_binding_state_slot(decl, "unknown"))
 
 
 if __name__ == "__main__":

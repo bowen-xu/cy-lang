@@ -61,9 +61,12 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             raise self._type_error_cls(f"Undefined function: {obj.name}.{expr.callee.name}")
 
         selected = self._resolve_module_function_call(obj.resolved_def, expr, target)
+        if self._function_has_union_params(selected):
+            selected = self._monomorphize_union_params(selected, expr.args, expr.kwargs) or selected
+            self._infer_function(selected)
         expr.resolved_func = selected
         expr.resolved_type = self._resolve_type(selected.return_type) if selected.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-        self._check_call_kwargs(selected, expr)
+        self._complete_and_coerce_call_args(expr, selected)
         self._check_destructor_call_boundary(selected)
         return True
 
@@ -183,6 +186,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                 arg = self._coerce_protocol_value(protocol_type, arg)
                 param_type = self._resolve_type(param.type_annotation)
             arg = self._coerce_argument_expr(arg, param_type)
+            self._check_function_value_runtime_escape(param_type, arg, context="argument")
             self._check_assignable(param_type, arg.resolved_type)
         return arg
 

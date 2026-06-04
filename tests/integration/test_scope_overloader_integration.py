@@ -431,18 +431,22 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
         self.assertIn("@overload import decorator does not accept arguments", str(err.exception))
 
-    def test_multiple_import_decorators_are_rejected_until_composition_is_defined(self):
+    def test_repeated_overload_import_decorators_are_idempotent(self):
         source = textwrap.dedent("""
             @overload
             @overload
             from base import foo
 
+            @overload
+            def foo(x: bool) -> int64:
+                return 30
+
             def main() -> int64:
-                return foo(1)
+                return foo(1) + foo(True)
         """)
         base_source = textwrap.dedent("""
             def foo(x: int64) -> int64:
-                return x
+                return 12
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -453,10 +457,18 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             with open(user_path, "w") as f:
                 f.write(source)
 
-            with self.assertRaises(ModuleLoadError) as err:
-                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+            module = load_semantic_hir(
+                user_path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+            ir = compile_file(user_path, search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("Import statement accepts only one import decorator", str(err.exception))
+        foo_overloads = module.scope.lookup_overloads("foo")
+        self.assertEqual([type_name(f.params[0].type_annotation) for f in foo_overloads.funcs], ["int64", "bool"])
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
 
     def test_import_decorator_call_metadata_is_preserved_in_hir(self):
         source = textwrap.dedent("""
@@ -584,6 +596,37 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "namespace_import_public"), 42)
+
+    def test_namespace_import_union_parameter_calls_are_statically_specialized(self):
+        base_source = textwrap.dedent("""
+            def score(value: int64 | float64) -> int64:
+                if isinstance(value, int64):
+                    return 7
+                return 8
+        """)
+        user_source = textwrap.dedent("""
+            import base
+
+            def main() -> int64:
+                return base.score(1) * 10 + base.score(2.5)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            ir = compile_file(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertRegex(ir, r'define i64 @"score__[^"]*"\(i64 %"value"')
+        self.assertRegex(ir, r'define i64 @"score__[^"]*"\(double %"value"')
+        self.assertNotIn('define i64 @"score"(', ir)
+        self.assertNotIn("variant_tag", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 78)
 
     def test_namespace_import_hides_private_names(self):
         base_source = textwrap.dedent("""

@@ -9,6 +9,7 @@ from cyc.hir.nodes import (
     HirConstType,
     HirCrefType,
     HirDictType,
+    HirClass,
     HirFunction,
     HirListType,
     HirLiteral,
@@ -30,6 +31,95 @@ from cyc.hir.nodes import (
 
 class GenericCallInferenceMixin:
     """Infer generic call type arguments and build concrete function copies."""
+
+    def _function_has_union_params(self, func: HirFunction, *, skip_self: bool = False) -> bool:
+        params = func.params[1:] if skip_self and func.params and func.params[0].name == "self" else func.params
+        return any(isinstance(self._resolve_type(param.type_annotation), HirUnionType) for param in params if param.type_annotation is not None)
+
+    def _monomorphize_union_params(
+        self,
+        func: HirFunction,
+        args: list,
+        kwargs: dict | None = None,
+        *,
+        skip_self: bool = False,
+        owner_class: HirClass | None = None,
+    ) -> HirFunction | None:
+        kwargs = kwargs or {}
+        params = func.params[1:] if skip_self and func.params and func.params[0].name == "self" else func.params
+        params = [param for param in params if not param.is_args and not param.is_kwargs]
+        param_args: dict[str, object] = {}
+        for index, arg in enumerate(args):
+            if index >= len(params):
+                break
+            param_args[params[index].name] = arg
+        for name, arg in kwargs.items():
+            param_args[name] = arg
+
+        concrete_types: dict[str, HirType] = {}
+        for param in params:
+            if param.type_annotation is None:
+                continue
+            param_type = self._resolve_type(param.type_annotation)
+            if not isinstance(param_type, HirUnionType):
+                continue
+            arg = param_args.get(param.name)
+            if arg is None and param.default is not None:
+                arg = param.default
+                if getattr(arg, "resolved_type", None) is None:
+                    self._infer_expr(arg)
+            if arg is None:
+                raise self._type_error_cls(f"Cannot specialize union parameter {param.name} without an argument")
+            arg_type = getattr(arg, "resolved_type", None)
+            if arg_type is None:
+                raise self._type_error_cls(f"Cannot infer type for union parameter {param.name}")
+            concrete = self._resolve_type(arg_type)
+            self._check_assignable(param_type, concrete)
+            concrete_types[param.name] = concrete
+        if not concrete_types:
+            return None
+
+        type_key = "_".join(f"{name}_{self._type_key(typ)}" for name, typ in sorted(concrete_types.items()))
+        key = f"{func.name}__union_{type_key}"
+        existing = next((item for item in getattr(self, "_mono_instances", []) if item.name == key), None)
+        if existing is not None:
+            return existing
+        if owner_class is not None:
+            existing = next((item for item in owner_class.members if isinstance(item, HirFunction) and item.name == key), None)
+            if existing is not None:
+                return existing
+
+        instance = copy.deepcopy(func)
+        instance.name = key
+        instance.is_template = False
+        instance._union_param_instance = True
+        instance._union_param_template = func
+        for param in instance.params:
+            if param.name in concrete_types:
+                param.type_annotation = copy.deepcopy(concrete_types[param.name])
+                if getattr(param, "_var_decl", None) is not None:
+                    param._var_decl.type_annotation = param.type_annotation
+                    param._var_decl.resolved_type = param.type_annotation
+        self._clear_inferred_function(instance)
+        if owner_class is not None:
+            owner_class.members.append(instance)
+        else:
+            self._mono_instances.append(instance)
+        return instance
+
+    def _clear_inferred_function(self, func: HirFunction) -> None:
+        for param in func.params:
+            if getattr(param, "_var_decl", None) is not None:
+                param._var_decl.resolved_type = param.type_annotation
+        self._clear_inference_state(func.body)
+
+    def _type_key(self, typ: HirType | None) -> str:
+        if typ is None:
+            return "unknown"
+        text = repr(self._resolve_type(typ))
+        for old, new in (("[", "_"), ("]", "_"), (", ", "_"), (" ", ""), ("|", "_or_"), (".", "_")):
+            text = text.replace(old, new)
+        return text
 
     def _infer_generic_args(self, func: HirFunction, args: list) -> dict[str, HirType] | None:
         """Infer concrete types for generic params from call arguments."""

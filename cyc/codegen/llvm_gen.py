@@ -175,6 +175,9 @@ class LLVMCodeGen(
         elif instr.opcode == Opcode.STR_CODEPOINT_LEN:
             self._emit_str_codepoint_len(instr)
 
+        elif instr.opcode == Opcode.STR_GRAPHEME_LEN:
+            self._emit_str_grapheme_len(instr)
+
         elif self._emit_call_instr(instr):
             pass
 

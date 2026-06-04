@@ -24,7 +24,14 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.codegen.values import LLVMValueCodegenMixin
-from cyc.mir.exception_abi import exception_state_param_type
+from cyc.mir.exception_abi import (
+    EXCEPTION_RECORD_FIELDS,
+    EXCEPTION_RECORD_TYPE_NAME,
+    EXCEPTION_STATE_FIELDS,
+    EXCEPTION_STATE_TYPE_NAME,
+    exception_state_param_type,
+    exception_state_value_type,
+)
 
 
 class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
@@ -50,6 +57,29 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         arg_types = [self._llvm_type(param) for param in hir_type.params]
         arg_types.append(self._llvm_type(exception_state_param_type()))
         return ll.FunctionType(ret_type, arg_types)
+
+    def _alloc_local_exception_state(
+        self,
+        name: str,
+        *,
+        state_type: ll.Type | None = None,
+    ) -> tuple[ll.Value, dict[str, ll.Value]]:
+        state_type = state_type or self._llvm_type(exception_state_value_type())
+        state = self._builder.alloca(state_type, name=name)
+        zero = ll.Constant(self._int32, 0)
+        slots: dict[str, ll.Value] = {}
+        for field in EXCEPTION_STATE_FIELDS:
+            slot = self._builder.gep(
+                state,
+                [zero, ll.Constant(self._int32, field.index)],
+                name=f"{name}_{field.name}",
+            )
+            slots[field.name] = slot
+            self._builder.store(self._exception_state_zero_value(field.type), slot)
+        return state, slots
+
+    def _exception_state_zero_value(self, field_type) -> ll.Constant:
+        return self._zero_constant_for_type(field_type)
 
     def _llvm_type(self, hir_type) -> ll.Type:
         """Map HIR type to LLVM type."""
@@ -135,10 +165,10 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             return ll.PointerType(self._llvm_type(HirUnresolvedType(name="dict.items.iterator.storage")))
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {"dict.values.view.storage", "dict.items.view.storage"}:
             return ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "ExceptionState":
-            return ll.LiteralStructType([self._int64, self._int64, self._str_type, ll.PointerType(self._int8)])
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "ExceptionRecord":
-            return ll.LiteralStructType([self._str_type, self._int64, ll.PointerType(self._int8)])
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == EXCEPTION_STATE_TYPE_NAME:
+            return ll.LiteralStructType([self._llvm_type(field.type) for field in EXCEPTION_STATE_FIELDS])
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == EXCEPTION_RECORD_TYPE_NAME:
+            return ll.LiteralStructType([self._llvm_type(field.type) for field in EXCEPTION_RECORD_FIELDS])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "tuple.iterator.storage":
             tuple_type = HirTupleType(elements=list(getattr(hir_type, "elements", [])))
             return ll.LiteralStructType([ll.PointerType(self._llvm_type(tuple_type)), self._int64])

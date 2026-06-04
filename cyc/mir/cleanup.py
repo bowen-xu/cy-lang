@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirUnresolvedType, HirVariantType
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnresolvedType, HirVariantType
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
 
@@ -219,11 +219,20 @@ class CleanupLoweringMixin:
         if not isinstance(typ, HirVariantType):
             return False
         for member in typ.members:
-            member = self._canonical_type(member)
-            if isinstance(member, HirUnresolvedType) and member.name in self._class_fields:
+            if self._type_needs_cleanup(member):
                 return True
-            if isinstance(member, (HirListType, HirDictType, HirSetType, HirFuncType)):
-                return True
+        return False
+
+    def _type_needs_cleanup(self, typ) -> bool:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirUnresolvedType) and typ.name in self._class_fields:
+            return True
+        if isinstance(typ, (HirListType, HirDictType, HirSetType, HirFuncType)):
+            return True
+        if isinstance(typ, HirTupleType):
+            return any(self._type_needs_cleanup(element) for element in typ.elements)
+        if isinstance(typ, HirVariantType):
+            return self._variant_needs_cleanup(typ)
         return False
 
     def _discard_class_cleanup_for_var(self, var) -> None:

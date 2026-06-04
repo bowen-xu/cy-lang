@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
+from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
@@ -15,6 +16,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
     PrimitiveKind,
 )
+from cyc.mir.exception_abi import is_exception_record_type
 
 
 class ExceptionInferenceMixin:
@@ -86,7 +88,7 @@ class ExceptionInferenceMixin:
 
     def _is_exception_record_raise(self, stmt: HirRaise) -> bool:
         expr_type = self._resolve_type(getattr(stmt.expr, "resolved_type", None))
-        if isinstance(expr_type, HirUnresolvedType) and expr_type.name == "ExceptionRecord":
+        if is_exception_record_type(expr_type):
             stmt._raise_exception_record = True
             return True
         return False
@@ -103,7 +105,7 @@ class ExceptionInferenceMixin:
         elif isinstance(expr_type, HirCrefType):
             inner = self._resolve_type(expr_type.inner)
             if isinstance(inner, HirUnresolvedType) and inner.name in self._classes:
-                mode = "value"
+                mode = "cref"
                 class_name = inner.name
         elif isinstance(expr_type, HirUnresolvedType) and expr_type.name in self._classes:
             mode = "value"
@@ -124,19 +126,20 @@ class ExceptionInferenceMixin:
         return self._is_exception_class_name(cls.name)
 
     def _is_exception_class_name(self, cls_name: str) -> bool:
-        seen = {cls_name}
-        current = self._classes.get(cls_name)
-        while current is not None:
-            base_type = self._resolve_type(getattr(current, "base_type", None))
-            base_name = getattr(base_type, "name", None)
-            if base_name is None:
-                return False
-            if base_name in BUILTIN_EXCEPTIONS:
-                return exception_matches(base_name, "BaseException")
-            if base_name in seen:
-                return False
-            seen.add(base_name)
-            current = self._classes.get(base_name)
+        seen: set[str] = set()
+        stack = [cls_name]
+        while stack:
+            current_name = stack.pop()
+            if current_name in seen:
+                continue
+            seen.add(current_name)
+            current = self._classes.get(current_name)
+            if current is None:
+                continue
+            for base_name in direct_nominal_base_names(current):
+                if base_name in BUILTIN_EXCEPTIONS:
+                    return exception_matches(base_name, "BaseException")
+                stack.append(base_name)
         return False
 
     def _check_builtin_exception_constructor(self, expr: HirCall) -> None:

@@ -10,6 +10,13 @@ class FunctionInferenceMixin:
     def _infer_function(self, func: HirFunction):
         if id(func) in self._inferred_functions:
             return
+        if (
+            not getattr(func, "_union_param_instance", False)
+            and self._function_has_union_params(func)
+        ):
+            func._union_param_template = True
+            self._inferred_functions.add(id(func))
+            return
         if id(func) in self._inferring_functions:
             return
         self._inferring_functions.add(id(func))
@@ -27,7 +34,7 @@ class FunctionInferenceMixin:
 
         self._infer_current_return_type = getattr(func, "_lambda_function", False) and func.return_type is None
         if func.return_type:
-            original_return_type = self._resolve_type(func.return_type)
+            original_return_type = self._storage_type_context(func.return_type)
             func._protocol_return_type = original_return_type if self._is_protocol_type(original_return_type) else None
             func.return_type = self._protocol_storage_type(original_return_type)
         self._current_return_type = self._resolve_type(func.return_type) if func.return_type else None

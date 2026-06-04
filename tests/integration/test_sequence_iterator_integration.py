@@ -158,6 +158,113 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "sequence_membership_getitem_exception"), 4)
 
+    def test_membership_scans_ref_and_cref_sequence_protocol(self):
+        module, ir = compile_source("""
+            class Seq:
+                def __init__(self):
+                    self.base = 20
+
+                def __len__(self) -> int64:
+                    return 3
+
+                def __getitem__(self, index: int64) -> int64:
+                    return self.base + index
+
+            def main() -> int64:
+                values = Seq()
+                r: ref[Seq] = ref(values)
+                c: cref[Seq] = cref(values)
+                total = 0
+                if 21 in r:
+                    total = total + 1
+                if 19 not in r:
+                    total = total + 10
+                if 22 in c:
+                    total = total + 100
+                if 18 not in c:
+                    total = total + 1000
+                return total
+        """)
+
+        self.assertIn("seq_contains_cond", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_cref_sequence_membership"), 1111)
+
+    def test_membership_scans_vref_sequence_protocol(self):
+        module, ir = compile_source("""
+            class BaseSeq:
+                def __init__(self):
+                    pass
+
+                def __len__(self) -> int64:
+                    return 3
+
+                def __getitem__(self, index: int64) -> int64:
+                    return index
+
+            class ChildSeq(BaseSeq):
+                def __init__(self):
+                    pass
+
+                def __len__(self) -> int64:
+                    return 4
+
+                def __getitem__(self, index: int64) -> int64:
+                    return 30 + index
+
+            def main() -> int64:
+                values = ChildSeq()
+                dyn_values: vref[BaseSeq] = vref[BaseSeq](values)
+                total = 0
+                if 32 in dyn_values:
+                    total = total + 1
+                if 20 not in dyn_values:
+                    total = total + 10
+                return total
+        """)
+
+        self.assertIn("__cy_vref_wrap_ChildSeq_as_BaseSeq_BaseSeq____getitem__", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_sequence_membership"), 11)
+
+    def test_vref_sequence_membership_getitem_exception_can_be_caught(self):
+        module, ir = compile_source("""
+            class BaseSeq:
+                def __init__(self):
+                    pass
+
+                def __len__(self) -> int64:
+                    return 3
+
+                def __getitem__(self, index: int64) -> int64:
+                    return index
+
+            class ChildSeq(BaseSeq):
+                def __init__(self):
+                    pass
+
+                def __len__(self) -> int64:
+                    return 3
+
+                def __getitem__(self, index: int64) -> int64:
+                    if index == 1:
+                        raise RuntimeError
+                    return 30 + index
+
+            def main() -> int64:
+                values = ChildSeq()
+                dyn_values: vref[BaseSeq] = vref[BaseSeq](values)
+                try:
+                    if 99 in dyn_values:
+                        return 1
+                    return 2
+                except RuntimeError:
+                    return 7
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_sequence_membership_exception"), 7)
+
     def test_class_sequence_for_handles_getitem_exception(self):
         module, ir = compile_source("""
             class Seq:

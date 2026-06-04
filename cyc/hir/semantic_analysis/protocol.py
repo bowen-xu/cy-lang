@@ -292,37 +292,49 @@ class ProtocolInferenceMixin:
     def _normalize_class_protocol_impls(self, cls) -> None:
         if getattr(cls, "_protocol_impls_normalized", False):
             return
-        base_type = self._resolve_type(getattr(cls, "base_type", None))
-        protocol_impls = [
-            self._resolve_type(protocol_type)
-            for protocol_type in getattr(cls, "protocol_impls", [])
-        ]
-        if self._is_protocol_type(base_type):
-            protocol_impls.insert(0, base_type)
-            base_type = None
-        if isinstance(base_type, HirUnresolvedType) and base_type.name in getattr(self, "_protocols", {}):
-            protocol_impls.insert(0, base_type)
-            base_type = None
-        if (
-            isinstance(base_type, HirUnresolvedType)
-            and base_type.name not in self._classes
-            and base_type.name not in BUILTIN_EXCEPTIONS
-        ):
-            raise self._type_error_cls(f"Unknown base class {base_type.name} for class {cls.name}")
+        raw_bases = list(getattr(cls, "base_types", []) or [])
+        if not raw_bases and getattr(cls, "base_type", None) is not None:
+            raw_bases = [cls.base_type]
+        raw_bases.extend(getattr(cls, "protocol_impls", []) or [])
+
+        nominal_bases = []
+        protocol_impls = []
+        seen_nominal: set[str] = set()
+        for base in raw_bases:
+            base_type = self._resolve_type(base)
+            if self._is_protocol_type(base_type) or (
+                isinstance(base_type, HirUnresolvedType)
+                and base_type.name in getattr(self, "_protocols", {})
+            ):
+                protocol_impls.append(base_type)
+                continue
+            if (
+                isinstance(base_type, HirUnresolvedType)
+                and base_type.name not in self._classes
+                and base_type.name not in BUILTIN_EXCEPTIONS
+            ):
+                raise self._type_error_cls(f"Unknown base class {base_type.name} for class {cls.name}")
+            if isinstance(base_type, HirUnresolvedType):
+                if base_type.name == cls.name:
+                    raise self._type_error_cls(f"class {cls.name} cannot inherit from itself")
+                if base_type.name in seen_nominal:
+                    continue
+                seen_nominal.add(base_type.name)
+            nominal_bases.append(base_type)
+
         seen: set[str] = set()
         normalized_impls = []
         for protocol_type in protocol_impls:
             protocol_type = self._resolve_type(protocol_type)
             if not self._is_protocol_type(protocol_type):
                 name = getattr(protocol_type, "name", protocol_type)
-                raise self._type_error_cls(
-                    f"class {cls.name} can inherit at most one class; additional base {name} must be a protocol"
-                )
+                raise self._type_error_cls(f"class {cls.name} base {name} must be a class or protocol")
             if protocol_type.name in seen:
                 continue
             seen.add(protocol_type.name)
             normalized_impls.append(protocol_type)
-        cls.base_type = base_type
+        cls.base_types = nominal_bases
+        cls.base_type = nominal_bases[0] if nominal_bases else None
         cls.protocol_impls = normalized_impls
         cls._protocol_impls_normalized = True
 

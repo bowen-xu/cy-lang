@@ -14,7 +14,7 @@ class VariableInferenceMixin:
         if decl.initializer:
             self._infer_initialized_var_decl(decl)
         elif decl.type_annotation:
-            decl.type_annotation = self._protocol_storage_type(self._resolve_type(decl.type_annotation))
+            decl.type_annotation = self._protocol_storage_type(self._storage_type_context(decl.type_annotation))
             decl.resolved_type = decl.type_annotation
 
     def _infer_var_redefinition(self, decl: HirVarDecl) -> None:
@@ -46,7 +46,15 @@ class VariableInferenceMixin:
             self._bind_type_alias_var(decl, type_alias_target)
             return
 
-        self._infer_expr(decl.initializer)
+        decl_type = None
+        if decl.type_annotation:
+            decl_type = self._storage_type_context(decl.type_annotation)
+            if repr(decl_type) != repr(decl.type_annotation):
+                decl.type_annotation = decl_type
+        if decl_type and isinstance(decl.initializer, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+            decl.initializer = self._infer_storage_expr(decl.initializer, decl_type)
+        else:
+            self._infer_expr(decl.initializer)
         class_alias_target = self._class_alias_target(decl.initializer)
         if class_alias_target is not None and not self._declares_type_object_context(decl):
             self._bind_class_alias(decl, class_alias_target)
@@ -54,14 +62,21 @@ class VariableInferenceMixin:
 
         alias_target = self._function_alias_target(decl.initializer)
         if alias_target is not None:
-            self._bind_function_alias(decl, alias_target)
-            return
+            if decl.type_annotation and isinstance(self._resolve_type(decl.type_annotation), HirFuncType):
+                self._ensure_function_inferred(alias_target)
+                decl._function_alias = alias_target
+                decl.resolved_type = self._resolve_type(decl.type_annotation)
+                self._check_function_value_runtime_escape(decl.resolved_type, decl.initializer)
+                self._check_assignable(decl.resolved_type, decl.initializer.resolved_type)
+                self._assigned.add(decl.name)
+                return
+            else:
+                self._bind_function_alias(decl, alias_target)
+                return
 
         inferred = decl.initializer.resolved_type
         if decl.type_annotation and inferred:
-            decl_type = self._resolve_type(decl.type_annotation)
-            if repr(decl_type) != repr(decl.type_annotation):
-                decl.type_annotation = decl_type
+            decl_type = decl.type_annotation
             decl.initializer = self._coerce_type_object_value(decl.initializer, decl_type)
             inferred = decl.initializer.resolved_type
             if self._is_protocol_type(decl_type):
@@ -70,9 +85,8 @@ class VariableInferenceMixin:
                 inferred = decl.initializer.resolved_type
                 decl_type = self._protocol_storage_type(decl_type)
                 decl.type_annotation = decl_type
-            if self._is_variant_target(decl_type) and not isinstance(decl.initializer, HirVariantConsExpr):
-                decl.initializer = self._box_variant_expr(decl_type, decl.initializer)
-                inferred = decl.initializer.resolved_type
+            decl.initializer = self._coerce_storage_value(decl.initializer, decl_type)
+            inferred = decl.initializer.resolved_type
             self._check_function_value_runtime_escape(decl.type_annotation, decl.initializer)
             self._check_assignable(decl.type_annotation, inferred)
             self._pin_container_literal_type(decl, decl_type)

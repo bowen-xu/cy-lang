@@ -153,6 +153,7 @@ class BuiltinCallInferenceMixin:
     def _infer_list_append(self, expr: HirCall, list_type: HirListType) -> None:
         if len(expr.args) != 1 or expr.kwargs:
             raise self._type_error_cls("list.append expects exactly one positional argument")
+        expr.args[0] = self._coerce_storage_value(expr.args[0], list_type.inner)
         self._check_assignable(list_type.inner, expr.args[0].resolved_type)
         expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
 
@@ -160,6 +161,7 @@ class BuiltinCallInferenceMixin:
         if len(expr.args) != 1 or expr.kwargs:
             raise self._type_error_cls("set.add expects exactly one positional argument")
         self._check_hashable_runtime_type(set_type.inner, "set element")
+        expr.args[0] = self._coerce_storage_value(expr.args[0], set_type.inner)
         self._check_assignable(set_type.inner, expr.args[0].resolved_type)
         expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
 
@@ -169,10 +171,12 @@ class BuiltinCallInferenceMixin:
         if isinstance(collection_type, HirDictType):
             key_type = collection_type.key
             self._check_hashable_runtime_type(key_type, "dict key")
+            expr.args[0] = self._coerce_storage_value(expr.args[0], key_type)
             self._check_assignable(key_type, expr.args[0].resolved_type)
         elif isinstance(collection_type, HirSetType):
             key_type = collection_type.inner
             self._check_hashable_runtime_type(key_type, "set element")
+            expr.args[0] = self._coerce_storage_value(expr.args[0], key_type)
             self._check_assignable(key_type, expr.args[0].resolved_type)
         elif isinstance(collection_type, (HirListType, HirArrayType)):
             self._check_assignable(collection_type.inner, expr.args[0].resolved_type)
@@ -185,6 +189,7 @@ class BuiltinCallInferenceMixin:
             raise self._type_error_cls(f"{expr.callee.name} expects exactly one positional argument")
         key_type = collection_type.key if isinstance(collection_type, HirDictType) else collection_type.inner
         self._check_hashable_runtime_type(key_type, "dict key" if isinstance(collection_type, HirDictType) else "set element")
+        expr.args[0] = self._coerce_storage_value(expr.args[0], key_type)
         self._check_assignable(key_type, expr.args[0].resolved_type)
         expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
 

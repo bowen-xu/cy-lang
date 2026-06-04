@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from cyc.hir.nodes import *
+from cyc.mir.exception_abi import exception_record_field_index, is_exception_record_type
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -33,13 +34,9 @@ class ExpressionHelperMixin:
 
     def _exception_record_field_idx(self, obj: HirExpression, field_name: str) -> int | None:
         obj_type = self._canonical_type(getattr(obj, "resolved_type", None))
-        if not isinstance(obj_type, HirUnresolvedType) or obj_type.name != "ExceptionRecord":
+        if not is_exception_record_type(obj_type):
             return None
-        return {
-            "message": 0,
-            "type_id": 1,
-            "payload": 2,
-        }.get(field_name)
+        return exception_record_field_index(field_name)
 
     def _class_hint_for_expr(self, expr: HirExpression) -> str | None:
         """Best-effort class name for a HIR expression in the current lowering scope."""
@@ -51,6 +48,9 @@ class ExpressionHelperMixin:
             inner = expr.resolved_type.inner
             if isinstance(inner, HirUnresolvedType) and inner.name in self._class_fields:
                 return inner.name
+        expr_type = getattr(expr, "resolved_type", None)
+        if isinstance(expr_type, HirUnresolvedType) and expr_type.name in self._class_fields:
+            return expr_type.name
         if isinstance(expr, HirNameRef):
             var = self._var_map.get(expr.name)
             if var and getattr(var, 'type_hint', None):

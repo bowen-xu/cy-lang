@@ -700,6 +700,7 @@ class HirClass(HirNode):
     name: str
     generic_params: list[HirGenericParam] = field(default_factory=list)
     base_type: HirType | None = None
+    base_types: list[HirType] = field(default_factory=list)
     protocol_impls: list[HirType] = field(default_factory=list)
     members: list[HirNode] = field(default_factory=list)  # methods & field decls
     scope: Any = None

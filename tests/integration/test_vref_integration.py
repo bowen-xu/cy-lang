@@ -1046,16 +1046,106 @@ class VrefIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "explicit_protocol_with_base"), 62)
 
-    def test_class_rejects_multiple_nominal_bases(self):
+    def test_class_supports_multiple_nominal_bases(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.a = 1
+
+                def va(self) -> int64:
+                    return self.a
+
+            class B:
+                def __init__(self):
+                    self.b = 10
+
+                def vb(self) -> int64:
+                    return self.b
+
+            class C(A, B):
+                def __init__(self):
+                    self.a = 2
+                    self.b = 20
+                    self.c = 100
+
+            def main() -> int64:
+                x = C()
+                return x.va() + x.vb() + x.c
+        """)
+
+        self.assertIn('call i64 @"A__va"', ir)
+        self.assertIn('call i64 @"B__vb"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "multiple_nominal_bases"), 122)
+
+    def test_vref_to_second_nominal_base_adjusts_receiver(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.a = 1
+
+            class B:
+                def __init__(self):
+                    self.b = 10
+
+                def vb(self) -> int64:
+                    return self.b
+
+            class C(A, B):
+                def __init__(self):
+                    self.a = 2
+                    self.b = 20
+
+            def dyn(x: vref[B]) -> int64:
+                return x.vb()
+
+            def main() -> int64:
+                c = C()
+                return dyn(vref[B](c))
+        """)
+
+        self.assertIn('__cy_vref_wrap_C_as_B_', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_second_nominal_base"), 20)
+
+    def test_vref_unsafe_cast_to_second_nominal_base_ref_adjusts_pointer(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.a = 1
+
+            class B:
+                def __init__(self):
+                    self.b = 10
+
+                def vb(self) -> int64:
+                    return self.b
+
+            class C(A, B):
+                def __init__(self):
+                    self.a = 2
+                    self.b = 20
+
+            def main() -> int64:
+                c = C()
+                v: vref[B] = vref[B](c)
+                b: ref[B] = ref[B].unsafe_cast(v)
+                return b().vb()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_cast_second_nominal_base"), 20)
+
+    def test_class_rejects_duplicate_fields_from_multiple_bases(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 class A:
                     def __init__(self):
-                        pass
+                        self.value = 1
 
                 class B:
                     def __init__(self):
-                        pass
+                        self.value = 2
 
                 class C(A, B):
                     def __init__(self):

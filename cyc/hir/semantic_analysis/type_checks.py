@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import copy
+import itertools
 
+from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.nodes import *
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
@@ -195,6 +197,13 @@ class TypeCheckSupportMixin:
             self._check_hashable_runtime_type(declared.inner, "set element")
             self._check_assignable(declared.inner, inferred.inner)
             return
+        if isinstance(declared, HirFuncType) and isinstance(inferred, HirFuncType):
+            if len(declared.params) != len(inferred.params):
+                raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
+            for declared_param, inferred_param in zip(declared.params, inferred.params):
+                self._check_callable_param_compatible(declared_param, inferred_param)
+            self._check_assignable(declared.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE), inferred.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE))
+            return
         if isinstance(declared, HirArrayType) and isinstance(inferred, HirArrayType):
             self._check_assignable(declared.inner, inferred.inner)
             declared_size = self._resolve_array_size(declared.size)
@@ -216,8 +225,13 @@ class TypeCheckSupportMixin:
                 return
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
         if isinstance(declared, HirUnionType):
-            self._check_assignable(HirVariantType(members=declared.members), inferred)
-            return
+            for member in declared.members:
+                try:
+                    self._check_assignable(member, inferred)
+                    return
+                except Exception:
+                    continue
+            raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
         if self._is_protocol_type(declared):
             if isinstance(inferred, HirUnresolvedType) and self._class_satisfies_protocol(inferred, declared):
                 return
@@ -253,46 +267,90 @@ class TypeCheckSupportMixin:
         raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
 
     def _check_function_value_runtime_escape(self, declared: HirType, value, *, context: str = "assignment") -> None:
+        target = self._function_value_target(value)
+        if target is not None:
+            self._prepare_callable_union_dispatch(declared, target)
+        return
+
+    def _check_callable_param_compatible(self, declared: HirType, inferred: HirType) -> None:
         declared = self._resolve_type(declared)
-        if isinstance(declared, HirConstType):
-            self._check_function_value_runtime_escape(declared.inner, value, context=context)
+        inferred = self._resolve_type(inferred)
+        if isinstance(declared, HirUnionType):
+            for member in declared.members:
+                self._check_assignable(inferred, member)
             return
-        if isinstance(declared, HirListType) and isinstance(value, HirListLiteral):
-            for element in value.elements:
-                self._check_function_value_runtime_escape(declared.inner, element, context="container")
-            return
-        if isinstance(declared, HirTupleType) and isinstance(value, HirTupleLiteral):
-            for element_type, element in zip(declared.elements, value.elements):
-                nested_context = "return" if context == "return" else "container"
-                self._check_function_value_runtime_escape(element_type, element, context=nested_context)
-            return
-        if isinstance(declared, HirDictType) and isinstance(value, HirDictLiteral):
-            for key, item in value.entries:
-                self._check_function_value_runtime_escape(declared.key, key, context="container")
-                self._check_function_value_runtime_escape(declared.value, item, context="container")
-            return
-        if isinstance(declared, HirSetType) and isinstance(value, HirSetLiteral):
-            for element in value.elements:
-                self._check_function_value_runtime_escape(declared.inner, element, context="container")
-            return
+        self._check_assignable(inferred, declared)
+
+    def _callable_runtime_param_type(self, param_type: HirType) -> HirType:
+        param_type = self._resolve_type(param_type)
+        if isinstance(param_type, HirUnionType):
+            return self._variant_target_type(param_type)
+        return param_type
+
+    def _prepare_callable_union_dispatch(self, declared: HirType, target: HirFunction) -> None:
+        declared = self._resolve_type(declared)
         if not isinstance(declared, HirFuncType):
             return
-        func = self._function_value_target(value)
-        if func is None:
+        union_positions = [
+            (index, self._resolve_type(param_type))
+            for index, param_type in enumerate(declared.params)
+            if isinstance(self._resolve_type(param_type), HirUnionType)
+        ]
+        if not union_positions:
             return
-        self._ensure_function_inferred(func)
-        if not getattr(func, "captured_by_ref", None):
-            return
-        if context not in {"return", "container"}:
-            return
-        captured = ", ".join(decl.name for decl in func.captured_by_ref)
-        if context == "return":
-            raise self._type_error_cls(
-                f"Cannot return runtime callable {func.name}; it captures local variable(s) by reference: {captured}"
-            )
-        raise self._type_error_cls(
-            f"Cannot store runtime callable {func.name} in a container; it captures local variable(s) by reference: {captured}"
-        )
+        self._ensure_function_inferred(target)
+        params = [
+            param for param in self._callable_params(target)
+            if not param.is_args and not param.is_kwargs
+        ]
+        callable_param_count = len(declared.params)
+        if len(params) < callable_param_count:
+            raise self._type_error_cls(f"Cannot assign {target.name} to {declared}")
+
+        cases = []
+        member_lists = [union_type.members for _, union_type in union_positions]
+        for combo_indices in itertools.product(*(range(len(members)) for members in member_lists)):
+            combo = tuple(member_lists[position][member_index] for position, member_index in enumerate(combo_indices))
+            concrete_types = dict(zip((index for index, _ in union_positions), combo))
+            for index, member_type in concrete_types.items():
+                self._check_assignable(params[index].type_annotation or HirUnresolvedType(name="?"), member_type)
+            instance = self._callable_union_instance(target, concrete_types)
+            cases.append({
+                "tags": tuple(combo_indices),
+                "types": tuple(combo),
+                "function": instance,
+            })
+        dispatch_key = repr(declared)
+        dispatches = getattr(target, "_callable_union_dispatches", {})
+        dispatches[dispatch_key] = {
+            "type": declared,
+            "positions": tuple(index for index, _ in union_positions),
+            "cases": cases,
+        }
+        target._callable_union_dispatches = dispatches
+
+    def _callable_union_instance(self, target: HirFunction, concrete_types: dict[int, HirType]) -> HirFunction:
+        if not concrete_types:
+            return target
+        key_parts = "_".join(f"p{index}_{self._type_key(typ)}" for index, typ in sorted(concrete_types.items()))
+        name = f"{target.name}__callable_union_{key_parts}"
+        existing = next((item for item in getattr(self, "_mono_instances", []) if item.name == name), None)
+        if existing is not None:
+            return existing
+        instance = copy.deepcopy(target)
+        instance.name = name
+        instance.is_template = False
+        instance._union_param_instance = True
+        instance._union_param_template = target
+        for index, concrete_type in concrete_types.items():
+            if index < len(instance.params):
+                instance.params[index].type_annotation = copy.deepcopy(concrete_type)
+                if getattr(instance.params[index], "_var_decl", None) is not None:
+                    instance.params[index]._var_decl.type_annotation = instance.params[index].type_annotation
+                    instance.params[index]._var_decl.resolved_type = instance.params[index].type_annotation
+        self._clear_inferred_function(instance)
+        self._mono_instances.append(instance)
+        return instance
 
     def _function_value_target(self, value) -> HirFunction | None:
         if not isinstance(value, HirNameRef):
@@ -319,6 +377,10 @@ class TypeCheckSupportMixin:
         if isinstance(t, HirUnresolvedType) and t.name == '?':
             return
         if isinstance(t, HirPrimitiveType) and t.kind in supported:
+            return
+        if isinstance(t, HirVariantType):
+            for member in t.members:
+                self._check_hashable_runtime_type(member, f"{role} variant member")
             return
         if isinstance(t, HirFuncType):
             raise self._type_error_cls(
@@ -382,14 +444,18 @@ class TypeCheckSupportMixin:
     def _is_subclass(self, cls_name: str, base_name: str) -> bool:
         if cls_name == base_name:
             return True
-        seen = {cls_name}
-        current = self._classes.get(cls_name)
-        while current and isinstance(getattr(current, "base_type", None), HirUnresolvedType):
-            parent = current.base_type.name
-            if parent == base_name:
-                return True
-            if parent in seen:
-                return False
-            seen.add(parent)
-            current = self._classes.get(parent)
+        seen: set[str] = set()
+        stack = [cls_name]
+        while stack:
+            current_name = stack.pop()
+            if current_name in seen:
+                continue
+            seen.add(current_name)
+            current = self._classes.get(current_name)
+            if current is None:
+                continue
+            for parent in direct_nominal_base_names(current):
+                if parent == base_name:
+                    return True
+                stack.append(parent)
         return False

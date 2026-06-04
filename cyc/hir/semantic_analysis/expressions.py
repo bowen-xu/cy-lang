@@ -5,6 +5,7 @@ from __future__ import annotations
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import *
 from cyc.hir.semantic_analysis.call_expressions import BUILTIN_CALL_NAMES
+from cyc.mir.exception_abi import is_exception_record_type
 
 
 class ExpressionInferenceMixin:
@@ -45,8 +46,11 @@ class ExpressionInferenceMixin:
         elif isinstance(expr, HirBinOp):
             self._infer_expr(expr.left)
             self._infer_expr(expr.right)
+            original_right = expr.right
             expr.left = self._coerce_cref_rvalue(expr.left)
             expr.right = self._coerce_cref_rvalue(expr.right)
+            if expr.op in ('in', 'notin', 'not in') and expr.right is not original_right:
+                expr._cref_membership_receiver = original_right
             expr.resolved_type = self._binop_type(expr)
         elif isinstance(expr, HirUnaryOp):
             self._infer_expr(expr.operand)
@@ -146,6 +150,8 @@ class ExpressionInferenceMixin:
                 container = self._resolve_type(rt)
                 if isinstance(container, HirDictType):
                     self._check_hashable_runtime_type(container.key, "dict key")
+                    expr.left = self._coerce_storage_value(expr.left, container.key)
+                    lt = expr.left.resolved_type
                     self._check_assignable(container.key, lt)
                 elif isinstance(container, HirArrayType):
                     self._check_assignable(container.inner, lt)
@@ -153,6 +159,8 @@ class ExpressionInferenceMixin:
                     self._check_assignable(container.inner, lt)
                 elif isinstance(container, HirSetType):
                     self._check_hashable_runtime_type(container.inner, "set element")
+                    expr.left = self._coerce_storage_value(expr.left, container.inner)
+                    lt = expr.left.resolved_type
                     self._check_assignable(container.inner, lt)
                 elif isinstance(container, HirTupleType):
                     self._check_tuple_membership_comparable(lt, container)
@@ -209,7 +217,7 @@ class ExpressionInferenceMixin:
         return lt
 
     def _is_exception_record_type(self, typ) -> bool:
-        return isinstance(typ, HirUnresolvedType) and typ.name == "ExceptionRecord"
+        return is_exception_record_type(typ)
 
     def _is_except_exception_binding_expr(self, expr: HirExpression) -> bool:
         return (

@@ -45,13 +45,7 @@ class IteratorExceptionLoweringMixin:
 
     def _propagate_iterator_exception(self, state: ExceptionStateSlots) -> None:
         if self._exc_state is not None:
-            exc_type_value = self._load_int64(state.type_id, "iter_propagate_type")
-            exc_message_value = self._load_str(state.message, "iter_propagate_message")
-            exc_payload_value = self._load_payload(state.payload, "iter_propagate_payload")
-            self._store_int64(self._exc_state.flag, 1, "iter_outer_exc_on")
-            self._store_var_int64(self._exc_state.type_id, exc_type_value)
-            self._store_var(self._exc_state.message, exc_message_value)
-            self._store_var(self._exc_state.payload, exc_payload_value)
+            self._copy_exception_state(state, self._exc_state, "iter_propagate", flag_name="iter_outer_exc_on")
             self._emit_current_scope_cleanups_for_exception()
             if self._try_stack:
                 self._current_block.terminator = MirInstr(

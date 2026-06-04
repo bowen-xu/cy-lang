@@ -83,10 +83,12 @@ def import_decorator_semantics(imp) -> ImportDecoratorHandler:
         handlers.append(handler)
     if not handlers:
         return ImportDecoratorHandler(name="", mode="replace")
-    if len(handlers) > 1:
-        names = ", ".join(f"@{handler.name}" for handler in handlers)
-        raise ImportSelectionError(f"Import statement accepts only one import decorator, got {names}")
-    return handlers[0]
+    first = handlers[0]
+    for handler in handlers[1:]:
+        if handler != first:
+            names = ", ".join(f"@{item.name}" for item in handlers)
+            raise ImportSelectionError(f"Import decorator composition is not defined for {names}")
+    return first
 
 
 def import_decorator_calls(imp):

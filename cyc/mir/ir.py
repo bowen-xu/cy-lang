@@ -46,6 +46,7 @@ class Opcode(Enum):
     DICT_VIEW_FREE = auto()
     # Struct
     GEP = auto()
+    CLASS_BASE_ADDR = auto()
     # Heap objects
     NEW_OBJECT = auto()
     NEW_ARRAY = auto()
@@ -59,6 +60,7 @@ class Opcode(Enum):
     STR_BYTE_SLICE = auto()
     STR_CODEPOINT_AT = auto()
     STR_CODEPOINT_LEN = auto()
+    STR_GRAPHEME_LEN = auto()
     # Built-in list runtime
     LIST_NEW = auto()
     LIST_APPEND = auto()

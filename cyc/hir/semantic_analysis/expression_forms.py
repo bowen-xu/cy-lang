@@ -7,6 +7,7 @@ from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.semantic_analysis.call_resolution import (
     lookup_module_decl,
 )
+from cyc.mir.exception_abi import exception_record_field_type, is_exception_record_type
 
 
 class ExpressionFormInferenceMixin:
@@ -79,14 +80,9 @@ class ExpressionFormInferenceMixin:
             and getattr(expr.obj.resolved_def, "_except_exception_binding", False)
             and self._is_except_binding_state_view_attr(expr)
         ):
-            if expr.name == "message":
-                expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.STR)
-                return
-            if expr.name == "type_id":
-                expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-                return
-            if expr.name == "payload":
-                expr.resolved_type = HirUrefType()
+            field_type = exception_record_field_type(expr.name)
+            if field_type is not None:
+                expr.resolved_type = field_type
                 return
         obj_type = self._resolve_type(expr.obj.resolved_type)
         if isinstance(obj_type, (HirRefType, HirCrefType)):
@@ -105,15 +101,9 @@ class ExpressionFormInferenceMixin:
         expr.resolved_type = HirUnresolvedType(name='?')
 
     def _exception_record_field_type(self, obj_type: HirUnresolvedType, field_name: str):
-        if obj_type.name != "ExceptionRecord":
+        if not is_exception_record_type(obj_type):
             return None
-        if field_name == "message":
-            return HirPrimitiveType(kind=PrimitiveKind.STR)
-        if field_name == "type_id":
-            return HirPrimitiveType(kind=PrimitiveKind.INT64)
-        if field_name == "payload":
-            return HirUrefType()
-        return None
+        return exception_record_field_type(field_name)
 
     def _match_narrowed_expr_type(self, expr: HirExpression):
         key = match_expr_key(expr)
@@ -156,7 +146,8 @@ class ExpressionFormInferenceMixin:
             raise self._type_error_cls("set[T] does not support subscript access; use 'value in set' or set.contains(value)")
         elif isinstance(obj_type, HirDictType):
             self._check_hashable_runtime_type(obj_type.key, "dict key")
-            self._check_assignable(obj_type.key, idx.resolved_type)
+            expr.index = self._coerce_storage_value(idx, obj_type.key)
+            self._check_assignable(obj_type.key, expr.index.resolved_type)
             expr.resolved_type = obj_type.value
         elif isinstance(obj_type, HirTupleType) and isinstance(idx, HirLiteral) and idx.kind == 'int':
             if 0 <= idx.value < len(obj_type.elements):

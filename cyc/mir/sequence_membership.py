@@ -29,7 +29,8 @@ class SequenceMembershipLoweringMixin:
             rhs=MirOperand(kind="var", value=result_slot),
         ))
 
-        obj_var, _ = self._lower_expr(expr.right)
+        receiver_expr = getattr(expr, "_cref_membership_receiver", expr.right)
+        obj_var, _ = self._lower_expr(receiver_expr)
         needle_var, _ = self._lower_expr(expr.left)
         len_var = self._emit_sequence_protocol_len(obj_var, len_method)
 

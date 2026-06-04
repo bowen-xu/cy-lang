@@ -3,6 +3,7 @@
 import copy
 
 from cyc.hir.nodes import *
+from cyc.mir.exception_abi import exception_record_value_type
 
 
 class StatementNameResolutionMixin:
@@ -62,81 +63,84 @@ class StatementNameResolutionMixin:
                 self._resolve_stmt(child)
 
     def _prepare_if_variant_union_bindings(self, stmt: HirIf) -> None:
-        branches = self._if_type_object_union_branches(stmt)
-        if not branches:
-            branches = self._if_variant_union_branches(stmt)
+        branches = self._if_explicit_variant_union_branches(stmt)
         if not branches:
             return
-        self._prepare_variant_union_binding(stmt, branches)
+        self._prepare_explicit_variant_union_binding(stmt, branches)
 
-    def _prepare_variant_union_binding(
+    def _prepare_explicit_variant_union_binding(
         self,
         stmt: HirStatement,
-        branches: list[dict[str, list[tuple[HirVarDecl, HirType]]]],
+        branches: list[dict[str, list[HirVarDecl]]],
     ) -> None:
         name = next(iter(branches[0]))
         existing = self._current_scope.lookup(name)
         if existing is not None:
             return
-        members = []
-        seen_members = set()
+        annotation = None
         for writes in branches:
-            for _decl, member_type in writes[name]:
-                key = repr(member_type)
-                if key in seen_members:
-                    continue
-                seen_members.add(key)
-                members.append(member_type)
+            for decl in writes[name]:
+                if decl.type_annotation is not None:
+                    annotation = copy.deepcopy(decl.type_annotation)
+                    break
+            if annotation is not None:
+                break
+        if annotation is None:
+            return
+        self._resolve_type_exprs(annotation)
+        if isinstance(annotation, HirUnionType):
+            annotation = HirVariantType(members=annotation.members)
         union_decl = HirVarDecl(
             name=name,
-            type_annotation=HirVariantType(members=members),
+            type_annotation=annotation,
         )
-        union_decl._variant_union_decl = True
+        union_decl._explicit_variant_union_decl = True
         self._current_scope.define(name, union_decl)
-        stmt._predeclare_variant_union_decls = [union_decl]
-        stmt._predeclare_type_object_union_decls = [union_decl]
+        stmt._predeclare_explicit_variant_union_decls = [union_decl]
         for writes in branches:
-            for decl, _member_type in writes[name]:
+            for decl in writes[name]:
                 decl._is_redefinition = True
                 decl._redefined_target = union_decl
                 decl._variant_union_initial_write = True
 
-    def _variant_union_branches_from_bodies(
+    def _explicit_variant_union_branches_from_bodies(
         self,
         branch_bodies: list[list[HirStatement]],
-        *,
-        require_distinct_members: bool = True,
-    ) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
+    ) -> list[dict[str, list[HirVarDecl]]] | None:
         if len(branch_bodies) < 2:
             return None
-        per_branch = [self._variant_union_writes_in_branch(body) for body in branch_bodies]
+        per_branch = [self._explicit_variant_union_decls_in_branch(body) for body in branch_bodies]
         common_names = set(per_branch[0])
         for writes in per_branch[1:]:
             common_names &= set(writes)
         if len(common_names) != 1:
             return None
         name = next(iter(common_names))
-        seen_members = set()
-        for writes in per_branch:
-            for _decl, member_type in writes[name]:
-                seen_members.add(repr(member_type))
-        if require_distinct_members and len(seen_members) < 2:
+        explicit_annotations = [
+            decl.type_annotation
+            for writes in per_branch
+            for decl in writes[name]
+            if decl.type_annotation is not None
+        ]
+        if not explicit_annotations:
             return None
+        annotation_key = repr(explicit_annotations[0])
+        for annotation in explicit_annotations[1:]:
+            if repr(annotation) != annotation_key:
+                return None
+        for writes in per_branch:
+            if len(writes[name]) != 1:
+                return None
         return [{name: writes[name]} for writes in per_branch]
 
-    def _if_variant_union_branches(
+    def _if_explicit_variant_union_branches(
         self,
         stmt: HirIf,
-        *,
-        require_distinct_members: bool = True,
-    ) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
+    ) -> list[dict[str, list[HirVarDecl]]] | None:
         if self._if_variant_union_has_implicit_fallthrough(stmt):
             return None
         branch_bodies = self._reachable_if_branch_bodies(stmt)
-        return self._variant_union_branches_from_bodies(
-            branch_bodies,
-            require_distinct_members=require_distinct_members,
-        )
+        return self._explicit_variant_union_branches_from_bodies(branch_bodies)
 
     def _if_variant_union_has_implicit_fallthrough(self, stmt: HirIf) -> bool:
         fallthrough_possible = True
@@ -151,11 +155,11 @@ class StatementNameResolutionMixin:
                 fallthrough_possible = False
         return fallthrough_possible and not stmt.else_body
 
-    def _variant_union_writes_in_branch(self, body: list[HirStatement]) -> dict[str, list[tuple[HirVarDecl, HirType]]]:
-        writes: dict[str, list[tuple[HirVarDecl, HirType]]] = {}
+    def _explicit_variant_union_decls_in_branch(self, body: list[HirStatement]) -> dict[str, list[HirVarDecl]]:
+        writes: dict[str, list[HirVarDecl]] = {}
         repeated_names: set[str] = set()
         for stmt in body:
-            stmt_writes = self._variant_union_writes_in_statement(stmt)
+            stmt_writes = self._explicit_variant_union_decls_in_statement(stmt)
             if not stmt_writes:
                 continue
             for name, candidates in stmt_writes.items():
@@ -166,33 +170,35 @@ class StatementNameResolutionMixin:
                 writes[name] = candidates
         return writes
 
-    def _variant_union_writes_in_statement(
+    def _explicit_variant_union_decls_in_statement(
         self,
         stmt: HirStatement,
-    ) -> dict[str, list[tuple[HirVarDecl, HirType]]] | None:
+    ) -> dict[str, list[HirVarDecl]] | None:
         if isinstance(stmt, HirVarDecl):
-            if stmt.type_annotation is not None or stmt.initializer is None:
+            if stmt.initializer is None:
                 return None
-            member_type = self._variant_union_member_type(stmt.initializer)
-            if member_type is None:
+            if stmt.type_annotation is not None and not self._explicit_variant_union_annotation(stmt.type_annotation):
                 return None
-            return {stmt.name: [(stmt, member_type)]}
+            return {stmt.name: [stmt]}
         if isinstance(stmt, HirIf):
-            return self._variant_union_writes_from_nested_if(stmt)
+            return self._explicit_variant_union_decls_from_nested_if(stmt)
         return None
 
-    def _variant_union_writes_from_nested_if(
+    def _explicit_variant_union_decls_from_nested_if(
         self,
         stmt: HirIf,
-    ) -> dict[str, list[tuple[HirVarDecl, HirType]]] | None:
-        branches = self._if_variant_union_branches(stmt, require_distinct_members=False)
+    ) -> dict[str, list[HirVarDecl]] | None:
+        branches = self._if_explicit_variant_union_branches(stmt)
         if not branches:
             return None
         name = next(iter(branches[0]))
-        candidates: list[tuple[HirVarDecl, HirType]] = []
+        candidates: list[HirVarDecl] = []
         for writes in branches:
             candidates.extend(writes[name])
         return {name: candidates}
+
+    def _explicit_variant_union_annotation(self, typ: HirType) -> bool:
+        return isinstance(typ, (HirVariantType, HirUnionType))
 
     def _variant_union_member_type(self, expr: HirExpression) -> HirType | None:
         constructor_class = self._constructor_class_for_name_ref_call(expr)
@@ -258,6 +264,8 @@ class StatementNameResolutionMixin:
             return None
         if isinstance(expr, HirCall):
             return self._static_call_return_variant_member_type(expr)
+        if isinstance(expr, HirNameRef):
+            return self._static_name_ref_variant_member_type(expr)
         return None
 
     def _static_tuple_literal_variant_member_type(self, expr: HirTupleLiteral) -> HirType | None:
@@ -370,6 +378,20 @@ class StatementNameResolutionMixin:
             return member_type
         return None
 
+    def _static_name_ref_variant_member_type(self, expr: HirNameRef) -> HirType | None:
+        target = expr.resolved_def or self._current_scope.lookup(expr.name)
+        if not isinstance(target, HirVarDecl):
+            return None
+        annotation = target.resolved_type or target.type_annotation
+        if annotation is None:
+            return None
+        annotation = copy.deepcopy(annotation)
+        self._resolve_type_exprs(annotation)
+        member_type = self._static_type_annotation_variant_member_type(annotation)
+        if member_type is None or not self._static_trivial_variant_member_type(member_type):
+            return None
+        return member_type
+
     def _static_type_annotation_variant_member_type(self, typ: HirType) -> HirType | None:
         if isinstance(typ, HirUnresolvedType):
             primitive = self._primitive_variant_union_member_type(typ.name)
@@ -380,6 +402,8 @@ class StatementNameResolutionMixin:
                 return typ
             return None
         if isinstance(typ, (HirListType, HirDictType, HirSetType)):
+            return typ
+        if isinstance(typ, HirTupleType) and self._static_trivial_variant_member_type(typ):
             return typ
         if self._is_trivial_variant_union_member_type(typ):
             return typ
@@ -501,18 +525,16 @@ class StatementNameResolutionMixin:
             self._current_scope = prev
 
     def _prepare_match_variant_union_bindings(self, stmt: HirMatch) -> None:
-        branches = self._match_type_object_union_branches(stmt)
-        if not branches:
-            branches = self._match_variant_union_branches(stmt)
+        branches = self._match_explicit_variant_union_branches(stmt)
         if not branches:
             return
-        self._prepare_variant_union_binding(stmt, branches)
+        self._prepare_explicit_variant_union_binding(stmt, branches)
 
-    def _match_variant_union_branches(self, stmt: HirMatch) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
+    def _match_explicit_variant_union_branches(self, stmt: HirMatch) -> list[dict[str, list[HirVarDecl]]] | None:
         branch_bodies = self._match_covered_branch_bodies(stmt)
         if branch_bodies is None:
             return None
-        return self._variant_union_branches_from_bodies(branch_bodies)
+        return self._explicit_variant_union_branches_from_bodies(branch_bodies)
 
     def _match_type_object_union_branches(self, stmt: HirMatch) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
         branch_bodies = self._match_covered_branch_bodies(stmt)
@@ -635,7 +657,7 @@ class StatementNameResolutionMixin:
         target = self._current_scope.lookup(exc_type) if self._current_scope is not None else None
         if isinstance(target, HirClass):
             return HirRefType(inner=HirUnresolvedType(name=exc_type))
-        return HirUnresolvedType(name="ExceptionRecord")
+        return exception_record_value_type()
 
     def _resolve_nonlocal_stmt(self, stmt: HirNonlocal) -> None:
         for name in stmt.names:

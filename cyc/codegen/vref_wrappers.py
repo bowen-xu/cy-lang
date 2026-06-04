@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.hir.class_layout import class_linearization
 from cyc.mir.exception_abi import exception_state_param_type
 from cyc.hir.nodes import (
     HirClass,
@@ -76,20 +77,7 @@ class VrefWrapperCodegenMixin:
     def _class_chain(self, cls: HirClass | None) -> list[HirClass]:
         if cls is None:
             return []
-        chain = [cls]
-        seen = {cls.name}
-        current = cls
-        while isinstance(getattr(current, "base_type", None), HirUnresolvedType):
-            base_name = current.base_type.name
-            if base_name in seen:
-                break
-            base = self._hir_class_map.get(base_name)
-            if base is None:
-                break
-            chain.append(base)
-            seen.add(base.name)
-            current = base
-        return chain
+        return list(reversed(class_linearization(cls, self._hir_class_map)))
 
     def _vref_wrapper(self, actual_name: str, interface_method: HirFunction) -> ll.Value:
         actual_method = self._find_vref_actual_method(self._hir_class_map.get(actual_name), interface_method)
@@ -123,7 +111,8 @@ class VrefWrapperCodegenMixin:
             typed_obj = self._protocol_default_self_value(actual_method, actual_name, obj)
         else:
             actual_self_type = real_fn.function_type.args[0]
-            typed_obj = self._builder.bitcast(obj, actual_self_type)
+            adjusted_obj = self._adjust_class_pointer(obj, actual_name, owner_name)
+            typed_obj = self._builder.bitcast(adjusted_obj, actual_self_type)
         args = [typed_obj]
         value_params = self._vref_wrapper_value_param_count(interface_method)
         for idx, arg in enumerate(wrapper.args[1:1 + value_params]):

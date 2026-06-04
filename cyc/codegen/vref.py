@@ -6,7 +6,7 @@ import llvmlite.ir as ll
 
 from cyc.codegen.vref_tables import VrefTableCodegenMixin
 from cyc.hir.nodes import HirFunction
-from cyc.mir.exception_abi import ExceptionStateSlots, exception_state_value_type
+from cyc.mir.exception_abi import ExceptionStateSlots
 from cyc.mir.ir import MirOperand, Opcode
 
 
@@ -97,11 +97,18 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         expected_type_ids = meta.get("target_type_ids")
         if expected_type_ids is None and meta.get("target_type_id") is not None:
             expected_type_ids = [meta["target_type_id"]]
+        target_name = self._type_name(meta.get("target_type"))
+        actual_type_id = None
         if expected_type_ids is not None:
             vtable = self._builder.load(vtable_ptr, name="vref_cast_table_value")
             actual_type_id = self._builder.extract_value(vtable, 2, name="vref_cast_type_id")
             is_match = self._vref_type_id_match(actual_type_id, expected_type_ids)
             self._trap_if_false(is_match, "bad_vref_cast")
+        if target_name is not None:
+            if actual_type_id is None:
+                vtable = self._builder.load(vtable_ptr, name="vref_cast_table_value")
+                actual_type_id = self._builder.extract_value(vtable, 2, name="vref_cast_type_id")
+            obj_ptr = self._adjust_class_pointer_by_type_id(obj_ptr, actual_type_id, target_name)
         target_type = self._llvm_type(instr.dest.type)
         self._bind_mir_var(instr.dest, self._coerce_value_to_type(obj_ptr, target_type))
 
@@ -123,6 +130,24 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
                 name="vref_cast_type_match",
             )
             result = self._builder.or_(result, next_match, name="vref_cast_type_match_any")
+        return result
+
+    def _adjust_class_pointer_by_type_id(self, ptr: ll.Value, actual_type_id: ll.Value, target_name: str | None) -> ll.Value:
+        if target_name is None or target_name not in getattr(self, "_hir_class_map", {}):
+            return ptr
+        result = self._coerce_value_to_type(ptr, ll.PointerType(self._int8))
+        for actual_name in sorted(getattr(self, "_hir_class_map", {})):
+            adjusted = self._adjust_class_pointer(ptr, actual_name, target_name)
+            adjusted = self._coerce_value_to_type(adjusted, ll.PointerType(self._int8))
+            if adjusted is result or str(adjusted) == str(result):
+                continue
+            matches_actual = self._builder.icmp_unsigned(
+                "==",
+                actual_type_id,
+                ll.Constant(self._int64, self._static_class_type_id(actual_name)),
+                name=f"vref_cast_is_{actual_name}",
+            )
+            result = self._builder.select(matches_actual, adjusted, result, name=f"vref_cast_{target_name}_ptr")
         return result
 
     def _emit_vref_dynamic_call(self, instr, vref_value: ll.Value, meta: dict) -> None:
@@ -159,17 +184,7 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
             self._mark_unsigned(result, instr.dest.type)
 
     def _local_exception_state_args(self) -> list[ll.Value]:
-        state_type = self._llvm_type(exception_state_value_type())
-        state = self._builder.alloca(state_type, name="vref_exc_state")
-        zero = ll.Constant(self._int32, 0)
-        flag = self._builder.gep(state, [zero, ll.Constant(self._int32, 0)], name="vref_exc_flag")
-        exc_type = self._builder.gep(state, [zero, ll.Constant(self._int32, 1)], name="vref_exc_type")
-        exc_message = self._builder.gep(state, [zero, ll.Constant(self._int32, 2)], name="vref_exc_message")
-        exc_payload = self._builder.gep(state, [zero, ll.Constant(self._int32, 3)], name="vref_exc_payload")
-        self._builder.store(ll.Constant(self._int64, 0), flag)
-        self._builder.store(ll.Constant(self._int64, 0), exc_type)
-        self._builder.store(ll.Constant(self._str_type, None), exc_message)
-        self._builder.store(ll.Constant(ll.PointerType(self._int8), None), exc_payload)
+        state, _slots = self._alloc_local_exception_state("vref_exc_state")
         return [state]
 
     def _exception_state_operands(self, state: ExceptionStateSlots, fn_type: ll.FunctionType, arg_count: int) -> list[ll.Value]:

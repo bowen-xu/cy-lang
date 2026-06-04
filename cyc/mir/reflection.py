@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.mir.exception_abi import except_binding_state_slot
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -181,14 +182,14 @@ class ReflectionLoweringMixin:
 
     def _lower_except_exception_type_expr(self, expr: HirTypeExpr) -> tuple[MirVar, Any]:
         except_decl = getattr(expr.expr, "resolved_def", None)
-        slot = getattr(except_decl, "_except_type_id_slot", None)
+        slot = except_binding_state_slot(except_decl, "type_id")
         if slot is None:
             raise TypeError("except binding is missing exception type slot")
         return self._load_int64(slot, f"{expr.expr.name}_runtime_type"), expr.resolved_type
 
     def _lower_except_exception_isinstance_expr(self, expr: HirIsinstance) -> tuple[MirVar, Any]:
         except_decl = getattr(expr.expr, "resolved_def", None)
-        slot = getattr(except_decl, "_except_type_id_slot", None)
+        slot = except_binding_state_slot(except_decl, "type_id")
         if slot is None:
             raise TypeError("except binding is missing exception type slot")
         exc_type_value = self._load_int64(slot, f"{expr.expr.name}_isinstance_type")
@@ -208,8 +209,7 @@ class ReflectionLoweringMixin:
         record_addr = self._exception_record_addr(expr.expr)
         return self._load_exception_record_field(
             record_addr,
-            1,
-            HirPrimitiveType(kind=PrimitiveKind.INT64),
+            "type_id",
             "record_runtime_type",
         ), expr.resolved_type
 
@@ -217,8 +217,7 @@ class ReflectionLoweringMixin:
         record_addr = self._exception_record_addr(expr.expr)
         exc_type_value = self._load_exception_record_field(
             record_addr,
-            1,
-            HirPrimitiveType(kind=PrimitiveKind.INT64),
+            "type_id",
             "record_isinstance_type",
         )
         target_name = getattr(self._canonical_type(expr.type), "name", None)

@@ -20,6 +20,7 @@ class MemoryCodegenMixin:
         Opcode.PTR_ADD,
         Opcode.PTR_DIFF,
         Opcode.GEP,
+        Opcode.CLASS_BASE_ADDR,
     }
 
     def _emit_memory_instr(self, instr) -> bool:
@@ -37,6 +38,8 @@ class MemoryCodegenMixin:
             self._emit_ptr_diff(instr)
         elif instr.opcode == Opcode.GEP:
             self._emit_gep(instr)
+        elif instr.opcode == Opcode.CLASS_BASE_ADDR:
+            self._emit_class_base_addr(instr)
         return True
 
     def _emit_alloca(self, instr) -> None:
@@ -156,3 +159,15 @@ class MemoryCodegenMixin:
             print(f"  lhs={instr.lhs}", file=sys.stderr)
             print(f"  cache keys: {list(self._var_cache.keys())}", file=sys.stderr)
             raise
+
+    def _emit_class_base_addr(self, instr) -> None:
+        ptr = self._get_operand(instr.lhs)
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        actual_name = self._type_name(meta.get("actual_type"))
+        target_name = self._type_name(meta.get("target_type"))
+        adjusted = self._adjust_class_pointer(ptr, actual_name, target_name)
+        target_type = self._llvm_type(instr.dest.type)
+        if not hasattr(target_type, "pointee"):
+            target_type = ll.PointerType(target_type)
+        adjusted = self._coerce_value_to_type(adjusted, target_type)
+        self._bind_mir_var(instr.dest, adjusted)

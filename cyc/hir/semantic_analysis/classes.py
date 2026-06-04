@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.class_layout import class_init_functions, ordered_class_field_types
+from cyc.hir.class_layout import class_init_functions, class_linearization, ordered_class_field_names, ordered_class_field_types
 from cyc.hir.nodes import HirAssociatedTypeDecl, HirAssign, HirAttr, HirClass, HirFunction, HirNameRef, HirType
 
 
@@ -25,15 +25,27 @@ class ClassInferenceMixin:
         for member in functions:
             methods[member.source_name or member.name] = member
 
-        base_type = self._resolve_type(getattr(cls, "base_type", None))
-        if isinstance(base_type, HirType):
-            cls.base_type = base_type
-        base_name = getattr(base_type, "name", None)
-        base_cls = self._classes.get(base_name) if base_name else None
-        if base_cls is not None:
+        cls.base_types = [
+            self._resolve_type(base_type)
+            for base_type in (getattr(cls, "base_types", []) or [])
+        ]
+        cls.base_type = cls.base_types[0] if cls.base_types else None
+        base_classes = [
+            self._classes[base_type.name]
+            for base_type in cls.base_types
+            if getattr(base_type, "name", None) in self._classes
+        ]
+        for base_cls in base_classes:
             self._infer_class(base_cls)
+        self._check_multiple_base_field_conflicts(cls, base_classes)
 
-        associated_types = dict(getattr(base_cls, "_associated_type_bindings", {}) or {})
+        associated_types = {}
+        for base_cls in base_classes:
+            for name, typ in (getattr(base_cls, "_associated_type_bindings", {}) or {}).items():
+                previous = associated_types.get(name)
+                if previous is not None and repr(self._resolve_type(previous)) != repr(self._resolve_type(typ)):
+                    raise self._type_error_cls(f"class {cls.name} associated type {name} conflicts between base classes")
+                associated_types[name] = typ
         local_associated_types: set[str] = set()
         for member in cls.members:
             if not isinstance(member, HirAssociatedTypeDecl):
@@ -65,6 +77,27 @@ class ClassInferenceMixin:
         self._current_class = prev_class
         self._inferring_classes.discard(id(cls))
         self._inferred_classes.add(id(cls))
+
+    def _check_multiple_base_field_conflicts(self, cls: HirClass, base_classes: list[HirClass]) -> None:
+        if len(base_classes) < 2:
+            return
+        owner_by_ancestor: dict[str, str] = {}
+        owner_by_field: dict[str, str] = {}
+        for base_cls in base_classes:
+            for ancestor in class_linearization(base_cls, self._classes):
+                previous = owner_by_ancestor.get(ancestor.name)
+                if previous is not None and previous != base_cls.name:
+                    raise self._type_error_cls(
+                        f"class {cls.name} cannot inherit shared ancestor {ancestor.name} through both {previous} and {base_cls.name}"
+                    )
+                owner_by_ancestor[ancestor.name] = base_cls.name
+            for name in ordered_class_field_names(base_cls, self._classes):
+                previous = owner_by_field.get(name)
+                if previous is not None and previous != base_cls.name:
+                    raise self._type_error_cls(
+                        f"class {cls.name} inherits field {name} from both {previous} and {base_cls.name}"
+                    )
+                owner_by_field[name] = base_cls.name
 
     def _collect_init_field_types(self, member: HirFunction, fields: dict[str, HirType]) -> None:
         for stmt in member.body:

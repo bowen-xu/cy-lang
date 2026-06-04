@@ -7,3 +7,20 @@ antlr -Dlanguage=Python3 -visitor cyc/grammar/definition/Cy.g4 -o cyc/grammar/an
 ```
 python generate_basictype_ops.py
 ```
+
+Generate Unicode grapheme property tables from local UCD files
+```
+python tools/generate_unicode_grapheme_data.py \
+  --grapheme-break-property /path/to/GraphemeBreakProperty.txt \
+  --emoji-data /path/to/emoji-data.txt \
+  --output cyc/codegen/unicode_grapheme_data.py
+```
+
+Check that the generated tables are current
+```
+python tools/generate_unicode_grapheme_data.py \
+  --grapheme-break-property /path/to/GraphemeBreakProperty.txt \
+  --emoji-data /path/to/emoji-data.txt \
+  --output cyc/codegen/unicode_grapheme_data.py \
+  --check
+```

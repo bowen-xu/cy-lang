@@ -11,13 +11,45 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
-from cyc.hir.nodes import HirFunction, HirPrimitiveType, HirRefType, HirUnresolvedType, HirUrefType, PrimitiveKind
+from cyc.hir.nodes import HirFunction, HirPrimitiveType, HirRefType, HirType, HirUnresolvedType, HirUrefType, PrimitiveKind
 from cyc.mir.ir import MirVar, Opcode
 
 
 EXC_STATE_PARAM = "__cy_exc_state"
 EXCEPTION_STATE_TYPE_NAME = "ExceptionState"
+EXCEPTION_RECORD_TYPE_NAME = "ExceptionRecord"
 EXCLUDED_METHOD_NAMES = {"__del__"}
+
+
+@dataclass(frozen=True)
+class ExceptionAbiField:
+    """Named field in an exception ABI record-like value."""
+
+    name: str
+    index: int
+    type: HirType
+
+
+EXCEPTION_STATE_FIELDS = (
+    ExceptionAbiField("flag", 0, HirPrimitiveType(kind=PrimitiveKind.INT64)),
+    ExceptionAbiField("type_id", 1, HirPrimitiveType(kind=PrimitiveKind.INT64)),
+    ExceptionAbiField("message", 2, HirPrimitiveType(kind=PrimitiveKind.STR)),
+    ExceptionAbiField("payload", 3, HirUrefType()),
+)
+
+
+EXCEPTION_RECORD_FIELDS = (
+    ExceptionAbiField("message", 0, HirPrimitiveType(kind=PrimitiveKind.STR)),
+    ExceptionAbiField("type_id", 1, HirPrimitiveType(kind=PrimitiveKind.INT64)),
+    ExceptionAbiField("payload", 2, HirUrefType()),
+)
+
+_EXCEPTION_STATE_FIELDS_BY_NAME = {field.name: field for field in EXCEPTION_STATE_FIELDS}
+_EXCEPTION_RECORD_FIELDS_BY_NAME = {field.name: field for field in EXCEPTION_RECORD_FIELDS}
+
+
+def _exception_state_slot_suffix(field_name: str) -> str:
+    return "type" if field_name == "type_id" else field_name
 
 
 @dataclass
@@ -46,6 +78,26 @@ class ExceptionStateSlots:
 
 
 @dataclass(frozen=True)
+class ExceptionBindingStateSlots:
+    """Exception state slots associated with an ``except ... as`` binding."""
+
+    message: MirVar
+    type_id: MirVar
+    payload: MirVar
+    payload_class_name: str | None = None
+
+
+@dataclass(frozen=True)
+class ExceptionStateValues:
+    """Runtime values representing one active exception in the current ABI."""
+
+    type_id: int | MirVar
+    message: MirVar | None
+    payload: MirVar | None
+    payload_class_name: str | None = None
+
+
+@dataclass(frozen=True)
 class HiddenExceptionStateParam:
     """Hidden ABI parameter plus field slots derived from it."""
 
@@ -64,6 +116,94 @@ def exception_state_value_type() -> HirUnresolvedType:
     return HirUnresolvedType(name=EXCEPTION_STATE_TYPE_NAME)
 
 
+def exception_record_value_type() -> HirUnresolvedType:
+    return HirUnresolvedType(name=EXCEPTION_RECORD_TYPE_NAME)
+
+
+def is_exception_record_type(typ) -> bool:
+    return isinstance(typ, HirUnresolvedType) and typ.name == EXCEPTION_RECORD_TYPE_NAME
+
+
+def exception_state_field(field_name: str) -> ExceptionAbiField | None:
+    return _EXCEPTION_STATE_FIELDS_BY_NAME.get(field_name)
+
+
+def exception_state_field_index(field_name: str) -> int | None:
+    field = exception_state_field(field_name)
+    return field.index if field is not None else None
+
+
+def exception_state_field_type(field_name: str) -> HirType | None:
+    field = exception_state_field(field_name)
+    return field.type if field is not None else None
+
+
+def exception_state_slot(slots: dict[str, object], field_name: str):
+    if exception_state_field(field_name) is None:
+        return None
+    return slots.get(field_name)
+
+
+def exception_record_field(field_name: str) -> ExceptionAbiField | None:
+    return _EXCEPTION_RECORD_FIELDS_BY_NAME.get(field_name)
+
+
+def exception_record_field_index(field_name: str) -> int | None:
+    field = exception_record_field(field_name)
+    return field.index if field is not None else None
+
+
+def exception_record_field_type(field_name: str) -> HirType | None:
+    field = exception_record_field(field_name)
+    return field.type if field is not None else None
+
+
+def set_except_binding_state(
+    except_decl,
+    state: ExceptionStateSlots,
+    *,
+    payload_class_name: str | None,
+) -> None:
+    except_decl._except_state_slots = ExceptionBindingStateSlots(
+        message=state.message,
+        type_id=state.type_id,
+        payload=state.payload,
+        payload_class_name=payload_class_name,
+    )
+
+
+def except_binding_state(except_decl) -> ExceptionBindingStateSlots | None:
+    return getattr(except_decl, "_except_state_slots", None)
+
+
+def except_binding_state_slot(except_decl, field_name: str) -> MirVar | None:
+    state = except_binding_state(except_decl)
+    if state is None:
+        return None
+    if field_name == "message":
+        return state.message
+    if field_name == "type_id":
+        return state.type_id
+    if field_name == "payload":
+        return state.payload
+    return None
+
+
+def exception_state_slots(prefix: str, *, abi_arg: MirVar | None = None, propagates_to_caller: bool = False) -> ExceptionStateSlots:
+    slots = {
+        field.name: MirVar(name=f"%{prefix}_{_exception_state_slot_suffix(field.name)}", type=field.type)
+        for field in EXCEPTION_STATE_FIELDS
+    }
+    return ExceptionStateSlots(
+        flag=slots["flag"],
+        type_id=slots["type_id"],
+        message=slots["message"],
+        payload=slots["payload"],
+        abi_arg=abi_arg,
+        propagates_to_caller=propagates_to_caller,
+    )
+
+
 def exception_state_param_type() -> HirRefType:
     return HirRefType(exception_state_value_type())
 
@@ -72,11 +212,8 @@ def hidden_exception_param_vars() -> HiddenExceptionStateParam:
     param = MirVar(name=f"%{EXC_STATE_PARAM}", type=exception_state_param_type())
     return HiddenExceptionStateParam(
         param=param,
-        slots=ExceptionStateSlots(
-            flag=MirVar(name=f"%{EXC_STATE_PARAM}_flag", type=HirPrimitiveType(kind=PrimitiveKind.INT64)),
-            type_id=MirVar(name=f"%{EXC_STATE_PARAM}_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64)),
-            message=MirVar(name=f"%{EXC_STATE_PARAM}_message", type=HirPrimitiveType(kind=PrimitiveKind.STR)),
-            payload=MirVar(name=f"%{EXC_STATE_PARAM}_payload", type=HirUrefType()),
+        slots=exception_state_slots(
+            EXC_STATE_PARAM,
             abi_arg=param,
             propagates_to_caller=True,
         ),

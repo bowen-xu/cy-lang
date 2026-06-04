@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirFuncType, HirFunction, HirRefType
+from cyc.codegen.unicode_grapheme_data import (
+    EXTENDED_PICTOGRAPHIC_RANGES,
+    GRAPHEME_EXTEND_RANGES,
+    GRAPHEME_PREPEND_RANGES,
+)
+from cyc.hir.nodes import HirFuncType, HirFunction, HirRefType, HirUnionType
 from cyc.mir.ir import MirOperand, MirVar, Opcode
 
 
@@ -171,6 +176,108 @@ class CallCodegenMixin:
         result = self._builder.load(count_slot, name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, result)
 
+    def _emit_str_grapheme_len(self, instr) -> None:
+        value = self._get_operand(instr.lhs)
+        ptr = self._builder.extract_value(value, 0, name=f"{instr.dest.name.strip('%')}_ptr")
+        length = self._builder.extract_value(value, 1, name=f"{instr.dest.name.strip('%')}_len")
+        index_slot = self._builder.alloca(self._int64, name=f"{instr.dest.name.strip('%')}_idx_slot")
+        count_slot = self._builder.alloca(self._int64, name=f"{instr.dest.name.strip('%')}_count_slot")
+        prev_zwj_ep_slot = self._builder.alloca(self._int1, name=f"{instr.dest.name.strip('%')}_prev_zwj_ep_slot")
+        cluster_ep_slot = self._builder.alloca(self._int1, name=f"{instr.dest.name.strip('%')}_cluster_ep_slot")
+        ri_odd_slot = self._builder.alloca(self._int1, name=f"{instr.dest.name.strip('%')}_ri_odd_slot")
+        prev_cr_slot = self._builder.alloca(self._int1, name=f"{instr.dest.name.strip('%')}_prev_cr_slot")
+        prev_control_slot = self._builder.alloca(self._int1, name=f"{instr.dest.name.strip('%')}_prev_control_slot")
+        hangul_slot = self._builder.alloca(self._int64, name=f"{instr.dest.name.strip('%')}_hangul_slot")
+        prepend_slot = self._builder.alloca(self._int1, name=f"{instr.dest.name.strip('%')}_prepend_slot")
+        self._builder.store(ll.Constant(self._int64, 0), index_slot)
+        self._builder.store(ll.Constant(self._int64, 0), count_slot)
+        self._builder.store(ll.Constant(self._int1, 0), prev_zwj_ep_slot)
+        self._builder.store(ll.Constant(self._int1, 0), cluster_ep_slot)
+        self._builder.store(ll.Constant(self._int1, 0), ri_odd_slot)
+        self._builder.store(ll.Constant(self._int1, 0), prev_cr_slot)
+        self._builder.store(ll.Constant(self._int1, 0), prev_control_slot)
+        self._builder.store(ll.Constant(self._int64, 0), hangul_slot)
+        self._builder.store(ll.Constant(self._int1, 0), prepend_slot)
+
+        current_func = self._builder.block.function
+        cond_block = current_func.append_basic_block(f"{instr.dest.name.strip('%')}_gr_len_cond")
+        body_block = current_func.append_basic_block(f"{instr.dest.name.strip('%')}_gr_len_body")
+        inc_block = current_func.append_basic_block(f"{instr.dest.name.strip('%')}_gr_len_inc")
+        next_block = current_func.append_basic_block(f"{instr.dest.name.strip('%')}_gr_len_next")
+        done_block = current_func.append_basic_block(f"{instr.dest.name.strip('%')}_gr_len_done")
+        self._builder.branch(cond_block)
+
+        self._builder.position_at_end(cond_block)
+        index = self._builder.load(index_slot, name=f"{instr.dest.name.strip('%')}_idx")
+        has_next = self._builder.icmp_signed("<", index, length, name=f"{instr.dest.name.strip('%')}_has_next")
+        self._builder.cbranch(has_next, body_block, done_block)
+
+        self._builder.position_at_end(body_block)
+        codepoint, width = self._decode_utf8_codepoint(ptr, index, length, f"{instr.dest.name.strip('%')}_gr")
+        count = self._builder.load(count_slot, name=f"{instr.dest.name.strip('%')}_count")
+        is_first = self._builder.icmp_signed("==", count, ll.Constant(self._int64, 0), name=f"{instr.dest.name.strip('%')}_is_first")
+        is_extend = self._is_grapheme_extend_codepoint(codepoint, f"{instr.dest.name.strip('%')}_extend")
+        is_zwj = self._builder.icmp_unsigned("==", codepoint, ll.Constant(self._int64, 0x200D), name=f"{instr.dest.name.strip('%')}_is_zwj")
+        is_ri = self._is_regional_indicator_codepoint(codepoint, f"{instr.dest.name.strip('%')}_ri")
+        is_cr = self._builder.icmp_unsigned("==", codepoint, ll.Constant(self._int64, 0x0D), name=f"{instr.dest.name.strip('%')}_is_cr")
+        is_lf = self._builder.icmp_unsigned("==", codepoint, ll.Constant(self._int64, 0x0A), name=f"{instr.dest.name.strip('%')}_is_lf")
+        is_control = self._is_grapheme_control_codepoint(codepoint, f"{instr.dest.name.strip('%')}_control")
+        hangul_category = self._hangul_grapheme_category(codepoint, f"{instr.dest.name.strip('%')}_hangul")
+        is_prepend = self._is_grapheme_prepend_codepoint(codepoint, f"{instr.dest.name.strip('%')}_prepend")
+        is_ep = self._is_extended_pictographic_codepoint(codepoint, f"{instr.dest.name.strip('%')}_ep")
+        prev_zwj_ep = self._builder.load(prev_zwj_ep_slot, name=f"{instr.dest.name.strip('%')}_prev_zwj_ep")
+        cluster_ep = self._builder.load(cluster_ep_slot, name=f"{instr.dest.name.strip('%')}_cluster_ep")
+        ri_odd = self._builder.load(ri_odd_slot, name=f"{instr.dest.name.strip('%')}_ri_odd")
+        prev_cr = self._builder.load(prev_cr_slot, name=f"{instr.dest.name.strip('%')}_prev_cr")
+        prev_control = self._builder.load(prev_control_slot, name=f"{instr.dest.name.strip('%')}_prev_control")
+        prev_hangul = self._builder.load(hangul_slot, name=f"{instr.dest.name.strip('%')}_prev_hangul")
+        prev_prepend = self._builder.load(prepend_slot, name=f"{instr.dest.name.strip('%')}_prev_prepend")
+        is_ri_pair = self._builder.and_(is_ri, ri_odd, name=f"{instr.dest.name.strip('%')}_ri_pair")
+        is_crlf_pair = self._builder.and_(prev_cr, is_lf, name=f"{instr.dest.name.strip('%')}_crlf_pair")
+        is_hangul_pair = self._hangul_no_break(prev_hangul, hangul_category, f"{instr.dest.name.strip('%')}_hangul_pair")
+        is_zwj_ep_pair = self._builder.and_(prev_zwj_ep, is_ep, name=f"{instr.dest.name.strip('%')}_zwj_ep_pair")
+        is_attached = self._builder.or_(is_extend, is_zwj, name=f"{instr.dest.name.strip('%')}_attached_mark")
+        is_attached = self._builder.or_(is_attached, is_zwj_ep_pair, name=f"{instr.dest.name.strip('%')}_attached_zwj_ep")
+        is_attached = self._builder.or_(is_attached, is_ri_pair, name=f"{instr.dest.name.strip('%')}_attached_ri")
+        is_attached = self._builder.or_(is_attached, is_crlf_pair, name=f"{instr.dest.name.strip('%')}_attached_crlf")
+        is_attached = self._builder.or_(is_attached, is_hangul_pair, name=f"{instr.dest.name.strip('%')}_attached_hangul")
+        is_attached = self._builder.or_(is_attached, prev_prepend, name=f"{instr.dest.name.strip('%')}_attached_prepend")
+        break_after_control = self._builder.and_(prev_control, self._builder.not_(is_crlf_pair, name=f"{instr.dest.name.strip('%')}_not_crlf_pair"), name=f"{instr.dest.name.strip('%')}_break_after_control")
+        break_before_control = self._builder.and_(is_control, self._builder.not_(is_crlf_pair, name=f"{instr.dest.name.strip('%')}_control_not_crlf"), name=f"{instr.dest.name.strip('%')}_break_before_control")
+        forced_boundary = self._builder.or_(break_after_control, break_before_control, name=f"{instr.dest.name.strip('%')}_forced_boundary")
+        starts_cluster = self._builder.or_(self._builder.not_(is_attached, name=f"{instr.dest.name.strip('%')}_not_attached"), forced_boundary, name=f"{instr.dest.name.strip('%')}_starts_cluster")
+        should_inc = self._builder.or_(is_first, starts_cluster, name=f"{instr.dest.name.strip('%')}_should_inc")
+        self._builder.cbranch(should_inc, inc_block, next_block)
+
+        self._builder.position_at_end(inc_block)
+        inc_count = self._builder.add(count, ll.Constant(self._int64, 1), name=f"{instr.dest.name.strip('%')}_inc_count")
+        self._builder.store(inc_count, count_slot)
+        self._builder.branch(next_block)
+
+        self._builder.position_at_end(next_block)
+        next_index = self._builder.add(index, width, name=f"{instr.dest.name.strip('%')}_next_idx")
+        self._builder.store(next_index, index_slot)
+        inherited_cluster_ep = self._builder.or_(cluster_ep, is_ep, name=f"{instr.dest.name.strip('%')}_cluster_ep_inherit")
+        next_cluster_ep = self._builder.select(starts_cluster, is_ep, inherited_cluster_ep, name=f"{instr.dest.name.strip('%')}_next_cluster_ep")
+        self._builder.store(next_cluster_ep, cluster_ep_slot)
+        self._builder.store(self._builder.and_(is_zwj, next_cluster_ep, name=f"{instr.dest.name.strip('%')}_next_zwj_ep"), prev_zwj_ep_slot)
+        next_ri_odd = self._builder.and_(
+            is_ri,
+            self._builder.not_(ri_odd, name=f"{instr.dest.name.strip('%')}_ri_even_before"),
+            name=f"{instr.dest.name.strip('%')}_next_ri_odd",
+        )
+        keep_ri_odd = self._builder.and_(ri_odd, self._builder.or_(is_extend, is_zwj, name=f"{instr.dest.name.strip('%')}_ri_keep_mark"), name=f"{instr.dest.name.strip('%')}_keep_ri_odd")
+        self._builder.store(self._builder.or_(next_ri_odd, keep_ri_odd, name=f"{instr.dest.name.strip('%')}_ri_odd_next"), ri_odd_slot)
+        self._builder.store(is_cr, prev_cr_slot)
+        self._builder.store(is_control, prev_control_slot)
+        self._builder.store(hangul_category, hangul_slot)
+        self._builder.store(is_prepend, prepend_slot)
+        self._builder.branch(cond_block)
+
+        self._builder.position_at_end(done_block)
+        result = self._builder.load(count_slot, name=instr.dest.name.strip("%"))
+        self._bind_mir_var(instr.dest, result)
+
     def _decode_utf8_codepoint(self, ptr, index, length, name: str):
         first = self._load_str_byte_i64(ptr, index, f"{name}_b0")
         is_ascii = self._builder.icmp_unsigned("<", first, ll.Constant(self._int64, 0x80), name=f"{name}_is_ascii")
@@ -270,6 +377,87 @@ class CallCodegenMixin:
         special_ok = self._builder.or_(ascii_or_two, self._builder.and_(is_three, three_ok, name=f"{name}_three_width_ok"), name=f"{name}_up_to_three_ok")
         return self._builder.or_(special_ok, self._builder.and_(is_four, four_ok, name=f"{name}_four_width_ok"), name=f"{name}_special_ok")
 
+    def _is_grapheme_extend_codepoint(self, codepoint, name: str):
+        return self._codepoint_in_any_range(codepoint, GRAPHEME_EXTEND_RANGES, name)
+
+    def _is_regional_indicator_codepoint(self, codepoint, name: str):
+        return self._codepoint_in_range(codepoint, 0x1F1E6, 0x1F1FF, name)
+
+    def _is_grapheme_control_codepoint(self, codepoint, name: str):
+        c0 = self._codepoint_in_range(codepoint, 0x0000, 0x001F, f"{name}_c0")
+        c1 = self._codepoint_in_range(codepoint, 0x007F, 0x009F, f"{name}_c1")
+        return self._builder.or_(c0, c1, name=name)
+
+    def _is_extended_pictographic_codepoint(self, codepoint, name: str):
+        return self._codepoint_in_any_range(codepoint, EXTENDED_PICTOGRAPHIC_RANGES, name)
+
+    def _is_grapheme_prepend_codepoint(self, codepoint, name: str):
+        return self._codepoint_in_any_range(codepoint, GRAPHEME_PREPEND_RANGES, name)
+
+    def _hangul_grapheme_category(self, codepoint, name: str):
+        # 0 none, 1 L, 2 V, 3 T, 4 LV, 5 LVT.
+        is_l = self._builder.or_(
+            self._codepoint_in_range(codepoint, 0x1100, 0x115F, f"{name}_jamo_l"),
+            self._codepoint_in_range(codepoint, 0xA960, 0xA97C, f"{name}_jamo_l_ext"),
+            name=f"{name}_is_l",
+        )
+        is_v = self._builder.or_(
+            self._codepoint_in_range(codepoint, 0x1160, 0x11A7, f"{name}_jamo_v"),
+            self._codepoint_in_range(codepoint, 0xD7B0, 0xD7C6, f"{name}_jamo_v_ext"),
+            name=f"{name}_is_v",
+        )
+        is_t = self._builder.or_(
+            self._codepoint_in_range(codepoint, 0x11A8, 0x11FF, f"{name}_jamo_t"),
+            self._codepoint_in_range(codepoint, 0xD7CB, 0xD7FB, f"{name}_jamo_t_ext"),
+            name=f"{name}_is_t",
+        )
+        is_syllable = self._codepoint_in_range(codepoint, 0xAC00, 0xD7A3, f"{name}_syllable")
+        syllable_offset = self._builder.sub(codepoint, ll.Constant(self._int64, 0xAC00), name=f"{name}_syllable_offset")
+        trailing_index = self._builder.urem(syllable_offset, ll.Constant(self._int64, 28), name=f"{name}_trailing_index")
+        has_trailing = self._builder.icmp_unsigned("!=", trailing_index, ll.Constant(self._int64, 0), name=f"{name}_has_trailing")
+        is_lv = self._builder.and_(is_syllable, self._builder.not_(has_trailing, name=f"{name}_no_trailing"), name=f"{name}_is_lv")
+        is_lvt = self._builder.and_(is_syllable, has_trailing, name=f"{name}_is_lvt")
+        category = ll.Constant(self._int64, 0)
+        category = self._builder.select(is_l, ll.Constant(self._int64, 1), category, name=f"{name}_cat_l")
+        category = self._builder.select(is_v, ll.Constant(self._int64, 2), category, name=f"{name}_cat_v")
+        category = self._builder.select(is_t, ll.Constant(self._int64, 3), category, name=f"{name}_cat_t")
+        category = self._builder.select(is_lv, ll.Constant(self._int64, 4), category, name=f"{name}_cat_lv")
+        return self._builder.select(is_lvt, ll.Constant(self._int64, 5), category, name=f"{name}_cat")
+
+    def _hangul_no_break(self, previous, current, name: str):
+        prev_l = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 1), name=f"{name}_prev_l")
+        prev_v = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 2), name=f"{name}_prev_v")
+        prev_t = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 3), name=f"{name}_prev_t")
+        prev_lv = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 4), name=f"{name}_prev_lv")
+        prev_lvt = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 5), name=f"{name}_prev_lvt")
+        curr_l = self._builder.icmp_unsigned("==", current, ll.Constant(self._int64, 1), name=f"{name}_curr_l")
+        curr_v = self._builder.icmp_unsigned("==", current, ll.Constant(self._int64, 2), name=f"{name}_curr_v")
+        curr_t = self._builder.icmp_unsigned("==", current, ll.Constant(self._int64, 3), name=f"{name}_curr_t")
+        curr_lv = self._builder.icmp_unsigned("==", current, ll.Constant(self._int64, 4), name=f"{name}_curr_lv")
+        curr_lvt = self._builder.icmp_unsigned("==", current, ll.Constant(self._int64, 5), name=f"{name}_curr_lvt")
+        curr_l_v_lv_lvt = self._builder.or_(curr_l, curr_v, name=f"{name}_curr_l_v")
+        curr_l_v_lv_lvt = self._builder.or_(curr_l_v_lv_lvt, curr_lv, name=f"{name}_curr_l_v_lv")
+        curr_l_v_lv_lvt = self._builder.or_(curr_l_v_lv_lvt, curr_lvt, name=f"{name}_curr_l_v_lv_lvt")
+        l_rule = self._builder.and_(prev_l, curr_l_v_lv_lvt, name=f"{name}_l_rule")
+        prev_lv_or_v = self._builder.or_(prev_lv, prev_v, name=f"{name}_prev_lv_or_v")
+        curr_v_or_t = self._builder.or_(curr_v, curr_t, name=f"{name}_curr_v_or_t")
+        lv_v_rule = self._builder.and_(prev_lv_or_v, curr_v_or_t, name=f"{name}_lv_v_rule")
+        prev_lvt_or_t = self._builder.or_(prev_lvt, prev_t, name=f"{name}_prev_lvt_or_t")
+        lvt_t_rule = self._builder.and_(prev_lvt_or_t, curr_t, name=f"{name}_lvt_t_rule")
+        return self._builder.or_(self._builder.or_(l_rule, lv_v_rule, name=f"{name}_first"), lvt_t_rule, name=name)
+
+    def _codepoint_in_range(self, codepoint, low: int, high: int, name: str):
+        ge_low = self._builder.icmp_unsigned(">=", codepoint, ll.Constant(self._int64, low), name=f"{name}_ge")
+        le_high = self._builder.icmp_unsigned("<=", codepoint, ll.Constant(self._int64, high), name=f"{name}_le")
+        return self._builder.and_(ge_low, le_high, name=name)
+
+    def _codepoint_in_any_range(self, codepoint, ranges, name: str):
+        result = None
+        for idx, (low, high, suffix) in enumerate(ranges):
+            check = self._codepoint_in_range(codepoint, low, high, f"{name}_{suffix}")
+            result = check if result is None else self._builder.or_(result, check, name=f"{name}_{idx}")
+        return result if result is not None else ll.Constant(self._int1, 0)
+
     def _trap_if_str_range_invalid(self, start, stop, length, *, allow_equal_stop: bool, name: str) -> None:
         is_start_negative = self._builder.icmp_signed("<", start, ll.Constant(self._int64, 0), name=f"{name}_start_neg")
         is_stop_negative = self._builder.icmp_signed("<", stop, ll.Constant(self._int64, 0), name=f"{name}_stop_neg")
@@ -363,12 +551,13 @@ class CallCodegenMixin:
         instr.dest._callable_env_owned = bool(captured_values)
 
     def _callable_thunk(self, fn_name: str, hir_func, func_type: HirFuncType) -> ll.Value:
-        thunk_name = f"__cy_callable_thunk_{fn_name}"
+        thunk_name = f"__cy_callable_thunk_{fn_name}_{abs(hash(repr(func_type))) & 0xffffffff:x}"
         existing = self._func_cache.get(thunk_name)
         if existing is not None:
             return existing
         real_fn = self._func_cache.get(fn_name) or self._llvm_module.globals.get(fn_name)
-        if not isinstance(real_fn, ll.Function):
+        dispatch = self._callable_union_dispatch(hir_func, func_type)
+        if dispatch is None and not isinstance(real_fn, ll.Function):
             raise NameError(f"Unknown function for function value: {fn_name}")
         thunk_type = self._llvm_function_type(func_type)
         thunk = ll.Function(self._llvm_module, thunk_type, thunk_name)
@@ -380,6 +569,11 @@ class CallCodegenMixin:
         self._builder = ll.IRBuilder(block)
         env = thunk.args[0]
         env.name = "env"
+        if dispatch is not None:
+            self._emit_callable_union_dispatch_thunk(thunk, dispatch, func_type, hir_func)
+            self._builder = saved_builder
+            return thunk
+
         real_args = []
         user_arg_count = len(func_type.params)
         for idx, arg in enumerate(thunk.args[1:1 + user_arg_count]):
@@ -408,6 +602,119 @@ class CallCodegenMixin:
             self._builder.ret(self._coerce_value_to_type(result, thunk_type.return_type))
         self._builder = saved_builder
         return thunk
+
+    def _callable_union_dispatch(self, hir_func, func_type: HirFuncType):
+        if not isinstance(hir_func, HirFunction):
+            return None
+        if not any(isinstance(param, HirUnionType) for param in func_type.params):
+            return None
+        return getattr(hir_func, "_callable_union_dispatches", {}).get(repr(func_type))
+
+    def _emit_callable_union_dispatch_thunk(self, thunk: ll.Function, dispatch, func_type: HirFuncType, hir_func) -> None:
+        positions = tuple(dispatch.get("positions", ()))
+        cases = list(dispatch.get("cases", ()))
+        tags_by_position = {
+            position: self._builder.extract_value(
+                thunk.args[1 + position],
+                0,
+                name=f"callable_union_tag_{position}",
+            )
+            for position in positions
+        }
+        end_block = thunk.append_basic_block("callable_union_done")
+        ret_type = thunk.function_type.return_type
+        result_incomings = []
+        current_block = self._builder.block
+
+        for case_index, case in enumerate(cases):
+            case_tags = tuple(case.get("tags", ()))
+            if len(case_tags) != len(positions):
+                raise TypeError("callable union dispatch case tag arity mismatch")
+            call_block = thunk.append_basic_block(f"callable_union_case_{case_index}")
+            next_block = thunk.append_basic_block(f"callable_union_next_{case_index}")
+            self._builder.position_at_end(current_block)
+            is_case = None
+            for tag_index, (position, expected_tag) in enumerate(zip(positions, case_tags)):
+                tag_matches = self._builder.icmp_signed(
+                    "==",
+                    tags_by_position[position],
+                    ll.Constant(self._int64, int(expected_tag)),
+                    name=f"callable_union_is_case_{case_index}_{tag_index}",
+                )
+                is_case = tag_matches if is_case is None else self._builder.and_(
+                    is_case,
+                    tag_matches,
+                    name=f"callable_union_case_match_{case_index}_{tag_index}",
+                )
+            if is_case is None:
+                is_case = ll.Constant(ll.IntType(1), 1)
+            self._builder.cbranch(is_case, call_block, next_block)
+
+            self._builder.position_at_end(call_block)
+            result = self._emit_callable_union_case_call(thunk, case, func_type, hir_func, positions)
+            case_end = self._builder.block
+            if not case_end.is_terminated:
+                self._builder.branch(end_block)
+            if not isinstance(ret_type, ll.VoidType) and result is not None:
+                result_incomings.append((self._coerce_value_to_type(result, ret_type), case_end))
+            current_block = next_block
+
+        self._builder.position_at_end(current_block)
+        panic = self._llvm_module.get_global("cy_panic_null_ref")
+        self._builder.call(panic, [])
+        self._builder.unreachable()
+
+        self._builder.position_at_end(end_block)
+        if isinstance(ret_type, ll.VoidType):
+            self._builder.ret_void()
+        else:
+            result_phi = self._builder.phi(ret_type, name="callable_union_result")
+            for value, block in result_incomings:
+                result_phi.add_incoming(value, block)
+            self._builder.ret(result_phi)
+
+    def _emit_callable_union_case_call(self, thunk: ll.Function, case, func_type: HirFuncType, hir_func, positions: tuple[int, ...]):
+        target = case.get("function")
+        target_name = getattr(target, "name", None)
+        real_fn = self._func_cache.get(target_name) if target_name else None
+        if not isinstance(real_fn, ll.Function):
+            raise NameError(f"Unknown callable union case function: {target_name}")
+        args = []
+        user_arg_count = len(func_type.params)
+        type_by_position = dict(zip(positions, case.get("types", ())))
+        for idx, arg in enumerate(thunk.args[1:1 + user_arg_count]):
+            param_type = func_type.params[idx]
+            if isinstance(param_type, HirUnionType):
+                arg = self._extract_callable_union_arg(arg, type_by_position[idx])
+            if idx < len(real_fn.function_type.args):
+                arg = self._coerce_value_to_type(arg, real_fn.function_type.args[idx])
+            args.append(arg)
+        capture_types = self._closure_capture_types(hir_func)
+        if capture_types:
+            env = thunk.args[0]
+            env_typed = self._builder.bitcast(env, ll.PointerType(self._closure_env_type(capture_types)), name="callable_union_env_typed")
+            zero = ll.Constant(self._int32, 0)
+            for idx, _capture_type in enumerate(capture_types):
+                slot = self._builder.gep(env_typed, [zero, ll.Constant(self._int32, idx + 2)], name=f"callable_union_capture_{idx}_ptr")
+                captured = self._builder.load(slot, name=f"callable_union_capture_{idx}")
+                param_idx = len(args)
+                if param_idx < len(real_fn.function_type.args):
+                    captured = self._coerce_value_to_type(captured, real_fn.function_type.args[param_idx])
+                args.append(captured)
+        for arg in thunk.args[1 + user_arg_count:]:
+            param_idx = len(args)
+            if param_idx < len(real_fn.function_type.args):
+                arg = self._coerce_value_to_type(arg, real_fn.function_type.args[param_idx])
+            args.append(arg)
+        return self._builder.call(real_fn, args)
+
+    def _extract_callable_union_arg(self, variant_value, member_type):
+        llvm_member_type = self._llvm_type(member_type)
+        data = self._builder.extract_value(variant_value, 1, name="callable_union_data")
+        data_slot = self._builder.alloca(data.type, name="callable_union_data_slot")
+        self._builder.store(data, data_slot)
+        typed_ptr = self._builder.bitcast(data_slot, ll.PointerType(llvm_member_type), name="callable_union_arg_ptr")
+        return self._builder.load(typed_ptr, name="callable_union_arg")
 
     def _closure_capture_types(self, hir_func) -> list[ll.Type]:
         if not isinstance(hir_func, HirFunction):

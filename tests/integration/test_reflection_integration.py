@@ -181,7 +181,37 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_type_object_dynamic_construct"), 112)
 
-    def test_if_else_class_type_objects_infer_variant_type_object_for_dynamic_construct(self):
+    def test_variant_type_object_dynamic_construct_accepts_class_alias_values(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score + 100
+
+                def value(self) -> int64:
+                    return self.score
+
+            DogAlias = Dog
+            CatAlias = Cat
+
+            def main() -> int64:
+                T: variant[type[Dog], type[Cat]] = DogAlias
+                first = T(3)
+                T = CatAlias
+                second = T(4)
+                return first.value() + second.value()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_type_object_alias_construct"), 107)
+
+    def test_if_else_class_type_objects_require_explicit_variant_type_object_for_dynamic_construct(self):
         module, ir = compile_source("""
             class Dog:
                 def __init__(self, score: int64):
@@ -200,7 +230,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 cond = False
                 if cond:
-                    T = Dog
+                    T: variant[type[Dog], type[Cat]] = Dog
                 else:
                     T = Cat
                 obj = T(5)
@@ -210,7 +240,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_else_type_object_union_construct"), 15)
 
-    def test_if_elif_else_class_type_objects_infer_variant_type_object_union(self):
+    def test_if_elif_else_class_type_objects_require_explicit_variant_type_object_union(self):
         module, ir = compile_source("""
             class Dog:
                 def __init__(self, score: int64):
@@ -237,7 +267,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                 a = False
                 b = True
                 if a:
-                    T = Dog
+                    T: variant[type[Dog], type[Cat], type[Fox]] = Dog
                 elif b:
                     T = Cat
                 else:
@@ -268,6 +298,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 cond = True
                 offset = 0
+                T: variant[type[Dog], type[Cat]]
                 if cond:
                     offset = 1
                     T = Dog
@@ -326,6 +357,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 outer = True
                 inner = False
+                T: variant[type[Dog], type[Cat], type[Fox]]
                 if outer:
                     if inner:
                         T = Dog
@@ -390,6 +422,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                 outer = True
                 inner = True
                 Other = Dog
+                T: variant[type[Dog], type[Cat], type[Fox]]
                 if outer:
                     if inner:
                         T = Dog
@@ -424,6 +457,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 outer = False
                 inner = True
+                T: variant[type[Dog], type[Cat]]
                 if outer:
                     if inner:
                         T = Dog
@@ -438,7 +472,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "nested_if_same_class_type_object_union"), 42)
 
-    def test_match_class_type_objects_infer_variant_type_object_union(self):
+    def test_match_class_type_objects_require_explicit_variant_type_object_union(self):
         module, ir = compile_source("""
             class Dog:
                 def __init__(self, score: int64):
@@ -458,7 +492,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                 tag = 1
                 match tag:
                     case 0:
-                        T = Dog
+                        T: variant[type[Dog], type[Cat]] = Dog
                     case _:
                         T = Cat
                 obj = T(8)
@@ -510,7 +544,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                 tag = 1
                 match tag:
                     case 0 if tag == 0:
-                        T = Dog
+                        T: variant[type[Dog], type[Cat]] = Dog
                     case _:
                         T = Cat
                 obj = T(8)
@@ -688,6 +722,29 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hasattr_protocol_vref_surface"), 3)
+
+    def test_static_hasattr_sees_str_builtin_methods(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "hello"
+                total = 0
+                if hasattr(value, "__str__"):
+                    total = total + 1
+                if hasattr(value, "byte_at"):
+                    total = total + 10
+                if hasattr(value, "byte_slice"):
+                    total = total + 100
+                if hasattr(value, "codepoint_at"):
+                    total = total + 1000
+                if hasattr(value, "codepoint_len"):
+                    total = total + 10000
+                if hasattr(value, "append"):
+                    total = total + 100000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "hasattr_str_methods"), 11111)
 
     def test_type_expr_uses_ref_annotation_type(self):
         module, ir = compile_source("""
@@ -964,6 +1021,33 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_hasattr"), 1001)
+
+    def test_variant_hasattr_checks_active_str_builtin_method(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    self.value = 1
+
+                def read(self) -> int64:
+                    return self.value
+
+            def main() -> int64:
+                value: variant[str, Box] = "hello"
+                total = 0
+                if hasattr(value, "byte_at"):
+                    total = total + 1
+                if hasattr(value, "read"):
+                    total = total + 10
+                value = Box()
+                if hasattr(value, "byte_at"):
+                    total = total + 100
+                if hasattr(value, "read"):
+                    total = total + 1000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_hasattr_str_method"), 1001)
 
     def test_variant_hasattr_uses_class_inheritance_members(self):
         module, ir = compile_source("""

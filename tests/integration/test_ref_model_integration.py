@@ -59,7 +59,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "value")
-        self.assertEqual(repr(decl.type_annotation), "int64 | float64")
+        self.assertEqual(repr(decl.type_annotation), "variant[int64, float64]")
         self.assertIsInstance(decl.initializer, HirVariantConsExpr)
         self.assertEqual(decl.initializer.selected_index, 0)
 
@@ -369,12 +369,223 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_return_assign"), 11)
 
-    def test_if_branch_literal_values_infer_variant_union(self):
+    def test_if_branch_explicit_variant_annotation_allows_branch_assignment(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    pass
+                def value(self) -> int64:
+                    return 1
+
+            class B:
+                def __init__(self):
+                    pass
+                def value(self) -> int64:
+                    return 10
+
+            def main() -> int64:
+                cond = False
+                if cond:
+                    value: A | B = A()
+                else:
+                    value = B()
+                if isinstance(value, A):
+                    return 1
+                if isinstance(value, B):
+                    return 10
+                return 0
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_explicit_variant_branch_assignment"), 10)
+
+    def test_nested_storage_union_in_list_elements_normalizes_to_variant(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64 | float64] = [1]
+                values.append(2.5)
+                total = 0
+                if isinstance(values[0], int64):
+                    total = total + 1
+                if isinstance(values[1], float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        values_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "values")
+        self.assertEqual(repr(values_decl.resolved_type), "list[variant[int64, float64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "nested_union_list_storage"), 11)
+
+    def test_nested_storage_union_in_dict_values_normalizes_to_variant(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[str, int64 | float64] = {"a": 1}
+                values["b"] = 2.5
+                total = 0
+                if isinstance(values["a"], int64):
+                    total = total + 1
+                if isinstance(values["b"], float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        values_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "values")
+        self.assertEqual(repr(values_decl.resolved_type), "dict[str, variant[int64, float64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "nested_union_dict_storage"), 11)
+
+    def test_nested_storage_union_in_tuple_element_normalizes_to_variant(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: tuple[int64 | float64, int64] = (1, 2)
+                total = 0
+                if isinstance(values[0], int64):
+                    total = total + 1
+                return total + values[1]
+        """)
+
+        main = function(module, "main")
+        values_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "values")
+        self.assertEqual(repr(values_decl.resolved_type), "tuple[variant[int64, float64], int64]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "nested_union_tuple_storage"), 3)
+
+    def test_nested_storage_union_in_array_elements_normalizes_to_variant(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: array[int64 | float64, ...] = array[int64 | float64, ...]([1, 2])
+                values[1] = 2.5
+                total = 0
+                if isinstance(values[0], int64):
+                    total = total + 1
+                if isinstance(values[1], float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        values_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "values")
+        self.assertEqual(repr(values_decl.resolved_type), "array[variant[int64, float64], 2]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "nested_union_array_storage"), 11)
+
+    def test_nested_storage_union_in_function_return_normalizes_to_variant(self):
+        module, ir = compile_source("""
+            def pick(cond: bool) -> list[int64 | float64]:
+                if cond:
+                    return [1]
+                return [2.5]
+
+            def main() -> int64:
+                values = pick(False)
+                if isinstance(values[0], float64):
+                    return 10
+                return 0
+        """)
+
+        pick = function(module, "pick")
+        self.assertEqual(repr(pick.return_type), "list[variant[int64, float64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "nested_union_return_storage"), 10)
+
+    def test_explicit_storage_union_list_literal_can_be_heterogeneous(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64 | float64] = [1, 2.5]
+                total = 0
+                if isinstance(values[0], int64):
+                    total = total + 1
+                if isinstance(values[1], float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        values_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "values")
+        self.assertEqual(repr(values_decl.resolved_type), "list[variant[int64, float64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "explicit_storage_union_heterogeneous_list"), 11)
+
+    def test_explicit_storage_union_return_literal_can_be_heterogeneous(self):
+        module, ir = compile_source("""
+            def values() -> list[int64 | float64]:
+                return [1, 2.5]
+
+            def main() -> int64:
+                xs = values()
+                if isinstance(xs[1], float64):
+                    return 10
+                return 0
+        """)
+
+        values_fn = function(module, "values")
+        self.assertEqual(repr(values_fn.return_type), "list[variant[int64, float64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "explicit_storage_union_heterogeneous_return"), 10)
+
+    def test_if_branch_implicit_variant_union_is_not_inferred(self):
+        with self.assertRaisesRegex(ModuleLoadError, r"Cannot assign float64 to int64"):
+            compile_source("""
+                def main() -> int64:
+                    cond = True
+                    if cond:
+                        value = 1
+                    else:
+                        value = 2.5
+                    return 0
+            """)
+
+    def test_explicit_nested_tuple_variant_holds_owned_members(self):
+        module, ir = compile_source("""
+            total: int64 = 0
+
+            class A:
+                def __init__(self, value: int64):
+                    self.value = value
+                def __del__(self):
+                    global total
+                    total = total + self.value
+
+            class B:
+                def __init__(self, value: int64):
+                    self.value = value
+                def __del__(self):
+                    global total
+                    total = total + self.value
+
+            def main() -> int64:
+                cond = False
+                if cond:
+                    value: variant[tuple[A, int64], tuple[B, int64]] = (A(1), 2)
+                else:
+                    value = (B(10), 20)
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "explicit_nested_tuple_variant_cleanup"), 10)
+
+    def test_if_branch_literal_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def main() -> int64:
                 cond = True
                 if cond:
-                    value = 1
+                    value: int64 | float64 = 1
                 else:
                     value = 2.5
                 total = 0
@@ -387,19 +598,19 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(decl.name, "value")
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_literal_variant_union"), 1)
 
-    def test_if_branch_literal_none_infers_optional_variant_union(self):
+    def test_if_branch_literal_none_explicit_optional_variant_annotation(self):
         module, ir = compile_source("""
             def main() -> int64:
                 cond = False
                 if cond:
-                    value = 1
+                    value: optional[int64] = 1
                 else:
                     value = None
                 total = 0
@@ -412,7 +623,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, nonetype]")
 
         linked = link_support_into_module(ir)
@@ -519,7 +730,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
     def test_variant_function_argument_auto_boxes_positional_values(self):
         module, ir = compile_source("""
-            def score(value: int64 | None) -> int64:
+            def score(value: variant[int64, None]) -> int64:
                 if isinstance(value, NoneType):
                     return 40
                 if isinstance(value, int64):
@@ -548,6 +759,78 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_kwarg_autobox"), 13)
+
+    def test_union_parameter_direct_calls_are_statically_specialized(self):
+        module, ir = compile_source("""
+            def score(value: int64 | float64) -> int64:
+                if isinstance(value, int64):
+                    return 1
+                return 2
+
+            def main() -> int64:
+                return score(1) * 10 + score(2.5)
+        """)
+
+        names = [decl.name for decl in module.declarations if isinstance(decl, HirFunction)]
+        self.assertIn("score__union_value_int64", names)
+        self.assertIn("score__union_value_float64", names)
+        self.assertNotIn('define i64 @"score"(', ir)
+        self.assertNotIn("variant_tag", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "union_param_specialized"), 12)
+
+    def test_union_parameter_keyword_calls_are_statically_specialized(self):
+        module, ir = compile_source("""
+            def score(value: int64 | float64) -> int64:
+                if isinstance(value, int64):
+                    return 3
+                return 4
+
+            def main() -> int64:
+                return score(value=1) * 10 + score(value=2.5)
+        """)
+
+        names = [decl.name for decl in module.declarations if isinstance(decl, HirFunction)]
+        self.assertIn("score__union_value_int64", names)
+        self.assertIn("score__union_value_float64", names)
+        self.assertNotIn('define i64 @"score"(', ir)
+        self.assertNotIn("variant_tag", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "union_param_keyword_specialized"), 34)
+
+    def test_union_parameter_method_calls_are_statically_specialized(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    pass
+
+                def score(self, value: int64 | float64) -> int64:
+                    if isinstance(value, int64):
+                        return 5
+                    return 6
+
+            def main() -> int64:
+                box = Box()
+                return box.score(1) * 10 + box.score(2.5)
+        """)
+
+        self.assertRegex(ir, r'define i64 @"Box__score__[^"]*"\([^,]+\* %"self", i64 %"value"')
+        self.assertRegex(ir, r'define i64 @"Box__score__[^"]*"\([^,]+\* %"self", double %"value"')
+        self.assertNotIn('define i64 @"Box__score"(', ir)
+        self.assertNotIn("variant_tag", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "union_param_method_specialized"), 56)
+
+    def test_union_parameter_rejects_tagged_variant_argument(self):
+        with self.assertRaisesRegex(ModuleLoadError, r"No overload of score matches call"):
+            compile_source("""
+            def score(value: int64 | float64) -> int64:
+                return 1
+
+            def main() -> int64:
+                value: variant[int64, float64] = 1
+                return score(value)
+        """)
 
     def test_variant_method_dispatch_uses_active_class_member(self):
         module, ir = compile_source("""
@@ -618,7 +901,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_class_value_context"), 3)
 
-    def test_if_branch_constructor_values_infer_variant_union(self):
+    def test_if_branch_constructor_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             class A:
                 def __init__(self):
@@ -637,7 +920,7 @@ class RefModelIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 cond = False
                 if cond:
-                    value = A()
+                    value: A | B = A()
                 else:
                     value = B()
                 return value.score()
@@ -645,7 +928,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
 
         linked = link_support_into_module(ir)
@@ -674,7 +957,7 @@ class RefModelIntegrationTests(unittest.TestCase):
             def make() -> int64:
                 cond = True
                 if cond:
-                    value = A()
+                    value: A | B = A()
                 else:
                     value = B()
                 return hits
@@ -687,13 +970,13 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_constructor_variant_dtor"), 10)
 
-    def test_match_literal_values_infer_variant_union(self):
+    def test_match_literal_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def main() -> int64:
                 subject = 1
                 match subject:
                     case 0:
-                        value = 1
+                        value: int64 | float64 = 1
                     case _:
                         value = 2.5
                 total = 0
@@ -706,7 +989,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(decl.name, "value")
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
@@ -726,7 +1009,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_match_constructor_values_infer_variant_union(self):
+    def test_match_constructor_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             class A:
                 def __init__(self):
@@ -746,7 +1029,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 subject = 1
                 match subject:
                     case 0:
-                        value = A()
+                        value: A | B = A()
                     case _:
                         value = B()
                 return value.score()
@@ -754,7 +1037,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
 
         linked = link_support_into_module(ir)
@@ -784,7 +1067,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 subject = 0
                 match subject:
                     case 0:
-                        value = A()
+                        value: A | B = A()
                     case _:
                         value = B()
                 return hits
@@ -797,12 +1080,12 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_constructor_variant_dtor"), 10)
 
-    def test_if_branch_arithmetic_values_infer_variant_union(self):
+    def test_if_branch_arithmetic_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def main() -> int64:
                 cond = True
                 if cond:
-                    value = 1 + 2
+                    value: int64 | float64 = 1 + 2
                 else:
                     value = 2.5
                 total = 0
@@ -815,13 +1098,13 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_arithmetic_variant_union"), 1)
 
-    def test_if_branch_function_return_values_infer_variant_union(self):
+    def test_if_branch_function_return_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def make_int() -> int64:
                 return 4
@@ -832,7 +1115,7 @@ class RefModelIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 cond = False
                 if cond:
-                    value = make_int()
+                    value: int64 | float64 = make_int()
                 else:
                     value = make_float()
                 total = 0
@@ -845,13 +1128,13 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_call_return_variant_union"), 10)
 
-    def test_if_branch_function_alias_return_values_infer_variant_union(self):
+    def test_if_branch_function_alias_return_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def make_int() -> int64:
                 return 4
@@ -865,7 +1148,7 @@ class RefModelIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 cond = True
                 if cond:
-                    value = int_factory()
+                    value: int64 | float64 = int_factory()
                 else:
                     value = float_factory()
                 total = 0
@@ -878,13 +1161,13 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_alias_call_return_variant_union"), 1)
 
-    def test_if_branch_local_function_alias_return_values_infer_variant_union(self):
+    def test_if_branch_local_function_alias_return_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def make_int() -> int64:
                 return 4
@@ -897,7 +1180,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 float_factory = make_float
                 cond = False
                 if cond:
-                    value = int_factory()
+                    value: int64 | float64 = int_factory()
                 else:
                     value = float_factory()
                 total = 0
@@ -910,13 +1193,13 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_local_alias_call_return_variant_union"), 10)
 
-    def test_match_branch_function_return_values_infer_variant_union(self):
+    def test_match_branch_function_return_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def make_int() -> int64:
                 return 4
@@ -928,7 +1211,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 subject = 1
                 match subject:
                     case 0:
-                        value = make_int()
+                        value: int64 | float64 = make_int()
                     case _:
                         value = make_float()
                 total = 0
@@ -941,13 +1224,13 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_call_return_variant_union"), 10)
 
-    def test_match_branch_function_alias_return_values_infer_variant_union(self):
+    def test_match_branch_function_alias_return_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def make_int() -> int64:
                 return 4
@@ -962,7 +1245,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 subject = 0
                 match subject:
                     case 0:
-                        value = int_factory()
+                        value: int64 | float64 = int_factory()
                     case _:
                         value = float_factory()
                 total = 0
@@ -975,13 +1258,13 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_alias_call_return_variant_union"), 1)
 
-    def test_if_branch_class_return_values_infer_variant_union(self):
+    def test_if_branch_class_return_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             class A:
                 def __init__(self):
@@ -1006,7 +1289,7 @@ class RefModelIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 cond = False
                 if cond:
-                    value = make_a()
+                    value: A | B = make_a()
                 else:
                     value = make_b()
                 return value.score()
@@ -1014,7 +1297,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
 
         linked = link_support_into_module(ir)
@@ -1049,7 +1332,7 @@ class RefModelIntegrationTests(unittest.TestCase):
             def make() -> int64:
                 cond = True
                 if cond:
-                    value = make_a()
+                    value: A | B = make_a()
                 else:
                     value = make_b()
                 return hits
@@ -1062,7 +1345,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_class_return_variant_dtor"), 30)
 
-    def test_match_branch_class_return_values_infer_variant_union(self):
+    def test_match_branch_class_return_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             class A:
                 def __init__(self):
@@ -1088,7 +1371,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 subject = 0
                 match subject:
                     case 0:
-                        value = make_a()
+                        value: A | B = make_a()
                     case _:
                         value = make_b()
                 return value.score()
@@ -1096,13 +1379,13 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_class_return_variant_union"), 3)
 
-    def test_if_branch_container_return_values_infer_variant_union(self):
+    def test_if_branch_container_return_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def make_list() -> list[int64]:
                 return [1, 2]
@@ -1113,7 +1396,7 @@ class RefModelIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 cond = False
                 if cond:
-                    value = make_list()
+                    value: variant[list[int64], dict[str, int64]] = make_list()
                 else:
                     value = make_dict()
                 total = 0
@@ -1126,13 +1409,13 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[list[int64], dict[str, int64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_container_return_variant_union"), 10)
 
-    def test_match_branch_container_return_values_infer_variant_union(self):
+    def test_match_branch_container_return_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def make_list() -> list[int64]:
                 return [1, 2]
@@ -1144,7 +1427,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 subject = 1
                 match subject:
                     case 0:
-                        value = make_list()
+                        value: variant[list[int64], set[int64]] = make_list()
                     case _:
                         value = make_set()
                 total = 0
@@ -1157,18 +1440,18 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[list[int64], set[int64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_container_return_variant_union"), 10)
 
-    def test_if_branch_container_literals_infer_variant_union(self):
+    def test_if_branch_container_literals_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def main() -> int64:
                 cond = False
                 if cond:
-                    value = [1, 2]
+                    value: variant[list[int64], dict[str, int64]] = [1, 2]
                 else:
                     value = {"a": 3}
                 total = 0
@@ -1181,19 +1464,19 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[list[int64], dict[str, int64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_container_literal_variant_union"), 10)
 
-    def test_match_branch_container_literals_infer_variant_union(self):
+    def test_match_branch_container_literals_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def main() -> int64:
                 subject = 1
                 match subject:
                     case 0:
-                        value = [1, 2]
+                        value: variant[list[int64], set[int64]] = [1, 2]
                     case _:
                         value = {3}
                 total = 0
@@ -1206,18 +1489,18 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[list[int64], set[int64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_container_literal_variant_union"), 10)
 
-    def test_if_branch_tuple_literals_infer_variant_union(self):
+    def test_if_branch_tuple_literals_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def main() -> int64:
                 cond = False
                 if cond:
-                    value = (1, 2)
+                    value: variant[tuple[int64, int64], tuple[float64, float64]] = (1, 2)
                 else:
                     value = (3.5, 4.5)
                 total = 0
@@ -1230,19 +1513,19 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, int64], tuple[float64, float64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_tuple_literal_variant_union"), 10)
 
-    def test_match_branch_tuple_literals_infer_variant_union(self):
+    def test_match_branch_tuple_literals_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def main() -> int64:
                 subject = 0
                 match subject:
                     case 0:
-                        value = (1, True)
+                        value: variant[tuple[int64, bool], tuple[float64, bool]] = (1, True)
                     case _:
                         value = (2.5, False)
                 total = 0
@@ -1255,11 +1538,158 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
         self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, bool], tuple[float64, bool]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_tuple_literal_variant_union"), 1)
+
+    def test_if_branch_tuple_return_values_explicit_variant_annotation(self):
+        module, ir = compile_source("""
+            def make_pair() -> tuple[int64, int64]:
+                return (1, 2)
+
+            def make_float_pair() -> tuple[float64, float64]:
+                return (3.5, 4.5)
+
+            def main() -> int64:
+                cond = False
+                if cond:
+                    value: variant[tuple[int64, int64], tuple[float64, float64]] = make_pair()
+                else:
+                    value = make_float_pair()
+                total = 0
+                if isinstance(value, tuple[int64, int64]):
+                    total = total + 1
+                if isinstance(value, tuple[float64, float64]):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, int64], tuple[float64, float64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_tuple_return_variant_union"), 10)
+
+    def test_if_branch_tuple_return_alias_values_explicit_variant_annotation(self):
+        module, ir = compile_source("""
+            def make_pair() -> tuple[int64, int64]:
+                return (1, 2)
+
+            def make_float_pair() -> tuple[float64, float64]:
+                return (3.5, 4.5)
+
+            pair_factory = make_pair
+            float_pair_factory = make_float_pair
+
+            def main() -> int64:
+                cond = True
+                if cond:
+                    value: variant[tuple[int64, int64], tuple[float64, float64]] = pair_factory()
+                else:
+                    value = float_pair_factory()
+                total = 0
+                if isinstance(value, tuple[int64, int64]):
+                    total = total + 1
+                if isinstance(value, tuple[float64, float64]):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, int64], tuple[float64, float64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_tuple_return_alias_variant_union"), 1)
+
+    def test_match_branch_tuple_return_values_explicit_variant_annotation(self):
+        module, ir = compile_source("""
+            def make_pair() -> tuple[int64, bool]:
+                return (1, True)
+
+            def make_float_pair() -> tuple[float64, bool]:
+                return (2.5, False)
+
+            def main() -> int64:
+                subject = 1
+                match subject:
+                    case 0:
+                        value: variant[tuple[int64, bool], tuple[float64, bool]] = make_pair()
+                    case _:
+                        value = make_float_pair()
+                total = 0
+                if isinstance(value, tuple[int64, bool]):
+                    total = total + 1
+                if isinstance(value, tuple[float64, bool]):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
+        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, bool], tuple[float64, bool]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_tuple_return_variant_union"), 10)
+
+    def test_if_branch_annotated_name_refs_explicit_variant_annotation(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                a: int64 = 1
+                b: float64 = 2.5
+                cond = True
+                if cond:
+                    value: int64 | float64 = a
+                else:
+                    value = b
+                total = 0
+                if isinstance(value, int64):
+                    total = total + 1
+                if isinstance(value, float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_name_ref_variant_union"), 1)
+
+    def test_match_branch_annotated_name_refs_explicit_variant_annotation(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                pair: tuple[int64, bool] = (1, True)
+                other: tuple[float64, bool] = (2.5, False)
+                subject = 1
+                match subject:
+                    case 0:
+                        value: variant[tuple[int64, bool], tuple[float64, bool]] = pair
+                    case _:
+                        value = other
+                total = 0
+                if isinstance(value, tuple[int64, bool]):
+                    total = total + 1
+                if isinstance(value, tuple[float64, bool]):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
+        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, bool], tuple[float64, bool]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_name_ref_variant_union"), 10)
 
     def test_tuple_literal_variant_union_rejects_owned_members(self):
         with self.assertRaisesRegex(ModuleLoadError, r"Cannot assign B to A"):
@@ -1278,6 +1708,54 @@ class RefModelIntegrationTests(unittest.TestCase):
                         value = (A(), 1)
                     else:
                         value = (B(), 2)
+                    return 0
+            """)
+
+    def test_tuple_return_variant_union_rejects_owned_members(self):
+        with self.assertRaisesRegex(ModuleLoadError, r"Cannot assign B to A"):
+            compile_source("""
+                class A:
+                    def __init__(self):
+                        pass
+
+                class B:
+                    def __init__(self):
+                        pass
+
+                def make_a() -> tuple[A, int64]:
+                    return (A(), 1)
+
+                def make_b() -> tuple[B, int64]:
+                    return (B(), 2)
+
+                def main() -> int64:
+                    cond = True
+                    if cond:
+                        value = make_a()
+                    else:
+                        value = make_b()
+                    return 0
+            """)
+
+    def test_name_ref_variant_union_rejects_owned_values(self):
+        with self.assertRaisesRegex(ModuleLoadError, r"Cannot assign B to A"):
+            compile_source("""
+                class A:
+                    def __init__(self):
+                        pass
+
+                class B:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    a: A = A()
+                    b: B = B()
+                    cond = True
+                    if cond:
+                        value = a
+                    else:
+                        value = b
                     return 0
             """)
 
@@ -2403,69 +2881,65 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "ref_capturing_local_function_runtime_arg_live_scope"), 1121)
 
-    def test_ref_capturing_local_function_cannot_be_returned(self):
-        with self.assertRaisesRegex(ModuleLoadError, "captures local variable\\(s\\) by reference: count"):
-            compile_source("""
-                def make_counter() -> callable[[], int64]:
-                    count = 0
-                    def inc() -> int64:
-                        nonlocal count
-                        count = count + 1
-                        return count
-                    return inc
+    def test_ref_capturing_local_function_can_be_returned_unsafe(self):
+        compile_source("""
+            def make_counter() -> callable[[], int64]:
+                count = 0
+                def inc() -> int64:
+                    nonlocal count
+                    count = count + 1
+                    return count
+                return inc
+        """)
 
-                def main() -> int64:
-                    counter = make_counter()
-                    return counter()
-            """)
+    def test_ref_capturing_lambda_can_be_returned_unsafe(self):
+        compile_source("""
+            def make_counter() -> callable[[], int64]:
+                count = 0
+                return lambda: ref(count)()
+        """)
 
-    def test_ref_capturing_lambda_cannot_be_returned(self):
-        with self.assertRaisesRegex(ModuleLoadError, "captures local variable\\(s\\) by reference: count"):
-            compile_source("""
-                def make_counter() -> callable[[], int64]:
-                    count = 0
-                    return lambda: ref(count)()
+    def test_ref_capturing_callable_can_be_stored_in_list_inside_live_scope(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                def add(x: int64) -> int64:
+                    return x + ref(base)()
+                funcs: list[callable[[int64], int64]] = [add]
+                f = funcs[0]
+                return f(1)
+        """)
 
-                def main() -> int64:
-                    counter = make_counter()
-                    return counter()
-            """)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_capture_callable_list"), 11)
 
-    def test_ref_capturing_callable_cannot_be_stored_in_list(self):
-        with self.assertRaisesRegex(ModuleLoadError, "Cannot store runtime callable .* in a container"):
-            compile_source("""
-                def main() -> int64:
-                    base = 10
-                    def add(x: int64) -> int64:
-                        return x + ref(base)()
-                    funcs: list[callable[[int64], int64]] = [add]
-                    f = funcs[0]
-                    return f(1)
-            """)
+    def test_ref_capturing_callable_can_be_stored_in_tuple_inside_live_scope(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                def add(x: int64) -> int64:
+                    return x + ref(base)()
+                funcs: tuple[callable[[int64], int64]] = (add,)
+                f = funcs[0]
+                return f(1)
+        """)
 
-    def test_ref_capturing_callable_cannot_be_stored_in_tuple(self):
-        with self.assertRaisesRegex(ModuleLoadError, "Cannot store runtime callable .* in a container"):
-            compile_source("""
-                def main() -> int64:
-                    base = 10
-                    def add(x: int64) -> int64:
-                        return x + ref(base)()
-                    funcs: tuple[callable[[int64], int64]] = (add,)
-                    f = funcs[0]
-                    return f(1)
-            """)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_capture_callable_tuple"), 11)
 
-    def test_ref_capturing_callable_cannot_be_stored_in_dict_value(self):
-        with self.assertRaisesRegex(ModuleLoadError, "Cannot store runtime callable .* in a container"):
-            compile_source("""
-                def main() -> int64:
-                    base = 10
-                    def add(x: int64) -> int64:
-                        return x + ref(base)()
-                    funcs: dict[int64, callable[[int64], int64]] = {1: add}
-                    f = funcs[1]
-                    return f(1)
-            """)
+    def test_ref_capturing_callable_can_be_stored_in_dict_value_inside_live_scope(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                def add(x: int64) -> int64:
+                    return x + ref(base)()
+                funcs: dict[int64, callable[[int64], int64]] = {1: add}
+                f = funcs[1]
+                return f(1)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_capture_callable_dict"), 11)
 
     def test_value_capturing_local_function_can_escape_in_callable_list(self):
         module, ir = compile_source("""
@@ -2625,3 +3099,84 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return 0
                 return len(funcs)
         """)
+
+    def test_callable_union_parameter_dispatches_by_runtime_tag(self):
+        module, ir = compile_source("""
+            def score(value: int64 | float64) -> int64:
+                if isinstance(value, int64):
+                    return 7
+                return 8
+
+            def apply(f: callable[[int64 | float64], int64]) -> int64:
+                return f(1) * 10 + f(2.5)
+
+            def main() -> int64:
+                return apply(score)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "callable_union_parameter_dispatch"), 78)
+
+    def test_callable_union_parameter_can_be_stored_in_variable(self):
+        module, ir = compile_source("""
+            def score(value: int64 | float64) -> int64:
+                if isinstance(value, int64):
+                    return 3
+                return 4
+
+            def main() -> int64:
+                f: callable[[int64 | float64], int64] = score
+                return f(1) * 10 + f(2.5)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "callable_union_variable"), 34)
+
+    def test_callable_union_parameter_supports_multiple_union_arguments(self):
+        module, ir = compile_source("""
+            def score(left: int64 | float64, right: int64 | float64) -> int64:
+                if isinstance(left, int64):
+                    if isinstance(right, int64):
+                        return 11
+                    return 12
+                if isinstance(right, int64):
+                    return 21
+                return 22
+
+            def apply(f: callable[[int64 | float64, int64 | float64], int64]) -> int64:
+                return f(1, 2) * 1000 + f(1, 2.5) * 100 + f(1.5, 2) * 10 + f(1.5, 2.5)
+
+            def main() -> int64:
+                return apply(score)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "callable_union_multi_arg"), 12432)
+
+    def test_callable_union_parameter_supports_captured_local_function(self):
+        module, ir = compile_source("""
+            def apply(f: callable[[int64 | float64], int64]) -> int64:
+                return f(1) * 10 + f(2.5)
+
+            def main() -> int64:
+                base = 3
+                def score(value: int64 | float64) -> int64:
+                    if isinstance(value, int64):
+                        return base + 4
+                    return base + 5
+                return apply(score)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "callable_union_captured_local"), 78)
+
+    def test_callable_union_parameter_rejects_function_that_does_not_cover_all_members(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign float64 to int64"):
+            compile_source("""
+                def only_int(value: int64) -> int64:
+                    return value
+
+                def main() -> int64:
+                    f: callable[[int64 | float64], int64] = only_int
+                    return f(1)
+            """)

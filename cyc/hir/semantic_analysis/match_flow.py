@@ -28,7 +28,7 @@ class MatchFlowInferenceMixin:
     """Infer match/case pattern types and case-local assignment flow."""
 
     def _infer_match_stmt(self, stmt: HirMatch) -> None:
-        self._infer_predeclared_type_object_unions(stmt)
+        self._infer_predeclared_variant_unions(stmt)
         self._infer_expr(stmt.subject)
         stmt.subject_type = stmt.subject.resolved_type
         incoming = self._flow_snapshot()

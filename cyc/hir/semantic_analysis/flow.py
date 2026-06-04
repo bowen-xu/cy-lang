@@ -22,6 +22,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.semantic_analysis.match_flow import MatchFlowInferenceMixin
+from cyc.mir.exception_abi import exception_record_value_type
 
 
 class FlowInferenceMixin(MatchFlowInferenceMixin):
@@ -50,7 +51,7 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         return self._flow_snapshot()
 
     def _infer_if_stmt(self, stmt: HirIf) -> None:
-        self._infer_if_predeclared_type_object_unions(stmt)
+        self._infer_predeclared_variant_unions(stmt)
         self._infer_expr(stmt.cond)
         incoming = self._flow_snapshot()
         fallthrough_states: list[tuple[set[str], set[str]]] = []
@@ -92,10 +93,7 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         else:
             self._flow_restore(incoming)
 
-    def _infer_if_predeclared_type_object_unions(self, stmt: HirIf) -> None:
-        self._infer_predeclared_type_object_unions(stmt)
-
-    def _infer_predeclared_type_object_unions(self, stmt: HirStatement) -> None:
+    def _infer_predeclared_variant_unions(self, stmt: HirStatement) -> None:
         for decl in self._predeclared_variant_union_decls(stmt):
             if decl.type_annotation is None:
                 continue
@@ -105,12 +103,11 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
     def _predeclared_variant_union_decls(self, stmt: HirStatement) -> list[HirVarDecl]:
         decls: list[HirVarDecl] = []
         seen: set[int] = set()
-        for attr in ("_predeclare_variant_union_decls", "_predeclare_type_object_union_decls"):
-            for decl in getattr(stmt, attr, []) or []:
-                if id(decl) in seen:
-                    continue
-                seen.add(id(decl))
-                decls.append(decl)
+        for decl in getattr(stmt, "_predeclare_explicit_variant_union_decls", []) or []:
+            if id(decl) in seen:
+                continue
+            seen.add(id(decl))
+            decls.append(decl)
         return decls
 
     def _infer_while_stmt(self, stmt: HirWhile) -> None:
@@ -437,7 +434,7 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             return self._resolve_type(except_decl.type_annotation)
         if exc_type in getattr(self, "_classes", {}):
             return HirRefType(inner=HirUnresolvedType(name=exc_type))
-        return HirUnresolvedType(name="ExceptionRecord")
+        return exception_record_value_type()
 
     def _check_except_exception_type(self, exc_type: str) -> None:
         if exc_type in BUILTIN_EXCEPTIONS:

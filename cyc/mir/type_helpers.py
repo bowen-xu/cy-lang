@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.nodes import (
     HirArrayType,
     HirBinOp,
@@ -105,36 +106,45 @@ class MirTypeHelperMixin:
     def _is_subclass_name(self, cls_name: str, base_name: str) -> bool:
         if cls_name == base_name:
             return True
-        seen = {cls_name}
-        current = self._classes.get(cls_name)
-        while isinstance(getattr(current, "base_type", None), HirUnresolvedType):
-            parent_name = current.base_type.name
-            if parent_name == base_name:
-                return True
-            if parent_name in seen:
-                return False
-            seen.add(parent_name)
-            current = self._classes.get(parent_name)
+        seen: set[str] = set()
+        stack = [cls_name]
+        while stack:
+            current_name = stack.pop()
+            if current_name in seen:
+                continue
+            seen.add(current_name)
+            current = self._classes.get(current_name)
             if current is None:
-                return False
+                continue
+            for parent_name in direct_nominal_base_names(current):
+                if parent_name == base_name:
+                    return True
+                stack.append(parent_name)
         return False
 
-    def _class_has_member(self, cls_name: str, member_name: str) -> bool:
+    def _class_ancestor_names(self, cls_name: str) -> list[str]:
+        names: list[str] = []
         seen: set[str] = set()
-        current_name = cls_name
-        while current_name and current_name not in seen:
+        stack = [cls_name]
+        while stack:
+            current_name = stack.pop()
+            if current_name in seen:
+                continue
             seen.add(current_name)
+            names.append(current_name)
+            current = self._classes.get(current_name)
+            if current is not None:
+                stack.extend(reversed(direct_nominal_base_names(current)))
+        return names
+
+    def _class_has_member(self, cls_name: str, member_name: str) -> bool:
+        for current_name in self._class_ancestor_names(cls_name):
             fields = self._class_fields.get(current_name, {})
             if member_name in fields:
                 return True
             methods = self._class_methods.get(current_name, set())
             if member_name in methods or f"{current_name}__{member_name}" in methods:
                 return True
-            current = self._classes.get(current_name)
-            base_type = getattr(current, "base_type", None)
-            if not isinstance(base_type, HirUnresolvedType):
-                break
-            current_name = base_type.name
         return False
 
     def _protocol_has_member(self, protocol_name: str, member_name: str) -> bool:
@@ -151,7 +161,9 @@ class MirTypeHelperMixin:
         if isinstance(typ, (HirRefType, HirCrefType, HirVrefType)):
             return self._type_has_member(typ.inner, member_name)
         if isinstance(typ, HirPrimitiveType):
-            return member_name == "__str__"
+            if member_name == "__str__":
+                return True
+            return self._primitive_method_target(typ, member_name) is not False
         protocol_name = self._protocol_type_name(typ)
         if protocol_name in getattr(self, "_protocols", {}):
             return self._protocol_has_member(protocol_name, member_name)

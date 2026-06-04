@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.hir.class_layout import class_base_field_offset
 from cyc.hir.nodes import *
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
@@ -145,6 +146,15 @@ class AttributeCallLoweringMixin:
                     lhs=MirOperand(kind='var', value=obj_var),
                 ))
                 return v, expr.resolved_type
+            if method_name == "grapheme_len":
+                v = self._current_func.new_var("str_graphemes")
+                v.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STR_GRAPHEME_LEN,
+                    dest=v,
+                    lhs=MirOperand(kind='var', value=obj_var),
+                ))
+                return v, expr.resolved_type
         if primitive_target is None:
             return obj_var, expr.resolved_type
         v = self._current_func.new_var("method")
@@ -220,17 +230,18 @@ class AttributeCallLoweringMixin:
         else:
             obj_var, _ = self._lower_expr(obj)
         resolved_method = getattr(expr, 'resolved_func', None)
-        cls_name = getattr(resolved_method, '_owner_class_name', None) or self._class_hint_for_expr(obj)
-        if not cls_name:
+        receiver_cls_name = self._class_hint_for_expr(obj)
+        if not receiver_cls_name:
             raise NotImplementedError(f"method call on non-class object: {method_name}")
         if resolved_method is not None:
-            owner_cls_name = getattr(resolved_method, '_owner_class_name', cls_name)
+            owner_cls_name = getattr(resolved_method, '_owner_class_name', receiver_cls_name)
             mangled = resolved_method.name if resolved_method.name.startswith(f"{owner_cls_name}__") else f"{owner_cls_name}__{resolved_method.name}"
         else:
-            owner_cls_name = cls_name
-            mangled = f"{cls_name}__{method_name}"
+            owner_cls_name = receiver_cls_name
+            mangled = f"{receiver_cls_name}__{method_name}"
         if mangled not in self._class_methods.get(owner_cls_name, set()):
-            raise NotImplementedError(f"unknown method {cls_name}.{method_name}")
+            raise NotImplementedError(f"unknown method {receiver_cls_name}.{method_name}")
+        obj_var = self._adjust_method_receiver_to_owner(obj_var, receiver_cls_name, owner_cls_name)
         lowered_args = [obj_var]
         method_args = list(expr.args)
         if resolved_method is not None:
@@ -254,3 +265,25 @@ class AttributeCallLoweringMixin:
         if uses_exception_abi:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
+
+    def _adjust_method_receiver_to_owner(self, obj_var, cls_name: str, owner_cls_name: str):
+        if cls_name == owner_cls_name:
+            return obj_var
+        cls = getattr(self, "_classes", {}).get(cls_name)
+        if cls is None or owner_cls_name not in getattr(self, "_class_fields", {}):
+            return obj_var
+        offset = class_base_field_offset(cls, owner_cls_name, self._classes)
+        if offset is None:
+            return obj_var
+        if offset == 0:
+            return obj_var
+        receiver = self._current_func.new_var("base_receiver")
+        receiver.type = HirUnresolvedType(name=owner_cls_name)
+        receiver.type_hint = owner_cls_name
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=receiver,
+            lhs=MirOperand(kind="var", value=obj_var),
+            rhs=MirOperand(kind="const", value=offset),
+        ))
+        return receiver

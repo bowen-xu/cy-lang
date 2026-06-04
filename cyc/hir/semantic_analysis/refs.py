@@ -19,6 +19,7 @@ from cyc.hir.nodes import (
     HirType,
     HirUnresolvedType,
 )
+from cyc.mir.exception_abi import exception_record_field, is_exception_record_type
 
 
 class CrefTypeSupportMixin:
@@ -112,7 +113,7 @@ class CrefTypeSupportMixin:
         return False
 
     def _is_except_binding_state_view_attr(self, expr: HirAttr) -> bool:
-        if expr.name not in {"message", "type_id", "payload"}:
+        if exception_record_field(expr.name) is None:
             return False
         if not isinstance(expr.obj, HirNameRef):
             return False
@@ -133,8 +134,8 @@ class CrefTypeSupportMixin:
         return False
 
     def _is_exception_record_field_attr(self, expr: HirAttr) -> bool:
-        if expr.name not in {"message", "type_id", "payload"}:
+        if exception_record_field(expr.name) is None:
             return False
         self._infer_expr(expr.obj)
         obj_type = self._resolve_type(getattr(expr.obj, "resolved_type", None))
-        return isinstance(obj_type, HirUnresolvedType) and obj_type.name == "ExceptionRecord"
+        return is_exception_record_type(obj_type)

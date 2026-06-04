@@ -2,7 +2,7 @@
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirUnionType, HirUnresolvedType, HirVariantType
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnionType, HirUnresolvedType, HirVariantType
 from cyc.hir.type_normalization import normalize_variant_type
 
 
@@ -150,6 +150,14 @@ class VariantCodegenMixin:
         variant_ptr = self._get_operand(instr.lhs)
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         variant_type = normalize_variant_type(meta.get("variant_type"), lambda typ: typ)
+        if not hasattr(variant_ptr.type, "pointee"):
+            slot = self._builder.alloca(self._llvm_type(variant_type), name="variant_destroy_slot")
+            self._builder.store(variant_ptr, slot)
+            variant_ptr = slot
+        self._emit_variant_destroy_for_ptr(variant_ptr, variant_type)
+
+    def _emit_variant_destroy_for_ptr(self, variant_ptr, variant_type) -> None:
+        variant_type = normalize_variant_type(variant_type, lambda typ: typ)
         class_members = [
             (index, member.name)
             for index, member in enumerate(variant_type.members)
@@ -158,15 +166,11 @@ class VariantCodegenMixin:
         cleanup_members = [
             (index, member)
             for index, member in enumerate(variant_type.members)
-            if isinstance(member, (HirListType, HirDictType, HirSetType, HirFuncType))
+            if not (isinstance(member, HirUnresolvedType) and member.name in self._class_types)
+            and self._variant_member_type_needs_cleanup(member)
         ]
         if not class_members and not cleanup_members:
             return
-
-        if not hasattr(variant_ptr.type, "pointee"):
-            slot = self._builder.alloca(self._llvm_type(variant_type), name="variant_destroy_slot")
-            self._builder.store(variant_ptr, slot)
-            variant_ptr = slot
 
         tag_ptr = self._builder.gep(
             variant_ptr,
@@ -246,7 +250,26 @@ class VariantCodegenMixin:
             ll.PointerType(llvm_member_type),
             name="variant_destroy_owned_ptr",
         )
-        value = self._builder.load(typed_data_ptr, name="variant_destroy_owned_value")
+        self._emit_owned_value_cleanup_from_ptr(typed_data_ptr, member_type)
+
+    def _variant_member_type_needs_cleanup(self, member_type) -> bool:
+        if isinstance(member_type, HirUnresolvedType) and member_type.name in self._class_types:
+            return True
+        if isinstance(member_type, (HirListType, HirDictType, HirSetType, HirFuncType)):
+            return True
+        if isinstance(member_type, HirVariantType):
+            return any(self._variant_member_type_needs_cleanup(member) for member in member_type.members)
+        if isinstance(member_type, HirTupleType):
+            return any(self._variant_member_type_needs_cleanup(element) for element in member_type.elements)
+        return False
+
+    def _emit_owned_value_cleanup_from_ptr(self, typed_ptr, member_type) -> None:
+        if isinstance(member_type, HirUnresolvedType) and member_type.name in self._class_types:
+            dtor = self._func_cache.get(f"{member_type.name}____del__")
+            if dtor is not None:
+                self._builder.call(dtor, [typed_ptr])
+            return
+        value = self._builder.load(typed_ptr, name="variant_destroy_owned_value")
         if isinstance(member_type, HirListType):
             self._emit_container_free_value(value, "list", member_type)
         elif isinstance(member_type, HirDictType):
@@ -255,6 +278,18 @@ class VariantCodegenMixin:
             self._emit_container_free_value(value, "set", member_type)
         elif isinstance(member_type, HirFuncType):
             self._emit_callable_free_value(value, member_type)
+        elif isinstance(member_type, HirVariantType):
+            self._emit_variant_destroy_for_ptr(typed_ptr, member_type)
+        elif isinstance(member_type, HirTupleType):
+            for index, element_type in reversed(list(enumerate(member_type.elements))):
+                if not self._variant_member_type_needs_cleanup(element_type):
+                    continue
+                elem_ptr = self._builder.gep(
+                    typed_ptr,
+                    [ll.Constant(self._int32, 0), ll.Constant(self._int32, index)],
+                    name="variant_destroy_tuple_elem_ptr",
+                )
+                self._emit_owned_value_cleanup_from_ptr(elem_ptr, element_type)
 
     def _llvm_variant_type(self, hir_type) -> ll.LiteralStructType:
         if isinstance(hir_type, HirUnionType):

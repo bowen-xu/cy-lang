@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.mir.exception_abi import exception_state_slot
 from cyc.mir.ir import MirOperand
 
 
@@ -156,7 +157,10 @@ class ObjectLifecycleCodegenMixin:
         exception_block,
         normal_block,
     ) -> None:
-        flag_ptr = self._get_operand(MirOperand(kind="var", value=exception_meta["flag"]))
+        flag_slot = exception_state_slot(exception_meta, "flag")
+        if flag_slot is None:
+            raise KeyError("ExceptionState flag slot is missing")
+        flag_ptr = self._get_operand(MirOperand(kind="var", value=flag_slot))
         flag = self._builder.load(flag_ptr, name="new_array_ctor_exc_flag")
         has_exception = self._builder.icmp_unsigned("!=", flag, ll.Constant(self._int64, 0), name="new_array_ctor_has_exc")
         cleanup_block = self._builder.block.function.append_basic_block("new_array_ctor_cleanup")

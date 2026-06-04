@@ -96,12 +96,11 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
     def _predeclared_variant_union_decls(self, stmt) -> list[HirVarDecl]:
         decls: list[HirVarDecl] = []
         seen: set[int] = set()
-        for attr in ("_predeclare_variant_union_decls", "_predeclare_type_object_union_decls"):
-            for decl in getattr(stmt, attr, []) or []:
-                if id(decl) in seen:
-                    continue
-                seen.add(id(decl))
-                decls.append(decl)
+        for decl in getattr(stmt, "_predeclare_explicit_variant_union_decls", []) or []:
+            if id(decl) in seen:
+                continue
+            seen.add(id(decl))
+            decls.append(decl)
         return decls
 
     def _preallocate_type_object_union_locals(self, stmt) -> None:

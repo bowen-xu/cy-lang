@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Callable
 
+from cyc.hir.class_layout import class_linearization
 from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirModule, HirNode, HirType, HirUnresolvedType
 from cyc.hir.overloader import Overloads
 
@@ -67,21 +68,7 @@ def lookup_method_overloads(
 def class_hierarchy(cls: HirClass | None, classes: dict[str, HirClass]) -> list[HirClass]:
     if cls is None:
         return []
-
-    chain = [cls]
-    seen = {cls.name}
-    current = cls
-    while isinstance(getattr(current, "base_type", None), HirUnresolvedType):
-        base_name = current.base_type.name
-        if base_name in seen:
-            break
-        base = classes.get(base_name)
-        if base is None:
-            break
-        chain.append(base)
-        seen.add(base.name)
-        current = base
-    return chain
+    return list(reversed(class_linearization(cls, classes)))
 
 
 def lookup_module_decl(module: HirModule, name: str) -> HirNode | None:

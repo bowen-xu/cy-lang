@@ -8,7 +8,7 @@ updates the field type metadata but does not create a new storage slot.
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirAssign, HirAttr, HirClass, HirFunction, HirNameRef
+from cyc.hir.nodes import HirAssign, HirAttr, HirClass, HirFunction, HirNameRef, HirUnresolvedType
 
 
 def class_init_functions(cls: HirClass) -> list[HirFunction]:
@@ -37,17 +37,71 @@ def direct_class_field_names(cls: HirClass) -> list[str]:
     return fields
 
 
+def direct_nominal_base_types(cls: HirClass) -> list[HirUnresolvedType]:
+    base_types = getattr(cls, "base_types", None)
+    if base_types is None:
+        base_types = []
+    if not base_types and getattr(cls, "base_type", None) is not None:
+        base_types = [cls.base_type]
+    return [
+        base_type
+        for base_type in base_types
+        if isinstance(base_type, HirUnresolvedType)
+    ]
+
+
+def direct_nominal_base_names(cls: HirClass) -> list[str]:
+    names: list[str] = []
+    for base_type in direct_nominal_base_types(cls):
+        if base_type.name not in names:
+            names.append(base_type.name)
+    return names
+
+
+def class_linearization(cls: HirClass, classes: dict[str, HirClass]) -> list[HirClass]:
+    """Return bases before subclass, preserving declared left-to-right order."""
+    ordered: list[HirClass] = []
+    visiting: set[str] = set()
+    emitted: set[str] = set()
+
+    def visit(current: HirClass) -> None:
+        if current.name in emitted:
+            return
+        if current.name in visiting:
+            return
+        visiting.add(current.name)
+        for base_name in direct_nominal_base_names(current):
+            base = classes.get(base_name)
+            if base is not None:
+                visit(base)
+        visiting.remove(current.name)
+        emitted.add(current.name)
+        ordered.append(current)
+
+    visit(cls)
+    return ordered
+
+
+def class_base_field_offset(cls: HirClass, base_name: str, classes: dict[str, HirClass]) -> int | None:
+    """Return the first field index for ``base_name`` inside ``cls``'s flat layout."""
+    base = classes.get(base_name)
+    if base is None:
+        return None
+    base_chain_names = {item.name for item in class_linearization(base, classes)}
+    offset = 0
+    fields: list[str] = []
+    for scan_cls in class_linearization(cls, classes):
+        if scan_cls.name in base_chain_names:
+            return offset
+        for field_name in direct_class_field_names(scan_cls):
+            if field_name not in fields:
+                fields.append(field_name)
+                offset += 1
+    return None
+
+
 def class_inheritance_chain(cls: HirClass, classes: dict[str, HirClass]) -> list[HirClass]:
-    chain: list[HirClass] = []
-    seen: set[str] = set()
-    current = cls
-    while current is not None and current.name not in seen:
-        chain.append(current)
-        seen.add(current.name)
-        base_type = getattr(current, "base_type", None)
-        base_name = getattr(base_type, "name", None)
-        current = classes.get(base_name) if base_name else None
-    return list(reversed(chain))
+    return class_linearization(cls, classes)
 
 
 def ordered_class_field_names(cls: HirClass, classes: dict[str, HirClass]) -> list[str]:

@@ -1252,6 +1252,34 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_base_pattern_child_subject"), 42)
 
+    def test_match_nonfirst_base_class_pattern_adjusts_child_subject(self):
+        module, ir = compile_source("""
+            class Left:
+                def __init__(self):
+                    self.left = 0
+
+            class Right:
+                def __init__(self):
+                    self.right = 0
+
+            class Child(Left, Right):
+                def __init__(self):
+                    self.left = 1
+                    self.right = 42
+                    self.child = 99
+
+            def main() -> int64:
+                child = Child()
+                match child:
+                    case Right(right as value):
+                        return value
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_nonfirst_base_pattern_child_subject"), 42)
+
     def test_match_base_class_pattern_can_destructure_child_ref_subject(self):
         module, ir = compile_source("""
             class Base:
@@ -1275,6 +1303,35 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_base_pattern_child_ref_subject"), 42)
+
+    def test_match_nonfirst_base_class_pattern_adjusts_child_ref_subject(self):
+        module, ir = compile_source("""
+            class Left:
+                def __init__(self):
+                    self.left = 0
+
+            class Right:
+                def __init__(self):
+                    self.right = 0
+
+            class Child(Left, Right):
+                def __init__(self):
+                    self.left = 1
+                    self.right = 41
+                    self.child = 99
+
+            def main() -> int64:
+                child = Child()
+                ptr: ref[Child] = ref(child)
+                match ptr:
+                    case Right(right as value):
+                        return value + 1
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_nonfirst_base_pattern_child_ref_subject"), 42)
 
     def test_match_base_class_pattern_can_destructure_child_cref_subject(self):
         module, ir = compile_source("""
@@ -1300,6 +1357,35 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_base_pattern_child_cref_subject"), 42)
 
+    def test_match_nonfirst_base_class_pattern_adjusts_child_cref_subject(self):
+        module, ir = compile_source("""
+            class Left:
+                def __init__(self):
+                    self.left = 0
+
+            class Right:
+                def __init__(self):
+                    self.right = 0
+
+            class Child(Left, Right):
+                def __init__(self):
+                    self.left = 1
+                    self.right = 42
+                    self.child = 99
+
+            def main() -> int64:
+                child = Child()
+                ptr: cref[Child] = child
+                match ptr:
+                    case Right(right as value):
+                        return value
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_nonfirst_base_pattern_child_cref_subject"), 42)
+
     def test_match_base_class_pattern_can_destructure_child_vref_subject(self):
         module, ir = compile_source("""
             class Base:
@@ -1323,6 +1409,64 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_base_pattern_child_vref_subject"), 42)
+
+    def test_match_nonfirst_base_class_pattern_adjusts_child_vref_subject(self):
+        module, ir = compile_source("""
+            class Left:
+                def __init__(self):
+                    self.left = 0
+
+            class Right:
+                def __init__(self):
+                    self.right = 0
+
+            class Child(Left, Right):
+                def __init__(self):
+                    self.left = 1
+                    self.right = 42
+                    self.child = 99
+
+            def main() -> int64:
+                child = Child()
+                ptr: vref[Child] = vref[Child](child)
+                match ptr:
+                    case Right(right as value):
+                        return value
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_nonfirst_base_pattern_child_vref_subject"), 42)
+
+    def test_match_nonfirst_base_class_pattern_adjusts_child_vref_literal_condition(self):
+        module, ir = compile_source("""
+            class Left:
+                def __init__(self):
+                    self.left = 0
+
+            class Right:
+                def __init__(self):
+                    self.right = 0
+
+            class Child(Left, Right):
+                def __init__(self):
+                    self.left = 1
+                    self.right = 41
+                    self.child = 99
+
+            def main() -> int64:
+                child = Child()
+                ptr: vref[Child] = vref[Child](child)
+                match ptr:
+                    case Right(right: 41):
+                        return 42
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_nonfirst_base_pattern_child_vref_literal"), 42)
 
     def test_match_base_class_pattern_positional_fields_use_base_layout_prefix(self):
         module, ir = compile_source("""
@@ -1369,6 +1513,34 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_base_pattern_child_variant_member"), 42)
+
+    def test_match_nonfirst_base_class_pattern_adjusts_child_variant_member(self):
+        module, ir = compile_source("""
+            class Left:
+                def __init__(self):
+                    self.left = 0
+
+            class Right:
+                def __init__(self):
+                    self.right = 0
+
+            class Child(Left, Right):
+                def __init__(self):
+                    self.left = 1
+                    self.right = 42
+                    self.child = 99
+
+            def main() -> int64:
+                value: variant[Child, str] = Child()
+                match value:
+                    case Right(right as right):
+                        return right
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_nonfirst_base_pattern_child_variant_member"), 42)
 
     def test_match_base_class_pattern_rejects_ambiguous_child_variant_members(self):
         with self.assertRaises(ModuleLoadError):

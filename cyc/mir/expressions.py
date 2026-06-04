@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from cyc.hir.nodes import *
+from cyc.mir.exception_abi import except_binding_state_slot
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -324,17 +325,17 @@ class ExpressionLoweringMixin:
         if self._except_binding_has_object_field(except_decl, expr.name):
             return None
         if expr.name == "message":
-            slot = getattr(except_decl, "_except_message_slot", None)
+            slot = except_binding_state_slot(except_decl, "message")
             if slot is None:
                 return None
             return self._load_str(slot, f"{expr.obj.name}_message_field"), expr.resolved_type
         if expr.name == "type_id":
-            slot = getattr(except_decl, "_except_type_id_slot", None)
+            slot = except_binding_state_slot(except_decl, "type_id")
             if slot is None:
                 return None
             return self._load_int64(slot, f"{expr.obj.name}_type_id_field"), expr.resolved_type
         if expr.name == "payload":
-            slot = getattr(except_decl, "_except_payload_slot", None)
+            slot = except_binding_state_slot(except_decl, "payload")
             if slot is None:
                 return None
             return self._load_payload(slot, f"{expr.obj.name}_payload_field"), expr.resolved_type

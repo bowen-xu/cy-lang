@@ -124,7 +124,7 @@ class MirLowerer(
         elif isinstance(stmt, HirTry):
             self._lower_try(stmt)
         elif isinstance(stmt, HirRaise):
-            if self._is_stop_iteration_raise(stmt) and self._for_depth > 0:
+            if self._for_depth > 0 and self._is_stop_iteration_raise(stmt):
                 self._lower_break()
                 return
             self._lower_raise(stmt)

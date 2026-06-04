@@ -113,6 +113,9 @@ class CallExpressionInferenceMixin:
 
         if const_receiver and "const" not in getattr(method, "decorators", []):
             raise self._type_error_cls("Cannot call non-const method through cref")
+        if self._function_has_union_params(method, skip_self=True):
+            method = self._monomorphize_union_params(method, expr.args, expr.kwargs, skip_self=True, owner_class=cls) or method
+            self._infer_function(method)
         expr.resolved_func = method
         self._complete_and_coerce_call_args(expr, method, skip_self=True)
         expr.resolved_type = (
@@ -240,9 +243,13 @@ class CallExpressionInferenceMixin:
             raise self._type_error_cls("function value calls do not support keyword arguments yet")
         if len(expr.args) != len(func_type.params):
             raise self._type_error_cls(f"function value expects {len(func_type.params)} arguments, got {len(expr.args)}")
+        coerced_args = []
         for arg, param_type in zip(expr.args, func_type.params):
             self._infer_expr(arg)
-            self._check_assignable(param_type, arg.resolved_type)
+            arg = self._coerce_argument_expr(arg, param_type)
+            self._check_assignable(self._callable_runtime_param_type(param_type), arg.resolved_type)
+            coerced_args.append(arg)
+        expr.args = coerced_args
         expr.resolved_type = self._resolve_type(func_type.return_type) if func_type.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
 
     def _infer_function_call_expr(self, expr: HirCall, target: HirFunction) -> None:
@@ -254,6 +261,9 @@ class CallExpressionInferenceMixin:
                 if mono:
                     self._mono_instances.append(mono)
                     selected = mono
+        if self._function_has_union_params(selected):
+            selected = self._monomorphize_union_params(selected, expr.args, expr.kwargs) or selected
+            self._infer_function(selected)
         expr.resolved_func = selected
         expr.callee.resolved_def = selected
         self._complete_and_coerce_call_args(expr, selected)
