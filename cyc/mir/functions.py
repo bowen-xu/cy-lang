@@ -53,6 +53,7 @@ class FunctionLoweringMixin:
             decl.name: decl
             for decl in hir_module.declarations
             if isinstance(decl, HirClass)
+            and not self._is_generic_class_template(decl)
         }
         self._protocols = {
             decl.name: decl
@@ -61,6 +62,8 @@ class FunctionLoweringMixin:
         }
         for decl in hir_module.declarations:
             if isinstance(decl, HirClass):
+                if self._is_generic_class_template(decl):
+                    continue
                 methods: set[str] = set()
                 for member in decl.members:
                     if isinstance(member, HirFunction):
@@ -92,6 +95,8 @@ class FunctionLoweringMixin:
                 mir_func = self._lower_function(decl)
                 mir.functions.append(mir_func)
             elif isinstance(decl, HirClass):
+                if self._is_generic_class_template(decl):
+                    continue
                 self._lower_class(decl, mir)
             elif isinstance(decl, HirProtocol):
                 self._lower_protocol_defaults(decl, mir)
@@ -116,6 +121,8 @@ class FunctionLoweringMixin:
         for decl in hir_module.declarations:
             if not isinstance(decl, HirFunction):
                 if isinstance(decl, HirClass):
+                    if self._is_generic_class_template(decl):
+                        continue
                     for member in decl.members:
                         if not isinstance(member, HirFunction):
                             continue
@@ -150,6 +157,9 @@ class FunctionLoweringMixin:
             getattr(func, "_union_param_template", False)
             and not getattr(func, "_union_param_instance", False)
         )
+
+    def _is_generic_class_template(self, cls: HirClass) -> bool:
+        return bool(cls.generic_params) and not getattr(cls, "_generic_class_instance", False)
 
     def _is_class_member_alias(self, func: HirFunction) -> bool:
         if not func.params or func.params[0].name != 'self':

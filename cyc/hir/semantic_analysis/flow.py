@@ -4,19 +4,26 @@ from __future__ import annotations
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import (
+    HirBinOp,
     HirBreak,
     HirContinue,
     HirFor,
     HirIf,
+    HirIsinstance,
     HirMatch,
     HirPrimitiveType,
+    HirCrefType,
     HirRefType,
     HirRaise,
     HirReturn,
     HirStatement,
     HirTry,
+    HirUnionType,
     HirUnresolvedType,
+    HirUnaryOp,
     HirVarDecl,
+    HirVariantType,
+    HirVrefType,
     HirWhile,
     PrimitiveKind,
 )
@@ -364,10 +371,70 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         return False
 
     def _const_bool(self, expr) -> bool | None:
+        isinstance_value = self._static_isinstance_bool(expr)
+        if isinstance_value is not None:
+            return isinstance_value
+        if isinstance(expr, HirUnaryOp) and expr.op == "not":
+            operand_value = self._const_bool(expr.operand)
+            if operand_value is not None:
+                return not operand_value
+            return None
+        if isinstance(expr, HirBinOp) and expr.op in ("and", "or"):
+            left = self._const_bool(expr.left)
+            if expr.op == "and":
+                if left is False:
+                    return False
+                if left is True:
+                    return self._const_bool(expr.right)
+                return None
+            if left is True:
+                return True
+            if left is False:
+                return self._const_bool(expr.right)
+            return None
         try:
             return bool(eval_const_expr(expr))
         except ConstEvalError:
             return None
+
+    def _static_isinstance_bool(self, expr) -> bool | None:
+        if not isinstance(expr, HirIsinstance):
+            return None
+        subject_type = self._resolve_type(getattr(expr.expr, "resolved_type", None))
+        if subject_type is None:
+            return None
+        if self._is_dynamic_isinstance_subject_type(subject_type):
+            return None
+        return self._static_type_matches_isinstance(subject_type, self._resolve_type(expr.type))
+
+    def _static_type_matches_isinstance(self, subject_type, target_type) -> bool | None:
+        subject_type = self._resolve_type(subject_type)
+        target_type = self._resolve_type(target_type)
+        if isinstance(subject_type, (HirRefType, HirCrefType)):
+            subject_type = self._resolve_type(subject_type.inner)
+        if isinstance(target_type, HirUnionType):
+            saw_static = False
+            for member in target_type.members:
+                result = self._static_type_matches_isinstance(subject_type, self._resolve_type(member))
+                if result is True:
+                    return True
+                if result is not None:
+                    saw_static = True
+            return False if saw_static else None
+        if isinstance(subject_type, HirPrimitiveType) and isinstance(target_type, HirPrimitiveType):
+            return subject_type.kind == target_type.kind
+        if isinstance(subject_type, HirUnresolvedType) and isinstance(target_type, HirUnresolvedType):
+            if subject_type.name in getattr(self, "_classes", {}) and target_type.name in getattr(self, "_classes", {}):
+                return self._is_subclass(subject_type.name, target_type.name)
+        if isinstance(subject_type, HirUnresolvedType) and self._is_protocol_type(target_type):
+            if subject_type.name in getattr(self, "_classes", {}):
+                return self._class_satisfies_protocol(subject_type, target_type)
+        return None
+
+    def _is_dynamic_isinstance_subject_type(self, typ) -> bool:
+        if isinstance(typ, (HirVrefType, HirVariantType, HirUnionType)):
+            return True
+        return False
 
     def _infer_for_stmt_flow(self, stmt: HirFor) -> None:
         incoming = self._flow_snapshot()

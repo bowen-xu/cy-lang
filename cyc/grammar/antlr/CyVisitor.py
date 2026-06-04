@@ -384,6 +384,11 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by CyParser#GenericClassConsExpr.
+    def visitGenericClassConsExpr(self, ctx:CyParser.GenericClassConsExprContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by CyParser#NameExpr.
     def visitNameExpr(self, ctx:CyParser.NameExprContext):
         return self.visitChildren(ctx)

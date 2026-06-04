@@ -12,6 +12,7 @@ from cyc.hir.nodes import (
     HirConstrainedProtocolType,
     HirConstType,
     HirFunction,
+    HirIListType,
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
@@ -20,6 +21,7 @@ from cyc.hir.nodes import (
     HirProtocolMethod,
     HirDictType,
     HirFuncType,
+    HirGenericClassType,
     HirListType,
     HirRefType,
     HirCrefType,
@@ -269,6 +271,8 @@ class ProtocolInferenceMixin:
             return ("const", self._protocol_signature_key(typ.inner))
         if isinstance(typ, HirListType):
             return ("list", self._protocol_signature_key(typ.inner))
+        if isinstance(typ, HirIListType):
+            return ("ilist", self._protocol_signature_key(typ.inner))
         if isinstance(typ, HirSetType):
             return ("set", self._protocol_signature_key(typ.inner))
         if isinstance(typ, HirDictType):
@@ -318,7 +322,7 @@ class ProtocolInferenceMixin:
                 if base_type.name == cls.name:
                     raise self._type_error_cls(f"class {cls.name} cannot inherit from itself")
                 if base_type.name in seen_nominal:
-                    continue
+                    raise self._type_error_cls(f"class {cls.name} cannot inherit base class {base_type.name} more than once")
                 seen_nominal.add(base_type.name)
             nominal_bases.append(base_type)
 
@@ -703,10 +707,12 @@ class ProtocolInferenceMixin:
     def _type_contains_associated_type_ref(self, typ: HirType | None) -> bool:
         if typ is None:
             return False
+        if isinstance(typ, HirGenericClassType):
+            return any(self._type_contains_associated_type_ref(type_arg) for type_arg in typ.type_args)
         typ = self._resolve_type(typ)
         if isinstance(typ, HirAssociatedTypeRef):
             return True
-        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirListType, HirSetType)):
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirListType, HirIListType, HirSetType)):
             return self._type_contains_associated_type_ref(typ.inner)
         if isinstance(typ, HirDictType):
             return self._type_contains_associated_type_ref(typ.key) or self._type_contains_associated_type_ref(typ.value)
@@ -723,10 +729,15 @@ class ProtocolInferenceMixin:
     def _type_associated_type_ref_names(self, typ: HirType | None) -> set[str]:
         if typ is None:
             return set()
+        if isinstance(typ, HirGenericClassType):
+            names: set[str] = set()
+            for type_arg in typ.type_args:
+                names.update(self._type_associated_type_ref_names(type_arg))
+            return names
         typ = self._resolve_type(typ)
         if isinstance(typ, HirAssociatedTypeRef):
             return {typ.name}
-        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirListType, HirSetType)):
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirListType, HirIListType, HirSetType)):
             return self._type_associated_type_ref_names(typ.inner)
         if isinstance(typ, HirDictType):
             return self._type_associated_type_ref_names(typ.key) | self._type_associated_type_ref_names(typ.value)
@@ -753,12 +764,14 @@ class ProtocolInferenceMixin:
     def _type_mentions_associated_name(self, typ: HirType | None, names: set[str]) -> bool:
         if typ is None:
             return False
+        if isinstance(typ, HirGenericClassType):
+            return any(self._type_mentions_associated_name(type_arg, names) for type_arg in typ.type_args)
         typ = self._resolve_type(typ)
         if isinstance(typ, HirAssociatedTypeRef):
             return typ.name in names
         if isinstance(typ, HirUnresolvedType):
             return typ.name in names
-        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirListType, HirSetType)):
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirListType, HirIListType, HirSetType)):
             return self._type_mentions_associated_name(typ.inner, names)
         if isinstance(typ, HirDictType):
             return (
@@ -779,6 +792,9 @@ class ProtocolInferenceMixin:
         return False
 
     def _map_type(self, typ: HirType, leaf_mapper):
+        if isinstance(typ, HirGenericClassType):
+            typ.type_args = [self._map_type(type_arg, leaf_mapper) for type_arg in typ.type_args]
+            return leaf_mapper(typ)
         typ = leaf_mapper(typ)
         if isinstance(typ, (HirAssociatedTypeRef, HirUnresolvedType, HirPrimitiveType)):
             return typ
@@ -795,6 +811,9 @@ class ProtocolInferenceMixin:
             typ.inner = self._map_type(typ.inner, leaf_mapper)
             return typ
         if isinstance(typ, HirListType):
+            typ.inner = self._map_type(typ.inner, leaf_mapper)
+            return typ
+        if isinstance(typ, HirIListType):
             typ.inner = self._map_type(typ.inner, leaf_mapper)
             return typ
         if isinstance(typ, HirSetType):

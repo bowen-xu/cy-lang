@@ -421,6 +421,7 @@ primary
 atom
     : LPAREN expr RPAREN                        # ParenExpr
     | literal                                   # LitExpr
+    | NAME LBRACK type_expr (',' type_expr)* RBRACK LPAREN arglist? RPAREN  # GenericClassConsExpr
     | NAME                                      # NameExpr
     | 'self'                                    # SelfExpr
     | 'isinstance' LPAREN expr ',' type_expr RPAREN   # IsinstanceExpr
@@ -557,6 +558,7 @@ type_term
     | 'uref'
     | 'vref' LBRACK type_expr RBRACK
     | 'list' LBRACK type_expr RBRACK
+    | 'ilist' LBRACK type_expr RBRACK
     | 'dict' LBRACK type_expr ',' type_expr RBRACK
     | 'set' LBRACK type_expr RBRACK
     | 'tuple' LBRACK type_expr (',' type_expr)* RBRACK
@@ -577,7 +579,7 @@ primitive_type_keyword
     ;
 
 type_primary
-    : NAME ('.' NAME)* (LBRACK associated_type_constraint (',' associated_type_constraint)* RBRACK)?
+    : NAME ('.' NAME)* (LBRACK (associated_type_constraint (',' associated_type_constraint)* | type_expr (',' type_expr)*) RBRACK)?
     | primitive_type_keyword
     ;
 

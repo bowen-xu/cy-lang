@@ -204,6 +204,77 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_grapheme_len_devanagari_virama"), 21)
 
+    def test_str_grapheme_len_merges_devanagari_conjunct(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "क्त"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        self.assertIn("_incb_pair", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_devanagari_conjunct"), 31)
+
+    def test_str_grapheme_len_merges_indic_conjuncts(self):
+        cases = [
+            ("bengali", "ক্ত"),
+            ("telugu", "క్క"),
+            ("malayalam", "ക്ക"),
+        ]
+        for name, text in cases:
+            with self.subTest(name=name):
+                module, ir = compile_source(f'''
+                    def main() -> int64:
+                        value = "{text}"
+                        return value.codepoint_len() * 10 + value.grapheme_len()
+                ''')
+
+                linked = link_support_into_module(ir)
+                self.assertEqual(jit_execute(linked, f"str_grapheme_len_{name}_conjunct"), 31)
+
+    def test_str_grapheme_len_uses_official_incb_data_for_conjuncts(self):
+        cases = [
+            ("tamil", "க்க"),
+            ("kannada", "ಕ್ಕ"),
+            ("sinhala", "ක්ක"),
+        ]
+        for name, text in cases:
+            with self.subTest(name=name):
+                module, ir = compile_source(f'''
+                    def main() -> int64:
+                        value = "{text}"
+                        return value.codepoint_len() * 10 + value.grapheme_len()
+                ''')
+
+                linked = link_support_into_module(ir)
+                self.assertEqual(jit_execute(linked, f"str_grapheme_len_{name}_conjunct"), 32)
+
+    def test_str_grapheme_len_merges_indic_conjuncts_with_incb_extend(self):
+        cases = [
+            ("devanagari_nukta", "क़्त"),
+            ("gujarati_nukta", "ક઼્ત"),
+        ]
+        for name, text in cases:
+            with self.subTest(name=name):
+                module, ir = compile_source(f'''
+                    def main() -> int64:
+                        value = "{text}"
+                        return value.codepoint_len() * 10 + value.grapheme_len()
+                ''')
+
+                linked = link_support_into_module(ir)
+                self.assertEqual(jit_execute(linked, f"str_grapheme_len_{name}_conjunct"), 41)
+
+    def test_str_grapheme_len_does_not_extend_incb_beyond_ucd_data(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "ಕ಼್ತ"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_kannada_nukta_conjunct"), 42)
+
     def test_str_grapheme_len_merges_bengali_virama(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -382,7 +453,6 @@ class ExceptionIntegrationTests(unittest.TestCase):
             ("ethiopic_mark", [0x12A0, 0x135D]),
             ("mongolian_variation", [0x1820, 0x180B]),
             ("limbu_mark", [0x1900, 0x1920]),
-            ("new_tai_lue_mark", [0x1980, 0x19B0]),
             ("bopomofo_tone", [0x3105, 0x302A]),
             ("kana_voicing_mark", [0x304B, 0x3099]),
             ("cyrillic_combining_mark", [0x0430, 0xA66F]),
@@ -398,6 +468,17 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
                 linked = link_support_into_module(ir)
                 self.assertEqual(jit_execute(linked, f"str_grapheme_len_{name}"), 21)
+
+    def test_str_grapheme_len_does_not_merge_new_tai_lue_vowel_letter(self):
+        value = "".join(chr(cp) for cp in [0x1980, 0x19B0])
+        module, ir = compile_source(f"""
+            def main() -> int64:
+                value = "{value}"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_new_tai_lue_vowel"), 22)
 
     def test_str_grapheme_len_merges_thai_tone_mark(self):
         module, ir = compile_source("""
@@ -509,6 +590,28 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_grapheme_len_control_extend"), 22)
 
+    def test_str_grapheme_len_breaks_around_non_ascii_control(self):
+        soft_hyphen = "\u00AD"
+        module, ir = compile_source(f"""
+            def main() -> int64:
+                value = "a{soft_hyphen}́b"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_soft_hyphen"), 44)
+
+    def test_str_grapheme_len_breaks_around_format_control(self):
+        zero_width_space = "\u200B"
+        module, ir = compile_source(f"""
+            def main() -> int64:
+                value = "a{zero_width_space}́b"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_zero_width_space"), 44)
+
     def test_str_grapheme_len_keeps_crlf_but_breaks_after_lf(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -549,6 +652,17 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_grapheme_len_prepend"), 21)
 
+    def test_str_grapheme_len_merges_supplementary_prepend_with_following_scalar(self):
+        sharada_prepend = "\U000111C2"
+        module, ir = compile_source(f"""
+            def main() -> int64:
+                value = "{sharada_prepend}A"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_supplementary_prepend"), 21)
+
     def test_str_grapheme_len_merges_zwj_emoji_sequence(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -556,6 +670,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return value.codepoint_len() * 10 + value.grapheme_len()
         """)
 
+        self.assertIn("_zwj_grapheme_zwj_200d", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_grapheme_len_zwj"), 31)
 
@@ -598,6 +713,16 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_grapheme_len_odd_flag"), 32)
+
+    def test_str_grapheme_len_breaks_regional_indicator_after_extend(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "🇦̈🇦"
+                return value.codepoint_len() * 10 + value.grapheme_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_grapheme_len_ri_extend_ri"), 32)
 
     def test_str_grapheme_len_merges_emoji_tag_sequence(self):
         tag_flag = "".join(chr(cp) for cp in [

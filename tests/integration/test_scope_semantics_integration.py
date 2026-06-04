@@ -2111,6 +2111,47 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "const_bool_if_definite_assignment"), 3)
 
+    def test_static_isinstance_and_const_bool_condition_guides_definite_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                subject = 1
+                value: int64
+                if isinstance(subject, int64) and True:
+                    value = 4
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "isinstance_and_bool_definite_assignment"), 4)
+
+    def test_static_isinstance_or_const_bool_condition_guides_definite_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                subject = 1
+                value: int64
+                if isinstance(subject, float64) or True:
+                    value = 5
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "isinstance_or_bool_definite_assignment"), 5)
+
+    def test_static_false_boolean_condition_skips_unreachable_branch_lowering(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                subject = 1
+                value: int64
+                if isinstance(subject, float64) and True:
+                    return subject + True
+                else:
+                    value = 6
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "static_false_bool_condition_skips_branch"), 6)
+
     def test_if_else_assignment_definitely_assigns_value(self):
         module, ir = compile_source("""
             def main() -> int64:

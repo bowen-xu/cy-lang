@@ -683,6 +683,15 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#GenericClassConsExpr.
+    def enterGenericClassConsExpr(self, ctx:CyParser.GenericClassConsExprContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#GenericClassConsExpr.
+    def exitGenericClassConsExpr(self, ctx:CyParser.GenericClassConsExprContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#NameExpr.
     def enterNameExpr(self, ctx:CyParser.NameExprContext):
         pass

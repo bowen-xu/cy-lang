@@ -144,7 +144,10 @@ class Monomorphizer:
         typ = copy.deepcopy(typ)
         if isinstance(typ, HirUnresolvedType) and typ.name in type_args:
             return copy.deepcopy(type_args[typ.name])
-        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType, HirListType, HirSetType)):
+        if isinstance(typ, HirGenericClassType):
+            typ.type_args = [self._substitute_type_args(type_arg, type_args) for type_arg in typ.type_args]
+            return typ
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType, HirListType, HirIListType, HirSetType)):
             typ.inner = self._substitute_type_args(typ.inner, type_args)
             return typ
         if isinstance(typ, HirDictType):

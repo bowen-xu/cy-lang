@@ -10,6 +10,8 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirDictType,
     HirFuncType,
+    HirGenericClassType,
+    HirIListType,
     HirListType,
     HirPrimitiveType,
     HirRefType,
@@ -95,6 +97,8 @@ class TypeBuilderMixin:
             return HirVrefType(inner=self._visit_type(type_exprs[0]))
         if text.startswith("list["):
             return HirListType(inner=self._visit_type(type_exprs[0]))
+        if text.startswith("ilist["):
+            return HirIListType(inner=self._visit_type(type_exprs[0]))
         if text.startswith("dict["):
             return HirDictType(
                 key=self._visit_type(type_exprs[0]),
@@ -158,5 +162,14 @@ class TypeBuilderMixin:
                     item.NAME().getText(): self._visit_type(item.type_expr())
                     for item in constraints
                 },
+            )
+        type_args = ctx.type_expr() if hasattr(ctx, "type_expr") else []
+        if type_args and not isinstance(type_args, list):
+            type_args = [type_args]
+        if type_args:
+            name = text.split("[", 1)[0]
+            return HirGenericClassType(
+                name=name,
+                type_args=[self._visit_type(type_arg) for type_arg in type_args],
             )
         return self._visit_type_name(text)

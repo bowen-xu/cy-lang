@@ -57,6 +57,8 @@ class ExpressionInferenceMixin:
             expr.resolved_type = expr.operand.resolved_type
         elif isinstance(expr, HirCall):
             self._infer_call_expr(expr)
+        elif isinstance(expr, HirGenericClassConsExpr):
+            self._infer_generic_class_cons_expr(expr)
         elif isinstance(expr, HirTernary):
             self._infer_expr(expr.cond)
             self._infer_expr(expr.true_val)

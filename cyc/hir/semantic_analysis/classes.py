@@ -11,6 +11,9 @@ class ClassInferenceMixin:
 
     def _infer_class(self, cls: HirClass):
         """Infer field types from ``__init__`` overloads and record methods."""
+        if cls.generic_params and not getattr(cls, "_generic_class_instance", False):
+            self._inferred_classes.add(id(cls))
+            return
         if id(cls) in self._inferred_classes:
             return
         if id(cls) in self._inferring_classes:
@@ -81,6 +84,12 @@ class ClassInferenceMixin:
     def _check_multiple_base_field_conflicts(self, cls: HirClass, base_classes: list[HirClass]) -> None:
         if len(base_classes) < 2:
             return
+        seen_direct_bases: set[str] = set()
+        for base_cls in base_classes:
+            if base_cls.name in seen_direct_bases:
+                raise self._type_error_cls(f"class {cls.name} cannot inherit base class {base_cls.name} more than once")
+            seen_direct_bases.add(base_cls.name)
+
         owner_by_ancestor: dict[str, str] = {}
         owner_by_field: dict[str, str] = {}
         for base_cls in base_classes:

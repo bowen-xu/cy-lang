@@ -52,6 +52,8 @@ class TypeCheckSupportMixin:
                 for name, typ in t.associated_types.items()
             }
             return t
+        if isinstance(t, HirGenericClassType):
+            return self._resolve_generic_class_type(t)
         if isinstance(t, HirRefType):
             t.inner = self._resolve_type(t.inner)
             return t
@@ -76,6 +78,9 @@ class TypeCheckSupportMixin:
             t.inner = self._resolve_type(t.inner)
             return t
         if isinstance(t, HirListType):
+            t.inner = self._resolve_type(t.inner)
+            return t
+        if isinstance(t, HirIListType):
             t.inner = self._resolve_type(t.inner)
             return t
         if isinstance(t, HirDictType):
@@ -180,6 +185,13 @@ class TypeCheckSupportMixin:
                 return
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}; construct it with vref[{declared.inner}](...)")
         if isinstance(declared, HirListType) and isinstance(inferred, HirListType):
+            if isinstance(inferred.inner, HirUnresolvedType) and inferred.inner.name == '?':
+                return
+            self._check_assignable(declared.inner, inferred.inner)
+            return
+        if isinstance(declared, HirIListType):
+            if not isinstance(inferred, HirListType):
+                raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
             if isinstance(inferred.inner, HirUnresolvedType) and inferred.inner.name == '?':
                 return
             self._check_assignable(declared.inner, inferred.inner)

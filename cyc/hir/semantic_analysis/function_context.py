@@ -1,7 +1,7 @@
 """Function-level state management for HIR type inference."""
 
 from cyc.grounding.grounding_space import grounding_for_module
-from cyc.hir.nodes import HirFunction
+from cyc.hir.nodes import HirFunction, HirIListType, HirListType
 
 
 class FunctionInferenceMixin:
@@ -56,6 +56,8 @@ class FunctionInferenceMixin:
         for param in func.params:
             if param.type_annotation:
                 original_param_type = self._resolve_type(param.type_annotation)
+                if isinstance(original_param_type, HirIListType):
+                    original_param_type = HirListType(inner=original_param_type.inner)
                 param._protocol_annotation = original_param_type if self._is_protocol_type(original_param_type) else None
                 param.type_annotation = self._protocol_storage_type(original_param_type)
                 param_decl = getattr(param, "_var_decl", None)

@@ -37,6 +37,7 @@ list[T]              # 动态列表（类似 std::vector / Python list）
 dict[K, V]           # 字典 / 哈希表
 set[T]               # 集合（不重复元素）
 tuple[T1, T2, ...]   # 元组（异构定长）
+Class[T1, T2, ...]   # 显式泛型类实例类型，可嵌入变量、字段、返回值和容器元素注解
 ilist[T]             # 初始化列表（[ ... ] 字面量的内部类型，无独立类型，由上下文决定最终类型）
 slice                # 切片：通过 a:b、a:b:c 语法创建，持有 start/stop/step
 ```
@@ -285,7 +286,7 @@ line
 """                     # 多行字符串
 ```
 
-当前实现中，`str` 是不可变 UTF-8 字节序列值，ABI 形态为 `{ptr, len}`；`len(s)` 返回保存的字节长度，字符串字面量、异常 message 和普通 `str` 变量都可直接使用 `len(...)`。`str` 不支持下标或切片语法，也不支持任何原地修改；需要按 UTF-8 byte 读取时应使用显式只读 API：`s.byte_at(i) -> uint8` 返回第 `i` 个 byte，`s.byte_slice(start, stop) -> str` 返回 `[start, stop)` byte 区间的借用视图。两者都要求 index 为 `int64`，并在负数、反向区间或越界时走当前 runtime trap。需要按 Unicode scalar 读取时应使用 `s.codepoint_at(byte_index) -> int64` 和 `s.codepoint_len() -> int64`；`codepoint_at` 的参数仍是 UTF-8 byte offset，必须指向一个合法 scalar 的起始 byte，返回 Unicode code point 数值。`codepoint_len` 会校验 UTF-8 并统计 scalar 数量；若字符串 view 从半个 UTF-8 scalar 中间开始、byte offset 不在 scalar 起点、序列截断或编码非法，都会走当前 runtime trap。第一阶段 grapheme cluster 计数 API 为 `s.grapheme_len() -> int64`，会先按 UTF-8 scalar 校验，再把 CRLF、Prepend codepoint、Hangul L/V/T/LV/LVT 序列、常见 combining mark、ZWNJ、Vedic marks、Hebrew / Arabic / Syriac / Thaana / Samaritan / Mandaic / Ethiopic / Mongolian / Cyrillic marks、Indic/Sinhala/Philippine Brahmic/Buginese/Tai Tham/Balinese/Javanese/Lepcha/Sundanese/Batak/Brahmi/Kaithi/Sharada/Limbu/New Tai Lue spacing/nonspacing mark、CJK tone mark、Kana voicing mark、variation selector、emoji modifier、emoji tag characters、Extended_Pictographic ZWJ 序列，以及 regional indicator 成对 flag 合并到当前 cluster；Control/CR/LF 除 CRLF 特例外会在前后强制断开。当前 Grapheme_Extend、Prepend 和 Extended_Pictographic 的第一阶段 range 表集中在 codegen 的 Unicode grapheme data 模块中；`tools/generate_unicode_grapheme_data.py` 可从本地 `GraphemeBreakProperty.txt` 与 `emoji-data.txt` 离线生成同形态 Python 表。它用于用户可见字符计数，不提供 grapheme 下标或切片。完整 UAX #29 断词规则仍可在后续替换内部算法，但不改变 `grapheme_len()` 的表面 API。
+当前实现中，`str` 是不可变 UTF-8 字节序列值，ABI 形态为 `{ptr, len}`；`len(s)` 返回保存的字节长度，字符串字面量、异常 message 和普通 `str` 变量都可直接使用 `len(...)`。`str` 不支持下标或切片语法，也不支持任何原地修改；需要按 UTF-8 byte 读取时应使用显式只读 API：`s.byte_at(i) -> uint8` 返回第 `i` 个 byte，`s.byte_slice(start, stop) -> str` 返回 `[start, stop)` byte 区间的借用视图。两者都要求 index 为 `int64`，并在负数、反向区间或越界时走当前 runtime trap。需要按 Unicode scalar 读取时应使用 `s.codepoint_at(byte_index) -> int64` 和 `s.codepoint_len() -> int64`；`codepoint_at` 的参数仍是 UTF-8 byte offset，必须指向一个合法 scalar 的起始 byte，返回 Unicode code point 数值。`codepoint_len` 会校验 UTF-8 并统计 scalar 数量；若字符串 view 从半个 UTF-8 scalar 中间开始、byte offset 不在 scalar 起点、序列截断或编码非法，都会走当前 runtime trap。第一阶段 grapheme cluster 计数 API 为 `s.grapheme_len() -> int64`，会先按 UTF-8 scalar 校验，再把 CRLF、Prepend codepoint、Hangul L/V/T/LV/LVT 序列、Grapheme_Extend/SpacingMark、ZWJ、Indic_Conjunct_Break consonant-extend/linker-extend/consonant 序列、Extended_Pictographic ZWJ 序列，以及 Regional_Indicator 成对 flag 合并到当前 cluster；Control/CR/LF 除 CRLF 特例外会在前后强制断开。当前 CR/LF/Control、Regional_Indicator、Hangul L/V/T、Grapheme_Extend、Prepend、ZWJ、Indic_Conjunct_Break 和 Extended_Pictographic range 表集中在 codegen 的 Unicode grapheme data 模块中，并由 Unicode 17 的 `GraphemeBreakProperty.txt`、`emoji-data.txt` 和 `DerivedCoreProperties.txt` 生成；`tools/generate_unicode_grapheme_data.py` 可从本地 UCD 文件离线重新生成同形态 Python 表，并可用官方 `GraphemeBreakTest.txt` 校验生成表和离线 UAX #29 reference 规则。它用于用户可见字符计数，不提供 grapheme 下标或切片。完整 UAX #29 断词规则仍可在后续替换内部算法，但不改变 `grapheme_len()` 的表面 API。
 
 ### 2.4 列表字面量（ilist）
 
@@ -658,6 +659,7 @@ f = lambda (x: int64): x + ref(z)()    # z 引用捕获
 - 拷贝赋值初始化：`__assign__(self, other: T)` — 新变量通过 `=` 从已有值初始化时调用。若未定义，编译器生成逐字段拷贝
 - 字段声明：在 `__init__` 中通过 `self.field = ...` 声明
 - 类支持泛型参数，可带类型约束与默认值：`class MyCls[T1, T2: int32 | float32 = int32]`
+- 泛型类实例类型显式写作 `MyCls[int64, float64]`，可用于局部变量、字段、函数返回值、容器元素和 type alias 等类型位置；显式构造写作 `MyCls[int64, float64](...)`，类型位置和构造表达式共享同一 concrete class 实例化规则。
 - 类支持多个名义基类：`class C(A, B):`，基类按声明顺序线性化；protocol 条目可混写但不占用名义 layout
 - `ref[T]`、`cref[T]`、`uref`、`vref[T]` 都不拥有引用目标，离开作用域时不触发析构
 
@@ -733,7 +735,7 @@ class 头部可以声明多个名义基类，也可以混合 protocol 条目，�
 
 多名义基类是正式 class 语义，不应退回到“最多一个名义基类，其余只能是 protocol”的旧规则。若某个多继承布局暂时无法表达，应针对该形态给出明确诊断，而不是整体禁止 `class C(A, B):`。
 
-当前实现为保持 flat struct layout 可解释，保守拒绝以下多基类形态：多个基类引入同名字段；不同继承路径共享同一个祖先 class；需要通过字段名区分两个 base subobject 的 diamond/重复继承。后续若要支持这些形态，需要引入显式消歧语法或更完整的 base-subobject layout。
+当前实现为保持 flat struct layout 可解释，保守拒绝以下多基类形态：重复直接基类；多个基类引入同名字段；不同继承路径共享同一个祖先 class；需要通过字段名区分两个 base subobject 的 diamond/重复继承。后续若要支持这些形态，需要引入显式消歧语法或更完整的 base-subobject layout。
 
 ### 5.2 值拷贝 vs ref 绑定
 

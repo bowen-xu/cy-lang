@@ -10,6 +10,9 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
     HirGenericParam,
+    HirIListType,
+    HirListLiteral,
+    HirListType,
     HirModule,
     HirNameRef,
     HirParam,
@@ -192,6 +195,13 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
 
     def _coerce_argument_expr(self, expr: HirExpression, expected_type: HirType) -> HirExpression:
         expected_type = self._resolve_type(expected_type)
+        if isinstance(expected_type, HirIListType):
+            list_type = HirListType(inner=expected_type.inner)
+            if isinstance(expr, HirListLiteral):
+                return self._infer_storage_expr(expr, list_type)
+            expr = self._coerce_cref_rvalue(expr, list_type)
+            self._check_assignable(list_type, expr.resolved_type)
+            return expr
         if self._is_protocol_type(expected_type):
             return self._coerce_protocol_value(expected_type, expr)
         if isinstance(expected_type, HirCrefType):

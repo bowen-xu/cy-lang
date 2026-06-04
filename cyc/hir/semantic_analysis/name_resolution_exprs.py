@@ -70,6 +70,16 @@ class ExpressionNameResolutionMixin:
             self._resolve_array_size_expr(expr.size)
             for element in expr.elements:
                 self._resolve_expr(element)
+        elif isinstance(expr, HirGenericClassConsExpr):
+            target = self._current_scope.lookup(expr.class_name)
+            if target:
+                expr.resolved_def = target
+            for type_arg in expr.type_args:
+                self._resolve_type_exprs(type_arg)
+            for arg in expr.args:
+                self._resolve_expr(arg)
+            for arg in expr.kwargs.values():
+                self._resolve_expr(arg)
         elif isinstance(expr, HirLiteral):
             pass
         elif isinstance(expr, HirTernary):
@@ -126,6 +136,9 @@ class ExpressionNameResolutionMixin:
         typ.scope = self._current_scope
         if isinstance(typ, HirUnresolvedType):
             return
+        if isinstance(typ, HirGenericClassType):
+            for type_arg in typ.type_args:
+                self._resolve_type_exprs(type_arg)
         if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType)):
             self._resolve_type_exprs(typ.inner)
         elif isinstance(typ, HirAssociatedTypeRef):
@@ -133,7 +146,7 @@ class ExpressionNameResolutionMixin:
         elif isinstance(typ, HirConstrainedProtocolType):
             for associated_type in typ.associated_types.values():
                 self._resolve_type_exprs(associated_type)
-        elif isinstance(typ, HirListType):
+        elif isinstance(typ, (HirListType, HirIListType)):
             self._resolve_type_exprs(typ.inner)
         elif isinstance(typ, HirDictType):
             self._resolve_type_exprs(typ.key)

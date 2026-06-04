@@ -125,6 +125,15 @@ class HirListType(HirType):
 
 
 @dataclass
+class HirIListType(HirType):
+    """Initializer-list parameter surface; lowered to list[T] at callable boundaries."""
+    inner: HirType
+
+    def __repr__(self):
+        return f"ilist[{self.inner}]"
+
+
+@dataclass
 class HirDictType(HirType):
     key: HirType
     value: HirType
@@ -198,6 +207,17 @@ class HirConstrainedProtocolType(HirType):
         return f"{self.name}[{bindings}]"
 
 
+@dataclass
+class HirGenericClassType(HirType):
+    """Explicit generic class type: Class[T, ...]."""
+    name: str
+    type_args: list[HirType] = field(default_factory=list)
+
+    def __repr__(self):
+        args = ", ".join(repr(arg) for arg in self.type_args)
+        return f"{self.name}[{args}]"
+
+
 # ============================================================
 # Expressions
 # ============================================================
@@ -222,6 +242,19 @@ class HirArrayConsExpr(HirExpression):
 
     def __repr__(self):
         return f"ArrayCons({self.element_type}, {self.size})"
+
+
+@dataclass
+class HirGenericClassConsExpr(HirExpression):
+    """Explicit generic class construction: Class[T, ...](args...)."""
+    class_name: str
+    type_args: list[HirType] = field(default_factory=list)
+    args: list[HirExpression] = field(default_factory=list)
+    kwargs: dict[str, HirExpression] = field(default_factory=dict)
+    resolved_call: HirExpression | None = None
+
+    def __repr__(self):
+        return f"GenericClassCons({self.class_name})"
 
 
 @dataclass

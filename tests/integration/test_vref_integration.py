@@ -1155,6 +1155,48 @@ class VrefIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_class_rejects_repeated_direct_nominal_base(self):
+        with self.assertRaisesRegex(ModuleLoadError, "inherit base class A more than once"):
+            compile_source("""
+                class A:
+                    def __init__(self):
+                        self.value = 1
+
+                class C(A, A):
+                    def __init__(self):
+                        self.value = 2
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_class_rejects_shared_ancestor_from_multiple_bases(self):
+        with self.assertRaisesRegex(ModuleLoadError, "shared ancestor Base"):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        self.base = 1
+
+                class Left(Base):
+                    def __init__(self):
+                        self.base = 2
+                        self.left = 10
+
+                class Right(Base):
+                    def __init__(self):
+                        self.base = 3
+                        self.right = 20
+
+                class C(Left, Right):
+                    def __init__(self):
+                        self.base = 4
+                        self.left = 11
+                        self.right = 22
+
+                def main() -> int64:
+                    return 0
+            """)
+
     def test_protocol_return_rejects_automatic_local_class_vref_escape(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""

@@ -580,6 +580,43 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "explicit_nested_tuple_variant_cleanup"), 10)
 
+    def test_explicit_nested_tuple_storage_union_syntax_holds_owned_members(self):
+        module, ir = compile_source("""
+            total: int64 = 0
+
+            class A:
+                def __init__(self, value: int64):
+                    self.value = value
+                def __del__(self):
+                    global total
+                    total = total + self.value
+
+            class B:
+                def __init__(self, value: int64):
+                    self.value = value
+                def __del__(self):
+                    global total
+                    total = total + self.value
+
+            def main() -> int64:
+                cond = False
+                if cond:
+                    value: tuple[A, int64] | tuple[B, int64] = (A(1), 2)
+                else:
+                    value = (B(10), 20)
+                if isinstance(value, tuple[B, int64]):
+                    return total + 100
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[tuple[Unresolved(A), int64], tuple[Unresolved(B), int64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "explicit_nested_tuple_storage_union_cleanup"), 110)
+
     def test_if_branch_literal_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -2337,6 +2374,151 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIn('call i64 @"cy_list_len"', ir)
         self.assertIn('call i8* @"cy_list_get_ref"', ir)
 
+    def test_class_constructor_accepts_ilist_parameter(self):
+        module, ir = compile_source("""
+            class Vec:
+                total: int64
+
+                def __init__(self, items: ilist[int64]):
+                    self.total = 0
+                    for item in items:
+                        self.total = self.total + item
+
+            def main() -> int64:
+                v = Vec([1, 2, 3])
+                return v.total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ilist_constructor"), 6)
+
+    def test_ilist_cannot_be_used_as_storage_type(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: ilist[int64] = [1, 2]
+                    return 0
+            """)
+
+    def test_ilist_cannot_be_hidden_inside_type_alias(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                Alias = int64 | ilist[int64]
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_generic_class_constructor_accepts_explicit_type_arguments(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+                def get(self) -> T:
+                    return self.value
+
+            def main() -> int64:
+                box = Box[int64](41)
+                return box.get() + 1
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_class_box"), 42)
+
+    def test_generic_class_constructor_accepts_ilist_parameter(self):
+        module, ir = compile_source("""
+            class Vec[T]:
+                total: int64
+
+                def __init__(self, items: ilist[T]):
+                    self.total = 0
+                    for item in items:
+                        self.total = self.total + item
+
+            def main() -> int64:
+                values = Vec[int64]([1, 2, 3])
+                return values.total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_class_ilist"), 6)
+
+    def test_generic_class_constructor_requires_correct_type_argument_count(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Box[T]:
+                    def __init__(self, value: T):
+                        pass
+
+                def main() -> int64:
+                    box = Box[int64, float64](1)
+                    return 0
+            """)
+
+    def test_generic_class_type_can_annotate_local_variable(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            def main() -> int64:
+                box: Box[int64] = Box[int64](41)
+                return box.value + 1
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_class_type_var"), 42)
+
+    def test_generic_class_type_can_be_return_type(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            def make() -> Box[int64]:
+                return Box[int64](7)
+
+            def main() -> int64:
+                return make().value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_class_type_return"), 7)
+
+    def test_generic_class_type_can_be_container_element(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            def main() -> int64:
+                items: list[Box[int64]] = [Box[int64](5)]
+                return items[0].value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_class_type_container"), 5)
+
+    def test_generic_class_type_annotation_requires_correct_type_argument_count(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Box[T]:
+                    value: T
+
+                def main() -> int64:
+                    box: Box[int64, float64] = Box[int64](1)
+                    return 0
+            """)
+
     def test_for_loop_list_variable_has_element_type(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -3099,6 +3281,136 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return 0
                 return len(funcs)
         """)
+
+    def test_direct_union_parameter_call_specializes_without_tagged_variant_abi(self):
+        module, ir = compile_source("""
+            def score(value: int64 | float64) -> int64:
+                if isinstance(value, int64):
+                    return value
+                return 7
+
+            def main() -> int64:
+                return score(3) * 10 + score(2.5)
+        """)
+
+        self.assertRegex(ir, r'define i64 @"score[^"]*"\(i64 %"value", \{i64, \{i64, \{i8\*, i64\}, i8\*\}\}\* %"__cy_exc_state"\)')
+        self.assertRegex(ir, r'define i64 @"score[^"]*"\(double %"value", \{i64, \{i64, \{i8\*, i64\}, i8\*\}\}\* %"__cy_exc_state"\)')
+        self.assertNotIn('define i64 @"score"({i64, [8 x i8]}', ir)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "direct_union_param_specialization"), 37)
+
+    def test_direct_union_parameter_not_isinstance_prunes_unreachable_branch(self):
+        module, ir = compile_source("""
+            def score(value: int64 | float64) -> int64:
+                if not isinstance(value, int64):
+                    return 7
+                return value
+
+            def main() -> int64:
+                return score(3) * 10 + score(2.5)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "direct_union_param_not_isinstance"), 37)
+
+    def test_direct_class_union_parameter_prunes_unreachable_isinstance_branch(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.value = 3
+
+            class B:
+                def __init__(self):
+                    self.other = 7
+
+            def score(value: A | B) -> int64:
+                if not isinstance(value, A):
+                    return value.other
+                return value.value
+
+            def main() -> int64:
+                return score(A()) * 10 + score(B())
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "direct_class_union_param_isinstance"), 37)
+
+    def test_direct_class_union_parameter_prunes_protocol_isinstance_branch(self):
+        module, ir = compile_source("""
+            protocol Scored:
+                def score(self) -> int64
+
+            class A:
+                def __init__(self):
+                    self.value = 3
+
+                def score(self) -> int64:
+                    return self.value
+
+            class B:
+                def __init__(self):
+                    self.other = 7
+
+            def score(value: A | B) -> int64:
+                if isinstance(value, Scored):
+                    return value.value
+                return value.other
+
+            def main() -> int64:
+                return score(A()) * 10 + score(B())
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "direct_class_union_param_protocol_isinstance"), 37)
+
+    def test_direct_ref_union_parameter_prunes_isinstance_by_annotation_type(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    self.base = 3
+
+            class Other:
+                def __init__(self):
+                    self.other = 7
+
+            def score(value: ref[Base] | ref[Other]) -> int64:
+                if isinstance(value, Base):
+                    return value.base
+                return value.other
+
+            def main() -> int64:
+                base = Base()
+                other = Other()
+                return score(ref(base)) * 10 + score(ref(other))
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "direct_ref_union_param_isinstance"), 37)
+
+    def test_direct_cref_union_parameter_prunes_isinstance_by_annotation_type(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    self.base = 3
+
+            class Other:
+                def __init__(self):
+                    self.other = 7
+
+            def score(value: cref[Base] | cref[Other]) -> int64:
+                if isinstance(value, Base):
+                    return value.base
+                return value.other
+
+            def main() -> int64:
+                base = Base()
+                other = Other()
+                return score(base) * 10 + score(other)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "direct_cref_union_param_isinstance"), 37)
 
     def test_callable_union_parameter_dispatches_by_runtime_tag(self):
         module, ir = compile_source("""

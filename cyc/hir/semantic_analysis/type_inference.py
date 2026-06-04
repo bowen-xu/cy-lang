@@ -98,6 +98,7 @@ class TypeInferrer(
         self._assigned = set()
         self._deleted_refs = set()
         self._mono_instances = []
+        self._generic_class_instances = {}
         self._module = module
         self._inferred_functions = set()
         self._inferring_functions = set()
@@ -162,4 +163,30 @@ class TypeInferrer(
     def _resolve_type_alias(self, alias: HirTypeAlias) -> None:
         if alias.name in self._classes or alias.name in self._protocols:
             raise self._type_error_cls(f"type alias {alias.name} redefines an existing type")
+        if self._type_contains_ilist(alias.target_type):
+            raise self._type_error_cls("ilist[T] is only valid as a callable parameter type")
         alias.resolved_type = self._resolve_type(alias.target_type)
+
+    def _type_contains_ilist(self, typ: HirType | None) -> bool:
+        if typ is None:
+            return False
+        if isinstance(typ, HirIListType):
+            return True
+        if isinstance(typ, HirGenericClassType):
+            return any(self._type_contains_ilist(type_arg) for type_arg in typ.type_args)
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType, HirListType, HirSetType)):
+            return self._type_contains_ilist(typ.inner)
+        if isinstance(typ, HirDictType):
+            return self._type_contains_ilist(typ.key) or self._type_contains_ilist(typ.value)
+        if isinstance(typ, HirTupleType):
+            return any(self._type_contains_ilist(element) for element in typ.elements)
+        if isinstance(typ, HirArrayType):
+            return self._type_contains_ilist(typ.inner)
+        if isinstance(typ, HirFuncType):
+            return (
+                any(self._type_contains_ilist(param) for param in typ.params)
+                or self._type_contains_ilist(typ.return_type)
+            )
+        if isinstance(typ, (HirVariantType, HirUnionType)):
+            return any(self._type_contains_ilist(member) for member in typ.members)
+        return False

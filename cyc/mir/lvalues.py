@@ -112,6 +112,8 @@ class LvalueLoweringMixin:
             obj_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
             if self._is_lowerable_lvalue_expr(expr.obj) and isinstance(obj_type, HirUnresolvedType):
                 obj_var = self._lower_lvalue_addr(expr.obj)
+            elif self._class_name_from_type(obj_type) is not None:
+                obj_var = self._lower_class_value_temp_addr(expr.obj, obj_type)
             else:
                 obj_var, _ = self._lower_expr(expr.obj)
             field_idx = self._get_field_idx(expr)
@@ -138,6 +140,24 @@ class LvalueLoweringMixin:
             raise NotImplementedError("ref/cref subscript lvalue lowering is not implemented for this type")
 
         raise NotImplementedError(f"unsupported lvalue target: {type(expr).__name__}")
+
+    def _lower_class_value_temp_addr(self, expr: HirExpression, typ=None) -> MirVar:
+        typ = self._canonical_type(typ or getattr(expr, "resolved_type", None))
+        class_name = self._class_name_from_type(typ)
+        if class_name is None:
+            raise TypeError(f"Expected class value expression, got {typ}")
+        value, value_type = self._lower_expr(expr)
+        slot = self._current_func.new_var("class_value_tmp_addr")
+        slot.type = typ or value_type
+        slot.type_hint = class_name
+        self._current_func.locals.append(slot)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=slot))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=value),
+            rhs=MirOperand(kind="var", value=slot),
+        ))
+        return slot
 
     def _lower_subscript_addr(self, expr: HirSubscript) -> MirVar | None:
         if isinstance(expr.index, HirSlice):

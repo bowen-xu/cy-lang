@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirDictType,
     HirFuncType,
     HirFunction,
+    HirIListType,
     HirListLiteral,
     HirListType,
     HirNameRef,
@@ -63,7 +64,11 @@ class VariantTypeSupportMixin:
         raise TypeError(f"Expected variant target type, got {typ}")
 
     def _storage_type_context(self, typ: HirType) -> HirType:
+        if isinstance(typ, HirIListType):
+            raise self._type_error_cls("ilist[T] is only valid as a callable parameter type")
         typ = self._resolve_type(typ)
+        if isinstance(typ, HirIListType):
+            raise self._type_error_cls("ilist[T] is only valid as a callable parameter type")
         if isinstance(typ, HirUnionType):
             return normalize_variant_type(
                 HirVariantType(members=[self._storage_type_context(member) for member in typ.members]),
@@ -143,6 +148,11 @@ class VariantTypeSupportMixin:
             expr.elements = [self._coerce_storage_value(element, expected_type.inner) for element in expr.elements]
             expr.resolved_type = expected_type
             return expr
+        if isinstance(expr, HirListLiteral) and isinstance(expected_type, HirIListType):
+            list_type = HirListType(inner=expected_type.inner)
+            expr.elements = [self._coerce_storage_value(element, list_type.inner) for element in expr.elements]
+            expr.resolved_type = list_type
+            return expr
         if isinstance(expr, HirDictLiteral) and isinstance(expected_type, HirDictType):
             expr.entries = [
                 (
@@ -181,6 +191,11 @@ class VariantTypeSupportMixin:
         if isinstance(expr, HirListLiteral) and isinstance(expected_type, HirListType):
             expr.elements = [self._infer_and_coerce_storage_child(element, expected_type.inner) for element in expr.elements]
             expr.resolved_type = expected_type
+            return expr
+        if isinstance(expr, HirListLiteral) and isinstance(expected_type, HirIListType):
+            list_type = HirListType(inner=expected_type.inner)
+            expr.elements = [self._infer_and_coerce_storage_child(element, list_type.inner) for element in expr.elements]
+            expr.resolved_type = list_type
             return expr
         if isinstance(expr, HirDictLiteral) and isinstance(expected_type, HirDictType):
             self._check_hashable_runtime_type(expected_type.key, "dict key")

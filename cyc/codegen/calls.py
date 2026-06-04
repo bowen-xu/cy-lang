@@ -6,8 +6,19 @@ import llvmlite.ir as ll
 
 from cyc.codegen.unicode_grapheme_data import (
     EXTENDED_PICTOGRAPHIC_RANGES,
+    GRAPHEME_CONTROL_RANGES,
+    GRAPHEME_CR_RANGES,
     GRAPHEME_EXTEND_RANGES,
+    GRAPHEME_HANGUL_L_RANGES,
+    GRAPHEME_HANGUL_T_RANGES,
+    GRAPHEME_HANGUL_V_RANGES,
+    GRAPHEME_INCB_CONSONANT_RANGES,
+    GRAPHEME_INCB_EXTEND_RANGES,
+    GRAPHEME_INCB_LINKER_RANGES,
+    GRAPHEME_LF_RANGES,
     GRAPHEME_PREPEND_RANGES,
+    GRAPHEME_REGIONAL_INDICATOR_RANGES,
+    GRAPHEME_ZWJ_RANGES,
 )
 from cyc.hir.nodes import HirFuncType, HirFunction, HirRefType, HirUnionType
 from cyc.mir.ir import MirOperand, MirVar, Opcode
@@ -189,6 +200,7 @@ class CallCodegenMixin:
         prev_control_slot = self._builder.alloca(self._int1, name=f"{instr.dest.name.strip('%')}_prev_control_slot")
         hangul_slot = self._builder.alloca(self._int64, name=f"{instr.dest.name.strip('%')}_hangul_slot")
         prepend_slot = self._builder.alloca(self._int1, name=f"{instr.dest.name.strip('%')}_prepend_slot")
+        incb_slot = self._builder.alloca(self._int64, name=f"{instr.dest.name.strip('%')}_incb_slot")
         self._builder.store(ll.Constant(self._int64, 0), index_slot)
         self._builder.store(ll.Constant(self._int64, 0), count_slot)
         self._builder.store(ll.Constant(self._int1, 0), prev_zwj_ep_slot)
@@ -198,6 +210,7 @@ class CallCodegenMixin:
         self._builder.store(ll.Constant(self._int1, 0), prev_control_slot)
         self._builder.store(ll.Constant(self._int64, 0), hangul_slot)
         self._builder.store(ll.Constant(self._int1, 0), prepend_slot)
+        self._builder.store(ll.Constant(self._int64, 0), incb_slot)
 
         current_func = self._builder.block.function
         cond_block = current_func.append_basic_block(f"{instr.dest.name.strip('%')}_gr_len_cond")
@@ -217,14 +230,22 @@ class CallCodegenMixin:
         count = self._builder.load(count_slot, name=f"{instr.dest.name.strip('%')}_count")
         is_first = self._builder.icmp_signed("==", count, ll.Constant(self._int64, 0), name=f"{instr.dest.name.strip('%')}_is_first")
         is_extend = self._is_grapheme_extend_codepoint(codepoint, f"{instr.dest.name.strip('%')}_extend")
-        is_zwj = self._builder.icmp_unsigned("==", codepoint, ll.Constant(self._int64, 0x200D), name=f"{instr.dest.name.strip('%')}_is_zwj")
+        is_zwj = self._is_grapheme_zwj_codepoint(codepoint, f"{instr.dest.name.strip('%')}_zwj")
         is_ri = self._is_regional_indicator_codepoint(codepoint, f"{instr.dest.name.strip('%')}_ri")
-        is_cr = self._builder.icmp_unsigned("==", codepoint, ll.Constant(self._int64, 0x0D), name=f"{instr.dest.name.strip('%')}_is_cr")
-        is_lf = self._builder.icmp_unsigned("==", codepoint, ll.Constant(self._int64, 0x0A), name=f"{instr.dest.name.strip('%')}_is_lf")
+        is_cr = self._is_grapheme_cr_codepoint(codepoint, f"{instr.dest.name.strip('%')}_is_cr")
+        is_lf = self._is_grapheme_lf_codepoint(codepoint, f"{instr.dest.name.strip('%')}_is_lf")
         is_control = self._is_grapheme_control_codepoint(codepoint, f"{instr.dest.name.strip('%')}_control")
+        is_boundary_control = self._builder.or_(
+            is_control,
+            self._builder.or_(is_cr, is_lf, name=f"{instr.dest.name.strip('%')}_cr_or_lf"),
+            name=f"{instr.dest.name.strip('%')}_boundary_control",
+        )
         hangul_category = self._hangul_grapheme_category(codepoint, f"{instr.dest.name.strip('%')}_hangul")
         is_prepend = self._is_grapheme_prepend_codepoint(codepoint, f"{instr.dest.name.strip('%')}_prepend")
         is_ep = self._is_extended_pictographic_codepoint(codepoint, f"{instr.dest.name.strip('%')}_ep")
+        is_incb_consonant = self._is_grapheme_incb_consonant_codepoint(codepoint, f"{instr.dest.name.strip('%')}_incb_consonant")
+        is_incb_extend = self._is_grapheme_incb_extend_codepoint(codepoint, f"{instr.dest.name.strip('%')}_incb_extend")
+        is_incb_linker = self._is_grapheme_incb_linker_codepoint(codepoint, f"{instr.dest.name.strip('%')}_incb_linker")
         prev_zwj_ep = self._builder.load(prev_zwj_ep_slot, name=f"{instr.dest.name.strip('%')}_prev_zwj_ep")
         cluster_ep = self._builder.load(cluster_ep_slot, name=f"{instr.dest.name.strip('%')}_cluster_ep")
         ri_odd = self._builder.load(ri_odd_slot, name=f"{instr.dest.name.strip('%')}_ri_odd")
@@ -232,18 +253,25 @@ class CallCodegenMixin:
         prev_control = self._builder.load(prev_control_slot, name=f"{instr.dest.name.strip('%')}_prev_control")
         prev_hangul = self._builder.load(hangul_slot, name=f"{instr.dest.name.strip('%')}_prev_hangul")
         prev_prepend = self._builder.load(prepend_slot, name=f"{instr.dest.name.strip('%')}_prev_prepend")
+        prev_incb = self._builder.load(incb_slot, name=f"{instr.dest.name.strip('%')}_prev_incb")
         is_ri_pair = self._builder.and_(is_ri, ri_odd, name=f"{instr.dest.name.strip('%')}_ri_pair")
         is_crlf_pair = self._builder.and_(prev_cr, is_lf, name=f"{instr.dest.name.strip('%')}_crlf_pair")
         is_hangul_pair = self._hangul_no_break(prev_hangul, hangul_category, f"{instr.dest.name.strip('%')}_hangul_pair")
         is_zwj_ep_pair = self._builder.and_(prev_zwj_ep, is_ep, name=f"{instr.dest.name.strip('%')}_zwj_ep_pair")
+        has_incb_state = self._builder.icmp_unsigned("!=", prev_incb, ll.Constant(self._int64, 0), name=f"{instr.dest.name.strip('%')}_has_incb_state")
+        is_incb_extend_pair = self._builder.and_(has_incb_state, is_incb_extend, name=f"{instr.dest.name.strip('%')}_incb_extend_pair")
+        is_incb_linker_state = self._builder.icmp_unsigned("==", prev_incb, ll.Constant(self._int64, 2), name=f"{instr.dest.name.strip('%')}_incb_linker_state")
+        is_incb_pair = self._builder.and_(is_incb_linker_state, is_incb_consonant, name=f"{instr.dest.name.strip('%')}_incb_pair")
         is_attached = self._builder.or_(is_extend, is_zwj, name=f"{instr.dest.name.strip('%')}_attached_mark")
         is_attached = self._builder.or_(is_attached, is_zwj_ep_pair, name=f"{instr.dest.name.strip('%')}_attached_zwj_ep")
         is_attached = self._builder.or_(is_attached, is_ri_pair, name=f"{instr.dest.name.strip('%')}_attached_ri")
         is_attached = self._builder.or_(is_attached, is_crlf_pair, name=f"{instr.dest.name.strip('%')}_attached_crlf")
         is_attached = self._builder.or_(is_attached, is_hangul_pair, name=f"{instr.dest.name.strip('%')}_attached_hangul")
         is_attached = self._builder.or_(is_attached, prev_prepend, name=f"{instr.dest.name.strip('%')}_attached_prepend")
+        is_attached = self._builder.or_(is_attached, is_incb_extend_pair, name=f"{instr.dest.name.strip('%')}_attached_incb_extend")
+        is_attached = self._builder.or_(is_attached, is_incb_pair, name=f"{instr.dest.name.strip('%')}_attached_incb")
         break_after_control = self._builder.and_(prev_control, self._builder.not_(is_crlf_pair, name=f"{instr.dest.name.strip('%')}_not_crlf_pair"), name=f"{instr.dest.name.strip('%')}_break_after_control")
-        break_before_control = self._builder.and_(is_control, self._builder.not_(is_crlf_pair, name=f"{instr.dest.name.strip('%')}_control_not_crlf"), name=f"{instr.dest.name.strip('%')}_break_before_control")
+        break_before_control = self._builder.and_(is_boundary_control, self._builder.not_(is_crlf_pair, name=f"{instr.dest.name.strip('%')}_control_not_crlf"), name=f"{instr.dest.name.strip('%')}_break_before_control")
         forced_boundary = self._builder.or_(break_after_control, break_before_control, name=f"{instr.dest.name.strip('%')}_forced_boundary")
         starts_cluster = self._builder.or_(self._builder.not_(is_attached, name=f"{instr.dest.name.strip('%')}_not_attached"), forced_boundary, name=f"{instr.dest.name.strip('%')}_starts_cluster")
         should_inc = self._builder.or_(is_first, starts_cluster, name=f"{instr.dest.name.strip('%')}_should_inc")
@@ -266,12 +294,12 @@ class CallCodegenMixin:
             self._builder.not_(ri_odd, name=f"{instr.dest.name.strip('%')}_ri_even_before"),
             name=f"{instr.dest.name.strip('%')}_next_ri_odd",
         )
-        keep_ri_odd = self._builder.and_(ri_odd, self._builder.or_(is_extend, is_zwj, name=f"{instr.dest.name.strip('%')}_ri_keep_mark"), name=f"{instr.dest.name.strip('%')}_keep_ri_odd")
-        self._builder.store(self._builder.or_(next_ri_odd, keep_ri_odd, name=f"{instr.dest.name.strip('%')}_ri_odd_next"), ri_odd_slot)
+        self._builder.store(next_ri_odd, ri_odd_slot)
         self._builder.store(is_cr, prev_cr_slot)
-        self._builder.store(is_control, prev_control_slot)
+        self._builder.store(is_boundary_control, prev_control_slot)
         self._builder.store(hangul_category, hangul_slot)
         self._builder.store(is_prepend, prepend_slot)
+        self._builder.store(self._next_grapheme_incb_state(prev_incb, is_incb_consonant, is_incb_extend, is_incb_linker, starts_cluster, f"{instr.dest.name.strip('%')}_incb_next"), incb_slot)
         self._builder.branch(cond_block)
 
         self._builder.position_at_end(done_block)
@@ -381,12 +409,16 @@ class CallCodegenMixin:
         return self._codepoint_in_any_range(codepoint, GRAPHEME_EXTEND_RANGES, name)
 
     def _is_regional_indicator_codepoint(self, codepoint, name: str):
-        return self._codepoint_in_range(codepoint, 0x1F1E6, 0x1F1FF, name)
+        return self._codepoint_in_any_range(codepoint, GRAPHEME_REGIONAL_INDICATOR_RANGES, name)
 
     def _is_grapheme_control_codepoint(self, codepoint, name: str):
-        c0 = self._codepoint_in_range(codepoint, 0x0000, 0x001F, f"{name}_c0")
-        c1 = self._codepoint_in_range(codepoint, 0x007F, 0x009F, f"{name}_c1")
-        return self._builder.or_(c0, c1, name=name)
+        return self._codepoint_in_any_range(codepoint, GRAPHEME_CONTROL_RANGES, name)
+
+    def _is_grapheme_cr_codepoint(self, codepoint, name: str):
+        return self._codepoint_in_any_range(codepoint, GRAPHEME_CR_RANGES, name)
+
+    def _is_grapheme_lf_codepoint(self, codepoint, name: str):
+        return self._codepoint_in_any_range(codepoint, GRAPHEME_LF_RANGES, name)
 
     def _is_extended_pictographic_codepoint(self, codepoint, name: str):
         return self._codepoint_in_any_range(codepoint, EXTENDED_PICTOGRAPHIC_RANGES, name)
@@ -394,23 +426,40 @@ class CallCodegenMixin:
     def _is_grapheme_prepend_codepoint(self, codepoint, name: str):
         return self._codepoint_in_any_range(codepoint, GRAPHEME_PREPEND_RANGES, name)
 
+    def _is_grapheme_zwj_codepoint(self, codepoint, name: str):
+        return self._codepoint_in_any_range(codepoint, GRAPHEME_ZWJ_RANGES, name)
+
+    def _is_grapheme_incb_consonant_codepoint(self, codepoint, name: str):
+        return self._codepoint_in_any_range(codepoint, GRAPHEME_INCB_CONSONANT_RANGES, name)
+
+    def _is_grapheme_incb_extend_codepoint(self, codepoint, name: str):
+        return self._codepoint_in_any_range(codepoint, GRAPHEME_INCB_EXTEND_RANGES, name)
+
+    def _is_grapheme_incb_linker_codepoint(self, codepoint, name: str):
+        return self._codepoint_in_any_range(codepoint, GRAPHEME_INCB_LINKER_RANGES, name)
+
+    def _next_grapheme_incb_state(self, previous, is_consonant, is_extend, is_linker, starts_cluster, name: str):
+        # 0 none, 1 current cluster has trailing InCB consonant, 2 has consonant + linker.
+        prev_ready = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 1), name=f"{name}_prev_ready")
+        prev_linker = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 2), name=f"{name}_prev_linker")
+        keep = self._builder.and_(
+            self._builder.or_(prev_ready, prev_linker, name=f"{name}_prev_has_incb"),
+            is_extend,
+            name=f"{name}_keep",
+        )
+        can_mark_linker = self._builder.or_(prev_ready, prev_linker, name=f"{name}_can_mark_linker")
+        mark_linker = self._builder.and_(can_mark_linker, is_linker, name=f"{name}_mark_linker")
+        next_state = ll.Constant(self._int64, 0)
+        next_state = self._builder.select(keep, previous, next_state, name=f"{name}_keep_select")
+        next_state = self._builder.select(is_consonant, ll.Constant(self._int64, 1), next_state, name=f"{name}_consonant")
+        next_state = self._builder.select(mark_linker, ll.Constant(self._int64, 2), next_state, name=f"{name}_linker")
+        return self._builder.select(starts_cluster, self._builder.select(is_consonant, ll.Constant(self._int64, 1), ll.Constant(self._int64, 0), name=f"{name}_new_cluster"), next_state, name=name)
+
     def _hangul_grapheme_category(self, codepoint, name: str):
         # 0 none, 1 L, 2 V, 3 T, 4 LV, 5 LVT.
-        is_l = self._builder.or_(
-            self._codepoint_in_range(codepoint, 0x1100, 0x115F, f"{name}_jamo_l"),
-            self._codepoint_in_range(codepoint, 0xA960, 0xA97C, f"{name}_jamo_l_ext"),
-            name=f"{name}_is_l",
-        )
-        is_v = self._builder.or_(
-            self._codepoint_in_range(codepoint, 0x1160, 0x11A7, f"{name}_jamo_v"),
-            self._codepoint_in_range(codepoint, 0xD7B0, 0xD7C6, f"{name}_jamo_v_ext"),
-            name=f"{name}_is_v",
-        )
-        is_t = self._builder.or_(
-            self._codepoint_in_range(codepoint, 0x11A8, 0x11FF, f"{name}_jamo_t"),
-            self._codepoint_in_range(codepoint, 0xD7CB, 0xD7FB, f"{name}_jamo_t_ext"),
-            name=f"{name}_is_t",
-        )
+        is_l = self._codepoint_in_any_range(codepoint, GRAPHEME_HANGUL_L_RANGES, f"{name}_is_l")
+        is_v = self._codepoint_in_any_range(codepoint, GRAPHEME_HANGUL_V_RANGES, f"{name}_is_v")
+        is_t = self._codepoint_in_any_range(codepoint, GRAPHEME_HANGUL_T_RANGES, f"{name}_is_t")
         is_syllable = self._codepoint_in_range(codepoint, 0xAC00, 0xD7A3, f"{name}_syllable")
         syllable_offset = self._builder.sub(codepoint, ll.Constant(self._int64, 0xAC00), name=f"{name}_syllable_offset")
         trailing_index = self._builder.urem(syllable_offset, ll.Constant(self._int64, 28), name=f"{name}_trailing_index")

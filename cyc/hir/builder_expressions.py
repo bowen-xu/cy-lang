@@ -12,6 +12,7 @@ from cyc.hir.nodes import (
     HirCrefExpr,
     HirDictLiteral,
     HirFunction,
+    HirGenericClassConsExpr,
     HirHasattr,
     HirIsinstance,
     HirListLiteral,
@@ -245,6 +246,18 @@ class ExpressionBuilderMixin:
             size=size,
             elements=elements,
             default_initialized=len(args) == 0,
+        )
+
+    def visitGenericClassConsExpr(self, ctx):
+        args, kwargs = self._visit_arglist(ctx.arglist())
+        type_exprs = ctx.type_expr()
+        if not isinstance(type_exprs, list):
+            type_exprs = [type_exprs]
+        return HirGenericClassConsExpr(
+            class_name=ctx.NAME().getText(),
+            type_args=[self._visit_type(t) for t in type_exprs],
+            args=args,
+            kwargs=kwargs,
         )
 
     def visitVariantConsExpr(self, ctx):

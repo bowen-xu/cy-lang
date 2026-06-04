@@ -28,6 +28,8 @@ class ExpressionLoweringMixin:
             return self._lower_unary_expr(expr)
         if isinstance(expr, HirCall):
             return self._lower_call_expr(expr)
+        if isinstance(expr, HirGenericClassConsExpr):
+            return self._lower_expr(expr.resolved_call)
         if isinstance(expr, HirAttr):
             return self._lower_attr_expr(expr)
         if isinstance(expr, HirIsinstance):
@@ -297,6 +299,8 @@ class ExpressionLoweringMixin:
         obj_resolved_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
         if self._is_lowerable_lvalue_expr(expr.obj) and isinstance(obj_resolved_type, HirUnresolvedType):
             obj_var = self._lower_lvalue_addr(expr.obj)
+        elif self._class_name_from_type(obj_resolved_type) is not None:
+            obj_var = self._lower_class_value_temp_addr(expr.obj, obj_resolved_type)
         else:
             obj_var, _ = self._lower_expr(expr.obj)
         field_idx = self._get_field_idx(expr)
