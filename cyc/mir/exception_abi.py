@@ -17,6 +17,7 @@ from cyc.mir.ir import MirVar, Opcode
 
 EXC_STATE_PARAM = "__cy_exc_state"
 EXCEPTION_STATE_TYPE_NAME = "ExceptionState"
+EXCEPTION_OBJECT_TYPE_NAME = "ExceptionObject"
 EXCEPTION_RECORD_TYPE_NAME = "ExceptionRecord"
 EXCLUDED_METHOD_NAMES = {"__del__"}
 
@@ -30,21 +31,29 @@ class ExceptionAbiField:
     type: HirType
 
 
+EXCEPTION_OBJECT_FIELDS = (
+    ExceptionAbiField("type_id", 0, HirPrimitiveType(kind=PrimitiveKind.INT64)),
+    ExceptionAbiField("message", 1, HirPrimitiveType(kind=PrimitiveKind.STR)),
+    ExceptionAbiField("payload", 2, HirUrefType()),
+)
+
+_EXCEPTION_OBJECT_FIELD_TYPES = {field.name: field.type for field in EXCEPTION_OBJECT_FIELDS}
+
+
 EXCEPTION_STATE_FIELDS = (
     ExceptionAbiField("flag", 0, HirPrimitiveType(kind=PrimitiveKind.INT64)),
-    ExceptionAbiField("type_id", 1, HirPrimitiveType(kind=PrimitiveKind.INT64)),
-    ExceptionAbiField("message", 2, HirPrimitiveType(kind=PrimitiveKind.STR)),
-    ExceptionAbiField("payload", 3, HirUrefType()),
+    ExceptionAbiField("object", 1, HirUnresolvedType(name=EXCEPTION_OBJECT_TYPE_NAME)),
 )
 
 
 EXCEPTION_RECORD_FIELDS = (
-    ExceptionAbiField("message", 0, HirPrimitiveType(kind=PrimitiveKind.STR)),
-    ExceptionAbiField("type_id", 1, HirPrimitiveType(kind=PrimitiveKind.INT64)),
-    ExceptionAbiField("payload", 2, HirUrefType()),
+    ExceptionAbiField("message", 0, _EXCEPTION_OBJECT_FIELD_TYPES["message"]),
+    ExceptionAbiField("type_id", 1, _EXCEPTION_OBJECT_FIELD_TYPES["type_id"]),
+    ExceptionAbiField("payload", 2, _EXCEPTION_OBJECT_FIELD_TYPES["payload"]),
 )
 
 _EXCEPTION_STATE_FIELDS_BY_NAME = {field.name: field for field in EXCEPTION_STATE_FIELDS}
+_EXCEPTION_OBJECT_FIELDS_BY_NAME = {field.name: field for field in EXCEPTION_OBJECT_FIELDS}
 _EXCEPTION_RECORD_FIELDS_BY_NAME = {field.name: field for field in EXCEPTION_RECORD_FIELDS}
 
 
@@ -54,9 +63,10 @@ def _exception_state_slot_suffix(field_name: str) -> str:
 
 @dataclass
 class ExceptionStateSlots:
-    """Slots carrying the active exception flag, type id, and message payload."""
+    """Slots carrying the active exception flag plus the nested exception object."""
 
     flag: MirVar
+    object: MirVar
     type_id: MirVar
     message: MirVar
     payload: MirVar
@@ -65,13 +75,19 @@ class ExceptionStateSlots:
     payload_class_name: str | None = None
 
     def field_slots(self) -> list[MirVar]:
-        return [self.flag, self.type_id, self.message, self.payload]
+        return [self.flag, self.object]
 
     def as_arg_list(self) -> list[MirVar]:
         return [self.abi_arg] if self.abi_arg is not None else self.field_slots()
 
     def as_meta(self) -> dict[str, MirVar]:
-        meta = {"flag": self.flag, "type_id": self.type_id, "message": self.message, "payload": self.payload}
+        meta = {
+            "flag": self.flag,
+            "object": self.object,
+            "type_id": self.type_id,
+            "message": self.message,
+            "payload": self.payload,
+        }
         if self.abi_arg is not None:
             meta["state"] = self.abi_arg
         return meta
@@ -97,6 +113,35 @@ class ExceptionStateValues:
     payload_class_name: str | None = None
 
 
+def exception_state_values(
+    *,
+    type_id: int | MirVar,
+    message: MirVar | None,
+    payload: MirVar | None,
+    payload_class_name: str | None = None,
+) -> ExceptionStateValues:
+    return ExceptionStateValues(
+        type_id=type_id,
+        message=message,
+        payload=payload,
+        payload_class_name=payload_class_name,
+    )
+
+
+def exception_state_value_field(values: ExceptionStateValues, field_name: str) -> int | MirVar | None:
+    if field_name == "payload_class_name":
+        return values.payload_class_name
+    if exception_object_field(field_name) is None:
+        raise KeyError(f"Unknown ExceptionStateValues field {field_name}")
+    if field_name == "type_id":
+        return values.type_id
+    if field_name == "message":
+        return values.message
+    if field_name == "payload":
+        return values.payload
+    raise AssertionError(f"Unhandled ExceptionObject field {field_name}")
+
+
 @dataclass(frozen=True)
 class HiddenExceptionStateParam:
     """Hidden ABI parameter plus field slots derived from it."""
@@ -118,6 +163,10 @@ def exception_state_value_type() -> HirUnresolvedType:
 
 def exception_record_value_type() -> HirUnresolvedType:
     return HirUnresolvedType(name=EXCEPTION_RECORD_TYPE_NAME)
+
+
+def exception_object_value_type() -> HirUnresolvedType:
+    return HirUnresolvedType(name=EXCEPTION_OBJECT_TYPE_NAME)
 
 
 def is_exception_record_type(typ) -> bool:
@@ -142,6 +191,32 @@ def exception_state_slot(slots: dict[str, object], field_name: str):
     if exception_state_field(field_name) is None:
         return None
     return slots.get(field_name)
+
+
+def exception_state_value_slot(state: ExceptionStateSlots, field_name: str) -> MirVar:
+    if exception_object_field(field_name) is None:
+        raise KeyError(f"Unknown ExceptionState value field {field_name}")
+    if field_name == "type_id":
+        return state.type_id
+    if field_name == "message":
+        return state.message
+    if field_name == "payload":
+        return state.payload
+    raise AssertionError(f"Unhandled ExceptionObject field {field_name}")
+
+
+def exception_object_field(field_name: str) -> ExceptionAbiField | None:
+    return _EXCEPTION_OBJECT_FIELDS_BY_NAME.get(field_name)
+
+
+def exception_object_field_index(field_name: str) -> int | None:
+    field = exception_object_field(field_name)
+    return field.index if field is not None else None
+
+
+def exception_object_field_type(field_name: str) -> HirType | None:
+    field = exception_object_field(field_name)
+    return field.type if field is not None else None
 
 
 def exception_record_field(field_name: str) -> ExceptionAbiField | None:
@@ -190,15 +265,20 @@ def except_binding_state_slot(except_decl, field_name: str) -> MirVar | None:
 
 
 def exception_state_slots(prefix: str, *, abi_arg: MirVar | None = None, propagates_to_caller: bool = False) -> ExceptionStateSlots:
-    slots = {
+    state_slots = {
         field.name: MirVar(name=f"%{prefix}_{_exception_state_slot_suffix(field.name)}", type=field.type)
         for field in EXCEPTION_STATE_FIELDS
     }
+    object_slots = {
+        field.name: MirVar(name=f"%{prefix}_{_exception_state_slot_suffix(field.name)}", type=field.type)
+        for field in EXCEPTION_OBJECT_FIELDS
+    }
     return ExceptionStateSlots(
-        flag=slots["flag"],
-        type_id=slots["type_id"],
-        message=slots["message"],
-        payload=slots["payload"],
+        flag=state_slots["flag"],
+        object=state_slots["object"],
+        type_id=object_slots["type_id"],
+        message=object_slots["message"],
+        payload=object_slots["payload"],
         abi_arg=abi_arg,
         propagates_to_caller=propagates_to_caller,
     )

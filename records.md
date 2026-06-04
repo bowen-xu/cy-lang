@@ -75,3 +75,11 @@
 - 补齐 `ExceptionState` descriptor 查询 helper：codegen 本地异常状态的 `flag` 槽读取改为通过 ABI helper 校验字段名，并补充字段索引/类型/slot 单元测试。
 - 引入 `ExceptionStateValues` 值对象：当前 `type_id` / `message` / `payload` / payload class-name 表示被封装为一个 active exception 视图，MIR 传播、record raise 和 raise 写入路径改为传递该对象。
 - 收敛异常状态读取入口：MIR 复制、裸重抛、except binding 重抛和 iterator propagation 先从 slots 读取 `ExceptionStateValues`，再统一写入目标异常状态。
+- 收敛 `ExceptionStateValues` helper 表面：MIR 构造和读取 active exception 视图改为通过 `exception_state_values` / `exception_state_value_field`，减少后续替换统一异常对象 ABI 的直接字段依赖。
+- 继续收敛 active exception 视图字段访问：`payload_class_name` 兼容元信息也改为通过 `exception_state_value_field` 读取，MIR/tests 不再直接访问 `ExceptionStateValues` 字段。
+- 引入 `ExceptionObject` ABI descriptor：新增统一异常对象目标字段 `type_id` / `message` / `payload` 及 LLVM 类型映射，`ExceptionStateValues` 字段校验改为对齐该 descriptor。
+- 收敛 `ExceptionRecord` descriptor 类型来源：保留现有 `message` / `type_id` / `payload` 外部字段顺序，但字段类型改为复用 `ExceptionObject` descriptor，避免统一异常对象 ABI 迁移时出现双份字段定义漂移。
+- 收敛 `ExceptionRecord` 到 active exception 视图的转换：`raise ExceptionRecord` 路径新增统一 `_load_exception_record_values` 入口，后续统一异常对象 ABI 迁移只需替换 record 兼容视图的桥接逻辑。
+- 收敛 `ExceptionState` descriptor 来源：保留当前 legacy 传播布局的 `flag` 字段，但后三个 active exception 字段改为由 `ExceptionObject` descriptor 派生，显式固定 `ExceptionState = flag + ExceptionObject fields` 的过渡关系。
+- 收敛 active exception 槽位访问入口：新增 `exception_state_value_slot` helper，MIR 异常 dispatch、record binding、payload cleanup、state copy 和 iterator StopIteration 判断改为按 `ExceptionObject` 字段名访问 `ExceptionState` 中的兼容槽。
+- 落地 `ExceptionState = flag + ExceptionObject` 物理布局：隐藏异常 ABI 顶层状态改为内嵌 `ExceptionObject`，MIR 通过二级 GEP 绑定 `type_id` / `message` / `payload` 兼容槽，并同步 LLVM ABI 断言和 grammar 文档说明。

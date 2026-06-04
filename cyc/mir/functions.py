@@ -25,6 +25,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.protocol_defaults import protocol_default_function
 from cyc.mir.exception_abi import (
+    EXCEPTION_OBJECT_FIELDS,
     EXCEPTION_STATE_FIELDS,
     ExceptionStateSlots,
     HiddenExceptionStateParam,
@@ -290,6 +291,13 @@ class FunctionLoweringMixin:
                 opcode=Opcode.GEP,
                 dest=slot_by_name[field.name],
                 lhs=MirOperand(kind="var", value=state_addr),
+                rhs=MirOperand(kind="const", value=field.index),
+            ))
+        for field in EXCEPTION_OBJECT_FIELDS:
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.GEP,
+                dest=slot_by_name[field.name],
+                lhs=MirOperand(kind="var", value=slots.object),
                 rhs=MirOperand(kind="const", value=field.index),
             ))
 

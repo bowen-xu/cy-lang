@@ -122,7 +122,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertIs(call.resolved_func, child_value)
 
         ir = compile_file(INHERITED_METHOD_LATEST, search_paths=[os.path.dirname(INHERITED_METHOD_LATEST), ROOT], compiled={})
-        self.assertIn('call i64 @"Child__value__ov1"({i64}* %"c_addr", i64 1, i64 1, {i64, i64, {i8*, i64}, i8*}* %"entry_exc_state"', ir)
+        self.assertIn('call i64 @"Child__value__ov1"({i64}* %"c_addr", i64 1, i64 1, {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
 
     def test_inherited_method_can_fallback_to_base_candidate(self):
         source = textwrap.dedent("""
@@ -167,7 +167,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         )
         call = next(stmt.value for stmt in function(module, "main").body if isinstance(stmt, HirReturn))
         self.assertIs(call.resolved_func, base_value)
-        self.assertIn('call i64 @"Base__value__ov1"({i64}* %"c_addr", i64 1, {i64, i64, {i8*, i64}, i8*}* %"entry_exc_state"', ir)
+        self.assertIn('call i64 @"Base__value__ov1"({i64}* %"c_addr", i64 1, {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
 
     def test_generic_constraint_latest_demo_compiles_and_filters_candidates(self):
         module = load_semantic_hir(

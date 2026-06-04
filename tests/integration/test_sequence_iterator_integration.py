@@ -22,8 +22,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return len(values) + values[0] + values[2]
         """)
 
-        self.assertIn('call i64 @"Seq____len__"({i64}* %"values_addr", {i64, i64, {i8*, i64}, i8*}* %"entry_exc_state"', ir)
-        self.assertIn('call i64 @"Seq____getitem__"({i64}* %"values_addr", i64 0, {i64, i64, {i8*, i64}, i8*}* %"entry_exc_state"', ir)
+        self.assertIn('call i64 @"Seq____len__"({i64}* %"values_addr", {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
+        self.assertIn('call i64 @"Seq____getitem__"({i64}* %"values_addr", i64 0, {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_methods"), 25)
 
@@ -49,7 +49,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"Seq____len__"({i64}* %"self", {i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
+        self.assertIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_len_exception"), 7)
 
@@ -75,7 +75,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
+        self.assertIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_getitem_exception"), 11)
 
@@ -100,7 +100,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("for_seq_cond", ir)
-        self.assertIn('call i64 @"Seq____len__"({i64}* %"values_addr", {i64, i64, {i8*, i64}, i8*}* %"entry_exc_state"', ir)
+        self.assertIn('call i64 @"Seq____len__"({i64}* %"values_addr", {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
         self.assertIn('call i64 @"Seq____getitem__"({i64}* %"values_addr", i64 %"seq_idx', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_for"), 15)
@@ -314,7 +314,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("for_seq_cond", ir)
-        self.assertIn('call i64 @"Seq____len__"({i64}* %"values_addr", {i64, i64, {i8*, i64}, i8*}* %"entry_exc_state"', ir)
+        self.assertIn('call i64 @"Seq____len__"({i64}* %"values_addr", {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
         self.assertIn('call i64 @"Seq____getitem__"({i64}* %"values_addr", i64 %"seq_idx', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_enumerate"), 18)

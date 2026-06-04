@@ -1635,7 +1635,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('call i64 @"fail"({i64, i64, {i8*, i64}, i8*}* %"exc_state', ir)
+        self.assertIn('call i64 @"fail"({i64, {i64, {i8*, i64}, i8*}}* %"exc_state', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "user_exception_payload_cross_function"), 17)
 
@@ -2281,8 +2281,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"fail"({i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
-        self.assertIn('call i64 @"fail"({i64, i64, {i8*, i64}, i8*}* %"exc_state', ir)
+        self.assertIn('define i64 @"fail"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertIn('call i64 @"fail"({i64, {i64, {i8*, i64}, i8*}}* %"exc_state', ir)
         self.assertIn('%"__cy_exc_state_payload"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_except"), 7)
@@ -2322,8 +2322,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"leaf"({i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
-        self.assertIn('define i64 @"middle"({i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
+        self.assertIn('define i64 @"leaf"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertIn('define i64 @"middle"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_chain_except"), 11)
 
@@ -2404,7 +2404,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"Box__fail"({i64}* %"self", {i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
+        self.assertIn('define i64 @"Box__fail"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "method_exception_except"), 7)
 
@@ -2424,7 +2424,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('define void @"Box____init__"', ir)
-        self.assertIn('{i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state"', ir)
+        self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "constructor_exception_value"), 7)
 
@@ -2444,7 +2444,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('define void @"Box____init__"', ir)
-        self.assertIn('{i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state"', ir)
+        self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "constructor_exception_new"), 7)
 
@@ -2496,8 +2496,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"Box__leaf"({i64}* %"self", {i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
-        self.assertIn('define i64 @"Box__middle"({i64}* %"self", {i64, i64, {i8*, i64}, i8*}* %"__cy_exc_state")', ir)
+        self.assertIn('define i64 @"Box__leaf"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertIn('define i64 @"Box__middle"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "method_exception_chain"), 11)
 

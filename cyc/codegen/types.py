@@ -25,6 +25,8 @@ from cyc.hir.nodes import (
 )
 from cyc.codegen.values import LLVMValueCodegenMixin
 from cyc.mir.exception_abi import (
+    EXCEPTION_OBJECT_FIELDS,
+    EXCEPTION_OBJECT_TYPE_NAME,
     EXCEPTION_RECORD_FIELDS,
     EXCEPTION_RECORD_TYPE_NAME,
     EXCEPTION_STATE_FIELDS,
@@ -167,6 +169,8 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             return ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == EXCEPTION_STATE_TYPE_NAME:
             return ll.LiteralStructType([self._llvm_type(field.type) for field in EXCEPTION_STATE_FIELDS])
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == EXCEPTION_OBJECT_TYPE_NAME:
+            return ll.LiteralStructType([self._llvm_type(field.type) for field in EXCEPTION_OBJECT_FIELDS])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == EXCEPTION_RECORD_TYPE_NAME:
             return ll.LiteralStructType([self._llvm_type(field.type) for field in EXCEPTION_RECORD_FIELDS])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "tuple.iterator.storage":

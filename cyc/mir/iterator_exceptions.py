@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirPrimitiveType, PrimitiveKind
-from cyc.mir.exception_abi import ExceptionStateSlots
+from cyc.mir.exception_abi import ExceptionStateSlots, exception_state_value_slot
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
 
@@ -31,7 +31,7 @@ class IteratorExceptionLoweringMixin:
         )
 
         self._current_block = dispatch_block
-        exc_type_value = self._load_int64(state.type_id, "iter_exc_type_value")
+        exc_type_value = self._load_int64(exception_state_value_slot(state, "type_id"), "iter_exc_type_value")
         is_stop = self._compare_exception_type(exc_type_value, self._exception_type_id("StopIteration"))
         propagate_block = self._current_func.new_block("for_iter_propagate")
         self._current_block.terminator = MirInstr(
