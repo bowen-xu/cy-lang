@@ -233,6 +233,19 @@ class MirLowerer(
                         rhs=MirOperand(kind='const', value={"type": mf.return_type}),
                     ))
                     val = copy_v
+            elif isinstance(self._canonical_type(mf.return_type), HirTupleType):
+                if bool(getattr(val, "_tuple_env_owned", False)):
+                    val._tuple_env_moved = True
+                else:
+                    copy_v = mf.new_var("tuple_ret")
+                    copy_v.type = mf.return_type
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.TUPLE_COPY,
+                        dest=copy_v,
+                        lhs=MirOperand(kind='var', value=val),
+                        rhs=MirOperand(kind='const', value={"type": mf.return_type}),
+                    ))
+                    val = copy_v
             self._emit_active_finally_bodies()
             if self._current_block.terminator is not None:
                 return

@@ -91,6 +91,8 @@ class Opcode(Enum):
     VARIANT_UNWRAP = auto()
     VARIANT_MEMBER_ADDR = auto()
     VARIANT_DESTROY = auto()
+    TUPLE_COPY = auto()
+    TUPLE_DESTROY = auto()
     # Dynamic vref dispatch
     VREF_CONSTRUCT = auto()
     VREF_CALL = auto()

@@ -604,6 +604,8 @@ class StatementNameResolutionMixin:
     def _define_match_case_subject_narrowing(self, stmt: HirMatch, case) -> None:
         if case.kind != "type" or not isinstance(stmt.subject, HirNameRef):
             return
+        if isinstance(case.pattern_type, HirUnionType):
+            return
         original = stmt.subject.resolved_def
         if not isinstance(original, HirVarDecl):
             return

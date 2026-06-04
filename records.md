@@ -1,1 +1,27 @@
 ## 2026-06-05
+- 收紧 MIR 静态 if 条件 lowering：静态命中时只按短路语义 lower 必须执行的条件子表达式，避免不可达布尔组合结果进入 codegen，同时保留条件副作用。
+- 扩展 MIR while 静态条件 lowering：静态 false 只执行条件效果并跳过循环体，静态 true 生成无条件循环并让 continue 回到条件效果块。
+- 补充 while 静态布尔组合回归：覆盖静态 false 条件跳过不可达 body lowering，以及静态 true 条件按循环执行并支持 break 出口。
+- 优化 MIR 静态条件效果 lowering：纯 const/literal 条件不生成运行时效果，静态 `isinstance` 仍保留 subject 表达式求值。
+- 扩展 name resolution 的静态 if 分支判断：识别显式类型/字面量上的 `isinstance` 以及 `not`/`and`/`or` 组合，避免不可达分支误触发外层读取与局部写入歧义检查。
+- 补充 name resolution 回归：覆盖静态 `isinstance` true 跳过 else，以及静态布尔组合 false 跳过 then 的同名 outer/local ambiguity 场景。
+- 增加局部 tuple callable cleanup：tuple 元素若包含 callable 或嵌套 tuple callable，作用域退出时发 `TUPLE_DESTROY` 并按元素逆序递归释放 callable 环境，覆盖捕获闭包进入 tuple 后的环境释放。
+- 补充 tuple callable cleanup/copy 回归：`tuple[callable[[int64], int64]]` 保存捕获 lambda 后离开作用域会生成 `tuple_destroy`/`callable_free_env`，普通 tuple 值拷贝和返回 tuple 值会复制 callable 环境并正常执行。
+- 修正 tuple callable 临时值跨边界所有权：tuple literal 若含 callable 环境则标记为 owned，作为实参/返回值时可移动；返回已 owned 的 tuple 调用结果不再额外复制并泄漏原环境。
+- 在 MIR 调用 lowering 阶段标记 callable/tuple-callable 返回值 owned，补充 tuple literal 实参、返回 tuple 直接作为实参、局部 tuple 多次传参的闭包环境所有权回归。
+- 扩展容器 value 边界的 tuple callable 生命周期：list/dict/set 插入路径递归 retain tuple 中的 callable env，list/dict cleanup 通过 tuple wrapper 递归释放 tuple callable 元素。
+- 补充容器嵌套 tuple callable 回归：覆盖 list literal/list.append/dict literal/dict value replacement 中 `tuple[callable...]` 的复制、调用和 cleanup。
+- 修正 dict value replacement cleanup 调用约定：按 dtor wrapper 形参选择 raw `i8*` 或 typed value pointer，支持 callable/tuple wrapper 与 class dtor 共用路径。
+- 扩展地址覆盖前 cleanup：list/array/tuple/dict lvalue 写入前除了 class value，也会清理旧 direct callable 和 tuple-callable 值，避免单元素覆盖泄漏闭包环境。
+- 补充 list 单元素覆盖回归：覆盖 `list[callable]` 与 `list[tuple[callable]]` 下标赋值时先释放旧闭包环境，再写入新值。
+- 修正 list slice 的 callable 值语义：slice 读取会对结果元素递归复制 callable env；slice assignment 对 replacement 先生成 retained 克隆，再把克隆元素所有权转交给目标 list。
+- 扩展 list slice replacement 旧元素 cleanup：切片替换前使用通用 element cleanup wrapper，支持 direct callable 和 tuple-callable 旧值释放。
+- 补充 list slice callable 回归：覆盖 direct callable 与 tuple-callable 的 slice 读取独立复制、slice assignment replacement 克隆和旧元素 cleanup。
+- 修正 MIR `LIST_SLICE` 元数据：slice 读取现在携带 list 元素类型，codegen 能为 callable/tuple-callable 元素生成 retain loop。
+- 补齐 `match` 的 union type pattern：`case A | B:` 现在通过共用 type matching 按任一候选类型命中，覆盖 primitive/class variant subject 的 runtime tag 分派。
+- 支持 `case A | B as name` 绑定：union type pattern 的 `as` 绑定保留整个已匹配 subject 值/variant，不做单一候选 member unwrap，避免 runtime tag 与绑定类型错读。
+- 修正多名义基类的普通引用绑定：`ref[Base] = ref(derived)` 和 `cref[Base] = derived` 现在会按目标 base 子对象调整地址，覆盖第二基类字段/方法读取。
+- 修正 class-value variant 的非名字接收者方法派发：`holder.item.score()`、`values[0].bump()` 等字段/下标 variant receiver 现在复用 lvalue 地址 lowering，方法直接操作 active member 存储地址。
+- 补齐 class field 的 variant storage 赋值装箱：字段类型已知为 `variant[...]` 时，`self.field = Member()` 会在 HIR 阶段按字段 storage type 自动装箱，避免后端把 member 地址误当 variant 值存储。
+- 扩展通用地址覆盖 cleanup：字段、list/array/tuple 元素等 lvalue 写入 `variant[...]` 前会先按 runtime tag 清理旧 active member，覆盖 class-value variant 字段和 list 元素重赋值。
+- 修正 type alias 的 union storage 语义：`Alias = A | B` 在声明处规范化为 `variant[A, B]`，用于变量、参数和返回类型时保持 tagged storage；`callable[[A | B], R]` 的参数 union 仍保留 callable 边界 dispatch 语义。

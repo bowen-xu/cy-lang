@@ -93,6 +93,7 @@ class VariableLoweringMixin:
             ))
             self._register_owned_container(decl.name, decl_type)
             self._register_owned_variant(decl.name, decl_type)
+            self._register_owned_tuple(decl.name, decl_type)
             self._register_owned_callable(decl.name, decl_type)
             self._register_owned_iterator(decl.name, decl_type)
             self._register_owned_dict_view(decl.name, decl_type)

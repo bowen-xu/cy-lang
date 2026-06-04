@@ -65,7 +65,7 @@ class StatementInferenceMixin:
         elif isinstance(stmt.target, HirTupleLiteral):
             self._infer_tuple_assignment(stmt.target, stmt.value)
         elif isinstance(stmt.target, HirAttr):
-            self._infer_expr(stmt.target.obj)
+            stmt.value = self._infer_attr_assignment(stmt.target, stmt.value)
         elif isinstance(stmt.target, HirCall):
             self._infer_expr(stmt.target.callee)
         elif isinstance(stmt.target, HirSubscript):
@@ -87,6 +87,15 @@ class StatementInferenceMixin:
             self._check_assignable(target.resolved_type, value.resolved_type)
         self._assigned.add(target_expr.name)
         self._mark_ref_reassigned(target_expr.name)
+        return value
+
+    def _infer_attr_assignment(self, target: HirAttr, value: HirExpression) -> HirExpression:
+        self._infer_expr(target)
+        target_type = self._resolve_type(target.resolved_type)
+        if isinstance(target_type, HirUnresolvedType) and target_type.name == "?":
+            return value
+        value = self._coerce_storage_value(value, target_type)
+        self._check_assignable(target_type, value.resolved_type)
         return value
 
     def _infer_tuple_assignment(self, target: HirTupleLiteral, value: HirExpression) -> None:

@@ -5,7 +5,7 @@ import unittest
 
 from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
-from cyc.hir.nodes import HirFunction, HirIf, HirMatch, HirReturn, HirTypeAlias, HirVariantConsExpr, HirVariantType, HirVarDecl
+from cyc.hir.nodes import HirFuncType, HirFunction, HirIf, HirMatch, HirReturn, HirTypeAlias, HirUnionType, HirVariantConsExpr, HirVariantType, HirVarDecl
 from cyc.support import ensure_support_ir, jit_execute, link_support_into_module, reset_jit_state
 from tests.integration.ref_model_helpers import REF_MODEL, ROOT, compile_source, function, ir_block
 
@@ -121,6 +121,56 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIn("Op", aliases)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "type_alias_container_callable"), 6)
+
+    def test_module_type_alias_union_is_storage_variant(self):
+        module, ir = compile_source("""
+            Number = int64 | float64
+
+            def score(value: Number) -> int64:
+                if isinstance(value, int64):
+                    return 1
+                if isinstance(value, float64):
+                    return 10
+                return 0
+
+            def main() -> int64:
+                value: Number = 1
+                first = score(value)
+                value = 2.5
+                return first + score(value)
+        """)
+
+        alias = next(decl for decl in module.declarations if isinstance(decl, HirTypeAlias) and decl.name == "Number")
+        self.assertEqual(repr(alias.resolved_type), "variant[int64, float64]")
+        score = function(module, "score")
+        self.assertEqual(repr(score.params[0].type_annotation), "variant[int64, float64]")
+        self.assertIn("variant_tag", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "type_alias_union_storage_variant"), 11)
+
+    def test_callable_type_alias_union_parameter_keeps_callable_dispatch(self):
+        module, ir = compile_source("""
+            Op = callable[[int64 | float64], int64]
+
+            def score(value: int64 | float64) -> int64:
+                if isinstance(value, int64):
+                    return value
+                return 7
+
+            def apply(f: Op) -> int64:
+                return f(3) * 10 + f(2.5)
+
+            def main() -> int64:
+                f: Op = score
+                return apply(f)
+        """)
+
+        alias = next(decl for decl in module.declarations if isinstance(decl, HirTypeAlias) and decl.name == "Op")
+        self.assertIsInstance(alias.resolved_type, HirFuncType)
+        self.assertIsInstance(alias.resolved_type.params[0], HirUnionType)
+        self.assertIn("callable_union", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "callable_type_alias_union_dispatch"), 37)
 
     def test_module_type_alias_does_not_steal_class_or_function_aliases(self):
         module, ir = compile_source("""
@@ -2030,6 +2080,151 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_class_value_mutating_method"), 22)
 
+    def test_variant_class_value_field_method_dispatch_uses_member_addr(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.value = 1
+
+                def bump(self):
+                    self.value = self.value + 10
+
+                def score(self) -> int64:
+                    return self.value
+
+            class B:
+                def __init__(self):
+                    self.value = 2
+
+                def bump(self):
+                    self.value = self.value + 20
+
+                def score(self) -> int64:
+                    return self.value
+
+            class Holder:
+                def __init__(self):
+                    self.item = variant[A, B](A())
+
+                def set_b(self):
+                    self.item = B()
+
+                def score(self) -> int64:
+                    self.item.bump()
+                    return self.item.score()
+
+            def main() -> int64:
+                holder = Holder()
+                holder.set_b()
+                return holder.score()
+        """)
+
+        self.assertIn("variant_member_addr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_class_value_field_method"), 22)
+
+    def test_variant_class_value_field_assignment_destroys_previous_member(self):
+        module, ir = compile_source("""
+            counter: int64 = 0
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global counter
+                    counter = counter + 10
+
+            class B:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global counter
+                    counter = counter + 20
+
+            class Holder:
+                def __init__(self):
+                    self.item = variant[A, B](A())
+
+                def set_b(self):
+                    self.item = B()
+
+            def main() -> int64:
+                holder = Holder()
+                holder.set_b()
+                before_exit = counter
+                return before_exit
+        """)
+
+        self.assertIn("variant_destroy", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_class_value_field_reassign_cleanup"), 10)
+
+    def test_variant_class_value_list_element_method_dispatch_uses_member_addr(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.value = 1
+
+                def bump(self):
+                    self.value = self.value + 10
+
+                def score(self) -> int64:
+                    return self.value
+
+            class B:
+                def __init__(self):
+                    self.value = 2
+
+                def bump(self):
+                    self.value = self.value + 20
+
+                def score(self) -> int64:
+                    return self.value
+
+            def main() -> int64:
+                values: list[variant[A, B]] = [A()]
+                values[0] = B()
+                values[0].bump()
+                return values[0].score()
+        """)
+
+        self.assertIn("variant_member_addr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_class_value_list_element_method"), 22)
+
+    def test_variant_class_value_list_element_assignment_destroys_previous_member(self):
+        module, ir = compile_source("""
+            counter: int64 = 0
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global counter
+                    counter = counter + 10
+
+            class B:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global counter
+                    counter = counter + 20
+
+            def main() -> int64:
+                values: list[variant[A, B]] = [A()]
+                values[0] = B()
+                before_exit = counter
+                return before_exit
+        """)
+
+        self.assertIn("variant_destroy", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_class_value_list_element_reassign_cleanup"), 10)
+
     def test_variant_class_value_method_dispatch_requires_all_members_to_have_method(self):
         with self.assertRaisesRegex(ModuleLoadError, "variant member .*B.* has no method score"):
             compile_source("""
@@ -3204,6 +3399,279 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"cy_dealloc"', main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_list_env_cleanup"), 11)
+
+    def test_value_capturing_callable_env_in_tuple_is_freed_on_cleanup(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                funcs: tuple[callable[[int64], int64]] = (lambda (x: int64): x + base,)
+                f = funcs[0]
+                return f(1)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("tuple_destroy", main_ir)
+        self.assertIn("callable_free_env", main_ir)
+        self.assertIn('call void @"cy_dealloc"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_env_cleanup"), 11)
+
+    def test_value_capturing_callable_env_in_tuple_copy_is_independent(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                funcs: tuple[callable[[int64], int64]] = (lambda (x: int64): x + base,)
+                copy = funcs
+                f = funcs[0]
+                g = copy[0]
+                return f(1) * 100 + g(2)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("tuple_copy_callable", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_copy"), 1112)
+
+    def test_value_capturing_callable_env_in_returned_tuple_is_independent(self):
+        module, ir = compile_source("""
+            def make() -> tuple[callable[[int64], int64]]:
+                base = 10
+                funcs: tuple[callable[[int64], int64]] = (lambda (x: int64): x + base,)
+                return funcs
+
+            def main() -> int64:
+                funcs = make()
+                f = funcs[0]
+                return f(1)
+        """)
+
+        make_ir = ir[ir.index('define {{i64'):ir.index('define i64 @"main"')]
+        self.assertIn("tuple_copy_callable", make_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_return"), 11)
+
+    def test_value_capturing_callable_env_in_tuple_literal_argument_is_owned_by_callee(self):
+        module, ir = compile_source("""
+            def apply(funcs: tuple[callable[[int64], int64]], value: int64) -> int64:
+                f = funcs[0]
+                return f(value)
+
+            def main() -> int64:
+                base = 10
+                return apply((lambda (x: int64): x + base,), 1)
+        """)
+
+        apply_ir = ir[ir.index('define i64 @"apply"'):ir.index('define i64 @"main"')]
+        self.assertIn("tuple_destroy", apply_ir)
+        self.assertIn("callable_free_env", apply_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_literal_arg"), 11)
+
+    def test_value_capturing_callable_env_in_returned_tuple_argument_is_moved_to_callee(self):
+        module, ir = compile_source("""
+            def make() -> tuple[callable[[int64], int64]]:
+                base = 10
+                return (lambda (x: int64): x + base,)
+
+            def apply(funcs: tuple[callable[[int64], int64]], value: int64) -> int64:
+                f = funcs[0]
+                return f(value)
+
+            def main() -> int64:
+                return apply(make(), 1)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_returned_tuple_arg"), 11)
+
+    def test_value_capturing_callable_env_in_local_tuple_argument_is_copied_per_call(self):
+        module, ir = compile_source("""
+            def apply(funcs: tuple[callable[[int64], int64]], value: int64) -> int64:
+                f = funcs[0]
+                return f(value)
+
+            def main() -> int64:
+                base = 10
+                funcs: tuple[callable[[int64], int64]] = (lambda (x: int64): x + base,)
+                first = apply(funcs, 1)
+                second = apply(funcs, 2)
+                return first * 100 + second
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("tuple_copy_callable", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_local_tuple_arg_copy"), 1112)
+
+    def test_value_capturing_callable_env_in_tuple_list_is_freed_on_cleanup(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                items: list[tuple[callable[[int64], int64]]] = [(lambda (x: int64): x + base,)]
+                funcs = items[0]
+                f = funcs[0]
+                return f(1)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("list_cleanup", main_ir)
+        self.assertIn("tuple_destroy_elem_ptr", ir)
+        self.assertIn("callable_free_env", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_list_cleanup"), 11)
+
+    def test_value_capturing_callable_env_in_tuple_list_append_copies_local_tuple(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                funcs: tuple[callable[[int64], int64]] = (lambda (x: int64): x + base,)
+                items: list[tuple[callable[[int64], int64]]] = []
+                items.append(funcs)
+                f = funcs[0]
+                g = items[0][0]
+                return f(1) * 100 + g(2)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("tuple_copy_callable", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_list_append_copy"), 1112)
+
+    def test_value_capturing_callable_env_in_tuple_list_overwrite_destroys_old_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                items: list[tuple[callable[[int64], int64]]] = [(lambda (x: int64): x + base,)]
+                items[0] = (lambda (x: int64): x + base + 1,)
+                f = items[0][0]
+                return f(1)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("tuple_destroy", main_ir)
+        self.assertIn("callable_free_env", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_list_overwrite_cleanup"), 12)
+
+    def test_value_capturing_callable_env_in_list_overwrite_destroys_old_callable(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                funcs: list[callable[[int64], int64]] = [lambda (x: int64): x + base]
+                funcs[0] = lambda (x: int64): x + base + 1
+                f = funcs[0]
+                return f(1)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("callable_cleanup", main_ir)
+        self.assertIn("callable_free_env", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_list_overwrite_cleanup"), 12)
+
+    def test_value_capturing_callable_env_in_list_slice_is_copied_independently(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                funcs: list[callable[[int64], int64]] = [lambda (x: int64): x + base]
+                copy = funcs[:]
+                f = funcs[0]
+                g = copy[0]
+                return f(1) * 100 + g(2)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("list_slice_retain", main_ir)
+        self.assertIn("callable_copy_value", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_list_slice_copy"), 1112)
+
+    def test_value_capturing_callable_env_in_tuple_list_slice_is_copied_independently(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                items: list[tuple[callable[[int64], int64]]] = [(lambda (x: int64): x + base,)]
+                copy = items[:]
+                f = items[0][0]
+                g = copy[0][0]
+                return f(1) * 100 + g(2)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("list_slice_retain", main_ir)
+        self.assertIn("tuple_copy_callable", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_list_slice_copy"), 1112)
+
+    def test_value_capturing_callable_env_in_list_slice_assignment_uses_independent_copy(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                funcs: list[callable[[int64], int64]] = [lambda (x: int64): x + base]
+                replacement: list[callable[[int64], int64]] = [lambda (x: int64): x + base + 1]
+                funcs[0:1] = replacement
+                f = funcs[0]
+                g = replacement[0]
+                return f(1) * 100 + g(2)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("list_slice_repl_retain", main_ir)
+        self.assertIn("list_slice_dtor", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_list_slice_assign_copy"), 1213)
+
+    def test_value_capturing_callable_env_in_tuple_list_slice_assignment_uses_independent_copy(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                items: list[tuple[callable[[int64], int64]]] = [(lambda (x: int64): x + base,)]
+                replacement: list[tuple[callable[[int64], int64]]] = [(lambda (x: int64): x + base + 1,)]
+                items[0:1] = replacement
+                f = items[0][0]
+                g = replacement[0][0]
+                return f(1) * 100 + g(2)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("list_slice_repl_retain", main_ir)
+        self.assertIn("tuple_copy_callable", main_ir)
+        self.assertIn("list_slice_dtor", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_list_slice_assign_copy"), 1213)
+
+    def test_value_capturing_callable_env_in_tuple_dict_value_is_freed_on_cleanup(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                items: dict[int64, tuple[callable[[int64], int64]]] = {1: (lambda (x: int64): x + base,)}
+                funcs = items[1]
+                f = funcs[0]
+                return f(1)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("dict_cleanup", main_ir)
+        self.assertIn("tuple_destroy_elem_ptr", ir)
+        self.assertIn("callable_free_env", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_dict_cleanup"), 11)
+
+    def test_value_capturing_callable_env_in_tuple_dict_replacement_destroys_old_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                items: dict[int64, tuple[callable[[int64], int64]]] = {1: (lambda (x: int64): x + base,)}
+                items[1] = (lambda (x: int64): x + base + 1,)
+                f = items[1][0]
+                return f(1)
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("dict_set_replace_dtor", main_ir)
+        self.assertIn("tuple_destroy_elem_ptr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_dict_replace_cleanup"), 12)
 
     def test_value_capturing_callable_env_in_dict_value_is_freed_on_cleanup(self):
         module, ir = compile_source("""

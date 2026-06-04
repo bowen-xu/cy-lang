@@ -109,6 +109,10 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
     
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
+        if isinstance(self._canonical_type(expr.resolved_type), HirFuncType):
+            v._callable_env_owned = True
+        elif self._tuple_needs_cleanup(expr.resolved_type):
+            v._tuple_env_owned = True
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.CALL, dest=v,
             lhs=MirOperand(kind='var', value=callee_value, type=callee_func_type) if callee_value is not None else MirOperand(kind='const', value=callee_name),

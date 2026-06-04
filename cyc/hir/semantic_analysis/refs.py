@@ -62,6 +62,7 @@ class CrefTypeSupportMixin:
 
         bound = HirCrefExpr(target=expr)
         bound.resolved_type = HirCrefType(inner=self._resolve_type(expected_type.inner))
+        bound._expected_cref_type = bound.resolved_type
         return bound
 
     def _check_writable_target(self, target: HirExpression) -> None:

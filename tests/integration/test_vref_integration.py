@@ -1136,6 +1136,103 @@ class VrefIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_cast_second_nominal_base"), 20)
 
+    def test_ref_to_second_nominal_base_adjusts_pointer(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.a = 1
+
+            class B:
+                def __init__(self):
+                    self.b = 10
+
+                def vb(self) -> int64:
+                    return self.b
+
+            class C(A, B):
+                def __init__(self):
+                    self.a = 2
+                    self.b = 20
+
+            def main() -> int64:
+                c = C()
+                b: ref[B] = ref(c)
+                return b().vb()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_second_nominal_base"), 20)
+
+    def test_cref_to_second_nominal_base_adjusts_pointer(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.a = 1
+
+            class B:
+                def __init__(self):
+                    self.b = 10
+
+                @const
+                def vb(self) -> int64:
+                    return self.b
+
+            class C(A, B):
+                def __init__(self):
+                    self.a = 2
+                    self.b = 20
+
+            def read(value: cref[B]) -> int64:
+                return value.vb()
+
+            def main() -> int64:
+                c = C()
+                direct: cref[B] = c
+                return read(c) + direct.vb()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "cref_second_nominal_base"), 40)
+
+    def test_variant_ref_to_second_nominal_base_adjusts_pointer(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.a = 1
+
+            class B:
+                def __init__(self):
+                    self.b = 10
+
+                def vb(self) -> int64:
+                    return self.b
+
+            class C(A, B):
+                def __init__(self):
+                    self.a = 2
+                    self.b = 20
+
+            def main() -> int64:
+                c = C()
+                value: variant[ref[B], None] = ref(c)
+                explicit: variant[ref[B], None] = variant[ref[B], None](ref(c))
+                total = 0
+                match value:
+                    case ref[B] as b:
+                        total = total + b().vb()
+                    case _:
+                        total = total + 0
+                match explicit:
+                    case ref[B] as b:
+                        total = total + b().vb()
+                    case _:
+                        total = total + 0
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_ref_second_nominal_base"), 40)
+
     def test_class_rejects_duplicate_fields_from_multiple_bases(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""

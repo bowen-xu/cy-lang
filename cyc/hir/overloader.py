@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 import copy
 from typing import Callable, Iterable, Literal, TYPE_CHECKING
 
-from .nodes import HirFunction, HirType, HirUnionType, HirUnresolvedType, HirVariantType
+from .nodes import HirFunction, HirType, HirUnionType, HirUnresolvedType
 
 if TYPE_CHECKING:  # pragma: no cover - imported only for typing
     from .nodes import HirModule, HirScope
@@ -115,7 +115,7 @@ def _matches_type_annotation(
         )
     try:
         annotation = resolve_type(annotation)
-        if isinstance(annotation, (HirUnionType, HirVariantType)):
+        if isinstance(annotation, HirUnionType):
             members = annotation.members
             return any(
                 _matches_type_annotation(

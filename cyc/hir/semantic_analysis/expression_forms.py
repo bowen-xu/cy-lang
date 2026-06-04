@@ -191,6 +191,12 @@ class ExpressionFormInferenceMixin:
         selected_index = self._select_variant_member(variant_type, expr.value.resolved_type)
         if selected_index is None:
             raise self._type_error_cls(f"Cannot construct {variant_type} from {expr.value.resolved_type}")
+        selected_member = variant_type.members[selected_index]
+        selected_member = self._resolve_type(selected_member)
+        if isinstance(expr.value, HirRefExpr) and isinstance(selected_member, HirRefType):
+            expr.value._expected_ref_type = selected_member
+        if isinstance(expr.value, HirCrefExpr) and isinstance(selected_member, HirCrefType):
+            expr.value._expected_cref_type = selected_member
         expr.variant_type = variant_type
         expr.selected_index = selected_index
         expr.resolved_type = variant_type

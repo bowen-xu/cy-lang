@@ -41,6 +41,8 @@ class MirTypeHelperMixin:
             actual = self._canonical_type(actual.inner)
         if isinstance(expected, (HirRefType, HirCrefType, HirVrefType)):
             expected = self._canonical_type(expected.inner)
+        if isinstance(expected, HirVariantType):
+            return any(self._type_matches(actual, member) for member in expected.members)
         if isinstance(actual, HirPrimitiveType) and isinstance(expected, HirPrimitiveType):
             return actual.kind == expected.kind
         if self._is_runtime_protocol_type(expected):

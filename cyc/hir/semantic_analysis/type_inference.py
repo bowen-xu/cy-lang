@@ -165,6 +165,8 @@ class TypeInferrer(
             raise self._type_error_cls(f"type alias {alias.name} redefines an existing type")
         if self._type_contains_ilist(alias.target_type):
             raise self._type_error_cls("ilist[T] is only valid as a callable parameter type")
+        alias.target_type = self._storage_type_context(alias.target_type)
+        getattr(self, "_type_aliases", {})[alias.name] = alias.target_type
         alias.resolved_type = self._resolve_type(alias.target_type)
 
     def _type_contains_ilist(self, typ: HirType | None) -> bool:

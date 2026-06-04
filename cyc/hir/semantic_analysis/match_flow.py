@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirMatch,
     HirRefType,
     HirTupleType,
+    HirUnionType,
     HirUnresolvedType,
     HirVariantType,
     HirVrefType,
@@ -88,7 +89,7 @@ class MatchFlowInferenceMixin:
 
     def _push_match_case_narrowing(self, stmt: HirMatch, case) -> None:
         key = match_expr_key(stmt.subject) if case.kind == "type" else None
-        if key and case.pattern_type is not None:
+        if key and case.pattern_type is not None and not isinstance(case.pattern_type, HirUnionType):
             self._match_narrowing_stack.append({key: case.pattern_type})
         else:
             self._match_narrowing_stack.append({})
@@ -122,7 +123,8 @@ class MatchFlowInferenceMixin:
             raise self._type_error_cls("type match case is missing its pattern")
         case.pattern_type = self._resolve_type(case.pattern_type)
         if case.bind_name:
-            self._infer_match_case_binding(case, case.pattern_type)
+            bind_type = subject_type if isinstance(case.pattern_type, HirUnionType) else case.pattern_type
+            self._infer_match_case_binding(case, bind_type)
         subject_resolved = self._resolve_type(subject_type)
         if isinstance(subject_resolved, HirVariantType):
             for member in subject_resolved.members:

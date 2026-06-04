@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from cyc.hir.class_layout import class_base_field_offset
 from cyc.hir.nodes import *
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -18,6 +19,8 @@ class ConstructorExpressionLoweringMixin:
             tmp_var = mf.new_var("tuple")
             tmp_var.type = expr.resolved_type
             tmp_var._address_value = True
+            if self._tuple_needs_cleanup(expr.resolved_type):
+                tmp_var._tuple_env_owned = True
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.ALLOCA, dest=tmp_var,
             ))
@@ -160,10 +163,22 @@ class ConstructorExpressionLoweringMixin:
             return v, expr.resolved_type
         
         elif isinstance(expr, HirRefExpr):
-            return self._lower_lvalue_addr(expr.target), expr.resolved_type
+            addr = self._lower_lvalue_addr(expr.target)
+            addr = self._adjust_reference_base_addr(
+                addr,
+                getattr(expr.target, "resolved_type", None),
+                getattr(expr, "_expected_ref_type", None),
+            )
+            return addr, expr.resolved_type
         
         elif isinstance(expr, HirCrefExpr):
-            return self._lower_lvalue_addr(expr.target), expr.resolved_type
+            addr = self._lower_lvalue_addr(expr.target)
+            addr = self._adjust_reference_base_addr(
+                addr,
+                getattr(expr.target, "resolved_type", None),
+                getattr(expr, "_expected_cref_type", None) or expr.resolved_type,
+            )
+            return addr, expr.resolved_type
 
         elif isinstance(expr, HirCrefLoadExpr):
             ref_var, _ = self._lower_expr(expr.source)
@@ -232,8 +247,41 @@ class ConstructorExpressionLoweringMixin:
 
         elif isinstance(expr, HirNewExpr):
             return self._lower_new_expr(expr)
-        
+
         return None
+
+    def _adjust_reference_base_addr(self, addr: MirVar, actual_type, expected_ref_type) -> MirVar:
+        expected_ref_type = self._canonical_type(expected_ref_type)
+        if not isinstance(expected_ref_type, (HirRefType, HirCrefType)):
+            return addr
+        target_type = self._canonical_type(expected_ref_type.inner)
+        actual_type = self._canonical_type(actual_type)
+        if isinstance(actual_type, (HirRefType, HirCrefType)):
+            actual_type = self._canonical_type(actual_type.inner)
+        if not isinstance(actual_type, HirUnresolvedType) or not isinstance(target_type, HirUnresolvedType):
+            return addr
+        if actual_type.name == target_type.name:
+            return addr
+        actual_cls = self._classes.get(actual_type.name)
+        if actual_cls is None:
+            return addr
+        offset = class_base_field_offset(actual_cls, target_type.name, self._classes)
+        if offset is None or offset == 0:
+            return addr
+        base_addr = self._current_func.new_var("ref_base_addr")
+        base_addr.type = target_type
+        base_addr.type_hint = target_type.name
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CLASS_BASE_ADDR,
+            dest=base_addr,
+            lhs=MirOperand(kind="var", value=addr),
+            rhs=MirOperand(kind="const", value={
+                "actual_type": actual_type,
+                "target_type": target_type,
+                "field_offset": offset,
+            }),
+        ))
+        return base_addr
 
     def _vref_unsafe_cast_type_ids(self, target_inner_type) -> list[int]:
         target_inner_type = self._canonical_type(target_inner_type)

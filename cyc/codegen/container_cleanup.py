@@ -5,7 +5,7 @@ from __future__ import annotations
 import llvmlite.ir as ll
 
 from cyc.codegen.container_slice_cleanup import ContainerSliceCleanupCodegenMixin
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirUnresolvedType
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnresolvedType
 
 
 class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
@@ -209,6 +209,8 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
     def _cleanup_fn_for_type(self, hir_type):
         if isinstance(hir_type, HirFuncType):
             return self._callable_dtor_for_type(hir_type)
+        if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_callable_cleanup(hir_type):
+            return self._tuple_callable_dtor_for_type(hir_type)
         return self._class_dtor_for_type(hir_type)
 
     def _callable_dtor_for_type(self, hir_type: HirFuncType):
@@ -235,6 +237,29 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         self._builder = saved_builder
         return wrapper
 
+    def _tuple_callable_dtor_for_type(self, hir_type: HirTupleType):
+        name = f"__cy_tuple_callable_dtor_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
+        existing = self._func_cache.get(name)
+        if existing is not None:
+            return existing
+        i8_ptr = ll.PointerType(self._int8)
+        fn_type = ll.FunctionType(self._void, [i8_ptr])
+        wrapper = ll.Function(self._llvm_module, fn_type, name)
+        wrapper.linkage = "internal"
+        self._func_cache[name] = wrapper
+
+        saved_builder = self._builder
+        block = wrapper.append_basic_block("entry")
+        self._builder = ll.IRBuilder(block)
+        raw = wrapper.args[0]
+        raw.name = "raw"
+        tuple_ptr = self._builder.bitcast(raw, ll.PointerType(self._llvm_type(hir_type)), name="tuple_ptr")
+        self._emit_tuple_destroy_for_ptr(tuple_ptr, hir_type, callable_only=True)
+        if not self._builder.block.is_terminated:
+            self._builder.ret_void()
+        self._builder = saved_builder
+        return wrapper
+
     def _emit_dict_value_dtor_if_present(self, dict_ptr: ll.Value, key_ptr: ll.Value, value_hir_type, name: str) -> None:
         dtor = self._cleanup_fn_for_type(value_hir_type)
         if dtor is None:
@@ -251,7 +276,11 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         get_ref = self._llvm_module.get_global("cy_dict_get_ref")
         raw = self._builder.call(get_ref, [dict_ptr, key_ptr], name=f"{name}_value_raw")
         value_ptr = self._builder.bitcast(raw, ll.PointerType(self._llvm_type(value_hir_type)), name=f"{name}_value")
-        self._builder.call(dtor, [value_ptr])
+        dtor_arg_type = dtor.function_type.args[0]
+        dtor_arg = raw if dtor_arg_type == ll.PointerType(self._int8) else value_ptr
+        if dtor_arg.type != dtor_arg_type:
+            dtor_arg = self._coerce_value_to_type(dtor_arg, dtor_arg_type)
+        self._builder.call(dtor, [dtor_arg])
         self._builder.branch(done_block)
 
         self._builder.position_at_end(done_block)

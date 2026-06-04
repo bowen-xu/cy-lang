@@ -20,7 +20,7 @@ from cyc.codegen.unicode_grapheme_data import (
     GRAPHEME_REGIONAL_INDICATOR_RANGES,
     GRAPHEME_ZWJ_RANGES,
 )
-from cyc.hir.nodes import HirFuncType, HirFunction, HirRefType, HirUnionType
+from cyc.hir.nodes import HirFuncType, HirFunction, HirRefType, HirTupleType, HirUnionType
 from cyc.mir.ir import MirOperand, MirVar, Opcode
 
 
@@ -547,7 +547,12 @@ class CallCodegenMixin:
             if isinstance(arg, MirVar):
                 value = self._get_operand(MirOperand(kind="var", value=arg))
                 if isinstance(getattr(arg, "type", None), HirFuncType):
-                    value = self._emit_callable_copy_value(value, arg.type)
+                    if bool(getattr(arg, "_callable_env_owned", False)):
+                        arg._callable_env_moved = True
+                    else:
+                        value = self._emit_callable_copy_value(value, arg.type)
+                elif isinstance(getattr(arg, "type", None), HirTupleType):
+                    value = self._retain_tuple_for_value_boundary(value, arg.type, arg)
             else:
                 value = self._get_operand(arg)
             if idx < len(fn.function_type.args):
@@ -560,6 +565,8 @@ class CallCodegenMixin:
             self._bind_mir_var(instr.dest, result)
             if isinstance(getattr(instr.dest, "type", None), HirFuncType):
                 instr.dest._callable_env_owned = True
+            elif isinstance(getattr(instr.dest, "type", None), HirTupleType):
+                instr.dest._tuple_env_owned = True
 
     def _emit_function_ptr_value(self, instr, args_raw: list) -> None:
         if not args_raw:

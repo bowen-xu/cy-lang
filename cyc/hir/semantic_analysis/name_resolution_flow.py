@@ -37,10 +37,134 @@ class FlowNameResolutionMixin:
         return branch_bodies
 
     def _const_bool(self, expr) -> bool | None:
+        static_value = self._static_condition_bool(expr)
+        if static_value is not None:
+            return static_value
         try:
             return bool(eval_const_expr(expr))
         except ConstEvalError:
             return None
+
+    def _static_condition_bool(self, expr) -> bool | None:
+        isinstance_value = self._static_isinstance_bool(expr)
+        if isinstance_value is not None:
+            return isinstance_value
+        if isinstance(expr, HirUnaryOp) and expr.op == "not":
+            operand_value = self._static_condition_bool(expr.operand)
+            if operand_value is not None:
+                return not operand_value
+            return None
+        if isinstance(expr, HirBinOp) and expr.op in ("and", "or"):
+            left = self._static_condition_bool(expr.left)
+            if expr.op == "and":
+                if left is False:
+                    return False
+                if left is True:
+                    return self._static_condition_bool(expr.right)
+                return None
+            if left is True:
+                return True
+            if left is False:
+                return self._static_condition_bool(expr.right)
+            return None
+        return None
+
+    def _static_isinstance_bool(self, expr) -> bool | None:
+        if not isinstance(expr, HirIsinstance):
+            return None
+        subject_type = self._static_expr_type(expr.expr)
+        target_type = self._static_type_annotation(expr.type)
+        if subject_type is None or target_type is None:
+            return None
+        return self._static_type_matches_isinstance(subject_type, target_type)
+
+    def _static_type_matches_isinstance(self, subject_type, target_type) -> bool | None:
+        if isinstance(subject_type, (HirRefType, HirCrefType)):
+            subject_type = subject_type.inner
+        if isinstance(target_type, (HirUnionType, HirVariantType)):
+            saw_static = False
+            for member in target_type.members:
+                result = self._static_type_matches_isinstance(subject_type, member)
+                if result is True:
+                    return True
+                if result is not None:
+                    saw_static = True
+            return False if saw_static else None
+        if isinstance(subject_type, HirPrimitiveType) and isinstance(target_type, HirPrimitiveType):
+            return subject_type.kind == target_type.kind
+        if isinstance(subject_type, HirUnresolvedType) and isinstance(target_type, HirUnresolvedType):
+            if subject_type.name == target_type.name:
+                return True
+        return None
+
+    def _static_expr_type(self, expr) -> HirType | None:
+        if isinstance(expr, HirLiteral):
+            return self._literal_type(expr)
+        if isinstance(expr, HirNameRef):
+            target = expr.resolved_def or self._current_scope.lookup(expr.name)
+            if isinstance(target, HirVarDecl):
+                annotation = target.resolved_type or target.type_annotation
+                if annotation is not None:
+                    return self._static_type_annotation(annotation)
+        return None
+
+    def _literal_type(self, expr: HirLiteral) -> HirPrimitiveType:
+        if expr.kind == "int":
+            return HirPrimitiveType(kind=PrimitiveKind.INT64)
+        if expr.kind == "float":
+            return HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
+        if expr.kind == "str":
+            return HirPrimitiveType(kind=PrimitiveKind.STR)
+        if expr.kind == "bool":
+            return HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+
+    def _static_type_annotation(self, typ) -> HirType | None:
+        if isinstance(typ, HirUnresolvedType):
+            primitive = self._primitive_type_for_name(typ.name)
+            if primitive is not None:
+                return primitive
+            return typ
+        if isinstance(typ, (HirRefType, HirCrefType)):
+            inner = self._static_type_annotation(typ.inner)
+            if inner is None:
+                return None
+            return type(typ)(inner=inner)
+        if isinstance(typ, HirVariantType):
+            members = [self._static_type_annotation(member) for member in typ.members]
+            if any(member is None for member in members):
+                return None
+            return HirVariantType(members=members)
+        if isinstance(typ, HirUnionType):
+            members = [self._static_type_annotation(member) for member in typ.members]
+            if any(member is None for member in members):
+                return None
+            return HirUnionType(members=members)
+        if isinstance(typ, HirPrimitiveType):
+            return typ
+        return None
+
+    def _primitive_type_for_name(self, name: str) -> HirPrimitiveType | None:
+        primitives = {
+            "int8": PrimitiveKind.INT8,
+            "int16": PrimitiveKind.INT16,
+            "int32": PrimitiveKind.INT32,
+            "int64": PrimitiveKind.INT64,
+            "uint8": PrimitiveKind.UINT8,
+            "uint16": PrimitiveKind.UINT16,
+            "uint32": PrimitiveKind.UINT32,
+            "uint64": PrimitiveKind.UINT64,
+            "float32": PrimitiveKind.FLOAT32,
+            "float64": PrimitiveKind.FLOAT64,
+            "bool": PrimitiveKind.BOOL,
+            "str": PrimitiveKind.STR,
+            "None": PrimitiveKind.NONETYPE,
+            "NoneType": PrimitiveKind.NONETYPE,
+        }
+        kind = primitives.get(name)
+        if kind is None:
+            return None
+        return HirPrimitiveType(kind=kind)
 
     def _check_try_outer_read_local_write_ambiguity(self, stmt: HirTry) -> None:
         branch_bodies = [stmt.body]

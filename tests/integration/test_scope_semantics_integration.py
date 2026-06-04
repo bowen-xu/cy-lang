@@ -55,6 +55,67 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_type_variant"), 2)
 
+    def test_match_union_type_case_matches_any_variant_member(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64 | str | bool = "cy"
+                result = 0
+                match value:
+                    case int64 | str:
+                        result = 42
+                    case _:
+                        result = 7
+                return result
+        """)
+
+        self.assertIn("variant_tag", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_union_type_case"), 42)
+
+    def test_match_class_union_type_case_matches_any_class_variant_member(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    pass
+
+            class B:
+                def __init__(self):
+                    pass
+
+            class C:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                value: A | B | C = B()
+                match value:
+                    case A | B:
+                        return 42
+                    case _:
+                        return 7
+        """)
+
+        self.assertIn("variant_tag", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_class_union_type_case"), 42)
+
+    def test_match_union_type_case_binding_keeps_whole_subject_variant(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64 | str | bool = "cy"
+                match value:
+                    case int64 | str as item:
+                        if isinstance(item, str):
+                            return 42
+                        return 7
+                    case _:
+                        return 0
+        """)
+
+        self.assertIn("variant_tag", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_union_type_binding_subject"), 42)
+
     def test_match_type_case_narrows_named_variant_subject_in_body(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -2176,6 +2237,18 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                     return value
             """)
 
+    def test_static_false_boolean_while_condition_skips_body_lowering(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                subject = 1
+                while isinstance(subject, float64) and True:
+                    return subject + True
+                return 7
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "static_false_bool_while_skips_body"), 7)
+
     def test_while_true_without_break_assignment_does_not_definitely_assign_value(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
@@ -2198,6 +2271,20 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "while_true_break_definite_assignment"), 7)
+
+    def test_static_true_boolean_while_condition_lowers_as_loop(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                subject = 1
+                value: int64
+                while isinstance(subject, int64) and True:
+                    value = 8
+                    break
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "static_true_bool_while_break"), 8)
 
     def test_while_true_if_break_path_definitely_assigns_value(self):
         module, ir = compile_source("""
@@ -2467,6 +2554,37 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 FLAG: const[bool] = False
                 outer: int64
                 if FLAG:
+                    y = outer
+                else:
+                    outer = 2
+                return outer
+        """)
+
+        self.assertIsNotNone(module)
+
+    def test_static_isinstance_true_unreachable_else_does_not_trigger_outer_read_local_write_ambiguity(self):
+        module = load_source("""
+            outer: int64 = 1
+
+            def main() -> int64:
+                subject: int64 = 1
+                if isinstance(subject, int64):
+                    y = outer
+                else:
+                    outer = 2
+                return y
+        """)
+
+        self.assertIsNotNone(module)
+
+    def test_static_boolean_unreachable_then_does_not_trigger_outer_read_local_write_ambiguity(self):
+        module = load_source("""
+            outer: int64 = 1
+
+            def main() -> int64:
+                subject: int64 = 1
+                outer: int64
+                if isinstance(subject, float64) and True:
                     y = outer
                 else:
                     outer = 2

@@ -41,6 +41,7 @@ class LvalueLoweringMixin:
                 "step": step_var,
                 "has_start": idx.start is not None,
                 "has_stop": idx.stop is not None,
+                "elem_type": obj_type.inner,
             }),
         ))
         return v, expr.resolved_type

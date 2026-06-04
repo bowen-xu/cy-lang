@@ -132,6 +132,30 @@ class AssignmentLoweringMixin:
         return None
 
     def _emit_destructor_for_address(self, addr: MirVar, typ) -> None:
+        if self._variant_needs_cleanup(typ):
+            self._emit_variant_destructor_for_addr(addr, self._canonical_type(typ))
+            return
+        if self._tuple_needs_cleanup(typ):
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.TUPLE_DESTROY,
+                lhs=MirOperand(kind="var", value=addr),
+                rhs=MirOperand(kind="const", value={"tuple_type": self._canonical_type(typ)}),
+            ))
+            return
+        if isinstance(self._canonical_type(typ), HirFuncType):
+            value_var = self._current_func.new_var("callable_cleanup")
+            value_var.type = typ
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=value_var,
+                lhs=MirOperand(kind="var", value=addr),
+            ))
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CALLABLE_FREE,
+                lhs=MirOperand(kind="var", value=value_var),
+                rhs=MirOperand(kind="const", value={"type": typ}),
+            ))
+            return
         cls_name = self._class_name_from_type(typ)
         if cls_name is None:
             return

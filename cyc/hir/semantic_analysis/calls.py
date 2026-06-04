@@ -17,6 +17,8 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirParam,
     HirPrimitiveType,
+    HirRefExpr,
+    HirRefType,
     HirType,
     HirUnresolvedType,
     HirVariantConsExpr,
@@ -208,6 +210,8 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             return self._bind_cref_argument(expr, expected_type)
         expr = self._coerce_type_object_value(expr, expected_type)
         expr = self._coerce_cref_rvalue(expr, expected_type)
+        if isinstance(expr, HirRefExpr) and isinstance(expected_type, HirRefType):
+            expr._expected_ref_type = expected_type
         if self._is_variant_target(expected_type) and not isinstance(expr, HirVariantConsExpr):
             return self._box_variant_expr(expected_type, expr)
         return expr

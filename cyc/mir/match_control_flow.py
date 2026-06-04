@@ -11,6 +11,7 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirPrimitiveType,
     HirTupleType,
+    HirUnionType,
     HirUnresolvedType,
     HirVariantType,
     PrimitiveKind,
@@ -211,7 +212,11 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
         if case.kind == "class":
             self._bind_match_class_case_value(subject_slot, subject_type, case)
             return
-        bind_type = subject_type if case.kind in ("wildcard", "literal") else case.pattern_type
+        bind_type = (
+            subject_type
+            if case.kind in ("wildcard", "literal") or isinstance(case.pattern_type, HirUnionType)
+            else case.pattern_type
+        )
         subject_alias = self._lower_match_binding_subject_addr(subject_slot, bind_type, case)
         if subject_alias is not None:
             self._var_map[case.bind_name] = subject_alias
@@ -341,6 +346,9 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
 
     def _lower_match_binding_value_for_subject_type(self, subject_type, subject_value: MirVar, bind_type) -> MirVar:
         subject_type = self._canonical_type(subject_type)
+        bind_type = self._canonical_type(bind_type)
+        if repr(subject_type) == repr(bind_type):
+            return subject_value
         if isinstance(subject_type, HirVariantType):
             member_index = self._variant_member_index(subject_type, bind_type)
             if member_index is None:

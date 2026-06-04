@@ -137,6 +137,11 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             return None
 
     def _lower_static_condition_effects(self, expr) -> None:
+        try:
+            eval_const_expr(expr)
+            return
+        except ConstEvalError:
+            pass
         if isinstance(expr, HirUnaryOp) and expr.op == "not":
             self._lower_static_condition_effects(expr.operand)
             return
@@ -219,6 +224,14 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         self._preallocate_variant_union_locals(stmt)
 
     def _lower_while(self, stmt: HirWhile):
+        cond_value = self._static_condition_bool(stmt.cond)
+        if cond_value is False:
+            self._lower_static_condition_effects(stmt.cond)
+            return
+        if cond_value is True:
+            self._lower_static_true_while(stmt)
+            return
+
         mf = self._current_func
         cond_block = mf.new_block("while_cond")
         body_block = mf.new_block("while_body")
@@ -249,6 +262,43 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind='const', value=cond_block.label),
+            )
+
+        self._current_block = merge_block
+        self._loop_stack.pop()
+
+    def _lower_static_true_while(self, stmt: HirWhile) -> None:
+        mf = self._current_func
+        cond_block = mf.new_block("while_cond")
+        body_block = mf.new_block("while_body")
+        merge_block = mf.new_block("while_merge")
+
+        self._loop_stack.append(self._loop_info(merge_block.label, cond_block.label))
+
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=cond_block.label),
+        )
+
+        self._current_block = cond_block
+        self._lower_static_condition_effects(stmt.cond)
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=body_block.label),
+            )
+
+        self._current_block = body_block
+        self._enter_scope()
+        for s in stmt.body:
+            self._lower_stmt(s)
+            if self._current_block.terminator is not None:
+                break
+        self._leave_scope()
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=cond_block.label),
             )
 
         self._current_block = merge_block

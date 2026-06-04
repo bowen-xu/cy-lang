@@ -60,6 +60,8 @@ class CleanupLoweringMixin:
                 self._emit_class_destructor(var_name, metadata)
             elif kind == "variant":
                 self._emit_variant_destructor(var_name, metadata)
+            elif kind == "tuple":
+                self._emit_tuple_destructor(var_name, metadata)
             elif kind in {"list", "dict", "set"}:
                 self._emit_container_free(var_name, kind, metadata)
             elif kind == "callable":
@@ -160,6 +162,16 @@ class CleanupLoweringMixin:
             rhs=MirOperand(kind="const", value={"variant_type": variant_type}),
         ))
 
+    def _emit_tuple_destructor(self, var_name: str, tuple_type: HirTupleType) -> None:
+        alloc = self._alloc_for_name(var_name)
+        if not alloc:
+            return
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.TUPLE_DESTROY,
+            lhs=MirOperand(kind="var", value=alloc),
+            rhs=MirOperand(kind="const", value={"tuple_type": tuple_type}),
+        ))
+
     def _alloc_for_name(self, name: str):
         alloc = self._var_map.get(name)
         if alloc is not None:
@@ -184,6 +196,11 @@ class CleanupLoweringMixin:
         typ = self._canonical_type(typ)
         if self._variant_needs_cleanup(typ):
             self._cleanup_vars.append(("variant", name, typ))
+
+    def _register_owned_tuple(self, name: str, typ) -> None:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirTupleType) and self._tuple_needs_cleanup(typ):
+            self._cleanup_vars.append(("tuple", name, typ))
 
     def _register_owned_callable(self, name: str, typ) -> None:
         typ = self._canonical_type(typ)
@@ -233,6 +250,18 @@ class CleanupLoweringMixin:
             return any(self._type_needs_cleanup(element) for element in typ.elements)
         if isinstance(typ, HirVariantType):
             return self._variant_needs_cleanup(typ)
+        return False
+
+    def _tuple_needs_cleanup(self, typ) -> bool:
+        typ = self._canonical_type(typ)
+        return isinstance(typ, HirTupleType) and any(self._tuple_member_needs_cleanup(element) for element in typ.elements)
+
+    def _tuple_member_needs_cleanup(self, typ) -> bool:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirFuncType):
+            return True
+        if isinstance(typ, HirTupleType):
+            return self._tuple_needs_cleanup(typ)
         return False
 
     def _discard_class_cleanup_for_var(self, var) -> None:

@@ -37,7 +37,7 @@ class SetContainerCodegenMixin:
             self._bind_mir_var(instr.dest, set_ptr)
             for value_var in meta.get("values", []):
                 value = self._get_operand(MirOperand(kind="var", value=value_var))
-                value = self._retain_callable_for_container_value(value, meta.get("elem_type"), value_var)
+                value = self._retain_value_for_container_boundary(value, meta.get("elem_type"), value_var)
                 self._emit_set_add(set_ptr, value, elem_type)
             return True
 
@@ -45,7 +45,7 @@ class SetContainerCodegenMixin:
             set_ptr = self._get_operand(instr.lhs)
             value_var = meta.get("value")
             value = self._get_operand(MirOperand(kind="var", value=value_var))
-            value = self._retain_callable_for_container_value(value, meta.get("elem_type"), value_var)
+            value = self._retain_value_for_container_boundary(value, meta.get("elem_type"), value_var)
             self._emit_set_add(set_ptr, value, self._llvm_type(meta.get("elem_type")))
             return True
 

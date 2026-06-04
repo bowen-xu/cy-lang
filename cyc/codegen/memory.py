@@ -6,7 +6,7 @@ import sys
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirFuncType, HirRefType
+from cyc.hir.nodes import HirFuncType, HirRefType, HirTupleType
 from cyc.mir.ir import Opcode
 
 
@@ -73,9 +73,39 @@ class MemoryCodegenMixin:
                         lhs_var._callable_env_moved = True
                     else:
                         src = self._emit_callable_copy_value(src, lhs_var.type)
+                elif (
+                    isinstance(getattr(lhs_var, "type", None), HirTupleType)
+                    and not bool(getattr(lhs_var, "_address_value", False))
+                ):
+                    src = self._retain_tuple_for_value_boundary(src, lhs_var.type, lhs_var)
             self._builder.store(src, dst)
         else:
             self._builder.store(src, dst)
+
+    def _retain_tuple_for_value_boundary(self, tuple_value: ll.Value, tuple_type: HirTupleType, source_var=None) -> ll.Value:
+        if hasattr(tuple_value.type, "pointee"):
+            tuple_value = self._builder.load(tuple_value, name="tuple_value")
+        if bool(getattr(source_var, "_tuple_env_owned", False)):
+            source_var._tuple_env_moved = True
+            return tuple_value
+        return self._emit_tuple_copy_value(tuple_value, tuple_type)
+
+    def _emit_tuple_copy_value(self, tuple_value: ll.Value, tuple_type: HirTupleType) -> ll.Value:
+        copied = tuple_value
+        for index, element_type in enumerate(tuple_type.elements):
+            copied = self._emit_tuple_element_copy(copied, index, element_type)
+        return copied
+
+    def _emit_tuple_element_copy(self, tuple_value: ll.Value, index: int, element_type) -> ll.Value:
+        if isinstance(element_type, HirFuncType):
+            element = self._builder.extract_value(tuple_value, index, name="tuple_copy_callable")
+            copied = self._emit_callable_copy_value(element, element_type)
+            return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
+        if isinstance(element_type, HirTupleType):
+            element = self._builder.extract_value(tuple_value, index, name="tuple_copy_nested")
+            copied = self._emit_tuple_copy_value(element, element_type)
+            return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
+        return tuple_value
 
     def _coerce_store_value(self, src: ll.Value, dst_pointee: ll.Type) -> ll.Value:
         if hasattr(src.type, "pointee") and str(src.type.pointee) == str(dst_pointee):

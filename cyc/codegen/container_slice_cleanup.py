@@ -18,7 +18,7 @@ class ContainerSliceCleanupCodegenMixin:
         has_stop: bool,
         elem_hir_type,
     ) -> None:
-        dtor = self._class_dtor_for_type(elem_hir_type)
+        dtor = self._cleanup_fn_for_type(elem_hir_type)
         if dtor is None:
             return
         len_fn = self._llvm_module.get_global("cy_list_len")
@@ -174,7 +174,11 @@ class ContainerSliceCleanupCodegenMixin:
         self._builder.position_at_end(body_block)
         raw = self._builder.call(get_fn, [list_ptr, idx], name=f"{name}_elem_raw")
         elem_ptr = self._builder.bitcast(raw, ll.PointerType(elem_type), name=f"{name}_elem")
-        self._builder.call(dtor, [elem_ptr])
+        dtor_arg_type = dtor.function_type.args[0]
+        dtor_arg = raw if dtor_arg_type == ll.PointerType(self._int8) else elem_ptr
+        if dtor_arg.type != dtor_arg_type:
+            dtor_arg = self._coerce_value_to_type(dtor_arg, dtor_arg_type)
+        self._builder.call(dtor, [dtor_arg])
         next_idx = self._builder.add(idx, step, name=f"{name}_next_idx")
         self._builder.store(next_idx, idx_slot)
         self._builder.branch(cond_block)

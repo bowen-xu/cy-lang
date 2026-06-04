@@ -9,6 +9,7 @@ from cyc.hir.nodes import (
     HirArrayType,
     HirArrayConsExpr,
     HirCall,
+    HirCrefExpr,
     HirConstType,
     HirCrefType,
     HirDictLiteral,
@@ -20,6 +21,7 @@ from cyc.hir.nodes import (
     HirListType,
     HirNameRef,
     HirPrimitiveType,
+    HirRefExpr,
     HirRefType,
     HirSetLiteral,
     HirSetType,
@@ -117,11 +119,17 @@ class VariantTypeSupportMixin:
             self._check_assignable(self._variant_target_type(target_type), value_type)
             return value
 
+        variant_type = self._variant_target_type(target_type)
         boxed = HirVariantConsExpr(
-            variant_type=self._variant_target_type(target_type),
+            variant_type=variant_type,
             value=value,
         )
         self._infer_expr(boxed)
+        selected_member = variant_type.members[boxed.selected_index]
+        if isinstance(value, HirRefExpr) and isinstance(self._resolve_type(selected_member), HirRefType):
+            value._expected_ref_type = self._resolve_type(selected_member)
+        if isinstance(value, HirCrefExpr) and isinstance(self._resolve_type(selected_member), HirCrefType):
+            value._expected_cref_type = self._resolve_type(selected_member)
         return boxed
 
     def _coerce_variant_type_object_value(self, target_type: HirType, value: HirExpression) -> HirExpression:
@@ -184,6 +192,10 @@ class VariantTypeSupportMixin:
                     expected_type.size = actual_type.size
             expr.resolved_type = expected_type
             return expr
+        if isinstance(expr, HirRefExpr) and isinstance(expected_type, HirRefType):
+            expr._expected_ref_type = expected_type
+        if isinstance(expr, HirCrefExpr) and isinstance(expected_type, HirCrefType):
+            expr._expected_cref_type = expected_type
         return self._coerce_argument_expr(expr, expected_type)
 
     def _infer_storage_expr(self, expr: HirExpression, expected_type: HirType) -> HirExpression:

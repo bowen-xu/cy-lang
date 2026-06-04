@@ -156,6 +156,51 @@ class VariantCodegenMixin:
             variant_ptr = slot
         self._emit_variant_destroy_for_ptr(variant_ptr, variant_type)
 
+    def _emit_tuple_copy(self, instr) -> None:
+        tuple_value = self._get_operand(instr.lhs)
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        tuple_type = meta.get("type") or getattr(instr.dest, "type", None)
+        if hasattr(tuple_value.type, "pointee"):
+            tuple_value = self._builder.load(tuple_value, name="tuple_copy_value")
+        if isinstance(tuple_type, HirTupleType):
+            tuple_value = self._emit_tuple_copy_value(tuple_value, tuple_type)
+        self._bind_mir_var(instr.dest, tuple_value)
+        instr.dest._tuple_env_owned = isinstance(tuple_type, HirTupleType)
+
+    def _emit_tuple_destroy(self, instr) -> None:
+        tuple_ptr = self._get_operand(instr.lhs)
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        tuple_type = meta.get("tuple_type")
+        if not isinstance(tuple_type, HirTupleType):
+            return
+        if not hasattr(tuple_ptr.type, "pointee"):
+            slot = self._builder.alloca(self._llvm_type(tuple_type), name="tuple_destroy_slot")
+            self._builder.store(tuple_ptr, slot)
+            tuple_ptr = slot
+        self._emit_tuple_destroy_for_ptr(tuple_ptr, tuple_type, callable_only=True)
+
+    def _emit_tuple_destroy_for_ptr(self, tuple_ptr, tuple_type: HirTupleType, *, callable_only: bool = False) -> None:
+        for index, element_type in reversed(list(enumerate(tuple_type.elements))):
+            if callable_only:
+                needs_cleanup = self._tuple_member_needs_callable_cleanup(element_type)
+            else:
+                needs_cleanup = self._variant_member_type_needs_cleanup(element_type)
+            if not needs_cleanup:
+                continue
+            elem_ptr = self._builder.gep(
+                tuple_ptr,
+                [ll.Constant(self._int32, 0), ll.Constant(self._int32, index)],
+                name="tuple_destroy_elem_ptr",
+            )
+            self._emit_owned_value_cleanup_from_ptr(elem_ptr, element_type, callable_only=callable_only)
+
+    def _tuple_member_needs_callable_cleanup(self, member_type) -> bool:
+        if isinstance(member_type, HirFuncType):
+            return True
+        if isinstance(member_type, HirTupleType):
+            return any(self._tuple_member_needs_callable_cleanup(element) for element in member_type.elements)
+        return False
+
     def _emit_variant_destroy_for_ptr(self, variant_ptr, variant_type) -> None:
         variant_type = normalize_variant_type(variant_type, lambda typ: typ)
         class_members = [
@@ -263,7 +308,9 @@ class VariantCodegenMixin:
             return any(self._variant_member_type_needs_cleanup(element) for element in member_type.elements)
         return False
 
-    def _emit_owned_value_cleanup_from_ptr(self, typed_ptr, member_type) -> None:
+    def _emit_owned_value_cleanup_from_ptr(self, typed_ptr, member_type, *, callable_only: bool = False) -> None:
+        if callable_only and not self._tuple_member_needs_callable_cleanup(member_type):
+            return
         if isinstance(member_type, HirUnresolvedType) and member_type.name in self._class_types:
             dtor = self._func_cache.get(f"{member_type.name}____del__")
             if dtor is not None:
@@ -281,15 +328,7 @@ class VariantCodegenMixin:
         elif isinstance(member_type, HirVariantType):
             self._emit_variant_destroy_for_ptr(typed_ptr, member_type)
         elif isinstance(member_type, HirTupleType):
-            for index, element_type in reversed(list(enumerate(member_type.elements))):
-                if not self._variant_member_type_needs_cleanup(element_type):
-                    continue
-                elem_ptr = self._builder.gep(
-                    typed_ptr,
-                    [ll.Constant(self._int32, 0), ll.Constant(self._int32, index)],
-                    name="variant_destroy_tuple_elem_ptr",
-                )
-                self._emit_owned_value_cleanup_from_ptr(elem_ptr, element_type)
+            self._emit_tuple_destroy_for_ptr(typed_ptr, member_type, callable_only=callable_only)
 
     def _llvm_variant_type(self, hir_type) -> ll.LiteralStructType:
         if isinstance(hir_type, HirUnionType):

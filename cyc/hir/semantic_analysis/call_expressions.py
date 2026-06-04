@@ -248,8 +248,9 @@ class CallExpressionInferenceMixin:
         coerced_args = []
         for arg, param_type in zip(expr.args, func_type.params):
             self._infer_expr(arg)
-            arg = self._coerce_argument_expr(arg, param_type)
-            self._check_assignable(self._callable_runtime_param_type(param_type), arg.resolved_type)
+            runtime_param_type = self._callable_runtime_param_type(param_type)
+            arg = self._coerce_argument_expr(arg, runtime_param_type)
+            self._check_assignable(runtime_param_type, arg.resolved_type)
             coerced_args.append(arg)
         expr.args = coerced_args
         expr.resolved_type = self._resolve_type(func_type.return_type) if func_type.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)

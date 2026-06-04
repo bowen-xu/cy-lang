@@ -138,6 +138,15 @@ class VariantLoweringMixin:
             ))
         else:
             variant_value, _ = self._lower_expr(expr.callee.obj)
+            if self._variant_method_needs_member_addr(cases):
+                variant_addr = self._current_func.new_var("variant_method_value_addr")
+                variant_addr.type = expr.callee.obj.resolved_type
+                self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=variant_addr))
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=variant_value),
+                    rhs=MirOperand(kind="var", value=variant_addr),
+                ))
         result_type = expr.resolved_type
         needs_result_slot = result_type is not None and not self._is_none_type(result_type)
         result_slot = None
@@ -241,9 +250,12 @@ class VariantLoweringMixin:
         return result
 
     def _variant_method_object_addr(self, obj) -> MirVar | None:
-        if isinstance(obj, HirNameRef):
+        if self._is_lowerable_lvalue_expr(obj):
             return self._lower_lvalue_addr(obj)
         return None
+
+    def _variant_method_needs_member_addr(self, cases) -> bool:
+        return any(self._is_class_value_variant_member(member_type) for _, member_type, _ in cases)
 
     def _emit_variant_method_receiver(
         self,

@@ -155,6 +155,12 @@ class LLVMCodeGen(
         elif instr.opcode == Opcode.VARIANT_DESTROY:
             self._emit_variant_destroy(instr)
 
+        elif instr.opcode == Opcode.TUPLE_COPY:
+            self._emit_tuple_copy(instr)
+
+        elif instr.opcode == Opcode.TUPLE_DESTROY:
+            self._emit_tuple_destroy(instr)
+
         elif instr.opcode == Opcode.TRAP:
             panic = self._llvm_module.get_global("cy_panic_null_ref")
             self._builder.call(panic, [])
