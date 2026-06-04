@@ -393,6 +393,73 @@ class VrefIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_protocol_default_method_satisfies_structural_requirement(self):
+        module, ir = compile_source("""
+            protocol Scored:
+                def score(self) -> int64:
+                    return 7
+
+            class Entry:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                e = Entry()
+                s: Scored = e
+                return s.score()
+        """)
+
+        self.assertIn('define i64 @"cy_protocol_default_Scored_score"', ir)
+        self.assertIn('__cy_vtable_Entry_as_Scored', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_default_method"), 7)
+
+    def test_protocol_default_method_uses_class_override_when_present(self):
+        module, ir = compile_source("""
+            protocol Scored:
+                def score(self) -> int64:
+                    return 7
+
+            class Entry:
+                def __init__(self):
+                    pass
+
+                def score(self) -> int64:
+                    return 11
+
+            def main() -> int64:
+                e = Entry()
+                s: Scored = e
+                return s.score()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_default_override"), 11)
+
+    def test_protocol_default_method_can_call_other_protocol_requirement(self):
+        module, ir = compile_source("""
+            protocol Scored:
+                def base(self) -> int64
+
+                def score(self) -> int64:
+                    return self.base() + 5
+
+            class Entry:
+                def __init__(self):
+                    pass
+
+                def base(self) -> int64:
+                    return 8
+
+            def main() -> int64:
+                e = Entry()
+                s: Scored = e
+                return s.score()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_default_calls_requirement"), 13)
+
     def test_protocol_can_extend_parent_protocol_requirements(self):
         module, ir = compile_source("""
             protocol Speaker:
@@ -460,6 +527,304 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertIn('__cy_vtable_Entry_as_Ranked', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "protocol_multiple_parents"), 22)
+
+    def test_protocol_inherits_default_method_from_parent_protocol(self):
+        module, ir = compile_source("""
+            protocol Named:
+                def name_len(self) -> int64
+
+            protocol Scored:
+                def score(self) -> int64:
+                    return 9
+
+            protocol Ranked(Named, Scored):
+                def rank(self) -> int64
+
+            class Entry:
+                def __init__(self):
+                    pass
+
+                def name_len(self) -> int64:
+                    return 3
+
+                def rank(self) -> int64:
+                    return 4
+
+            def main() -> int64:
+                e = Entry()
+                r: Ranked = e
+                return r.name_len() + r.score() + r.rank()
+        """)
+
+        self.assertIn('__cy_vtable_Entry_as_Ranked', ir)
+        self.assertIn('__cy_vtable_Entry_as_Scored', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_inherited_default"), 16)
+
+    def test_protocol_associated_type_requirement_is_satisfied_by_class_binding(self):
+        module, ir = compile_source("""
+            protocol Container:
+                type Item
+
+                def value(self) -> int64
+
+            class Box:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def value(self) -> int64:
+                    return 42
+
+            def dyn(x: Container) -> int64:
+                return x.value()
+
+            def main() -> int64:
+                box = Box()
+                return dyn(box)
+        """)
+
+        self.assertIsNotNone(function(module, "dyn"))
+        self.assertIn('__cy_vtable_Box_as_Container', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_associated_type_requirement"), 42)
+
+    def test_protocol_associated_type_requirement_rejects_missing_class_binding(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                protocol Container:
+                    type Item
+
+                    def value(self) -> int64
+
+                class Box:
+                    def __init__(self):
+                        pass
+
+                    def value(self) -> int64:
+                        return 42
+
+                def dyn(x: Container) -> int64:
+                    return x.value()
+
+                def main() -> int64:
+                    box = Box()
+                    return dyn(box)
+            """)
+
+    def test_protocol_inherits_associated_type_requirement(self):
+        module, ir = compile_source("""
+            protocol Container:
+                type Item
+
+            protocol ScoredContainer(Container):
+                def score(self) -> int64
+
+            class Box:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def score(self) -> int64:
+                    return 7
+
+            def dyn(x: ScoredContainer) -> int64:
+                return x.score()
+
+            def main() -> int64:
+                box = Box()
+                return dyn(box)
+        """)
+
+        self.assertIn('__cy_vtable_Box_as_ScoredContainer', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_inherited_associated_type"), 7)
+
+    def test_protocol_associated_type_signature_rejects_runtime_vref(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                protocol Readable:
+                    type Item
+
+                    def get(self) -> Self.Item
+
+                class Box:
+                    type Item = int64
+
+                    def __init__(self):
+                        pass
+
+                    def get(self) -> int64:
+                        return 7
+
+                def dyn(x: Readable) -> int64:
+                    return 0
+
+                def main() -> int64:
+                    box = Box()
+                    return dyn(box)
+            """)
+
+    def test_protocol_associated_type_default_allows_runtime_vref(self):
+        module, ir = compile_source("""
+            protocol Readable:
+                type Item = int64
+
+                def get(self) -> Self.Item
+
+            class Box:
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            def dyn(x: Readable) -> int64:
+                return x.get()
+
+            def main() -> int64:
+                box = Box()
+                return dyn(box)
+        """)
+
+        self.assertIn('__cy_vtable_Box_as_Readable', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_associated_type_default_vref"), 7)
+
+    def test_protocol_associated_type_default_runtime_vref_rejects_overridden_binding(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                protocol Readable:
+                    type Item = int64
+
+                    def get(self) -> Self.Item
+
+                class Box:
+                    type Item = str
+
+                    def __init__(self):
+                        pass
+
+                    def get(self) -> str:
+                        return "ok"
+
+                def dyn(x: Readable) -> int64:
+                    return 0
+
+                def main() -> int64:
+                    box = Box()
+                    return dyn(box)
+            """)
+
+    def test_protocol_associated_type_constraint_allows_runtime_vref_without_default(self):
+        module, ir = compile_source("""
+            protocol Readable:
+                type Item
+
+                def get(self) -> Self.Item
+
+            class Box:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            def dyn(x: Readable[Item = int64]) -> int64:
+                return x.get()
+
+            def main() -> int64:
+                box = Box()
+                return dyn(box)
+        """)
+
+        self.assertIsNotNone(function(module, "dyn"))
+        self.assertIn('__cy_vtable_Box_as_Readable__Item_int64', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_associated_type_constrained_vref"), 7)
+
+    def test_protocol_associated_type_constraint_rejects_mismatched_class_binding(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                protocol Readable:
+                    type Item
+
+                    def get(self) -> Self.Item
+
+                class Box:
+                    type Item = str
+
+                    def __init__(self):
+                        pass
+
+                    def get(self) -> str:
+                        return "ok"
+
+                def dyn(x: Readable[Item = int64]) -> int64:
+                    return 0
+
+                def main() -> int64:
+                    box = Box()
+                    return dyn(box)
+            """)
+
+    def test_protocol_associated_type_constraint_rejects_unknown_binding_name(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                protocol Readable:
+                    type Item
+
+                    def get(self) -> Self.Item
+
+                def dyn(x: Readable[Other = int64]) -> int64:
+                    return 0
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_protocol_associated_type_constraint_filters_runtime_isinstance(self):
+        module, ir = compile_source("""
+            protocol Readable:
+                type Item
+
+                def get(self) -> Self.Item
+
+            class IntBox:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            class StrBox:
+                type Item = str
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> str:
+                    return "ok"
+
+            def check(x: Readable[Item = str]) -> int64:
+                if isinstance(x, Readable[Item = int64]):
+                    return 1
+                return 2
+
+            def main() -> int64:
+                box = StrBox()
+                return check(box)
+        """)
+
+        self.assertIn('__cy_vtable_StrBox_as_Readable__Item_str', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_associated_type_constrained_isinstance"), 2)
 
     def test_protocol_inherited_requirement_is_checked_for_explicit_impl(self):
         with self.assertRaises(ModuleLoadError):

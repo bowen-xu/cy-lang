@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirNameRef
+from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirNameRef, HirTypeObjectType, HirUnresolvedType, HirVarDecl
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -16,9 +16,28 @@ class ConstructorCallLoweringMixin:
         if not isinstance(call.callee, HirNameRef):
             return None
         target = call.callee.resolved_def
+        if isinstance(target, HirVarDecl) and isinstance(getattr(target, "_class_alias", None), HirClass):
+            target = target._class_alias
         if not isinstance(target, HirClass):
             return None
         return getattr(target, "_method_defs", {}).get("__init__")
+
+    def _constructor_class_for_call(self, call: HirCall) -> HirClass | None:
+        target_class = getattr(call, "_type_object_constructor_class", None)
+        if isinstance(target_class, HirClass):
+            return target_class
+        if not isinstance(call.callee, HirNameRef):
+            return None
+        target = call.callee.resolved_def
+        if isinstance(target, HirVarDecl) and isinstance(getattr(target, "_class_alias", None), HirClass):
+            target = target._class_alias
+        if isinstance(target, HirVarDecl):
+            target_type = getattr(target, "resolved_type", None)
+            if isinstance(target_type, HirTypeObjectType):
+                inner = target_type.inner
+                if isinstance(inner, HirUnresolvedType):
+                    return self._classes.get(inner.name)
+        return target if isinstance(target, HirClass) else None
 
     def _constructor_name(self, class_name: str, ctor: HirFunction | None) -> str:
         if ctor is not None:

@@ -166,8 +166,7 @@ def _namespace_import(imported: HirModule, imp) -> HirModule:
     namespace.name = module_alias
     namespace.declarations = [
         clone_imported_decl(decl)
-        for decl in imported.declarations
-        if is_exportable_decl(decl)
+        for _public_name, decl in iter_exported_decls(imported)
     ]
     namespace._imported = True
     return namespace

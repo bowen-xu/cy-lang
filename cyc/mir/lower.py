@@ -105,6 +105,8 @@ class MirLowerer(
     def _lower_stmt(self, stmt: HirStatement):
         if isinstance(stmt, HirVarDecl):
             self._lower_var_decl(stmt)
+        elif isinstance(stmt, HirTypeAlias):
+            pass
         elif isinstance(stmt, HirReturn):
             self._lower_return(stmt)
         elif isinstance(stmt, HirExprStmt):
@@ -162,6 +164,7 @@ class MirLowerer(
         saved_exc_state = self._exc_state
         check_label = frame_or_body.get("check_label") if isinstance(frame_or_body, dict) else None
         finally_exc_state = frame_or_body.get("exc_state") if isinstance(frame_or_body, dict) else None
+        pending_exception_state = frame_or_body.get("pending_exception_state") if isinstance(frame_or_body, dict) else None
         if isinstance(frame_or_body, dict) and saved_stack and saved_stack[-1] is frame_or_body:
             self._finally_stack = saved_stack[:-1]
         elif isinstance(frame_or_body, dict):
@@ -173,6 +176,7 @@ class MirLowerer(
         if finally_exc_state is not None:
             self._exc_state = finally_exc_state
         try:
+            self._finally_pending_exception_stack.append(pending_exception_state)
             self._enter_scope()
             for stmt in body:
                 if self._current_block.terminator is not None:
@@ -180,11 +184,15 @@ class MirLowerer(
                 self._lower_stmt(stmt)
             self._leave_scope()
         finally:
+            self._finally_pending_exception_stack.pop()
             self._finally_stack = saved_stack
             self._try_stack = saved_try_stack
             self._exc_state = saved_exc_state
 
     def _lower_return(self, stmt: HirReturn):
+        self._emit_finally_override_exception_cleanup()
+        if self._current_block.terminator is not None:
+            return
         mf = self._current_func
         if stmt.value:
             val, val_type = self._lower_expr(stmt.value)

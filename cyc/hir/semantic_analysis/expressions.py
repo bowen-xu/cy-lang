@@ -34,6 +34,8 @@ class ExpressionInferenceMixin:
                         params=[param.type_annotation or HirUnresolvedType(name="?") for param in func.params],
                         return_type=func.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
                     )
+                elif isinstance(expr.resolved_def, (HirClass, HirProtocol)):
+                    expr.resolved_type = HirTypeObjectType(inner=HirUnresolvedType(name=expr.resolved_def.name))
             elif expr.name in BUILTIN_CALL_NAMES or expr.name in BUILTIN_EXCEPTIONS or self._grounding.is_function(expr.name):
                 pass
             else:
@@ -62,11 +64,15 @@ class ExpressionInferenceMixin:
             self._infer_expr(expr.expr)
             if self._is_except_exception_binding_expr(expr.expr):
                 expr._except_exception_runtime_check = True
+            elif self._is_exception_record_type(self._resolve_type(expr.expr.resolved_type)):
+                expr._exception_record_runtime_check = True
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         elif isinstance(expr, HirTypeExpr):
             self._infer_expr(expr.expr)
             if self._is_except_exception_binding_expr(expr.expr):
                 expr._except_exception_runtime_type = True
+            elif self._is_exception_record_type(self._resolve_type(expr.expr.resolved_type)):
+                expr._exception_record_runtime_type = True
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         elif isinstance(expr, HirHasattr):
             self._infer_expr(expr.obj)

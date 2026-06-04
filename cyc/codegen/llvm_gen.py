@@ -163,6 +163,18 @@ class LLVMCodeGen(
         elif instr.opcode == Opcode.STR_LEN:
             self._emit_str_len(instr)
 
+        elif instr.opcode == Opcode.STR_BYTE_AT:
+            self._emit_str_byte_at(instr)
+
+        elif instr.opcode == Opcode.STR_BYTE_SLICE:
+            self._emit_str_byte_slice(instr)
+
+        elif instr.opcode == Opcode.STR_CODEPOINT_AT:
+            self._emit_str_codepoint_at(instr)
+
+        elif instr.opcode == Opcode.STR_CODEPOINT_LEN:
+            self._emit_str_codepoint_len(instr)
+
         elif self._emit_call_instr(instr):
             pass
 

@@ -25,6 +25,7 @@ from cyc.hir.nodes import (
     HirWhile,
     PrimitiveKind,
 )
+from cyc.hir.protocol_defaults import protocol_default_function
 from cyc.mir.exception_abi import (
     ExceptionStateSlots,
     HiddenExceptionStateParam,
@@ -74,6 +75,7 @@ class FunctionLoweringMixin:
         self._grounding = grounding_for_module(hir_module.name)
         self._build_class_fields(hir_module)
         self._nested_functions = []
+        self._lowered_protocol_default_names = set()
         self._module_global_decls = self._collect_module_global_decls(hir_module)
         self._exception_abi_function_names = self._collect_exception_abi_function_names(hir_module)
         mir = MirModule(name=hir_module.name)
@@ -88,12 +90,23 @@ class FunctionLoweringMixin:
                 mir.functions.append(mir_func)
             elif isinstance(decl, HirClass):
                 self._lower_class(decl, mir)
+            elif isinstance(decl, HirProtocol):
+                self._lower_protocol_defaults(decl, mir)
         if self._needs_module_lifecycle_functions():
             mir.functions.append(self._lower_module_init_function())
             mir.functions.append(self._lower_module_fini_function())
         mir.functions.extend(self._nested_functions)
         self._patch_exception_abi_calls(mir)
         return mir
+
+    def _lower_protocol_defaults(self, protocol: HirProtocol, mir: MirModule) -> None:
+        for method in getattr(protocol, "_all_methods", protocol.methods):
+            default_func = protocol_default_function(protocol, method)
+            if default_func is not None:
+                if default_func.name in self._lowered_protocol_default_names:
+                    continue
+                self._lowered_protocol_default_names.add(default_func.name)
+                mir.functions.append(self._lower_function(default_func))
 
     def _collect_exception_abi_function_names(self, hir_module: HirModule) -> set[str]:
         names: set[str] = set()
@@ -105,6 +118,11 @@ class FunctionLoweringMixin:
                             continue
                         if method_uses_exception_abi(member):
                             names.add(f"{decl.name}__{member.name}")
+                elif isinstance(decl, HirProtocol):
+                    for method in getattr(decl, "_all_methods", decl.methods):
+                        default_func = protocol_default_function(decl, method)
+                        if default_func is not None and function_uses_exception_abi(default_func):
+                            names.add(default_func.name)
                 continue
             if not function_uses_exception_abi(decl):
                 continue

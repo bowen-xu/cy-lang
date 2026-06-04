@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirRefType,
     HirSetType,
     HirTupleType,
+    HirTypeObjectType,
     HirUrefType,
     HirUnionType,
     HirUnresolvedType,
@@ -89,6 +90,8 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             return ll.PointerType(self._int8)
         if isinstance(hir_type, HirConstType):
             return self._llvm_type(hir_type.inner)
+        if isinstance(hir_type, HirTypeObjectType):
+            return self._int64
         if isinstance(hir_type, HirFuncType):
             return self._llvm_callable_type(hir_type)
         if isinstance(hir_type, HirTupleType):

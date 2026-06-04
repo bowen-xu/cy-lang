@@ -101,6 +101,15 @@ class HirConstType(HirType):
 
 
 @dataclass
+class HirTypeObjectType(HirType):
+    """Runtime type object value for a statically-known type."""
+    inner: HirType
+
+    def __repr__(self):
+        return f"type[{self.inner}]"
+
+
+@dataclass
 class HirFuncType(HirType):
     """Function type: (params) -> return_type"""
     params: list[HirType] = field(default_factory=list)
@@ -164,6 +173,29 @@ class HirUnionType(HirType):
 
     def __repr__(self):
         return " | ".join(repr(t) for t in self.members)
+
+
+@dataclass
+class HirAssociatedTypeRef(HirType):
+    """Reference to a protocol associated type such as Self.Item."""
+    protocol_name: str
+    name: str
+
+    def __repr__(self):
+        return f"{self.protocol_name}.{self.name}"
+
+
+@dataclass
+class HirConstrainedProtocolType(HirType):
+    """Runtime protocol existential with explicit associated type bindings."""
+    name: str
+    associated_types: dict[str, HirType] = field(default_factory=dict)
+
+    def __repr__(self):
+        bindings = ", ".join(
+            f"{name} = {typ}" for name, typ in self.associated_types.items()
+        )
+        return f"{self.name}[{bindings}]"
 
 
 # ============================================================
@@ -677,12 +709,33 @@ class HirClass(HirNode):
 
 
 @dataclass
+class HirAssociatedTypeDecl(HirNode):
+    """Associated type requirement or class binding."""
+    name: str
+    type_annotation: HirType | None = None
+
+    def __repr__(self):
+        return f"AssociatedType({self.name})"
+
+
+@dataclass
+class HirTypeAlias(HirStatement):
+    """Compile-time type alias."""
+    name: str
+    target_type: HirType
+
+    def __repr__(self):
+        return f"TypeAlias({self.name})"
+
+
+@dataclass
 class HirProtocolMethod(HirNode):
     """One method signature required by a structural protocol."""
     name: str
     generic_params: list[HirGenericParam] = field(default_factory=list)
     params: list[HirParam] = field(default_factory=list)
     return_type: HirType | None = None
+    body: list[HirStatement] = field(default_factory=list)
 
 
 @dataclass
@@ -691,6 +744,7 @@ class HirProtocol(HirNode):
     name: str
     generic_params: list[HirGenericParam] = field(default_factory=list)
     base_types: list[HirType] = field(default_factory=list)
+    associated_types: list[HirAssociatedTypeDecl] = field(default_factory=list)
     methods: list[HirProtocolMethod] = field(default_factory=list)
 
     def __repr__(self):

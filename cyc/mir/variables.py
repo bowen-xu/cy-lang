@@ -20,7 +20,10 @@ class VariableLoweringMixin:
                 if alloc:
                     if self._emit_class_assign_for_decl(decl, alloc):
                         return
-                    if self._variant_has_class_value_member(decl.resolved_type):
+                    if (
+                        self._variant_needs_cleanup(decl.resolved_type)
+                        and not getattr(decl, "_variant_union_initial_write", False)
+                    ):
                         self._emit_variant_destructor_for_addr(alloc, self._canonical_type(decl.resolved_type))
                     val, _ = self._lower_expr(decl.initializer)
                     self._current_block.instructions.append(MirInstr(
@@ -31,10 +34,11 @@ class VariableLoweringMixin:
             return
         
         # Check if constructor call
-        is_ctor = (decl.initializer and isinstance(decl.initializer, HirCall) and
-                   isinstance(decl.initializer.callee, HirNameRef) and
-                   decl.initializer.callee.resolved_def is not None and
-                   isinstance(decl.initializer.callee.resolved_def, HirClass))
+        is_ctor = (
+            decl.initializer
+            and isinstance(decl.initializer, HirCall)
+            and self._constructor_class_for_call(decl.initializer) is not None
+        )
         
         if is_ctor:
             self._lower_ctor_var_decl(decl)
@@ -45,6 +49,10 @@ class VariableLoweringMixin:
             self._lower_runtime_function_alias_decl(decl)
             return
         if getattr(decl, "_function_alias", None) is not None:
+            return
+        if getattr(decl, "_class_alias", None) is not None:
+            return
+        if getattr(decl, "_type_alias", None) is not None:
             return
 
         storage_type = self._dict_view_storage_type(decl_type)
@@ -142,7 +150,8 @@ class VariableLoweringMixin:
         """Lower a constructor call: p = Point(args)."""
         mf = self._current_func
         call = decl.initializer
-        class_name = call.callee.name
+        ctor_class = self._constructor_class_for_call(call)
+        class_name = ctor_class.name if ctor_class is not None else call.callee.name
 
         self._cleanup_vars.append(("class", decl.name, class_name))
 

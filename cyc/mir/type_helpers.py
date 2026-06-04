@@ -5,6 +5,7 @@ from __future__ import annotations
 from cyc.hir.nodes import (
     HirArrayType,
     HirBinOp,
+    HirConstrainedProtocolType,
     HirCrefType,
     HirDictType,
     HirListType,
@@ -136,32 +137,81 @@ class MirTypeHelperMixin:
             current_name = base_type.name
         return False
 
+    def _protocol_has_member(self, protocol_name: str, member_name: str) -> bool:
+        protocol = getattr(self, "_protocols", {}).get(protocol_name)
+        if protocol is None:
+            return False
+        for method in getattr(protocol, "_all_methods", getattr(protocol, "methods", [])):
+            if method.name == member_name:
+                return True
+        return False
+
     def _type_has_member(self, typ: HirType | None, member_name: str) -> bool:
         typ = self._canonical_type(typ)
         if isinstance(typ, (HirRefType, HirCrefType, HirVrefType)):
             return self._type_has_member(typ.inner, member_name)
         if isinstance(typ, HirPrimitiveType):
             return member_name == "__str__"
+        protocol_name = self._protocol_type_name(typ)
+        if protocol_name in getattr(self, "_protocols", {}):
+            return self._protocol_has_member(protocol_name, member_name)
         if isinstance(typ, HirUnresolvedType):
             return self._class_has_member(typ.name, member_name)
         return False
 
     def _is_runtime_protocol_type(self, typ: HirType | None) -> bool:
         typ = self._canonical_type(typ)
-        return isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_protocols", {})
+        return self._protocol_type_name(typ) in getattr(self, "_protocols", {})
 
-    def _type_satisfies_runtime_protocol(self, actual: HirType | None, protocol_type: HirUnresolvedType) -> bool:
+    def _protocol_type_name(self, typ: HirType | None) -> str | None:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirUnresolvedType):
+            return typ.name
+        if isinstance(typ, HirConstrainedProtocolType):
+            return typ.name
+        return None
+
+    def _protocol_runtime_key(self, typ: HirType | None) -> str | None:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirUnresolvedType):
+            return typ.name
+        if isinstance(typ, HirConstrainedProtocolType):
+            parts = [
+                f"{name}_{self._protocol_type_key(associated_type)}"
+                for name, associated_type in sorted(typ.associated_types.items())
+            ]
+            return typ.name + "__" + "__".join(parts)
+        return None
+
+    def _protocol_type_key(self, typ: HirType | None) -> str:
+        text = repr(self._canonical_type(typ))
+        for old, new in (("[", "_"), ("]", "_"), (", ", "_"), (" ", ""), ("=", "_"), ("|", "_or_"), (".", "_")):
+            text = text.replace(old, new)
+        return text
+
+    def _runtime_protocol_class_names(self, protocol_type: HirType | None) -> list[str]:
+        protocol_name = self._protocol_type_name(protocol_type)
+        protocol = getattr(self, "_protocols", {}).get(protocol_name)
+        if protocol is None:
+            return []
+        key = self._protocol_runtime_key(protocol_type)
+        if key is not None and key != protocol_name:
+            return list(getattr(protocol, "_runtime_class_names_by_key", {}).get(key, []))
+        return list(getattr(protocol, "_runtime_class_names", []))
+
+    def _type_satisfies_runtime_protocol(self, actual: HirType | None, protocol_type: HirType) -> bool:
         actual = self._canonical_type(actual)
         if isinstance(actual, (HirRefType, HirCrefType, HirVrefType)):
             actual = self._canonical_type(actual.inner)
         if not isinstance(actual, HirUnresolvedType):
             return False
-        if actual.name == protocol_type.name:
+        protocol_name = self._protocol_type_name(protocol_type)
+        if actual.name == protocol_name:
             return True
-        protocol = getattr(self, "_protocols", {}).get(protocol_type.name)
+        protocol = getattr(self, "_protocols", {}).get(protocol_name)
         if protocol is None:
             return False
-        return actual.name in getattr(protocol, "_runtime_class_names", [])
+        return actual.name in self._runtime_protocol_class_names(protocol_type)
 
     def _type_id(self, typ: HirType | None) -> int:
         """Stable compile-time type id for the current static type model."""

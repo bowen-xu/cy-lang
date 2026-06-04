@@ -74,9 +74,13 @@ class GlobalVariableLoweringMixin:
             return False
         if getattr(decl, "_builtin_module", None) is not None:
             return False
-        if decl.name.startswith("__"):
+        if decl.name.startswith("__") and decl.name != "__name__":
             return False
         if decl.is_const:
+            return False
+        if getattr(decl, "_class_alias", None) is not None:
+            return False
+        if getattr(decl, "_type_alias", None) is not None:
             return False
         return True
 

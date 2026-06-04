@@ -103,6 +103,195 @@ class CallCodegenMixin:
         length = self._builder.extract_value(value, 1, name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, length)
 
+    def _emit_str_byte_at(self, instr) -> None:
+        value = self._get_operand(instr.lhs)
+        index = self._get_operand(instr.rhs)
+        ptr = self._builder.extract_value(value, 0, name=f"{instr.dest.name.strip('%')}_ptr")
+        length = self._builder.extract_value(value, 1, name=f"{instr.dest.name.strip('%')}_len")
+        self._trap_if_str_range_invalid(index, index, length, allow_equal_stop=False, name=instr.dest.name.strip("%"))
+        byte_ptr = self._builder.gep(ptr, [index], name=f"{instr.dest.name.strip('%')}_addr")
+        byte = self._builder.load(byte_ptr, name=instr.dest.name.strip("%"))
+        self._bind_mir_var(instr.dest, byte)
+        self._mark_unsigned(byte, instr.dest.type)
+
+    def _emit_str_byte_slice(self, instr) -> None:
+        value = self._get_operand(instr.lhs)
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        start = self._get_operand(MirOperand(kind="var", value=meta["start"]))
+        stop = self._get_operand(MirOperand(kind="var", value=meta["stop"]))
+        ptr = self._builder.extract_value(value, 0, name=f"{instr.dest.name.strip('%')}_ptr")
+        length = self._builder.extract_value(value, 1, name=f"{instr.dest.name.strip('%')}_len")
+        self._trap_if_str_range_invalid(start, stop, length, allow_equal_stop=True, name=instr.dest.name.strip("%"))
+        slice_ptr = self._builder.gep(ptr, [start], name=f"{instr.dest.name.strip('%')}_slice_ptr")
+        slice_len = self._builder.sub(stop, start, name=f"{instr.dest.name.strip('%')}_slice_len")
+        result = ll.Constant(self._str_llvm_type, None)
+        result = self._builder.insert_value(result, slice_ptr, 0, name=f"{instr.dest.name.strip('%')}_value_ptr")
+        result = self._builder.insert_value(result, slice_len, 1, name=instr.dest.name.strip("%"))
+        self._bind_mir_var(instr.dest, result)
+
+    def _emit_str_codepoint_at(self, instr) -> None:
+        value = self._get_operand(instr.lhs)
+        index = self._get_operand(instr.rhs)
+        ptr = self._builder.extract_value(value, 0, name=f"{instr.dest.name.strip('%')}_ptr")
+        length = self._builder.extract_value(value, 1, name=f"{instr.dest.name.strip('%')}_len")
+        self._trap_if_str_range_invalid(index, index, length, allow_equal_stop=False, name=instr.dest.name.strip("%"))
+        codepoint, _width = self._decode_utf8_codepoint(ptr, index, length, instr.dest.name.strip("%"))
+        self._bind_mir_var(instr.dest, codepoint)
+
+    def _emit_str_codepoint_len(self, instr) -> None:
+        value = self._get_operand(instr.lhs)
+        ptr = self._builder.extract_value(value, 0, name=f"{instr.dest.name.strip('%')}_ptr")
+        length = self._builder.extract_value(value, 1, name=f"{instr.dest.name.strip('%')}_len")
+        index_slot = self._builder.alloca(self._int64, name=f"{instr.dest.name.strip('%')}_idx_slot")
+        count_slot = self._builder.alloca(self._int64, name=f"{instr.dest.name.strip('%')}_count_slot")
+        self._builder.store(ll.Constant(self._int64, 0), index_slot)
+        self._builder.store(ll.Constant(self._int64, 0), count_slot)
+
+        current_func = self._builder.block.function
+        cond_block = current_func.append_basic_block(f"{instr.dest.name.strip('%')}_cp_len_cond")
+        body_block = current_func.append_basic_block(f"{instr.dest.name.strip('%')}_cp_len_body")
+        done_block = current_func.append_basic_block(f"{instr.dest.name.strip('%')}_cp_len_done")
+        self._builder.branch(cond_block)
+
+        self._builder.position_at_end(cond_block)
+        index = self._builder.load(index_slot, name=f"{instr.dest.name.strip('%')}_idx")
+        has_next = self._builder.icmp_signed("<", index, length, name=f"{instr.dest.name.strip('%')}_has_next")
+        self._builder.cbranch(has_next, body_block, done_block)
+
+        self._builder.position_at_end(body_block)
+        _codepoint, width = self._decode_utf8_codepoint(ptr, index, length, f"{instr.dest.name.strip('%')}_cp")
+        next_index = self._builder.add(index, width, name=f"{instr.dest.name.strip('%')}_next_idx")
+        count = self._builder.load(count_slot, name=f"{instr.dest.name.strip('%')}_count")
+        next_count = self._builder.add(count, ll.Constant(self._int64, 1), name=f"{instr.dest.name.strip('%')}_next_count")
+        self._builder.store(next_index, index_slot)
+        self._builder.store(next_count, count_slot)
+        self._builder.branch(cond_block)
+
+        self._builder.position_at_end(done_block)
+        result = self._builder.load(count_slot, name=instr.dest.name.strip("%"))
+        self._bind_mir_var(instr.dest, result)
+
+    def _decode_utf8_codepoint(self, ptr, index, length, name: str):
+        first = self._load_str_byte_i64(ptr, index, f"{name}_b0")
+        is_ascii = self._builder.icmp_unsigned("<", first, ll.Constant(self._int64, 0x80), name=f"{name}_is_ascii")
+        is_two = self._byte_in_range(first, 0xC2, 0xDF, f"{name}_is_two")
+        is_three = self._byte_in_range(first, 0xE0, 0xEF, f"{name}_is_three")
+        is_four = self._byte_in_range(first, 0xF0, 0xF4, f"{name}_is_four")
+        has_known_width = self._builder.or_(is_ascii, is_two, name=f"{name}_known_12")
+        has_known_width = self._builder.or_(has_known_width, is_three, name=f"{name}_known_123")
+        has_known_width = self._builder.or_(has_known_width, is_four, name=f"{name}_known")
+        self._trap_if_condition(self._builder.not_(has_known_width, name=f"{name}_bad_lead"), name)
+
+        one = ll.Constant(self._int64, 1)
+        width = self._builder.select(is_ascii, one, ll.Constant(self._int64, 4), name=f"{name}_width_init")
+        width = self._builder.select(is_two, ll.Constant(self._int64, 2), width, name=f"{name}_width_two")
+        width = self._builder.select(is_three, ll.Constant(self._int64, 3), width, name=f"{name}_width")
+        stop = self._builder.add(index, width, name=f"{name}_stop")
+        truncated = self._builder.icmp_signed(">", stop, length, name=f"{name}_truncated")
+        self._trap_if_condition(truncated, f"{name}_truncated")
+
+        i1 = self._builder.add(index, one, name=f"{name}_i1_raw")
+        i2 = self._builder.add(index, ll.Constant(self._int64, 2), name=f"{name}_i2_raw")
+        i3 = self._builder.add(index, ll.Constant(self._int64, 3), name=f"{name}_i3_raw")
+        needs_b1 = self._builder.not_(is_ascii, name=f"{name}_needs_b1")
+        needs_b2 = self._builder.or_(is_three, is_four, name=f"{name}_needs_b2")
+        b1_index = self._builder.select(needs_b1, i1, index, name=f"{name}_i1")
+        b2_index = self._builder.select(needs_b2, i2, index, name=f"{name}_i2")
+        b3_index = self._builder.select(is_four, i3, index, name=f"{name}_i3")
+        b1 = self._load_str_byte_i64(ptr, b1_index, f"{name}_b1")
+        b2 = self._load_str_byte_i64(ptr, b2_index, f"{name}_b2")
+        b3 = self._load_str_byte_i64(ptr, b3_index, f"{name}_b3")
+
+        cont1_ok = self._builder.or_(is_ascii, self._is_utf8_continuation(b1, f"{name}_cont1"), name=f"{name}_cont1_ok")
+        cont2_ok = self._builder.or_(self._builder.not_(needs_b2, name=f"{name}_no_b2"), self._is_utf8_continuation(b2, f"{name}_cont2"), name=f"{name}_cont2_ok")
+        cont3_ok = self._builder.or_(self._builder.not_(is_four, name=f"{name}_no_b3"), self._is_utf8_continuation(b3, f"{name}_cont3"), name=f"{name}_cont3_ok")
+        continuation_ok = self._builder.and_(cont1_ok, cont2_ok, name=f"{name}_cont12_ok")
+        continuation_ok = self._builder.and_(continuation_ok, cont3_ok, name=f"{name}_cont_ok")
+
+        special_ok = self._utf8_special_range_ok(first, b1, is_ascii, is_two, is_three, is_four, name)
+        valid = self._builder.and_(continuation_ok, special_ok, name=f"{name}_valid")
+        self._trap_if_condition(self._builder.not_(valid, name=f"{name}_invalid_utf8"), f"{name}_invalid")
+
+        cp_two = self._builder.or_(
+            self._builder.shl(self._builder.and_(first, ll.Constant(self._int64, 0x1F), name=f"{name}_two_hi"), ll.Constant(self._int64, 6), name=f"{name}_two_shift"),
+            self._builder.and_(b1, ll.Constant(self._int64, 0x3F), name=f"{name}_two_lo"),
+            name=f"{name}_cp_two",
+        )
+        cp_three = self._builder.or_(
+            self._builder.shl(self._builder.and_(first, ll.Constant(self._int64, 0x0F), name=f"{name}_three_hi"), ll.Constant(self._int64, 12), name=f"{name}_three_shift_hi"),
+            self._builder.shl(self._builder.and_(b1, ll.Constant(self._int64, 0x3F), name=f"{name}_three_mid"), ll.Constant(self._int64, 6), name=f"{name}_three_shift_mid"),
+            name=f"{name}_cp_three_hi",
+        )
+        cp_three = self._builder.or_(cp_three, self._builder.and_(b2, ll.Constant(self._int64, 0x3F), name=f"{name}_three_lo"), name=f"{name}_cp_three")
+        cp_four = self._builder.or_(
+            self._builder.shl(self._builder.and_(first, ll.Constant(self._int64, 0x07), name=f"{name}_four_hi"), ll.Constant(self._int64, 18), name=f"{name}_four_shift_hi"),
+            self._builder.shl(self._builder.and_(b1, ll.Constant(self._int64, 0x3F), name=f"{name}_four_mid1"), ll.Constant(self._int64, 12), name=f"{name}_four_shift_mid1"),
+            name=f"{name}_cp_four_hi",
+        )
+        cp_four = self._builder.or_(cp_four, self._builder.shl(self._builder.and_(b2, ll.Constant(self._int64, 0x3F), name=f"{name}_four_mid2"), ll.Constant(self._int64, 6), name=f"{name}_four_shift_mid2"), name=f"{name}_cp_four_mid")
+        cp_four = self._builder.or_(cp_four, self._builder.and_(b3, ll.Constant(self._int64, 0x3F), name=f"{name}_four_lo"), name=f"{name}_cp_four")
+
+        codepoint = self._builder.select(is_ascii, first, cp_four, name=f"{name}_cp_init")
+        codepoint = self._builder.select(is_two, cp_two, codepoint, name=f"{name}_cp_2")
+        codepoint = self._builder.select(is_three, cp_three, codepoint, name=f"{name}_cp")
+        return codepoint, width
+
+    def _load_str_byte_i64(self, ptr, index, name: str):
+        byte_ptr = self._builder.gep(ptr, [index], name=f"{name}_ptr")
+        byte = self._builder.load(byte_ptr, name=name)
+        return self._builder.zext(byte, self._int64, name=f"{name}_i64")
+
+    def _byte_in_range(self, value, low: int, high: int, name: str):
+        ge_low = self._builder.icmp_unsigned(">=", value, ll.Constant(self._int64, low), name=f"{name}_ge")
+        le_high = self._builder.icmp_unsigned("<=", value, ll.Constant(self._int64, high), name=f"{name}_le")
+        return self._builder.and_(ge_low, le_high, name=name)
+
+    def _is_utf8_continuation(self, value, name: str):
+        return self._byte_in_range(value, 0x80, 0xBF, name)
+
+    def _utf8_special_range_ok(self, first, second, is_ascii, is_two, is_three, is_four, name: str):
+        first_e0 = self._builder.icmp_unsigned("==", first, ll.Constant(self._int64, 0xE0), name=f"{name}_is_e0")
+        first_ed = self._builder.icmp_unsigned("==", first, ll.Constant(self._int64, 0xED), name=f"{name}_is_ed")
+        first_f0 = self._builder.icmp_unsigned("==", first, ll.Constant(self._int64, 0xF0), name=f"{name}_is_f0")
+        first_f4 = self._builder.icmp_unsigned("==", first, ll.Constant(self._int64, 0xF4), name=f"{name}_is_f4")
+
+        e0_ok = self._byte_in_range(second, 0xA0, 0xBF, f"{name}_e0_second")
+        ed_ok = self._byte_in_range(second, 0x80, 0x9F, f"{name}_ed_second")
+        f0_ok = self._byte_in_range(second, 0x90, 0xBF, f"{name}_f0_second")
+        f4_ok = self._byte_in_range(second, 0x80, 0x8F, f"{name}_f4_second")
+
+        three_default = self._builder.not_(self._builder.or_(first_e0, first_ed, name=f"{name}_three_special"), name=f"{name}_three_default")
+        three_ok = self._builder.or_(three_default, self._builder.or_(self._builder.and_(first_e0, e0_ok, name=f"{name}_e0_ok"), self._builder.and_(first_ed, ed_ok, name=f"{name}_ed_ok"), name=f"{name}_three_special_ok"), name=f"{name}_three_ok")
+
+        four_default = self._builder.not_(self._builder.or_(first_f0, first_f4, name=f"{name}_four_special"), name=f"{name}_four_default")
+        four_ok = self._builder.or_(four_default, self._builder.or_(self._builder.and_(first_f0, f0_ok, name=f"{name}_f0_ok"), self._builder.and_(first_f4, f4_ok, name=f"{name}_f4_ok"), name=f"{name}_four_special_ok"), name=f"{name}_four_ok")
+
+        ascii_or_two = self._builder.or_(is_ascii, is_two, name=f"{name}_simple_width_ok")
+        special_ok = self._builder.or_(ascii_or_two, self._builder.and_(is_three, three_ok, name=f"{name}_three_width_ok"), name=f"{name}_up_to_three_ok")
+        return self._builder.or_(special_ok, self._builder.and_(is_four, four_ok, name=f"{name}_four_width_ok"), name=f"{name}_special_ok")
+
+    def _trap_if_str_range_invalid(self, start, stop, length, *, allow_equal_stop: bool, name: str) -> None:
+        is_start_negative = self._builder.icmp_signed("<", start, ll.Constant(self._int64, 0), name=f"{name}_start_neg")
+        is_stop_negative = self._builder.icmp_signed("<", stop, ll.Constant(self._int64, 0), name=f"{name}_stop_neg")
+        is_reversed = self._builder.icmp_signed(">", start, stop, name=f"{name}_reversed")
+        predicate = ">" if allow_equal_stop else ">="
+        is_stop_oob = self._builder.icmp_signed(predicate, stop, length, name=f"{name}_stop_oob")
+        invalid = self._builder.or_(is_start_negative, is_stop_negative, name=f"{name}_neg_invalid")
+        invalid = self._builder.or_(invalid, is_reversed, name=f"{name}_order_invalid")
+        invalid = self._builder.or_(invalid, is_stop_oob, name=f"{name}_invalid")
+        self._trap_if_condition(invalid, name)
+
+    def _trap_if_condition(self, cond, name: str) -> None:
+        current = self._builder.block
+        trap_block = current.function.append_basic_block(f"{name}_trap")
+        ok_block = current.function.append_basic_block(f"{name}_ok")
+        self._builder.cbranch(cond, trap_block, ok_block)
+        self._builder.position_at_end(trap_block)
+        panic = self._llvm_module.get_global("cy_panic_null_ref")
+        self._builder.call(panic, [])
+        self._builder.unreachable()
+        self._builder.position_at_end(ok_block)
+
     def _emit_grounded_call(self, instr, grounded, args_raw: list) -> None:
         ll_args = []
         for arg in args_raw:

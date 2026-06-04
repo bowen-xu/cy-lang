@@ -26,6 +26,8 @@ from cyc.hir.nodes import (
     HirTernary,
     HirTry,
     HirTupleLiteral,
+    HirType,
+    HirTypeAlias,
     HirUnaryOp,
     HirVarDecl,
     HirVariantConsExpr,
@@ -53,6 +55,9 @@ class InferenceStateResetMixin:
             node.resolved_type = None
             if node.initializer:
                 self._clear_inference_state(node.initializer)
+        elif isinstance(node, HirTypeAlias):
+            node.resolved_type = None
+            self._clear_type_inference_state(node.target_type)
         elif isinstance(node, HirDel):
             self._clear_inference_state(node.target)
         elif isinstance(node, HirReturn):
@@ -133,6 +138,24 @@ class InferenceStateResetMixin:
             for key, value in node.entries:
                 self._clear_inference_state(key)
                 self._clear_inference_state(value)
+
+    def _clear_type_inference_state(self, typ) -> None:
+        if isinstance(typ, HirExpression):
+            self._clear_inference_state(typ)
+            return
+        if not isinstance(typ, HirType):
+            return
+        for value in getattr(typ, "__dict__", {}).values():
+            if isinstance(value, HirExpression):
+                self._clear_inference_state(value)
+            elif isinstance(value, HirType):
+                self._clear_type_inference_state(value)
+            elif isinstance(value, (list, tuple)):
+                for item in value:
+                    self._clear_type_inference_state(item)
+            elif isinstance(value, dict):
+                for item in value.values():
+                    self._clear_type_inference_state(item)
 
     def _clear_match_pattern_inference_state(self, case) -> None:
         if case.pattern_expr is not None:

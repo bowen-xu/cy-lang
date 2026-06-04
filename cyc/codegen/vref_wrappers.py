@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVrefType,
 )
+from cyc.hir.protocol_defaults import protocol_default_function
 
 
 class VrefWrapperCodegenMixin:
@@ -64,9 +65,12 @@ class VrefWrapperCodegenMixin:
         return methods
 
     def _vref_protocol_interface_methods(self, protocol_name: str) -> list[HirFunction]:
-        protocol = getattr(self, "_hir_protocol_map", {}).get(protocol_name)
+        protocol = self._protocol_for_vref_key(protocol_name)
         if protocol is None:
             return []
+        methods_by_key = getattr(protocol, "_vref_interface_methods_by_key", {})
+        if protocol_name in methods_by_key:
+            return list(methods_by_key[protocol_name])
         return list(getattr(protocol, "_vref_interface_methods", []))
 
     def _class_chain(self, cls: HirClass | None) -> list[HirClass]:
@@ -88,9 +92,14 @@ class VrefWrapperCodegenMixin:
         return chain
 
     def _vref_wrapper(self, actual_name: str, interface_method: HirFunction) -> ll.Value:
-        actual_method = self._find_vref_actual_method(self._hir_class_map.get(actual_name), interface_method) or interface_method
+        actual_method = self._find_vref_actual_method(self._hir_class_map.get(actual_name), interface_method)
+        uses_protocol_default = actual_method is None
+        if uses_protocol_default:
+            actual_method = self._protocol_default_for_interface_method(interface_method)
+        if actual_method is None:
+            actual_method = interface_method
         owner_name = self._method_owner_name(actual_method)
-        real_name = self._method_symbol_name(owner_name, actual_method)
+        real_name = actual_method.name if uses_protocol_default else self._method_symbol_name(owner_name, actual_method)
         real_fn = self._func_cache.get(real_name)
         if real_fn is None:
             raise TypeError(f"Cannot build vref wrapper for missing method {real_name}")
@@ -110,8 +119,11 @@ class VrefWrapperCodegenMixin:
         self._builder = ll.IRBuilder(block)
         obj = wrapper.args[0]
         obj.name = "obj"
-        actual_self_type = real_fn.function_type.args[0]
-        typed_obj = self._builder.bitcast(obj, actual_self_type)
+        if uses_protocol_default:
+            typed_obj = self._protocol_default_self_value(actual_method, actual_name, obj)
+        else:
+            actual_self_type = real_fn.function_type.args[0]
+            typed_obj = self._builder.bitcast(obj, actual_self_type)
         args = [typed_obj]
         value_params = self._vref_wrapper_value_param_count(interface_method)
         for idx, arg in enumerate(wrapper.args[1:1 + value_params]):
@@ -134,6 +146,30 @@ class VrefWrapperCodegenMixin:
             self._builder.ret(result)
         self._builder = saved_builder
         return wrapper.bitcast(ll.PointerType(self._int8))
+
+    def _protocol_default_for_interface_method(self, interface_method: HirFunction) -> HirFunction | None:
+        protocol_name = (
+            getattr(interface_method, "_owner_protocol_base_name", None)
+            or getattr(interface_method, "_owner_protocol_name", None)
+        )
+        protocol = getattr(self, "_hir_protocol_map", {}).get(protocol_name)
+        if protocol is None:
+            return None
+        source = interface_method.source_name or interface_method.name
+        for method in getattr(protocol, "_all_methods", protocol.methods):
+            if method.name == source:
+                return protocol_default_function(protocol, method)
+        return None
+
+    def _protocol_default_self_value(self, default_method: HirFunction, actual_name: str, obj: ll.Value) -> ll.Value:
+        target_name = (
+            getattr(default_method, "_owner_protocol_base_name", None)
+            or self._method_owner_name(default_method)
+        )
+        vtable = self._vtable_pointer(target_name, actual_name)
+        value = ll.Constant(self._vref_type, None)
+        value = self._builder.insert_value(value, obj, 0, name="protocol_default_self_obj")
+        return self._builder.insert_value(value, vtable, 1, name="protocol_default_self")
 
     def _vref_wrapper_function_type(self, method: HirFunction) -> ll.FunctionType:
         ret_type = self._llvm_type(method.return_type) if method.return_type is not None else self._void

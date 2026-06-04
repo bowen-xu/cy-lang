@@ -560,6 +560,80 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         overloads = module.scope.overloads["foo"]
         self.assertEqual([type_name(f.params[0].type_annotation) for f in overloads.funcs], ["str", "bool"])
 
+    def test_namespace_import_exposes_public_names(self):
+        base_source = textwrap.dedent("""
+            def value() -> int64:
+                return 42
+        """)
+        user_source = textwrap.dedent("""
+            import base
+
+            def main() -> int64:
+                return base.value()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            ir = compile_file(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "namespace_import_public"), 42)
+
+    def test_namespace_import_hides_private_names(self):
+        base_source = textwrap.dedent("""
+            def _secret() -> int64:
+                return 13
+
+            def value() -> int64:
+                return 42
+        """)
+        user_source = textwrap.dedent("""
+            import base
+
+            def main() -> int64:
+                return base._secret()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            with self.assertRaises(ModuleLoadError):
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+    def test_explicit_import_hides_private_names(self):
+        base_source = textwrap.dedent("""
+            def _secret() -> int64:
+                return 13
+        """)
+        user_source = textwrap.dedent("""
+            from base import _secret
+
+            def main() -> int64:
+                return _secret()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            with self.assertRaises(ModuleLoadError):
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
     def test_local_plain_function_can_shadow_module_overload(self):
         source = textwrap.dedent("""
             @overload
@@ -909,6 +983,413 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
                     include_entry_declarations=True,
                 )
 
+    def test_protocol_generic_constraint_substitutes_associated_return_type(self):
+        source = textwrap.dedent("""
+            protocol Readable:
+                type Item
+
+                def get(self) -> Self.Item
+
+            class IntBox:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            class StrBox:
+                type Item = str
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> str:
+                    return "ok"
+
+            @overload
+            def pick[T](x: T) -> int64:
+                return 1
+
+            @overload
+            def pick[T: Readable](x: T) -> int64:
+                return 2
+
+            def use_int() -> int64:
+                return pick(IntBox())
+
+            def use_str() -> int64:
+                return pick(StrBox())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "protocol_associated_return_constraint.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        int_call = returned_call(function(module, "use_int"))
+        str_call = returned_call(function(module, "use_str"))
+        self.assertTrue(int_call.resolved_func.name.startswith("pick__ov2"))
+        self.assertTrue(str_call.resolved_func.name.startswith("pick__ov2"))
+
+    def test_protocol_generic_constraint_rejects_associated_return_mismatch(self):
+        source = textwrap.dedent("""
+            protocol Readable:
+                type Item
+
+                def get(self) -> Self.Item
+
+            class BadBox:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> str:
+                    return "bad"
+
+            @overload
+            def pick[T](x: T) -> int64:
+                return 1
+
+            @overload
+            def pick[T: Readable](x: T) -> int64:
+                return 2
+
+            def main() -> int64:
+                return pick(BadBox())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "protocol_associated_return_mismatch.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        call = returned_call(function(module, "main"))
+        self.assertTrue(call.resolved_func.name.startswith("pick__ov1"))
+
+    def test_protocol_generic_constraint_accepts_bare_associated_type_name(self):
+        source = textwrap.dedent("""
+            protocol Readable:
+                type Item
+
+                def get(self) -> Item
+
+            class IntBox:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            @overload
+            def pick[T](x: T) -> int64:
+                return 1
+
+            @overload
+            def pick[T: Readable](x: T) -> int64:
+                return 2
+
+            def main() -> int64:
+                return pick(IntBox())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "protocol_bare_associated_type.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        call = returned_call(function(module, "main"))
+        self.assertTrue(call.resolved_func.name.startswith("pick__ov2"))
+
+    def test_protocol_child_can_restate_parent_associated_type_signature(self):
+        source = textwrap.dedent("""
+            protocol Readable:
+                type Item
+
+                def get(self) -> Self.Item
+
+            protocol LoudReadable(Readable):
+                def get(self) -> Self.Item
+
+                def level(self) -> int64
+
+            class IntBox:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+                def level(self) -> int64:
+                    return 3
+
+            @overload
+            def pick[T](x: T) -> int64:
+                return 1
+
+            @overload
+            def pick[T: LoudReadable](x: T) -> int64:
+                return 2
+
+            def main() -> int64:
+                return pick(IntBox())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "protocol_child_restates_associated_signature.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        call = returned_call(function(module, "main"))
+        self.assertTrue(call.resolved_func.name.startswith("pick__ov2"))
+
+    def test_protocol_associated_type_default_satisfies_static_signature(self):
+        source = textwrap.dedent("""
+            protocol Readable:
+                type Item = int64
+
+                def get(self) -> Self.Item
+
+            class Box:
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            @overload
+            def pick[T](x: T) -> int64:
+                return 1
+
+            @overload
+            def pick[T: Readable](x: T) -> int64:
+                return 2
+
+            def main() -> int64:
+                return pick(Box())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "protocol_associated_default.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        call = returned_call(function(module, "main"))
+        self.assertTrue(call.resolved_func.name.startswith("pick__ov2"))
+
+    def test_protocol_associated_type_default_can_be_overridden_by_class(self):
+        source = textwrap.dedent("""
+            protocol Readable:
+                type Item = int64
+
+                def get(self) -> Self.Item
+
+            class Box:
+                type Item = str
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> str:
+                    return "ok"
+
+            @overload
+            def pick[T](x: T) -> int64:
+                return 1
+
+            @overload
+            def pick[T: Readable](x: T) -> int64:
+                return 2
+
+            def main() -> int64:
+                return pick(Box())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "protocol_associated_default_override.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        call = returned_call(function(module, "main"))
+        self.assertTrue(call.resolved_func.name.startswith("pick__ov2"))
+
+    def test_protocol_associated_type_parent_default_conflict_is_rejected(self):
+        source = textwrap.dedent("""
+            protocol Left:
+                type Item = int64
+
+            protocol Right:
+                type Item = str
+
+            protocol Both(Left, Right):
+                def get(self) -> int64
+
+            class Box:
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            def pick[T: Both](x: T) -> int64:
+                return 1
+
+            def main() -> int64:
+                return pick(Box())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "protocol_associated_default_conflict.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError):
+                load_semantic_hir(
+                    path,
+                    search_paths=[tmpdir, ROOT],
+                    compiled={},
+                    include_entry_declarations=True,
+                )
+
+    def test_protocol_associated_type_local_default_resolves_parent_requirement(self):
+        source = textwrap.dedent("""
+            protocol Base:
+                type Item
+
+                def get(self) -> Self.Item
+
+            protocol IntReadable(Base):
+                type Item = int64
+
+            class Box:
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            @overload
+            def pick[T](x: T) -> int64:
+                return 1
+
+            @overload
+            def pick[T: IntReadable](x: T) -> int64:
+                return 2
+
+            def main() -> int64:
+                return pick(Box())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "protocol_associated_local_default.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        call = returned_call(function(module, "main"))
+        self.assertTrue(call.resolved_func.name.startswith("pick__ov2"))
+
+    def test_protocol_associated_type_local_default_resolves_parent_default_conflict(self):
+        source = textwrap.dedent("""
+            protocol Left:
+                type Item = int64
+
+            protocol Right:
+                type Item = str
+
+            protocol Both(Left, Right):
+                type Item = int64
+
+                def get(self) -> Self.Item
+
+            class Box:
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            @overload
+            def pick[T](x: T) -> int64:
+                return 1
+
+            @overload
+            def pick[T: Both](x: T) -> int64:
+                return 2
+
+            def main() -> int64:
+                return pick(Box())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "protocol_associated_default_conflict_resolved.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        call = returned_call(function(module, "main"))
+        self.assertTrue(call.resolved_func.name.startswith("pick__ov2"))
+
     def test_local_function_redefinition_is_rejected(self):
         source = textwrap.dedent("""
             def main() -> int64:
@@ -1028,6 +1509,212 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
             ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
             self.assertEqual(jit_execute(link_support_into_module(ir), "global_class_value"), 7)
+
+    def test_entry_module_name_is_main(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                if __name__ == "__main__":
+                    return 7
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "entry_name.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertEqual(jit_execute(link_support_into_module(ir), "entry_name"), 7)
+
+    def test_imported_module_name_is_module_name(self):
+        dep_source = textwrap.dedent("""
+            def module_name_value() -> int64:
+                if __name__ == "dep":
+                    return 11
+                if __name__ == "__main__":
+                    return 99
+                return 0
+
+            def main() -> int64:
+                return 100
+        """)
+        user_source = textwrap.dedent("""
+            from dep import module_name_value
+
+            def main() -> int64:
+                return module_name_value()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(dep_path, "w") as f:
+                f.write(dep_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            ir = compile_file(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertEqual(jit_execute(link_support_into_module(ir), "imported_module_name"), 11)
+
+    def test_top_level_main_guard_synthesizes_entry_function(self):
+        source = textwrap.dedent("""
+            def run() -> int64:
+                return 7
+
+            if __name__ == "__main__":
+                return run()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "top_level_guard.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn('define i64 @"main"', ir)
+        self.assertEqual(jit_execute(link_support_into_module(ir), "top_level_guard"), 7)
+
+    def test_top_level_return_synthesizes_entry_function(self):
+        source = textwrap.dedent("""
+            def run() -> int64:
+                return 13
+
+            return run()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "top_level_return.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn('define i64 @"main"', ir)
+        self.assertEqual(jit_execute(link_support_into_module(ir), "top_level_return"), 13)
+
+    def test_top_level_expr_stmt_executes_before_later_return(self):
+        source = textwrap.dedent("""
+            g: int64 = 1
+
+            def bump() -> int64:
+                global g
+                g = g + 5
+                return g
+
+            bump()
+            return g
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "top_level_expr_stmt.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertEqual(jit_execute(link_support_into_module(ir), "top_level_expr_stmt"), 6)
+
+    def test_top_level_executable_statement_rejects_later_declaration(self):
+        source = textwrap.dedent("""
+            pass
+
+            def later() -> int64:
+                return 1
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "top_level_later_decl.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError):
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+    def test_imported_top_level_main_guard_is_not_entry(self):
+        dep_source = textwrap.dedent("""
+            def value() -> int64:
+                return 11
+
+            if __name__ == "__main__":
+                return 99
+        """)
+        user_source = textwrap.dedent("""
+            from dep import value
+
+            def main() -> int64:
+                return value()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(dep_path, "w") as f:
+                f.write(dep_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            ir = compile_file(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertEqual(jit_execute(link_support_into_module(ir), "imported_top_level_guard"), 11)
+
+    def test_from_dotted_submodule_imports_file_path(self):
+        sub_source = textwrap.dedent("""
+            def value() -> int64:
+                if __name__ == "utils.string_utils":
+                    return 21
+                return 0
+        """)
+        user_source = textwrap.dedent("""
+            from utils.string_utils import value
+
+            def main() -> int64:
+                return value()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            utils_dir = os.path.join(tmpdir, "utils")
+            os.makedirs(utils_dir)
+            sub_path = os.path.join(utils_dir, "string_utils.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(sub_path, "w") as f:
+                f.write(sub_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            ir = compile_file(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertEqual(jit_execute(link_support_into_module(ir), "dotted_submodule_import"), 21)
+
+    def test_package_namespace_import_uses_init_file(self):
+        init_source = textwrap.dedent("""
+            def value() -> int64:
+                if __name__ == "utils":
+                    return 31
+                return 0
+        """)
+        user_source = textwrap.dedent("""
+            import utils
+
+            def main() -> int64:
+                return utils.value()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            utils_dir = os.path.join(tmpdir, "utils")
+            os.makedirs(utils_dir)
+            init_path = os.path.join(utils_dir, "__init__.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(init_path, "w") as f:
+                f.write(init_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            ir = compile_file(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertEqual(jit_execute(link_support_into_module(ir), "package_init_import"), 31)
 
     def test_global_statement_writes_module_global(self):
         source = textwrap.dedent("""

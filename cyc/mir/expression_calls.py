@@ -19,6 +19,30 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
 
         if isinstance(expr.callee, HirAttr):
             return self._lower_attr_call_expr(expr)
+
+        variant_ctor = self._lower_variant_type_object_constructor_call(expr)
+        if variant_ctor is not None:
+            return variant_ctor
+
+        # Constructor call through a statically-known type object: T(args).
+        ctor_class = self._constructor_class_for_call(expr)
+        if ctor_class is not None:
+            class_name = ctor_class.name
+            struct_var = self._current_func.new_var(f"{class_name}_ctor")
+            struct_var.type = expr.resolved_type
+            struct_var.type_hint = class_name
+            self._cleanup_vars.append(("class", struct_var.name, class_name))
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.ALLOCA, dest=struct_var,
+            ))
+            ctor = self._resolved_constructor_for_call(expr)
+            self._emit_constructor_call(
+                class_name=class_name,
+                self_var=struct_var,
+                ctor=ctor,
+                args=self._lower_constructor_arg_exprs(ctor, expr),
+            )
+            return struct_var, None
     
         callee_name = "unknown"
         resolved_func = None
@@ -33,25 +57,6 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             if builtin_call is not None:
                 return builtin_call
 
-            # Constructor call in expression context: Vec(args)
-            if expr.callee.resolved_def and isinstance(expr.callee.resolved_def, HirClass):
-                class_name = callee_name
-                struct_var = self._current_func.new_var(f"{class_name}_ctor")
-                struct_var.type = expr.resolved_type
-                struct_var.type_hint = class_name
-                self._cleanup_vars.append(("class", struct_var.name, class_name))
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.ALLOCA, dest=struct_var,
-                ))
-                ctor = self._resolved_constructor_for_call(expr)
-                self._emit_constructor_call(
-                    class_name=class_name,
-                    self_var=struct_var,
-                    ctor=ctor,
-                    args=self._lower_constructor_arg_exprs(ctor, expr),
-                )
-                return struct_var, None
-        
             if expr.callee.resolved_def and isinstance(expr.callee.resolved_def, HirVarDecl):
                 var_decl = expr.callee.resolved_def
                 if var_decl.initializer and isinstance(var_decl.initializer, HirNameRef):

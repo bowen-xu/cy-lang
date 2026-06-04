@@ -465,6 +465,10 @@ def __register_primitive_types():
         "{{i8*, i64}}",
         [
             GroundedFunction("__str__", ("str",), "str", "_str_to_str", support_source="support/basic_types.cpp"),
+            GroundedFunction("byte_at", ("str", "int64"), "uint8", None, support_source="support/basic_types.cpp"),
+            GroundedFunction("byte_slice", ("str", "int64", "int64"), "str", None, support_source="support/basic_types.cpp"),
+            GroundedFunction("codepoint_at", ("str", "int64"), "int64", None, support_source="support/basic_types.cpp"),
+            GroundedFunction("codepoint_len", ("str",), "int64", None, support_source="support/basic_types.cpp"),
         ],
     )
 

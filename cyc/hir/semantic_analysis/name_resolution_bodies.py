@@ -1,6 +1,7 @@
 """Function, class, and variable body resolution helpers."""
 
 from cyc.hir.nodes import *
+from cyc.hir.protocol_defaults import protocol_default_function
 
 
 class BodyNameResolutionMixin:
@@ -15,10 +16,15 @@ class BodyNameResolutionMixin:
             self._resolve_function_body(node)
         elif isinstance(node, HirClass):
             self._resolve_class_body(node)
+        elif isinstance(node, HirProtocol):
+            self._resolve_protocol_body(node)
+        elif isinstance(node, HirTypeAlias):
+            self._resolve_type_exprs(node.target_type)
         elif isinstance(node, HirVarDecl):
             self._resolve_type_exprs(node.type_annotation)
             if node.initializer:
                 self._resolve_expr(node.initializer)
+                self._record_function_alias_initializer(node)
 
     def _resolve_function_body(self, func: HirFunction):
         prev_scope = self._current_scope
@@ -54,12 +60,23 @@ class BodyNameResolutionMixin:
         for member in cls.members:
             if isinstance(member, HirFunction):
                 self._register_function_binding(cls.scope, member)
+            elif isinstance(member, HirAssociatedTypeDecl):
+                self._resolve_type_exprs(member.type_annotation)
 
         for member in cls.members:
             if isinstance(member, HirFunction):
                 self._resolve_function_body(member)
 
         self._current_scope = prev_scope
+
+    def _resolve_protocol_body(self, protocol: HirProtocol):
+        for associated_type in getattr(protocol, "associated_types", []):
+            self._resolve_type_exprs(associated_type.type_annotation)
+        for method in protocol.methods:
+            method._declaring_protocol_name = protocol.name
+            default_func = protocol_default_function(protocol, method)
+            if default_func is not None:
+                self._resolve_function_body(default_func)
 
     def _validate_non_module_function(self, func: HirFunction, *, context: str):
         source_name = func.source_name or func.name
@@ -88,7 +105,14 @@ class BodyNameResolutionMixin:
             self._current_scope.define(decl.name, decl)
         if decl.initializer:
             self._resolve_expr(decl.initializer)
+            self._record_function_alias_initializer(decl)
             self._resolve_lambda_alias_initializer(decl.initializer)
+
+    def _record_function_alias_initializer(self, decl: HirVarDecl) -> None:
+        if not isinstance(decl.initializer, HirNameRef):
+            return
+        if isinstance(decl.initializer.resolved_def, HirFunction):
+            decl._function_alias = decl.initializer.resolved_def
 
     def _resolve_lambda_alias_initializer(self, initializer: HirExpression) -> None:
         if not isinstance(initializer, HirNameRef):

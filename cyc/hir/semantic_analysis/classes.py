@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.class_layout import class_init_functions, ordered_class_field_types
-from cyc.hir.nodes import HirAssign, HirAttr, HirClass, HirFunction, HirNameRef, HirType
+from cyc.hir.nodes import HirAssociatedTypeDecl, HirAssign, HirAttr, HirClass, HirFunction, HirNameRef, HirType
 
 
 class ClassInferenceMixin:
@@ -33,6 +33,23 @@ class ClassInferenceMixin:
         if base_cls is not None:
             self._infer_class(base_cls)
 
+        associated_types = dict(getattr(base_cls, "_associated_type_bindings", {}) or {})
+        local_associated_types: set[str] = set()
+        for member in cls.members:
+            if not isinstance(member, HirAssociatedTypeDecl):
+                continue
+            if member.name in local_associated_types:
+                raise self._type_error_cls(f"class {cls.name} defines duplicate associated type {member.name}")
+            local_associated_types.add(member.name)
+            if member.type_annotation is None:
+                raise self._type_error_cls(f"class {cls.name} associated type {member.name} must define a concrete type")
+            resolved = self._resolve_type(member.type_annotation)
+            previous = associated_types.get(member.name)
+            if previous is not None and repr(self._resolve_type(previous)) != repr(resolved):
+                raise self._type_error_cls(f"class {cls.name} associated type {member.name} conflicts with inherited binding")
+            associated_types[member.name] = resolved
+            member.type_annotation = resolved
+
         init_members = class_init_functions(cls)
         for member in init_members:
             self._infer_function(member)
@@ -41,6 +58,7 @@ class ClassInferenceMixin:
         cls._direct_field_types = fields
         cls._field_types = ordered_class_field_types(cls, self._classes)
         cls._method_defs = methods
+        cls._associated_type_bindings = associated_types
         for member in functions:
             if member not in init_members:
                 self._infer_function(member)

@@ -21,6 +21,18 @@ class CallExpressionInferenceMixin:
         if self._infer_nullary_ref_load(expr):
             return
 
+        type_object_class = self._type_object_expr_constructor_class(expr.callee)
+        if type_object_class is not None:
+            expr._type_object_constructor_class = type_object_class
+            self._infer_constructor_call_expr(expr, type_object_class)
+            return
+
+        variant_type_object_cases = self._variant_type_object_constructor_cases(expr)
+        if variant_type_object_cases:
+            expr._variant_type_object_constructor_cases = variant_type_object_cases
+            expr.resolved_type = variant_type_object_cases[0]["result_variant_type"]
+            return
+
         if isinstance(expr.callee, HirAttr):
             self._infer_attr_call_expr(expr)
         elif isinstance(expr.callee, HirNameRef):
@@ -139,12 +151,20 @@ class CallExpressionInferenceMixin:
             return
         if isinstance(target, HirVarDecl) and getattr(target, "_function_alias", None) is not None:
             target = target._function_alias
+        if isinstance(target, HirVarDecl) and getattr(target, "_class_alias", None) is not None:
+            target = target._class_alias
+            expr.callee.resolved_def = target
         if isinstance(target, HirFunction):
             self._infer_function_call_expr(expr, target)
         elif isinstance(target, HirClass):
             self._infer_constructor_call_expr(expr, target)
-        elif isinstance(target, HirVarDecl) and isinstance(self._resolve_type(target.resolved_type), HirFuncType):
-            self._infer_function_value_call_expr(expr, self._resolve_type(target.resolved_type))
+        elif isinstance(target, HirVarDecl):
+            type_object_class = self._type_object_constructor_class(target)
+            if type_object_class is not None:
+                expr._type_object_constructor_class = type_object_class
+                self._infer_constructor_call_expr(expr, type_object_class)
+            elif isinstance(self._resolve_type(target.resolved_type), HirFuncType):
+                self._infer_function_value_call_expr(expr, self._resolve_type(target.resolved_type))
         elif (
             target is None
             and expr.callee.name not in BUILTIN_CALL_NAMES
@@ -152,6 +172,66 @@ class CallExpressionInferenceMixin:
             and not self._grounding.is_function(expr.callee.name)
         ):
             raise self._type_error_cls(f"Undefined function: {expr.callee.name}")
+
+    def _type_object_constructor_class(self, target: HirVarDecl) -> HirClass | None:
+        target_type = self._resolve_type(target.resolved_type)
+        return self._type_object_type_constructor_class(target_type)
+
+    def _type_object_expr_constructor_class(self, expr: HirExpression) -> HirClass | None:
+        target_type = self._resolve_type(getattr(expr, "resolved_type", None))
+        return self._type_object_type_constructor_class(target_type)
+
+    def _type_object_type_constructor_class(self, target_type: HirType | None) -> HirClass | None:
+        if not isinstance(target_type, HirTypeObjectType):
+            return None
+        inner = self._resolve_type(target_type.inner)
+        if isinstance(inner, HirUnresolvedType):
+            return self._classes.get(inner.name)
+        return None
+
+    def _variant_type_object_constructor_cases(self, expr: HirCall) -> list[dict] | None:
+        callee_type = self._resolve_type(getattr(expr.callee, "resolved_type", None))
+        if not isinstance(callee_type, HirVariantType):
+            return None
+
+        result_members: list[HirType] = []
+        cases: list[dict] = []
+        for type_object_index, member in enumerate(callee_type.members):
+            member = self._resolve_type(member)
+            target_class = self._type_object_type_constructor_class(member)
+            if target_class is None:
+                return None
+            fake_call = HirCall(
+                callee=HirNameRef(name=target_class.name, resolved_def=target_class),
+                args=list(expr.args),
+                kwargs=dict(expr.kwargs),
+            )
+            ctor = self._resolve_constructor(target_class, target_class.name, fake_call)
+            if ctor:
+                self._check_destructor_call_boundary(ctor)
+            elif fake_call.args or fake_call.kwargs:
+                raise self._type_error_cls(f"{target_class.name} has no __init__ accepting arguments")
+            result_type = HirUnresolvedType(name=target_class.name)
+            result_members.append(result_type)
+            cases.append({
+                "type_object_index": type_object_index,
+                "class": target_class,
+                "ctor": ctor,
+                "args": fake_call.args,
+                "kwargs": fake_call.kwargs,
+            })
+
+        if not cases:
+            return None
+
+        result_variant_type = HirVariantType(members=result_members)
+        for case, result_type in zip(cases, result_members):
+            result_index = self._select_variant_member(result_variant_type, result_type)
+            if result_index is None:
+                raise self._type_error_cls(f"Cannot construct {result_variant_type} from {result_type}")
+            case["result_index"] = result_index
+            case["result_variant_type"] = result_variant_type
+        return cases
 
     def _infer_function_value_call_expr(self, expr: HirCall, func_type: HirFuncType) -> None:
         if self._current_function_is_destructor():

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirIf, HirLiteral, HirUnaryOp, HirWhile
+from cyc.hir.nodes import HirIf, HirLiteral, HirUnaryOp, HirVarDecl, HirWhile
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_control_flow import MatchLoweringMixin
 
@@ -22,6 +22,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
 
     def _lower_if(self, stmt: HirIf):
         mf = self._current_func
+        self._preallocate_variant_union_locals(stmt)
         cond_val, _ = self._lower_expr(stmt.cond)
         cond_i1 = self._ensure_i1(cond_val)
 
@@ -79,6 +80,33 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
 
         self._current_block = merge_block
 
+    def _preallocate_variant_union_locals(self, stmt) -> None:
+        for decl in self._predeclared_variant_union_decls(stmt):
+            if not isinstance(decl, HirVarDecl) or decl.name in self._var_map:
+                continue
+            decl_type = decl.resolved_type or decl.type_annotation
+            if decl_type is None:
+                continue
+            alloc_var = MirVar(name=f"%{decl.name}_addr", type=decl_type)
+            self._current_func.locals.append(alloc_var)
+            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
+            self._var_map[decl.name] = alloc_var
+            self._register_owned_variant(decl.name, decl_type)
+
+    def _predeclared_variant_union_decls(self, stmt) -> list[HirVarDecl]:
+        decls: list[HirVarDecl] = []
+        seen: set[int] = set()
+        for attr in ("_predeclare_variant_union_decls", "_predeclare_type_object_union_decls"):
+            for decl in getattr(stmt, attr, []) or []:
+                if id(decl) in seen:
+                    continue
+                seen.add(id(decl))
+                decls.append(decl)
+        return decls
+
+    def _preallocate_type_object_union_locals(self, stmt) -> None:
+        self._preallocate_variant_union_locals(stmt)
+
     def _lower_while(self, stmt: HirWhile):
         mf = self._current_func
         cond_block = mf.new_block("while_cond")
@@ -118,6 +146,9 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
     def _lower_break(self):
         if self._loop_stack:
             info = self._loop_stack[-1]
+            self._emit_finally_override_exception_cleanup()
+            if self._current_block.terminator is not None:
+                return
             self._emit_active_finally_bodies()
             if self._current_block.terminator is not None:
                 return
@@ -128,6 +159,9 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
     def _lower_continue(self):
         if self._loop_stack:
             info = self._loop_stack[-1]
+            self._emit_finally_override_exception_cleanup()
+            if self._current_block.terminator is not None:
+                return
             self._emit_active_finally_bodies()
             if self._current_block.terminator is not None:
                 return

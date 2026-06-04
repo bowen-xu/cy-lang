@@ -2089,6 +2089,33 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                     return value
             """)
 
+    def test_unreachable_after_while_true_return_does_not_require_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                while True:
+                    return 17
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "while_true_return_unreachable_assignment"), 17)
+
+    def test_unreachable_after_while_true_if_return_does_not_require_assignment(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64
+                while True:
+                    if True:
+                        return 19
+                    else:
+                        return 0
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "while_true_if_return_unreachable_assignment"), 19)
+
     def test_dynamic_while_body_assignment_does_not_definitely_assign_value(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""

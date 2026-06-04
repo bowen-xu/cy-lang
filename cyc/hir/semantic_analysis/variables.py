@@ -41,7 +41,17 @@ class VariableInferenceMixin:
         self._mark_ref_reassigned(decl.name)
 
     def _infer_initialized_var_decl(self, decl: HirVarDecl) -> None:
+        type_alias_target = self._type_alias_target(decl.initializer)
+        if type_alias_target is not None:
+            self._bind_type_alias_var(decl, type_alias_target)
+            return
+
         self._infer_expr(decl.initializer)
+        class_alias_target = self._class_alias_target(decl.initializer)
+        if class_alias_target is not None and not self._declares_type_object_context(decl):
+            self._bind_class_alias(decl, class_alias_target)
+            return
+
         alias_target = self._function_alias_target(decl.initializer)
         if alias_target is not None:
             self._bind_function_alias(decl, alias_target)
@@ -50,6 +60,10 @@ class VariableInferenceMixin:
         inferred = decl.initializer.resolved_type
         if decl.type_annotation and inferred:
             decl_type = self._resolve_type(decl.type_annotation)
+            if repr(decl_type) != repr(decl.type_annotation):
+                decl.type_annotation = decl_type
+            decl.initializer = self._coerce_type_object_value(decl.initializer, decl_type)
+            inferred = decl.initializer.resolved_type
             if self._is_protocol_type(decl_type):
                 decl._protocol_annotation = decl_type
                 decl.initializer = self._coerce_protocol_value(decl_type, decl.initializer)
@@ -67,6 +81,35 @@ class VariableInferenceMixin:
         self._assigned.add(decl.name)
         self._mark_ref_reassigned(decl.name)
 
+    def _bind_class_alias(self, decl: HirVarDecl, alias_target: HirClass) -> None:
+        decl._class_alias = alias_target
+        decl.resolved_type = HirUnresolvedType(name=alias_target.name)
+        if getattr(decl, "is_global", False):
+            getattr(self, "_class_aliases", {})[decl.name] = alias_target
+        self._assigned.add(decl.name)
+
+    def _declares_type_object_context(self, decl: HirVarDecl) -> bool:
+        if decl.type_annotation is None:
+            return False
+        return self._type_contains_type_object(self._resolve_type(decl.type_annotation))
+
+    def _type_contains_type_object(self, typ: HirType) -> bool:
+        typ = self._resolve_type(typ)
+        if isinstance(typ, HirTypeObjectType):
+            return True
+        if isinstance(typ, (HirVariantType, HirUnionType)):
+            return any(self._type_contains_type_object(member) for member in typ.members)
+        return False
+
+    def _coerce_type_object_value(self, expr: HirExpression, expected_type: HirType) -> HirExpression:
+        expected_type = self._resolve_type(expected_type)
+        if not isinstance(expected_type, HirTypeObjectType):
+            return expr
+        target = self._class_alias_target(expr)
+        if target is not None:
+            expr.resolved_type = HirTypeObjectType(inner=HirUnresolvedType(name=target.name))
+        return expr
+
     def _bind_function_alias(self, decl: HirVarDecl, alias_target: HirFunction) -> None:
         self._ensure_function_inferred(alias_target)
         decl._function_alias = alias_target
@@ -74,6 +117,13 @@ class VariableInferenceMixin:
             params=[param.type_annotation or HirUnresolvedType(name="?") for param in alias_target.params],
             return_type=alias_target.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
         )
+        self._assigned.add(decl.name)
+
+    def _bind_type_alias_var(self, decl: HirVarDecl, alias_target: HirTypeAlias) -> None:
+        decl._type_alias = alias_target
+        decl.resolved_type = self._resolve_type(alias_target.target_type)
+        if getattr(decl, "is_global", False):
+            getattr(self, "_type_aliases", {})[decl.name] = alias_target.target_type
         self._assigned.add(decl.name)
 
     def _pin_container_literal_type(self, decl: HirVarDecl, decl_type: HirType) -> None:
@@ -90,6 +140,26 @@ class VariableInferenceMixin:
     def _function_alias_target(self, expr: HirExpression) -> HirFunction | None:
         if isinstance(expr, HirNameRef) and isinstance(expr.resolved_def, HirFunction):
             return expr.resolved_def
+        return None
+
+    def _class_alias_target(self, expr: HirExpression) -> HirClass | None:
+        if not isinstance(expr, HirNameRef):
+            return None
+        if isinstance(expr.resolved_def, HirClass):
+            return expr.resolved_def
+        if isinstance(expr.resolved_def, HirVarDecl):
+            target = getattr(expr.resolved_def, "_class_alias", None)
+            if isinstance(target, HirClass):
+                return target
+        return None
+
+    def _type_alias_target(self, expr: HirExpression) -> HirTypeAlias | None:
+        if isinstance(expr, HirNameRef) and isinstance(expr.resolved_def, HirTypeAlias):
+            return expr.resolved_def
+        if isinstance(expr, HirNameRef) and isinstance(expr.resolved_def, HirVarDecl):
+            target = getattr(expr.resolved_def, "_type_alias", None)
+            if isinstance(target, HirTypeAlias):
+                return target
         return None
 
     def _mark_ref_reassigned(self, name: str) -> None:

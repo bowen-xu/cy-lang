@@ -23,6 +23,7 @@ from cyc.hir.nodes import (
     HirTry,
     HirTupleLiteral,
     HirType,
+    HirTypeAlias,
     HirUnresolvedType,
     HirVarDecl,
     HirWhile,
@@ -105,10 +106,36 @@ class StatementBuilderMixin:
             return HirNonlocal(names=[n.getText() for n in self._names(ctx)])
         if ctx.GLOBAL() is not None:
             return HirGlobal(names=[n.getText() for n in self._names(ctx)])
+        if ctx.type_alias_decl():
+            return self.visitType_alias_decl(ctx.type_alias_decl())
         if ctx.var_decl():
             return self.visitVar_decl(ctx.var_decl())
         if ctx.const_decl():
             return self.visitConst_decl(ctx.const_decl())
+        if ctx.assignment():
+            return self.visitAssignment(ctx.assignment())
+        if ctx.expr():
+            return self._visit_expr_stmt(ctx)
+        return self.visitChildren(ctx)
+
+    def visitTop_level_exec_stmt(self, ctx):
+        if ctx.top_level_simple_stmt():
+            return self.visitTop_level_simple_stmt(ctx.top_level_simple_stmt())
+        if ctx.compound_stmt():
+            return self.visit(ctx.compound_stmt())
+        return None
+
+    def visitTop_level_simple_stmt(self, ctx):
+        if ctx.RETURN() is not None:
+            return self._visit_return_stmt(ctx)
+        if ctx.PASS() is not None:
+            return HirPass()
+        if ctx.RAISE() is not None:
+            exprs = self._expr_list(ctx)
+            return HirRaise(expr=self.visit(exprs[0]) if exprs else None)
+        if ctx.DEL() is not None:
+            exprs = self._expr_list(ctx)
+            return HirDel(target=self.visit(exprs[0])) if exprs else HirPass()
         if ctx.assignment():
             return self.visitAssignment(ctx.assignment())
         if ctx.expr():
@@ -136,6 +163,12 @@ class StatementBuilderMixin:
         type_ann = self._visit_type(ctx.type_expr()) if ctx.type_expr() else None
         init = self.visit(ctx.expr()) if ctx.expr() else None
         return self._build_var_decl(name, type_ann, init)
+
+    def visitType_alias_decl(self, ctx: CyParser.Type_alias_declContext) -> HirTypeAlias:
+        return HirTypeAlias(
+            name=ctx.NAME().getText(),
+            target_type=self._visit_type(ctx.type_alias_type_expr()),
+        )
 
     def visitConst_decl(self, ctx: CyParser.Const_declContext) -> HirVarDecl:
         name = ctx.NAME().getText()
@@ -348,7 +381,7 @@ class StatementBuilderMixin:
         except_clauses = []
         for except_ctx in ctx.except_clause():
             names = self._names(except_ctx)
-            exc_type = names[0].getText() if names else "Exception"
+            exc_type = names[0].getText() if names else "BaseException"
             as_name = names[1].getText() if len(names) > 1 else None
             except_clauses.append((exc_type, as_name, self._visit_block(except_ctx.block())))
         finally_body = []
@@ -407,7 +440,27 @@ class StatementBuilderMixin:
             text = text[3:-3]
         else:
             text = text[1:-1]
-        return bytes(text, "utf-8").decode("unicode_escape")
+        escapes = {
+            "\\\\": "\\",
+            '\\"': '"',
+            "\\'": "'",
+            "\\n": "\n",
+            "\\r": "\r",
+            "\\t": "\t",
+            "\\0": "\0",
+        }
+        decoded = []
+        i = 0
+        while i < len(text):
+            if text[i] == "\\" and i + 1 < len(text):
+                seq = text[i:i + 2]
+                if seq in escapes:
+                    decoded.append(escapes[seq])
+                    i += 2
+                    continue
+            decoded.append(text[i])
+            i += 1
+        return "".join(decoded)
 
     def visitList_literal(self, ctx: CyParser.List_literalContext) -> HirListLiteral:
         return HirListLiteral(elements=[self.visit(e) for e in self._expr_list(ctx)])

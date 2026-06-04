@@ -13,7 +13,7 @@ class AssignmentLoweringMixin:
             alloc = self._assign_target_alloc(stmt.target)
             if alloc is not None and self._emit_class_assign(stmt, alloc):
                 return
-            if alloc is not None and self._variant_has_class_value_member(stmt.target.resolved_type):
+            if alloc is not None and self._variant_needs_cleanup(stmt.target.resolved_type):
                 self._emit_variant_destructor_for_addr(alloc, self._canonical_type(stmt.target.resolved_type))
 
         val, val_type = self._lower_expr(stmt.value)

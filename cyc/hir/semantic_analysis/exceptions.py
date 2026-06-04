@@ -39,10 +39,12 @@ class ExceptionInferenceMixin:
             return
         if self._is_except_exception_binding_raise(stmt.expr):
             return
+        if self._is_exception_record_raise(stmt):
+            return
         if self._is_user_exception_object_raise(stmt):
             return
         raise self._type_error_cls(
-            "raise currently supports built-in exceptions, exception classes/constructors, exception object refs/values, or except bindings"
+            "raise currently supports built-in exceptions, exception classes/constructors, exception object refs/values, ExceptionRecord values, or except bindings"
         )
 
     def _is_builtin_exception_constructor(self, expr) -> bool:
@@ -81,6 +83,13 @@ class ExceptionInferenceMixin:
             and isinstance(getattr(expr, "resolved_def", None), HirVarDecl)
             and getattr(expr.resolved_def, "_except_exception_binding", False)
         )
+
+    def _is_exception_record_raise(self, stmt: HirRaise) -> bool:
+        expr_type = self._resolve_type(getattr(stmt.expr, "resolved_type", None))
+        if isinstance(expr_type, HirUnresolvedType) and expr_type.name == "ExceptionRecord":
+            stmt._raise_exception_record = True
+            return True
+        return False
 
     def _is_user_exception_object_raise(self, stmt: HirRaise) -> bool:
         expr_type = self._resolve_type(getattr(stmt.expr, "resolved_type", None))

@@ -71,11 +71,11 @@ class BuiltinCallInferenceMixin:
             self._infer_dict_view_call(expr, resolved_obj_type)
             return True
 
-        primitive_method = self._primitive_method_target(obj_type, expr.callee.name)
+        primitive_method = self._primitive_method_function(obj_type, expr.callee.name, expr.args)
         if primitive_method is not False:
-            if expr.args:
-                raise self._type_error_cls(f"Primitive method {expr.callee.name} takes no arguments")
-            expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+            if primitive_method is None:
+                raise self._type_error_cls(f"No overload of primitive method {expr.callee.name} matches arguments")
+            expr.resolved_type = self._grounded_return_type(primitive_method.return_type)
             return True
         return False
 
@@ -197,13 +197,45 @@ class BuiltinCallInferenceMixin:
         grounded = self._grounding.function(name)
         if grounded is None:
             return None
-        if grounded.return_type == "str":
-            return HirPrimitiveType(kind=PrimitiveKind.STR)
-        if grounded.return_type in ("None", "NoneType"):
-            return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-        return None
+        return self._grounded_return_type(grounded.return_type)
 
     def _primitive_method_target(self, obj_type, method_name: str):
         if not isinstance(obj_type, HirPrimitiveType):
             return False
         return self._grounding.primitive_method(obj_type.kind.name.lower(), method_name)
+
+    def _primitive_method_function(self, obj_type, method_name: str, args: list):
+        if not isinstance(obj_type, HirPrimitiveType):
+            return False
+        arg_type_names = []
+        for arg in args:
+            arg_type = self._resolve_type(arg.resolved_type)
+            if not isinstance(arg_type, HirPrimitiveType):
+                return None
+            arg_type_names.append(arg_type.kind.name.lower())
+        return self._grounding.primitive_method_function(
+            obj_type.kind.name.lower(),
+            method_name,
+            tuple(arg_type_names),
+        )
+
+    def _grounded_return_type(self, name: str):
+        primitive = {
+            "int8": PrimitiveKind.INT8,
+            "int16": PrimitiveKind.INT16,
+            "int32": PrimitiveKind.INT32,
+            "int64": PrimitiveKind.INT64,
+            "uint8": PrimitiveKind.UINT8,
+            "uint16": PrimitiveKind.UINT16,
+            "uint32": PrimitiveKind.UINT32,
+            "uint64": PrimitiveKind.UINT64,
+            "float32": PrimitiveKind.FLOAT32,
+            "float64": PrimitiveKind.FLOAT64,
+            "bool": PrimitiveKind.BOOL,
+            "str": PrimitiveKind.STR,
+            "None": PrimitiveKind.NONETYPE,
+            "NoneType": PrimitiveKind.NONETYPE,
+        }.get(name)
+        if primitive is None:
+            return None
+        return HirPrimitiveType(kind=primitive)

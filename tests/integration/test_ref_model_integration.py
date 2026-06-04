@@ -5,7 +5,7 @@ import unittest
 
 from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
-from cyc.hir.nodes import HirFunction, HirReturn, HirVariantConsExpr, HirVariantType, HirVarDecl
+from cyc.hir.nodes import HirFunction, HirIf, HirMatch, HirReturn, HirTypeAlias, HirVariantConsExpr, HirVariantType, HirVarDecl
 from cyc.support import ensure_support_ir, jit_execute, link_support_into_module, reset_jit_state
 from tests.integration.ref_model_helpers import REF_MODEL, ROOT, compile_source, function, ir_block
 
@@ -81,6 +81,214 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "variant_union_runtime"), 101)
         self.assertIn("variant_data_ptr", ir)
         self.assertIn("variant_tag", ir)
+
+    def test_module_type_alias_accepts_primitive_annotation(self):
+        module, ir = compile_source("""
+            MyInt = int64
+
+            def identity(x: MyInt) -> MyInt:
+                return x
+
+            def main() -> int64:
+                value: MyInt = 41
+                return identity(value) + 1
+        """)
+
+        self.assertIsInstance(module.declarations[0], HirTypeAlias)
+        self.assertFalse(any(isinstance(decl, HirVarDecl) and decl.name == "MyInt" for decl in module.declarations))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "type_alias_primitive"), 42)
+
+    def test_module_type_alias_accepts_container_and_callable_types(self):
+        module, ir = compile_source("""
+            Nums = list[int64]
+            Op = callable[[int64], int64]
+
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def apply(f: Op, x: int64) -> int64:
+                return f(x)
+
+            def main() -> int64:
+                xs: Nums = [1, 2, 3]
+                f: Op = inc
+                return len(xs) + apply(f, xs[1])
+        """)
+
+        aliases = [decl.name for decl in module.declarations if isinstance(decl, HirTypeAlias)]
+        self.assertIn("Nums", aliases)
+        self.assertIn("Op", aliases)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "type_alias_container_callable"), 6)
+
+    def test_module_type_alias_does_not_steal_class_or_function_aliases(self):
+        module, ir = compile_source("""
+            class Dog:
+                value: int64
+
+                def __init__(self):
+                    self.value = 5
+
+            DogAlias = Dog
+
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            f = inc
+
+            def main() -> int64:
+                d: DogAlias = DogAlias()
+                return d.value + f(1)
+        """)
+
+        self.assertFalse(any(isinstance(decl, HirTypeAlias) and decl.name in ("DogAlias", "f") for decl in module.declarations))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "type_alias_preserves_other_aliases"), 7)
+
+    def test_imported_module_type_alias_is_available_in_annotations(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            types_path = os.path.join(tmpdir, "types.cy")
+            with open(types_path, "w") as f:
+                f.write("MyInt = int64\n")
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    from types import MyInt
+
+                    def main() -> int64:
+                        value: MyInt = 41
+                        return value + 1
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_type_alias"), 42)
+
+    def test_module_type_alias_can_chain_through_name_alias(self):
+        module, ir = compile_source("""
+            MyInt = int64
+            OtherInt = MyInt
+
+            def main() -> int64:
+                value: OtherInt = 41
+                return value + 1
+        """)
+
+        alias = next(decl for decl in module.declarations if isinstance(decl, HirVarDecl) and decl.name == "OtherInt")
+        self.assertIsInstance(getattr(alias, "_type_alias", None), HirTypeAlias)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "type_alias_name_chain"), 42)
+
+    def test_imported_module_type_alias_can_be_reexported_as_name_alias(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            types_path = os.path.join(tmpdir, "types.cy")
+            with open(types_path, "w") as f:
+                f.write("MyInt = int64\n")
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    from types import MyInt
+
+                    OtherInt = MyInt
+
+                    def main() -> int64:
+                        value: OtherInt = 41
+                        return value + 1
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_type_alias_name_chain"), 42)
+
+    def test_local_type_alias_name_chain_is_available_in_annotations(self):
+        module, ir = compile_source("""
+            MyInt = int64
+
+            def main() -> int64:
+                OtherInt = MyInt
+                MoreInt = OtherInt
+                value: MoreInt = 41
+                return value + 1
+        """)
+
+        main = function(module, "main")
+        alias = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "OtherInt")
+        self.assertIsInstance(getattr(alias, "_type_alias", None), HirTypeAlias)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_type_alias_name_chain"), 42)
+
+    def test_local_type_alias_accepts_primitive_annotation(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                LocalInt = int64
+                value: LocalInt = 41
+                return value + 1
+        """)
+
+        main = function(module, "main")
+        alias = next(stmt for stmt in main.body if isinstance(stmt, HirTypeAlias) and stmt.name == "LocalInt")
+        self.assertIsNotNone(alias.resolved_type)
+        self.assertFalse(any(isinstance(stmt, HirVarDecl) and stmt.name == "LocalInt" for stmt in main.body))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_type_alias_primitive"), 42)
+
+    def test_local_type_alias_accepts_container_and_callable_types(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def main() -> int64:
+                LocalNums = list[int64]
+                LocalOp = callable[[int64], int64]
+                xs: LocalNums = [1, 2, 3]
+                f: LocalOp = inc
+                return len(xs) + f(xs[1])
+        """)
+
+        main = function(module, "main")
+        aliases = [stmt.name for stmt in main.body if isinstance(stmt, HirTypeAlias)]
+        self.assertIn("LocalNums", aliases)
+        self.assertIn("LocalOp", aliases)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_type_alias_container_callable"), 6)
+
+    def test_local_type_alias_name_chain_does_not_leak_to_other_functions(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+            MyInt = int64
+
+            def define_alias() -> int64:
+                OtherInt = MyInt
+                return 0
+
+            def main() -> int64:
+                value: OtherInt = 41
+                return define_alias()
+        """)
+
+    def test_local_type_alias_explicit_expr_does_not_leak_to_other_functions(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+            def define_alias() -> int64:
+                LocalInt = int64
+                return 0
+
+            def main() -> int64:
+                value: LocalInt = 41
+                return define_alias()
+        """)
+
+    def test_module_type_alias_cycle_is_rejected(self):
+        with self.assertRaisesRegex(ModuleLoadError, "cyclic type alias involving A"):
+            compile_source("""
+            A = list[A]
+
+            def main() -> int64:
+                return 0
+        """)
 
     def test_variant_assignment_and_return_auto_box_in_hir(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -160,6 +368,82 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_return_assign"), 11)
+
+    def test_if_branch_literal_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                cond = True
+                if cond:
+                    value = 1
+                else:
+                    value = 2.5
+                total = 0
+                if isinstance(value, int64):
+                    total = total + 1
+                if isinstance(value, float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(decl.name, "value")
+        self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_literal_variant_union"), 1)
+
+    def test_if_branch_literal_none_infers_optional_variant_union(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                cond = False
+                if cond:
+                    value = 1
+                else:
+                    value = None
+                total = 0
+                if isinstance(value, int64):
+                    total = total + 1
+                if isinstance(value, NoneType):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[int64, nonetype]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_none_variant_union"), 10)
+
+    def test_if_branch_literal_union_requires_complete_branches(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Variable used before assignment: value"):
+            compile_source("""
+                def main() -> int64:
+                    cond = True
+                    if cond:
+                        value = 1
+                    if isinstance(value, int64):
+                        return 1
+                    return 0
+            """)
+
+    def test_if_branch_literal_union_rejects_repeated_branch_write(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign float64 to int64"):
+            compile_source("""
+                def main() -> int64:
+                    cond = True
+                    if cond:
+                        value = 1
+                        value = 2
+                    else:
+                        value = 2.5
+                    if isinstance(value, float64):
+                        return 1
+                    return 0
+            """)
 
     def test_optional_none_variant_runs(self):
         module, ir = compile_source("""
@@ -333,6 +617,705 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIn("variant_value_ptr", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_class_value_context"), 3)
+
+    def test_if_branch_constructor_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.value = 3
+
+                def score(self) -> int64:
+                    return self.value
+
+            class B:
+                def __init__(self):
+                    self.value = 5
+
+                def score(self) -> int64:
+                    return self.value
+
+            def main() -> int64:
+                cond = False
+                if cond:
+                    value = A()
+                else:
+                    value = B()
+                return value.score()
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_constructor_variant_union"), 5)
+
+    def test_if_branch_constructor_variant_union_destroys_active_member_once(self):
+        module, ir = compile_source("""
+            hits = 0
+
+            class A:
+                def __init__(self):
+                    self.value = 3
+
+                def __del__(self):
+                    global hits
+                    hits = hits + 10
+
+            class B:
+                def __init__(self):
+                    self.value = 5
+
+                def __del__(self):
+                    global hits
+                    hits = hits + 100
+
+            def make() -> int64:
+                cond = True
+                if cond:
+                    value = A()
+                else:
+                    value = B()
+                return hits
+
+            def main() -> int64:
+                before = make()
+                return before + hits
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_constructor_variant_dtor"), 10)
+
+    def test_match_literal_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                subject = 1
+                match subject:
+                    case 0:
+                        value = 1
+                    case _:
+                        value = 2.5
+                total = 0
+                if isinstance(value, int64):
+                    total = total + 1
+                if isinstance(value, float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
+        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(decl.name, "value")
+        self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_literal_variant_union"), 10)
+
+    def test_match_value_union_requires_wildcard(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Undefined name: value"):
+            compile_source("""
+                def main() -> int64:
+                    subject = 1
+                    match subject:
+                        case 0:
+                            value = 1
+                    if isinstance(value, int64):
+                        return 1
+                    return 0
+            """)
+
+    def test_match_constructor_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.value = 3
+
+                def score(self) -> int64:
+                    return self.value
+
+            class B:
+                def __init__(self):
+                    self.value = 5
+
+                def score(self) -> int64:
+                    return self.value
+
+            def main() -> int64:
+                subject = 1
+                match subject:
+                    case 0:
+                        value = A()
+                    case _:
+                        value = B()
+                return value.score()
+        """)
+
+        main = function(module, "main")
+        match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
+        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_constructor_variant_union"), 5)
+
+    def test_match_constructor_variant_union_destroys_active_member_once(self):
+        module, ir = compile_source("""
+            hits = 0
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global hits
+                    hits = hits + 10
+
+            class B:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global hits
+                    hits = hits + 100
+
+            def make() -> int64:
+                subject = 0
+                match subject:
+                    case 0:
+                        value = A()
+                    case _:
+                        value = B()
+                return hits
+
+            def main() -> int64:
+                before = make()
+                return before + hits
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_constructor_variant_dtor"), 10)
+
+    def test_if_branch_arithmetic_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                cond = True
+                if cond:
+                    value = 1 + 2
+                else:
+                    value = 2.5
+                total = 0
+                if isinstance(value, int64):
+                    total = total + 1
+                if isinstance(value, float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_arithmetic_variant_union"), 1)
+
+    def test_if_branch_function_return_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            def make_int() -> int64:
+                return 4
+
+            def make_float() -> float64:
+                return 6.5
+
+            def main() -> int64:
+                cond = False
+                if cond:
+                    value = make_int()
+                else:
+                    value = make_float()
+                total = 0
+                if isinstance(value, int64):
+                    total = total + 1
+                if isinstance(value, float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_call_return_variant_union"), 10)
+
+    def test_if_branch_function_alias_return_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            def make_int() -> int64:
+                return 4
+
+            def make_float() -> float64:
+                return 6.5
+
+            int_factory = make_int
+            float_factory = make_float
+
+            def main() -> int64:
+                cond = True
+                if cond:
+                    value = int_factory()
+                else:
+                    value = float_factory()
+                total = 0
+                if isinstance(value, int64):
+                    total = total + 1
+                if isinstance(value, float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_alias_call_return_variant_union"), 1)
+
+    def test_if_branch_local_function_alias_return_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            def make_int() -> int64:
+                return 4
+
+            def make_float() -> float64:
+                return 6.5
+
+            def main() -> int64:
+                int_factory = make_int
+                float_factory = make_float
+                cond = False
+                if cond:
+                    value = int_factory()
+                else:
+                    value = float_factory()
+                total = 0
+                if isinstance(value, int64):
+                    total = total + 1
+                if isinstance(value, float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_local_alias_call_return_variant_union"), 10)
+
+    def test_match_branch_function_return_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            def make_int() -> int64:
+                return 4
+
+            def make_float() -> float64:
+                return 6.5
+
+            def main() -> int64:
+                subject = 1
+                match subject:
+                    case 0:
+                        value = make_int()
+                    case _:
+                        value = make_float()
+                total = 0
+                if isinstance(value, int64):
+                    total = total + 1
+                if isinstance(value, float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
+        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_call_return_variant_union"), 10)
+
+    def test_match_branch_function_alias_return_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            def make_int() -> int64:
+                return 4
+
+            def make_float() -> float64:
+                return 6.5
+
+            int_factory = make_int
+            float_factory = make_float
+
+            def main() -> int64:
+                subject = 0
+                match subject:
+                    case 0:
+                        value = int_factory()
+                    case _:
+                        value = float_factory()
+                total = 0
+                if isinstance(value, int64):
+                    total = total + 1
+                if isinstance(value, float64):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
+        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_alias_call_return_variant_union"), 1)
+
+    def test_if_branch_class_return_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.value = 3
+
+                def score(self) -> int64:
+                    return self.value
+
+            class B:
+                def __init__(self):
+                    self.value = 5
+
+                def score(self) -> int64:
+                    return self.value
+
+            def make_a() -> A:
+                return A()
+
+            def make_b() -> B:
+                return B()
+
+            def main() -> int64:
+                cond = False
+                if cond:
+                    value = make_a()
+                else:
+                    value = make_b()
+                return value.score()
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_class_return_variant_union"), 5)
+
+    def test_if_branch_class_return_variant_union_destroys_return_source_and_active_member(self):
+        module, ir = compile_source("""
+            hits = 0
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global hits
+                    hits = hits + 10
+
+            class B:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global hits
+                    hits = hits + 100
+
+            def make_a() -> A:
+                return A()
+
+            def make_b() -> B:
+                return B()
+
+            def make() -> int64:
+                cond = True
+                if cond:
+                    value = make_a()
+                else:
+                    value = make_b()
+                return hits
+
+            def main() -> int64:
+                before = make()
+                return before + hits
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_class_return_variant_dtor"), 30)
+
+    def test_match_branch_class_return_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.value = 3
+
+                def score(self) -> int64:
+                    return self.value
+
+            class B:
+                def __init__(self):
+                    self.value = 5
+
+                def score(self) -> int64:
+                    return self.value
+
+            def make_a() -> A:
+                return A()
+
+            def make_b() -> B:
+                return B()
+
+            def main() -> int64:
+                subject = 0
+                match subject:
+                    case 0:
+                        value = make_a()
+                    case _:
+                        value = make_b()
+                return value.score()
+        """)
+
+        main = function(module, "main")
+        match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
+        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_class_return_variant_union"), 3)
+
+    def test_if_branch_container_return_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            def make_list() -> list[int64]:
+                return [1, 2]
+
+            def make_dict() -> dict[str, int64]:
+                return {"a": 7}
+
+            def main() -> int64:
+                cond = False
+                if cond:
+                    value = make_list()
+                else:
+                    value = make_dict()
+                total = 0
+                if isinstance(value, list[int64]):
+                    total = total + 1
+                if isinstance(value, dict[str, int64]):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[list[int64], dict[str, int64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_container_return_variant_union"), 10)
+
+    def test_match_branch_container_return_values_infer_variant_union(self):
+        module, ir = compile_source("""
+            def make_list() -> list[int64]:
+                return [1, 2]
+
+            def make_set() -> set[int64]:
+                return {3}
+
+            def main() -> int64:
+                subject = 1
+                match subject:
+                    case 0:
+                        value = make_list()
+                    case _:
+                        value = make_set()
+                total = 0
+                if isinstance(value, list[int64]):
+                    total = total + 1
+                if isinstance(value, set[int64]):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
+        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[list[int64], set[int64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_container_return_variant_union"), 10)
+
+    def test_if_branch_container_literals_infer_variant_union(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                cond = False
+                if cond:
+                    value = [1, 2]
+                else:
+                    value = {"a": 3}
+                total = 0
+                if isinstance(value, list[int64]):
+                    total = total + 1
+                if isinstance(value, dict[str, int64]):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[list[int64], dict[str, int64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_container_literal_variant_union"), 10)
+
+    def test_match_branch_container_literals_infer_variant_union(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                subject = 1
+                match subject:
+                    case 0:
+                        value = [1, 2]
+                    case _:
+                        value = {3}
+                total = 0
+                if isinstance(value, list[int64]):
+                    total = total + 1
+                if isinstance(value, set[int64]):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
+        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[list[int64], set[int64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_container_literal_variant_union"), 10)
+
+    def test_if_branch_tuple_literals_infer_variant_union(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                cond = False
+                if cond:
+                    value = (1, 2)
+                else:
+                    value = (3.5, 4.5)
+                total = 0
+                if isinstance(value, tuple[int64, int64]):
+                    total = total + 1
+                if isinstance(value, tuple[float64, float64]):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, int64], tuple[float64, float64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_tuple_literal_variant_union"), 10)
+
+    def test_match_branch_tuple_literals_infer_variant_union(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                subject = 0
+                match subject:
+                    case 0:
+                        value = (1, True)
+                    case _:
+                        value = (2.5, False)
+                total = 0
+                if isinstance(value, tuple[int64, bool]):
+                    total = total + 1
+                if isinstance(value, tuple[float64, bool]):
+                    total = total + 10
+                return total
+        """)
+
+        main = function(module, "main")
+        match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
+        decl = getattr(match_stmt, "_predeclare_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, bool], tuple[float64, bool]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_tuple_literal_variant_union"), 1)
+
+    def test_tuple_literal_variant_union_rejects_owned_members(self):
+        with self.assertRaisesRegex(ModuleLoadError, r"Cannot assign B to A"):
+            compile_source("""
+                class A:
+                    def __init__(self):
+                        pass
+
+                class B:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    cond = True
+                    if cond:
+                        value = (A(), 1)
+                    else:
+                        value = (B(), 2)
+                    return 0
+            """)
+
+    def test_container_literal_variant_union_requires_typed_elements(self):
+        with self.assertRaisesRegex(ModuleLoadError, r"Cannot assign set\[int64\] to list\[Unresolved\(\?\)\]"):
+            compile_source("""
+                def main() -> int64:
+                    cond = True
+                    if cond:
+                        value = []
+                    else:
+                        value = {1}
+                    return 0
+            """)
+
+    def test_container_variant_assignment_and_scope_exit_destroy_active_member(self):
+        module, ir = compile_source("""
+            def make_list() -> list[int64]:
+                return [1, 2]
+
+            def make_set() -> set[int64]:
+                return {3}
+
+            def main() -> int64:
+                value: variant[list[int64], set[int64]] = make_list()
+                value = make_set()
+                if isinstance(value, set[int64]):
+                    return 1
+                return 0
+        """)
+
+        self.assertIn("variant_destroy_member_0", ir)
+        self.assertIn("variant_destroy_member_1", ir)
+        self.assertIn('call void @"cy_list_free"', ir)
+        self.assertIn('call void @"cy_set_free"', ir)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "container_variant_reassign_cleanup"), 1)
 
     def test_variant_class_value_member_explicit_constructor_runs(self):
         module, ir = compile_source("""
@@ -1047,6 +2030,63 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "function_alias_direct_call"), 7)
+
+    def test_class_alias_can_construct_and_annotate_values(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self):
+                    self.score = 7
+
+            DogAlias = Dog
+
+            def main() -> int64:
+                first = DogAlias()
+                second: DogAlias = Dog()
+                return first.score * 10 + second.score
+        """)
+
+        main = function(module, "main")
+        alias = next(decl for decl in module.declarations if isinstance(decl, HirVarDecl) and decl.name == "DogAlias")
+        self.assertEqual(getattr(alias, "_class_alias").name, "Dog")
+        second = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "second")
+        self.assertEqual(repr(second.resolved_type), "Unresolved(Dog)")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_alias_construct_annotate"), 77)
+
+    def test_local_class_alias_can_construct_and_annotate_values(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self):
+                    self.score = 6
+
+            def main() -> int64:
+                DogAlias = Dog
+                first = DogAlias()
+                second: DogAlias = Dog()
+                return first.score * 10 + second.score
+        """)
+
+        main = function(module, "main")
+        alias = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "DogAlias")
+        self.assertEqual(getattr(alias, "_class_alias").name, "Dog")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_class_alias_construct_annotate"), 66)
+
+    def test_local_class_alias_does_not_leak_to_other_functions(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Dog:
+                    def __init__(self):
+                        pass
+
+                def define_alias() -> int64:
+                    DogAlias = Dog
+                    return 0
+
+                def main() -> int64:
+                    d: DogAlias = Dog()
+                    return define_alias()
+            """)
 
     def test_lambda_return_type_is_inferred_from_body(self):
         module, ir = compile_source("""

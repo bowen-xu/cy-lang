@@ -123,8 +123,16 @@ class ExpressionNameResolutionMixin:
     def _resolve_type_exprs(self, typ) -> None:
         if typ is None:
             return
-        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType)):
+        typ.scope = self._current_scope
+        if isinstance(typ, HirUnresolvedType):
+            return
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType)):
             self._resolve_type_exprs(typ.inner)
+        elif isinstance(typ, HirAssociatedTypeRef):
+            return
+        elif isinstance(typ, HirConstrainedProtocolType):
+            for associated_type in typ.associated_types.values():
+                self._resolve_type_exprs(associated_type)
         elif isinstance(typ, HirListType):
             self._resolve_type_exprs(typ.inner)
         elif isinstance(typ, HirDictType):

@@ -186,7 +186,7 @@ t = type(v)                  # 运行时返回 int64 或 float64
 
 当前实现已支持静态类型上的 `type(expr)` 和 `isinstance(expr, T)`：`type(expr)` lower 为稳定的编译期 type id；`isinstance` 在编译期消解 primitive、class 同类型和 class 继承链兼容关系，例如 `isinstance(Child(), Base)` 为 `True`。`type(ClassName)` 和 `type(ProtocolName)` 返回对应 runtime type object 的稳定 type id；protocol type object 不表示名义基类，而表示结构化接口目标。对 `ref[T]` / `cref[T]`，`type(expr)` 和 `isinstance(expr, U)` 使用 annotation 中的 `T` 作为反射表面。`vref[T]` 会读取 vtable 中记录的实际对象 type id：因此 `vref[Base](Child())` 的 `type(...)` 是 `Child`，`isinstance(..., Base)` 和 `isinstance(..., Child)` 都为 `True`。裸 `ProtocolName` 变量/参数注解规范化成 `vref[ProtocolName]` 后也遵循同一规则，`type(protocol_value)` 返回当前实际 class，`isinstance(protocol_value, SomeClass)` 按 vref 的 runtime type id 判断；`isinstance(value, ProtocolName)` 会按结构化 protocol 满足关系判断，静态 class value、protocol vref 和 variant member 都支持这种 protocol target。对于 primitive/value/class-value variant，`type` / `isinstance` 会读取 runtime tag；对于 `variant[ref[A], ref[B]]`、`variant[cref[A], ...]`、`variant[vref[A], ...]` 这类引用形态的 class member，tag 判断基于 member annotation 的对象类型：`variant[ref[Child], ref[Other]]` 可被 `isinstance(value, Base)` 命中，但 `variant[ref[Base], ref[Other]]` 中装入 `ref(Child())` 时不会反推出 `Child`，因为普通 `ref[Base]` 不携带实际对象 type descriptor。
 
-`hasattr(expr, "name")` 对静态类型可确定的表达式会静态消解。对 class 类型，它检查该类型以及基类链上的字段和方法；对 `ref[T]` / `cref[T]` / `vref[T]`，它使用注解中的 `T` 作为可见成员表面。也就是说，`vref[Base](Child())` 上的 `hasattr(x, "child_only")` 为 `False`，因为 `vref[Base]` 的静态可见接口是 `Base`。primitive 的 `__str__` 视为总是存在。对当前已支持的 primitive/value variant，`hasattr(variant_value, "name")` 会读取 runtime tag，并按当前持有 member 的规则返回结果；这只是反射查询。
+`hasattr(expr, "name")` 对静态类型可确定的表达式会静态消解。对 class 类型，它检查该类型以及基类链上的字段和方法；对 `ref[T]` / `cref[T]` / `vref[T]`，它使用注解中的 `T` 作为可见成员表面。也就是说，`vref[Base](Child())` 上的 `hasattr(x, "child_only")` 为 `False`，因为 `vref[Base]` 的静态可见接口是 `Base`；`vref[ProtocolName]` 和裸 protocol 注解规范化出的 vref 则按 protocol 合并后的 method interface 判断，不暴露实际 class 字段。primitive 的 `__str__` 视为总是存在。对当前已支持的 primitive/value variant，`hasattr(variant_value, "name")` 会读取 runtime tag，并按当前持有 member 的规则返回结果；这只是反射查询。
 
 ### 1.9 引用转换与生命周期
 
@@ -250,7 +250,7 @@ line
 """                     # 多行字符串
 ```
 
-当前实现中，`str` 是不可变 UTF-8 字节序列值，ABI 形态为 `{ptr, len}`；`len(s)` 返回保存的字节长度，字符串字面量、异常 message 和普通 `str` 变量都可直接使用 `len(...)`。`str` 当前不支持下标或切片访问，也不支持任何原地修改；需要按 Unicode scalar、grapheme cluster 或 UTF-8 byte 做索引时，应在后续以显式 API 设计。
+当前实现中，`str` 是不可变 UTF-8 字节序列值，ABI 形态为 `{ptr, len}`；`len(s)` 返回保存的字节长度，字符串字面量、异常 message 和普通 `str` 变量都可直接使用 `len(...)`。`str` 不支持下标或切片语法，也不支持任何原地修改；需要按 UTF-8 byte 读取时应使用显式只读 API：`s.byte_at(i) -> uint8` 返回第 `i` 个 byte，`s.byte_slice(start, stop) -> str` 返回 `[start, stop)` byte 区间的借用视图。两者都要求 index 为 `int64`，并在负数、反向区间或越界时走当前 runtime trap。需要按 Unicode scalar 读取时应使用 `s.codepoint_at(byte_index) -> int64` 和 `s.codepoint_len() -> int64`；`codepoint_at` 的参数仍是 UTF-8 byte offset，必须指向一个合法 scalar 的起始 byte，返回 Unicode code point 数值。`codepoint_len` 会校验 UTF-8 并统计 scalar 数量；若字符串 view 从半个 UTF-8 scalar 中间开始、byte offset 不在 scalar 起点、序列截断或编码非法，都会走当前 runtime trap。Grapheme cluster 级别索引仍保留给后续更明确的文本 API。
 
 ### 2.4 列表字面量（ilist）
 
@@ -453,7 +453,7 @@ w: int64 | str | bool       # variant[int64, str, bool]
 
 当前实现会在 semantic HIR 加载阶段求值所有 `const[T]` 初始化表达式；初始化必须由字面量、编译期常量引用、纯算术表达式、比较表达式和布尔逻辑表达式组成，不能调用运行时函数。`const[T]` 在普通值上下文中可作为 `T` 使用；初始化后不能通过赋值或同名变量声明再次写入。
 
-当前实现也会做第一阶段 definite assignment analysis：延迟声明的局部变量在读取前必须沿所有静态可见路径完成赋值。顺序赋值会传播；`if` / `elif` / `else`、`try` / `except` 和 `match` 后只保留所有可落到后续代码路径都已赋值的变量；已经以 `return` / `raise` / `break` / `continue` 结束的分支不会参与后续合并，因此 `if cond: x = 1 else: return 0` 或 `try: x = 1 except RuntimeError: return 0` 后可安全读取 `x`。`finally` 是必执行路径，因此 `finally` 中的赋值会传播到 try 语句之后；`finally` 自身读取变量时仍要求所有进入 finally 的 try/except 路径都已赋值。`if` / `elif` 条件若能由编译期常量表达式求成 bool，则 analysis 会只考虑静态可达分支，例如 `if True: x = 1` 后可读取 `x`，`if False: x = 1` 后仍不可读取 `x`，`const[bool]` 条件也按同样规则处理。`while False` 的循环体视为静态不可达；`while True` 若存在静态可见的 `break` 出口，则循环后只保留所有这类 `break` 出口处都已赋值的变量；`break` 出口可以来自循环体顶层，也可以来自静态可见的 `if`、`match` 或 `try/except/finally` 嵌套路径，且 `finally` 中的必执行赋值会纳入对应 break 出口状态；没有可见 `break` 出口的 `while True` 不向循环后传播循环体赋值。其它动态 `while` / `for` 循环体内的赋值不会传播到循环后，因为循环可能不执行。`return` / `raise` / `break` / `continue` 后的静态不可达后续语句不参与读取前赋值检查；若 `if`、`try/except` 或带 `case _` 的 `match` 的所有静态可达分支都终止，或 `finally` 自身以这些控制流结束，则后续代码同样视为不可达。更复杂的路径敏感控制流分析留待后续增强。
+当前实现也会做第一阶段 definite assignment analysis：延迟声明的局部变量在读取前必须沿所有静态可见路径完成赋值。顺序赋值会传播；`if` / `elif` / `else`、`try` / `except` 和 `match` 后只保留所有可落到后续代码路径都已赋值的变量；已经以 `return` / `raise` / `break` / `continue` 结束的分支不会参与后续合并，因此 `if cond: x = 1 else: return 0` 或 `try: x = 1 except RuntimeError: return 0` 后可安全读取 `x`。`finally` 是必执行路径，因此 `finally` 中的赋值会传播到 try 语句之后；`finally` 自身读取变量时仍要求所有进入 finally 的 try/except 路径都已赋值。`if` / `elif` 条件若能由编译期常量表达式求成 bool，则 analysis 会只考虑静态可达分支，例如 `if True: x = 1` 后可读取 `x`，`if False: x = 1` 后仍不可读取 `x`，`const[bool]` 条件也按同样规则处理。`while False` 的循环体视为静态不可达；`while True` 若存在静态可见的 `break` 出口，则循环后只保留所有这类 `break` 出口处都已赋值的变量；`break` 出口可以来自循环体顶层，也可以来自静态可见的 `if`、`match` 或 `try/except/finally` 嵌套路径，且 `finally` 中的必执行赋值会纳入对应 break 出口状态；没有可见 `break` 出口的 `while True` 不向循环后传播循环体赋值，但如果循环体自身所有静态可达路径都不能 fallthrough，则循环后的代码视为不可达。其它动态 `while` / `for` 循环体内的赋值不会传播到循环后，因为循环可能不执行。`return` / `raise` / `break` / `continue` 后的静态不可达后续语句不参与读取前赋值检查；若 `if`、`try/except` 或带 `case _` 的 `match` 的所有静态可达分支都终止，或 `finally` 自身以这些控制流结束，则后续代码同样视为不可达。更复杂的路径敏感控制流分析留待后续增强。
 
 ---
 
@@ -766,7 +766,7 @@ talk(Cat())                  # "Meow!" — Cat 继承自 Animal
 
 > 当 `x: Animal` 作为约束时，编译器可在具体调用/实例化中把实际可能出现的 `Animal` 及子类组合表示为 variant 候选集合，并走静态封闭派发。`vref[Animal]` 不按这个原则展开；它始终携带针对 `Animal` 注解类型的 vtable。
 
-当前实现已支持顶层 `protocol Name:` 声明，protocol body 只包含无函数体 method signature，例如 `def score(self) -> int64`。protocol 可继承一个或多个父 protocol，例如 `protocol LoudSpeaker(Speaker): ...` 或 `protocol Ranked(Named, Scored): ...`；子 protocol 的 requirement 是父 protocol requirements 与自身 methods 的扁平合并，多个父 protocol 提供同名且签名一致的方法时会去重，签名冲突、继承非 protocol 或形成 protocol 继承环都会编译时报错。`T: ProtocolName` 可作为泛型参数约束参与 overload 选择；class 只要结构化提供所有同名方法，参数和返回类型兼容，即满足该 protocol，不需要继承或显式声明实现关系。class 也可以显式声明实现 protocol：`class Dog(Speaker):` 中若 `Speaker` 是 protocol，则它不会成为名义基类，只表示 `Dog` 必须满足 `Speaker`；`class Dog(Animal, Speaker):` 表示名义继承 `Animal` 并显式实现 `Speaker`。当前仍只支持一个名义基类，class 头部中除第一个名义基类外的其它条目必须是 protocol，否则编译时报错。`vref[ProtocolName](value)` 支持按合并后的 protocol 方法集合构造 runtime vtable，`value` 的 class 必须结构化满足该 protocol 及其父 protocol requirements，动态调用会经由 protocol signature slot 派发到实际 class method。普通变量和参数上的裸 `ProtocolName` 注解会规范化为非 owning `vref[ProtocolName]` 存储；把满足 protocol 的 class value 赋给这类变量或传给这类参数时，编译器会自动构造 vref，因此可写 `s: Speaker = Dog()` 或 `def talk(x: Speaker) -> int64: return x.speak()`。protocol 也可作为 runtime reflection target：`type(Speaker)` 返回 protocol type object 的稳定 type id；`isinstance(value, Speaker)` 会检查 value 的静态 class、vref actual type id 或 variant active member 是否结构化满足 `Speaker`。由于 vref 不拥有对象，函数返回 `ProtocolName` 时不能把本地 class value 自动包装后返回；必须返回一个已经存在的 `vref[ProtocolName]` 值，避免返回指向即将析构局部对象的悬垂引用。
+当前实现已支持顶层 `protocol Name:` 声明，protocol body 可包含无函数体 method signature，例如 `def score(self) -> int64`，也可包含默认方法实现，例如 `def score(self) -> int64: ...`。默认方法属于 protocol interface 视角，不会注入 class 的普通 method 表面；当 class 自己没有实现该 method 时，`vref[ProtocolName]` 动态调用会经由 protocol default body 执行，default body 内的 `self` 类型是 `vref[声明该默认方法的 Protocol]`，因此可调用同一 protocol 的其它 requirement。若 class 自己提供同名兼容 method，则 class method 优先于 default。protocol 也支持关联类型声明，例如 `type Item`，以及默认关联类型，例如 `type Item = int64`；class 可在 class body 中用 `type Item = str` 绑定或覆盖具体类型。关联类型 requirement 会随 protocol 继承合并，class 必须提供所有没有默认值的继承关联类型绑定才算满足该 protocol；多个父 protocol 提供同名默认且默认类型不一致时会编译时报错，除非子 protocol 用本地 `type Item = ...` 明确消解。protocol 方法签名可写 `Self.Item` 或同 protocol 内的裸 `Item` 引用关联类型，泛型约束和显式 protocol 实现检查会用 class 的具体绑定或 protocol 默认绑定替换后比较方法参数/返回类型。含关联类型签名的 protocol 可用于 runtime existential：裸 `ProtocolName` / `vref[ProtocolName]` 要求签名中出现的关联类型都有 protocol 默认值，且进入该 runtime vref 的实际 class 最终绑定与默认值一致；显式 `ProtocolName[Item = int64]` 或 `vref[ProtocolName[Item = int64]]` 会创建带约束的独立 runtime interface，实际 class 必须结构化满足 protocol 且关联类型绑定与约束一致。约束化 protocol 也参与 runtime reflection，`isinstance(value, ProtocolName[Item = int64])` 会按该约束过滤可匹配的实际 class。protocol 可继承一个或多个父 protocol，例如 `protocol LoudSpeaker(Speaker): ...` 或 `protocol Ranked(Named, Scored): ...`；子 protocol 的 requirement 是父 protocol requirements 与自身 methods/关联类型的扁平合并，多个父 protocol 提供同名且签名一致的方法时会去重，子 protocol 可用同名同签名 default method 覆盖父 default，签名冲突、继承非 protocol 或形成 protocol 继承环都会编译时报错。`T: ProtocolName` 可作为泛型参数约束参与 overload 选择；class 只要结构化提供所有没有默认实现的同名方法、所有必需关联类型绑定，且参数和返回类型兼容，即满足该 protocol，不需要继承或显式声明实现关系。class 也可以显式声明实现 protocol：`class Dog(Speaker):` 中若 `Speaker` 是 protocol，则它不会成为名义基类，只表示 `Dog` 必须满足 `Speaker`；`class Dog(Animal, Speaker):` 表示名义继承 `Animal` 并显式实现 `Speaker`。当前仍只支持一个名义基类，class 头部中除第一个名义基类外的其它条目必须是 protocol，否则编译时报错。`vref[ProtocolName](value)` 支持按合并后的 protocol 方法集合构造 runtime vtable，`value` 的 class 必须结构化满足该 protocol 及其父 protocol requirements，动态调用会经由 protocol signature slot 派发到实际 class method 或 protocol default method。普通变量和参数上的裸 `ProtocolName` 注解会规范化为非 owning `vref[ProtocolName]` 存储；把满足 protocol 的 class value 赋给这类变量或传给这类参数时，编译器会自动构造 vref，因此可写 `s: Speaker = Dog()` 或 `def talk(x: Speaker) -> int64: return x.speak()`。protocol 也可作为 runtime reflection target：`type(Speaker)` 返回 protocol type object 的稳定 type id；`isinstance(value, Speaker)` 会检查 value 的静态 class、vref actual type id 或 variant active member 是否结构化满足 `Speaker`。由于 vref 不拥有对象，函数返回 `ProtocolName` 时不能把本地 class value 自动包装后返回；必须返回一个已经存在的 `vref[ProtocolName]` 值，避免返回指向即将析构局部对象的悬垂引用。
 
 ### 5.6 类型作为一等公民
 
@@ -785,7 +785,9 @@ DogAlias = Dog
 d = DogAlias()              # 等价于 Dog()
 ```
 
-一等公民（变量、函数、类）的类型由编译器推断：
+当前实现已支持普通函数名作为编译期别名和 runtime callable 值，也支持 class 名称别名第一阶段：`DogAlias = Dog` 会被记录为编译期 class alias，不分配运行时 storage；别名可用于构造调用 `DogAlias()`、变量/参数/返回类型注解、容器元素类型等类型位置，以及 `type(DogAlias)` 这类 class type object 反射，语义等价于原始 class `Dog`。class alias 支持 module scope 和函数局部词法 scope；局部 alias 只在定义所在 scope 及其后续可见子 scope 内解析，不泄漏到其它函数。module scope 和函数局部词法 scope 都支持显式 type-expression alias 第一阶段：`MyInt = int64`、`Nums = list[int64]`、`Vec3 = array[float64, 3]`、`Op = callable[[int64], int64]` 等 RHS 以 primitive、ref/cref/vref、container、variant/optional/const 或 callable 类型构造开头的声明会记录为编译期类型别名，不分配运行时 storage；`NoneType` 可作为类型别名 RHS，裸 `None` 始终按值处理。别名可用于变量/参数/返回类型注解和嵌套类型位置。module scope 和函数局部词法 scope 都支持类型别名之间的 `NAME = NAME` 转发，例如 `OtherInt = MyInt`，包括显式导入的 type alias 再导出；这类声明同样不分配 runtime storage，局部 alias 只在当前词法 scope 内可见。显式 `type[Class]` 类型注解、参数和返回类型也已支持第一阶段 class type object 值：`T: type[Dog] = Dog` 会把 `Dog` 或 class alias lower 为稳定 runtime type id，并可作为普通 `int64` ABI 值存储、传参、返回和比较；若 type object 的静态类型是唯一 class，`T(args...)` 会在编译期解析回该 class 并复用现有 constructor overload、RAII cleanup 和异常 ABI。显式 `variant[type[A], type[B]]` 注解下也可存储和重赋值 class type object 值，并用 `isinstance(t, type[A])` 按 active variant member 判断当前持有哪个 type object；此时 `type(t)` 返回的是 active member `type[A]` 的 type id，而不是内层 class `A` 的 type id。若 type object union 的所有成员 class 都能用同一组参数解析 constructor，则 `T(args...)` 会按 type-object variant tag 动态分派构造对应 class value，并返回 `variant[A, B]`；任一成员 constructor 不匹配都会编译时报错。简单 `if` / `elif` / `else` 中若所有可落地分支都对同一个新局部恰好一次写入 class 名称，例如各分支包含 `T = Dog` / `T = Cat`，当前也会自动把 `T` 建模为 `variant[type[Dog], type[Cat]]` 并支持后续 `T(args...)`；分支内可以有其它顶层语句，且完整嵌套 `if` / `elif` / `else` 中的同名 class type object 写入也可折叠进外层合流。带 `case _` 覆盖的 `match` 也支持同类合流：若所有可落到后续的 case body 都对同一个新局部恰好一次写入 class 名称，则后续可用 `T(args...)` 动态构造结果 variant；case guard 为 false 的路径会继续匹配后续 case，因此可参与这种合流。普通值合流也支持第一阶段：完整 `if` / `elif` / `else` 或带 `case _` 覆盖的 `match` 中，所有可落地分支若对同一个新局部恰好一次写入 primitive literal、`None`、简单 primitive 算术/比较表达式、非空且元素类型可静态确定的 list/dict/set literal、只包含平凡元素的 tuple literal、显式返回 primitive/`NoneType`/class value/list/dict/set 的直接普通函数或函数别名调用，或静态 class constructor call，会自动预声明为 `variant[...]` 并在各分支装箱，例如 `value = 1` / `value = 2.5` 得到 `variant[int64, float64]`，`value = 1 + 2` / `value = 2.5` 得到 `variant[int64, float64]`，`value = [1, 2]` / `value = {"a": 3}` 得到 `variant[list[int64], dict[str, int64]]`，`value = (1, 2)` / `value = (3.5, 4.5)` 得到 `variant[tuple[int64, int64], tuple[float64, float64]]`，`value = make_int()` / `value = make_float()` 或 `value = int_factory()` / `value = float_factory()` 可根据函数显式返回类型得到 `variant[int64, float64]`，`value = make_a()` / `value = make_b()` 可得到 `variant[A, B]`，`value = make_list()` / `value = make_dict()` 可得到 `variant[list[int64], dict[str, int64]]`，`value = 1` / `value = None` 得到 `variant[int64, None]`，`value = A()` / `value = B()` 得到 `variant[A, B]` 且按 active member 执行析构。没有 `else` 的隐式 fallthrough、无 wildcard 的 match、空 container literal、含 class/container/callable 等 owned member 的 tuple literal，或同一分支多次写入同名目标不参与该自动合流。无显式 `type[...]` 上下文的 `DogAlias = Dog` 仍保持编译期 class alias 语义。当前尚未支持把普通 class 名以外的一般 runtime 表达式提升为 type object 值，或把任意复杂表达式等一般变量赋值自动合流成 variant。
+
+完整一等类型设计中，变量、函数、类的类型由编译器推断：
 - **编译期可确定具体类型** → 静态类型，如 `type[int64]`、`type[Dog]`
 - **编译期无法确定**（如条件分支产生不同类型） → 动态类型 `variant[type[A], type[B], ...]`
 
@@ -796,6 +798,8 @@ else:
     T = Cat
 obj = T()             # obj 类型为 variant[Dog, Cat]
 ```
+
+上例这种简单同名 class type object 分支合流已支持；显式 union 上的 `T(args...)` 也已支持，返回 `variant[Dog, Cat]`。完整嵌套 `if` 和带 wildcard 覆盖的 `match` 中的同类写入可参与合流；普通 primitive literal、`None`、简单 primitive 算术/比较表达式、非空且元素类型可静态确定的 list/dict/set literal、只包含平凡元素的 tuple literal、显式返回 primitive/`NoneType`/class value/list/dict/set 的直接普通函数或函数别名调用，以及静态 class constructor call 的完整 `if` 分支和带 wildcard 覆盖的 `match` case 合流也已支持。更一般的变量类型合流仍留给后续路径敏感推断。
 
 ---
 
@@ -890,11 +894,14 @@ try:
     ...
 except ExcType as e:
     ...
+except:
+    ...
 finally:
     ...
 ```
 
 - `try ... except ... finally` 遵循类似 Python 的控制流模型：`except` 按源码顺序匹配异常类型，`finally` 无论正常离开、异常传播、`return`、`break` 或 `continue` 都会执行
+- 裸 `except:` 等价于 `except BaseException:`，会捕获所有内建异常和继承自 `BaseException` 的用户异常；它不绑定异常对象
 - `raise expr` 抛出异常，`expr` 必须是内建异常、异常构造表达式，或继承自 `BaseException` 的用户异常对象/class 构造；非 `BaseException` 子类不能被 `raise` 或 `except`
 - 内建异常类型：`BaseException`, `Exception`, `TypeError`, `ValueError`, `RuntimeError`, `StopIteration`
 - `StopIteration` 为特殊异常，见 §7.3
@@ -911,7 +918,7 @@ except ValueError as e:
     print("error:", e)
 ```
 
-当前 parser/lowering 已支持 `except` 和 `finally`，并且用户语法只保留 `except`。`try` 至少需要一个 `except` 或 `finally` 子句；`try/finally` 没有匹配异常处理时不会吞掉原异常，而是在 finally 正常结束后继续向外层 `try`、调用者或入口 trap 路径传播。当前实现已经执行 `BaseException` 继承约束：用户异常 class 必须直接或间接继承 `BaseException` / `Exception` / 其它内建异常或用户异常子类，才能用于 `raise` 或 `except`；`except Exception` 与 `except BaseException` 会按继承链捕获用户异常子类。
+当前 parser/lowering 已支持 `except`、裸 `except:` 和 `finally`，并且用户语法只保留 `except`。`try` 至少需要一个 `except` 或 `finally` 子句；`try/finally` 没有匹配异常处理时不会吞掉原异常，而是在 finally 正常结束后继续向外层 `try`、调用者或入口 trap 路径传播。当前实现已经执行 `BaseException` 继承约束：用户异常 class 必须直接或间接继承 `BaseException` / `Exception` / 其它内建异常或用户异常子类，才能用于 `raise` 或 `except`；`except Exception` 与 `except BaseException` 会按继承链捕获用户异常子类。
 
 ### 7.2 内建异常层次
 
@@ -949,21 +956,21 @@ except StopIteration:
 
 > 此行为与 Python 的 `StopIteration` 语义一致，for 循环内部隐式将其作为迭代终止信号处理。
 
-当前实现已支持在 `for` 循环体内将 `raise StopIteration` / `raise StopIteration()` 静态 lower 为 `break`，适用于 `range`、list、array、tuple 及后续通用 for lowering。非 `for` 上下文中的 `raise BuiltinException` / `raise BuiltinException()` / `raise BuiltinException("message")` 可在当前函数内的 `try/except` 中捕获；可选 message 必须是 `str`，会作为第一阶段 payload 随异常跨普通函数、普通 method、vref 动态 method 和 iterator protocol 调用传播。第一阶段用户异常对象也已支持 `raise MyError(args...)` 这类 class 构造调用形式，其中 `MyError` 必须直接或间接继承 `BaseException`；若 `MyError` 可无参构造（无 `__init__`，或 `__init__` 的非 `self` 参数都有默认值），也可写 `raise MyError`。也可 `raise ref_to_error` 抛出静态类型为 `ref[MyError]` 的已有 heap 异常对象，或 `raise error_value` 抛出静态类型为 `MyError` / `cref[MyError]` 的异常 value；二者同样要求 `MyError` 继承 `BaseException`。`ref` 形式会把 payload ownership 转移给异常系统，后续再次 `del` 同一 ref name 会被 definite-deletion analysis 拒绝；具名 class value 形式会把该局部值 move 到异常 payload，移除原局部 RAII cleanup，避免同一对象被源局部和 payload 双重析构；非 lvalue 的 value 表达式会按当前值返回/表达式 ABI 先求得源值，再 heap-copy 到 payload，源表达式自身的正常生命周期清理仍会发生。lowering 会在 heap 上构造、移动或复制 `MyError`，把 class type id 写入异常状态，并把擦除后的对象指针写入 `ExceptionState.payload`；`except MyError as e` 可按 class type id 和异常继承链匹配，并把 `e` 绑定为 `ref[MyError]`，except body 可直接写 `e.field` 或 `e().field` 读取异常对象。`except Exception` / `except BaseException` 可捕获对应用户异常子类。为兼容早期 payload 视图，`e.payload` 仍可作为 `uref` 读取并手动 `unsafe_cast`。`except` body 内可写裸 `raise` 重抛当前捕获的异常，也可写 `raise e` 重抛当前 `except ... as e` 绑定；后者会复制该 binding 关联的 exception state，用户异常 payload 对象不会在重抛前释放。except 外裸 `raise` 会编译时报错。若没有可用的本地 `try/except`，则 lower 为运行时 trap。`raise` 后同一基本块内的后续语句不会继续执行。
+当前实现已支持在 `for` 循环体内将 `raise StopIteration` / `raise StopIteration()` 静态 lower 为 `break`，适用于 `range`、list、array、tuple 及后续通用 for lowering。非 `for` 上下文中的 `raise BuiltinException` / `raise BuiltinException()` / `raise BuiltinException("message")` 可在当前函数内的 `try/except` 中捕获；可选 message 必须是 `str`，会作为第一阶段 payload 随异常跨普通函数、普通 method、vref 动态 method 和 iterator protocol 调用传播。第一阶段用户异常对象也已支持 `raise MyError(args...)` 这类 class 构造调用形式，其中 `MyError` 必须直接或间接继承 `BaseException`；若 `MyError` 可无参构造（无 `__init__`，或 `__init__` 的非 `self` 参数都有默认值），也可写 `raise MyError`。也可 `raise ref_to_error` 抛出静态类型为 `ref[MyError]` 的已有 heap 异常对象，或 `raise error_value` 抛出静态类型为 `MyError` / `cref[MyError]` 的异常 value；二者同样要求 `MyError` 继承 `BaseException`。`ref` 形式会把 payload ownership 转移给异常系统，后续再次 `del` 同一 ref name 会被 definite-deletion analysis 拒绝；具名 class value 形式会把该局部值 move 到异常 payload，移除原局部 RAII cleanup，避免同一对象被源局部和 payload 双重析构；非 lvalue 的 value 表达式会按当前值返回/表达式 ABI 先求得源值，再 heap-copy 到 payload，源表达式自身的正常生命周期清理仍会发生。lowering 会在 heap 上构造、移动或复制 `MyError`，把 class type id 写入异常状态，并把擦除后的对象指针写入 `ExceptionState.payload`；`except MyError as e` 可按 class type id 和异常继承链匹配，并把 `e` 绑定为 `ref[MyError]`，except body 可直接写 `e.field` 或 `e().field` 读取异常对象。`except Exception` / `except BaseException` 可捕获对应用户异常子类。为兼容早期 payload 视图，`e.payload` 仍可作为 `uref` 读取并手动 `unsafe_cast`。`except` body 内可写裸 `raise` 重抛当前捕获的异常，也可写 `raise e` 重抛当前 `except ... as e` 绑定；后者会复制该 binding 关联的 exception state，用户异常 payload 对象不会在重抛前释放。静态类型为 `ExceptionRecord` 的普通值也可被 `raise`，例如 `copy = e; raise copy` 或把 `ExceptionRecord` 作为参数传给 helper 后重抛；它会按记录中的 `type_id`、`message` 和 `payload` 写回当前异常状态。若 record 保存的是用户异常 payload，且在当前 except body 内重抛的正是当前捕获 payload，lowering 不会提前释放该对象，payload 会继续交给外层捕获、传播或最终 trap cleanup。except 外裸 `raise` 会编译时报错。若没有可用的本地 `try/except`，则 lower 为运行时 trap。`raise` 后同一基本块内的后续语句不会继续执行。
 
 当前异常 lowering 是 flag + type id + message payload 模型：
 
 - `raise` 记录异常 flag、内建异常 type id 和 `str` message；无 message 的内建异常使用空字符串
 - `except` 按源码顺序匹配异常类型；用户异常匹配遵循 class 继承链，内建 `Exception` / `BaseException` 也可捕获对应用户异常子类
 - 匹配规则遵循 §7.2 的内建异常层次：`Exception` 捕获 `TypeError`、`ValueError`、`RuntimeError`，不捕获 `StopIteration`；`BaseException` 捕获所有内建异常
-- `except BuiltinExc as e` 当前会把 `e` 绑定为本次异常的第一阶段内建异常记录，作用域仅限 except body；该记录是普通只读 record value，拷贝到局部变量后仍支持只读的 `.message -> str`、`.type_id -> int64` 和 `.payload -> uref` 字段访问，但不会在普通值上下文中隐式转换为 `str`，读取 message 必须显式写 `e.message`；built-in exception 的 `payload` 当前为 `None`。`except UserError as e` 若 `UserError` 是 class 异常类型，则把 `e` 绑定为 `ref[UserError]`，同时保留只读的 `e.message` / `e.type_id` / `e.payload` 这些异常状态字段作为兼容视图；用户异常对象自己的普通字段仍按 `ref[UserError]` 读写，且同名对象字段优先于兼容状态字段，因此用户类可以定义并读写自己的 `message` 字段。所有 except binding 都支持基于当前捕获异常 runtime type id 的 `type(e)` 和 `isinstance(e, ExcType)`；父类 except（如 `except Exception as e` / `except BaseException as e`）中也会按实际抛出的内建异常或用户异常子类判断
+- `except BuiltinExc as e` 当前会把 `e` 绑定为本次异常的第一阶段内建异常记录，作用域仅限 except body；该记录是普通只读 record value，拷贝到局部变量或传参后仍支持只读的 `.message -> str`、`.type_id -> int64` 和 `.payload -> uref` 字段访问，并且可用 `raise record_value` 按记录内容重抛，也可用 `type(record_value)` 和 `isinstance(record_value, ExcType)` 按记录中的 runtime type id 反射，但不会在普通值上下文中隐式转换为 `str`，读取 message 必须显式写 `e.message`；built-in exception 的 `payload` 当前为 `None`。`except UserError as e` 若 `UserError` 是 class 异常类型，则把 `e` 绑定为 `ref[UserError]`，同时保留只读的 `e.message` / `e.type_id` / `e.payload` 这些异常状态字段作为兼容视图；用户异常对象自己的普通字段仍按 `ref[UserError]` 读写，且同名对象字段优先于兼容状态字段，因此用户类可以定义并读写自己的 `message` 字段。所有 except binding 都支持基于当前捕获异常 runtime type id 的 `type(e)` 和 `isinstance(e, ExcType)`；父类 except（如 `except Exception as e` / `except BaseException as e`）中也会按实际抛出的内建异常或用户异常子类判断
 - `main` 或其它无调用者传播通道的入口中，未匹配异常会编译为运行时 trap
 - `try` body 的局部作用域资源会在本地 `raise` 后、进入 except dispatch 前释放；try 外仍可被 except body 使用的对象不会被提前析构
 - 若 `try` body 中调用的普通 Cy 函数、普通 method 或 vref 动态 method 抛出异常，调用点会检查隐藏异常状态；若有异常，会先释放当前 try scope 内的局部资源，再进入本地 except dispatch
 - `except` body 拥有独立局部作用域；except 内创建的 RAII 对象和 owned containers 会在 except 正常结束跳往 `after_except` 前释放，若 except 内直接 `return`，也会在返回前释放
 - `except` body 中显式 `raise SomeException`、裸 `raise` 或 `raise e` 重抛 except binding 时，都会按外层 `try/except` 上下文处理；若没有外层 `try/except` 可接收，则 lower 为 runtime trap，不会被当前已经匹配的 except 静默吞掉。若 class 用户异常被 except 正常消费，或 except body 直接 `return`，payload 对象会在离开 except 前调用 `__del__`（若存在）并释放 heap storage；若 except body 抛出新的异常覆盖当前异常，也会先释放旧 payload；裸 `raise`、`raise e` 重抛同一 except binding 和未匹配向外传播不会释放 payload，因为同一异常对象仍继续传播
-- `finally` body 拥有独立局部作用域；正常完成 try body、匹配 except 后继续执行、未匹配异常向外传播、`return`、`break` 和 `continue` 离开 try 语句前都会执行 finally。若 finally 自身执行 `return` / `raise` / `break` / `continue`，会按 Python-like 规则覆盖原先正在离开的控制流；finally 中调用函数抛出的异常不会被同一个 try 的 except 子句捕获，而是交给外层上下文
-- 尚未实现完整统一异常对象 ABI；当前传播通道携带 exception type id、`str` message 和 `uref` payload 字段，built-in `except as e` 绑定为内建 `ExceptionRecord` 只读 record value，支持 `e.message -> str`、`e.type_id -> int64`、`e.payload -> uref`、`type(e)` 和 `isinstance(e, ExcType)`；`copy = e` 这类普通值拷贝会保留三个只读字段。用户 class 异常的 `except as e` 绑定为对应 `ref[Class]`，并保留只读异常状态字段兼容视图。同名 class 字段优先于兼容状态字段，因此用户异常对象不会因为定义 `message` / `type_id` / `payload` 字段而丢失普通对象字段访问。built-in exception 的 `payload` 为 `None`，用户 class 构造异常的 `payload` 为对应 heap 对象指针。它还不是最终的可继承/可扩展 heap 异常对象绑定。
+- `finally` body 拥有独立局部作用域；正常完成 try body、匹配 except 后继续执行、未匹配异常向外传播、`return`、`break` 和 `continue` 离开 try 语句前都会执行 finally。若 finally 自身执行 `return` / `raise` / `break` / `continue`，会按 Python-like 规则覆盖原先正在离开的控制流；如果被覆盖的是正在传播的用户异常，旧 payload 会先按当前异常状态清理并清空，避免析构遗漏或重复清理。finally 中调用函数抛出的异常不会被同一个 try 的 except 子句捕获，而是交给外层上下文
+- 尚未实现完整统一异常对象 ABI；当前传播通道携带 exception type id、`str` message 和 `uref` payload 字段，built-in `except as e` 绑定为内建 `ExceptionRecord` 只读 record value，支持 `e.message -> str`、`e.type_id -> int64`、`e.payload -> uref`、`type(e)` 和 `isinstance(e, ExcType)`；`copy = e` 这类普通值拷贝会保留三个只读字段，`type(copy)` / `isinstance(copy, ExcType)` 会按记录中的 runtime type id 判断，`raise copy` 会按 record 字段重抛；如果 record 重抛的是同一 caught 用户异常 payload，不会在重抛前清理该 payload。用户 class 异常的 `except as e` 绑定为对应 `ref[Class]`，并保留只读异常状态字段兼容视图。同名 class 字段优先于兼容状态字段，因此用户异常对象不会因为定义 `message` / `type_id` / `payload` 字段而丢失普通对象字段访问。built-in exception 的 `payload` 为 `None`，用户 class 构造异常的 `payload` 为对应 heap 对象指针。它还不是最终的可继承/可扩展 heap 异常对象绑定。
 
 实现上，MIR 层把异常状态命名为 `ExceptionStateSlots(flag, type_id, message, payload)`，LLVM ABI 中对应一个隐藏的 `ExceptionState*` 参数，当前结构字段为 `{flag: int64, type_id: int64, message: str, payload: uref}`。`main` 保持无参数外部入口 ABI，并在 entry 内部分配本地 exception state；普通 Cy 函数和普通 class method 会额外接受一个隐藏的 `ExceptionState*` 参数，并在函数 entry 通过字段 GEP 得到内部 `flag` / `type_id` / `message` / `payload` 槽。普通 Cy 函数/method 之间的 `CALL` 会追加同一个 hidden state 指针，并在调用后检查 `flag`：若有异常且当前函数有本地 `try/except`，则跳入本地 except dispatch；若没有本地 except 但当前函数也有隐藏异常状态，则执行当前函数 cleanup 后返回默认值，把异常继续留给调用者处理。`vref[T]` 的动态 method 调用会把同一个隐藏异常状态传入 vtable wrapper，wrapper 再转发给实际 method，因此 vref 动态派发不会截断 built-in exception 传播。
 
@@ -987,7 +994,7 @@ from math import sqrt, sin    # 导入指定名称
 from math import *            # 导入全部（不推荐）
 ```
 
-当前实现允许 import 出现在 module 顶层的任意位置，但 `main()` 必须保持为最后一个顶层函数；`main()` 之后不能继续定义 import、class、function 或 global variable。
+当前实现允许 import 出现在 module 顶层 declarations 区域；若模块使用顶层可执行语句合成入口，则第一条可执行语句之后不能再出现 import、class、function、protocol、const 或 module global 声明。显式 `main()` 与顶层可执行语句不能混用。
 
 当前 module 自己的非 `const` 顶层变量有真实 runtime storage；被实际拉入当前 executable 的 imported functions 所依赖的 imported globals 也会有独立 runtime storage。入口 `main()` 会先调用内部 `__cy_module_init()` 初始化这些 storage，再执行用户写在 `main()` 中的语句。imported module 的 `main()` 不会执行。
 
@@ -1033,9 +1040,11 @@ def sqrt(x: float64) -> float64:
     string_utils.cy           # 子模块
 ```
 
+当前实现已支持按 dotted module name 查找文件：`import utils` 会优先查找 `utils.cy`，找不到时查找 `utils/__init__.cy`；`from utils.string_utils import name` 会查找 `utils/string_utils.cy`。导入模块内的 `__name__` 使用对应 dotted module name，例如 `utils` 或 `utils.string_utils`。
+
 ### 8.4 入口点
 
-模块本身可执行，无特殊 `main` 函数。通过 `__name__` 判断是否作为入口模块运行：
+模块本身可执行，通过 `__name__` 判断是否作为入口模块运行：
 
 ```python
 # my_module.cy
@@ -1048,6 +1057,8 @@ if __name__ == "__main__":
 # 或直接顶层执行
 print("Hello, World!")
 ```
+
+当前实现中，入口模块会注入 `__name__ = "__main__"`，导入模块会注入自身 dotted module name；module 顶层支持在 declarations/imports 之后书写可执行语句，编译器会把这些语句按源码顺序合成为入口 `main() -> int64`，因此 `if __name__ == "__main__": ...` guard、顶层函数调用表达式和顶层 `return` 都可直接作为入口执行路径。被 import 的模块即使包含同样的顶层可执行语句，也只作为该模块的普通导入入口函数存在，不会覆盖当前 executable 的入口。显式 `def main() -> int64` 仍保持支持；当前显式 `main` 和顶层可执行语句不能混用，并且第一条顶层可执行语句之后不能再出现 import、function、class、protocol、const 或 module global 声明。顶层 `NAME = expr` 仍按 module global 声明解释，不是 Python 式运行时重赋值；需要运行时修改已有 global 时，应在顶层调用的函数体内使用 `global NAME` 后赋值，或使用其它非裸名字 assignment 形式。
 
 ---
 
@@ -1167,4 +1178,4 @@ def safe_div[T: int64 | float64](a: T, b: T) -> T:
 ## 10. 需要进一步讨论的问题
 
 1. **并发模型**: 未涉及，可作为后续扩展
-2. **protocol/interface 扩展**: 泛型参数的结构化 `protocol` 约束、protocol 继承/组合、显式 protocol 实现声明、`vref[ProtocolName]` runtime 派发和 protocol runtime reflection target 已支持；后续仍可扩展关联类型、默认方法实现等更完整的 interface 机制
+2. **protocol/interface 扩展**: 泛型参数的结构化 `protocol` 约束、protocol 继承/组合、默认方法、关联类型声明/绑定/默认值与静态签名替换、显式 protocol 实现声明、`ProtocolName[Assoc = Type]` 约束化 runtime existential、`vref[ProtocolName]` runtime 派发和 protocol runtime reflection target 已支持；后续仍可扩展更完整的 interface/type-erasure 机制

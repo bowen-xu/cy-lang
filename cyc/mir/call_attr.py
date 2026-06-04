@@ -98,6 +98,53 @@ class AttributeCallLoweringMixin:
         if primitive_target is False:
             return None
         obj_var, _ = self._lower_expr(obj)
+        if isinstance(self._canonical_type(obj.resolved_type), HirPrimitiveType) and self._canonical_type(obj.resolved_type).kind == PrimitiveKind.STR:
+            if method_name == "byte_at":
+                idx_var, _ = self._lower_expr(expr.args[0])
+                v = self._current_func.new_var("str_byte")
+                v.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STR_BYTE_AT,
+                    dest=v,
+                    lhs=MirOperand(kind='var', value=obj_var),
+                    rhs=MirOperand(kind='var', value=idx_var),
+                ))
+                return v, expr.resolved_type
+            if method_name == "byte_slice":
+                start_var, _ = self._lower_expr(expr.args[0])
+                stop_var, _ = self._lower_expr(expr.args[1])
+                v = self._current_func.new_var("str_slice")
+                v.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STR_BYTE_SLICE,
+                    dest=v,
+                    lhs=MirOperand(kind='var', value=obj_var),
+                    rhs=MirOperand(kind='const', value={
+                        "start": start_var,
+                        "stop": stop_var,
+                    }),
+                ))
+                return v, expr.resolved_type
+            if method_name == "codepoint_at":
+                idx_var, _ = self._lower_expr(expr.args[0])
+                v = self._current_func.new_var("str_codepoint")
+                v.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STR_CODEPOINT_AT,
+                    dest=v,
+                    lhs=MirOperand(kind='var', value=obj_var),
+                    rhs=MirOperand(kind='var', value=idx_var),
+                ))
+                return v, expr.resolved_type
+            if method_name == "codepoint_len":
+                v = self._current_func.new_var("str_codepoints")
+                v.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STR_CODEPOINT_LEN,
+                    dest=v,
+                    lhs=MirOperand(kind='var', value=obj_var),
+                ))
+                return v, expr.resolved_type
         if primitive_target is None:
             return obj_var, expr.resolved_type
         v = self._current_func.new_var("method")

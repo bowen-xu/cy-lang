@@ -13,6 +13,7 @@ from cyc.hir.nodes import (
     HirLiteral,
     HirModule,
     HirScope,
+    HirTypeAlias,
     HirVarDecl,
 )
 from cyc.hir.module_dependencies import append_resolved_import_dependencies, loading_module_refs
@@ -86,6 +87,7 @@ def load_semantic_hir(
     search_paths: list[str] | None = None,
     compiled: dict | None = None,
     include_entry_declarations: bool = True,
+    module_name_override: str | None = None,
 ) -> HirModule:
     """Build HIR, inject builtins/imports, then run resolver and type inference."""
     if compiled is None:
@@ -94,16 +96,17 @@ def load_semantic_hir(
         search_paths = [os.path.dirname(os.path.abspath(filepath)), "."]
 
     abs_path = os.path.abspath(filepath)
-    cache_key = f"hir:{abs_path}:{include_entry_declarations}"
+    module_name = module_name_override or os.path.splitext(os.path.basename(filepath))[0]
+    cache_key = f"hir:{abs_path}:{include_entry_declarations}:{module_name}"
     if cache_key in compiled:
         return compiled[cache_key]
 
-    hir_module, builder = _build_hir(filepath)
+    hir_module, builder = _build_hir(filepath, module_name)
     _tag_module_origin(hir_module)
     inject_builtins(hir_module)
 
-    if include_entry_declarations:
-        _inject_entry_declarations(hir_module, os.path.splitext(os.path.basename(filepath))[0], builder)
+    runtime_name = "__main__" if include_entry_declarations else module_name
+    _inject_entry_declarations(hir_module, module_name, runtime_name, builder)
 
     _predeclare_signature_scope(hir_module)
     compiled[cache_key] = hir_module
@@ -136,17 +139,25 @@ def load_semantic_hir(
 
 
 def find_module(name: str, search_paths: list[str]) -> str | None:
+    parts = name.split(".")
     for path in search_paths:
         candidate = os.path.join(path, f"{name}.cy")
+        if os.path.exists(candidate):
+            return candidate
+        if len(parts) > 1:
+            candidate = os.path.join(path, *parts) + ".cy"
+            if os.path.exists(candidate):
+                return candidate
+        candidate = os.path.join(path, *parts, "__init__.cy")
         if os.path.exists(candidate):
             return candidate
     return None
 
 
-def _build_hir(filepath: str):
+def _build_hir(filepath: str, module_name: str | None = None):
     with open(filepath, "r") as f:
         source = f.read()
-    module_name = os.path.splitext(os.path.basename(filepath))[0]
+    module_name = module_name or os.path.splitext(os.path.basename(filepath))[0]
     try:
         cst = parse(source)
         builder = HirBuilder(module_name)
@@ -155,10 +166,15 @@ def _build_hir(filepath: str):
         raise ModuleLoadError(f"Parse error in {filepath}: {e}") from e
 
 
-def _inject_entry_declarations(hir_module: HirModule, module_name: str, builder: HirBuilder) -> None:
+def _inject_entry_declarations(
+    hir_module: HirModule,
+    module_name: str,
+    runtime_name: str,
+    builder: HirBuilder,
+) -> None:
     name_decl = HirVarDecl(
         name="__name__",
-        initializer=HirLiteral(value=module_name, kind="str"),
+        initializer=HirLiteral(value=runtime_name, kind="str"),
     )
     name_decl._origin_module_name = module_name
     name_decl._module_order = len(hir_module.body)
@@ -202,6 +218,8 @@ def _predeclare_signature_scope(hir_module: HirModule) -> None:
                     source_name = member.source_name or member.name
                     cls_scope.add_definition(member)
                     cls_scope.define(source_name, member)
+        elif isinstance(decl, HirTypeAlias):
+            scope.define(decl.name, decl)
         elif isinstance(decl, HirVarDecl):
             scope.define(decl.name, decl)
 
@@ -219,6 +237,7 @@ def _resolve_imports(hir_module: HirModule, search_paths: list[str], compiled: d
             search_paths=search_paths,
             compiled=compiled,
             include_entry_declarations=False,
+            module_name_override=imp.module,
         )
         try:
             modules, names = select_imports(imported, imp)

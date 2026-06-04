@@ -2,7 +2,7 @@
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirUnionType, HirUnresolvedType, HirVariantType
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirUnionType, HirUnresolvedType, HirVariantType
 from cyc.hir.type_normalization import normalize_variant_type
 
 
@@ -155,7 +155,12 @@ class VariantCodegenMixin:
             for index, member in enumerate(variant_type.members)
             if isinstance(member, HirUnresolvedType) and member.name in self._class_types
         ]
-        if not class_members:
+        cleanup_members = [
+            (index, member)
+            for index, member in enumerate(variant_type.members)
+            if isinstance(member, (HirListType, HirDictType, HirSetType, HirFuncType))
+        ]
+        if not class_members and not cleanup_members:
             return
 
         if not hasattr(variant_ptr.type, "pointee"):
@@ -190,6 +195,24 @@ class VariantCodegenMixin:
                 self._builder.branch(end_block)
             current_block = next_block
 
+        for member_index, member_type in cleanup_members:
+            call_block = self._builder.block.function.append_basic_block(f"variant_destroy_member_{member_index}")
+            next_block = self._builder.block.function.append_basic_block(f"variant_destroy_next_{member_index}")
+            self._builder.position_at_end(current_block)
+            is_member = self._builder.icmp_signed(
+                "==",
+                tag,
+                ll.Constant(self._int64, member_index),
+                name="variant_destroy_is_member",
+            )
+            self._builder.cbranch(is_member, call_block, next_block)
+
+            self._builder.position_at_end(call_block)
+            self._emit_variant_owned_member_cleanup(variant_ptr, member_type)
+            if not self._builder.block.is_terminated:
+                self._builder.branch(end_block)
+            current_block = next_block
+
         self._builder.position_at_end(current_block)
         if not self._builder.block.is_terminated:
             self._builder.branch(end_block)
@@ -210,6 +233,28 @@ class VariantCodegenMixin:
             name="variant_destroy_obj",
         )
         self._builder.call(dtor, [class_ptr])
+
+    def _emit_variant_owned_member_cleanup(self, variant_ptr, member_type) -> None:
+        data_ptr = self._builder.gep(
+            variant_ptr,
+            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)],
+            name="variant_destroy_owned_data_ptr",
+        )
+        llvm_member_type = self._llvm_type(member_type)
+        typed_data_ptr = self._builder.bitcast(
+            data_ptr,
+            ll.PointerType(llvm_member_type),
+            name="variant_destroy_owned_ptr",
+        )
+        value = self._builder.load(typed_data_ptr, name="variant_destroy_owned_value")
+        if isinstance(member_type, HirListType):
+            self._emit_container_free_value(value, "list", member_type)
+        elif isinstance(member_type, HirDictType):
+            self._emit_container_free_value(value, "dict", member_type)
+        elif isinstance(member_type, HirSetType):
+            self._emit_container_free_value(value, "set", member_type)
+        elif isinstance(member_type, HirFuncType):
+            self._emit_callable_free_value(value, member_type)
 
     def _llvm_variant_type(self, hir_type) -> ll.LiteralStructType:
         if isinstance(hir_type, HirUnionType):

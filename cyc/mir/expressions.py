@@ -97,6 +97,18 @@ class ExpressionLoweringMixin:
             v._callable_env_owned = bool(captured_args)
             return v, expr.resolved_type
 
+        if isinstance(self._canonical_type(expr.resolved_type), HirTypeObjectType):
+            type_obj = self._canonical_type(expr.resolved_type)
+            v = self._current_func.new_var("type_object")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.ADD,
+                dest=v,
+                lhs=MirOperand(kind="const", value=self._runtime_type_id(type_obj.inner), type=expr.resolved_type),
+                rhs=MirOperand(kind="const", value=0, type=expr.resolved_type),
+            ))
+            return v, expr.resolved_type
+
         alloc = self._var_map.get(expr.name)
         if getattr(alloc, "type_hint", None):
             return alloc, None

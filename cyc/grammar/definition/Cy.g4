@@ -55,9 +55,34 @@ top_level_stmt
     | func_def
     | protocol_def
     | class_def
-    | var_decl
+    | top_level_var_decl
+    | top_level_type_alias_decl
     | const_decl
+    | top_level_exec_stmt
     | NEWLINE
+    ;
+
+top_level_type_alias_decl
+    : NAME '=' type_alias_type_expr NEWLINE
+    ;
+
+top_level_var_decl
+    : NAME ':' type_expr ('=' expr)?
+    | NAME '=' expr
+    ;
+
+top_level_exec_stmt
+    : top_level_simple_stmt NEWLINE
+    | compound_stmt
+    ;
+
+top_level_simple_stmt
+    : 'return' expr (',' expr)*
+    | 'pass'
+    | 'raise' expr?
+    | 'del' expr
+    | assignment
+    | expr
     ;
 
 decorated_top_level_stmt
@@ -156,11 +181,25 @@ protocol_block
     ;
 
 protocol_member
-    : 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? NEWLINE
+    : associated_type_decl
+    | 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? (':' NEWLINE block | NEWLINE)
+    ;
+
+associated_type_decl
+    : 'type' NAME ('=' type_expr)? NEWLINE
     ;
 
 class_def
-    : decorator* 'class' NAME generic_params? (LPAREN type_expr (',' type_expr)* RPAREN)? ':' NEWLINE block
+    : decorator* 'class' NAME generic_params? (LPAREN type_expr (',' type_expr)* RPAREN)? ':' NEWLINE class_block
+    ;
+
+class_block
+    : INDENT (NEWLINE* class_member)* NEWLINE* DEDENT
+    ;
+
+class_member
+    : associated_type_decl
+    | stmt
     ;
 
 // --- Block ---
@@ -187,10 +226,15 @@ simple_stmt
     | 'del' expr
     | 'nonlocal' NAME (',' NAME)*
     | 'global' NAME (',' NAME)*
+    | type_alias_decl
     | var_decl
     | const_decl
     | assignment
     | expr
+    ;
+
+type_alias_decl
+    : NAME '=' type_alias_type_expr
     ;
 
 compound_stmt
@@ -276,7 +320,7 @@ try_stmt
     ;
 
 except_clause
-    : 'except' NAME ('as' NAME)? ':' NEWLINE block
+    : 'except' (NAME ('as' NAME)?)? ':' NEWLINE block
     ;
 
 finally_clause
@@ -476,6 +520,36 @@ type_expr
     : type_term ('|' type_term)*
     ;
 
+type_alias_type_expr
+    : type_alias_type_term ('|' type_term)*
+    ;
+
+type_alias_type_term
+    : primitive_type_alias_keyword
+    | 'ref' LBRACK type_expr RBRACK
+    | 'cref' LBRACK type_expr RBRACK
+    | 'uref'
+    | 'vref' LBRACK type_expr RBRACK
+    | 'list' LBRACK type_expr RBRACK
+    | 'dict' LBRACK type_expr ',' type_expr RBRACK
+    | 'set' LBRACK type_expr RBRACK
+    | 'tuple' LBRACK type_expr (',' type_expr)* RBRACK
+    | 'array' LBRACK type_expr (',' (expr | '...'))? RBRACK
+    | 'variant' LBRACK type_expr (',' type_expr)* RBRACK
+    | 'const' LBRACK type_expr RBRACK
+    | 'type' LBRACK type_expr RBRACK
+    | 'optional' LBRACK type_expr (',' type_expr)* RBRACK
+    | 'callable' LBRACK LBRACK (type_expr (',' type_expr)*)? RBRACK ',' type_expr RBRACK
+    ;
+
+primitive_type_alias_keyword
+    : 'int8' | 'int16' | 'int32' | 'int64'
+    | 'uint8' | 'uint16' | 'uint32' | 'uint64'
+    | 'float32' | 'float64'
+    | 'bool' | 'str' | 'NoneType' | 'slice'
+    | 'Iterable' | 'Iterator'
+    ;
+
 type_term
     : type_primary
     | 'ref' LBRACK type_expr RBRACK
@@ -489,17 +563,26 @@ type_term
     | 'array' LBRACK type_expr (',' (expr | '...'))? RBRACK
     | 'variant' LBRACK type_expr (',' type_expr)* RBRACK
     | 'const' LBRACK type_expr RBRACK
+    | 'type' LBRACK type_expr RBRACK
     | 'optional' LBRACK type_expr (',' type_expr)* RBRACK
     | 'callable' LBRACK LBRACK (type_expr (',' type_expr)*)? RBRACK ',' type_expr RBRACK
     ;
 
-type_primary
-    : NAME
-    | 'int8' | 'int16' | 'int32' | 'int64'
+primitive_type_keyword
+    : 'int8' | 'int16' | 'int32' | 'int64'
     | 'uint8' | 'uint16' | 'uint32' | 'uint64'
     | 'float32' | 'float64'
     | 'bool' | 'str' | 'None' | 'NoneType' | 'slice'
     | 'Iterable' | 'Iterator'
+    ;
+
+type_primary
+    : NAME ('.' NAME)* (LBRACK associated_type_constraint (',' associated_type_constraint)* RBRACK)?
+    | primitive_type_keyword
+    ;
+
+associated_type_constraint
+    : NAME '=' type_expr
     ;
 
 // =====================

@@ -55,6 +55,10 @@ class Opcode(Enum):
     CONTAINER_FREE = auto()
     # Built-in str runtime/value helpers
     STR_LEN = auto()
+    STR_BYTE_AT = auto()
+    STR_BYTE_SLICE = auto()
+    STR_CODEPOINT_AT = auto()
+    STR_CODEPOINT_LEN = auto()
     # Built-in list runtime
     LIST_NEW = auto()
     LIST_APPEND = auto()

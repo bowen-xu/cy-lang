@@ -19,6 +19,26 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by CyParser#top_level_type_alias_decl.
+    def visitTop_level_type_alias_decl(self, ctx:CyParser.Top_level_type_alias_declContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#top_level_var_decl.
+    def visitTop_level_var_decl(self, ctx:CyParser.Top_level_var_declContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#top_level_exec_stmt.
+    def visitTop_level_exec_stmt(self, ctx:CyParser.Top_level_exec_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#top_level_simple_stmt.
+    def visitTop_level_simple_stmt(self, ctx:CyParser.Top_level_simple_stmtContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by CyParser#decorated_top_level_stmt.
     def visitDecorated_top_level_stmt(self, ctx:CyParser.Decorated_top_level_stmtContext):
         return self.visitChildren(ctx)
@@ -119,8 +139,23 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by CyParser#associated_type_decl.
+    def visitAssociated_type_decl(self, ctx:CyParser.Associated_type_declContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by CyParser#class_def.
     def visitClass_def(self, ctx:CyParser.Class_defContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#class_block.
+    def visitClass_block(self, ctx:CyParser.Class_blockContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#class_member.
+    def visitClass_member(self, ctx:CyParser.Class_memberContext):
         return self.visitChildren(ctx)
 
 
@@ -141,6 +176,11 @@ class CyVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by CyParser#simple_stmt.
     def visitSimple_stmt(self, ctx:CyParser.Simple_stmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#type_alias_decl.
+    def visitType_alias_decl(self, ctx:CyParser.Type_alias_declContext):
         return self.visitChildren(ctx)
 
 
@@ -539,13 +579,38 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by CyParser#type_alias_type_expr.
+    def visitType_alias_type_expr(self, ctx:CyParser.Type_alias_type_exprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#type_alias_type_term.
+    def visitType_alias_type_term(self, ctx:CyParser.Type_alias_type_termContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#primitive_type_alias_keyword.
+    def visitPrimitive_type_alias_keyword(self, ctx:CyParser.Primitive_type_alias_keywordContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by CyParser#type_term.
     def visitType_term(self, ctx:CyParser.Type_termContext):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by CyParser#primitive_type_keyword.
+    def visitPrimitive_type_keyword(self, ctx:CyParser.Primitive_type_keywordContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by CyParser#type_primary.
     def visitType_primary(self, ctx:CyParser.Type_primaryContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#associated_type_constraint.
+    def visitAssociated_type_constraint(self, ctx:CyParser.Associated_type_constraintContext):
         return self.visitChildren(ctx)
 
 

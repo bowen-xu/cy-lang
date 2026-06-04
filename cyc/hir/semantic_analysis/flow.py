@@ -50,6 +50,7 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         return self._flow_snapshot()
 
     def _infer_if_stmt(self, stmt: HirIf) -> None:
+        self._infer_if_predeclared_type_object_unions(stmt)
         self._infer_expr(stmt.cond)
         incoming = self._flow_snapshot()
         fallthrough_states: list[tuple[set[str], set[str]]] = []
@@ -90,6 +91,27 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             self._flow_restore(self._flow_intersection(fallthrough_states))
         else:
             self._flow_restore(incoming)
+
+    def _infer_if_predeclared_type_object_unions(self, stmt: HirIf) -> None:
+        self._infer_predeclared_type_object_unions(stmt)
+
+    def _infer_predeclared_type_object_unions(self, stmt: HirStatement) -> None:
+        for decl in self._predeclared_variant_union_decls(stmt):
+            if decl.type_annotation is None:
+                continue
+            decl.type_annotation = self._resolve_type(decl.type_annotation)
+            decl.resolved_type = decl.type_annotation
+
+    def _predeclared_variant_union_decls(self, stmt: HirStatement) -> list[HirVarDecl]:
+        decls: list[HirVarDecl] = []
+        seen: set[int] = set()
+        for attr in ("_predeclare_variant_union_decls", "_predeclare_type_object_union_decls"):
+            for decl in getattr(stmt, attr, []) or []:
+                if id(decl) in seen:
+                    continue
+                seen.add(id(decl))
+                decls.append(decl)
+        return decls
 
     def _infer_while_stmt(self, stmt: HirWhile) -> None:
         self._infer_expr(stmt.cond)
@@ -307,6 +329,9 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
                     continue
                 if not any(self._block_can_fallthrough(branch) for branch in branch_specs):
                     return False
+            if isinstance(child, HirWhile):
+                if not self._while_can_fallthrough(child):
+                    return False
         return True
 
     def _if_can_fallthrough(self, stmt: HirIf) -> bool:
@@ -315,11 +340,26 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             return True
         return any(self._block_can_fallthrough(branch) for branch in branch_specs)
 
+    def _while_can_fallthrough(self, stmt: HirWhile) -> bool:
+        cond_value = self._const_bool(stmt.cond)
+        if cond_value is not True:
+            return True
+        if self._block_can_fallthrough(stmt.body):
+            return True
+
+        incoming = self._flow_snapshot()
+        try:
+            return bool(self._while_true_break_states(stmt.body, incoming))
+        finally:
+            self._flow_restore(incoming)
+
     def _stmt_stops_current_flow(self, stmt: HirStatement) -> bool:
         if isinstance(stmt, (HirBreak, HirContinue, HirRaise, HirReturn)):
             return True
         if isinstance(stmt, HirIf):
             return not self._if_can_fallthrough(stmt)
+        if isinstance(stmt, HirWhile):
+            return not self._while_can_fallthrough(stmt)
         if isinstance(stmt, HirMatch):
             return not self._match_can_fallthrough(stmt)
         if isinstance(stmt, HirTry):

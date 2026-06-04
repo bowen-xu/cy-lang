@@ -14,11 +14,17 @@ from cyc.hir.builder_types import TypeBuilderMixin
 from cyc.hir.nodes import (
     HirModule, HirImport, HirFunction, HirClass, HirParam,
     HirType, HirUnresolvedType,
+    HirStatement,
+    HirVarDecl,
+    HirTypeAlias,
+    HirPrimitiveType,
     HirTupleType,
     HirGenericParam,
     HirDecorator,
+    HirAssociatedTypeDecl,
     HirProtocol,
     HirProtocolMethod,
+    PrimitiveKind,
 )
 
 
@@ -86,16 +92,23 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
     def visitModule(self, ctx: CyParser.ModuleContext) -> HirModule:
         module = HirModule(name=self.module_name)
         seen_main = False
+        top_level_body = []
         for stmt in ctx.top_level_stmt():
             node = self.visit(stmt)
             if node is not None:
                 if isinstance(node, HirImport):
-                    if seen_main:
+                    if seen_main or top_level_body:
                         raise ValueError("Module declarations cannot appear after main")
                     module.imports.append(node)
                     module.body.append(node)
+                elif isinstance(node, HirStatement) and not isinstance(node, (HirVarDecl, HirTypeAlias)):
+                    if seen_main:
+                        raise ValueError("Top-level executable statements cannot appear with main")
+                    top_level_body.append(node)
                 else:
                     is_main = isinstance(node, HirFunction) and node.name == "main"
+                    if top_level_body:
+                        raise ValueError("Module declarations cannot appear after top-level executable statements")
                     if is_main:
                         if seen_main:
                             raise ValueError("Module can define main only once")
@@ -104,6 +117,15 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
                         raise ValueError("Module declarations cannot appear after main")
                     module.declarations.append(node)
                     module.body.append(node)
+        if top_level_body:
+            main = HirFunction(
+                name="main",
+                return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                body=top_level_body,
+            )
+            main._synthetic_top_level_main = True
+            module.declarations.append(main)
+            module.body.append(main)
         return module
 
     # ============================================================
@@ -125,6 +147,16 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
 
     def visitImport_stmt(self, ctx: CyParser.Import_stmtContext) -> HirImport:
         return self._visit_import_like(ctx, [], [])
+
+    def visitTop_level_var_decl(self, ctx):
+        name = ctx.NAME().getText()
+        type_ann = self._visit_type(ctx.type_expr()) if ctx.type_expr() else None
+        init = self.visit(ctx.expr()) if ctx.expr() else None
+        return self._build_var_decl(name, type_ann, init)
+
+    def visitTop_level_type_alias_decl(self, ctx):
+        name = ctx.NAME().getText()
+        return HirTypeAlias(name=name, target_type=self._visit_type(ctx.type_alias_type_expr()))
 
     def _decorator_names(self, ctx) -> list[str]:
         return [d.name for d in self._decorator_calls(ctx)]
@@ -292,20 +324,43 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
         if base_types and not isinstance(base_types, list):
             base_types = [base_types]
         parsed_bases = [self._visit_type(t) for t in base_types] if base_types else []
+        associated_types = []
         methods = []
         for member in ctx.protocol_block().protocol_member():
-            methods.append(self._visit_protocol_member(member))
-        return HirProtocol(name=name, generic_params=generics, base_types=parsed_bases, methods=methods)
+            associated_type = self._visit_associated_type_member(member)
+            if associated_type is not None:
+                associated_types.append(associated_type)
+            else:
+                methods.append(self._visit_protocol_member(member))
+        return HirProtocol(
+            name=name,
+            generic_params=generics,
+            base_types=parsed_bases,
+            associated_types=associated_types,
+            methods=methods,
+        )
+
+    def _visit_associated_type_member(self, ctx) -> HirAssociatedTypeDecl | None:
+        decl_ctx = ctx.associated_type_decl() if hasattr(ctx, "associated_type_decl") else ctx
+        if decl_ctx is None:
+            return None
+        type_expr = decl_ctx.type_expr()
+        return HirAssociatedTypeDecl(
+            name=decl_ctx.NAME().getText(),
+            type_annotation=self._visit_type(type_expr) if type_expr else None,
+        )
 
     def _visit_protocol_member(self, ctx) -> HirProtocolMethod:
         name = self._name_text(ctx, 0)
         generics = self._visit_generic_params(ctx.generic_params()) if ctx.generic_params() else []
         ret_type = self._visit_return_type(ctx.return_type()) if ctx.return_type() else None
+        body = self._visit_block(ctx.block()) if ctx.block() else []
         return HirProtocolMethod(
             name=name,
             generic_params=generics,
             params=self._visit_params(ctx.params()),
             return_type=ret_type,
+            body=body,
         )
 
     def visitClass_def(self, ctx: CyParser.Class_defContext) -> HirClass:
@@ -322,7 +377,7 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             parsed_bases = [self._visit_type(t) for t in base_types]
             base = parsed_bases[0]
             protocol_impls = parsed_bases[1:]
-        body = self._visit_block(ctx.block())
+        body = self._visit_class_block(ctx.class_block())
         return HirClass(
             name=name,
             generic_params=generics,
@@ -330,3 +385,19 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             protocol_impls=protocol_impls,
             members=body,
         )
+
+    def _visit_class_block(self, ctx) -> list:
+        if not ctx:
+            return []
+        members = []
+        for child in ctx.getChildren():
+            if type(child).__name__ != "Class_memberContext":
+                continue
+            associated_type = self._visit_associated_type_member(child)
+            if associated_type is not None:
+                members.append(associated_type)
+                continue
+            stmt = child.stmt()
+            if stmt is not None:
+                members.append(self.visit(stmt))
+        return [member for member in members if member is not None]

@@ -1,5 +1,6 @@
 import unittest
 
+from cyc.hir.modules import ModuleLoadError
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.ref_model_helpers import compile_source
 
@@ -60,6 +61,517 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "static_type_expr"), 1)
+
+    def test_class_type_object_value_can_be_stored_passed_and_returned(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self):
+                    pass
+
+            def identity(t: type[Dog]) -> type[Dog]:
+                return t
+
+            def make() -> type[Dog]:
+                return Dog
+
+            def main() -> int64:
+                t: type[Dog] = Dog
+                if t != type(Dog):
+                    return 0
+                if identity(t) != type(Dog):
+                    return 0
+                if make() == t:
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_type_object_value"), 1)
+
+    def test_class_alias_can_initialize_type_object_value_with_annotation(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self):
+                    pass
+
+            DogAlias = Dog
+
+            def main() -> int64:
+                t: type[Dog] = DogAlias
+                if t == type(DogAlias):
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_alias_type_object_value"), 1)
+
+    def test_static_class_type_object_value_can_construct_objects(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+            def choose() -> type[Dog]:
+                return Dog
+
+            def build(t: type[Dog], score: int64) -> Dog:
+                return t(score)
+
+            def main() -> int64:
+                local_type: type[Dog] = Dog
+                first = local_type(10)
+                second = build(local_type, 20)
+                third = choose()(30)
+                return first.score + second.score + third.score
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "static_type_object_construct"), 60)
+
+    def test_variant_type_object_can_store_and_reassign_class_type_values(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self):
+                    pass
+
+            class Cat:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                t: variant[type[Dog], type[Cat]] = Dog
+                total = 0
+                if isinstance(t, type[Dog]):
+                    total = total + 1
+                t = Cat
+                if isinstance(t, type[Cat]):
+                    total = total + 10
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_type_object_store"), 11)
+
+    def test_variant_type_object_value_can_dynamically_construct_variant_objects(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score + 100
+
+                def value(self) -> int64:
+                    return self.score
+
+            def main() -> int64:
+                t: variant[type[Dog], type[Cat]] = Dog
+                first = t(5)
+                total = first.value()
+                t = Cat
+                second = t(7)
+                return total + second.value()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_type_object_dynamic_construct"), 112)
+
+    def test_if_else_class_type_objects_infer_variant_type_object_for_dynamic_construct(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score + 10
+
+                def value(self) -> int64:
+                    return self.score
+
+            def main() -> int64:
+                cond = False
+                if cond:
+                    T = Dog
+                else:
+                    T = Cat
+                obj = T(5)
+                return obj.value()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_else_type_object_union_construct"), 15)
+
+    def test_if_elif_else_class_type_objects_infer_variant_type_object_union(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score + 10
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Fox:
+                def __init__(self, score: int64):
+                    self.score = score + 100
+
+                def value(self) -> int64:
+                    return self.score
+
+            def main() -> int64:
+                a = False
+                b = True
+                if a:
+                    T = Dog
+                elif b:
+                    T = Cat
+                else:
+                    T = Fox
+                obj = T(7)
+                return obj.value()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_elif_type_object_union_construct"), 17)
+
+    def test_if_class_type_object_union_allows_other_branch_statements(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score + 20
+
+                def value(self) -> int64:
+                    return self.score
+
+            def main() -> int64:
+                cond = True
+                offset = 0
+                if cond:
+                    offset = 1
+                    T = Dog
+                else:
+                    T = Cat
+                    offset = 10
+                obj = T(6)
+                return obj.value() + offset
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "if_type_object_union_extra_stmts"), 7)
+
+    def test_if_class_type_object_union_without_else_keeps_unassigned_path(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Variable used before assignment: T"):
+            compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score
+
+            def main() -> int64:
+                cond = False
+                if cond:
+                    T = Dog
+                obj = T(6)
+                return 0
+        """)
+
+    def test_nested_if_class_type_object_union_can_feed_outer_union(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score + 20
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Fox:
+                def __init__(self, score: int64):
+                    self.score = score + 100
+
+                def value(self) -> int64:
+                    return self.score
+
+            def main() -> int64:
+                outer = True
+                inner = False
+                if outer:
+                    if inner:
+                        T = Dog
+                    else:
+                        T = Cat
+                else:
+                    T = Fox
+                obj = T(4)
+                return obj.value()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "nested_if_type_object_union"), 24)
+
+    def test_nested_if_type_object_union_requires_complete_inner_paths(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign .*Cat.*Dog"):
+            compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score
+
+            def main() -> int64:
+                outer = True
+                inner = False
+                if outer:
+                    if inner:
+                        T = Dog
+                else:
+                    T = Cat
+                obj = T(4)
+                return 0
+        """)
+
+    def test_nested_if_type_object_union_ignores_unshared_alias_writes(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score + 30
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Fox:
+                def __init__(self, score: int64):
+                    self.score = score + 100
+
+                def value(self) -> int64:
+                    return self.score
+
+            def main() -> int64:
+                outer = True
+                inner = True
+                Other = Dog
+                if outer:
+                    if inner:
+                        T = Dog
+                    else:
+                        T = Cat
+                else:
+                    T = Fox
+                obj = T(3)
+                other = Other(5)
+                return obj.value() + other.value()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "nested_if_type_object_union_extra_alias"), 8)
+
+    def test_nested_if_same_class_writes_can_feed_outer_union(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score + 40
+
+                def value(self) -> int64:
+                    return self.score
+
+            def main() -> int64:
+                outer = False
+                inner = True
+                if outer:
+                    if inner:
+                        T = Dog
+                    else:
+                        T = Dog
+                else:
+                    T = Cat
+                obj = T(2)
+                return obj.value()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "nested_if_same_class_type_object_union"), 42)
+
+    def test_match_class_type_objects_infer_variant_type_object_union(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score + 50
+
+                def value(self) -> int64:
+                    return self.score
+
+            def main() -> int64:
+                tag = 1
+                match tag:
+                    case 0:
+                        T = Dog
+                    case _:
+                        T = Cat
+                obj = T(8)
+                return obj.value()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_type_object_union_construct"), 58)
+
+    def test_match_type_object_union_requires_wildcard_coverage(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score
+
+            def main() -> int64:
+                tag = 1
+                match tag:
+                    case 0:
+                        T = Dog
+                    case 1:
+                        T = Cat
+                obj = T(8)
+                return 0
+        """)
+
+    def test_match_type_object_union_allows_guarded_cases_with_wildcard(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score + 60
+
+                def value(self) -> int64:
+                    return self.score
+
+            def main() -> int64:
+                tag = 1
+                match tag:
+                    case 0 if tag == 0:
+                        T = Dog
+                    case _:
+                        T = Cat
+                obj = T(8)
+                return obj.value()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_type_object_union_guarded"), 68)
+
+    def test_class_type_object_value_rejects_different_class(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign Cat to Dog"):
+            compile_source("""
+            class Dog:
+                def __init__(self):
+                    pass
+
+            class Cat:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                t: type[Dog] = Cat
+                return 0
+        """)
+
+    def test_variant_type_object_rejects_non_member_class(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot construct variant\\[.*Dog.*Cat.*\\] from type\\[.*Rock.*\\]"):
+            compile_source("""
+            class Dog:
+                def __init__(self):
+                    pass
+
+            class Cat:
+                def __init__(self):
+                    pass
+
+            class Rock:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                t: variant[type[Dog], type[Cat]] = Rock
+                return 0
+        """)
+
+    def test_variant_type_object_dynamic_constructor_requires_all_members_to_match(self):
+        with self.assertRaisesRegex(ModuleLoadError, "No overload of Cat.__init__ matches call"):
+            compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+            class Cat:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                t: variant[type[Dog], type[Cat]] = Dog
+                value = t(5)
+                return 0
+        """)
 
     def test_static_hasattr_sees_class_fields_and_methods_through_inheritance(self):
         module, ir = compile_source("""
@@ -148,6 +660,35 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hasattr_cref"), 3)
 
+    def test_hasattr_uses_protocol_vref_interface_surface(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            class Dog:
+                def __init__(self):
+                    self.child_value = 7
+
+                def speak(self) -> int64:
+                    return 1
+
+            def main() -> int64:
+                dog = Dog()
+                s: Speaker = dog
+                v: vref[Speaker] = vref[Speaker](dog)
+                total = 0
+                if hasattr(s, "speak"):
+                    total = total + 1
+                if hasattr(v, "speak"):
+                    total = total + 2
+                if hasattr(s, "child_value"):
+                    total = total + 10
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "hasattr_protocol_vref_surface"), 3)
+
     def test_type_expr_uses_ref_annotation_type(self):
         module, ir = compile_source("""
             class Box:
@@ -168,6 +709,41 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "type_ref_annotation"), 11)
+
+    def test_type_expr_accepts_class_alias_type_object(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self):
+                    pass
+
+            DogAlias = Dog
+
+            def main() -> int64:
+                dog = DogAlias()
+                if type(dog) == type(DogAlias):
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_alias_type_object"), 1)
+
+    def test_type_expr_accepts_local_class_alias_type_object(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                DogAlias = Dog
+                dog = DogAlias()
+                if type(dog) == type(DogAlias):
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_class_alias_type_object"), 1)
 
     def test_type_expr_uses_vref_runtime_object_type(self):
         module, ir = compile_source("""

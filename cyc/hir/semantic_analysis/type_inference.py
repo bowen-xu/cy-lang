@@ -76,6 +76,9 @@ class TypeInferrer(
         self._current_return_type: HirType | None = None
         self._infer_current_return_type = False
         self._classes: dict[str, HirClass] = {}
+        self._class_aliases: dict[str, HirClass] = {}
+        self._type_aliases: dict[str, HirType] = {}
+        self._resolving_type_aliases: set[str] = set()
         self._grounding: GroundingSpace = grounding_for_module(None)
         self._module: HirModule | None = None
         self._module_assigned: set[str] = set()
@@ -105,6 +108,9 @@ class TypeInferrer(
         self._except_depth = 0
         self._match_narrowing_stack = []
         self._classes = {decl.name: decl for decl in module.declarations if isinstance(decl, HirClass)}
+        self._class_aliases = {}
+        self._type_aliases = self._collect_type_alias_bindings(module)
+        self._resolving_type_aliases = set()
         self._protocols = {decl.name: decl for decl in module.declarations if isinstance(decl, HirProtocol)}
         self._grounding = grounding_for_module(module.name)
         self._module_assigned = {
@@ -113,6 +119,8 @@ class TypeInferrer(
         for decl in module.declarations:
             if isinstance(decl, HirVarDecl):
                 self._assigned.add(decl.name)
+            elif isinstance(decl, HirTypeAlias):
+                self._resolve_type_alias(decl)
         for decl in module.declarations:
             self._infer_decl(decl)
         for decl in module.declarations:
@@ -134,3 +142,24 @@ class TypeInferrer(
             self._infer_protocol(node)
         elif isinstance(node, HirVarDecl):
             self._infer_var_decl(node)
+        elif isinstance(node, HirTypeAlias):
+            pass
+
+    def _collect_type_alias_bindings(self, module: HirModule) -> dict[str, HirType]:
+        scope = getattr(module, "scope", None)
+        if scope is None:
+            return {
+                decl.name: decl.target_type
+                for decl in module.declarations
+                if isinstance(decl, HirTypeAlias)
+            }
+        return {
+            name: decl.target_type
+            for name, decl in scope.symbols.items()
+            if isinstance(decl, HirTypeAlias)
+        }
+
+    def _resolve_type_alias(self, alias: HirTypeAlias) -> None:
+        if alias.name in self._classes or alias.name in self._protocols:
+            raise self._type_error_cls(f"type alias {alias.name} redefines an existing type")
+        alias.resolved_type = self._resolve_type(alias.target_type)

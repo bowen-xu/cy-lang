@@ -1,5 +1,7 @@
 """Statement-level name resolution helpers."""
 
+import copy
+
 from cyc.hir.nodes import *
 
 
@@ -10,6 +12,8 @@ class StatementNameResolutionMixin:
         stmt.scope = self._current_scope
         if isinstance(stmt, HirVarDecl):
             self._resolve_var_decl(stmt)
+        elif isinstance(stmt, HirTypeAlias):
+            self._resolve_type_alias_stmt(stmt)
         elif isinstance(stmt, HirReturn):
             if stmt.value:
                 self._resolve_expr(stmt.value)
@@ -46,6 +50,7 @@ class StatementNameResolutionMixin:
         self._resolve_expr(stmt.cond)
         for cond, _body in stmt.elif_clauses:
             self._resolve_expr(cond)
+        self._prepare_if_variant_union_bindings(stmt)
         self._check_if_outer_read_local_write_ambiguity(stmt)
         for child in stmt.then_body:
             self._resolve_stmt(child)
@@ -56,12 +61,434 @@ class StatementNameResolutionMixin:
             for child in stmt.else_body:
                 self._resolve_stmt(child)
 
+    def _prepare_if_variant_union_bindings(self, stmt: HirIf) -> None:
+        branches = self._if_type_object_union_branches(stmt)
+        if not branches:
+            branches = self._if_variant_union_branches(stmt)
+        if not branches:
+            return
+        self._prepare_variant_union_binding(stmt, branches)
+
+    def _prepare_variant_union_binding(
+        self,
+        stmt: HirStatement,
+        branches: list[dict[str, list[tuple[HirVarDecl, HirType]]]],
+    ) -> None:
+        name = next(iter(branches[0]))
+        existing = self._current_scope.lookup(name)
+        if existing is not None:
+            return
+        members = []
+        seen_members = set()
+        for writes in branches:
+            for _decl, member_type in writes[name]:
+                key = repr(member_type)
+                if key in seen_members:
+                    continue
+                seen_members.add(key)
+                members.append(member_type)
+        union_decl = HirVarDecl(
+            name=name,
+            type_annotation=HirVariantType(members=members),
+        )
+        union_decl._variant_union_decl = True
+        self._current_scope.define(name, union_decl)
+        stmt._predeclare_variant_union_decls = [union_decl]
+        stmt._predeclare_type_object_union_decls = [union_decl]
+        for writes in branches:
+            for decl, _member_type in writes[name]:
+                decl._is_redefinition = True
+                decl._redefined_target = union_decl
+                decl._variant_union_initial_write = True
+
+    def _variant_union_branches_from_bodies(
+        self,
+        branch_bodies: list[list[HirStatement]],
+        *,
+        require_distinct_members: bool = True,
+    ) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
+        if len(branch_bodies) < 2:
+            return None
+        per_branch = [self._variant_union_writes_in_branch(body) for body in branch_bodies]
+        common_names = set(per_branch[0])
+        for writes in per_branch[1:]:
+            common_names &= set(writes)
+        if len(common_names) != 1:
+            return None
+        name = next(iter(common_names))
+        seen_members = set()
+        for writes in per_branch:
+            for _decl, member_type in writes[name]:
+                seen_members.add(repr(member_type))
+        if require_distinct_members and len(seen_members) < 2:
+            return None
+        return [{name: writes[name]} for writes in per_branch]
+
+    def _if_variant_union_branches(
+        self,
+        stmt: HirIf,
+        *,
+        require_distinct_members: bool = True,
+    ) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
+        if self._if_variant_union_has_implicit_fallthrough(stmt):
+            return None
+        branch_bodies = self._reachable_if_branch_bodies(stmt)
+        return self._variant_union_branches_from_bodies(
+            branch_bodies,
+            require_distinct_members=require_distinct_members,
+        )
+
+    def _if_variant_union_has_implicit_fallthrough(self, stmt: HirIf) -> bool:
+        fallthrough_possible = True
+        cond_value = self._const_bool(stmt.cond)
+        if cond_value is True:
+            fallthrough_possible = False
+        for cond, _body in stmt.elif_clauses:
+            if not fallthrough_possible:
+                break
+            cond_value = self._const_bool(cond)
+            if cond_value is True:
+                fallthrough_possible = False
+        return fallthrough_possible and not stmt.else_body
+
+    def _variant_union_writes_in_branch(self, body: list[HirStatement]) -> dict[str, list[tuple[HirVarDecl, HirType]]]:
+        writes: dict[str, list[tuple[HirVarDecl, HirType]]] = {}
+        repeated_names: set[str] = set()
+        for stmt in body:
+            stmt_writes = self._variant_union_writes_in_statement(stmt)
+            if not stmt_writes:
+                continue
+            for name, candidates in stmt_writes.items():
+                if name in writes or name in repeated_names:
+                    writes.pop(name, None)
+                    repeated_names.add(name)
+                    continue
+                writes[name] = candidates
+        return writes
+
+    def _variant_union_writes_in_statement(
+        self,
+        stmt: HirStatement,
+    ) -> dict[str, list[tuple[HirVarDecl, HirType]]] | None:
+        if isinstance(stmt, HirVarDecl):
+            if stmt.type_annotation is not None or stmt.initializer is None:
+                return None
+            member_type = self._variant_union_member_type(stmt.initializer)
+            if member_type is None:
+                return None
+            return {stmt.name: [(stmt, member_type)]}
+        if isinstance(stmt, HirIf):
+            return self._variant_union_writes_from_nested_if(stmt)
+        return None
+
+    def _variant_union_writes_from_nested_if(
+        self,
+        stmt: HirIf,
+    ) -> dict[str, list[tuple[HirVarDecl, HirType]]] | None:
+        branches = self._if_variant_union_branches(stmt, require_distinct_members=False)
+        if not branches:
+            return None
+        name = next(iter(branches[0]))
+        candidates: list[tuple[HirVarDecl, HirType]] = []
+        for writes in branches:
+            candidates.extend(writes[name])
+        return {name: candidates}
+
+    def _variant_union_member_type(self, expr: HirExpression) -> HirType | None:
+        constructor_class = self._constructor_class_for_name_ref_call(expr)
+        if constructor_class is not None:
+            return HirUnresolvedType(name=constructor_class.name)
+        inferred_type = self._static_variant_union_member_type(expr)
+        if inferred_type is not None:
+            return inferred_type
+        return None
+
+    def _static_variant_union_member_type(self, expr: HirExpression) -> HirType | None:
+        if isinstance(expr, HirLiteral):
+            if expr.kind == "int":
+                return HirPrimitiveType(kind=PrimitiveKind.INT64)
+            if expr.kind == "float":
+                return HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
+            if expr.kind == "str":
+                return HirPrimitiveType(kind=PrimitiveKind.STR)
+            if expr.kind == "bool":
+                return HirPrimitiveType(kind=PrimitiveKind.BOOL)
+            if expr.kind == "none":
+                return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        if isinstance(expr, HirListLiteral):
+            return self._static_list_literal_variant_member_type(expr)
+        if isinstance(expr, HirTupleLiteral):
+            return self._static_tuple_literal_variant_member_type(expr)
+        if isinstance(expr, HirDictLiteral):
+            return self._static_dict_literal_variant_member_type(expr)
+        if isinstance(expr, HirSetLiteral):
+            return self._static_set_literal_variant_member_type(expr)
+        if isinstance(expr, HirUnaryOp):
+            operand_type = self._static_variant_union_member_type(expr.operand)
+            if expr.op in ("+", "-", "~") and isinstance(operand_type, HirPrimitiveType) and operand_type.kind == PrimitiveKind.INT64:
+                return operand_type
+            if expr.op in ("+", "-") and isinstance(operand_type, HirPrimitiveType) and operand_type.kind == PrimitiveKind.FLOAT64:
+                return operand_type
+            if expr.op == "not":
+                return HirPrimitiveType(kind=PrimitiveKind.BOOL)
+            return None
+        if isinstance(expr, HirBinOp):
+            left_type = self._static_variant_union_member_type(expr.left)
+            right_type = self._static_variant_union_member_type(expr.right)
+            if left_type is None or right_type is None:
+                return None
+            if expr.op in ("==", "!=", "<", ">", "<=", ">="):
+                return HirPrimitiveType(kind=PrimitiveKind.BOOL)
+            if expr.op in ("+", "-", "*", "/", "%"):
+                left_kind = left_type.kind if isinstance(left_type, HirPrimitiveType) else None
+                right_kind = right_type.kind if isinstance(right_type, HirPrimitiveType) else None
+                if left_kind == PrimitiveKind.FLOAT64 or right_kind == PrimitiveKind.FLOAT64:
+                    if left_kind in (PrimitiveKind.INT64, PrimitiveKind.FLOAT64) and right_kind in (PrimitiveKind.INT64, PrimitiveKind.FLOAT64):
+                        return HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
+                if left_kind == PrimitiveKind.INT64 and right_kind == PrimitiveKind.INT64:
+                    return HirPrimitiveType(kind=PrimitiveKind.INT64)
+                if expr.op == "+" and left_kind == PrimitiveKind.STR and right_kind == PrimitiveKind.STR:
+                    return HirPrimitiveType(kind=PrimitiveKind.STR)
+            return None
+        if isinstance(expr, HirTernary):
+            true_type = self._static_variant_union_member_type(expr.true_val)
+            false_type = self._static_variant_union_member_type(expr.false_val)
+            if true_type is not None and false_type is not None and repr(true_type) == repr(false_type):
+                return true_type
+            return None
+        if isinstance(expr, HirCall):
+            return self._static_call_return_variant_member_type(expr)
+        return None
+
+    def _static_tuple_literal_variant_member_type(self, expr: HirTupleLiteral) -> HirType | None:
+        element_types = []
+        for element in expr.elements:
+            current = self._static_variant_union_member_type(element)
+            if current is None or not self._static_trivial_variant_member_type(current):
+                return None
+            element_types.append(copy.deepcopy(current))
+        return HirTupleType(elements=element_types)
+
+    def _static_list_literal_variant_member_type(self, expr: HirListLiteral) -> HirType | None:
+        if not expr.elements:
+            return None
+        elem_type = None
+        for element in expr.elements:
+            current = self._variant_union_member_type(element)
+            if current is None:
+                return None
+            if elem_type is None:
+                elem_type = current
+                continue
+            if not self._static_variant_member_types_match(elem_type, current):
+                return None
+        return HirListType(inner=copy.deepcopy(elem_type))
+
+    def _static_dict_literal_variant_member_type(self, expr: HirDictLiteral) -> HirType | None:
+        if not expr.entries:
+            return None
+        key_type = None
+        value_type = None
+        for key, value in expr.entries:
+            current_key = self._variant_union_member_type(key)
+            current_value = self._variant_union_member_type(value)
+            if current_key is None or current_value is None:
+                return None
+            if key_type is None:
+                key_type = current_key
+                if not self._static_hashable_variant_member_type(key_type):
+                    return None
+            else:
+                if not self._static_variant_member_types_match(key_type, current_key):
+                    return None
+            if value_type is None:
+                value_type = current_value
+            else:
+                if not self._static_variant_member_types_match(value_type, current_value):
+                    return None
+        return HirDictType(key=copy.deepcopy(key_type), value=copy.deepcopy(value_type))
+
+    def _static_set_literal_variant_member_type(self, expr: HirSetLiteral) -> HirType | None:
+        if not expr.elements:
+            return None
+        elem_type = None
+        for element in expr.elements:
+            current = self._variant_union_member_type(element)
+            if current is None:
+                return None
+            if elem_type is None:
+                elem_type = current
+                if not self._static_hashable_variant_member_type(elem_type):
+                    return None
+                continue
+            if not self._static_variant_member_types_match(elem_type, current):
+                return None
+        return HirSetType(inner=copy.deepcopy(elem_type))
+
+    def _static_variant_member_types_match(self, left: HirType, right: HirType) -> bool:
+        return repr(left) == repr(right)
+
+    def _static_trivial_variant_member_type(self, typ: HirType) -> bool:
+        if isinstance(typ, HirPrimitiveType):
+            return True
+        if isinstance(typ, HirTypeObjectType):
+            return True
+        if isinstance(typ, HirTupleType):
+            return all(self._static_trivial_variant_member_type(element) for element in typ.elements)
+        return False
+
+    def _static_hashable_variant_member_type(self, typ: HirType) -> bool:
+        if not isinstance(typ, HirPrimitiveType):
+            return False
+        return typ.kind in {
+            PrimitiveKind.INT8,
+            PrimitiveKind.INT16,
+            PrimitiveKind.INT32,
+            PrimitiveKind.INT64,
+            PrimitiveKind.UINT8,
+            PrimitiveKind.UINT16,
+            PrimitiveKind.UINT32,
+            PrimitiveKind.UINT64,
+            PrimitiveKind.FLOAT32,
+            PrimitiveKind.FLOAT64,
+            PrimitiveKind.BOOL,
+            PrimitiveKind.STR,
+        }
+
+    def _static_call_return_variant_member_type(self, expr: HirCall) -> HirType | None:
+        if not isinstance(expr.callee, HirNameRef):
+            return None
+        target = expr.callee.resolved_def or self._current_scope.lookup(expr.callee.name)
+        if isinstance(target, HirVarDecl) and isinstance(getattr(target, "_function_alias", None), HirFunction):
+            target = target._function_alias
+        if not isinstance(target, HirFunction) or target.return_type is None:
+            return None
+        return_type = copy.deepcopy(target.return_type)
+        self._resolve_type_exprs(return_type)
+        member_type = self._static_type_annotation_variant_member_type(return_type)
+        if member_type is not None:
+            return member_type
+        return None
+
+    def _static_type_annotation_variant_member_type(self, typ: HirType) -> HirType | None:
+        if isinstance(typ, HirUnresolvedType):
+            primitive = self._primitive_variant_union_member_type(typ.name)
+            if primitive is not None:
+                return primitive
+            type_scope = getattr(typ, "scope", None) or self._current_scope
+            if isinstance(type_scope.lookup(typ.name) if type_scope is not None else None, HirClass):
+                return typ
+            return None
+        if isinstance(typ, (HirListType, HirDictType, HirSetType)):
+            return typ
+        if self._is_trivial_variant_union_member_type(typ):
+            return typ
+        return None
+
+    def _primitive_variant_union_member_type(self, name: str) -> HirPrimitiveType | None:
+        if name == "NoneType":
+            return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        primitive_kind = getattr(PrimitiveKind, name.upper(), None)
+        if isinstance(primitive_kind, PrimitiveKind):
+            return HirPrimitiveType(kind=primitive_kind)
+        return None
+
+    def _is_trivial_variant_union_member_type(self, typ: HirType) -> bool:
+        if isinstance(typ, HirPrimitiveType):
+            return True
+        if isinstance(typ, HirTypeObjectType):
+            return True
+        return False
+
+    def _constructor_class_for_name_ref_call(self, expr: HirExpression) -> HirClass | None:
+        if not isinstance(expr, HirCall) or not isinstance(expr.callee, HirNameRef):
+            return None
+        target = self._current_scope.lookup(expr.callee.name)
+        if isinstance(target, HirClass):
+            return target
+        if isinstance(target, HirVarDecl) and isinstance(getattr(target, "_class_alias", None), HirClass):
+            return target._class_alias
+        return None
+
+    def _class_target_name_ref(self, expr: HirExpression) -> HirClass | None:
+        if not isinstance(expr, HirNameRef):
+            return None
+        target = self._current_scope.lookup(expr.name)
+        return target if isinstance(target, HirClass) else None
+
+    def _type_object_union_writes_in_branch(self, body: list[HirStatement]) -> dict[str, list[tuple[HirVarDecl, HirType]]]:
+        writes: dict[str, list[tuple[HirVarDecl, HirType]]] = {}
+        repeated_names: set[str] = set()
+        for stmt in body:
+            stmt_writes = self._type_object_union_writes_in_statement(stmt)
+            if not stmt_writes:
+                continue
+            for name, candidates in stmt_writes.items():
+                if name in writes or name in repeated_names:
+                    writes.pop(name, None)
+                    repeated_names.add(name)
+                    continue
+                writes[name] = candidates
+        return writes
+
+    def _type_object_union_writes_in_statement(
+        self,
+        stmt: HirStatement,
+    ) -> dict[str, list[tuple[HirVarDecl, HirType]]] | None:
+        if isinstance(stmt, HirVarDecl):
+            if stmt.type_annotation is not None or stmt.initializer is None:
+                return None
+            target = self._class_target_name_ref(stmt.initializer)
+            if target is None:
+                return None
+            member_type = HirTypeObjectType(inner=HirUnresolvedType(name=target.name))
+            return {stmt.name: [(stmt, member_type)]}
+        if isinstance(stmt, HirIf):
+            return self._type_object_union_writes_from_nested_if(stmt)
+        return None
+
+    def _type_object_union_writes_from_nested_if(
+        self,
+        stmt: HirIf,
+    ) -> dict[str, list[tuple[HirVarDecl, HirType]]] | None:
+        branches = self._if_type_object_union_branches(stmt, require_distinct_classes=False)
+        if not branches:
+            return None
+        name = next(iter(branches[0]))
+        candidates: list[tuple[HirVarDecl, HirType]] = []
+        for writes in branches:
+            candidates.extend(writes[name])
+        return {name: candidates}
+
+    def _if_type_object_union_branches(
+        self,
+        stmt: HirIf,
+        *,
+        require_distinct_classes: bool = True,
+    ) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
+        if self._if_variant_union_has_implicit_fallthrough(stmt):
+            return None
+        branch_bodies = self._reachable_if_branch_bodies(stmt)
+        return self._type_object_union_branches_from_bodies(
+            branch_bodies,
+            require_distinct_classes=require_distinct_classes,
+        )
+
+    def _resolve_type_alias_stmt(self, stmt: HirTypeAlias) -> None:
+        existing = self._current_scope.lookup_local(stmt.name)
+        if existing is not None and existing is not stmt:
+            raise self._name_error(f"Type alias {stmt.name} redefines an existing local symbol")
+        self._current_scope.define(stmt.name, stmt)
+        self._resolve_type_exprs(stmt.target_type)
+
     def _resolve_match_stmt(self, stmt: HirMatch) -> None:
         self._resolve_expr(stmt.subject)
         for case in stmt.cases:
             self._resolve_match_case_pattern(case)
             if case.guard is not None:
                 self._resolve_expr(case.guard)
+        self._prepare_match_variant_union_bindings(stmt)
+        for case in stmt.cases:
             prev = self._current_scope
             self._current_scope = HirScope(parent=prev)
             self._define_match_case_subject_narrowing(stmt, case)
@@ -72,6 +499,63 @@ class StatementNameResolutionMixin:
             for child in case.body:
                 self._resolve_stmt(child)
             self._current_scope = prev
+
+    def _prepare_match_variant_union_bindings(self, stmt: HirMatch) -> None:
+        branches = self._match_type_object_union_branches(stmt)
+        if not branches:
+            branches = self._match_variant_union_branches(stmt)
+        if not branches:
+            return
+        self._prepare_variant_union_binding(stmt, branches)
+
+    def _match_variant_union_branches(self, stmt: HirMatch) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
+        branch_bodies = self._match_covered_branch_bodies(stmt)
+        if branch_bodies is None:
+            return None
+        return self._variant_union_branches_from_bodies(branch_bodies)
+
+    def _match_type_object_union_branches(self, stmt: HirMatch) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
+        branch_bodies = self._match_covered_branch_bodies(stmt)
+        if branch_bodies is None:
+            return None
+        return self._type_object_union_branches_from_bodies(branch_bodies)
+
+    def _match_covered_branch_bodies(self, stmt: HirMatch) -> list[list[HirStatement]] | None:
+        if not stmt.cases:
+            return None
+        branch_bodies = []
+        has_wildcard = False
+        for case in stmt.cases:
+            branch_bodies.append(case.body)
+            if case.kind == "wildcard":
+                has_wildcard = True
+                break
+        if not has_wildcard:
+            return None
+        return branch_bodies
+
+    def _type_object_union_branches_from_bodies(
+        self,
+        branch_bodies: list[list[HirStatement]],
+        *,
+        require_distinct_classes: bool = True,
+    ) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
+        if len(branch_bodies) < 2:
+            return None
+        per_branch = [self._type_object_union_writes_in_branch(body) for body in branch_bodies]
+        common_names = set(per_branch[0])
+        for writes in per_branch[1:]:
+            common_names &= set(writes)
+        if len(common_names) != 1:
+            return None
+        name = next(iter(common_names))
+        seen_members = set()
+        for writes in per_branch:
+            for _decl, member_type in writes[name]:
+                seen_members.add(repr(member_type))
+        if require_distinct_classes and len(seen_members) < 2:
+            return None
+        return [{name: writes[name]} for writes in per_branch]
 
     def _resolve_match_case_pattern(self, case: HirMatchCase) -> None:
         if case.pattern_expr is not None:

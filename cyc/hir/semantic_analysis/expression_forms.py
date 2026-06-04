@@ -40,8 +40,9 @@ class ExpressionFormInferenceMixin:
             source_type = source_type.inner
         if source_type is not None:
             if self._is_protocol_type(target_type):
+                self._ensure_protocol_can_be_runtime_vref(target_type)
                 source_resolved = self._resolve_type(source_type)
-                if not isinstance(source_resolved, HirUnresolvedType) or not self._class_satisfies_protocol(source_resolved, target_type):
+                if not isinstance(source_resolved, HirUnresolvedType) or not self._class_satisfies_protocol_runtime(source_resolved, target_type):
                     raise self._type_error_cls(f"Cannot construct vref[{target_type.name}] from {source_type}")
             else:
                 self._check_assignable(target_type, source_type)

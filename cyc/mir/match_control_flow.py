@@ -24,6 +24,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
 
     def _lower_match(self, stmt: HirMatch):
         mf = self._current_func
+        self._preallocate_type_object_union_locals(stmt)
         subject_slot, subject_type = self._lower_match_subject_slot(stmt)
 
         merge_block = mf.new_block("match_merge")

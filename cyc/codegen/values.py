@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirPrimitiveType, HirRefType, HirUnresolvedType, HirVrefType, PrimitiveKind
+from cyc.hir.nodes import HirConstrainedProtocolType, HirPrimitiveType, HirRefType, HirUnresolvedType, HirVrefType, PrimitiveKind
 from cyc.mir.ir import MirOperand, MirVar
 
 
@@ -166,6 +166,8 @@ class LLVMValueCodegenMixin:
         self._builder.position_at_end(ok_block)
 
     def _type_name(self, typ) -> str | None:
+        if isinstance(typ, HirConstrainedProtocolType):
+            return self._protocol_runtime_key(typ)
         if isinstance(typ, HirUnresolvedType):
             return typ.name
         if isinstance(typ, HirRefType):
@@ -173,6 +175,19 @@ class LLVMValueCodegenMixin:
         if isinstance(typ, HirVrefType):
             return self._type_name(typ.inner)
         return None
+
+    def _protocol_runtime_key(self, protocol_type: HirConstrainedProtocolType) -> str:
+        parts = [
+            f"{name}_{self._protocol_type_key(typ)}"
+            for name, typ in sorted(protocol_type.associated_types.items())
+        ]
+        return protocol_type.name + "__" + "__".join(parts)
+
+    def _protocol_type_key(self, typ) -> str:
+        text = repr(typ)
+        for old, new in (("[", "_"), ("]", "_"), (", ", "_"), (" ", ""), ("=", "_"), ("|", "_or_"), (".", "_")):
+            text = text.replace(old, new)
+        return text
 
     def _is_unsigned(self, value: ll.Value) -> bool:
         name = getattr(value, "name", "")

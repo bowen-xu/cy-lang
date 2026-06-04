@@ -182,7 +182,7 @@ class CleanupLoweringMixin:
 
     def _register_owned_variant(self, name: str, typ) -> None:
         typ = self._canonical_type(typ)
-        if self._variant_has_class_value_member(typ):
+        if self._variant_needs_cleanup(typ):
             self._cleanup_vars.append(("variant", name, typ))
 
     def _register_owned_callable(self, name: str, typ) -> None:
@@ -211,6 +211,18 @@ class CleanupLoweringMixin:
         for member in typ.members:
             member = self._canonical_type(member)
             if isinstance(member, HirUnresolvedType) and member.name in self._class_fields:
+                return True
+        return False
+
+    def _variant_needs_cleanup(self, typ) -> bool:
+        typ = self._canonical_type(typ)
+        if not isinstance(typ, HirVariantType):
+            return False
+        for member in typ.members:
+            member = self._canonical_type(member)
+            if isinstance(member, HirUnresolvedType) and member.name in self._class_fields:
+                return True
+            if isinstance(member, (HirListType, HirDictType, HirSetType, HirFuncType)):
                 return True
         return False
 

@@ -9,6 +9,8 @@ class StatementInferenceMixin:
     def _infer_stmt(self, stmt: HirStatement):
         if isinstance(stmt, HirVarDecl):
             self._infer_var_decl(stmt)
+        elif isinstance(stmt, HirTypeAlias):
+            self._resolve_type_alias(stmt)
         elif isinstance(stmt, HirReturn):
             if stmt.value:
                 self._infer_expr(stmt.value)
@@ -21,6 +23,7 @@ class StatementInferenceMixin:
                     if protocol_return is not None:
                         self._check_protocol_return_value(protocol_return, stmt.value)
                         stmt.value = self._coerce_protocol_value(protocol_return, stmt.value)
+                    stmt.value = self._coerce_type_object_value(stmt.value, self._current_return_type)
                     stmt.value = self._coerce_cref_rvalue(stmt.value, self._current_return_type)
                     if self._is_variant_target(self._current_return_type) and not isinstance(stmt.value, HirVariantConsExpr):
                         stmt.value = self._box_variant_expr(self._current_return_type, stmt.value)

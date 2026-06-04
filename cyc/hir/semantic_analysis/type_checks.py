@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+
 from cyc.hir.nodes import *
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
@@ -27,6 +29,26 @@ class TypeCheckSupportMixin:
             }
             if t.name in primitives:
                 return HirPrimitiveType(kind=primitives[t.name])
+            scoped_alias = self._scoped_class_alias_target(t)
+            if scoped_alias is not None:
+                return HirUnresolvedType(name=scoped_alias.name)
+            scoped_type_alias = self._scoped_type_alias_target(t)
+            if scoped_type_alias is not None:
+                return self._resolve_type_alias_target(t.name, scoped_type_alias)
+            class_alias = getattr(self, "_class_aliases", {}).get(t.name)
+            if class_alias is not None:
+                return HirUnresolvedType(name=class_alias.name)
+            type_alias = getattr(self, "_type_aliases", {}).get(t.name)
+            if type_alias is not None:
+                return self._resolve_type_alias_target(t.name, type_alias)
+            return t
+        if isinstance(t, HirAssociatedTypeRef):
+            return t
+        if isinstance(t, HirConstrainedProtocolType):
+            t.associated_types = {
+                name: self._resolve_type(typ)
+                for name, typ in t.associated_types.items()
+            }
             return t
         if isinstance(t, HirRefType):
             t.inner = self._resolve_type(t.inner)
@@ -36,6 +58,8 @@ class TypeCheckSupportMixin:
             return t
         if isinstance(t, HirVrefType):
             t.inner = self._resolve_type(t.inner)
+            if self._is_protocol_type(t.inner):
+                self._ensure_protocol_can_be_runtime_vref(t.inner)
             return t
         if isinstance(t, HirUrefType):
             return t
@@ -44,6 +68,9 @@ class TypeCheckSupportMixin:
             t.return_type = self._resolve_type(t.return_type) if t.return_type else None
             return t
         if isinstance(t, HirConstType):
+            t.inner = self._resolve_type(t.inner)
+            return t
+        if isinstance(t, HirTypeObjectType):
             t.inner = self._resolve_type(t.inner)
             return t
         if isinstance(t, HirListType):
@@ -71,6 +98,37 @@ class TypeCheckSupportMixin:
             return normalize_union_type(t, self._resolve_type)
         return t
 
+    def _scoped_class_alias_target(self, t: HirUnresolvedType) -> HirClass | None:
+        scope = getattr(t, "scope", None)
+        target = scope.lookup(t.name) if scope is not None else None
+        if isinstance(target, HirVarDecl):
+            alias = getattr(target, "_class_alias", None)
+            if isinstance(alias, HirClass):
+                return alias
+        return None
+
+    def _scoped_type_alias_target(self, t: HirUnresolvedType) -> HirType | None:
+        scope = getattr(t, "scope", None)
+        target = scope.lookup(t.name) if scope is not None else None
+        if isinstance(target, HirTypeAlias):
+            return target.target_type
+        if isinstance(target, HirVarDecl):
+            alias = getattr(target, "_type_alias", None)
+            if isinstance(alias, HirTypeAlias):
+                return alias.target_type
+        return None
+
+    def _resolve_type_alias_target(self, alias_name: str, target_type: HirType) -> HirType:
+        resolving = getattr(self, "_resolving_type_aliases", set())
+        if alias_name in resolving:
+            raise self._type_error_cls(f"cyclic type alias involving {alias_name}")
+        resolving.add(alias_name)
+        self._resolving_type_aliases = resolving
+        try:
+            return self._resolve_type(copy.deepcopy(target_type))
+        finally:
+            resolving.remove(alias_name)
+
     def _check_assignable(self, declared: HirType, inferred: HirType):
         """Check if inferred type is assignable to declared type."""
         declared = self._resolve_type(declared)
@@ -85,6 +143,11 @@ class TypeCheckSupportMixin:
         if isinstance(inferred, HirConstType):
             self._check_assignable(declared, inferred.inner)
             return
+        if isinstance(declared, HirTypeObjectType):
+            if isinstance(inferred, HirTypeObjectType):
+                self._check_assignable(declared.inner, inferred.inner)
+                return
+            raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
         if isinstance(declared, HirUrefType):
             if isinstance(inferred, (HirUrefType, HirRefType)):
                 return

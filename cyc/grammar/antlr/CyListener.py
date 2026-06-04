@@ -26,6 +26,42 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#top_level_type_alias_decl.
+    def enterTop_level_type_alias_decl(self, ctx:CyParser.Top_level_type_alias_declContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#top_level_type_alias_decl.
+    def exitTop_level_type_alias_decl(self, ctx:CyParser.Top_level_type_alias_declContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#top_level_var_decl.
+    def enterTop_level_var_decl(self, ctx:CyParser.Top_level_var_declContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#top_level_var_decl.
+    def exitTop_level_var_decl(self, ctx:CyParser.Top_level_var_declContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#top_level_exec_stmt.
+    def enterTop_level_exec_stmt(self, ctx:CyParser.Top_level_exec_stmtContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#top_level_exec_stmt.
+    def exitTop_level_exec_stmt(self, ctx:CyParser.Top_level_exec_stmtContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#top_level_simple_stmt.
+    def enterTop_level_simple_stmt(self, ctx:CyParser.Top_level_simple_stmtContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#top_level_simple_stmt.
+    def exitTop_level_simple_stmt(self, ctx:CyParser.Top_level_simple_stmtContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#decorated_top_level_stmt.
     def enterDecorated_top_level_stmt(self, ctx:CyParser.Decorated_top_level_stmtContext):
         pass
@@ -206,12 +242,39 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#associated_type_decl.
+    def enterAssociated_type_decl(self, ctx:CyParser.Associated_type_declContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#associated_type_decl.
+    def exitAssociated_type_decl(self, ctx:CyParser.Associated_type_declContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#class_def.
     def enterClass_def(self, ctx:CyParser.Class_defContext):
         pass
 
     # Exit a parse tree produced by CyParser#class_def.
     def exitClass_def(self, ctx:CyParser.Class_defContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#class_block.
+    def enterClass_block(self, ctx:CyParser.Class_blockContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#class_block.
+    def exitClass_block(self, ctx:CyParser.Class_blockContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#class_member.
+    def enterClass_member(self, ctx:CyParser.Class_memberContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#class_member.
+    def exitClass_member(self, ctx:CyParser.Class_memberContext):
         pass
 
 
@@ -248,6 +311,15 @@ class CyListener(ParseTreeListener):
 
     # Exit a parse tree produced by CyParser#simple_stmt.
     def exitSimple_stmt(self, ctx:CyParser.Simple_stmtContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#type_alias_decl.
+    def enterType_alias_decl(self, ctx:CyParser.Type_alias_declContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#type_alias_decl.
+    def exitType_alias_decl(self, ctx:CyParser.Type_alias_declContext):
         pass
 
 
@@ -962,6 +1034,33 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#type_alias_type_expr.
+    def enterType_alias_type_expr(self, ctx:CyParser.Type_alias_type_exprContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#type_alias_type_expr.
+    def exitType_alias_type_expr(self, ctx:CyParser.Type_alias_type_exprContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#type_alias_type_term.
+    def enterType_alias_type_term(self, ctx:CyParser.Type_alias_type_termContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#type_alias_type_term.
+    def exitType_alias_type_term(self, ctx:CyParser.Type_alias_type_termContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#primitive_type_alias_keyword.
+    def enterPrimitive_type_alias_keyword(self, ctx:CyParser.Primitive_type_alias_keywordContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#primitive_type_alias_keyword.
+    def exitPrimitive_type_alias_keyword(self, ctx:CyParser.Primitive_type_alias_keywordContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#type_term.
     def enterType_term(self, ctx:CyParser.Type_termContext):
         pass
@@ -971,12 +1070,30 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#primitive_type_keyword.
+    def enterPrimitive_type_keyword(self, ctx:CyParser.Primitive_type_keywordContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#primitive_type_keyword.
+    def exitPrimitive_type_keyword(self, ctx:CyParser.Primitive_type_keywordContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#type_primary.
     def enterType_primary(self, ctx:CyParser.Type_primaryContext):
         pass
 
     # Exit a parse tree produced by CyParser#type_primary.
     def exitType_primary(self, ctx:CyParser.Type_primaryContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#associated_type_constraint.
+    def enterAssociated_type_constraint(self, ctx:CyParser.Associated_type_constraintContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#associated_type_constraint.
+    def exitAssociated_type_constraint(self, ctx:CyParser.Associated_type_constraintContext):
         pass
 
 

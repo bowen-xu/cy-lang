@@ -1,7 +1,7 @@
 import unittest
 
 from cyc.hir.modules import ModuleLoadError
-from cyc.hir.nodes import HirTry
+from cyc.hir.nodes import HirFunction, HirTry
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.ref_model_helpers import compile_source, ir_block
 
@@ -29,6 +29,130 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('extractvalue {i8*, i64}', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_len"), 5)
+
+    def test_str_byte_at_reads_utf8_byte(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "Az"
+                return value.byte_at(0) + value.byte_at(1)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_byte_at"), 187)
+
+    def test_str_byte_slice_returns_borrowed_str_view(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "hello"
+                part = value.byte_slice(1, 4)
+                if part == "ell":
+                    return len(part)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_byte_slice"), 3)
+
+    def test_str_byte_slice_allows_empty_tail_view(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "hello"
+                part = value.byte_slice(5, 5)
+                return len(part)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_byte_slice_empty"), 0)
+
+    def test_str_byte_methods_require_int64_indices(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value = "hello"
+                    return value.byte_at("0")
+            """)
+
+    def test_str_byte_at_out_of_range_emits_runtime_trap(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "hello"
+                return value.byte_at(-1)
+        """)
+
+        self.assertRegex(ir, r"str_byte\d+_trap:")
+        self.assertIn('call void @"cy_panic_null_ref"()', ir)
+
+    def test_str_byte_slice_invalid_range_emits_runtime_trap(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "hello"
+                part = value.byte_slice(4, 2)
+                return len(part)
+        """)
+
+        self.assertRegex(ir, r"str_slice\d+_trap:")
+        self.assertIn('call void @"cy_panic_null_ref"()', ir)
+
+    def test_str_codepoint_at_reads_utf8_scalar_from_byte_offset(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "Aé€😀"
+                return value.codepoint_at(0) + value.codepoint_at(1) + value.codepoint_at(3) + value.codepoint_at(6)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_codepoint_at"), 137174)
+
+    def test_str_codepoint_len_counts_utf8_scalars(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "Aé€😀"
+                return value.codepoint_len()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_codepoint_len"), 4)
+
+    def test_str_codepoint_methods_work_on_borrowed_byte_slice(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "xé€y"
+                part = value.byte_slice(1, 6)
+                return part.codepoint_len() * 10000 + part.codepoint_at(0) + part.codepoint_at(2)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_codepoint_slice"), 28597)
+
+    def test_str_codepoint_methods_require_int64_index(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    value = "hello"
+                    return value.codepoint_at("0")
+            """)
+
+    def test_str_codepoint_at_mid_scalar_offset_emits_runtime_trap(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "é"
+                return value.codepoint_at(1)
+        """)
+
+        self.assertRegex(ir, r"str_codepoint\d+_trap\.1:")
+        self.assertIn("_bad_lead", ir)
+        self.assertIn('call void @"cy_panic_null_ref"()', ir)
+
+    def test_str_codepoint_len_truncated_view_emits_runtime_trap(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "é"
+                part = value.byte_slice(0, 1)
+                return part.codepoint_len()
+        """)
+
+        self.assertRegex(ir, r"str_codepoints\d+_cp_truncated_trap:")
+        self.assertIn('call void @"cy_panic_null_ref"()', ir)
 
     def test_str_subscript_read_is_rejected(self):
         with self.assertRaises(ModuleLoadError):
@@ -153,6 +277,86 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "exception_record_copy_fields"), 113)
+
+    def test_exception_record_copy_type_uses_recorded_exception_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise ValueError("bad")
+                except Exception as e:
+                    copy = e
+                    if type(copy) == type(ValueError):
+                        return 1
+                    return 0
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "exception_record_copy_runtime_type"), 1)
+
+    def test_exception_record_parameter_isinstance_uses_recorded_exception_type(self):
+        module, ir = compile_source("""
+            def check(e: ExceptionRecord) -> int64:
+                total = 0
+                if isinstance(e, RuntimeError):
+                    total = total + 1
+                if isinstance(e, Exception):
+                    total = total + 10
+                if not isinstance(e, ValueError):
+                    total = total + 100
+                return total
+
+            def main() -> int64:
+                try:
+                    raise RuntimeError("bad")
+                except BaseException as e:
+                    copy = e
+                    return check(copy)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "exception_record_param_runtime_isinstance"), 111)
+
+    def test_exception_record_copy_payload_can_recover_user_exception_object(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def main() -> int64:
+                try:
+                    raise MyError(51)
+                except Exception as e:
+                    copy = e
+                    p = ref[MyError].unsafe_cast(copy.payload)
+                    return p().code
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "exception_record_copy_user_payload"), 51)
+
+    def test_exception_record_parameter_payload_can_recover_user_exception_object(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def read_payload(e: ExceptionRecord) -> int64:
+                p = ref[MyError].unsafe_cast(e.payload)
+                return p().code
+
+            def main() -> int64:
+                try:
+                    raise MyError(53)
+                except BaseException as e:
+                    return read_payload(e)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "exception_record_param_user_payload"), 53)
 
     def test_exception_record_copy_message_field_is_readonly(self):
         with self.assertRaises(ModuleLoadError):
@@ -492,6 +696,30 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "finally_return_override"), 2)
 
+    def test_finally_return_overrides_user_exception_and_cleans_payload(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            def f() -> int64:
+                global destroyed
+                try:
+                    raise MyError
+                finally:
+                    return destroyed
+                return 0
+
+            def main() -> int64:
+                return f()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "finally_return_cleans_payload"), 1)
+
     def test_finally_raise_overrides_try_return(self):
         module, ir = compile_source("""
             def f() -> int64:
@@ -511,6 +739,33 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "finally_raise_override"), 8)
+
+    def test_finally_raise_overrides_user_exception_and_cleans_old_payload(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            def f():
+                try:
+                    raise MyError
+                finally:
+                    raise RuntimeError
+
+            def main() -> int64:
+                global destroyed
+                try:
+                    f()
+                except RuntimeError:
+                    return destroyed
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "finally_raise_cleans_old_payload"), 1)
 
     def test_finally_call_exception_is_not_caught_by_same_except(self):
         module, ir = compile_source("""
@@ -811,6 +1066,38 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "builtin_except_matches_user_exception"), 47)
 
+    def test_bare_except_catches_stop_iteration(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    raise StopIteration
+                except:
+                    return 9
+                return 0
+        """)
+
+        main = next(decl for decl in module.declarations if isinstance(decl, HirFunction) and decl.name == "main")
+        try_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirTry))
+        self.assertEqual(try_stmt.except_clauses[0][0], "BaseException")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "bare_except_stop_iteration"), 9)
+
+    def test_bare_except_catches_user_exception_subclass(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                pass
+
+            def main() -> int64:
+                try:
+                    raise MyError
+                except:
+                    return 12
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "bare_except_user_exception"), 12)
+
     def test_user_exception_payload_propagates_across_function_call(self):
         module, ir = compile_source("""
             class MyError(Exception):
@@ -1027,6 +1314,102 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "builtin_except_binding_reraise"), 3)
+
+    def test_exception_record_copy_can_be_raised(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                try:
+                    try:
+                        raise ValueError("bad")
+                    except ValueError as e:
+                        copy = e
+                        raise copy
+                except RuntimeError:
+                    return 1
+                except ValueError as e:
+                    return len(e.message)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "exception_record_copy_raise"), 3)
+
+    def test_exception_record_parameter_can_be_raised(self):
+        module, ir = compile_source("""
+            def bounce(e: ExceptionRecord):
+                raise e
+
+            def main() -> int64:
+                try:
+                    try:
+                        raise RuntimeError("boom")
+                    except RuntimeError as e:
+                        bounce(e)
+                except ValueError:
+                    return 1
+                except RuntimeError as e:
+                    return len(e.message)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "exception_record_param_raise"), 4)
+
+    def test_exception_record_copy_reraise_preserves_user_payload(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            def main() -> int64:
+                try:
+                    try:
+                        raise MyError(41)
+                    except Exception as e:
+                        copy = e
+                        raise copy
+                except MyError as e:
+                    return e.code + destroyed * 100
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "exception_record_user_payload_reraise"), 41)
+
+    def test_exception_record_parameter_reraise_preserves_user_payload(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            def bounce(e: ExceptionRecord):
+                raise e
+
+            def main() -> int64:
+                try:
+                    try:
+                        raise MyError(43)
+                    except Exception as e:
+                        bounce(e)
+                except MyError as e:
+                    return e.code + destroyed * 100
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "exception_record_param_user_payload_reraise"), 43)
 
     def test_user_exception_except_binding_reraise_preserves_payload(self):
         module, ir = compile_source("""
@@ -1733,6 +2116,22 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     def __del__(self):
                         h = Helper()
                         h.fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_constructor(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Helper:
+                    def __init__(self):
+                        pass
+
+                class Box:
+                    def __del__(self):
+                        h = Helper()
 
                 def main() -> int64:
                     b = Box()

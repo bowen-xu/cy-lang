@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from cyc.hir.nodes import (
     HirArrayType,
+    HirAssociatedTypeRef,
+    HirConstrainedProtocolType,
     HirConstType,
     HirCrefType,
     HirDictType,
@@ -14,6 +16,7 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
+    HirTypeObjectType,
     HirUrefType,
     HirUnionType,
     HirUnresolvedType,
@@ -48,6 +51,19 @@ class TypeBuilderMixin:
         """Visit a type_expr or type_term context and return HirType."""
         if ctx is None:
             return HirUnresolvedType(name="?")
+
+        if hasattr(ctx, "type_alias_type_term"):
+            terms = ctx.type_alias_type_term()
+            if isinstance(terms, list):
+                first = self._visit_type_term(terms[0])
+            else:
+                first = self._visit_type_term(terms)
+            extra_terms = ctx.type_term() if hasattr(ctx, "type_term") else []
+            if extra_terms and not isinstance(extra_terms, list):
+                extra_terms = [extra_terms]
+            if extra_terms:
+                return HirUnionType(members=[first] + [self._visit_type_term(term) for term in extra_terms])
+            return first
 
         if hasattr(ctx, "type_term"):
             terms = ctx.type_term()
@@ -94,6 +110,8 @@ class TypeBuilderMixin:
             return HirVariantType(members=[self._visit_type(t) for t in type_exprs])
         if text.startswith("const["):
             return HirConstType(inner=self._visit_type(type_exprs[0]))
+        if text.startswith("type["):
+            return HirTypeObjectType(inner=self._visit_type(type_exprs[0]))
         if text.startswith("optional["):
             members = [self._visit_type(t) for t in type_exprs]
             members.append(HirPrimitiveType(kind=PrimitiveKind.NONETYPE))
@@ -105,7 +123,7 @@ class TypeBuilderMixin:
             )
 
         if hasattr(ctx, "type_primary") and ctx.type_primary():
-            return self._visit_type_name(ctx.type_primary().getText())
+            return self._visit_type_primary(ctx.type_primary())
 
         return self._visit_type_name(text)
 
@@ -122,4 +140,23 @@ class TypeBuilderMixin:
         primitive = PRIMITIVE_TYPES.get(name)
         if primitive is not None:
             return HirPrimitiveType(kind=primitive)
+        if "." in name:
+            owner, associated = name.rsplit(".", 1)
+            return HirAssociatedTypeRef(protocol_name=owner, name=associated)
         return HirUnresolvedType(name=name)
+
+    def _visit_type_primary(self, ctx) -> HirType:
+        text = ctx.getText()
+        constraints = ctx.associated_type_constraint() if hasattr(ctx, "associated_type_constraint") else []
+        if constraints and not isinstance(constraints, list):
+            constraints = [constraints]
+        if constraints:
+            name = text.split("[", 1)[0]
+            return HirConstrainedProtocolType(
+                name=name,
+                associated_types={
+                    item.NAME().getText(): self._visit_type(item.type_expr())
+                    for item in constraints
+                },
+            )
+        return self._visit_type_name(text)

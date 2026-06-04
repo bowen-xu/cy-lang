@@ -22,6 +22,11 @@ class TopLevelNameBindingMixin:
             self._current_scope.define(decl.name, decl)
         elif isinstance(decl, HirProtocol):
             self._current_scope.define(decl.name, decl)
+        elif isinstance(decl, HirTypeAlias):
+            existing = self._current_scope.lookup_local(decl.name)
+            if existing is not None and existing is not decl:
+                raise self._name_error(f"Type alias {decl.name} redefines an existing module symbol")
+            self._current_scope.define(decl.name, decl)
         elif isinstance(decl, HirVarDecl):
             decl.is_global = True
             existing = self._current_scope.lookup_local(decl.name)

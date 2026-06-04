@@ -554,6 +554,46 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_iterator_protocol"), 6)
 
+    def test_iter_builtin_can_save_vref_iterator_protocol_object(self):
+        module, ir = compile_source("""
+            class BaseIter:
+                def __init__(self):
+                    pass
+
+                def __iter__(self) -> vref[BaseIter]:
+                    return vref[BaseIter](self)
+
+                def __next__(self) -> int64:
+                    raise StopIteration
+                    return 0
+
+            class ChildIter(BaseIter):
+                def __init__(self):
+                    self.value = 0
+
+                def __iter__(self) -> vref[BaseIter]:
+                    return vref[BaseIter](self)
+
+                def __next__(self) -> int64:
+                    self.value = self.value + 1
+                    if self.value > 3:
+                        raise StopIteration
+                    return self.value
+
+            def main() -> int64:
+                values = ChildIter()
+                dyn_values: vref[BaseIter] = vref[BaseIter](values)
+                it = iter(dyn_values)
+                total = 0
+                for item in it:
+                    total = total + item
+                return total
+        """)
+
+        self.assertIn('__cy_vref_wrap_ChildIter_as_BaseIter_BaseIter____iter__', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "iter_builtin_vref_iterator_protocol"), 6)
+
     def test_for_loop_can_iterate_cref_iterator_protocol(self):
         module, ir = compile_source("""
             class Iter:
