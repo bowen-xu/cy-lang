@@ -1594,6 +1594,60 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "user_exception_except_as_direct_field"), 45)
 
+    def test_raise_user_exception_constructor_accepts_keyword_args(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def main() -> int64:
+                try:
+                    raise MyError(code=46)
+                except MyError as e:
+                    return e.code
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_ctor_keyword"), 46)
+
+    def test_raise_user_exception_constructor_accepts_static_keyword_unpack(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def main() -> int64:
+                try:
+                    raise MyError(**{"code": 47})
+                except MyError as e:
+                    return e.code
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_ctor_static_kw_unpack"), 47)
+
+    def test_raise_user_exception_constructor_accepts_runtime_keyword_unpack(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def make_kwargs() -> dict[str, int64]:
+                return {"code": 48}
+
+            def main() -> int64:
+                try:
+                    raise MyError(**make_kwargs())
+                except MyError as e:
+                    return e.code
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_exception_ctor_runtime_kw_unpack"), 48)
+
     def test_user_exception_message_field_takes_precedence_over_state_view(self):
         module, ir = compile_source("""
             class MyError(Exception):

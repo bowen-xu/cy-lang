@@ -447,6 +447,57 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "new_array_infer_size"), 15)
 
+    def test_new_array_initializer_uses_variant_storage_element_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: ref[array[int64 | float64, 2]] = new array[int64 | float64, 2]([1, 2.5])
+                total = 0
+                if isinstance(values()[0], int64):
+                    total = total + values()[0]
+                if isinstance(values()[1], float64):
+                    total = total + 41
+                del values
+                return total
+        """)
+
+        self.assertIn("variant_tag", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "new_array_variant_initializer"), 42)
+
+    def test_cref_array_deref_subscript_isinstance_narrows_variant_element(self):
+        module, ir = compile_source("""
+            def read(values: cref[array[variant[int64, float64], 2]]) -> int64:
+                total = 0
+                if isinstance(values()[0], int64):
+                    total = total + values()[0]
+                if isinstance(values()[1], float64):
+                    total = total + 41
+                return total
+
+            def main() -> int64:
+                values: array[int64 | float64, 2] = array[int64 | float64, 2]([1, 2.5])
+                return read(values)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "cref_array_deref_subscript_variant_narrow"), 42)
+
+    def test_placement_new_array_initializer_uses_variant_storage_element_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: array[int64 | float64, 2] = array[int64 | float64, 2]([0, 0])
+                new (values) array[int64 | float64, 2]([1, 2.5])
+                total = 0
+                if isinstance(values[0], int64):
+                    total = total + values[0]
+                if isinstance(values[1], float64):
+                    total = total + 41
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "placement_new_array_variant_initializer"), 42)
+
     def test_del_releases_array_ref_and_clears_name_slot(self):
         module, ir = compile_source("""
             def main() -> int64:

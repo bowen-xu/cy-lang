@@ -40,6 +40,7 @@ class BodyNameResolutionMixin:
             self._resolve_type_exprs(param.type_annotation)
             decl = HirVarDecl(name=param.name, type_annotation=param.type_annotation)
             decl.resolved_type = param.type_annotation
+            decl._param_decl = param
             param._var_decl = decl
             self._current_scope.define(param.name, decl)
         self._resolve_type_exprs(func.return_type)

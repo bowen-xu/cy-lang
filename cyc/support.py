@@ -132,16 +132,21 @@ def jit_execute(ir_str: str, module_name: str) -> int:
     target = llvm.Target.from_default_triple()
     target_machine = target.create_target_machine()
     engine = llvm.create_mcjit_compiler(mod, target_machine)
-    engine.finalize_object()
-
-    func_ptr = engine.get_function_address("main")
-    if not func_ptr:
-        engine.close()
-        raise RuntimeError(f"no entry point `main` found in {module_name}")
-
     _JIT_ENGINES.append(engine)
-    main_fn = ctypes.CFUNCTYPE(ctypes.c_int64)(func_ptr)
-    return main_fn()
+    try:
+        engine.finalize_object()
+
+        func_ptr = engine.get_function_address("main")
+        if not func_ptr:
+            raise RuntimeError(f"no entry point `main` found in {module_name}")
+
+        main_fn = ctypes.CFUNCTYPE(ctypes.c_int64)(func_ptr)
+        return main_fn()
+    finally:
+        with suppress(Exception):
+            engine.close()
+        with suppress(ValueError):
+            _JIT_ENGINES.remove(engine)
 
 
 def compile_to_exe(filepath: str, output: str | None = None) -> str:

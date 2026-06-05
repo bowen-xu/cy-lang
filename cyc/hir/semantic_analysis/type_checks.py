@@ -230,6 +230,10 @@ class TypeCheckSupportMixin:
                 return
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
         if isinstance(declared, HirVariantType):
+            if self._is_none_type(inferred):
+                if any(self._is_none_type(member) for member in declared.members):
+                    return
+                raise self._type_error_cls(f"Cannot assign None to {declared}")
             if isinstance(inferred, HirVariantType):
                 if len(declared.members) != len(inferred.members):
                     raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")

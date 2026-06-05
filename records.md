@@ -109,3 +109,25 @@
 - 2026-06-05 11:31: 补齐 type alias RHS 对 `Name[...]` 泛型类型的语法支持，并增加泛型 class 实例类型别名回归。
 - 2026-06-05 11:39: 补齐泛型 class type alias 在构造调用位置的 HIR/MIR 解析，`Alias = Box[int64]` 可用于 `Alias(...)` 构造。
 - 2026-06-05 15:53: 补齐 `Box[int64]` 作为泛型 class type object 值的解析、推断与 MIR lowering，并修正 type object variant 动态构造后的 `isinstance` 窄化字段访问。
+- 2026-06-05 16:25: 补齐 `new array[...]` / placement new array initializer 对显式 variant storage 元素类型的规范化与自动装箱。
+- 2026-06-05 16:37: 补齐 ref/cref 解引用下标表达式的 `isinstance` narrowing，并修正 `values[i]` 被误解析为泛型 type object 时的下标 fallback。
+- 2026-06-05 16:46: 补齐 `funcs[i](...)` 这类下标 callable 直接调用被误解析为泛型 class 构造时的普通调用 fallback。
+- 2026-06-05 17:00: 补强 `Name[index]` / `Name[index](...)` fallback 的 scope 传递，并增加 tuple/dict 下标 callable 直接调用回归。
+- 2026-06-05 17:10: 泛化非名字 callable 表达式调用推断，确保容器下标取出的 callable 保留声明返回类型，覆盖 variant 返回值。
+- 2026-06-05 17:18: 补齐 `match` 重复 subject key 对 `Name[index](...)` fallback 调用的映射，保证 callable 下标调用在 case body 中复用并收窄。
+- 2026-06-05 17:23: 补充非首名义基类 receiver/ref/vref 指针调整回归，锁住多基类方法调用和基类引用传参语义。
+- 2026-06-05 17:27: 补充引用捕获闭包逃逸后进入 list/tuple/dict value 的 compile-only 回归，防止重新禁止 unsafe callable 容器存储。
+- 2026-06-05 17:40: 补充 tuple 解构赋值到 class field、ref 解引用和混合 lvalue 目标的回归，锁住 grammar 中声明的解构赋值目标范围。
+- 2026-06-05 18:02: 将 class value 的比较接入 LLVM compare 公共路径，修复 list/dict.values membership 误用裸 CMP_EQ 的问题，并补回归测试。
+- 2026-06-05 18:18: 将 class value 比较接入 tuple/list/dict.values/dict.items 的共用 equality 路径，补齐嵌套 membership 回归。
+- 2026-06-05 20:37: 修正 `variant` 实参的 overload 匹配对 `NoneType` 的收敛、`**kwargs` 动态 key 诊断前置到语义层，并补回 `Name[index]` fallback 的下标收窄路径。
+- 2026-06-05 21:10: 收紧 `jit_execute` 的 MCJIT 引擎生命周期，执行结束后主动 close 并从保活列表移除，补一条同进程重复执行回归，降低全量 unittest 的状态累积风险。
+- 2026-06-05 21:42: 修正局部 type alias 泄漏到共享 alias cache、boxed variant 实参的 overload 匹配，以及 union 参数方法实例被误判为 duck 模板导致 LLVM 找不到专门化函数的问题；同步过时测试断言到当前返回类型推断语义。
+- 2026-06-05 22:05: 补充用户异常构造在 `raise` 中使用 keyword、静态 `**` 和运行时 `dict[str, T]` 展开的回归测试，锁住 constructor 调用语义。
+- 2026-06-05 22:18: 补齐声明处直接初始化 `value: variant[...] (...)`、`value: A | B(...)` 和 `value: optional[T](...)` 的解析糖，并增加 typed direct variant 回归。
+- 2026-06-05 22:54: 补齐声明处直接初始化对 list/dict/set 容器和 primitive 零值的支持，并更新容器回归测试。
+- 2026-06-05 23:01: 补齐声明处直接初始化对 ref/cref/vref 和 const 的支持，并增加 typed direct ref-like/const 回归。
+- 2026-06-05 23:13: 补齐 type alias 注解下的声明处直接初始化重写，支持 alias 到容器、primitive、optional 和 ref-like 类型。
+- 2026-06-05 23:30: 抽取声明处直接初始化共享 helper，统一 builder 与 type alias 重写逻辑，并保留泛型 class type alias 原型以支持 `Alias(...)` 构造。
+- 2026-06-05 23:35: 同步 grammar 文档中的 type alias 初始化语义，明确 alias 覆盖声明处直接初始化和泛型 class alias constructor。
+- 2026-06-05 23:42: 补充 module/local 泛型 class type alias 的声明处直接初始化回归，验证 `box: Alias(...)` 按 alias 目标构造。

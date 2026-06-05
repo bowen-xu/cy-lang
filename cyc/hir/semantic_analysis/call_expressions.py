@@ -68,6 +68,11 @@ class CallExpressionInferenceMixin:
             self._infer_name_call_expr(expr)
 
         if expr.resolved_type is None:
+            callee_type = self._resolve_type(getattr(expr.callee, "resolved_type", None))
+            if isinstance(callee_type, HirFuncType):
+                self._infer_function_value_call_expr(expr, callee_type)
+
+        if expr.resolved_type is None:
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
 
     def _type_alias_call_constructor_class(self, expr: HirCall) -> HirClass | None:
@@ -561,6 +566,26 @@ class CallExpressionInferenceMixin:
 
     def _infer_generic_class_cons_expr(self, expr: HirGenericClassConsExpr) -> None:
         target = getattr(expr, "resolved_def", None)
+        if not isinstance(target, HirClass):
+            scope = getattr(expr, "scope", None)
+            index = self._generic_bracket_subscript_fallback_index(expr.class_name, expr.type_args, scope=scope)
+            obj = HirNameRef(name=expr.class_name, resolved_def=target)
+            obj.scope = scope
+            callee = HirSubscript(
+                obj=obj,
+                index=index,
+            )
+            callee.scope = scope
+            expr._call_fallback = HirCall(
+                callee=callee,
+                args=expr.args,
+                kwargs=expr.kwargs,
+                kw_unpack_args=expr.kw_unpack_args,
+            )
+            expr._call_fallback.scope = scope
+            self._infer_expr(expr._call_fallback)
+            expr.resolved_type = expr._call_fallback.resolved_type
+            return
         for arg in expr.args:
             self._infer_expr(arg)
         for arg in expr.kwargs.values():
@@ -587,12 +612,58 @@ class CallExpressionInferenceMixin:
 
     def _infer_generic_class_type_object_expr(self, expr: HirGenericClassTypeObjectExpr) -> None:
         target = getattr(expr, "resolved_def", None)
+        if not isinstance(target, HirClass):
+            scope = getattr(expr, "scope", None)
+            index = self._generic_bracket_subscript_fallback_index(expr.class_name, expr.type_args, scope=scope)
+            obj = HirNameRef(name=expr.class_name, resolved_def=target)
+            obj.scope = scope
+            expr._subscript_fallback = HirSubscript(
+                obj=obj,
+                index=index,
+            )
+            expr._subscript_fallback.scope = scope
+            self._infer_expr(expr._subscript_fallback)
+            expr.resolved_type = expr._subscript_fallback.resolved_type
+            return
         concrete = self._generic_class_instance_for_type(
             HirGenericClassType(name=expr.class_name, type_args=expr.type_args),
             target=target,
         )
         expr.resolved_class = concrete
         expr.resolved_type = HirTypeObjectType(inner=HirUnresolvedType(name=concrete.name))
+
+    def _generic_bracket_subscript_fallback_index(
+        self,
+        class_name: str,
+        type_args: list[HirType],
+        *,
+        scope=None,
+    ) -> HirExpression:
+        if len(type_args) != 1:
+            raise self._type_error_cls(f"{class_name}[...] is not a generic class form or single-index subscript")
+        index = type_args[0]
+        if isinstance(index, HirAssociatedTypeRef):
+            index_scope = getattr(index, "scope", None) or scope
+            resolved = index_scope.lookup(index.protocol_name) if index_scope is not None else None
+            if not isinstance(resolved, HirClass):
+                obj = HirNameRef(name=index.protocol_name, resolved_def=resolved)
+                obj.scope = index_scope
+                attr = HirAttr(obj=obj, name=index.name)
+                attr.scope = index_scope
+                return attr
+        if isinstance(index, HirUnresolvedType):
+            resolved = None
+            index_scope = getattr(index, "scope", None) or scope
+            if index_scope is not None:
+                resolved = index_scope.lookup(index.name)
+            name_ref = HirNameRef(name=index.name, resolved_def=resolved)
+            name_ref.scope = index_scope
+            return name_ref
+        if isinstance(index, HirExpression):
+            if getattr(index, "scope", None) is None:
+                index.scope = scope
+            return index
+        raise self._type_error_cls(f"{class_name}[...] is not a generic class form or expression subscript")
 
     def _resolve_generic_class_type(self, typ: HirGenericClassType) -> HirUnresolvedType:
         concrete = self._generic_class_instance_for_type(typ)

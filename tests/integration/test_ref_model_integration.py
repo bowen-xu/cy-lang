@@ -46,6 +46,16 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIsInstance(decl.initializer, HirVariantConsExpr)
         self.assertEqual(decl.initializer.selected_index, 0)
 
+    def test_jit_execute_can_run_twice_in_one_process(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                return 7
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "jit_reset_probe_first"), 7)
+        self.assertEqual(jit_execute(linked, "jit_reset_probe_second"), 7)
+
     def test_union_type_context_accepts_member_value_in_hir(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -94,7 +104,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return identity(value) + 1
         """)
 
-        self.assertIsInstance(module.declarations[0], HirTypeAlias)
+        self.assertTrue(any(isinstance(decl, HirTypeAlias) and decl.name == "MyInt" for decl in module.declarations))
         self.assertFalse(any(isinstance(decl, HirVarDecl) and decl.name == "MyInt" for decl in module.declarations))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "type_alias_primitive"), 42)
@@ -122,6 +132,24 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "type_alias_container_callable"), 6)
 
+    def test_module_type_alias_supports_typed_direct_initialization(self):
+        module, ir = compile_source("""
+            MyInt = int64
+            Nums = list[int64]
+            Maybe = optional[int64]
+
+            def main() -> int64:
+                x: MyInt()
+                xs: Nums([1, 2, 3])
+                maybe: Maybe(None)
+                if isinstance(maybe, NoneType):
+                    return x + len(xs) + 39
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "type_alias_typed_direct"), 42)
+
     def test_module_type_alias_accepts_generic_class_instance_type(self):
         module, ir = compile_source("""
             class Box[T]:
@@ -142,6 +170,26 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertFalse(any(isinstance(decl, HirVarDecl) and decl.name == "IntBox" for decl in module.declarations))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "type_alias_generic_class_instance"), 42)
+
+    def test_module_generic_class_type_alias_supports_typed_direct_initialization(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            IntBox = Box[int64]
+
+            def main() -> int64:
+                box: IntBox(42)
+                return box.value
+        """)
+
+        alias = next(decl for decl in module.declarations if isinstance(decl, HirTypeAlias) and decl.name == "IntBox")
+        self.assertEqual(repr(alias.resolved_type), "Unresolved(Box__int64)")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "type_alias_generic_class_typed_direct"), 42)
 
     def test_module_type_alias_union_is_storage_variant(self):
         module, ir = compile_source("""
@@ -325,6 +373,51 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIn("LocalOp", aliases)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "local_type_alias_container_callable"), 6)
+
+    def test_local_type_alias_supports_typed_direct_ref_initialization(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def get(self) -> int64:
+                    return self.value
+
+            def main() -> int64:
+                LocalRef = ref[int64]
+                LocalCref = cref[int64]
+                LocalVref = vref[Box]
+                x = 10
+                box = Box(30)
+                r: LocalRef(x)
+                c: LocalCref(x)
+                v: LocalVref(box)
+                r() = r() + 1
+                return c + v.get() + 1
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_type_alias_typed_direct_ref"), 42)
+
+    def test_local_generic_class_type_alias_supports_typed_direct_initialization(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            def main() -> int64:
+                LocalBox = Box[int64]
+                box: LocalBox(42)
+                return box.value
+        """)
+
+        main = function(module, "main")
+        aliases = [stmt.name for stmt in main.body if isinstance(stmt, HirTypeAlias)]
+        self.assertIn("LocalBox", aliases)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_type_alias_generic_class_typed_direct"), 42)
 
     def test_local_type_alias_name_chain_does_not_leak_to_other_functions(self):
         with self.assertRaises(ModuleLoadError):
@@ -2544,6 +2637,74 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "typed_direct_generic_class_init"), 42)
 
+    def test_typed_direct_variant_initialization_uses_declared_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: variant[int64, str](41)
+                if isinstance(value, int64):
+                    return value + 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_direct_variant_init"), 42)
+
+    def test_typed_direct_union_storage_initialization_uses_declared_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64 | str(41)
+                if isinstance(value, int64):
+                    return value + 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_direct_union_storage_init"), 42)
+
+    def test_typed_direct_optional_initialization_uses_declared_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: optional[int64](None)
+                if isinstance(value, NoneType):
+                    return 42
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_direct_optional_init"), 42)
+
+    def test_typed_direct_ref_like_initialization_uses_declared_type(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def get(self) -> int64:
+                    return self.value
+
+            def main() -> int64:
+                x = 10
+                box = Box(30)
+                r: ref[int64](x)
+                c: cref[int64](x)
+                v: vref[Box](box)
+                r() = r() + 1
+                return c + v.get() + 1
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_direct_ref_like_init"), 42)
+
+    def test_typed_direct_const_initialization_uses_declared_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: const[int64](42)
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_direct_const_init"), 42)
+
     def test_generic_class_constructor_accepts_static_kwargs_unpack(self):
         module, ir = compile_source("""
             class Box[T]:
@@ -3315,16 +3476,19 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "lambda_ref_capture"), 1121)
 
-    def test_unannotated_function_cannot_return_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                def helper():
-                    return 1
+    def test_unannotated_function_infers_value_return_type(self):
+        module, ir = compile_source("""
+            def helper():
+                return 1
 
-                def main() -> int64:
-                    helper()
-                    return 0
-            """)
+            def main() -> int64:
+                return helper()
+        """)
+
+        helper = function(module, "helper")
+        self.assertEqual(repr(helper.return_type), "int64")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "unannotated_return_inference"), 1)
 
     def test_function_alias_can_be_stored_as_runtime_value(self):
         module, ir = compile_source("""
@@ -3405,6 +3569,70 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "function_value_list_call"), 7)
+
+    def test_function_value_can_be_called_directly_from_list_subscript(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def dec(x: int64) -> int64:
+                return x - 1
+
+            def main() -> int64:
+                funcs: list[callable[[int64], int64]] = [inc, dec]
+                i = 0
+                return funcs[i](41)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_value_list_subscript_direct_call"), 42)
+
+    def test_function_value_can_be_called_directly_from_tuple_subscript(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def dec(x: int64) -> int64:
+                return x - 1
+
+            def main() -> int64:
+                funcs = (inc, dec)
+                i = 0
+                return funcs[i](41)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_value_tuple_subscript_direct_call"), 42)
+
+    def test_function_value_can_be_called_directly_from_dict_subscript(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def main() -> int64:
+                funcs: dict[str, callable[[int64], int64]] = {"inc": inc}
+                return funcs["inc"](41)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_value_dict_subscript_direct_call"), 42)
+
+    def test_function_value_from_list_subscript_preserves_variant_return_type(self):
+        module, ir = compile_source("""
+            def value(x: int64) -> int64 | str:
+                return x
+
+            def main() -> int64:
+                funcs: list[callable[[int64], variant[int64, str]]] = [value]
+                i = 0
+                result = funcs[i](41)
+                if isinstance(result, int64):
+                    return result + 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_value_list_subscript_variant_return"), 42)
 
     def test_function_value_from_list_propagates_builtin_exception(self):
         module, ir = compile_source("""
@@ -3574,6 +3802,26 @@ class RefModelIntegrationTests(unittest.TestCase):
                 count = 0
                 return lambda: ref(count)()
         """)
+
+    def test_ref_capturing_returned_callable_can_enter_containers_unsafe(self):
+        for container_source in (
+            'funcs: list[callable[[], int64]] = [make_counter()]',
+            'funcs: tuple[callable[[], int64]] = (make_counter(),)',
+            'funcs: dict[str, callable[[], int64]] = {"inc": make_counter()}',
+        ):
+            compile_source(f"""
+                def make_counter() -> callable[[], int64]:
+                    count = 0
+                    def inc() -> int64:
+                        nonlocal count
+                        count = count + 1
+                        return count
+                    return inc
+
+                def main() -> int64:
+                    {container_source}
+                    return 0
+            """)
 
     def test_ref_capturing_callable_can_be_stored_in_list_inside_live_scope(self):
         module, ir = compile_source("""

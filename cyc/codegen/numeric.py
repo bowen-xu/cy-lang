@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.hir.nodes import HirRefType, HirCrefType, HirUnresolvedType
 from cyc.mir.ir import Opcode
 
 
@@ -111,6 +112,11 @@ class NumericCodegenMixin:
         right = self._get_operand(instr.rhs)
         name = instr.dest.name.strip("%")
 
+        if self._compare_uses_class_equality(instr):
+            result = self._emit_class_compare(left, right, self._mir_operand_hir_type(instr.lhs), name, instr.opcode)
+            self._bind_mir_var(instr.dest, result)
+            return
+
         if self._is_str_value(left) and self._is_str_value(right):
             result = self._emit_str_compare(left, right, instr.opcode, name)
             self._bind_mir_var(instr.dest, result)
@@ -153,6 +159,41 @@ class NumericCodegenMixin:
         if opcode not in {Opcode.CMP_EQ, Opcode.CMP_NE}:
             raise TypeError("str supports only == and !=")
         eq = self._emit_str_equal(left, right, f"{name}_eq")
+        if opcode == Opcode.CMP_EQ:
+            return eq
+        return self._builder.not_(eq, name=name)
+
+    def _compare_uses_class_equality(self, instr) -> bool:
+        if instr.opcode not in {Opcode.CMP_EQ, Opcode.CMP_NE}:
+            return False
+        left_type = self._mir_operand_hir_type(instr.lhs)
+        right_type = self._mir_operand_hir_type(instr.rhs)
+        left_name = self._class_name_for_hir_type(left_type)
+        right_name = self._class_name_for_hir_type(right_type)
+        return left_name is not None and left_name == right_name
+
+    def _mir_operand_hir_type(self, operand) -> object | None:
+        if operand is None or getattr(operand, "kind", None) != "var":
+            return getattr(operand, "type", None)
+        value = getattr(operand, "value", None)
+        return getattr(value, "type", None)
+
+    def _class_name_for_hir_type(self, hir_type) -> str | None:
+        if isinstance(hir_type, (HirRefType, HirCrefType)):
+            return None
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name in getattr(self, "_hir_class_map", {}):
+            return hir_type.name
+        return None
+
+    def _emit_class_compare(self, left: ll.Value, right: ll.Value, hir_type, name: str, opcode: Opcode) -> ll.Value:
+        class_name = self._class_name_for_hir_type(hir_type)
+        if class_name is None:
+            raise TypeError(f"Cannot compare class values without a class type: {hir_type}")
+        eq_fn = self._eq_wrapper_for_class(class_name)
+        left_raw = self._emit_temp_ptr(left, self._llvm_type(hir_type), f"{name}_left")
+        right_raw = self._emit_temp_ptr(right, self._llvm_type(hir_type), f"{name}_right")
+        eq_i64 = self._builder.call(eq_fn, [left_raw, right_raw], name=f"{name}_eq")
+        eq = self._builder.icmp_unsigned("!=", eq_i64, ll.Constant(self._int64, 0), name=f"{name}_eq_bool")
         if opcode == Opcode.CMP_EQ:
             return eq
         return self._builder.not_(eq, name=name)

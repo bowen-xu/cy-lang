@@ -10,16 +10,10 @@ from cyc.hir.nodes import (
     HirDel,
     HirExprStmt,
     HirFor,
-    HirArrayConsExpr,
-    HirArrayType,
-    HirCall,
-    HirGenericClassConsExpr,
-    HirGenericClassType,
     HirGlobal,
     HirIf,
-    HirListLiteral,
     HirLiteral,
-    HirNameRef,
+    HirListLiteral,
     HirMatch,
     HirMatchCase,
     HirNonlocal,
@@ -34,6 +28,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirWhile,
 )
+from cyc.hir.typed_direct_init import HirDirectInitArgs, build_typed_direct_init
 
 
 class _ElsePlaceholder:
@@ -199,34 +194,14 @@ class StatementBuilderMixin:
 
     def _build_typed_direct_init(self, type_ann: HirType, arglist_ctx):
         arglist = self._visit_arglist(arglist_ctx)
-        args, kwargs = arglist
-        if isinstance(type_ann, HirArrayType):
-            if arglist.kw_unpack_args:
-                raise ValueError("array direct initialization does not accept ** keyword unpacking")
-            if kwargs:
-                raise ValueError("array direct initialization does not accept keyword arguments")
-            if len(args) > 1:
-                raise ValueError("array direct initialization expects zero arguments or one list literal")
-            if args and not isinstance(args[0], HirListLiteral):
-                raise ValueError("array direct initialization expects a list literal")
-            return HirArrayConsExpr(
-                element_type=type_ann.inner,
-                size=type_ann.size,
-                elements=args[0].elements if args else [],
-                default_initialized=not args,
-            )
-        if isinstance(type_ann, HirGenericClassType):
-            call = HirGenericClassConsExpr(
-                class_name=type_ann.name,
-                type_args=type_ann.type_args,
-                args=args,
-                kwargs=kwargs,
+        return build_typed_direct_init(
+            type_ann,
+            HirDirectInitArgs(
+                args=arglist.args,
+                kwargs=arglist.kwargs,
                 kw_unpack_args=arglist.kw_unpack_args,
-            )
-            return call
-        if isinstance(type_ann, HirUnresolvedType):
-            return self._make_call(HirNameRef(name=type_ann.name), arglist)
-        raise ValueError(f"typed direct initialization is not supported for {type_ann}")
+            ),
+        )
 
     def visitIf_stmt(self, ctx: CyParser.If_stmtContext) -> HirIf:
         return HirIf(cond=self.visit(ctx.expr()), then_body=self._visit_block(ctx.block()))

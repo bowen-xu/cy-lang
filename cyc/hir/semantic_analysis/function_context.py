@@ -34,6 +34,7 @@ class FunctionInferenceMixin:
             return
         if (
             not getattr(func, "_duck_param_instance", False)
+            and not getattr(func, "_union_param_instance", False)
             and self._function_has_duck_params(func, skip_self=skip_self_param)
         ):
             func._duck_param_template = True

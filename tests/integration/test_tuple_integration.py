@@ -103,6 +103,26 @@ class TupleIntegrationTests(unittest.TestCase):
                     return 1.5 in values
             """)
 
+
+    def test_tuple_membership_uses_class_value_equality(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __eq__(self, other: cref[Box]) -> bool:
+                    return self.value == other.value
+
+            def main() -> int64:
+                values: tuple[Box, Box] = (Box(1), Box(2))
+                if Box(2) in values:
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_class_membership"), 1)
+
     def test_tuple_less_than_uses_lexicographic_order(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -743,6 +763,62 @@ class TupleIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "tuple_destructure_dict_lvalue"), 94)
+
+    def test_tuple_destructure_can_assign_class_fields(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    self.left = 1
+                    self.right = 2
+
+            def pair() -> tuple[int64, int64]:
+                return 20, 22
+
+            def main() -> int64:
+                box = Box()
+                box.left, box.right = pair()
+                return box.left + box.right
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_destructure_class_fields"), 42)
+
+    def test_tuple_destructure_can_assign_ref_deref_targets(self):
+        module, ir = compile_source("""
+            def pair() -> tuple[int64, int64]:
+                return 19, 23
+
+            def main() -> int64:
+                a = 0
+                b = 0
+                ra: ref[int64] = ref(a)
+                rb: ref[int64] = ref(b)
+                ra(), rb() = pair()
+                return a + b
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_destructure_ref_deref_targets"), 42)
+
+    def test_tuple_destructure_can_assign_mixed_lvalue_targets(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    self.value = 0
+
+            def pair() -> tuple[int64, int64]:
+                return 30, 12
+
+            def main() -> int64:
+                box = Box()
+                other = 0
+                r: ref[int64] = ref(other)
+                box.value, r() = pair()
+                return box.value + other
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_destructure_mixed_lvalues"), 42)
 
     def test_tuple_destructure_subscript_target_checks_element_type(self):
         with self.assertRaises(ModuleLoadError):

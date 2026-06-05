@@ -10,7 +10,7 @@ class ConstructorInferenceMixin:
     """Infer ``new`` expressions and resolve class constructor overloads."""
 
     def _infer_new_expr(self, expr: HirNewExpr):
-        target_type = self._resolve_type(expr.target_type)
+        target_type = self._storage_type_context(expr.target_type)
         if expr.placement is not None:
             self._infer_placement_new_expr(expr, target_type)
             return
@@ -154,10 +154,12 @@ class ConstructorInferenceMixin:
         if expr.args:
             if not isinstance(expr.args[0], HirListLiteral):
                 raise self._type_error_cls("new array[T, N] initializer must be a list literal")
+            expr.args[0].elements = [
+                self._infer_and_coerce_storage_child(element, target_type.inner)
+                for element in expr.args[0].elements
+            ]
             initializer_elements = expr.args[0].elements
-            for element in initializer_elements:
-                self._infer_expr(element)
-                self._check_assignable(target_type.inner, element.resolved_type)
+            expr.args[0].resolved_type = HirListType(inner=target_type.inner)
         size = self._resolve_array_size(target_type.size)
         if size == "..." and initializer_elements is not None:
             size = len(initializer_elements)

@@ -9,10 +9,14 @@ from cyc.hir.nodes import (
     HirCall,
     HirCrefExpr,
     HirExpression,
+    HirGenericClassConsExpr,
+    HirGenericClassTypeObjectExpr,
     HirHasattr,
     HirIsinstance,
     HirLiteral,
     HirNameRef,
+    HirCrefType,
+    HirRefType,
     HirRefExpr,
     HirSubscript,
     HirTernary,
@@ -41,8 +45,14 @@ def match_expr_key(expr: HirExpression) -> str | None:
 
 
 def _stable_expr_key(expr: HirExpression) -> str | None:
+    if isinstance(expr, HirGenericClassTypeObjectExpr):
+        fallback = getattr(expr, "_subscript_fallback", None)
+        if fallback is not None:
+            return _stable_expr_key(fallback)
     if isinstance(expr, HirNameRef):
         return f"name:{expr.name}"
+    if isinstance(expr, HirCall):
+        return _stable_ref_deref_call_key(expr)
     if isinstance(expr, HirAttr):
         obj_key = _stable_expr_key(expr.obj)
         if obj_key is not None:
@@ -57,7 +67,27 @@ def _stable_expr_key(expr: HirExpression) -> str | None:
     return None
 
 
+def _stable_ref_deref_call_key(expr: HirCall) -> str | None:
+    if expr.args or expr.kwargs:
+        return None
+    callee_type = getattr(expr.callee, "resolved_type", None)
+    if not isinstance(callee_type, (HirRefType, HirCrefType)):
+        return None
+    callee_key = _stable_expr_key(expr.callee)
+    if callee_key is None:
+        return None
+    return f"deref:{callee_key}()"
+
+
 def _expr_key(expr: HirExpression) -> str | None:
+    if isinstance(expr, HirGenericClassConsExpr):
+        fallback = getattr(expr, "_call_fallback", None)
+        if fallback is not None:
+            return _expr_key(fallback)
+    if isinstance(expr, HirGenericClassTypeObjectExpr):
+        fallback = getattr(expr, "_subscript_fallback", None)
+        if fallback is not None:
+            return _expr_key(fallback)
     stable = _stable_expr_key(expr)
     if stable is not None:
         return stable

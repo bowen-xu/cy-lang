@@ -1,5 +1,7 @@
 """HIR type inference and type checking."""
 
+import copy
+
 from cyc.hir.nodes import *
 from cyc.hir.semantic_analysis.builtin_calls import BuiltinCallInferenceMixin
 from cyc.hir.semantic_analysis.call_expressions import CallExpressionInferenceMixin
@@ -175,8 +177,10 @@ class TypeInferrer(
             raise self._type_error_cls(f"type alias {alias.name} redefines an existing type")
         if self._type_contains_ilist(alias.target_type):
             raise self._type_error_cls("ilist[T] is only valid as a callable parameter type")
+        alias._declared_target_type = copy.deepcopy(alias.target_type)
         alias.target_type = self._storage_type_context(alias.target_type)
-        getattr(self, "_type_aliases", {})[alias.name] = alias.target_type
+        if getattr(alias, "_origin_module_name", None) is not None:
+            getattr(self, "_type_aliases", {})[alias.name] = alias.target_type
         alias.resolved_type = self._resolve_type(alias.target_type)
 
     def _type_contains_ilist(self, typ: HirType | None) -> bool:

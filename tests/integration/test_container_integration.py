@@ -460,6 +460,41 @@ class ContainerIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "empty_set_constructor"), 1)
 
+    def test_typed_direct_container_initialization_uses_declared_type(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                nums: list[int64]([1, 2])
+                table: dict[str, int64]({"a": 10})
+                seen: set[int64]({3, 3, 4})
+                empty_nums: list[int64]()
+                empty_table: dict[str, int64]()
+                empty_seen: set[int64]()
+                empty_nums.append(5)
+                empty_table["b"] = 6
+                empty_seen.add(7)
+                return nums[0] + nums[1] + table["a"] + len(seen) + empty_nums[0] + empty_table["b"] + len(empty_seen)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_direct_container_init"), 27)
+
+    def test_typed_direct_primitive_initialization_uses_zero_value(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                i: int64()
+                f: float64()
+                b: bool()
+                s: str()
+                if b:
+                    return 1
+                if f != 0.0:
+                    return 2
+                return i + len(s)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_direct_primitive_init"), 0)
+
     def test_for_loop_can_iterate_dict_keys(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -998,6 +1033,26 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertIn('call i8* @"cy_dict_key_ref"', ir)
         self.assertIn('call i8* @"cy_dict_value_ref"', ir)
 
+
+    def test_dict_items_membership_uses_nested_class_value_equality(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __eq__(self, other: cref[Box]) -> bool:
+                    return self.value == other.value
+
+            def main() -> int64:
+                values: dict[int64, Box] = {1: Box(10), 2: Box(20)}
+                if (2, Box(20)) in values.items():
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_nested_class_membership"), 1)
+
     def test_dict_items_view_membership_requires_tuple_pair(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
@@ -1374,6 +1429,44 @@ class ContainerIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_class_value_cleanup"), 11)
 
+    def test_list_membership_uses_class_value_equality(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __eq__(self, other: cref[Box]) -> bool:
+                    return self.value == other.value
+
+            def main() -> int64:
+                values: list[Box] = [Box(1), Box(2)]
+                if Box(2) in values:
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_class_membership"), 1)
+
+    def test_dict_values_membership_uses_class_value_equality(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __eq__(self, other: cref[Box]) -> bool:
+                    return self.value == other.value
+
+            def main() -> int64:
+                values: dict[int64, Box] = {1: Box(10), 2: Box(20)}
+                if Box(20) in values.values():
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_class_membership"), 1)
+
     def test_set_accepts_class_value_elements_with_hash_and_eq(self):
         module, ir = compile_source("""
             class Key:
@@ -1600,7 +1693,7 @@ class ContainerIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn('dict_set_replace_dtor', main_ir)
+        self.assertIn('call void @"Box____del__"({i64}* %"dict_value', main_ir)
         self.assertIn('dict_remove_dtor', main_ir)
         self.assertIn('call i64 @"cy_dict_remove"', main_ir)
         linked = link_support_into_module(ir)

@@ -22,6 +22,8 @@ from cyc.hir.nodes import (
     HirFor,
     HirFunction,
     HirGenericClassType,
+    HirGenericClassConsExpr,
+    HirGenericClassTypeObjectExpr,
     HirIListType,
     HirIf,
     HirListType,
@@ -452,6 +454,33 @@ class GenericCallInferenceMixin:
                 )
                 for key, value in node.entries
             ]
+            return node
+        if isinstance(node, HirGenericClassConsExpr):
+            if getattr(node, "_call_fallback", None) is not None:
+                fallback = node._call_fallback
+                if (
+                    isinstance(fallback, HirCall)
+                    and isinstance(fallback.callee, HirSubscript)
+                    and isinstance(fallback.callee.obj, HirNameRef)
+                    and fallback.callee.obj.name == kwargs_name
+                    and (not isinstance(fallback.callee.index, HirLiteral) or fallback.callee.index.kind != "str")
+                ):
+                    raise self._type_error_cls(f"**{kwargs_name} currently supports only string literal key access")
+                node._call_fallback = self._substitute_kwargs_access(node._call_fallback, kwargs_name, replacements, runtime_replacement)
+            return node
+        if isinstance(node, HirGenericClassTypeObjectExpr):
+            if node.class_name == kwargs_name:
+                raise self._type_error_cls(f"**{kwargs_name} currently supports only string literal key access")
+            if getattr(node, "_subscript_fallback", None) is not None:
+                fallback = node._subscript_fallback
+                if (
+                    isinstance(fallback, HirSubscript)
+                    and isinstance(fallback.obj, HirNameRef)
+                    and fallback.obj.name == kwargs_name
+                    and (not isinstance(fallback.index, HirLiteral) or fallback.index.kind != "str")
+                ):
+                    raise self._type_error_cls(f"**{kwargs_name} currently supports only string literal key access")
+                node._subscript_fallback = self._substitute_kwargs_access(node._subscript_fallback, kwargs_name, replacements, runtime_replacement)
             return node
         if isinstance(node, HirIf):
             node.cond = self._substitute_kwargs_access(node.cond, kwargs_name, replacements, runtime_replacement)

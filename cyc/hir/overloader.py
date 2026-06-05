@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 import copy
 from typing import Callable, Iterable, Literal, TYPE_CHECKING
 
-from .nodes import HirFunction, HirType, HirUnionType, HirUnresolvedType
+from .nodes import HirFunction, HirPrimitiveType, HirType, HirUnionType, HirUnresolvedType, HirVariantType, PrimitiveKind
 
 if TYPE_CHECKING:  # pragma: no cover - imported only for typing
     from .nodes import HirModule, HirScope
@@ -127,6 +127,29 @@ def _matches_type_annotation(
                     check_assignable=check_assignable,
                 )
                 for member in members
+            )
+        if isinstance(annotation, HirVariantType):
+            try:
+                check_assignable(annotation, arg_type)
+                return True
+            except Exception:
+                pass
+            if isinstance(arg_type, HirPrimitiveType) and arg_type.kind == PrimitiveKind.NONETYPE:
+                return any(
+                    isinstance(resolve_type(member), HirPrimitiveType)
+                    and resolve_type(member).kind == PrimitiveKind.NONETYPE
+                    for member in annotation.members
+                )
+            return any(
+                _matches_type_annotation(
+                    member,
+                    arg_type,
+                    generic_params=generic_params,
+                    generic_bindings=generic_bindings,
+                    resolve_type=resolve_type,
+                    check_assignable=check_assignable,
+                )
+                for member in annotation.members
             )
         check_assignable(annotation, arg_type)
     except Exception:

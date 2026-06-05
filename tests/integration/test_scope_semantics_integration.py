@@ -2406,6 +2406,88 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_nonfirst_base_pattern_child_subject"), 42)
 
+    def test_nonfirst_base_method_call_adjusts_child_receiver(self):
+        module, ir = compile_source("""
+            class Left:
+                def __init__(self):
+                    self.left = 0
+
+            class Right:
+                def __init__(self):
+                    self.right = 0
+
+                def score(self) -> int64:
+                    return self.right
+
+            class Child(Left, Right):
+                def __init__(self):
+                    self.left = 1
+                    self.right = 42
+                    self.child = 99
+
+            def main() -> int64:
+                child = Child()
+                return child.score()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "nonfirst_base_method_receiver"), 42)
+
+    def test_ref_to_nonfirst_base_adjusts_child_pointer(self):
+        module, ir = compile_source("""
+            class Left:
+                def __init__(self):
+                    self.left = 0
+
+            class Right:
+                def __init__(self):
+                    self.right = 0
+
+            class Child(Left, Right):
+                def __init__(self):
+                    self.left = 1
+                    self.right = 42
+                    self.child = 99
+
+            def read(ptr: ref[Right]) -> int64:
+                return ptr().right
+
+            def main() -> int64:
+                child = Child()
+                return read(ref(child))
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_to_nonfirst_base_adjusts_child_pointer"), 42)
+
+    def test_vref_to_nonfirst_base_adjusts_child_pointer(self):
+        module, ir = compile_source("""
+            class Left:
+                def __init__(self):
+                    self.left = 0
+
+            class Right:
+                def __init__(self):
+                    self.right = 0
+
+                def score(self) -> int64:
+                    return self.right
+
+            class Child(Left, Right):
+                def __init__(self):
+                    self.left = 1
+                    self.right = 42
+                    self.child = 99
+
+            def main() -> int64:
+                child = Child()
+                ptr: vref[Right] = vref[Right](child)
+                return ptr.score()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_to_nonfirst_base_adjusts_child_pointer"), 42)
+
     def test_match_base_class_pattern_can_destructure_child_ref_subject(self):
         module, ir = compile_source("""
             class Base:
@@ -3087,6 +3169,29 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         self.assertEqual(ir.count('call {i64, [16 x i8]} @"choose"'), 1)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_repeated_call_subject_narrows"), 42)
+
+    def test_match_type_case_narrows_repeated_callable_subscript_subject_in_body(self):
+        module, ir = compile_source("""
+            calls: int64 = 0
+
+            def value(x: int64) -> int64 | str:
+                global calls
+                calls = calls + 1
+                return x
+
+            def main() -> int64:
+                funcs: list[callable[[int64], variant[int64, str]]] = [value]
+                i = 0
+                match funcs[i](41):
+                    case int64:
+                        return funcs[i](41) + calls
+                    case _:
+                        return 0
+        """)
+
+        self.assertEqual(ir.count('call {i64, [16 x i8]} %"callable_code"'), 1)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_repeated_callable_subscript_subject_narrows"), 42)
 
     def test_match_type_case_narrows_repeated_ternary_subject_in_body(self):
         module, ir = compile_source("""

@@ -1,6 +1,7 @@
 """Variable declaration inference helpers."""
 
 from cyc.hir.nodes import *
+from cyc.hir.typed_direct_init import build_typed_direct_init, direct_init_args_from_call
 
 
 class VariableInferenceMixin:
@@ -53,6 +54,7 @@ class VariableInferenceMixin:
             decl_type = self._storage_type_context(decl.type_annotation)
             if repr(decl_type) != repr(decl.type_annotation):
                 decl.type_annotation = decl_type
+            decl.initializer = self._rewrite_type_alias_direct_initializer(decl, decl_type)
         if decl_type and isinstance(decl.initializer, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
             decl.initializer = self._infer_storage_expr(decl.initializer, decl_type)
         else:
@@ -155,6 +157,35 @@ class VariableInferenceMixin:
             decl.initializer.resolved_type = resolved_decl
         elif isinstance(resolved_decl, HirSetType):
             decl.initializer.resolved_type = resolved_decl
+
+    def _rewrite_type_alias_direct_initializer(self, decl: HirVarDecl, decl_type: HirType) -> HirExpression:
+        init = decl.initializer
+        if not isinstance(init, HirCall) or not isinstance(init.callee, HirNameRef):
+            return init
+        target = getattr(init.callee, "resolved_def", None)
+        if isinstance(target, HirTypeAlias):
+            alias_type = target.target_type
+            declared_alias_type = getattr(target, "_declared_target_type", alias_type)
+        elif isinstance(target, HirVarDecl) and isinstance(getattr(target, "_type_alias", None), HirTypeAlias):
+            alias_type = target._type_alias.target_type
+            declared_alias_type = getattr(target._type_alias, "_declared_target_type", alias_type)
+        else:
+            return init
+        resolved_alias_type = self._storage_type_context(alias_type)
+        if repr(resolved_alias_type) != repr(decl_type):
+            return init
+        direct_init_type = declared_alias_type if isinstance(declared_alias_type, HirGenericClassType) else decl_type
+        try:
+            rewritten = build_typed_direct_init(direct_init_type, direct_init_args_from_call(init))
+        except ValueError as exc:
+            raise self._type_error_cls(str(exc)) from exc
+        if isinstance(rewritten, HirGenericClassConsExpr):
+            rewritten.scope = getattr(init, "scope", None)
+            scope = getattr(rewritten, "scope", None)
+            target = scope.lookup(rewritten.class_name) if scope is not None else None
+            if isinstance(target, HirClass):
+                rewritten.resolved_def = target
+        return rewritten
 
     def _function_alias_target(self, expr: HirExpression) -> HirFunction | None:
         if isinstance(expr, HirNameRef) and isinstance(expr.resolved_def, HirFunction):

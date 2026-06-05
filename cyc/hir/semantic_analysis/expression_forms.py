@@ -183,6 +183,10 @@ class ExpressionFormInferenceMixin:
             expr.index = self._coerce_storage_value(idx, obj_type.key)
             self._check_assignable(obj_type.key, expr.index.resolved_type)
             expr.resolved_type = obj_type.value
+            param_decl = getattr(getattr(expr.obj, "resolved_def", None), "_param_decl", None)
+            if isinstance(param_decl, HirParam) and getattr(param_decl, "is_kwargs", False):
+                if not isinstance(expr.index, HirLiteral) or expr.index.kind != "str":
+                    raise self._type_error_cls("**kwargs currently supports only string literal key access")
         elif isinstance(obj_type, HirTupleType) and isinstance(idx, HirLiteral) and idx.kind == 'int':
             if 0 <= idx.value < len(obj_type.elements):
                 expr.resolved_type = obj_type.elements[int(idx.value)]
