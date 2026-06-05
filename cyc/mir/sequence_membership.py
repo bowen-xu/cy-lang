@@ -69,7 +69,7 @@ class SequenceMembershipLoweringMixin:
         )
 
         self._current_block = body_block
-        item_type = self._canonical_type(getitem_method.return_type) if getitem_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        item_type = self._sequence_protocol_item_type(getitem_method)
         item_var = self._emit_sequence_protocol_getitem(obj_var, idx_val, getitem_method, item_type)
         matches = mf.new_var("seq_contains_match")
         matches.type = bool_type

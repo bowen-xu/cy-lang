@@ -169,7 +169,7 @@ class ConstructorExpressionLoweringMixin:
                 getattr(expr.target, "resolved_type", None),
                 getattr(expr, "_expected_ref_type", None),
             )
-            return addr, expr.resolved_type
+            return self._ref_like_address_value(addr, expr.resolved_type), expr.resolved_type
         
         elif isinstance(expr, HirCrefExpr):
             addr = self._lower_lvalue_addr(expr.target)
@@ -178,7 +178,7 @@ class ConstructorExpressionLoweringMixin:
                 getattr(expr.target, "resolved_type", None),
                 getattr(expr, "_expected_cref_type", None) or expr.resolved_type,
             )
-            return addr, expr.resolved_type
+            return self._ref_like_address_value(addr, expr.resolved_type), expr.resolved_type
 
         elif isinstance(expr, HirCrefLoadExpr):
             ref_var, _ = self._lower_expr(expr.source)
@@ -282,6 +282,26 @@ class ConstructorExpressionLoweringMixin:
             }),
         ))
         return base_addr
+
+    def _ref_like_address_value(self, addr: MirVar, ref_type) -> MirVar:
+        result = self._current_func.new_var("ref_addr")
+        result.type = ref_type
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        zero = self._current_func.new_var("ref_zero")
+        zero.type = int64_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=zero,
+            lhs=MirOperand(kind="const", value=0, type=int64_type),
+            rhs=MirOperand(kind="const", value=0, type=int64_type),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.PTR_ADD,
+            dest=result,
+            lhs=MirOperand(kind="var", value=addr),
+            rhs=MirOperand(kind="var", value=zero),
+        ))
+        return result
 
     def _vref_unsafe_cast_type_ids(self, target_inner_type) -> list[int]:
         target_inner_type = self._canonical_type(target_inner_type)

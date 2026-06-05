@@ -87,6 +87,10 @@ class CaptureNameResolutionMixin:
                 self._scan_for_outer(arg, nested_func, enclosing_func)
             for arg in node.kwargs.values():
                 self._scan_for_outer(arg, nested_func, enclosing_func)
+            for arg in node.kw_unpack_args:
+                self._scan_for_outer(arg, nested_func, enclosing_func)
+            for arg in node.kw_unpack_args:
+                self._scan_for_outer(arg, nested_func, enclosing_func)
         elif isinstance(node, HirAttr):
             self._scan_for_outer(node.obj, nested_func, enclosing_func)
         elif isinstance(node, HirSubscript):

@@ -1046,6 +1046,38 @@ class VrefIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "explicit_protocol_with_base"), 62)
 
+    def test_class_can_inherit_multiple_bases_and_explicitly_implement_protocol(self):
+        module, ir = compile_source("""
+            protocol Speaker:
+                def speak(self) -> int64
+
+            class Animal:
+                def __init__(self):
+                    self.base = 10
+
+            class Tagged:
+                def __init__(self):
+                    self.tag = 20
+
+            class Dog(Animal, Tagged, Speaker):
+                def __init__(self):
+                    self.base = 1
+                    self.tag = 2
+                    self.voice = 39
+
+                def speak(self) -> int64:
+                    return self.base + self.tag + self.voice
+
+            def main() -> int64:
+                d = Dog()
+                s: Speaker = d
+                return s.speak()
+        """)
+
+        self.assertIn('__cy_vtable_Dog_as_Speaker', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "explicit_protocol_with_multiple_bases"), 42)
+
     def test_class_supports_multiple_nominal_bases(self):
         module, ir = compile_source("""
             class A:

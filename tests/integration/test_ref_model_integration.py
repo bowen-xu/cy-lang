@@ -122,6 +122,27 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "type_alias_container_callable"), 6)
 
+    def test_module_type_alias_accepts_generic_class_instance_type(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            IntBox = Box[int64]
+
+            def main() -> int64:
+                box: IntBox = IntBox(42)
+                return box.value
+        """)
+
+        alias = next(decl for decl in module.declarations if isinstance(decl, HirTypeAlias) and decl.name == "IntBox")
+        self.assertEqual(repr(alias.resolved_type), "Unresolved(Box__int64)")
+        self.assertFalse(any(isinstance(decl, HirVarDecl) and decl.name == "IntBox" for decl in module.declarations))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "type_alias_generic_class_instance"), 42)
+
     def test_module_type_alias_union_is_storage_variant(self):
         module, ir = compile_source("""
             Number = int64 | float64
@@ -785,6 +806,40 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIsInstance(decl.initializer, HirVariantConsExpr)
         self.assertEqual(decl.initializer.selected_index, 0)
 
+    def test_parenthesized_union_type_context_is_flattened_in_hir(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64 | (float64 | bool) = True
+                return 0
+        """)
+
+        main = function(module, "main")
+        decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "value")
+        self.assertEqual(repr(decl.resolved_type), "variant[int64, float64, bool]")
+        self.assertIsInstance(decl.initializer, HirVariantConsExpr)
+        self.assertEqual(decl.initializer.selected_index, 2)
+
+    def test_parenthesized_union_type_alias_runs_with_flat_member_tags(self):
+        module, ir = compile_source("""
+            Number = int64 | (float64 | bool)
+
+            def main() -> int64:
+                value: Number = True
+                total = 0
+                if isinstance(value, int64):
+                    total = total + 1
+                if isinstance(value, float64):
+                    total = total + 10
+                if isinstance(value, bool):
+                    total = total + 100
+                return total
+        """)
+
+        alias = next(decl for decl in module.declarations if isinstance(decl, HirTypeAlias) and decl.name == "Number")
+        self.assertEqual(repr(alias.resolved_type), "variant[int64, float64, bool]")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "parenthesized_union_type_alias"), 100)
+
     def test_nested_variant_runtime_uses_flat_member_tags(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -946,6 +1001,96 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIn("variant_method_receiver", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_method_dispatch"), 9)
+
+    def test_variant_cref_method_dispatch_uses_active_class_member(self):
+        module, ir = compile_source("""
+            class Left:
+                def __init__(self):
+                    self.value = 2
+
+                @const
+                def score(self) -> int64:
+                    return self.value
+
+            class Right:
+                def __init__(self):
+                    self.value = 9
+
+                @const
+                def score(self) -> int64:
+                    return self.value
+
+            def main() -> int64:
+                left = Left()
+                right = Right()
+                item: variant[cref[Left], cref[Right]] = right
+                return item.score()
+        """)
+
+        self.assertIn("variant_method_case1", ir)
+        self.assertIn("variant_method_receiver", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_cref_method_dispatch"), 9)
+
+    def test_explicit_variant_cref_constructor_binds_lvalue_member(self):
+        module, ir = compile_source("""
+            class Left:
+                def __init__(self):
+                    self.value = 2
+
+                @const
+                def score(self) -> int64:
+                    return self.value
+
+            class Right:
+                def __init__(self):
+                    self.value = 9
+
+                @const
+                def score(self) -> int64:
+                    return self.value
+
+            def main() -> int64:
+                right = Right()
+                item = variant[cref[Left], cref[Right]](right)
+                return item.score()
+        """)
+
+        self.assertIn("variant_method_case1", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "explicit_variant_cref_constructor"), 9)
+
+    def test_variant_cref_constructor_rejects_non_lvalue_member(self):
+        with self.assertRaisesRegex(ModuleLoadError, "cref parameter requires an addressable lvalue"):
+            compile_source("""
+                class Left:
+                    def __init__(self):
+                        pass
+
+                class Right:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    item = variant[cref[Left], cref[Right]](Right())
+                    return 0
+            """)
+
+    def test_variant_cref_implicit_boxing_rejects_non_lvalue_member(self):
+        with self.assertRaisesRegex(ModuleLoadError, "cref parameter requires an addressable lvalue"):
+            compile_source("""
+                class Left:
+                    def __init__(self):
+                        pass
+
+                class Right:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    item: variant[cref[Left], cref[Right]] = Right()
+                    return 0
+            """)
 
     def test_variant_method_dispatch_requires_all_members_to_have_method(self):
         with self.assertRaises(ModuleLoadError):
@@ -2355,6 +2500,83 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "array_default_init"), 0)
 
+    def test_typed_direct_array_initialization_uses_declared_type(self):
+        module, ir = compile_source("""
+            SIZE: const[int64] = 4
+
+            def main() -> int64:
+                values: array[float64, SIZE]()
+                inferred: array[float64, ...]([1.0, 2.0])
+                values[0] = 3.14
+                return len(values) * 10 + len(inferred)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_direct_array_init"), 42)
+
+    def test_typed_direct_class_initialization_uses_declared_type(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+            def main() -> int64:
+                box: Box(42)
+                return box.value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_direct_class_init"), 42)
+
+    def test_typed_direct_generic_class_initialization_uses_declared_type(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            def main() -> int64:
+                box: Box[int64](42)
+                return box.value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_direct_generic_class_init"), 42)
+
+    def test_generic_class_constructor_accepts_static_kwargs_unpack(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            def main() -> int64:
+                box = Box[int64](**{"value": 42})
+                return box.value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_class_kwargs_unpack"), 42)
+
+    def test_typed_direct_generic_class_initialization_accepts_static_kwargs_unpack(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            def main() -> int64:
+                kw = {"value": 42}
+                box: Box[int64](**kw)
+                return box.value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_direct_generic_class_kwargs_unpack"), 42)
+
     def test_array_size_accepts_top_level_const_name(self):
         module, ir = compile_source("""
             SIZE: const[int64] = 3
@@ -2652,6 +2874,83 @@ class RefModelIntegrationTests(unittest.TestCase):
                     box = Box[int64, float64](1)
                     return 0
             """)
+
+    def test_generic_class_type_argument_must_satisfy_constraint(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Animal:
+                    def __init__(self):
+                        pass
+
+                class Plain:
+                    def __init__(self):
+                        pass
+
+                class Box[T: Animal]:
+                    value: T
+
+                def main() -> int64:
+                    box: Box[Plain] = Box[Plain]()
+                    return 0
+            """)
+
+    def test_generic_class_type_argument_allows_nominal_subclass(self):
+        module, ir = compile_source("""
+            class Animal:
+                def __init__(self):
+                    pass
+
+            class Dog(Animal):
+                def __init__(self):
+                    self.score = 41
+
+            class Box[T: Animal]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            def main() -> int64:
+                box = Box[Dog](Dog())
+                return box.value.score + 1
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_class_constraint_subclass"), 42)
+
+    def test_generic_class_type_argument_default_is_used(self):
+        module, ir = compile_source("""
+            class Pair[T, U: T = T]:
+                left: T
+                right: U
+
+                def __init__(self, left: T, right: U):
+                    self.left = left
+                    self.right = right
+
+            def main() -> int64:
+                pair = Pair[int64](19, 23)
+                return pair.left + pair.right
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_class_type_arg_default"), 42)
+
+    def test_generic_class_type_argument_default_without_constraint_is_used(self):
+        module, ir = compile_source("""
+            class Box[T = int64]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            def main() -> int64:
+                box = Box(42)
+                return box.value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_class_type_arg_default_unconstrained"), 42)
 
     def test_generic_class_type_can_annotate_local_variable(self):
         module, ir = compile_source("""
@@ -3896,6 +4195,24 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "callable_union_parameter_dispatch"), 78)
+
+    def test_callable_union_parameter_specialized_instance_reinfers_isinstance(self):
+        module, ir = compile_source("""
+            def score(value: int64 | float64) -> int64:
+                if isinstance(value, int64):
+                    return value
+                return 7
+
+            def apply(f: callable[[int64 | float64], int64]) -> int64:
+                return f(3) * 10 + f(2.5)
+
+            def main() -> int64:
+                return apply(score)
+        """)
+
+        self.assertIn("callable_union", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "callable_union_reinfer_isinstance"), 37)
 
     def test_callable_union_parameter_can_be_stored_in_variable(self):
         module, ir = compile_source("""

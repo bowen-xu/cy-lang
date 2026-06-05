@@ -90,7 +90,13 @@ class FunctionLoweringMixin:
                     continue
                 if self._is_varargs_template(decl):
                     continue
+                if self._is_kwargs_template(decl):
+                    continue
+                if self._is_generic_function_template(decl):
+                    continue
                 if self._is_union_param_template(decl):
+                    continue
+                if self._is_duck_param_template(decl):
                     continue
                 mir_func = self._lower_function(decl)
                 mir.functions.append(mir_func)
@@ -126,7 +132,13 @@ class FunctionLoweringMixin:
                     for member in decl.members:
                         if not isinstance(member, HirFunction):
                             continue
+                        if self._is_generic_function_template(member):
+                            continue
+                        if self._is_kwargs_template(member):
+                            continue
                         if self._is_union_param_template(member):
+                            continue
+                        if self._is_duck_param_template(member):
                             continue
                         if method_uses_exception_abi(member):
                             names.add(f"{decl.name}__{member.name}")
@@ -142,7 +154,13 @@ class FunctionLoweringMixin:
                 continue
             if self._is_varargs_template(decl):
                 continue
+            if self._is_kwargs_template(decl):
+                continue
+            if self._is_generic_function_template(decl):
+                continue
             if self._is_union_param_template(decl):
+                continue
+            if self._is_duck_param_template(decl):
                 continue
             names.add(decl.name)
         return names
@@ -151,11 +169,26 @@ class FunctionLoweringMixin:
         """Static *args calls are lowered through generated fixed-arity instances."""
         return any(param.is_args for param in func.params)
 
+    def _is_kwargs_template(self, func: HirFunction) -> bool:
+        """Static **kwargs calls are lowered through generated fixed-key instances."""
+        return any(param.is_kwargs for param in func.params)
+
+    def _is_generic_function_template(self, func: HirFunction) -> bool:
+        """Generic function templates are lowered through monomorphized instances."""
+        return bool(func.generic_params) and not getattr(func, "_monomorphized", False)
+
     def _is_union_param_template(self, func: HirFunction) -> bool:
         """Static union-constraint calls are lowered through concrete instances."""
         return (
             getattr(func, "_union_param_template", False)
             and not getattr(func, "_union_param_instance", False)
+        )
+
+    def _is_duck_param_template(self, func: HirFunction) -> bool:
+        """Unannotated-parameter calls are lowered through concrete instances."""
+        return (
+            getattr(func, "_duck_param_template", False)
+            and not getattr(func, "_duck_param_instance", False)
         )
 
     def _is_generic_class_template(self, cls: HirClass) -> bool:
@@ -175,7 +208,13 @@ class FunctionLoweringMixin:
         """Lower class methods as functions with mangled names."""
         for member in cls.members:
             if isinstance(member, HirFunction):
+                if self._is_generic_function_template(member):
+                    continue
+                if self._is_kwargs_template(member):
+                    continue
                 if self._is_union_param_template(member):
+                    continue
+                if self._is_duck_param_template(member):
                     continue
                 member.name = f"{cls.name}__{member.name}"
                 mir_func = self._lower_method(member, cls)

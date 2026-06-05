@@ -91,13 +91,21 @@ class GlobalVariableLoweringMixin:
                     continue
                 if self._is_varargs_template(decl):
                     continue
+                if self._is_generic_function_template(decl):
+                    continue
                 if self._is_union_param_template(decl):
+                    continue
+                if self._is_duck_param_template(decl):
                     continue
                 yield decl
             elif isinstance(decl, HirClass):
                 for member in decl.members:
                     if isinstance(member, HirFunction):
+                        if self._is_generic_function_template(member):
+                            continue
                         if self._is_union_param_template(member):
+                            continue
+                        if self._is_duck_param_template(member):
                             continue
                         yield member
 

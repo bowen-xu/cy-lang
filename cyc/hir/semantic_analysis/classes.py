@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.class_layout import class_init_functions, class_linearization, ordered_class_field_names, ordered_class_field_types
-from cyc.hir.nodes import HirAssociatedTypeDecl, HirAssign, HirAttr, HirClass, HirFunction, HirNameRef, HirType
+from cyc.hir.nodes import HirAssociatedTypeDecl, HirAssign, HirAttr, HirClass, HirFunction, HirNameRef, HirType, HirVarDecl
 
 
 class ClassInferenceMixin:
@@ -65,10 +65,14 @@ class ClassInferenceMixin:
             associated_types[member.name] = resolved
             member.type_annotation = resolved
 
+        inherited_field_types = self._inherited_field_types(base_classes)
+        self._collect_declared_field_types(cls, fields)
+        cls._direct_field_types = fields
+        cls._field_types = ordered_class_field_types(cls, self._classes)
         init_members = class_init_functions(cls)
         for member in init_members:
             self._infer_function(member)
-            self._collect_init_field_types(member, fields)
+            self._collect_init_field_types(member, fields, inherited_field_types)
 
         cls._direct_field_types = fields
         cls._field_types = ordered_class_field_types(cls, self._classes)
@@ -80,6 +84,12 @@ class ClassInferenceMixin:
         self._current_class = prev_class
         self._inferring_classes.discard(id(cls))
         self._inferred_classes.add(id(cls))
+
+    def _inherited_field_types(self, base_classes: list[HirClass]) -> dict[str, HirType]:
+        fields: dict[str, HirType] = {}
+        for base_cls in base_classes:
+            fields.update(ordered_class_field_types(base_cls, self._classes))
+        return fields
 
     def _check_multiple_base_field_conflicts(self, cls: HirClass, base_classes: list[HirClass]) -> None:
         if len(base_classes) < 2:
@@ -108,10 +118,50 @@ class ClassInferenceMixin:
                     )
                 owner_by_field[name] = base_cls.name
 
-    def _collect_init_field_types(self, member: HirFunction, fields: dict[str, HirType]) -> None:
+    def _collect_declared_field_types(self, cls: HirClass, fields: dict[str, HirType]) -> None:
+        for member in cls.members:
+            if not isinstance(member, HirVarDecl):
+                continue
+            if member.name in fields:
+                raise self._type_error_cls(f"class {cls.name} defines duplicate field {member.name}")
+            if member.type_annotation is None:
+                raise self._type_error_cls(f"class {cls.name} field {member.name} must define a type")
+            member.type_annotation = self._protocol_storage_type(
+                self._storage_type_context(member.type_annotation)
+            )
+            member.resolved_type = member.type_annotation
+            fields[member.name] = member.resolved_type
+
+    def _collect_init_field_types(
+        self,
+        member: HirFunction,
+        fields: dict[str, HirType],
+        inherited_fields: dict[str, HirType],
+    ) -> None:
         for stmt in member.body:
             if not isinstance(stmt, HirAssign):
                 continue
             target = stmt.target
             if isinstance(target, HirAttr) and isinstance(target.obj, HirNameRef) and target.obj.name == "self":
-                fields[target.name] = stmt.value.resolved_type
+                assigned_type = self._init_field_assignment_type(target, stmt.value)
+                if assigned_type is None:
+                    continue
+                if target.name in fields:
+                    self._check_assignable(fields[target.name], assigned_type)
+                    continue
+                if target.name in inherited_fields:
+                    self._check_assignable(inherited_fields[target.name], assigned_type)
+                    continue
+                fields[target.name] = assigned_type
+
+    def _init_field_assignment_type(self, target: HirAttr, value) -> HirType | None:
+        target_type = self._resolve_type(getattr(target, "resolved_type", None))
+        if not self._is_unknown_type(target_type):
+            return target_type
+        value_type = self._resolve_type(getattr(value, "resolved_type", None))
+        if not self._is_unknown_type(value_type):
+            return value_type
+        return None
+
+    def _is_unknown_type(self, typ) -> bool:
+        return typ is None or (hasattr(typ, "name") and typ.name == "?")

@@ -75,6 +75,7 @@ class TypeInferrer(
         self._mono_instances: list[HirFunction] = []  # monomorphized functions to register
         self._current_return_type: HirType | None = None
         self._infer_current_return_type = False
+        self._infer_current_return_none_seen = False
         self._classes: dict[str, HirClass] = {}
         self._class_aliases: dict[str, HirClass] = {}
         self._type_aliases: dict[str, HirType] = {}
@@ -93,6 +94,7 @@ class TypeInferrer(
         self._inferring_protocols: set[int] = set()
         self._except_depth = 0
         self._match_narrowing_stack: list[dict[str, HirType]] = []
+        self._unpack_temp_counter = 0
     
     def infer(self, module: HirModule):
         self._assigned = set()
@@ -108,6 +110,8 @@ class TypeInferrer(
         self._inferring_protocols = set()
         self._except_depth = 0
         self._match_narrowing_stack = []
+        self._unpack_temp_counter = 0
+        self._infer_current_return_none_seen = False
         self._classes = {decl.name: decl for decl in module.declarations if isinstance(decl, HirClass)}
         self._class_aliases = {}
         self._type_aliases = self._collect_type_alias_bindings(module)
@@ -128,10 +132,16 @@ class TypeInferrer(
             if isinstance(decl, HirClass):
                 self._check_explicit_protocol_impls(decl)
         self._cache_protocol_runtime_classes()
-        # Register monomorphized instances
-        for func in self._mono_instances:
+        # Register and infer monomorphized instances. Some instances are created
+        # for callable runtime dispatch rather than direct call sites, so no
+        # caller inference pass will otherwise force their bodies.
+        index = 0
+        while index < len(self._mono_instances):
+            func = self._mono_instances[index]
+            self._infer_function(func)
             if func.name not in [d.name for d in module.declarations if hasattr(d, 'name')]:
                 module.declarations.append(func)
+            index += 1
         return module
     
     def _infer_decl(self, node: HirNode):

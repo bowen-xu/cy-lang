@@ -123,14 +123,23 @@ class DictViewLoweringMixin:
         return HirTupleType(elements=[self._dict_view_key_type(view_type), self._dict_view_value_type(view_type)])
 
     def _lower_for_dict_view(self, stmt: HirFor, view_type: HirUnresolvedType):
-        if len(stmt.targets) != 1:
-            raise TypeError(f"for over {view_type.name} expects one target")
+        if view_type.name == "dict.items" and len(stmt.targets) == 2:
+            target_specs = [
+                (stmt.targets[0], self._dict_view_key_type(view_type), "key"),
+                (stmt.targets[1], self._dict_view_value_type(view_type), "dict_value"),
+            ]
+        else:
+            target_specs = self._loop_value_target_specs(
+                stmt.targets,
+                self._dict_view_iter_type(view_type),
+                f"for over {view_type.name} expects one target or tuple-arity targets",
+            )
         dict_var = self._lower_dict_view_source(stmt.iterable)
         self._lower_dict_view_index_loop(
             stmt,
             dict_var,
             view_type,
-            [(stmt.targets[0], self._dict_view_iter_type(view_type), "value")],
+            target_specs,
         )
 
     def _lower_for_enumerate_dict_view(self, stmt: HirFor, view_type: HirUnresolvedType):
@@ -222,19 +231,29 @@ class DictViewLoweringMixin:
                     rhs=MirOperand(kind='var', value=target_allocs[target_name]),
                 ))
 
-        key_var = self._lower_dict_view_key(dict_var, key_type, idx_val) if view_type.name == "dict.items" else None
+        needs_key = view_type.name == "dict.items" or any(source == "key" for _, _, source in target_specs)
+        key_var = self._lower_dict_view_key(dict_var, key_type, idx_val) if needs_key else None
         value_var = self._lower_dict_view_value(dict_var, value_type, idx_val)
         iter_var = value_var
         if view_type.name == "dict.items":
             iter_var = self._lower_dict_view_item_tuple(key_var, value_var, key_type, value_type, iter_type)
 
         for target_name, _, source in target_specs:
-            if source == "value":
+            if source == "key":
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=iter_var),
+                    lhs=MirOperand(kind='var', value=key_var),
                     rhs=MirOperand(kind='var', value=target_allocs[target_name]),
                 ))
+                continue
+            if source == "dict_value":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=value_var),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+                continue
+        self._store_loop_value_targets(target_specs, target_allocs, iter_var, iter_type)
 
         self._enter_scope()
         for s in stmt.body:

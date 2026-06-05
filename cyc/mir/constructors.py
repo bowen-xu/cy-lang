@@ -26,6 +26,9 @@ class ConstructorCallLoweringMixin:
         target_class = getattr(call, "_type_object_constructor_class", None)
         if isinstance(target_class, HirClass):
             return target_class
+        target_class = getattr(call, "_type_alias_constructor_class", None)
+        if isinstance(target_class, HirClass):
+            return target_class
         if not isinstance(call.callee, HirNameRef):
             return None
         target = call.callee.resolved_def
@@ -65,6 +68,10 @@ class ConstructorCallLoweringMixin:
         ctor: HirFunction | None,
         args: list[MirVar],
     ) -> None:
+        if ctor is None:
+            if args:
+                raise TypeError(f"{class_name} has no constructor accepting arguments")
+            return
         lowered_args = [self_var, *args]
         callee = self._constructor_name(class_name, ctor)
         uses_exception_abi = self._append_exception_abi_args_for_call(ctor, callee, lowered_args)

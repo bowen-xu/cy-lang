@@ -197,6 +197,174 @@ class TupleIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "tuple_dynamic_variant"), 100)
 
+    def test_tuple_variant_isinstance_narrows_to_tuple_member_for_subscript(self):
+        module, ir = compile_source("""
+            class A:
+                x: int64 = 3
+
+            class B:
+                y: int64 = 4
+
+            def main() -> int64:
+                cond = True
+                pair: tuple[A, int64] | tuple[B, int64]
+                if cond:
+                    pair = (A(), 10)
+                else:
+                    pair = (B(), 20)
+                if isinstance(pair, tuple[A, int64]):
+                    return pair[1] + 1
+                return 0
+        """)
+
+        self.assertIn("if_isinstance_bind_addr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_variant_isinstance_narrow"), 11)
+
+    def test_tuple_variant_field_isinstance_narrows_for_subscript(self):
+        module, ir = compile_source("""
+            class A:
+                x: int64 = 3
+
+            class B:
+                y: int64 = 4
+
+            class Holder:
+                pair: tuple[A, int64] | tuple[B, int64] = (A(), 10)
+
+            def main() -> int64:
+                h = Holder()
+                if isinstance(h.pair, tuple[A, int64]):
+                    return h.pair[1] + 1
+                return 0
+        """)
+
+        self.assertIn("if_isinstance_bind_addr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_variant_field_isinstance_narrow"), 11)
+
+    def test_tuple_variant_global_isinstance_narrows_for_subscript(self):
+        module, ir = compile_source("""
+            class A:
+                x: int64 = 3
+
+            class B:
+                y: int64 = 4
+
+            pair: tuple[A, int64] | tuple[B, int64] = (A(), 10)
+
+            def main() -> int64:
+                if isinstance(pair, tuple[A, int64]):
+                    return pair[1] + 1
+                return 0
+        """)
+
+        self.assertIn("if_isinstance_bind_addr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_variant_global_isinstance_narrow"), 11)
+
+    def test_tuple_variant_return_annotation_boxes_tuple_member(self):
+        module, ir = compile_source("""
+            class A:
+                x: int64 = 3
+
+            class B:
+                y: int64 = 4
+
+            def choose(cond: bool) -> variant[tuple[A, int64], tuple[B, int64]]:
+                if cond:
+                    return (A(), 10)
+                return (B(), 20)
+
+            def main() -> int64:
+                pair = choose(True)
+                if isinstance(pair, tuple[A, int64]):
+                    return pair[1] + 1
+                return 0
+        """)
+
+        self.assertIn("variant_tag_ptr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_variant_return_annotation"), 11)
+
+    def test_tuple_variant_field_assignment_boxes_tuple_member(self):
+        module, ir = compile_source("""
+            class A:
+                x: int64 = 3
+
+            class B:
+                y: int64 = 4
+
+            class Holder:
+                pair: tuple[A, int64] | tuple[B, int64] = (B(), 20)
+
+                def set_a(self):
+                    self.pair = (A(), 10)
+
+            def main() -> int64:
+                h = Holder()
+                h.set_a()
+                if isinstance(h.pair, tuple[A, int64]):
+                    return h.pair[1] + 1
+                return 0
+        """)
+
+        self.assertIn("variant_tag_ptr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_variant_field_assignment"), 11)
+
+    def test_tuple_variant_list_element_isinstance_narrows_for_subscript(self):
+        module, ir = compile_source("""
+            class A:
+                x: int64 = 3
+
+            class B:
+                y: int64 = 4
+
+            def main() -> int64:
+                values: list[tuple[A, int64] | tuple[B, int64]] = [(A(), 10)]
+                if isinstance(values[0], tuple[A, int64]):
+                    return values[0][1] + 1
+                return 0
+        """)
+
+        self.assertIn("if_isinstance_bind_addr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_variant_list_element_isinstance_narrow"), 11)
+
+    def test_tuple_variant_dict_value_isinstance_narrows_for_subscript(self):
+        module, ir = compile_source("""
+            class A:
+                x: int64 = 3
+
+            class B:
+                y: int64 = 4
+
+            def main() -> int64:
+                values: dict[str, tuple[A, int64] | tuple[B, int64]] = {"x": (A(), 10)}
+                if isinstance(values["x"], tuple[A, int64]):
+                    return values["x"][1] + 1
+                return 0
+        """)
+
+        self.assertIn("if_isinstance_bind_addr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_variant_dict_value_isinstance_narrow"), 11)
+
+    def test_tuple_variant_subscript_requires_narrowing(self):
+        with self.assertRaisesRegex(ModuleLoadError, "does not support subscript access without isinstance/match narrowing"):
+            compile_source("""
+                class A:
+                    x: int64 = 3
+
+                class B:
+                    y: int64 = 4
+
+                def main() -> int64:
+                    pair: tuple[A, int64] | tuple[B, int64] = (A(), 10)
+                    return pair[1]
+            """)
+
     def test_single_element_tuple_literal(self):
         module, ir = compile_source("""
             def main() -> int64:

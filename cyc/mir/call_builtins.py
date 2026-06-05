@@ -14,7 +14,33 @@ class BuiltinCallLoweringMixin:
             return self._lower_len_call(expr)
         if callee_name == 'iter':
             return self._lower_iter_call(expr)
+        if callee_name == 'alloc':
+            return self._lower_alloc_call(expr)
+        if callee_name == 'dealloc':
+            return self._lower_dealloc_call(expr)
         return None
+
+    def _lower_alloc_call(self, expr: HirCall):
+        count_var, _ = self._lower_expr(expr.args[1])
+        v = self._current_func.new_var("raw_alloc")
+        v.type = expr.resolved_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.RAW_ALLOC,
+            dest=v,
+            lhs=MirOperand(kind="var", value=count_var),
+            rhs=MirOperand(kind="const", value=getattr(expr, "_alloc_element_type", None)),
+        ))
+        return v, expr.resolved_type
+
+    def _lower_dealloc_call(self, expr: HirCall):
+        ptr_var, _ = self._lower_expr(expr.args[0])
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.RAW_DEALLOC,
+            lhs=MirOperand(kind="var", value=ptr_var),
+        ))
+        v = self._current_func.new_var("raw_dealloc")
+        v.type = expr.resolved_type
+        return v, expr.resolved_type
 
     def _lower_len_call(self, expr: HirCall):
         v = self._current_func.new_var("list_len")
@@ -52,11 +78,13 @@ class BuiltinCallLoweringMixin:
                 lhs=MirOperand(kind='var', value=dict_var),
             ))
             return v, expr.resolved_type
-        obj_var, _ = self._lower_expr(expr.args[0])
         if getattr(expr, 'resolved_func', None) is not None:
+            receiver = getattr(expr, "_cref_protocol_receiver", expr.args[0])
+            obj_var, _ = self._lower_expr(receiver)
             len_method = expr.resolved_func
             self._emit_sequence_protocol_method_call(obj_var, len_method, [], v)
             return v, expr.resolved_type
+        obj_var, _ = self._lower_expr(expr.args[0])
         if isinstance(arg_type, HirDictType):
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.DICT_LEN,
@@ -88,7 +116,8 @@ class BuiltinCallLoweringMixin:
                 owns_source = self._iterator_source_is_owned(self._dict_view_source_expr(expr.args[0]))
             obj_var = self._lower_dict_view_source(expr.args[0])
             return self._lower_dict_view_iter_call(expr, obj_var, owns_source)
-        obj_var, _ = self._lower_expr(expr.args[0])
+        receiver = getattr(expr, "_cref_protocol_receiver", expr.args[0])
+        obj_var, _ = self._lower_expr(receiver)
         if iter_method is None and self._is_list_iterator_type(expr.resolved_type):
             return self._lower_list_iter_call(expr, obj_var, self._iterator_source_is_owned(expr.args[0]))
         if iter_method is None and self._is_array_iterator_type(expr.resolved_type):

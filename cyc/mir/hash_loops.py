@@ -11,14 +11,12 @@ class HashLoopLoweringMixin:
 
     def _lower_for_dict(self, stmt: HirFor, dict_type: HirDictType):
         """Lower `for key in dict[K, V]` to an index loop over occupied key slots."""
-        if len(stmt.targets) != 1:
-            raise TypeError("for over dict expects one key target")
         dict_var, _ = self._lower_expr(stmt.iterable)
         self._lower_hash_index_loop(
             stmt=stmt,
             collection_var=dict_var,
             value_type=dict_type.key,
-            target_specs=[(stmt.targets[0], dict_type.key, "value")],
+            target_specs=self._loop_value_target_specs(stmt.targets, dict_type.key, "for over dict expects one key target or tuple-arity key targets"),
             len_opcode=Opcode.DICT_LEN,
             addr_opcode=Opcode.DICT_KEY_ADDR,
             addr_meta_key="key_type",
@@ -46,14 +44,12 @@ class HashLoopLoweringMixin:
 
     def _lower_for_set(self, stmt: HirFor, set_type: HirSetType):
         """Lower `for item in set[T]` to an index loop over occupied element slots."""
-        if len(stmt.targets) != 1:
-            raise TypeError("for over set expects one element target")
         set_var, _ = self._lower_expr(stmt.iterable)
         self._lower_hash_index_loop(
             stmt=stmt,
             collection_var=set_var,
             value_type=set_type.inner,
-            target_specs=[(stmt.targets[0], set_type.inner, "value")],
+            target_specs=self._loop_value_target_specs(stmt.targets, set_type.inner, "for over set expects one element target or tuple-arity element targets"),
             len_opcode=Opcode.SET_LEN,
             addr_opcode=Opcode.SET_ELEM_ADDR,
             addr_meta_key="elem_type",
@@ -167,13 +163,7 @@ class HashLoopLoweringMixin:
             dest=value_var,
             lhs=MirOperand(kind='var', value=value_addr),
         ))
-        for target_name, _, source in target_specs:
-            if source == "value":
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=value_var),
-                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                ))
+        self._store_loop_value_targets(target_specs, target_allocs, value_var, value_type)
 
         self._enter_scope()
         for s in stmt.body:

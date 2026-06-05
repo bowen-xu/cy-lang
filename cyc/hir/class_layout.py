@@ -8,7 +8,7 @@ updates the field type metadata but does not create a new storage slot.
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirAssign, HirAttr, HirClass, HirFunction, HirNameRef, HirUnresolvedType
+from cyc.hir.nodes import HirAssign, HirAttr, HirClass, HirFunction, HirNameRef, HirUnresolvedType, HirVarDecl
 
 
 def class_init_functions(cls: HirClass) -> list[HirFunction]:
@@ -24,6 +24,9 @@ def class_init_functions(cls: HirClass) -> list[HirFunction]:
 
 def direct_class_field_names(cls: HirClass) -> list[str]:
     fields: list[str] = []
+    for member in cls.members:
+        if isinstance(member, HirVarDecl) and member.name not in fields:
+            fields.append(member.name)
     for member in class_init_functions(cls):
         for stmt in member.body:
             target = stmt.target if isinstance(stmt, HirAssign) else None

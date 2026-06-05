@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
 from cyc.grammar.antlr.CyParser import CyParser
 from cyc.hir.nodes import (
     HirArrayConsExpr,
@@ -13,8 +15,10 @@ from cyc.hir.nodes import (
     HirDictLiteral,
     HirFunction,
     HirGenericClassConsExpr,
+    HirGenericClassTypeObjectExpr,
     HirHasattr,
     HirIsinstance,
+    HirKwStarArg,
     HirListLiteral,
     HirLiteral,
     HirNameRef,
@@ -26,6 +30,7 @@ from cyc.hir.nodes import (
     HirSetLiteral,
     HirSetType,
     HirSlice,
+    HirStarArg,
     HirSubscript,
     HirTernary,
     HirTupleLiteral,
@@ -36,6 +41,17 @@ from cyc.hir.nodes import (
     HirVariantType,
     HirVrefExpr,
 )
+
+
+@dataclass
+class HirArgList:
+    args: list = field(default_factory=list)
+    kwargs: dict = field(default_factory=dict)
+    kw_unpack_args: list = field(default_factory=list)
+
+    def __iter__(self):
+        yield self.args
+        yield self.kwargs
 
 
 class ExpressionBuilderMixin:
@@ -220,17 +236,21 @@ class ExpressionBuilderMixin:
         return self._visit_lambda(ctx)
 
     def visitNewExpr(self, ctx):
-        args, kwargs = self._visit_arglist(ctx.arglist())
+        arglist = self._visit_arglist(ctx.arglist())
+        args, kwargs = arglist
         placement = self.visit(ctx.expr()) if ctx.expr() else None
         return HirNewExpr(
             target_type=self._visit_type(ctx.type_expr()),
             args=args,
             kwargs=kwargs,
+            kw_unpack_args=arglist.kw_unpack_args,
             placement=placement,
         )
 
     def visitArrayConsExpr(self, ctx):
-        args, kwargs = self._visit_arglist(ctx.arglist())
+        arglist = self._visit_arglist(ctx.arglist())
+        args, kwargs = arglist
+        self._reject_kw_unpack(arglist, "array constructor")
         if kwargs:
             raise NotImplementedError("array constructor keyword arguments are not supported")
         elements = []
@@ -249,15 +269,27 @@ class ExpressionBuilderMixin:
         )
 
     def visitGenericClassConsExpr(self, ctx):
-        args, kwargs = self._visit_arglist(ctx.arglist())
+        arglist = self._visit_arglist(ctx.arglist())
+        args, kwargs = arglist
         type_exprs = ctx.type_expr()
         if not isinstance(type_exprs, list):
             type_exprs = [type_exprs]
-        return HirGenericClassConsExpr(
+        call = HirGenericClassConsExpr(
             class_name=ctx.NAME().getText(),
             type_args=[self._visit_type(t) for t in type_exprs],
             args=args,
             kwargs=kwargs,
+            kw_unpack_args=arglist.kw_unpack_args,
+        )
+        return call
+
+    def visitGenericClassTypeObjectExpr(self, ctx):
+        type_exprs = ctx.type_expr()
+        if not isinstance(type_exprs, list):
+            type_exprs = [type_exprs]
+        return HirGenericClassTypeObjectExpr(
+            class_name=ctx.NAME().getText(),
+            type_args=[self._visit_type(t) for t in type_exprs],
         )
 
     def visitVariantConsExpr(self, ctx):
@@ -284,11 +316,33 @@ class ExpressionBuilderMixin:
             s = s[1:-1]
         return HirHasattr(obj=self.visit(ctx.expr()), name=s)
 
+    def visitSliceConsExpr(self, ctx):
+        arglist = self._visit_arglist(ctx.arglist())
+        args, kwargs = arglist
+        self._reject_kw_unpack(arglist, "slice()")
+        if kwargs:
+            raise ValueError("slice() does not accept keyword arguments")
+        if len(args) > 3:
+            raise ValueError("slice() expects at most 3 positional arguments")
+
+        args = [self._slice_arg_or_none(arg) for arg in args]
+        if len(args) == 0:
+            return HirSlice()
+        if len(args) == 1:
+            return HirSlice(stop=args[0])
+        if len(args) == 2:
+            return HirSlice(start=args[0], stop=args[1])
+        return HirSlice(start=args[0], stop=args[1], step=args[2])
+
+    def _slice_arg_or_none(self, expr):
+        if isinstance(expr, HirLiteral) and expr.kind == "none":
+            return None
+        return expr
+
     def _apply_trailer(self, obj, trailer):
         ttype = type(trailer).__name__
         if ttype == "CallTrailerContext":
-            args, kwargs = self._visit_arglist(trailer.arglist())
-            return HirCall(callee=obj, args=args, kwargs=kwargs)
+            return self._make_call(obj, self._visit_arglist(trailer.arglist()))
         if ttype == "DerefTrailerContext":
             return HirCall(callee=obj, args=[])
         if ttype == "SubscriptTrailerContext":
@@ -303,18 +357,31 @@ class ExpressionBuilderMixin:
 
     def _visit_arglist(self, ctx):
         if not ctx:
-            return [], {}
+            return HirArgList()
         args = []
         kwargs = {}
+        kw_unpack_args = []
         arguments = ctx.argument() if hasattr(ctx, "argument") else []
         if not isinstance(arguments, list):
             arguments = [arguments]
         for arg in arguments:
             if type(arg).__name__ == "KeywordArgumentContext":
                 kwargs[arg.NAME().getText()] = self.visit(arg.expr())
+            elif type(arg).__name__ == "KwStarArgumentContext":
+                kw_unpack_args.append(HirKwStarArg(value=self.visit(arg.expr())))
+            elif type(arg).__name__ == "StarArgumentContext":
+                args.append(HirStarArg(value=self.visit(arg.expr())))
             else:
                 args.append(self.visit(arg.expr()))
-        return args, kwargs
+        return HirArgList(args=args, kwargs=kwargs, kw_unpack_args=kw_unpack_args)
+
+    def _make_call(self, callee, arglist):
+        args, kwargs = arglist
+        return HirCall(callee=callee, args=args, kwargs=kwargs, kw_unpack_args=arglist.kw_unpack_args)
+
+    def _reject_kw_unpack(self, arglist, context: str) -> None:
+        if arglist.kw_unpack_args:
+            raise ValueError(f"{context} does not accept ** keyword unpacking")
 
     def _is_slice_subscript(self, sl) -> bool:
         text = sl.getText() if hasattr(sl, "getText") else ""
@@ -339,6 +406,13 @@ class ExpressionBuilderMixin:
         if len(targets) > 1:
             return HirAssign(target=HirTupleLiteral(elements=targets), value=value)
         return HirAssign(target=targets[0], value=value)
+
+    def visitTyped_assignment(self, ctx):
+        target = self._target_to_expr(ctx.typed_target())
+        value = self.visit(ctx.expr())
+        target._declared_target_type = self._visit_type(ctx.type_expr())
+        assign = HirAssign(target=target, value=value)
+        return assign
 
     def _target_to_expr(self, target):
         if hasattr(target, "subscript") and target.subscript():

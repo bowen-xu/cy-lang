@@ -11,7 +11,10 @@ from cyc.hir.match_patterns import (
     tuple_pattern_rest_type,
 )
 from cyc.hir.nodes import (
+    HirBinOp,
     HirCrefType,
+    HirExpression,
+    HirNameRef,
     HirPrimitiveType,
     HirRefType,
     HirTupleType,
@@ -25,6 +28,123 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 class MatchPatternLoweringMixin:
     """Lower tuple/class match pattern conditions and pattern-local bindings."""
+
+    def _lower_literal_pattern_condition(self, value_addr: MirVar, value_type, literal_expr: HirExpression, subject_expr: HirNameRef | None = None) -> MirVar:
+        value_type = self._canonical_type(value_type)
+        literal_type = self._canonical_type(literal_expr.resolved_type)
+        if isinstance(value_type, HirVariantType):
+            return self._lower_variant_literal_pattern_condition(value_addr, value_type, literal_expr, literal_type)
+
+        if subject_expr is not None:
+            comparison = HirBinOp("==", subject_expr, literal_expr)
+            comparison.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+            comparison.left.resolved_type = value_type
+            comparison.right.resolved_type = literal_expr.resolved_type
+            return self._lower_expr(comparison)[0]
+
+        value = self._current_func.new_var("match_literal_value")
+        value.type = value_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=value,
+            lhs=MirOperand(kind="var", value=value_addr),
+        ))
+        literal_value, _ = self._lower_expr(literal_expr)
+        result = self._current_func.new_var("match_literal")
+        result.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_EQ,
+            dest=result,
+            lhs=MirOperand(kind="var", value=value),
+            rhs=MirOperand(kind="var", value=literal_value),
+        ))
+        return result
+
+    def _lower_variant_literal_pattern_condition(self, value_addr: MirVar, variant_type: HirVariantType, literal_expr: HirExpression, literal_type) -> MirVar:
+        member_indexes = self._literal_match_variant_member_indexes(variant_type, literal_type)
+        if not member_indexes:
+            return self._const_bool_var(False, "match_literal_variant_no_member")
+        if len(member_indexes) != 1:
+            raise TypeError("literal match on variant subject must match exactly one member type")
+        member_index = member_indexes[0]
+        member_type = self._canonical_type(variant_type.members[member_index])
+        value = self._current_func.new_var("match_literal_variant_subject")
+        value.type = variant_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=value,
+            lhs=MirOperand(kind="var", value=value_addr),
+        ))
+        tag_var = self._current_func.new_var("match_literal_variant_tag")
+        tag_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.VARIANT_TAG,
+            dest=tag_var,
+            lhs=MirOperand(kind="var", value=value),
+            rhs=MirOperand(kind="const", value={"variant_type": variant_type}),
+        ))
+        tag_match = self._combine_variant_tag_matches(
+            tag_var,
+            [member_index],
+            HirPrimitiveType(kind=PrimitiveKind.BOOL),
+        )
+        if self._is_none_type(member_type):
+            return tag_match
+
+        result_slot = self._current_func.new_var("match_literal_variant_result_addr")
+        result_slot.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
+        false_value = self._const_bool_var(False, "match_literal_variant_false")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=false_value),
+            rhs=MirOperand(kind="var", value=result_slot),
+        ))
+        compare_block = self._current_func.new_block("match_literal_variant_compare")
+        done_block = self._current_func.new_block("match_literal_variant_done")
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=self._ensure_i1(tag_match)),
+            rhs=MirOperand(kind="const", value=(compare_block.label, done_block.label)),
+        )
+
+        self._current_block = compare_block
+        member_value = self._lower_match_binding_value_for_subject_type(variant_type, value, member_type)
+        literal_value, _ = self._lower_expr(literal_expr)
+        literal_match = self._current_func.new_var("match_literal_variant_value")
+        literal_match.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_EQ,
+            dest=literal_match,
+            lhs=MirOperand(kind="var", value=member_value),
+            rhs=MirOperand(kind="var", value=literal_value),
+        ))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=literal_match),
+            rhs=MirOperand(kind="var", value=result_slot),
+        ))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=done_block.label),
+        )
+
+        self._current_block = done_block
+        result = self._current_func.new_var("match_literal_variant_cond")
+        result.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=result,
+            lhs=MirOperand(kind="var", value=result_slot),
+        ))
+        return result
+
+    def _literal_match_variant_member_indexes(self, subject_type: HirVariantType, literal_type) -> list[int]:
+        indexes: list[int] = []
+        for index, member in enumerate(subject_type.members):
+            if self._type_matches(member, literal_type) or self._type_matches(literal_type, member):
+                indexes.append(index)
+        return indexes
 
     def _lower_tuple_match_case_condition(self, subject_slot: MirVar, subject_type, case) -> MirVar:
         tuple_type = self._tuple_match_case_type(subject_type, case)
@@ -112,26 +232,20 @@ class MatchPatternLoweringMixin:
         return subject_slot
 
     def _lower_tuple_match_element_condition(self, tuple_addr: MirVar, elem_type, index: int, element_case) -> MirVar:
-        if element_case.kind in ("wildcard", "type"):
+        if element_case.kind == "wildcard":
             return self._const_bool_var(True, "match_tuple_elem")
+        if element_case.kind == "type":
+            elem_addr = self._tuple_elem_addr(tuple_addr, elem_type, index, "match_tuple_type_addr")
+            return self._lower_type_subpattern_condition(elem_addr, elem_type, element_case.pattern_type)
         if element_case.kind == "tuple":
-            nested_type = self._canonical_type(elem_type)
-            if not isinstance(nested_type, HirTupleType):
-                return self._const_bool_var(False, "match_tuple_elem_shape")
-            nested_addr = self._tuple_elem_addr(tuple_addr, nested_type, index, "match_tuple_nested_addr")
-            return self._lower_tuple_pattern_condition(nested_addr, nested_type, element_case)
+            elem_addr = self._tuple_elem_addr(tuple_addr, elem_type, index, "match_tuple_nested_addr")
+            return self._lower_tuple_match_case_condition(elem_addr, elem_type, element_case)
+        if element_case.kind == "class":
+            elem_addr = self._tuple_elem_addr(tuple_addr, elem_type, index, "match_tuple_class_addr")
+            return self._lower_class_match_case_condition(elem_addr, elem_type, element_case)
         if element_case.kind == "literal":
-            elem_value = self._load_tuple_match_element(tuple_addr, elem_type, index)
-            literal_value, _ = self._lower_expr(element_case.pattern_expr)
-            result = self._current_func.new_var("match_tuple_literal")
-            result.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.CMP_EQ,
-                dest=result,
-                lhs=MirOperand(kind="var", value=elem_value),
-                rhs=MirOperand(kind="var", value=literal_value),
-            ))
-            return result
+            elem_addr = self._tuple_elem_addr(tuple_addr, elem_type, index, "match_tuple_literal_addr")
+            return self._lower_literal_pattern_condition(elem_addr, elem_type, element_case.pattern_expr)
         raise TypeError(f"unsupported tuple match element kind {element_case.kind}")
 
     def _lower_class_match_case_condition(self, subject_slot: MirVar, subject_type, case) -> MirVar:
@@ -391,37 +505,46 @@ class MatchPatternLoweringMixin:
         return condition
 
     def _lower_match_subpattern_condition(self, value_addr: MirVar, value_type, subcase) -> MirVar:
-        if subcase.kind in ("wildcard", "type"):
+        if subcase.kind == "wildcard":
             return self._const_bool_var(True, "match_subpattern")
+        if subcase.kind == "type":
+            return self._lower_type_subpattern_condition(value_addr, value_type, subcase.pattern_type)
         if subcase.kind == "tuple":
-            tuple_type = self._canonical_type(value_type)
-            if not isinstance(tuple_type, HirTupleType):
-                return self._const_bool_var(False, "match_subtuple_shape")
-            return self._lower_tuple_pattern_condition(value_addr, tuple_type, subcase)
+            return self._lower_tuple_match_case_condition(value_addr, value_type, subcase)
         if subcase.kind == "class":
-            class_type = self._canonical_type(value_type)
-            if not isinstance(class_type, HirUnresolvedType):
-                return self._const_bool_var(False, "match_subclass_shape")
-            return self._lower_class_pattern_condition(value_addr, class_type, subcase)
+            return self._lower_class_match_case_condition(value_addr, value_type, subcase)
         if subcase.kind == "literal":
-            value = self._current_func.new_var("match_subpattern_value")
-            value.type = value_type
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.LOAD,
-                dest=value,
-                lhs=MirOperand(kind="var", value=value_addr),
-            ))
-            literal_value, _ = self._lower_expr(subcase.pattern_expr)
-            result = self._current_func.new_var("match_subpattern_literal")
-            result.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.CMP_EQ,
-                dest=result,
-                lhs=MirOperand(kind="var", value=value),
-                rhs=MirOperand(kind="var", value=literal_value),
-            ))
-            return result
+            return self._lower_literal_pattern_condition(value_addr, value_type, subcase.pattern_expr)
         raise TypeError(f"unsupported match subpattern kind {subcase.kind}")
+
+    def _lower_type_subpattern_condition(self, value_addr: MirVar, value_type, pattern_type) -> MirVar:
+        value_type = self._canonical_type(value_type)
+        pattern_type = self._canonical_type(pattern_type)
+        if not isinstance(value_type, HirVariantType):
+            return self._const_bool_var(True, "match_type_subpattern")
+        member_indexes = self._variant_member_indexes(value_type, pattern_type)
+        if not member_indexes:
+            return self._const_bool_var(False, "match_type_variant_no_member")
+        value = self._current_func.new_var("match_type_variant_subject")
+        value.type = value_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=value,
+            lhs=MirOperand(kind="var", value=value_addr),
+        ))
+        tag_var = self._current_func.new_var("match_type_variant_tag")
+        tag_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.VARIANT_TAG,
+            dest=tag_var,
+            lhs=MirOperand(kind="var", value=value),
+            rhs=MirOperand(kind="const", value={"variant_type": value_type}),
+        ))
+        return self._combine_variant_tag_matches(
+            tag_var,
+            member_indexes,
+            HirPrimitiveType(kind=PrimitiveKind.BOOL),
+        )
 
     def _class_match_field_type(self, class_type: HirUnresolvedType, field_case):
         fields = getattr(self._classes.get(class_type.name), "_field_types", {}) or {}
@@ -491,17 +614,12 @@ class MatchPatternLoweringMixin:
         for index, element_case in tuple_pattern_fixed_element_indexes(case, tuple_type):
             element_type = tuple_type.elements[index]
             if element_case.kind == "tuple":
-                nested_type = self._canonical_type(element_type)
-                if isinstance(nested_type, HirTupleType) and tuple_pattern_matches_arity(element_case, len(nested_type.elements)):
-                    nested_addr = self._tuple_elem_addr(tuple_addr, nested_type, index, "match_tuple_nested_bind_addr")
-                    self._bind_tuple_pattern_value(nested_addr, nested_type, element_case)
-                    self._bind_tuple_pattern_values(nested_addr, nested_type, element_case)
+                nested_addr = self._tuple_elem_addr(tuple_addr, element_type, index, "match_tuple_nested_bind_addr")
+                self._bind_tuple_subpattern_values(nested_addr, element_type, element_case)
                 continue
             if element_case.kind == "class":
-                nested_type = self._canonical_type(element_type)
-                if isinstance(nested_type, HirUnresolvedType):
-                    nested_addr = self._tuple_elem_addr(tuple_addr, nested_type, index, "match_tuple_class_bind_addr")
-                    self._bind_match_subpattern_value(nested_addr, nested_type, element_case)
+                nested_addr = self._tuple_elem_addr(tuple_addr, element_type, index, "match_tuple_class_bind_addr")
+                self._bind_match_subpattern_value(nested_addr, element_type, element_case)
                 continue
             if not element_case.bind_name:
                 continue
@@ -562,20 +680,36 @@ class MatchPatternLoweringMixin:
     def _bind_match_subpattern_value(self, value_addr: MirVar, value_type, subcase) -> None:
         value_type = self._canonical_type(value_type)
         if subcase.kind == "tuple":
-            if isinstance(value_type, HirTupleType) and tuple_pattern_matches_arity(subcase, len(value_type.elements)):
-                self._bind_tuple_pattern_value(value_addr, value_type, subcase)
-                self._bind_tuple_pattern_values(value_addr, value_type, subcase)
+            self._bind_tuple_subpattern_values(value_addr, value_type, subcase)
             return
         if subcase.kind == "class":
-            if isinstance(value_type, HirUnresolvedType):
-                self._bind_class_pattern_values(value_addr, value_type, subcase)
+            self._bind_class_subpattern_values(value_addr, value_type, subcase)
             return
         if subcase.bind_name:
             bind_type = value_type if subcase.kind in ("wildcard", "literal") else subcase.pattern_type
             self._bind_scalar_match_pattern_value(value_addr, bind_type, subcase.bind_name)
 
+    def _bind_tuple_subpattern_values(self, value_addr: MirVar, value_type, subcase) -> None:
+        tuple_type = self._tuple_match_case_type(value_type, subcase)
+        if tuple_type is None or not tuple_pattern_matches_arity(subcase, len(tuple_type.elements)):
+            return
+        tuple_addr = self._tuple_match_subject_addr(value_addr, value_type, tuple_type)
+        self._bind_tuple_pattern_value(tuple_addr, tuple_type, subcase)
+        self._bind_tuple_pattern_values(tuple_addr, tuple_type, subcase)
+
+    def _bind_class_subpattern_values(self, value_addr: MirVar, value_type, subcase) -> None:
+        class_type = self._class_match_case_type(value_type, subcase)
+        if class_type is None:
+            return
+        class_addr = self._class_match_subject_addr(value_addr, value_type, class_type)
+        self._bind_class_pattern_values(class_addr, class_type, subcase)
+
     def _bind_scalar_match_pattern_value(self, value_addr: MirVar, bind_type, bind_name: str) -> None:
         bind_type = self._canonical_type(bind_type)
+        value_type = self._canonical_type(value_addr.type)
+        if isinstance(value_type, HirVariantType) and repr(value_type) != repr(bind_type):
+            self._bind_variant_scalar_match_pattern_value(value_addr, value_type, bind_type, bind_name)
+            return
         if self._class_name_from_type(bind_type) is not None:
             self._var_map[bind_name] = value_addr
             return
@@ -592,6 +726,45 @@ class MatchPatternLoweringMixin:
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=value),
+            rhs=MirOperand(kind="var", value=alloc),
+        ))
+        self._var_map[bind_name] = alloc
+
+    def _bind_variant_scalar_match_pattern_value(self, value_addr: MirVar, value_type: HirVariantType, bind_type, bind_name: str) -> None:
+        member_index = self._variant_member_index(value_type, bind_type)
+        if member_index is None:
+            raise TypeError(f"match binding type {bind_type} is not a variant member")
+        member_type = self._canonical_type(value_type.members[member_index])
+        if self._class_name_from_type(member_type) is not None:
+            member_addr = self._current_func.new_var("match_variant_bind_addr")
+            member_addr.type = member_type
+            member_addr.type_hint = self._class_name_from_type(member_type)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VARIANT_MEMBER_ADDR,
+                dest=member_addr,
+                lhs=MirOperand(kind="var", value=value_addr),
+                rhs=MirOperand(kind="const", value={
+                    "variant_type": value_type,
+                    "member_index": member_index,
+                    "member_type": member_type,
+                }),
+            ))
+            self._var_map[bind_name] = member_addr
+            return
+        variant_value = self._current_func.new_var("match_variant_bind_subject")
+        variant_value.type = value_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=variant_value,
+            lhs=MirOperand(kind="var", value=value_addr),
+        ))
+        bind_value = self._lower_match_binding_value_for_subject_type(value_type, variant_value, bind_type)
+        alloc = MirVar(name=f"%{bind_name}_addr", type=bind_type)
+        self._current_func.locals.append(alloc)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=bind_value),
             rhs=MirOperand(kind="var", value=alloc),
         ))
         self._var_map[bind_name] = alloc

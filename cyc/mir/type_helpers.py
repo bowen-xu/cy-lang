@@ -43,6 +43,13 @@ class MirTypeHelperMixin:
             expected = self._canonical_type(expected.inner)
         if isinstance(expected, HirVariantType):
             return any(self._type_matches(actual, member) for member in expected.members)
+        if isinstance(actual, HirTupleType) and isinstance(expected, HirTupleType):
+            if len(actual.elements) != len(expected.elements):
+                return False
+            return all(
+                self._types_match(actual_element, expected_element)
+                for actual_element, expected_element in zip(actual.elements, expected.elements)
+            )
         if isinstance(actual, HirPrimitiveType) and isinstance(expected, HirPrimitiveType):
             return actual.kind == expected.kind
         if self._is_runtime_protocol_type(expected):
@@ -350,7 +357,7 @@ class MirTypeHelperMixin:
 
     def _primitive_binop_target(self, expr: HirBinOp):
         method_name = self._get_operator_method(expr.op)
-        if method_name not in {'__add__', '__sub__', '__mul__', '__truncdiv__', '__div__'}:
+        if method_name not in {'__add__', '__sub__', '__mul__', '__truncdiv__', '__div__', '__mod__'}:
             return None
         left_type = self._primitive_type_name(expr.left.resolved_type)
         right_type = self._primitive_type_name(expr.right.resolved_type)

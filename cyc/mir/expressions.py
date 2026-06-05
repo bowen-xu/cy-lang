@@ -30,6 +30,8 @@ class ExpressionLoweringMixin:
             return self._lower_call_expr(expr)
         if isinstance(expr, HirGenericClassConsExpr):
             return self._lower_expr(expr.resolved_call)
+        if isinstance(expr, HirGenericClassTypeObjectExpr):
+            return self._lower_type_object_value(expr.resolved_type)
         if isinstance(expr, HirAttr):
             return self._lower_attr_expr(expr)
         if isinstance(expr, HirIsinstance):
@@ -42,12 +44,34 @@ class ExpressionLoweringMixin:
             return self._lower_ternary_expr(expr)
         if isinstance(expr, HirSubscript):
             return self._lower_subscript_expr(expr)
+        if isinstance(expr, HirSlice):
+            return self._lower_slice_expr(expr)
 
         constructor_result = self._lower_constructor_expr(expr)
         if constructor_result is not None:
             return constructor_result
 
         raise NotImplementedError(f"Unsupported expression during MIR lowering: {type(expr).__name__}")
+
+    def _lower_slice_expr(self, expr: HirSlice) -> tuple[MirVar, Any]:
+        start_var = self._lower_slice_part(expr.start, 0)
+        stop_var = self._lower_slice_part(expr.stop, 0)
+        step_var = self._lower_slice_part(expr.step, 1)
+        v = self._current_func.new_var("slice")
+        v.type = expr.resolved_type or HirUnresolvedType(name="slice")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.SLICE_NEW,
+            dest=v,
+            rhs=MirOperand(kind="const", value={
+                "start": start_var,
+                "stop": stop_var,
+                "step": step_var,
+                "has_start": expr.start is not None,
+                "has_stop": expr.stop is not None,
+                "has_step": expr.step is not None,
+            }),
+        ))
+        return v, v.type
 
     def _lower_literal_expr(self, expr: HirLiteral) -> tuple[MirVar, Any]:
         mf = self._current_func
@@ -101,16 +125,7 @@ class ExpressionLoweringMixin:
             return v, expr.resolved_type
 
         if isinstance(self._canonical_type(expr.resolved_type), HirTypeObjectType):
-            type_obj = self._canonical_type(expr.resolved_type)
-            v = self._current_func.new_var("type_object")
-            v.type = expr.resolved_type
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.ADD,
-                dest=v,
-                lhs=MirOperand(kind="const", value=self._runtime_type_id(type_obj.inner), type=expr.resolved_type),
-                rhs=MirOperand(kind="const", value=0, type=expr.resolved_type),
-            ))
-            return v, expr.resolved_type
+            return self._lower_type_object_value(expr.resolved_type)
 
         alloc = self._var_map.get(expr.name)
         if getattr(alloc, "type_hint", None):
@@ -127,6 +142,7 @@ class ExpressionLoweringMixin:
                 alloc = self._module_global_for_decl(resolved)
             if alloc is None:
                 raise NameError(f"Unknown variable during MIR lowering: {expr.name}")
+
         if getattr(alloc, "type_hint", None):
             return alloc, None
         if expr.name in getattr(self, "_by_ref_capture_names", set()):
@@ -150,6 +166,20 @@ class ExpressionLoweringMixin:
             lhs=MirOperand(kind="var", value=alloc),
         ))
         return v, None
+
+    def _lower_type_object_value(self, typ: HirType | None) -> tuple[MirVar, Any]:
+        type_obj = self._canonical_type(typ)
+        if not isinstance(type_obj, HirTypeObjectType):
+            raise TypeError(f"Expected type object type, got {typ}")
+        v = self._current_func.new_var("type_object")
+        v.type = typ
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ADD,
+            dest=v,
+            lhs=MirOperand(kind="const", value=self._runtime_type_id(type_obj.inner), type=typ),
+            rhs=MirOperand(kind="const", value=0, type=typ),
+        ))
+        return v, typ
 
     def _lower_binop_expr(self, expr: HirBinOp) -> tuple[MirVar, Any]:
         if expr.op in ("in", "notin", "not in"):
@@ -214,6 +244,21 @@ class ExpressionLoweringMixin:
                 dest=v,
                 lhs=MirOperand(kind="const", value=primitive_target.c_symbol or primitive_target.name),
                 rhs=MirOperand(kind="const", value=[lv, rv]),
+            ))
+            return v, expr.resolved_type
+
+        list_type = self._canonical_type(expr.resolved_type)
+        if expr.op == "+" and isinstance(list_type, HirListType):
+            v = mf.new_var("list_concat")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LIST_CONCAT,
+                dest=v,
+                lhs=MirOperand(kind="var", value=lv),
+                rhs=MirOperand(kind="const", value={
+                    "right": rv,
+                    "elem_type": list_type.inner,
+                }),
             ))
             return v, expr.resolved_type
 
@@ -296,8 +341,15 @@ class ExpressionLoweringMixin:
         except_field = self._lower_except_exception_attr_expr(expr)
         if except_field is not None:
             return except_field
+        narrowed_obj = self._match_narrowed_expr_var(expr.obj)
+        if narrowed_obj is not None:
+            obj_var = narrowed_obj
+        else:
+            obj_var = None
         obj_resolved_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
-        if self._is_lowerable_lvalue_expr(expr.obj) and isinstance(obj_resolved_type, HirUnresolvedType):
+        if obj_var is not None:
+            pass
+        elif self._is_lowerable_lvalue_expr(expr.obj) and isinstance(obj_resolved_type, HirUnresolvedType):
             obj_var = self._lower_lvalue_addr(expr.obj)
         elif self._class_name_from_type(obj_resolved_type) is not None:
             obj_var = self._lower_class_value_temp_addr(expr.obj, obj_resolved_type)
@@ -436,11 +488,21 @@ class ExpressionLoweringMixin:
                 lhs=MirOperand(kind="var", value=narrowed),
             ))
             return v, expr.resolved_type
-        if isinstance(expr.index, HirSlice):
+        if isinstance(expr.index, HirSlice) and getattr(expr, "resolved_func", None) is None:
             return self._lower_slice_subscript(expr)
         obj_type = self._canonical_type(expr.obj.resolved_type)
         if isinstance(obj_type, HirTupleType):
             return self._lower_tuple_subscript_value(expr, obj_type)
+        resolved_getitem = getattr(expr, "resolved_func", None)
+        if resolved_getitem is not None:
+            obj_var, _ = self._lower_expr(expr.obj)
+            idx_var, _ = self._lower_expr(expr.index)
+            return self._emit_sequence_protocol_getitem(
+                obj_var,
+                idx_var,
+                resolved_getitem,
+                expr.resolved_type,
+            ), expr.resolved_type
         elem_addr = self._lower_subscript_addr(expr)
         if elem_addr is not None:
             v = self._current_func.new_var("subscript")
@@ -454,12 +516,4 @@ class ExpressionLoweringMixin:
 
         obj_var, _ = self._lower_expr(expr.obj)
         idx_var, _ = self._lower_expr(expr.index)
-        resolved_getitem = getattr(expr, "resolved_func", None)
-        if resolved_getitem is not None:
-            return self._emit_sequence_protocol_getitem(
-                obj_var,
-                idx_var,
-                resolved_getitem,
-                expr.resolved_type,
-            ), expr.resolved_type
         raise NotImplementedError("subscript lowering not implemented for this type")

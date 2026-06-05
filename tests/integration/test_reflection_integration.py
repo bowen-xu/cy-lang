@@ -88,6 +88,26 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_type_object_value"), 1)
 
+    def test_generic_class_type_object_value_can_be_stored_and_construct(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            def identity(t: type[Box[int64]]) -> type[Box[int64]]:
+                return t
+
+            def main() -> int64:
+                t: type[Box[int64]] = Box[int64]
+                box = identity(t)(42)
+                return box.value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_class_type_object_value"), 42)
+
     def test_class_alias_can_initialize_type_object_value_with_annotation(self):
         module, ir = compile_source("""
             class Dog:
@@ -180,6 +200,25 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_type_object_dynamic_construct"), 112)
+
+    def test_generic_variant_type_object_value_can_dynamically_construct_variant_objects(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                value: T
+
+                def __init__(self, value: T):
+                    self.value = value
+
+            def main() -> int64:
+                t: variant[type[Box[int64]], type[Box[float64]]] = Box[int64]
+                first = t(42)
+                if isinstance(first, Box[int64]):
+                    return first.value
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_variant_type_object_dynamic_construct"), 42)
 
     def test_variant_type_object_dynamic_construct_accepts_class_alias_values(self):
         module, ir = compile_source("""
@@ -634,6 +673,29 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hasattr_inherited_members"), 3)
+
+    def test_static_hasattr_sees_class_body_declared_fields(self):
+        module, ir = compile_source("""
+            class Base:
+                base_value: int64 = 1
+
+            class Child(Base):
+                child_value: int64 = 2
+
+            def main() -> int64:
+                value = Child()
+                total = 0
+                if hasattr(value, "base_value"):
+                    total = total + 1
+                if hasattr(value, "child_value"):
+                    total = total + 2
+                if hasattr(value, "missing"):
+                    total = total + 10
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "hasattr_class_body_fields"), 3)
 
     def test_static_hasattr_uses_ref_and_vref_annotation_type(self):
         module, ir = compile_source("""
@@ -1159,3 +1221,42 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_ref_type_expr"), 1)
+
+    def test_variant_cref_reflection_uses_member_annotation_type(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    self.base_value = 1
+
+                def ping(self) -> int64:
+                    return self.base_value
+
+            class Child(Base):
+                def __init__(self):
+                    self.child_value = 2
+
+            class Other:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                child = Child()
+                value: variant[cref[Child], cref[Other]] = child
+                total = 0
+                if isinstance(value, Base):
+                    total = total + 1
+                if isinstance(value, Child):
+                    total = total + 10
+                if isinstance(value, Other):
+                    total = total + 100
+                if type(value) == type(child):
+                    total = total + 1000
+                if hasattr(value, "ping"):
+                    total = total + 10000
+                if hasattr(value, "missing"):
+                    total = total + 100000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_cref_reflection"), 11011)

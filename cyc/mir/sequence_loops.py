@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFor, HirPrimitiveType, HirType, HirUnresolvedType, HirVrefType, PrimitiveKind
+from cyc.hir.nodes import HirCrefType, HirFor, HirPrimitiveType, HirRefType, HirType, HirUnresolvedType, HirVrefType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -10,19 +10,18 @@ class SequenceLoopLoweringMixin:
     """Lower `__len__`/`__getitem__` sequence-protocol loops."""
 
     def _lower_for_sequence_protocol(self, stmt: HirFor, iterable_type):
-        if len(stmt.targets) != 1:
-            raise TypeError("for over sequence protocol expects one target")
         len_method = stmt._sequence_len_func
         getitem_method = stmt._sequence_getitem_func
-        obj_var, _ = self._lower_expr(stmt.iterable)
+        receiver = getattr(stmt, "_cref_protocol_receiver", stmt.iterable)
+        obj_var, _ = self._lower_expr(receiver)
         len_var = self._emit_sequence_protocol_len(obj_var, len_method)
-        value_type = self._canonical_type(getitem_method.return_type) if getitem_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        value_type = self._sequence_protocol_item_type(getitem_method)
         self._lower_sequence_protocol_index_loop(
             stmt,
             obj_var,
             len_var,
             getitem_method,
-            [(stmt.targets[0], value_type, "value")],
+            self._loop_value_target_specs(stmt.targets, value_type, "for over sequence protocol expects one target or tuple-arity targets"),
         )
 
     def _lower_for_enumerate_sequence_protocol(self, stmt: HirFor, iterable_type):
@@ -30,9 +29,10 @@ class SequenceLoopLoweringMixin:
             raise TypeError("enumerate(sequence protocol) expects two targets")
         len_method = stmt._sequence_len_func
         getitem_method = stmt._sequence_getitem_func
-        obj_var, _ = self._lower_expr(stmt.iterable.args[0])
+        receiver = getattr(stmt, "_cref_protocol_receiver", stmt.iterable.args[0])
+        obj_var, _ = self._lower_expr(receiver)
         len_var = self._emit_sequence_protocol_len(obj_var, len_method)
-        value_type = self._canonical_type(getitem_method.return_type) if getitem_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        value_type = self._sequence_protocol_item_type(getitem_method)
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._lower_sequence_protocol_index_loop(
             stmt,
@@ -105,15 +105,9 @@ class SequenceLoopLoweringMixin:
                     lhs=MirOperand(kind='var', value=idx_val),
                     rhs=MirOperand(kind='var', value=target_allocs[target_name]),
                 ))
-        value_type = next((target_type for _, target_type, source in target_specs if source == "value"), HirPrimitiveType(kind=PrimitiveKind.NONETYPE))
+        value_type = self._sequence_protocol_item_type(getitem_method)
         value_var = self._emit_sequence_protocol_getitem(obj_var, idx_val, getitem_method, value_type)
-        for target_name, _, source in target_specs:
-            if source == "value":
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=value_var),
-                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                ))
+        self._store_loop_value_targets(target_specs, target_allocs, value_var, value_type)
         self._enter_scope()
         for s in stmt.body:
             self._lower_stmt(s)
@@ -170,10 +164,35 @@ class SequenceLoopLoweringMixin:
         return result
 
     def _emit_sequence_protocol_getitem(self, obj_var: MirVar, idx_var: MirVar, getitem_method, value_type: HirType) -> MirVar:
+        raw_type = self._canonical_type(getitem_method.return_type) if getitem_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         result = self._current_func.new_var("seq_item")
-        result.type = value_type
+        result.type = raw_type
+        self._emit_sequence_protocol_method_call(obj_var, getitem_method, [idx_var], result)
+        if isinstance(raw_type, (HirRefType, HirCrefType)):
+            loaded = self._current_func.new_var("seq_item_load")
+            loaded.type = value_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=loaded,
+                lhs=MirOperand(kind="var", value=result),
+            ))
+            return loaded
+        return result
+
+    def _emit_sequence_protocol_getitem_addr(self, obj_var: MirVar, idx_var: MirVar, getitem_method) -> MirVar | None:
+        raw_type = self._canonical_type(getitem_method.return_type) if getitem_method.return_type else None
+        if not isinstance(raw_type, (HirRefType, HirCrefType)):
+            return None
+        result = self._current_func.new_var("seq_item_ref")
+        result.type = raw_type
         self._emit_sequence_protocol_method_call(obj_var, getitem_method, [idx_var], result)
         return result
+
+    def _sequence_protocol_item_type(self, getitem_method) -> HirType:
+        raw_type = self._canonical_type(getitem_method.return_type) if getitem_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        if isinstance(raw_type, (HirRefType, HirCrefType)):
+            return self._canonical_type(raw_type.inner)
+        return raw_type
 
     def _emit_sequence_protocol_method_call(self, obj_var: MirVar, method, args: list[MirVar], result: MirVar) -> None:
         if isinstance(self._canonical_type(obj_var.type), HirVrefType):

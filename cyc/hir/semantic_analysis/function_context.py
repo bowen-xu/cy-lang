@@ -10,11 +10,37 @@ class FunctionInferenceMixin:
     def _infer_function(self, func: HirFunction):
         if id(func) in self._inferred_functions:
             return
+        skip_self_param = self._should_skip_self_for_template_detection(func)
+        if (
+            not getattr(func, "_varargs_instance", False)
+            and self._function_has_varargs(func, skip_self=skip_self_param)
+        ):
+            func._varargs_template = True
+            self._inferred_functions.add(id(func))
+            return
+        if (
+            not getattr(func, "_kwargs_instance", False)
+            and self._function_has_kwargs(func, skip_self=skip_self_param)
+        ):
+            func._kwargs_template = True
+            self._inferred_functions.add(id(func))
+            return
         if (
             not getattr(func, "_union_param_instance", False)
             and self._function_has_union_params(func)
         ):
             func._union_param_template = True
+            self._inferred_functions.add(id(func))
+            return
+        if (
+            not getattr(func, "_duck_param_instance", False)
+            and self._function_has_duck_params(func, skip_self=skip_self_param)
+        ):
+            func._duck_param_template = True
+            self._inferred_functions.add(id(func))
+            return
+        if func.generic_params and not getattr(func, "_monomorphized", False):
+            func._generic_template = True
             self._inferred_functions.add(id(func))
             return
         if id(func) in self._inferring_functions:
@@ -23,6 +49,7 @@ class FunctionInferenceMixin:
 
         prev_return_type = self._current_return_type
         prev_infer_current_return_type = self._infer_current_return_type
+        prev_infer_current_return_none_seen = self._infer_current_return_none_seen
         prev_assigned = self._assigned
         prev_deleted_refs = self._deleted_refs
         prev_grounding = self._grounding
@@ -32,7 +59,8 @@ class FunctionInferenceMixin:
         prev_match_narrowing_stack = self._match_narrowing_stack
         prev_current_function = getattr(self, "_current_function", None)
 
-        self._infer_current_return_type = getattr(func, "_lambda_function", False) and func.return_type is None
+        self._infer_current_return_type = func.return_type is None
+        self._infer_current_return_none_seen = False
         if func.return_type:
             original_return_type = self._storage_type_context(func.return_type)
             func._protocol_return_type = original_return_type if self._is_protocol_type(original_return_type) else None
@@ -89,6 +117,7 @@ class FunctionInferenceMixin:
 
         self._current_return_type = prev_return_type
         self._infer_current_return_type = prev_infer_current_return_type
+        self._infer_current_return_none_seen = prev_infer_current_return_none_seen
         self._assigned = prev_assigned
         self._deleted_refs = prev_deleted_refs
         self._grounding = prev_grounding
@@ -103,3 +132,13 @@ class FunctionInferenceMixin:
     def _ensure_function_inferred(self, func: HirFunction) -> None:
         if func.return_type is None or id(func) not in self._inferred_functions:
             self._infer_function(func)
+
+    def _should_skip_self_for_template_detection(self, func: HirFunction) -> bool:
+        if not (func.params and func.params[0].name == "self"):
+            return False
+        if getattr(func, "_owner_class_name", None) is not None:
+            return True
+        if getattr(func, "_declaring_protocol_name", None) is not None:
+            return True
+        current_class = getattr(self, "_current_class", None)
+        return current_class is not None and func in getattr(current_class, "members", [])

@@ -13,6 +13,8 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
     """Lower direct calls, method calls, constructors, and call-like deref."""
 
     def _lower_call_expr(self, expr: HirCall):
+        self._lower_call_unpack_temps(expr)
+
         deref_call = self._lower_explicit_deref_call(expr)
         if deref_call is not None:
             return deref_call
@@ -43,6 +45,9 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 args=self._lower_constructor_arg_exprs(ctor, expr),
             )
             return struct_var, None
+
+        if getattr(expr, "_type_object_zero_call", False):
+            return self._zero_value(self._current_func, expr.resolved_type), expr.resolved_type
     
         callee_name = "unknown"
         resolved_func = None
@@ -121,6 +126,10 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         if uses_exception_abi:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
+
+    def _lower_call_unpack_temps(self, expr: HirCall) -> None:
+        for temp in getattr(expr, "_unpack_temps", []) or []:
+            self._lower_var_decl(temp)
 
     def _lower_explicit_deref_call(self, expr: HirCall):
         if expr.args or expr.kwargs:

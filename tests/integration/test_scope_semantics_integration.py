@@ -17,6 +17,671 @@ def load_source(source: str):
 
 
 class ScopeSemanticsIntegrationTests(unittest.TestCase):
+    def test_static_varargs_call_expands_for_loop_body(self):
+        module, ir = compile_source("""
+            def sum_all(*xs: int64) -> int64:
+                total = 0
+                for x in xs:
+                    total = total + x
+                return total
+
+            def main() -> int64:
+                return sum_all(1, 2, 3)
+        """)
+
+        self.assertIn('define i64 @"sum_all__va_3_int64_int64_int64"', ir)
+        self.assertIn('i64 %"_xs_0", i64 %"_xs_1", i64 %"_xs_2"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "static_varargs_call"), 6)
+
+    def test_tuple_call_unpack_expands_positional_args(self):
+        module, ir = compile_source("""
+            def combine(a: int64, b: int64, c: int64) -> int64:
+                return a * 100 + b * 10 + c
+
+            def main() -> int64:
+                dat = (4, 2)
+                return combine(1, *dat)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_call_unpack"), 142)
+
+    def test_tuple_literal_call_unpack_expands_positional_args(self):
+        module, ir = compile_source("""
+            def combine(a: int64, b: int64, c: int64) -> int64:
+                return a * 100 + b * 10 + c
+
+            def main() -> int64:
+                return combine(*(1, 4), 2)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_literal_call_unpack"), 142)
+
+    def test_tuple_call_unpack_materializes_function_result_once(self):
+        module, ir = compile_source("""
+            calls: int64 = 0
+
+            def pair() -> tuple[int64, int64]:
+                global calls
+                calls = calls + 1
+                return 4, 2
+
+            def combine(a: int64, b: int64, c: int64) -> int64:
+                return a * 100 + b * 10 + c
+
+            def main() -> int64:
+                return combine(1, *pair()) + calls
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_call_unpack_function_result"), 143)
+
+    def test_static_kwargs_catchall_specializes_keyword_values(self):
+        module, ir = compile_source("""
+            def score(**kw: int64) -> int64:
+                return kw["left"] * 10 + kw["right"]
+
+            def main() -> int64:
+                return score(left=4, right=2)
+        """)
+
+        self.assertIn('i64 %"_kw_left", i64 %"_kw_right"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "static_kwargs_catchall"), 42)
+
+    def test_static_kwargs_catchall_rejects_missing_literal_key(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Missing keyword argument right"):
+            compile_source("""
+                def score(**kw: int64) -> int64:
+                    return kw["left"] + kw["right"]
+
+                def main() -> int64:
+                    return score(left=1)
+            """)
+
+    def test_static_kwargs_catchall_rejects_dynamic_key_access(self):
+        with self.assertRaisesRegex(ModuleLoadError, "string literal key"):
+            compile_source("""
+                def score(**kw: int64) -> int64:
+                    key = "left"
+                    return kw[key]
+
+                def main() -> int64:
+                    return score(left=42)
+            """)
+
+    def test_call_kwargs_unpack_dict_literal_expands_keywords(self):
+        module, ir = compile_source("""
+            def score(left: int64, right: int64) -> int64:
+                return left * 10 + right
+
+            def main() -> int64:
+                return score(**{"left": 4, "right": 2})
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_kwargs_unpack_dict_literal"), 42)
+
+    def test_call_kwargs_unpack_name_bound_to_dict_literal_expands_keywords(self):
+        module, ir = compile_source("""
+            def score(left: int64, right: int64) -> int64:
+                return left * 10 + right
+
+            def main() -> int64:
+                kw = {"left": 4, "right": 2}
+                return score(**kw)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_kwargs_unpack_name_bound_dict_literal"), 42)
+
+    def test_call_keyword_named_like_internal_unpack_storage_is_normal_keyword(self):
+        module, ir = compile_source("""
+            def score(__cy_kw_unpack_args__: int64) -> int64:
+                return __cy_kw_unpack_args__
+
+            def main() -> int64:
+                return score(__cy_kw_unpack_args__=42)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_keyword_named_like_internal_unpack_storage"), 42)
+
+    def test_call_kwargs_unpack_rejects_duplicate_keyword(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Keyword argument left passed multiple times"):
+            compile_source("""
+                def score(left: int64, right: int64) -> int64:
+                    return left * 10 + right
+
+                def main() -> int64:
+                    return score(left=1, **{"left": 4, "right": 2})
+            """)
+
+    def test_call_kwargs_unpack_rejects_non_string_key(self):
+        with self.assertRaisesRegex(ModuleLoadError, "requires string literal keys"):
+            compile_source("""
+                def score(left: int64) -> int64:
+                    return left
+
+                def main() -> int64:
+                    return score(**{1: 42})
+            """)
+
+    def test_call_kwargs_unpack_rejects_non_dict_runtime_source(self):
+        with self.assertRaisesRegex(ModuleLoadError, "requires a dict literal|No overload of score matches call"):
+            compile_source("""
+                def make() -> int64:
+                    return 42
+
+                def score(left: int64) -> int64:
+                    return left
+
+                def main() -> int64:
+                    return score(**make())
+            """)
+
+    def test_call_kwargs_unpack_runtime_dict_expands_known_function_params(self):
+        module, ir = compile_source("""
+            def make() -> dict[str, int64]:
+                return {"left": 4, "right": 2}
+
+            def score(left: int64, right: int64) -> int64:
+                return left * 10 + right
+
+            def main() -> int64:
+                return score(**make())
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_kwargs_unpack_runtime_dict"), 42)
+
+    def test_call_kwargs_unpack_runtime_dict_expands_single_overload_candidate(self):
+        module, ir = compile_source("""
+            def make() -> dict[str, int64]:
+                return {"left": 4, "right": 2}
+
+            @overload
+            def score(left: int64, right: int64) -> int64:
+                return left * 10 + right
+
+            def main() -> int64:
+                return score(**make())
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_kwargs_unpack_runtime_dict_single_overload"), 42)
+
+    def test_call_kwargs_unpack_runtime_dict_expands_single_method_overload_candidate(self):
+        module, ir = compile_source("""
+            def make() -> dict[str, int64]:
+                return {"left": 4, "right": 2}
+
+            class Box:
+                @overload
+                def score(self, left: int64, right: int64) -> int64:
+                    return left * 10 + right
+
+            def main() -> int64:
+                box = Box()
+                return box.score(**make())
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_kwargs_unpack_runtime_dict_single_method_overload"), 42)
+
+    def test_call_kwargs_unpack_runtime_dict_expands_module_function(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            main_path = os.path.join(tmpdir, "case.cy")
+            with open(dep_path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def score(left: int64, right: int64) -> int64:
+                        return left * 10 + right
+                """).lstrip())
+            with open(main_path, "w") as f:
+                f.write(textwrap.dedent("""
+                    import dep
+
+                    def make() -> dict[str, int64]:
+                        return {"left": 4, "right": 2}
+
+                    def main() -> int64:
+                        return dep.score(**make())
+                """).lstrip())
+
+            module = load_semantic_hir(main_path, search_paths=[tmpdir, ROOT], compiled={}, include_entry_declarations=True)
+            self.assertIsNotNone(module)
+            from cyc.compiler import compile_file
+            ir = compile_file(main_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_kwargs_unpack_runtime_dict_module_function"), 42)
+
+    def test_call_kwargs_unpack_runtime_dict_rejects_multiple_overload_candidates(self):
+        with self.assertRaisesRegex(ModuleLoadError, "requires a single overload candidate"):
+            compile_source("""
+                def make() -> dict[str, int64]:
+                    return {"left": 4, "right": 2}
+
+                @overload
+                def score(left: int64, right: int64) -> int64:
+                    return left * 10 + right
+
+                @overload
+                def score(left: str, right: str) -> int64:
+                    return 0
+
+                def main() -> int64:
+                    return score(**make())
+            """)
+
+    def test_call_kwargs_unpack_runtime_dict_feeds_kwargs_catchall(self):
+        module, ir = compile_source("""
+            def make() -> dict[str, int64]:
+                return {"left": 4, "right": 2}
+
+            def score(**kw: int64) -> int64:
+                return kw["left"] * 10 + kw["right"]
+
+            def main() -> int64:
+                return score(**make())
+        """)
+
+        self.assertIn("_kw_runtime_dict", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_kwargs_unpack_runtime_dict_kwargs"), 42)
+
+    def test_call_kwargs_unpack_runtime_dict_kwargs_prefers_explicit_keyword(self):
+        module, ir = compile_source("""
+            def make() -> dict[str, int64]:
+                return {"left": 9, "right": 2}
+
+            def score(**kw: int64) -> int64:
+                return kw["left"] * 10 + kw["right"]
+
+            def main() -> int64:
+                return score(left=4, **make())
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_kwargs_unpack_runtime_dict_kwargs_explicit"), 42)
+
+    def test_call_kwargs_unpack_runtime_dict_kwargs_checks_value_type(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign"):
+            compile_source("""
+                def make() -> dict[str, str]:
+                    return {"left": "4"}
+
+                def score(**kw: int64) -> int64:
+                    return kw["left"]
+
+                def main() -> int64:
+                    return score(**make())
+            """)
+
+    def test_call_kwargs_unpack_runtime_dict_keeps_explicit_and_positional_args(self):
+        module, ir = compile_source("""
+            def make() -> dict[str, int64]:
+                return {"right": 32}
+
+            def score(left: int64, right: int64) -> int64:
+                return left + right
+
+            def main() -> int64:
+                return score(10, **make())
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_kwargs_unpack_runtime_dict_positional"), 42)
+
+    def test_call_kwargs_unpack_runtime_dict_supports_constructor(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, left: int64, right: int64):
+                    self.value = left * 10 + right
+
+            def make() -> dict[str, int64]:
+                return {"left": 4, "right": 2}
+
+            def main() -> int64:
+                box = Box(**make())
+                return box.value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_kwargs_unpack_runtime_dict_ctor"), 42)
+
+    def test_call_kwargs_unpack_runtime_dict_supports_new_constructor(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, left: int64, right: int64):
+                    self.value = left * 10 + right
+
+            def make() -> dict[str, int64]:
+                return {"left": 4, "right": 2}
+
+            def main() -> int64:
+                box: ref[Box] = new Box(**make())
+                value = box.value
+                del box
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_kwargs_unpack_runtime_dict_new_ctor"), 42)
+
+    def test_call_kwargs_unpack_runtime_dict_supports_placement_new_constructor(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, left: int64, right: int64):
+                    self.value = left * 10 + right
+
+            def make() -> dict[str, int64]:
+                return {"left": 4, "right": 2}
+
+            def main() -> int64:
+                box = Box(0, 0)
+                ptr: ref[Box] = new (box) Box(**make())
+                return ptr.value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "call_kwargs_unpack_runtime_dict_placement_new_ctor"), 42)
+
+    def test_class_without_init_uses_noop_default_constructor_for_local_value(self):
+        module, ir = compile_source("""
+            class Box:
+                def score(self) -> int64:
+                    return 42
+
+            def main() -> int64:
+                box = Box()
+                return box.score()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_without_init_local_default_ctor"), 42)
+
+    def test_class_without_init_uses_noop_default_constructor_for_new_object(self):
+        module, ir = compile_source("""
+            class Box:
+                def score(self) -> int64:
+                    return 42
+
+            def main() -> int64:
+                box: ref[Box] = new Box()
+                value = box.score()
+                del box
+                return value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_without_init_new_default_ctor"), 42)
+
+    def test_class_without_init_uses_noop_default_constructor_for_placement_new(self):
+        module, ir = compile_source("""
+            class Empty:
+                def score(self) -> int64:
+                    return 42
+
+            def main() -> int64:
+                item = Empty()
+                ptr: ref[Empty] = new (item) Empty()
+                return ptr.score()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_without_init_placement_default_ctor"), 42)
+
+    def test_class_body_field_declaration_supports_field_access(self):
+        module, ir = compile_source("""
+            class Point:
+                x: int64
+                y: int64
+
+                def __init__(self):
+                    self.x = 20
+                    self.y = 22
+
+            def main() -> int64:
+                p = Point()
+                return p.x + p.y
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_body_field_declaration"), 42)
+
+    def test_class_body_field_declaration_participates_in_multiple_base_layout(self):
+        module, ir = compile_source("""
+            class A:
+                a: int64
+
+                def __init__(self):
+                    self.a = 10
+
+            class B:
+                b: int64
+
+                def __init__(self):
+                    self.b = 20
+
+            class C(A, B):
+                c: int64
+
+                def __init__(self):
+                    self.a = 1
+                    self.b = 2
+                    self.c = 39
+
+            def main() -> int64:
+                v = C()
+                return v.a + v.b + v.c
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_body_field_multiple_base_layout"), 42)
+
+    def test_class_body_field_declaration_rejects_incompatible_assignment(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign str to int64"):
+            load_source("""
+                class Bad:
+                    x: int64
+
+                    def __init__(self):
+                        self.x = "no"
+
+                def main() -> int64:
+                    value = Bad()
+                    return 0
+            """)
+
+    def test_class_body_field_union_declaration_uses_variant_storage(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.value = 1
+
+                def score(self) -> int64:
+                    return self.value
+
+            class B:
+                def __init__(self):
+                    self.value = 2
+
+                def score(self) -> int64:
+                    return self.value + 40
+
+            class Holder:
+                item: A | B
+
+                def __init__(self):
+                    self.item = A()
+
+                def set_b(self):
+                    self.item = B()
+
+                def score(self) -> int64:
+                    return self.item.score()
+
+            def main() -> int64:
+                holder = Holder()
+                holder.set_b()
+                return holder.score()
+        """)
+
+        self.assertIn("variant_member_addr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_body_field_union_variant_storage"), 42)
+
+    def test_class_body_field_initializer_creates_default_constructor(self):
+        module, ir = compile_source("""
+            class Point:
+                x: int64 = 20
+                y: int64 = 22
+
+            def main() -> int64:
+                p = Point()
+                return p.x + p.y
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_body_field_initializer_default_ctor"), 42)
+
+    def test_class_body_field_initializer_runs_for_new_object(self):
+        module, ir = compile_source("""
+            class Point:
+                x: int64 = 19
+                y: int64 = 23
+
+            def main() -> int64:
+                p: ref[Point] = new Point()
+                result = p.x + p.y
+                del p
+                return result
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_body_field_initializer_new"), 42)
+
+    def test_class_body_field_initializer_runs_for_placement_new(self):
+        module, ir = compile_source("""
+            class Point:
+                x: int64 = 19
+                y: int64 = 23
+
+            def main() -> int64:
+                p = Point()
+                p.x = 0
+                p.y = 0
+                new (p) Point()
+                return p.x + p.y
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_body_field_initializer_placement_new"), 42)
+
+    def test_class_body_field_initializer_runs_for_inherited_fields(self):
+        module, ir = compile_source("""
+            class Base:
+                a: int64 = 19
+
+            class Child(Base):
+                b: int64 = 23
+
+            def main() -> int64:
+                value = Child()
+                return value.a + value.b
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_body_field_initializer_inherited"), 42)
+
+    def test_class_body_field_initializer_runs_before_user_init(self):
+        module, ir = compile_source("""
+            class Box:
+                value: int64 = 10
+
+                def __init__(self):
+                    self.value = self.value + 32
+
+            def main() -> int64:
+                box = Box()
+                return box.value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_body_field_initializer_before_init"), 42)
+
+    def test_class_body_field_initializer_overwrite_cleans_initialized_old_value_once(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Item:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.value
+
+            class Holder:
+                item: Item = Item(10)
+
+                def __init__(self):
+                    self.item = Item(32)
+
+            def main() -> int64:
+                holder = Holder()
+                return destroyed + holder.item.value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_body_field_initializer_overwrite_cleanup"), 42)
+
+    def test_class_body_field_initializer_uses_variant_storage(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self):
+                    self.value = 1
+
+                def score(self) -> int64:
+                    return self.value
+
+            class B:
+                def __init__(self):
+                    self.value = 42
+
+                def score(self) -> int64:
+                    return self.value
+
+            class Holder:
+                item: A | B = B()
+
+                def score(self) -> int64:
+                    return self.item.score()
+
+            def main() -> int64:
+                holder = Holder()
+                return holder.score()
+        """)
+
+        self.assertIn("variant_member_addr", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_body_field_initializer_variant"), 42)
+
+    def test_class_body_field_initializer_rejects_incompatible_type(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign str to int64"):
+            load_source("""
+                class Bad:
+                    x: int64 = "no"
+
+                def main() -> int64:
+                    value = Bad()
+                    return 0
+            """)
+
     def test_match_literal_and_wildcard_cases(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -35,6 +700,356 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         self.assertIn("match_case0", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_literal_wildcard"), 20)
+
+    def test_match_literal_case_compares_variant_active_member(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64 | str = 41
+                match value:
+                    case 41 as item:
+                        if isinstance(item, int64):
+                            return item + 1
+                        return 0
+                    case _:
+                        return -1
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_literal_variant_member"), 42)
+
+    def test_match_literal_case_rejects_inactive_variant_member(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64 | str = "41"
+                match value:
+                    case 41:
+                        return 0
+                    case _:
+                        return 42
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_literal_variant_inactive"), 42)
+
+    def test_match_none_literal_case_matches_variant_tag_without_payload(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: NoneType | int64 = None
+                match value:
+                    case None as item:
+                        if isinstance(item, NoneType):
+                            return 42
+                        return 0
+                    case _:
+                        return -1
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_none_literal_variant"), 42)
+
+    def test_match_none_literal_case_rejects_non_none_variant_member(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: NoneType | int64 = 7
+                match value:
+                    case None:
+                        return 0
+                    case _:
+                        return 42
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_none_literal_variant_inactive"), 42)
+
+    def test_match_tuple_literal_subpattern_compares_variant_member(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: tuple[int64 | str] = (41,)
+                match value:
+                    case (41,):
+                        return 42
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_tuple_variant_literal"), 42)
+
+    def test_match_tuple_literal_subpattern_rejects_inactive_variant_member(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: tuple[int64 | str] = ("41",)
+                match value:
+                    case (41,):
+                        return 0
+                    case _:
+                        return 42
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_tuple_variant_literal_inactive"), 42)
+
+    def test_match_tuple_type_subpattern_unwraps_variant_member_binding(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: tuple[int64 | str] = (41,)
+                match value:
+                    case (int64 as item,):
+                        return item + 1
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_tuple_variant_type_binding"), 42)
+
+    def test_match_tuple_type_subpattern_rejects_inactive_variant_member(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: tuple[int64 | str] = ("41",)
+                match value:
+                    case (int64 as item,):
+                        return item
+                    case _:
+                        return 42
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_tuple_variant_type_inactive"), 42)
+
+    def test_match_class_field_literal_subpattern_compares_variant_member(self):
+        module, ir = compile_source("""
+            class Box:
+                value: int64 | str
+
+                def __init__(self):
+                    self.value = 41
+
+            def main() -> int64:
+                box = Box()
+                match box:
+                    case Box(value: 41):
+                        return 42
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_class_field_variant_literal"), 42)
+
+    def test_match_class_field_literal_subpattern_rejects_inactive_variant_member(self):
+        module, ir = compile_source("""
+            class Box:
+                value: int64 | str
+
+                def __init__(self):
+                    self.value = "41"
+
+            def main() -> int64:
+                box = Box()
+                match box:
+                    case Box(value: 41):
+                        return 0
+                    case _:
+                        return 42
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_class_field_variant_literal_inactive"), 42)
+
+    def test_match_class_field_type_subpattern_unwraps_variant_member_binding(self):
+        module, ir = compile_source("""
+            class Box:
+                value: int64 | str
+
+                def __init__(self):
+                    self.value = 41
+
+            def main() -> int64:
+                box = Box()
+                match box:
+                    case Box(value: int64 as item):
+                        return item + 1
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_class_field_variant_type_binding"), 42)
+
+    def test_match_class_field_type_subpattern_rejects_inactive_variant_member(self):
+        module, ir = compile_source("""
+            class Box:
+                value: int64 | str
+
+                def __init__(self):
+                    self.value = "41"
+
+            def main() -> int64:
+                box = Box()
+                match box:
+                    case Box(value: int64 as item):
+                        return item
+                    case _:
+                        return 42
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_class_field_variant_type_inactive"), 42)
+
+    def test_match_tuple_nested_tuple_subpattern_matches_variant_member(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: tuple[tuple[int64] | str] = ((41,),)
+                match value:
+                    case ((int64 as item,),):
+                        return item + 1
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_tuple_nested_tuple_variant_member"), 42)
+
+    def test_match_tuple_nested_tuple_subpattern_rejects_inactive_variant_member(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: tuple[tuple[int64] | str] = ("41",)
+                match value:
+                    case ((int64 as item,),):
+                        return item
+                    case _:
+                        return 42
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_tuple_nested_tuple_variant_inactive"), 42)
+
+    def test_match_class_nested_class_subpattern_matches_variant_member(self):
+        module, ir = compile_source("""
+            class Cell:
+                value: int64
+
+                def __init__(self):
+                    self.value = 41
+
+            class Box:
+                cell: Cell | str
+
+                def __init__(self):
+                    self.cell = Cell()
+
+            def main() -> int64:
+                box = Box()
+                match box:
+                    case Box(cell: Cell(value as item)):
+                        return item + 1
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_class_nested_class_variant_member"), 42)
+
+    def test_match_class_nested_class_subpattern_rejects_inactive_variant_member(self):
+        module, ir = compile_source("""
+            class Cell:
+                value: int64
+
+                def __init__(self):
+                    self.value = 0
+
+            class Box:
+                cell: Cell | str
+
+                def __init__(self):
+                    self.cell = "41"
+
+            def main() -> int64:
+                box = Box()
+                match box:
+                    case Box(cell: Cell(value as item)):
+                        return item
+                    case _:
+                        return 42
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_class_nested_class_variant_inactive"), 42)
+
+    def test_match_tuple_class_subpattern_matches_class_element(self):
+        module, ir = compile_source("""
+            class Cell:
+                value: int64
+
+                def __init__(self):
+                    self.value = 41
+
+            def main() -> int64:
+                value = (Cell(),)
+                match value:
+                    case (Cell(value as item),):
+                        return item + 1
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_tuple_class_subpattern"), 42)
+
+    def test_match_tuple_class_subpattern_matches_variant_member(self):
+        module, ir = compile_source("""
+            class Cell:
+                value: int64
+
+                def __init__(self):
+                    self.value = 41
+
+            def main() -> int64:
+                value: tuple[Cell | str] = (Cell(),)
+                match value:
+                    case (Cell(value as item),):
+                        return item + 1
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_tuple_class_variant_member"), 42)
+
+    def test_match_tuple_class_subpattern_rejects_inactive_variant_member(self):
+        module, ir = compile_source("""
+            class Cell:
+                value: int64
+
+                def __init__(self):
+                    self.value = 0
+
+            def main() -> int64:
+                value: tuple[Cell | str] = ("41",)
+                match value:
+                    case (Cell(value as item),):
+                        return item
+                    case _:
+                        return 42
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_tuple_class_variant_inactive"), 42)
+
+    def test_match_tuple_none_literal_subpattern_uses_variant_tag_only(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: tuple[NoneType | int64] = (None,)
+                match value:
+                    case (None,):
+                        return 42
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_tuple_none_variant_literal"), 42)
 
     def test_match_type_case_uses_variant_tag(self):
         module, ir = compile_source("""
@@ -115,6 +1130,56 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         self.assertIn("variant_tag", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_union_type_binding_subject"), 42)
+
+    def test_isinstance_narrows_named_variant_in_then_body(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                item: int64 | str = 41
+                if isinstance(item, int64):
+                    return item + 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "isinstance_narrows_named_variant"), 42)
+
+    def test_match_union_binding_can_be_narrowed_by_isinstance(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value: int64 | str = 41
+                match value:
+                    case int64 | str as item:
+                        if isinstance(item, int64):
+                            return item + 1
+                        return 0
+                return -1
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_union_binding_isinstance_narrows"), 42)
+
+    def test_isinstance_narrows_named_class_variant_in_then_body(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    self.value = 42
+
+                def score(self) -> int64:
+                    return self.value
+
+            class Other:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                item: variant[Box, Other] = Box()
+                if isinstance(item, Box):
+                    return item.score()
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "isinstance_narrows_named_class_variant"), 42)
 
     def test_match_type_case_narrows_named_variant_subject_in_body(self):
         module, ir = compile_source("""
@@ -2450,6 +3515,31 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                     return outer
             """)
 
+    def test_sequential_outer_read_then_local_write_of_same_name_is_ambiguous(self):
+        with self.assertRaisesRegex(ModuleLoadError, "ambiguous|outer|local"):
+            compile_source("""
+                outer: int64 = 1
+
+                def main() -> int64:
+                    y = outer
+                    outer = 2
+                    return y
+            """)
+
+    def test_sequential_outer_read_then_local_destructure_write_is_ambiguous(self):
+        with self.assertRaisesRegex(ModuleLoadError, "ambiguous|outer|local"):
+            compile_source("""
+                outer: int64 = 1
+
+                def pair() -> tuple[int64, int64]:
+                    return 2, 3
+
+                def main() -> int64:
+                    y = outer
+                    outer, other = pair()
+                    return y
+            """)
+
     def test_global_declaration_resolves_branch_outer_read_write_ambiguity(self):
         module, ir = compile_source("""
             outer: int64 = 1
@@ -2466,6 +3556,20 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "global_branch_disambiguates"), 1)
+
+    def test_global_declaration_resolves_sequential_outer_read_write_ambiguity(self):
+        module, ir = compile_source("""
+            outer: int64 = 1
+
+            def main() -> int64:
+                global outer
+                y = outer
+                outer = 2
+                return y
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "global_sequential_disambiguates"), 1)
 
     def test_nonlocal_declaration_resolves_branch_outer_read_write_ambiguity(self):
         module, ir = compile_source("""
@@ -2577,6 +3681,101 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         self.assertIsNotNone(module)
 
+    def test_static_isinstance_subclass_unreachable_else_does_not_trigger_outer_read_local_write_ambiguity(self):
+        module = load_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+            class Child(Base):
+                def __init__(self):
+                    pass
+
+            outer: int64 = 1
+
+            def main() -> int64:
+                subject = Child()
+                if isinstance(subject, Base):
+                    y = outer
+                else:
+                    outer = 2
+                return y
+        """)
+
+        self.assertIsNotNone(module)
+
+    def test_static_isinstance_unrelated_class_unreachable_then_does_not_trigger_outer_read_local_write_ambiguity(self):
+        module = load_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+            class Other:
+                def __init__(self):
+                    pass
+
+            outer: int64 = 1
+
+            def main() -> int64:
+                subject = Other()
+                outer: int64
+                if isinstance(subject, Base):
+                    y = outer
+                else:
+                    outer = 2
+                return outer
+        """)
+
+        self.assertIsNotNone(module)
+
+    def test_static_isinstance_protocol_unreachable_else_does_not_trigger_outer_read_local_write_ambiguity(self):
+        module = load_source("""
+            protocol Scored:
+                def score(self) -> int64
+
+            class Box:
+                def __init__(self):
+                    pass
+
+                def score(self) -> int64:
+                    return 1
+
+            outer: int64 = 1
+
+            def main() -> int64:
+                subject = Box()
+                if isinstance(subject, Scored):
+                    y = outer
+                else:
+                    outer = 2
+                return y
+        """)
+
+        self.assertIsNotNone(module)
+
+    def test_static_isinstance_protocol_unreachable_then_does_not_trigger_outer_read_local_write_ambiguity(self):
+        module = load_source("""
+            protocol Scored:
+                def score(self) -> int64
+
+            class Rock:
+                def __init__(self):
+                    pass
+
+            outer: int64 = 1
+
+            def main() -> int64:
+                subject = Rock()
+                outer: int64
+                if isinstance(subject, Scored):
+                    y = outer
+                else:
+                    outer = 2
+                return outer
+        """)
+
+        self.assertIsNotNone(module)
+
     def test_static_boolean_unreachable_then_does_not_trigger_outer_read_local_write_ambiguity(self):
         module = load_source("""
             outer: int64 = 1
@@ -2610,6 +3809,47 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "local_predecl_branch_disambiguates"), 1)
 
+    def test_predeclared_local_resolves_sequential_outer_read_write_ambiguity(self):
+        module, ir = compile_source("""
+            outer: int64 = 1
+
+            def main() -> int64:
+                outer: int64
+                outer = 2
+                return outer
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_predecl_sequential_disambiguates"), 2)
+
+    def test_unreachable_after_return_does_not_trigger_sequential_outer_read_local_write_ambiguity(self):
+        module, ir = compile_source("""
+            outer: int64 = 1
+
+            def main() -> int64:
+                y = outer
+                return y
+                outer = 2
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "return_unreachable_outer_write"), 1)
+
+    def test_unreachable_after_while_true_return_does_not_trigger_sequential_outer_read_local_write_ambiguity(self):
+        module, ir = compile_source("""
+            outer: int64 = 1
+
+            def main() -> int64:
+                while True:
+                    y = outer
+                    return y
+                outer = 2
+                return 3
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "while_true_return_unreachable_outer_write"), 1)
+
     def test_try_except_outer_read_and_local_write_of_same_name_is_ambiguous(self):
         with self.assertRaisesRegex(ModuleLoadError, "ambiguous|outer|local"):
             compile_source("""
@@ -2621,6 +3861,19 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                     except RuntimeError:
                         outer = 2
                     return outer
+            """)
+
+    def test_try_finally_outer_read_then_local_write_of_same_name_is_ambiguous(self):
+        with self.assertRaisesRegex(ModuleLoadError, "ambiguous|outer|local"):
+            compile_source("""
+                outer: int64 = 1
+
+                def main() -> int64:
+                    try:
+                        y = outer
+                    finally:
+                        outer = 2
+                    return y
             """)
 
     def test_global_declaration_resolves_try_except_outer_read_write_ambiguity(self):

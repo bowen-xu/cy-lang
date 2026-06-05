@@ -69,6 +69,8 @@ class TopLevelNameBindingMixin:
         return None
 
     def _register_function_binding(self, scope: HirScope, func: HirFunction) -> None:
+        if self._is_generated_function_instance(func):
+            return
         source_name = func.source_name or func.name
         mode = "append" if "overload" in func.decorators else "replace"
         apply_binding_to_scope(scope, ScopeBinding(source_name, mode, func))
@@ -79,6 +81,7 @@ class TopLevelNameBindingMixin:
         scope = HirScope(parent=None)
         for name in (
             "print", "isinstance", "type", "hasattr", "len", "range",
+            "alloc", "dealloc",
             "int8", "int16", "int32", "int64",
             "uint8", "uint16", "uint32", "uint64",
             "float32", "float64", "bool", "str",
@@ -100,6 +103,8 @@ class TopLevelNameBindingMixin:
         groups: dict[str, list[HirFunction]] = {}
         for node in nodes:
             if isinstance(node, HirFunction):
+                if self._is_generated_function_instance(node):
+                    continue
                 node.source_name = node.source_name or node.name
                 groups.setdefault(node.source_name, []).append(node)
         for source_name, funcs in groups.items():
@@ -107,3 +112,15 @@ class TopLevelNameBindingMixin:
                 continue
             for index, func in enumerate(funcs, start=1):
                 func.name = f"{source_name}__ov{index}"
+
+    def _is_generated_function_instance(self, func: HirFunction) -> bool:
+        return any(
+            bool(getattr(func, marker, False))
+            for marker in (
+                "_monomorphized",
+                "_duck_param_instance",
+                "_union_param_instance",
+                "_varargs_instance",
+                "_kwargs_instance",
+            )
+        )

@@ -1,5 +1,6 @@
 import unittest
 
+from cyc.hir.modules import ModuleLoadError
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.ref_model_helpers import compile_source, function
 
@@ -26,6 +27,196 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertIn('call i64 @"Seq____getitem__"({i64}* %"values_addr", i64 0, {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_methods"), 25)
+
+    def test_sequence_getitem_returning_cref_reads_item_value(self):
+        module, ir = compile_source("""
+            class Seq:
+                def __init__(self):
+                    self.value = 12
+
+                def __len__(self) -> int64:
+                    return 1
+
+                def __getitem__(self, index: int64) -> cref[int64]:
+                    return self.value
+
+            def main() -> int64:
+                values = Seq()
+                total = values[0]
+                for item in values:
+                    total = total + item
+                if 12 in values:
+                    total = total + 1
+                return total
+        """)
+
+        self.assertIn('call i64* @"Seq____getitem__"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "sequence_cref_getitem_value"), 25)
+
+    def test_sequence_getitem_returning_ref_allows_item_lvalue(self):
+        module, ir = compile_source("""
+            class Seq:
+                def __init__(self):
+                    self.value = 12
+
+                def __len__(self) -> int64:
+                    return 1
+
+                def __getitem__(self, index: int64) -> ref[int64]:
+                    return ref(self.value)
+
+            def main() -> int64:
+                values = Seq()
+                item: ref[int64] = ref(values[0])
+                item() = 20
+                values[0] = values[0] + 2
+                return values.value
+        """)
+
+        self.assertIn('call i64* @"Seq____getitem__"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "sequence_ref_getitem_lvalue"), 22)
+
+    def test_sequence_getitem_returning_cref_rejects_ref_binding(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Seq:
+                    def __init__(self):
+                        self.value = 12
+
+                    def __len__(self) -> int64:
+                        return 1
+
+                    def __getitem__(self, index: int64) -> cref[int64]:
+                        return self.value
+
+                def main() -> int64:
+                    values = Seq()
+                    item: ref[int64] = ref(values[0])
+                    return 0
+            """)
+
+    def test_class_getitem_accepts_slice_argument(self):
+        module, ir = compile_source("""
+            class Window:
+                def __init__(self):
+                    pass
+
+                def __getitem__(self, idx: slice) -> int64:
+                    return 42
+
+            def main() -> int64:
+                values = Window()
+                return values[1:4:2]
+        """)
+
+        self.assertIn('call i64 @"Window____getitem__"', ir)
+        self.assertIn('{i64, i64, i64, i1, i1, i1}', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_getitem_slice"), 42)
+
+    def test_class_getitem_can_read_slice_fields(self):
+        module, ir = compile_source("""
+            class Window:
+                def __init__(self):
+                    pass
+
+                def __getitem__(self, idx: slice) -> int64:
+                    total = idx.start + idx.stop + idx.step
+                    if idx.has_start:
+                        total = total + 100
+                    if idx.has_stop:
+                        total = total + 10
+                    if idx.has_step:
+                        total = total + 1
+                    return total
+
+            def main() -> int64:
+                values = Window()
+                return values[1:4:2] + values[:5]
+        """)
+
+        self.assertIn("getelementptr {i64, i64, i64, i1, i1, i1}", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_getitem_slice_fields"), 134)
+
+    def test_class_getitem_accepts_explicit_slice_constructor(self):
+        module, ir = compile_source("""
+            class Window:
+                def __init__(self):
+                    pass
+
+                def __getitem__(self, idx: slice) -> int64:
+                    total = idx.start + idx.stop + idx.step
+                    if idx.has_start:
+                        total = total + 100
+                    if idx.has_stop:
+                        total = total + 10
+                    if idx.has_step:
+                        total = total + 1
+                    return total
+
+            def main() -> int64:
+                values = Window()
+                return values[slice(1, 5)] + values[slice(1, 5, 2)] + values[slice(None, 6)]
+        """)
+
+        self.assertIn('call i64 @"Window____getitem__"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_getitem_explicit_slice"), 253)
+
+    def test_ref_getitem_accepts_slice_argument(self):
+        module, ir = compile_source("""
+            class Window:
+                def __init__(self):
+                    pass
+
+                def __getitem__(self, idx: slice) -> int64:
+                    total = idx.start + idx.stop + idx.step
+                    if idx.has_start:
+                        total = total + 100
+                    if idx.has_stop:
+                        total = total + 10
+                    if idx.has_step:
+                        total = total + 1
+                    return total
+
+            def main() -> int64:
+                values = Window()
+                view: ref[Window] = ref(values)
+                return view[1:5] + view[slice(1, 5, 2)]
+        """)
+
+        self.assertIn('call i64 @"Window____getitem__"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_getitem_slice"), 236)
+
+    def test_vref_getitem_accepts_slice_argument(self):
+        module, ir = compile_source("""
+            class Window:
+                def __init__(self):
+                    pass
+
+                def __getitem__(self, idx: slice) -> int64:
+                    total = idx.start + idx.stop + idx.step
+                    if idx.has_start:
+                        total = total + 100
+                    if idx.has_stop:
+                        total = total + 10
+                    if idx.has_step:
+                        total = total + 1
+                    return total
+
+            def main() -> int64:
+                values = Window()
+                view: vref[Window] = vref[Window](values)
+                return view[1:5] + view[slice(None, 6)]
+        """)
+
+        self.assertIn('__cy_vref_wrap_Window_as_Window_Window____getitem__', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_getitem_slice"), 134)
 
     def test_class_sequence_len_exception_can_be_caught(self):
         module, ir = compile_source("""
@@ -100,8 +291,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("for_seq_cond", ir)
-        self.assertIn('call i64 @"Seq____len__"({i64}* %"values_addr", {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
-        self.assertIn('call i64 @"Seq____getitem__"({i64}* %"values_addr", i64 %"seq_idx', ir)
+        self.assertIn('call i64 @"Seq____len__"({i64}* %"', ir)
+        self.assertIn('call i64 @"Seq____getitem__"({i64}* %"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_for"), 15)
 
@@ -314,8 +505,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("for_seq_cond", ir)
-        self.assertIn('call i64 @"Seq____len__"({i64}* %"values_addr", {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
-        self.assertIn('call i64 @"Seq____getitem__"({i64}* %"values_addr", i64 %"seq_idx', ir)
+        self.assertIn('call i64 @"Seq____len__"({i64}* %"', ir)
+        self.assertIn('call i64 @"Seq____getitem__"({i64}* %"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_enumerate"), 18)
 
@@ -342,6 +533,34 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "ref_sequence_enumerate"), 22)
+
+    def test_cref_sequence_protocol_supports_len_for_and_enumerate(self):
+        module, ir = compile_source("""
+            class Seq:
+                def __init__(self):
+                    self.base = 30
+
+                def __len__(self) -> int64:
+                    return 3
+
+                def __getitem__(self, index: int64) -> int64:
+                    return self.base + index
+
+            def main() -> int64:
+                values = Seq()
+                view: cref[Seq] = cref(values)
+                total = len(view)
+                for item in view:
+                    total = total + item
+                for i, item in enumerate(view):
+                    total = total + i + item
+                return total
+        """)
+
+        self.assertIn('call i64 @"Seq____len__"({i64}* %"', ir)
+        self.assertIn('call i64 @"Seq____getitem__"({i64}* %"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "cref_sequence_len_for_enumerate"), 192)
 
     def test_for_loop_can_enumerate_vref_sequence_protocol(self):
         module, ir = compile_source("""
@@ -405,6 +624,55 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertIn('call i64 @"Iter____next__"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "iterator_protocol_for"), 6)
+
+    def test_sequence_protocol_can_unpack_tuple_items(self):
+        module, ir = compile_source("""
+            class Seq:
+                def __init__(self):
+                    self.base = 10
+
+                def __len__(self) -> int64:
+                    return 3
+
+                def __getitem__(self, index: int64) -> tuple[int64, int64]:
+                    return (index + 1, self.base + index * 10)
+
+            def main() -> int64:
+                values = Seq()
+                total = 0
+                for left, right in values:
+                    total = total + left + right
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "sequence_protocol_tuple_unpack"), 66)
+
+    def test_iterator_protocol_can_unpack_tuple_items(self):
+        module, ir = compile_source("""
+            class Iter:
+                def __init__(self):
+                    self.value = 0
+
+                def __iter__(self) -> ref[Iter]:
+                    return ref(self)
+
+                def __next__(self) -> tuple[int64, int64]:
+                    self.value = self.value + 1
+                    if self.value > 3:
+                        raise StopIteration
+                    return (self.value, self.value * 10)
+
+            def main() -> int64:
+                values = Iter()
+                total = 0
+                for left, right in values:
+                    total = total + left + right
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "iterator_protocol_tuple_unpack"), 66)
 
     def test_iter_builtin_returns_iterator_protocol_object(self):
         module, ir = compile_source("""

@@ -677,6 +677,32 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             with self.assertRaises(ModuleLoadError):
                 load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
 
+    def test_wildcard_import_hides_private_names(self):
+        base_source = textwrap.dedent("""
+            def _secret() -> int64:
+                return 13
+
+            def value() -> int64:
+                return 42
+        """)
+        user_source = textwrap.dedent("""
+            from base import *
+
+            def main() -> int64:
+                return _secret()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            with self.assertRaises(ModuleLoadError):
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
     def test_local_plain_function_can_shadow_module_overload(self):
         source = textwrap.dedent("""
             @overload
@@ -888,6 +914,58 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         str_call = returned_call(function(module, "use_str"))
         self.assertTrue(int_call.resolved_func.name.startswith("pick__ov2"))
         self.assertTrue(str_call.resolved_func.name.startswith("pick__ov1"))
+
+    def test_class_generic_constraint_filters_overload_candidates_nominally(self):
+        source = textwrap.dedent("""
+            class Animal:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            class Dog(Animal):
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 2
+
+            class Plain:
+                def __init__(self):
+                    pass
+
+            @overload
+            def pick[T](x: T) -> int64:
+                return 1
+
+            @overload
+            def pick[T: Animal](x: T) -> int64:
+                return x.speak()
+
+            def use_dog() -> int64:
+                return pick(Dog())
+
+            def use_plain() -> int64:
+                return pick(Plain())
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "class_generic_constraints.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        dog_call = returned_call(function(module, "use_dog"))
+        plain_call = returned_call(function(module, "use_plain"))
+        self.assertTrue(dog_call.resolved_func.name.startswith("pick__ov2"))
+        self.assertTrue(plain_call.resolved_func.name.startswith("pick__ov1"))
 
     def test_protocol_generic_constraint_filters_overload_candidates_structurally(self):
         source = textwrap.dedent("""

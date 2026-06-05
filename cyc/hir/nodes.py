@@ -251,6 +251,7 @@ class HirGenericClassConsExpr(HirExpression):
     type_args: list[HirType] = field(default_factory=list)
     args: list[HirExpression] = field(default_factory=list)
     kwargs: dict[str, HirExpression] = field(default_factory=dict)
+    kw_unpack_args: list["HirKwStarArg"] = field(default_factory=list)
     resolved_call: HirExpression | None = None
 
     def __repr__(self):
@@ -315,11 +316,24 @@ class HirCall(HirExpression):
     callee: HirExpression
     args: list[HirExpression]
     kwargs: dict[str, HirExpression] = field(default_factory=dict)
+    kw_unpack_args: list["HirKwStarArg"] = field(default_factory=list)
     resolved_func: Any = None  # HirFunction after resolution
     concrete_types: list[HirType] | None = None
 
     def __repr__(self):
         return f"Call({self.callee})"
+
+
+@dataclass
+class HirStarArg(HirExpression):
+    """Call argument unpacking: f(*value)."""
+    value: HirExpression
+
+
+@dataclass
+class HirKwStarArg(HirExpression):
+    """Keyword call argument unpacking: f(**value)."""
+    value: HirExpression
 
 
 @dataclass
@@ -455,6 +469,7 @@ class HirNewExpr(HirExpression):
     target_type: HirType
     args: list[HirExpression] = field(default_factory=list)
     kwargs: dict[str, HirExpression] = field(default_factory=dict)
+    kw_unpack_args: list[HirExpression] = field(default_factory=list)
     placement: HirExpression | None = None
     resolved_ctor: Any = None
 
@@ -491,6 +506,18 @@ class HirTypeExpr(HirExpression):
 
     def __repr__(self):
         return f"type({self.expr})"
+
+
+@dataclass
+class HirGenericClassTypeObjectExpr(HirExpression):
+    """Runtime type object value for an explicit generic class instance type."""
+    class_name: str
+    type_args: list[HirType] = field(default_factory=list)
+    resolved_class: Any = None
+
+    def __repr__(self):
+        args = ", ".join(repr(arg) for arg in self.type_args)
+        return f"type_object({self.class_name}[{args}])"
 
 
 # ============================================================

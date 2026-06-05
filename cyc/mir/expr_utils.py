@@ -14,6 +14,9 @@ class ExpressionHelperMixin:
     def _get_field_idx(self, attr: HirAttr) -> int:
         """Resolve field name to index from class definition."""
         field_name = attr.name
+        slice_idx = self._slice_field_idx(attr.obj, field_name)
+        if slice_idx is not None:
+            return slice_idx
         exception_record_idx = self._exception_record_field_idx(attr.obj, field_name)
         if exception_record_idx is not None:
             return exception_record_idx
@@ -31,6 +34,43 @@ class ExpressionHelperMixin:
             classes = ', '.join(name for name, _ in matches)
             raise AttributeError(f"Ambiguous field {field_name}; found in {classes}")
         raise AttributeError(f"Unknown field {field_name}")
+
+    def _class_field_type_for_attr(self, attr: HirAttr):
+        field_name = attr.name
+        if self._slice_field_idx(attr.obj, field_name) is not None:
+            return None
+        if self._exception_record_field_idx(attr.obj, field_name) is not None:
+            return None
+        cls_name = self._class_hint_for_expr(attr.obj)
+        if cls_name:
+            cls = self._classes.get(cls_name)
+            fields = getattr(cls, "_field_types", {}) if cls is not None else {}
+            return fields.get(field_name)
+
+        matches = []
+        for name, cls in self._classes.items():
+            fields = getattr(cls, "_field_types", {}) or {}
+            if field_name in fields:
+                matches.append((name, fields[field_name]))
+        if len(matches) == 1:
+            return matches[0][1]
+        return None
+
+    def _slice_field_idx(self, obj: HirExpression, field_name: str) -> int | None:
+        obj_type = self._canonical_type(getattr(obj, "resolved_type", None))
+        if not isinstance(obj_type, HirUnresolvedType) or obj_type.name != "slice":
+            return None
+        indexes = {
+            "start": 0,
+            "stop": 1,
+            "step": 2,
+            "has_start": 3,
+            "has_stop": 4,
+            "has_step": 5,
+        }
+        if field_name not in indexes:
+            raise AttributeError(f"slice has no field {field_name}")
+        return indexes[field_name]
 
     def _exception_record_field_idx(self, obj: HirExpression, field_name: str) -> int | None:
         obj_type = self._canonical_type(getattr(obj, "resolved_type", None))
@@ -55,6 +95,9 @@ class ExpressionHelperMixin:
             var = self._var_map.get(expr.name)
             if var and getattr(var, 'type_hint', None):
                 return var.type_hint
+            for param in getattr(self._current_func, "params", []):
+                if param.name == f"%{expr.name}" and getattr(param, "type_hint", None):
+                    return param.type_hint
             if expr.resolved_type and isinstance(expr.resolved_type, HirUnresolvedType):
                 return expr.resolved_type.name if expr.resolved_type.name in self._class_fields else None
         if isinstance(expr, HirAttr):

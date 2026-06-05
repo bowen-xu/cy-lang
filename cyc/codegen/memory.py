@@ -7,7 +7,7 @@ import sys
 import llvmlite.ir as ll
 
 from cyc.hir.nodes import HirFuncType, HirRefType, HirTupleType
-from cyc.mir.ir import Opcode
+from cyc.mir.ir import MirOperand, Opcode
 
 
 class MemoryCodegenMixin:
@@ -19,7 +19,10 @@ class MemoryCodegenMixin:
         Opcode.LOAD,
         Opcode.PTR_ADD,
         Opcode.PTR_DIFF,
+        Opcode.RAW_ALLOC,
+        Opcode.RAW_DEALLOC,
         Opcode.GEP,
+        Opcode.SLICE_NEW,
         Opcode.CLASS_BASE_ADDR,
     }
 
@@ -36,11 +39,34 @@ class MemoryCodegenMixin:
             self._emit_ptr_add(instr)
         elif instr.opcode == Opcode.PTR_DIFF:
             self._emit_ptr_diff(instr)
+        elif instr.opcode == Opcode.RAW_ALLOC:
+            self._emit_raw_alloc(instr)
+        elif instr.opcode == Opcode.RAW_DEALLOC:
+            self._emit_raw_dealloc(instr)
         elif instr.opcode == Opcode.GEP:
             self._emit_gep(instr)
+        elif instr.opcode == Opcode.SLICE_NEW:
+            self._emit_slice_new(instr)
         elif instr.opcode == Opcode.CLASS_BASE_ADDR:
             self._emit_class_base_addr(instr)
         return True
+
+    def _emit_slice_new(self, instr) -> None:
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        slice_type = self._llvm_type(instr.dest.type)
+        value = ll.Constant(slice_type, None)
+        for index, key in enumerate(("start", "stop", "step")):
+            part = meta.get(key)
+            if part is None:
+                field = ll.Constant(self._int64, 0)
+            else:
+                field = self._get_operand(MirOperand(kind="var", value=part))
+                field = self._coerce_value_to_type(field, self._int64)
+            value = self._builder.insert_value(value, field, index, name=f"{instr.dest.name.strip('%')}_{key}")
+        for index, key in enumerate(("has_start", "has_stop", "has_step"), start=3):
+            field = ll.Constant(self._int1, 1 if meta.get(key) else 0)
+            value = self._builder.insert_value(value, field, index, name=f"{instr.dest.name.strip('%')}_{key}")
+        self._bind_mir_var(instr.dest, value)
 
     def _emit_alloca(self, instr) -> None:
         var_name = instr.dest.name.strip("%")
@@ -171,6 +197,37 @@ class MemoryCodegenMixin:
         elem_size = self._abi_sizeof(left.type.pointee)
         result = self._builder.sdiv(byte_diff, ll.Constant(self._int64, elem_size), name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, result)
+
+    def _emit_raw_alloc(self, instr) -> None:
+        count = self._get_operand(instr.lhs)
+        if not isinstance(count.type, ll.IntType):
+            raise TypeError(f"alloc count must be integer, got {count.type}")
+        if count.type.width != self._int64.width:
+            count = self._coerce_value_to_type(count, self._int64)
+        elem_type = instr.rhs.value if instr.rhs is not None else None
+        llvm_elem_type = self._llvm_type(elem_type)
+        if isinstance(llvm_elem_type, ll.VoidType):
+            llvm_elem_type = self._int8
+        raw = self._builder.call(
+            self._llvm_module.get_global("cy_alloc"),
+            [ll.Constant(self._int64, self._abi_sizeof(llvm_elem_type)), count],
+            name=f"{instr.dest.name.strip('%')}_raw",
+        )
+        result_type = self._llvm_type(instr.dest.type)
+        result = self._builder.bitcast(raw, result_type, name=instr.dest.name.strip("%"))
+        self._bind_mir_var(instr.dest, result)
+
+    def _emit_raw_dealloc(self, instr) -> None:
+        ptr = self._get_operand(instr.lhs)
+        if isinstance(ptr.type, ll.IntType):
+            self._trap_if_null(ptr, "null_dealloc")
+            ptr = self._builder.inttoptr(ptr, ll.PointerType(self._int8))
+        elif self._is_nullable_ref_value(ptr):
+            self._trap_if_null(ptr, "null_dealloc")
+        if not hasattr(ptr.type, "pointee"):
+            raise TypeError(f"dealloc requires pointer, got {ptr.type}")
+        raw = self._builder.bitcast(ptr, ll.PointerType(self._int8), name="raw_dealloc_ptr")
+        self._builder.call(self._llvm_module.get_global("cy_dealloc"), [raw])
 
     def _emit_gep(self, instr) -> None:
         ptr = self._get_operand(instr.lhs)

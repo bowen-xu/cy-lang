@@ -18,15 +18,13 @@ class IteratorLoopLoweringMixin:
     """Lower `__iter__`/`__next__` loops with StopIteration termination."""
 
     def _lower_for_iterator_protocol(self, stmt: HirFor, iterable_type: HirType) -> None:
-        if len(stmt.targets) != 1:
-            raise TypeError("for over iterator protocol expects one target")
         iter_obj = self._lower_iterator_object(stmt.iterable, stmt._iterator_iter_func)
         value_type = self._iterator_next_value_type(stmt._iterator_next_func)
         self._lower_iterator_loop(
             stmt,
             iter_obj,
             stmt._iterator_next_func,
-            [(stmt.targets[0], value_type, "value")],
+            self._loop_value_target_specs(stmt.targets, value_type, "for over iterator protocol expects one target or tuple-arity targets"),
         )
 
     def _lower_for_enumerate_iterator_protocol(self, stmt: HirFor, source_type: HirType) -> None:
@@ -124,13 +122,12 @@ class IteratorLoopLoweringMixin:
                         lhs=MirOperand(kind="var", value=idx_val),
                         rhs=MirOperand(kind="var", value=target_allocs[target_name]),
                     ))
-        for target_name, _, source in target_specs:
-            if source == "value":
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind="var", value=value_var),
-                    rhs=MirOperand(kind="var", value=target_allocs[target_name]),
-                ))
+        self._store_loop_value_targets(
+            target_specs,
+            target_allocs,
+            value_var,
+            self._iterator_next_value_type(next_method),
+        )
         self._enter_scope()
         for s in stmt.body:
             self._lower_stmt(s)

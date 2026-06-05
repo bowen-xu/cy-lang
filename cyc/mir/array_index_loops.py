@@ -11,14 +11,12 @@ class ArrayIndexLoopLoweringMixin:
 
     def _lower_for_array(self, stmt: HirFor, array_type: HirArrayType):
         """Lower `for x in array[T, N]` to a fixed-size index loop."""
-        if len(stmt.targets) != 1:
-            raise TypeError("for over array expects one target")
         array_var = self._lower_lvalue_addr(stmt.iterable)
         self._lower_array_index_loop(
             stmt,
             array_type,
             array_var,
-            [(stmt.targets[0], array_type.inner, "value")],
+            self._loop_value_target_specs(stmt.targets, array_type.inner, "for over array expects one target or tuple-arity targets"),
         )
 
     def _lower_for_enumerate_array(self, stmt: HirFor, array_type: HirArrayType):
@@ -119,13 +117,7 @@ class ArrayIndexLoopLoweringMixin:
             dest=elem_val,
             lhs=MirOperand(kind='var', value=elem_addr),
         ))
-        for target_name, _, source in target_specs:
-            if source == "value":
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=elem_val),
-                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                ))
+        self._store_loop_value_targets(target_specs, target_allocs, elem_val, array_type.inner)
 
         self._enter_scope()
         for s in stmt.body:

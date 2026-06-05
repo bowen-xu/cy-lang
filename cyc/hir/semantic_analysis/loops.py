@@ -25,9 +25,17 @@ class LoopInferenceMixin:
     def _infer_for_stmt(self, stmt: HirFor) -> None:
         self._infer_expr(stmt.iterable)
         if self._is_enumerate_call(stmt.iterable):
+            original_iterable_arg = stmt.iterable.args[0]
             stmt.iterable.args[0] = self._coerce_cref_rvalue(stmt.iterable.args[0])
+            if stmt.iterable.args[0] is not original_iterable_arg:
+                stmt._cref_protocol_receiver = original_iterable_arg
+            elif getattr(stmt.iterable, "_cref_protocol_receiver", None) is not None:
+                stmt._cref_protocol_receiver = stmt.iterable._cref_protocol_receiver
         else:
+            original_iterable = stmt.iterable
             stmt.iterable = self._coerce_cref_rvalue(stmt.iterable)
+            if stmt.iterable is not original_iterable:
+                stmt._cref_protocol_receiver = original_iterable
         iter_type = self._resolve_type(stmt.iterable.resolved_type)
         target_decls = self._loop_target_decls(stmt)
 
@@ -36,25 +44,25 @@ class LoopInferenceMixin:
         elif self._is_enumerate_call(stmt.iterable):
             self._infer_enumerate_for(stmt, target_decls)
         elif isinstance(iter_type, HirListType):
-            self._infer_single_target_for(stmt, target_decls, iter_type.inner, "for over list expects one target; use enumerate(list) for index and item")
+            self._infer_value_targets_for(stmt, target_decls, iter_type.inner, "for over list expects one target or tuple-arity targets")
         elif self._is_list_iterator_type(iter_type):
-            self._infer_single_target_for(stmt, target_decls, self._list_iterator_value_type(iter_type), "for over list iterator expects one target")
+            self._infer_value_targets_for(stmt, target_decls, self._list_iterator_value_type(iter_type), "for over list iterator expects one target or tuple-arity targets")
         elif isinstance(iter_type, HirDictType):
-            self._infer_single_target_for(stmt, target_decls, iter_type.key, "for over dict expects one key target")
+            self._infer_value_targets_for(stmt, target_decls, iter_type.key, "for over dict expects one key target or tuple-arity key targets")
         elif self._is_dict_iterator_type(iter_type):
-            self._infer_single_target_for(stmt, target_decls, self._dict_iterator_value_type(iter_type), "for over dict iterator expects one target")
+            self._infer_value_targets_for(stmt, target_decls, self._dict_iterator_value_type(iter_type), "for over dict iterator expects one target or tuple-arity key targets")
         elif self._is_dict_view_type(iter_type):
-            self._infer_single_target_for(stmt, target_decls, self._iterable_value_type(iter_type), f"for over {iter_type.name} expects one target")
+            self._infer_dict_view_for(stmt, target_decls, iter_type)
         elif self._is_dict_view_iterator_type(iter_type):
-            self._infer_single_target_for(stmt, target_decls, self._dict_view_iterator_value_type(iter_type), f"for over {iter_type.name} expects one target")
+            self._infer_dict_view_iterator_for(stmt, target_decls, iter_type)
         elif isinstance(iter_type, HirSetType):
-            self._infer_single_target_for(stmt, target_decls, iter_type.inner, "for over set expects one element target")
+            self._infer_value_targets_for(stmt, target_decls, iter_type.inner, "for over set expects one element target or tuple-arity element targets")
         elif self._is_set_iterator_type(iter_type):
-            self._infer_single_target_for(stmt, target_decls, self._set_iterator_value_type(iter_type), "for over set iterator expects one target")
+            self._infer_value_targets_for(stmt, target_decls, self._set_iterator_value_type(iter_type), "for over set iterator expects one target or tuple-arity element targets")
         elif isinstance(iter_type, HirArrayType):
-            self._infer_single_target_for(stmt, target_decls, iter_type.inner, "for over array expects one target")
+            self._infer_value_targets_for(stmt, target_decls, iter_type.inner, "for over array expects one target or tuple-arity targets")
         elif self._is_array_iterator_type(iter_type):
-            self._infer_single_target_for(stmt, target_decls, self._array_iterator_value_type(iter_type), "for over array iterator expects one target")
+            self._infer_value_targets_for(stmt, target_decls, self._array_iterator_value_type(iter_type), "for over array iterator expects one target or tuple-arity targets")
         elif isinstance(iter_type, HirTupleType):
             self._infer_single_target_for(stmt, target_decls, self._iterable_value_type(iter_type), "for over tuple expects one target")
         elif self._is_tuple_iterator_type(iter_type):
@@ -112,7 +120,7 @@ class LoopInferenceMixin:
             len_method, getitem = sequence_methods
             stmt._sequence_len_func = len_method
             stmt._sequence_getitem_func = getitem
-            target_decls[1].resolved_type = self._resolve_type(getitem.return_type) if getitem.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+            target_decls[1].resolved_type = self._sequence_item_type(getitem.return_type)
         elif iterator_methods:
             iter_method, next_method = iterator_methods
             stmt._iterator_iter_func = iter_method
@@ -127,23 +135,67 @@ class LoopInferenceMixin:
         if target_decls:
             target_decls[0].resolved_type = value_type
 
+    def _infer_value_targets_for(self, stmt: HirFor, target_decls: list, value_type: HirType, error_message: str) -> None:
+        if len(stmt.targets) == 1:
+            if target_decls:
+                target_decls[0].resolved_type = value_type
+            return
+        value_type = self._resolve_type(value_type)
+        if not isinstance(value_type, HirTupleType) or len(stmt.targets) != len(value_type.elements):
+            raise self._type_error_cls(error_message)
+        for target_decl, element_type in zip(target_decls, value_type.elements):
+            target_decl.resolved_type = element_type
+
+    def _infer_dict_view_for(self, stmt: HirFor, target_decls: list, view_type: HirType) -> None:
+        if getattr(view_type, "name", None) == "dict.items" and len(stmt.targets) == 2:
+            self._infer_dict_items_targets(target_decls, view_type)
+            return
+        self._infer_value_targets_for(
+            stmt,
+            target_decls,
+            self._iterable_value_type(view_type),
+            f"for over {view_type.name} expects one target or tuple-arity targets",
+        )
+
+    def _infer_dict_view_iterator_for(self, stmt: HirFor, target_decls: list, iterator_type: HirType) -> None:
+        if getattr(iterator_type, "name", None) == "dict.items.iterator" and len(stmt.targets) == 2:
+            self._infer_dict_items_targets(target_decls, iterator_type)
+            return
+        self._infer_value_targets_for(
+            stmt,
+            target_decls,
+            self._dict_view_iterator_value_type(iterator_type),
+            f"for over {iterator_type.name} expects one target or tuple-arity targets",
+        )
+
+    def _infer_dict_items_targets(self, target_decls: list, typ: HirType) -> None:
+        if len(target_decls) < 2:
+            return
+        target_decls[0].resolved_type = getattr(typ, "key", None)
+        target_decls[1].resolved_type = getattr(typ, "value", None)
+
     def _infer_sequence_protocol_for(self, stmt: HirFor, target_decls: list, sequence_methods: tuple) -> None:
-        if len(stmt.targets) != 1:
-            raise self._type_error_cls("for over sequence protocol expects one target")
         len_method, getitem = sequence_methods
         stmt._sequence_len_func = len_method
         stmt._sequence_getitem_func = getitem
-        if target_decls:
-            target_decls[0].resolved_type = self._resolve_type(getitem.return_type) if getitem.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        self._infer_value_targets_for(
+            stmt,
+            target_decls,
+            self._sequence_item_type(getitem.return_type),
+            "for over sequence protocol expects one target or tuple-arity targets",
+        )
 
     def _infer_iterator_protocol_for(self, stmt: HirFor, target_decls: list, iterator_methods: tuple) -> None:
-        if len(stmt.targets) != 1:
-            raise self._type_error_cls("for over iterator protocol expects one target")
         iter_method, next_method = iterator_methods
         stmt._iterator_iter_func = iter_method
         stmt._iterator_next_func = next_method
-        if target_decls:
-            target_decls[0].resolved_type = self._resolve_type(next_method.return_type) if next_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        value_type = self._resolve_type(next_method.return_type) if next_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        self._infer_value_targets_for(
+            stmt,
+            target_decls,
+            value_type,
+            "for over iterator protocol expects one target or tuple-arity targets",
+        )
 
     def _is_enumerate_call(self, expr: HirExpression) -> bool:
         return (

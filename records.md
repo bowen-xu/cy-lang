@@ -25,3 +25,87 @@
 - 补齐 class field 的 variant storage 赋值装箱：字段类型已知为 `variant[...]` 时，`self.field = Member()` 会在 HIR 阶段按字段 storage type 自动装箱，避免后端把 member 地址误当 variant 值存储。
 - 扩展通用地址覆盖 cleanup：字段、list/array/tuple 元素等 lvalue 写入 `variant[...]` 前会先按 runtime tag 清理旧 active member，覆盖 class-value variant 字段和 list 元素重赋值。
 - 修正 type alias 的 union storage 语义：`Alias = A | B` 在声明处规范化为 `variant[A, B]`，用于变量、参数和返回类型时保持 tagged storage；`callable[[A | B], R]` 的参数 union 仍保留 callable 边界 dispatch 语义。
+- 修正 callable union dispatch 实例推断：函数值调用会按 callable 边界把 union 参数装箱为 runtime variant，dispatch 生成的具体参数实例在注册前完整推断，避免实例内 `isinstance` 残留未推断类型而恒 false。
+- 补充 callable union 回归：覆盖间接调用的具体实例中 `isinstance(value, int64)` 需要按实参特化类型重新推断，确保 int 分支可返回参数值本身。
+- 修正 name resolution 静态 `isinstance` 可达性判断：轻量记录变量声明的静态表面类型，并按名义继承链识别 `isinstance(Child(), Base)`，避免不可达分支误触发 outer-read/local-write 歧义检查。
+- 补齐 name resolution 静态 `isinstance` false 路径：当 subject/target 都是已知无关 class 时判定为静态 false，避免不可达 then 分支误参与 outer-read/local-write 歧义检查。
+- 扩展 name resolution 静态 `isinstance` protocol 判断：对无泛型/无关联类型的简单结构协议，按类及基类声明的方法名保守判断 true/false，避免 protocol 不可达分支误触发 outer-read/local-write 歧义检查。
+- 补齐顺序 name resolution 的 outer-read/local-write 歧义检查：同一作用域先读取外层 binding 后再隐式创建同名本地变量会报错，覆盖普通赋值、解构赋值和 `try/finally` 路径；`global`、`nonlocal` 或预声明本地变量仍可显式消歧。
+- 补齐 class `__getitem__(slice)`：非 list 的 slice 下标会优先解析 class `__getitem__(self, idx: slice)` overload；MIR 为 slice 字面量生成 `{start, stop, step, has_start, has_stop, has_step}` 轻量值并按普通 method ABI 传参，避免误入内建 list slice/lvalue 下标路径。
+- 补齐 slice 值字段读取：`idx.start` / `idx.stop` / `idx.step` 读取 int64 槽，`idx.has_start` / `idx.has_stop` / `idx.has_step` 区分省略边界，支持 `__getitem__(idx: slice)` 方法体按传入 slice 参数做用户逻辑。
+- 补齐显式 `slice(...)` 构造表达式：grammar/HIR builder 现在把 `slice(stop)`、`slice(start, stop)`、`slice(start, stop, step)` 统一翻译为 `HirSlice`，并支持 `None` 表示省略边界，使 `obj[slice(...)]` 与 `obj[a:b:c]` 共享后端路径。
+- 补充 `ref` / `vref` 接收者的 slice getitem 回归：覆盖 `ref[Class][a:b]`、`ref[Class][slice(...)]` 和 `vref[Class][a:b]` 调用 `__getitem__(idx: slice)` 的普通/vtable 路径。
+- 补充泛型名义继承约束回归：覆盖 `T: Animal` 按 class 继承链筛选 overload 候选，子类实参命中特化约束，非子类实参回落普通模板。
+- 补齐 generic class type argument 约束/default：`class Box[T: Base]` 实例化会检查显式 type arg 满足约束，尾部 `U: T = T` 这类默认类型参数可由前序绑定替换并补全。
+- 修正泛型类方法 LLVM self ABI：方法声明优先使用 MIR self 参数的 concrete class `type_hint`，避免 `Box__Dog____init__` 这类泛型实例名被按 `Box` 截断，覆盖 `Box[Dog]` 字段内嵌 class value 的读写。
+- 补齐 class body 字段声明语义：类体 `field: T` 现在作为实例字段参与 class layout 和 `_field_types`，`__init__` 对已声明字段会检查赋值兼容性；字段声明 initializer 暂时报错，避免误解为默认初始化。
+- 补齐 class body 字段默认 initializer：`field: T = value` 会按名义基类线性化顺序注入到构造函数开头；无用户 `__init__` 时生成 synthetic 无参构造，覆盖普通构造、`new T()` 和 placement new，并支持存储上下文 `A | B` 的 variant 装箱。
+- 修正 class 字段类型元数据二次推断丢失：class inference 只把基类字段视为 inherited，避免当前类上一轮 `_direct_field_types` 缓存被误当 inherited 后清空，确保 LLVM class layout 保持 variant/声明字段真实类型。
+- 修正 class 字段默认 initializer 的覆盖写入生命周期：注入的默认字段初始化不再清理未初始化 storage，用户 `__init__` 后续覆盖才清理旧值；同类构造赋值可直接构造到目标地址，避免临时值析构/覆盖顺序错乱。
+- 修正 MIR class 字段 lvalue 地址类型：字段 GEP 优先使用 class `_field_types` 与函数参数 `type_hint` 推导真实字段类型，避免 `self.field` 节点残留 `?` 时后端把 variant/class 字段错降为 `i64*`。
+- 补齐 `list[T] + list[T]`：HIR 检查两侧 list 元素类型一致，MIR 新增 `LIST_CONCAT`，LLVM 端创建新 list 并按左右顺序克隆元素，复用 callable/tuple-callable retain 逻辑。
+- 修正模块级泛型函数模板推断时机：未 monomorphize 的泛型函数本体不再按未绑定 `T` 提前推断，调用点按实参生成具体副本后再推断，支持 `def twice[T](x: T) -> T: return x + x` 这类鸭子模板。
+- 扩展泛型函数类型参数推断：从参数注解结构绑定实参类型，支持 `T`、`list[T]`、`dict[K, V]`、tuple/array/ref 形态，并覆盖 keyword 实参的 monomorphization。
+- 补齐省略 `->` 的返回类型推断：函数体出现 value return 时按首个返回值建立返回类型，后续返回按该类型检查；无 value return 仍为 `None`。
+- 增加无注解参数的隐式 duck 函数实例：模块函数、模块属性函数和 class method 会按调用点实参类型生成具体副本并推断 body，原始模板不进入 MIR/codegen。
+- 补充 duck/inferred-return 回归：覆盖 `def add(a, b): return a + b`、`def twice(x): return x + x` 处理 `list[int64]` concat、keyword 实参实例化，以及 `return None` 与 value return 混用诊断。
+- 补齐裸 `return` 语法：grammar/ANTLR 现在允许普通函数和顶层入口中写无表达式 `return`，HIR 继续生成 `HirReturn(value=None)`，并覆盖 inferred-return 的 `None` 返回与 value return 混用诊断。
+- 补齐泛型类型参数 `T()`：monomorphize 后函数体内裸类型参数名会恢复为具体 `type[T]` 对象，无参调用对 primitive/ref-like/container 等走零值，对 class 走默认构造；MIR 跳过原始泛型函数模板，只 lower 具体实例。
+- 修正 method `self` 的 duck 模板判定：无注解的首个 `self` 不再让 synthetic `__init__(self)` 被误判为 duck template，确保 class 字段默认 initializer 生成的默认构造函数会进入 MIR/codegen。
+- 收窄 `self` 跳过规则：只有 class/protocol method 语境下首个 `self` 会从 duck 参数检测中排除，模块级 `def f(self): ...` 仍按普通 duck 参数做调用点实例化。
+- 补齐无约束 generic class 默认类型参数：grammar 支持 `class Box[T = int64]`，HIR builder 正确区分默认值和约束，裸 `Box(...)` 构造可在所有 type args 有默认值时实例化 concrete class。
+- 补齐声明处 direct-init 语法糖：`name: Type(args...)` 会在 HIR builder 中改写为按声明类型构造初始化，覆盖 `array[float64, SIZE]()` 默认初始化和 `array[float64, ...]([values])` 长度推断。
+- 修正文档异常语法模板：普通语句块不支持裸 `...`，示例改用已实现的 `pass`，避免把占位符误读为可编译语法。
+- 补齐 `ref[T][i]` 指针下标：语义上等价于 `(ref_value + i)()`，HIR 要求 index 为 `int64` 并返回 `T`，MIR 复用 `PTR_ADD` 生成元素地址，覆盖读写和 `cref` 只读拒绝回归。
+- 补齐 raw buffer 内建 `alloc(T, count)` / `dealloc(ref)`：HIR 检查 type object 与 ref 参数，MIR/LLVM 复用 `cy_alloc`/`cy_dealloc`，并修正泛型函数体局部类型注解中的 `T` 嵌套替换，覆盖泛型 raw buffer 读写释放回归。
+- 补齐非名字 lvalue typed assignment：支持 `self.field: T = value` / `obj.field: T = value` / `target[i]: T = value` 按声明类型约束目标 storage，泛型类实例化会替换附加声明类型和方法体 type object，覆盖 `Vec[T]` raw buffer 字段与 `cref[T]` 返回路径。
+- 补齐 sequence protocol 的引用返回 item 语义：`__getitem__ -> ref[T]` / `cref[T]` 在普通读、for/enumerate 和 membership 中按 `T` 值使用；`ref[T]` 返回的下标可作为 lvalue 支持赋值和 `ref(obj[i])`，`cref[T]` 返回的下标保持只读并拒绝升级为 `ref`。文档完整 `Vec[T]` 示例同步改为可写 `__getitem__ -> ref[T]`。
+- 补充 module privacy wildcard import 回归：`from mod import *` 与显式/namespace import 一样只导出非 `_` 开头名字，固定 `iter_exported_decls` 的私有名过滤语义。
+- 补充多名义基类混合显式 protocol 实现回归：`class C(A, B, P)` 会保留 `A/B` 的 nominal layout，同时只把 `P` 当作结构化实现检查和 vref interface。
+- 补充 class binary operator overload 回归：覆盖文档列出的 `-`、`*`、`/`、`//`、`%`、`==`、`!=`、`<=`、`>`、`>=` 映射到对应特殊方法并按普通 method ABI 调用。
+- 同步 operator overload 文档表：补齐 `//` / `%` / `!=` / `<=` / `>` / `>=` 到特殊方法名的映射，明确 `//` 使用当前实现的 `__truncdiv__`。
+- 补齐 primitive 整数 `%`：HIR 对整数 primitive 余数表达式返回同符号族最大宽度类型，并继续走 MIR `Opcode.MOD` / LLVM `srem` 或 `urem` numeric lowering；补充 `(20 // 6) * 10 + (20 % 6)` 回归。
+- 补齐静态 `*args` 调用闭环：TypeInferrer 在调用点生成固定 arity varargs 实例，展开 `for x in args` 循环体并重绑实例局部名字，避免模板本体提前推断和旧 name-ref 绑定导致失败；文档同步标明 `**kwargs` catch-all 与 `foo(*dat)` 动态解包仍未实现。
+- 补齐调用点 tuple 解包第一阶段：ANTLR/HIR 支持 `foo(*tuple_name)` 与 `foo(*(literal_tuple))`，type inference 在调用解析前按 tuple arity 展开为普通位置实参并复用 tuple 下标 lowering；文档同步标明任意表达式 `foo(*make_tuple())` 与 `foo(**kw)` 仍未实现。
+- 补齐任意 tuple 表达式调用解包：`foo(*make_tuple())` 会在 HIR call 上生成隐藏 unpack 临时，MIR 在发射调用前 materialize 一次源 tuple，再展开 `_tmp[i]` 作为位置实参，避免重复求值；文档同步保留 `**kwargs` catch-all / `foo(**kw)` 未实现边界。
+- 补齐 `**kwargs: T` catch-all 第一阶段：调用点按实际关键字集合生成固定 key 函数实例，函数体内 `kw["literal"]` rewrite 为对应生成参数；缺失 key、动态 key 和 value 类型不兼容会在 HIR 阶段报错。文档同步保留调用点 `foo(**kw)` 解包未实现边界。
+- 补齐调用点 `foo(**kw)` 静态解包第一阶段：支持 dict literal 和名字绑定 dict literal 展开为普通 keyword，要求 key 为字符串字面量并拒绝重复 keyword；任意运行时 dict 源仍在 HIR 阶段报错。文档同步更新边界。
+- 收口 `foo(**kw)` builder 内部表示：`_visit_arglist` 改为返回独立 `kw_unpack_args`，移除伪 keyword 保留名通道，避免真实参数名 `__cy_kw_unpack_args__` 与内部状态碰撞。
+- 补充 generic class constructor 与声明处 direct-init 的 `**kw` 静态解包回归，锁住 `HirGenericClassConsExpr.kw_unpack_args` 路径不退化成只支持普通函数调用。
+- 修正 generic class concrete 实例的字段声明类型替换：实例化时同步替换 class body `HirVarDecl` 字段和相关类型缓存，避免 `Box[int64]` 方法体内 `self.field` 仍按模板 `T` 检查。
+- 补充 `variant[cref[...]]` 反射回归：覆盖 `isinstance`、`type` 和 `hasattr` 都按 cref member annotation 的对象类型表面处理，与 `ref` / `vref` 文档语义保持一致。
+- 修正 `variant[cref[...]]` 装箱：隐式装箱和显式 `variant[cref[...]](...)` 构造选中 cref member 时都会把可寻址 lvalue 绑定为 `HirCrefExpr`，避免把对象值字节按指针解包导致 variant 方法派发 JIT 崩溃；文档同步列出 cref variant method dispatch。
+- 补充 `variant[cref[...]]` 非 lvalue 负例：显式构造临时 class value 不能绑定为 cref member，防止生成悬垂借用。
+- 补充 `cref[Class]` sequence protocol 回归：覆盖 `len(view)`、`for item in view` 和 `enumerate(view)` 都经由底层 `__len__` / `__getitem__` 只读调用路径；文档同步把 sequence/iterator protocol 接收者列为 class/ref/cref/vref。
+- 修正 typed var declaration 的 `cref[T] = lvalue` 绑定：语义层复用 cref 参数绑定规则生成 `HirCrefExpr`，MIR 层为 ref/cref 构造产生独立 ref-like 地址值，避免把 tuple/aggregate 地址槽污染成 value 类型或把 tuple value 写入 cref 指针槽；覆盖 `cref[tuple]` 的 `len` 和 membership 回归。
+- 补齐 `if isinstance(name, T)` 的第一阶段正向收窄：then/elif body 内同名 variant 会在 HIR/MIR 中按唯一匹配 member 解包为 `T`，支持 `case A | B as item:` 后继续用 `isinstance(item, A)` 细分；当前仅对名字表达式做正向收窄，不做 else 反向排除或复杂布尔组合路径分析。
+- 修正 variant subject 的 literal match：`case 41:` / `case 41 as item:` 会先检查 active tag 是否为 literal 对应 member，再只在 tag 命中时解包比较 literal，避免把整个 variant 直接与 primitive literal 比较导致 LLVM 类型错误；覆盖 active/inactive member 两条路径。
+- 补齐 `NoneType` variant literal match 的无载荷路径：`case None:` 只按 active tag 判断，不对 `NoneType` member 做 void unwrap；`if isinstance(name, NoneType)` 也不建立可读取的窄化视图，避免 LLVM void pointer/unwrap 错误。
+- 泛化 variant literal match 到 tuple/class 子 pattern：tuple 元素和 class 字段若是 `variant[...]`，literal pattern 会先检查 active tag，再按唯一匹配 member 解包比较；`NoneType` 子 pattern 保持 tag-only，无 void unwrap。
+- 补齐 variant 字段/元素的 type 子 pattern：`case (int64 as x,)` 和 `case Box(value: int64 as x)` 这类子 pattern 会按 variant active tag 判断，命中后 unwrap/bind 对应 member，inactive member 正确 fallthrough，不再把整个 variant 存入目标 member slot。
+- 补齐 variant 字段/元素中的嵌套 tuple/class 子 pattern：`case ((int64 as x,),)` 和 `case Box(cell: Cell(value as x))` 会先按 active tag 选择 tuple/class member，再递归执行子 pattern 条件与绑定，inactive member 保持 fallthrough。
+- 补齐 tuple pattern 元素中的 class pattern 语法与 lowering：`case (Cell(value as x),):` 现在可解析为 tuple 元素 class 子 pattern，并复用 class/variant-aware match lowering，覆盖普通 class 元素和 `tuple[Cell | str]` active/inactive member。
+- 补齐 `foo(**runtime_dict)` 第一阶段：当普通函数或 constructor 目标签名已静态确定时，`dict[str, T]` 的 `**kw` 会展开为缺失必需参数的 `kw["param"]` 读取，复用 dict subscript lowering；非 dict 源继续报错，多 overload 动态选择和 `**kwargs` catch-all 仍保持静态 key 集边界。
+- 补充 placement new 的 runtime `**dict` 回归：`new (place) T(**make_dict())` 复用 constructor 目标签名展开缺失 keyword，锁住普通 `new T(**kw)` 外的 placement new 路径。
+- 补齐 `dict.items()` 二目标循环解构：`for key, value in d.items()`、saved items view 和 `iter(d.items())` iterator 会分别绑定 key/value，不再只能先绑定 `tuple[K, V]` 后手动下标读取。
+- 补齐循环的 tuple value 目标解构：list/array/dict.values()、sequence protocol、iterator protocol 及其 saved iterator 在本轮 value 静态类型为 `tuple[...]` 时支持 `for a, b in ...` 按 arity 绑定元素；MIR 统一 spill 本轮 tuple value 后 GEP/LOAD 元素，文档同步说明 enumerate 不扩展为多目标。
+- 补齐运行时 `**dict` 展开到 `**kwargs` catch-all：普通函数调用可把 `dict[str, T]` 作为 catch-all backing，函数体内 `kw["literal"]` 改写为 dict 下标读取，显式 keyword 仍优先走静态生成参数；文档移除该未实现边界。
+- 2026-06-05 10:07: 收紧并补齐运行时 `**dict` 与 overload 的交互：单候选 overload 可按签名展开，多候选 overload 明确报错；同步文档和回归测试。
+- 2026-06-05 10:07: 增加运行时 `**dict` 展开覆盖：锁住单候选 method overload 和 module 函数属性调用路径。
+- 2026-06-05 10:08: 调整 method overload 的 `**dict` 回归用例，显式声明空构造函数以避开无关 synthetic constructor 路径。
+- 2026-06-05 10:15: 同步 `iter(...)` 诊断文案，明确 class/ref/cref/vref iterator protocol 都已支持。
+- 2026-06-05 10:17: 修正无显式 `__init__` class 的默认构造 lowering：无参数构造不再调用不存在的 synthetic `Class____init__`，并补充 local/new/placement new 回归。
+- 2026-06-05 10:26: 补齐 `str + str` 拼接：HIR 返回 `str`，LLVM lowering 分配新 byte buffer 并复制左右字符串；增加直接拼接和 duck `twice("ha")` 回归。
+- 2026-06-05 10:34: 修正文档联合约束除法示例：改用 `safe_trunc_div` / `//` 保持 `-> T` 语义，并补充泛型 union 截断除法回归。
+- 2026-06-05 10:39: 修正后处理 name resolution 对生成函数实例的二次 overload 改名，避免泛型 union 实例调用指向旧符号。
+- 2026-06-05 10:39: 同步 varargs 回归断言到稳定生成实例名，锁住 `__va_...` 不再被 overload mangling 覆盖。
+- 2026-06-05 10:59: 补齐嵌套 tuple variant 在 `isinstance` 分支中的收窄访问，避免把外层 variant storage 当 tuple 下标读取。
+- 2026-06-05 10:59: 提前诊断未收窄 `variant[...]` 的直接下标访问，要求先通过 `isinstance` 或 `match` 收窄。
+- 2026-06-05 11:06: 扩展 `if isinstance(...)` 正向收窄到 stable lvalue 表达式，覆盖 class field 与 module global 的嵌套 tuple variant 访问。
+- 2026-06-05 11:06: 补充 list 元素和 dict value 中嵌套 tuple variant 的 `isinstance` 收窄回归，锁住稳定下标表达式访问。
+- 2026-06-05 11:06: 补充显式 `variant[...]` 返回注解和 class field 重赋值的 tuple member 自动装箱回归。
+- 2026-06-05 11:20: 补齐类型表达式括号分组的回归测试，覆盖嵌套 storage union 和 type alias 的 variant 规范化。
+- 2026-06-05 11:21: 清理 ANTLR 生成 parser/lexer 的行尾空白，保证 `git diff --check` 可通过。
+- 2026-06-05 11:31: 补齐 type alias RHS 对 `Name[...]` 泛型类型的语法支持，并增加泛型 class 实例类型别名回归。
+- 2026-06-05 11:39: 补齐泛型 class type alias 在构造调用位置的 HIR/MIR 解析，`Alias = Box[int64]` 可用于 `Alias(...)` 构造。
+- 2026-06-05 15:53: 补齐 `Box[int64]` 作为泛型 class type object 值的解析、推断与 MIR lowering，并修正 type object variant 动态构造后的 `isinstance` 窄化字段访问。

@@ -73,6 +73,103 @@ class RefUrefIntegrationTests(unittest.TestCase):
         self.assertIn("ptrtoint i64*", ir)
         self.assertIn("sdiv i64", ir)
 
+    def test_ref_subscript_reads_pointer_offset(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: array[int64, 3] = array[int64, 3]([4, 8, 15])
+                base: ref[int64] = ref(values[0])
+                return base[2]
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_subscript_read"), 15)
+        self.assertIn("getelementptr i64", ir)
+
+    def test_ref_subscript_writes_pointer_offset(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: array[int64, 3] = array[int64, 3]([1, 2, 3])
+                base: ref[int64] = ref(values[0])
+                base[1] = 9
+                return values[1]
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ref_subscript_write"), 9)
+
+    def test_alloc_dealloc_raw_buffer_supports_generic_type_object(self):
+        module, ir = compile_source("""
+            def fill[T](seed: T) -> int64:
+                values: ref[T] = alloc(T, 3)
+                values[0] = seed
+                values[1] = seed
+                values[2] = seed
+                total: int64 = values[0] + values[1] + values[2]
+                dealloc(values)
+                return total
+
+            def main() -> int64:
+                return fill(7)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "raw_alloc_generic"), 21)
+        self.assertIn('call i8* @"cy_alloc"', ir)
+        self.assertIn('call void @"cy_dealloc"', ir)
+
+    def test_alloc_requires_type_object_first_argument(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values = alloc(1, 2)
+                    return 0
+            """)
+
+    def test_dealloc_requires_ref_argument(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    dealloc(1)
+                    return 0
+            """)
+
+    def test_typed_attr_assignment_in_generic_class_supports_raw_buffer_field(self):
+        module, ir = compile_source("""
+            class Vec[T]:
+                def __init__(self):
+                    self.data: ref[T] = alloc(T, 3)
+
+                def __del__(self):
+                    dealloc(self.data)
+
+                def get(self, idx: int64) -> cref[T]:
+                    return self.data[idx]
+
+                def put(self, idx: int64, value: T):
+                    self.data[idx] = value
+
+            def main() -> int64:
+                values = Vec[int64]()
+                values.put(1, 9)
+                item: cref[int64] = values.get(1)
+                return item()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_raw_buffer_field"), 9)
+        self.assertIn('call i8* @"cy_alloc"', ir)
+        self.assertIn('call void @"cy_dealloc"', ir)
+
+    def test_cref_subscript_assignment_is_rejected(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: array[int64, 2] = array[int64, 2]([1, 2])
+                    base: cref[array[int64, 2]] = values
+                    base[0] = 3
+                    return 0
+            """)
+
     def test_ref_can_bind_array_element_lvalue(self):
         module, ir = compile_source("""
             def main() -> int64:

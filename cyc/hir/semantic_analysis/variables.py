@@ -37,11 +37,13 @@ class VariableInferenceMixin:
             self._check_assignable(target.resolved_type, decl.initializer.resolved_type)
             decl.resolved_type = target.resolved_type
             self._resolve_class_assign_initializer(decl)
+        elif decl.initializer.resolved_type is not None:
+            decl.resolved_type = decl.initializer.resolved_type
         self._assigned.add(decl.name)
         self._mark_ref_reassigned(decl.name)
 
     def _infer_initialized_var_decl(self, decl: HirVarDecl) -> None:
-        type_alias_target = self._type_alias_target(decl.initializer)
+        type_alias_target = None if decl.type_annotation else self._type_alias_target(decl.initializer)
         if type_alias_target is not None:
             self._bind_type_alias_var(decl, type_alias_target)
             return
@@ -85,6 +87,9 @@ class VariableInferenceMixin:
                 inferred = decl.initializer.resolved_type
                 decl_type = self._protocol_storage_type(decl_type)
                 decl.type_annotation = decl_type
+            if isinstance(self._resolve_type(decl_type), HirCrefType):
+                decl.initializer = self._bind_cref_argument(decl.initializer, self._resolve_type(decl_type))
+                inferred = decl.initializer.resolved_type
             decl.initializer = self._coerce_storage_value(decl.initializer, decl_type)
             inferred = decl.initializer.resolved_type
             self._check_function_value_runtime_escape(decl.type_annotation, decl.initializer)
@@ -174,6 +179,11 @@ class VariableInferenceMixin:
             target = getattr(expr.resolved_def, "_type_alias", None)
             if isinstance(target, HirTypeAlias):
                 return target
+        if isinstance(expr, HirGenericClassTypeObjectExpr):
+            return HirTypeAlias(
+                name=expr.class_name,
+                target_type=HirGenericClassType(name=expr.class_name, type_args=list(expr.type_args)),
+            )
         return None
 
     def _mark_ref_reassigned(self, name: str) -> None:

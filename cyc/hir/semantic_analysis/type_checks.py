@@ -17,6 +17,10 @@ class TypeCheckSupportMixin:
 
     _type_error_cls = TypeError
 
+    def _is_slice_type(self, typ: HirType | None) -> bool:
+        typ = self._resolve_type(typ) if typ is not None else None
+        return isinstance(typ, HirUnresolvedType) and typ.name == "slice"
+
     def _resolve_type(self, t: HirType) -> HirType:
         """Resolve a type node to its concrete form."""
         if isinstance(t, HirUnresolvedType):
@@ -265,6 +269,8 @@ class TypeCheckSupportMixin:
                 f"Cannot assign {self._kind_name(inferred)} to {self._kind_name(declared)}"
             )
         if isinstance(declared, HirUnresolvedType) and isinstance(inferred, HirUnresolvedType):
+            if declared.name == "slice" and inferred.name == "slice":
+                return
             if declared.name == inferred.name or self._is_subclass(inferred.name, declared.name):
                 return
             raise self._type_error_cls(f"Cannot assign {inferred.name} to {declared.name}")

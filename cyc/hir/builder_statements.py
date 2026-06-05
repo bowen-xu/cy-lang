@@ -10,10 +10,16 @@ from cyc.hir.nodes import (
     HirDel,
     HirExprStmt,
     HirFor,
+    HirArrayConsExpr,
+    HirArrayType,
+    HirCall,
+    HirGenericClassConsExpr,
+    HirGenericClassType,
     HirGlobal,
     HirIf,
     HirListLiteral,
     HirLiteral,
+    HirNameRef,
     HirMatch,
     HirMatchCase,
     HirNonlocal,
@@ -112,6 +118,8 @@ class StatementBuilderMixin:
             return self.visitVar_decl(ctx.var_decl())
         if ctx.const_decl():
             return self.visitConst_decl(ctx.const_decl())
+        if ctx.typed_assignment():
+            return self.visitTyped_assignment(ctx.typed_assignment())
         if ctx.assignment():
             return self.visitAssignment(ctx.assignment())
         if ctx.expr():
@@ -136,6 +144,8 @@ class StatementBuilderMixin:
         if ctx.DEL() is not None:
             exprs = self._expr_list(ctx)
             return HirDel(target=self.visit(exprs[0])) if exprs else HirPass()
+        if ctx.typed_assignment():
+            return self.visitTyped_assignment(ctx.typed_assignment())
         if ctx.assignment():
             return self.visitAssignment(ctx.assignment())
         if ctx.expr():
@@ -162,6 +172,8 @@ class StatementBuilderMixin:
         name = ctx.NAME().getText()
         type_ann = self._visit_type(ctx.type_expr()) if ctx.type_expr() else None
         init = self.visit(ctx.expr()) if ctx.expr() else None
+        if init is None and type_ann is not None and ctx.LPAREN() is not None:
+            init = self._build_typed_direct_init(type_ann, ctx.arglist())
         return self._build_var_decl(name, type_ann, init)
 
     def visitType_alias_decl(self, ctx: CyParser.Type_alias_declContext) -> HirTypeAlias:
@@ -184,6 +196,37 @@ class StatementBuilderMixin:
             initializer=init,
             is_const=isinstance(type_ann, HirConstType),
         )
+
+    def _build_typed_direct_init(self, type_ann: HirType, arglist_ctx):
+        arglist = self._visit_arglist(arglist_ctx)
+        args, kwargs = arglist
+        if isinstance(type_ann, HirArrayType):
+            if arglist.kw_unpack_args:
+                raise ValueError("array direct initialization does not accept ** keyword unpacking")
+            if kwargs:
+                raise ValueError("array direct initialization does not accept keyword arguments")
+            if len(args) > 1:
+                raise ValueError("array direct initialization expects zero arguments or one list literal")
+            if args and not isinstance(args[0], HirListLiteral):
+                raise ValueError("array direct initialization expects a list literal")
+            return HirArrayConsExpr(
+                element_type=type_ann.inner,
+                size=type_ann.size,
+                elements=args[0].elements if args else [],
+                default_initialized=not args,
+            )
+        if isinstance(type_ann, HirGenericClassType):
+            call = HirGenericClassConsExpr(
+                class_name=type_ann.name,
+                type_args=type_ann.type_args,
+                args=args,
+                kwargs=kwargs,
+                kw_unpack_args=arglist.kw_unpack_args,
+            )
+            return call
+        if isinstance(type_ann, HirUnresolvedType):
+            return self._make_call(HirNameRef(name=type_ann.name), arglist)
+        raise ValueError(f"typed direct initialization is not supported for {type_ann}")
 
     def visitIf_stmt(self, ctx: CyParser.If_stmtContext) -> HirIf:
         return HirIf(cond=self.visit(ctx.expr()), then_body=self._visit_block(ctx.block()))
@@ -255,6 +298,9 @@ class StatementBuilderMixin:
                 body=[],
                 bind_name=bind_name,
             )
+        if ctx.class_match_pattern():
+            class_pattern = ctx.class_match_pattern()
+            return self._build_class_match_pattern_case(class_pattern, bind_name=bind_name)
         if ctx.literal():
             return HirMatchCase(
                 kind="literal",
@@ -278,6 +324,23 @@ class StatementBuilderMixin:
             raise SyntaxError("tuple match pattern can contain only one rest element")
         return elements
 
+    def _build_class_match_pattern_case(self, class_pattern, *, bind_name: str | None = None, field_name: str | None = None) -> HirMatchCase:
+        return HirMatchCase(
+            kind="class",
+            pattern_type=HirUnresolvedType(name=class_pattern.type_name.text),
+            pattern_fields=[
+                self._build_class_match_pattern_field(field_ctx)
+                for field_ctx in class_pattern.class_match_pattern_field()
+            ],
+            pattern_elements=[
+                self._build_class_match_pattern_element(element_ctx)
+                for element_ctx in class_pattern.class_match_pattern_element()
+            ],
+            body=[],
+            bind_name=bind_name,
+            field_name=field_name,
+        )
+
     def _build_class_match_pattern_field(self, ctx) -> HirMatchCase:
         field_name = ctx.field_name.text
         bind_name = ctx.bind_name.text if ctx.bind_name else None
@@ -290,22 +353,7 @@ class StatementBuilderMixin:
                 field_name=field_name,
             )
         if ctx.class_match_pattern():
-            class_pattern = ctx.class_match_pattern()
-            return HirMatchCase(
-                kind="class",
-                pattern_type=HirUnresolvedType(name=class_pattern.type_name.text),
-                pattern_fields=[
-                    self._build_class_match_pattern_field(field_ctx)
-                    for field_ctx in class_pattern.class_match_pattern_field()
-                ],
-                pattern_elements=[
-                    self._build_class_match_pattern_element(element_ctx)
-                    for element_ctx in class_pattern.class_match_pattern_element()
-                ],
-                body=[],
-                bind_name=bind_name,
-                field_name=field_name,
-            )
+            return self._build_class_match_pattern_case(ctx.class_match_pattern(), bind_name=bind_name, field_name=field_name)
         if ctx.literal():
             return HirMatchCase(
                 kind="literal",
@@ -336,21 +384,7 @@ class StatementBuilderMixin:
                 bind_name=bind_name,
             )
         if ctx.class_match_pattern():
-            class_pattern = ctx.class_match_pattern()
-            return HirMatchCase(
-                kind="class",
-                pattern_type=HirUnresolvedType(name=class_pattern.type_name.text),
-                pattern_fields=[
-                    self._build_class_match_pattern_field(field_ctx)
-                    for field_ctx in class_pattern.class_match_pattern_field()
-                ],
-                pattern_elements=[
-                    self._build_class_match_pattern_element(element_ctx)
-                    for element_ctx in class_pattern.class_match_pattern_element()
-                ],
-                body=[],
-                bind_name=bind_name,
-            )
+            return self._build_class_match_pattern_case(ctx.class_match_pattern(), bind_name=bind_name)
         if ctx.literal():
             return HirMatchCase(
                 kind="literal",

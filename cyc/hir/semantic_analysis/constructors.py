@@ -25,11 +25,23 @@ class ConstructorInferenceMixin:
             self._infer_expr(arg)
         for arg in expr.kwargs.values():
             self._infer_expr(arg)
+        for arg in expr.kw_unpack_args:
+            self._infer_expr(arg)
+        self._expand_kw_star_call_args(expr)
 
-        ctor = self._resolve_constructor(cls, target_type.name, expr)
+        try:
+            ctor = self._resolve_constructor(cls, target_type.name, expr)
+        except Exception:
+            ctor = None
+            if not expr.kw_unpack_args:
+                raise
+            ctor = self._single_constructor_candidate(cls)
+        if ctor is not None:
+            self._expand_runtime_kw_star_call_args_for_function(expr, ctor, skip_self=True)
+            ctor = self._resolve_constructor(cls, target_type.name, expr)
         if ctor:
             expr.resolved_ctor = ctor
-        elif expr.args or expr.kwargs:
+        elif expr.args or expr.kwargs or expr.kw_unpack_args:
             raise self._type_error_cls(f"{target_type.name} has no __init__ accepting arguments")
         expr.target_type = target_type
         expr.resolved_type = HirRefType(inner=target_type)
@@ -65,11 +77,23 @@ class ConstructorInferenceMixin:
             self._infer_expr(arg)
         for arg in expr.kwargs.values():
             self._infer_expr(arg)
+        for arg in expr.kw_unpack_args:
+            self._infer_expr(arg)
+        self._expand_kw_star_call_args(expr)
 
-        ctor = self._resolve_constructor(cls, target_type.name, expr)
+        try:
+            ctor = self._resolve_constructor(cls, target_type.name, expr)
+        except Exception:
+            ctor = None
+            if not expr.kw_unpack_args:
+                raise
+            ctor = self._single_constructor_candidate(cls)
+        if ctor is not None:
+            self._expand_runtime_kw_star_call_args_for_function(expr, ctor, skip_self=True)
+            ctor = self._resolve_constructor(cls, target_type.name, expr)
         if ctor:
             expr.resolved_ctor = ctor
-        elif expr.args or expr.kwargs:
+        elif expr.args or expr.kwargs or expr.kw_unpack_args:
             raise self._type_error_cls(f"{target_type.name} has no __init__ accepting arguments")
         expr.target_type = target_type
         expr.resolved_type = HirRefType(inner=target_type)

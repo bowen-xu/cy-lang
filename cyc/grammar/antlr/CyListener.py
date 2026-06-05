@@ -494,6 +494,15 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#typed_target.
+    def enterTyped_target(self, ctx:CyParser.Typed_targetContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#typed_target.
+    def exitTyped_target(self, ctx:CyParser.Typed_targetContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#attr_access.
     def enterAttr_access(self, ctx:CyParser.Attr_accessContext):
         pass
@@ -518,6 +527,15 @@ class CyListener(ParseTreeListener):
 
     # Exit a parse tree produced by CyParser#assignment.
     def exitAssignment(self, ctx:CyParser.AssignmentContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#typed_assignment.
+    def enterTyped_assignment(self, ctx:CyParser.Typed_assignmentContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#typed_assignment.
+    def exitTyped_assignment(self, ctx:CyParser.Typed_assignmentContext):
         pass
 
 
@@ -692,6 +710,15 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#GenericClassTypeObjectExpr.
+    def enterGenericClassTypeObjectExpr(self, ctx:CyParser.GenericClassTypeObjectExprContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#GenericClassTypeObjectExpr.
+    def exitGenericClassTypeObjectExpr(self, ctx:CyParser.GenericClassTypeObjectExprContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#NameExpr.
     def enterNameExpr(self, ctx:CyParser.NameExprContext):
         pass
@@ -734,6 +761,15 @@ class CyListener(ParseTreeListener):
 
     # Exit a parse tree produced by CyParser#HasattrExpr.
     def exitHasattrExpr(self, ctx:CyParser.HasattrExprContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#SliceConsExpr.
+    def enterSliceConsExpr(self, ctx:CyParser.SliceConsExprContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#SliceConsExpr.
+    def exitSliceConsExpr(self, ctx:CyParser.SliceConsExprContext):
         pass
 
 
@@ -908,6 +944,24 @@ class CyListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by CyParser#KwStarArgument.
+    def enterKwStarArgument(self, ctx:CyParser.KwStarArgumentContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#KwStarArgument.
+    def exitKwStarArgument(self, ctx:CyParser.KwStarArgumentContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#StarArgument.
+    def enterStarArgument(self, ctx:CyParser.StarArgumentContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#StarArgument.
+    def exitStarArgument(self, ctx:CyParser.StarArgumentContext):
+        pass
+
+
     # Enter a parse tree produced by CyParser#PositionalArgument.
     def enterPositionalArgument(self, ctx:CyParser.PositionalArgumentContext):
         pass
@@ -1058,6 +1112,15 @@ class CyListener(ParseTreeListener):
 
     # Exit a parse tree produced by CyParser#type_alias_type_term.
     def exitType_alias_type_term(self, ctx:CyParser.Type_alias_type_termContext):
+        pass
+
+
+    # Enter a parse tree produced by CyParser#type_alias_type_primary.
+    def enterType_alias_type_primary(self, ctx:CyParser.Type_alias_type_primaryContext):
+        pass
+
+    # Exit a parse tree produced by CyParser#type_alias_type_primary.
+    def exitType_alias_type_primary(self, ctx:CyParser.Type_alias_type_primaryContext):
         pass
 
 

@@ -125,12 +125,23 @@ class VariantTypeSupportMixin:
             value=value,
         )
         self._infer_expr(boxed)
-        selected_member = variant_type.members[boxed.selected_index]
-        if isinstance(value, HirRefExpr) and isinstance(self._resolve_type(selected_member), HirRefType):
-            value._expected_ref_type = self._resolve_type(selected_member)
-        if isinstance(value, HirCrefExpr) and isinstance(self._resolve_type(selected_member), HirCrefType):
-            value._expected_cref_type = self._resolve_type(selected_member)
+        self._coerce_selected_ref_like_variant_member(boxed)
         return boxed
+
+    def _coerce_selected_ref_like_variant_member(self, expr: HirVariantConsExpr) -> None:
+        selected_member = expr.variant_type.members[expr.selected_index]
+        selected_member_type = self._resolve_type(selected_member)
+        if isinstance(expr.value, HirRefExpr) and isinstance(selected_member_type, HirRefType):
+            expr.value._expected_ref_type = selected_member_type
+        if not isinstance(selected_member_type, HirCrefType):
+            return
+        if isinstance(expr.value, HirCrefExpr):
+            expr.value._expected_cref_type = selected_member_type
+            return
+        expr.value = self._bind_cref_argument(expr.value, selected_member_type)
+        expr.value._expected_cref_type = selected_member_type
+        expr.resolved_type = None
+        self._infer_expr(expr)
 
     def _coerce_variant_type_object_value(self, target_type: HirType, value: HirExpression) -> HirExpression:
         variant_type = self._variant_target_type(target_type)

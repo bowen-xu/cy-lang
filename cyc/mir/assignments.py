@@ -16,6 +16,10 @@ class AssignmentLoweringMixin:
             if alloc is not None and self._variant_needs_cleanup(stmt.target.resolved_type):
                 self._emit_variant_destructor_for_addr(alloc, self._canonical_type(stmt.target.resolved_type))
 
+        direct_ctor = self._emit_constructor_assignment_to_target(stmt)
+        if direct_ctor:
+            return
+
         val, val_type = self._lower_expr(stmt.value)
         if isinstance(stmt.target, HirTupleLiteral):
             self._lower_tuple_destructure(stmt, val, val_type)
@@ -42,14 +46,27 @@ class AssignmentLoweringMixin:
                 return
             elem_addr = self._lower_subscript_addr(stmt.target)
             if elem_addr is not None:
-                self._store_to_addr(elem_addr, val, stmt.target.resolved_type)
+                self._store_to_addr(
+                    elem_addr,
+                    val,
+                    stmt.target.resolved_type,
+                    cleanup_existing=not getattr(stmt, "_class_field_initializer", False),
+                )
                 return
             raise NotImplementedError("subscript assignment lowering not implemented for this type")
         if isinstance(stmt.target, HirAttr):
-            self._store_to_existing_target(stmt.target, val)
+            self._store_to_existing_target(
+                stmt.target,
+                val,
+                cleanup_existing=not getattr(stmt, "_class_field_initializer", False),
+            )
             return
         if isinstance(stmt.target, HirCall) and len(stmt.target.args) == 0:
-            self._store_to_existing_target(stmt.target, val)
+            self._store_to_existing_target(
+                stmt.target,
+                val,
+                cleanup_existing=not getattr(stmt, "_class_field_initializer", False),
+            )
             return
         if isinstance(stmt.target, HirNameRef):
             alloc = self._assign_target_alloc(stmt.target)
@@ -64,7 +81,51 @@ class AssignmentLoweringMixin:
                     rhs=MirOperand(kind='var', value=alloc),
                 ))
 
-    def _store_to_existing_target(self, target: HirExpression, val: MirVar) -> None:
+    def _emit_constructor_assignment_to_target(self, stmt: HirAssign) -> bool:
+        if not isinstance(stmt.value, HirCall):
+            return False
+        ctor_class = self._constructor_class_for_call(stmt.value)
+        if ctor_class is None:
+            return False
+        target_type = self._canonical_type(getattr(stmt.target, "resolved_type", None))
+        if not isinstance(target_type, HirUnresolvedType) or target_type.name != ctor_class.name:
+            return False
+
+        target_addr = self._assignment_target_addr(stmt.target)
+        if target_addr is None:
+            return False
+
+        if not getattr(stmt, "_class_field_initializer", False):
+            self._emit_destructor_for_address(target_addr, stmt.target.resolved_type)
+
+        ctor = self._resolved_constructor_for_call(stmt.value)
+        self._emit_constructor_call(
+            class_name=ctor_class.name,
+            self_var=target_addr,
+            ctor=ctor,
+            args=self._lower_constructor_arg_exprs(ctor, stmt.value),
+        )
+        return True
+
+    def _assignment_target_addr(self, target: HirExpression) -> MirVar | None:
+        if isinstance(target, HirNameRef):
+            return self._assign_target_alloc(target)
+        if isinstance(target, HirAttr):
+            return self._lower_lvalue_addr(target)
+        if isinstance(target, HirCall) and len(target.args) == 0:
+            ref_var, _ = self._lower_expr(target.callee)
+            return ref_var
+        if isinstance(target, HirSubscript) and not isinstance(target.index, HirSlice):
+            return self._lower_subscript_addr(target)
+        return None
+
+    def _store_to_existing_target(
+        self,
+        target: HirExpression,
+        val: MirVar,
+        *,
+        cleanup_existing: bool = True,
+    ) -> None:
         if isinstance(target, HirNameRef):
             alloc = self._assign_target_alloc(target)
             if not alloc:
@@ -78,12 +139,12 @@ class AssignmentLoweringMixin:
 
         if isinstance(target, HirAttr):
             addr = self._lower_lvalue_addr(target)
-            self._store_to_addr(addr, val, target.resolved_type)
+            self._store_to_addr(addr, val, target.resolved_type, cleanup_existing=cleanup_existing)
             return
 
         if isinstance(target, HirCall) and len(target.args) == 0:
             ref_var, _ = self._lower_expr(target.callee)
-            self._store_to_addr(ref_var, val, target.resolved_type)
+            self._store_to_addr(ref_var, val, target.resolved_type, cleanup_existing=cleanup_existing)
             return
 
         if isinstance(target, HirSubscript):
@@ -108,14 +169,15 @@ class AssignmentLoweringMixin:
                 return
             addr = self._lower_subscript_addr(target)
             if addr is not None:
-                self._store_to_addr(addr, val, target.resolved_type)
+                self._store_to_addr(addr, val, target.resolved_type, cleanup_existing=cleanup_existing)
                 return
             raise NotImplementedError("subscript assignment lowering not implemented for this type")
 
         raise NotImplementedError(f"unsupported assignment target: {type(target).__name__}")
 
-    def _store_to_addr(self, addr: MirVar, val: MirVar, target_type) -> None:
-        self._emit_destructor_for_address(addr, target_type)
+    def _store_to_addr(self, addr: MirVar, val: MirVar, target_type, *, cleanup_existing: bool = True) -> None:
+        if cleanup_existing:
+            self._emit_destructor_for_address(addr, target_type)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind='var', value=val),

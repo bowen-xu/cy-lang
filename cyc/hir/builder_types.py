@@ -87,6 +87,8 @@ class TypeBuilderMixin:
         if type_exprs and not isinstance(type_exprs, list):
             type_exprs = [type_exprs]
 
+        if text.startswith("(") and text.endswith(")") and len(type_exprs) == 1:
+            return self._visit_type(type_exprs[0])
         if text.startswith("ref["):
             return HirRefType(inner=self._visit_type(type_exprs[0]))
         if text.startswith("cref["):
@@ -128,6 +130,8 @@ class TypeBuilderMixin:
 
         if hasattr(ctx, "type_primary") and ctx.type_primary():
             return self._visit_type_primary(ctx.type_primary())
+        if hasattr(ctx, "type_alias_type_primary") and ctx.type_alias_type_primary():
+            return self._visit_type_primary(ctx.type_alias_type_primary())
 
         return self._visit_type_name(text)
 

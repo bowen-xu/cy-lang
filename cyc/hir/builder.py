@@ -152,6 +152,8 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
         name = ctx.NAME().getText()
         type_ann = self._visit_type(ctx.type_expr()) if ctx.type_expr() else None
         init = self.visit(ctx.expr()) if ctx.expr() else None
+        if init is None and type_ann is not None and ctx.LPAREN() is not None:
+            init = self._build_typed_direct_init(type_ann, ctx.arglist())
         return self._build_var_decl(name, type_ann, init)
 
     def visitTop_level_type_alias_decl(self, ctx):
@@ -166,7 +168,9 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
         if hasattr(ctx, "decorator"):
             for d in ctx.decorator():
                 if d.getChildCount() > 1:
-                    args, kwargs = self._visit_arglist(d.arglist())
+                    arglist = self._visit_arglist(d.arglist())
+                    args, kwargs = arglist
+                    self._reject_kw_unpack(arglist, "decorator")
                     decorators.append(HirDecorator(d.decorator_name().getText(), args, kwargs))
         return decorators
 
@@ -286,10 +290,13 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             default = None
             types = gc.type_expr() if hasattr(gc, 'type_expr') else []
             if isinstance(types, list):
-                if len(types) >= 1:
+                marker = gc.getChild(1).getText() if gc.getChildCount() > 1 else None
+                if marker == ":" and len(types) >= 1:
                     constraint = self._visit_type(types[0])
-                if len(types) >= 2:
+                if marker == ":" and len(types) >= 2:
                     default = self._visit_type(types[1])
+                elif marker == "=" and len(types) >= 1:
+                    default = self._visit_type(types[0])
             result.append(HirGenericParam(name=name, constraint=constraint, default=default))
         return result
 

@@ -61,6 +61,10 @@ class NumericCodegenMixin:
         if instr.opcode == Opcode.ADD:
             left = self._get_operand(instr.lhs)
             right = self._get_operand(instr.rhs)
+            if self._is_str_value(left) and self._is_str_value(right):
+                result = self._emit_str_concat(left, right, name)
+                self._bind_mir_var(instr.dest, result)
+                return
             if instr.lhs and instr.rhs and instr.lhs.kind == "const" and instr.rhs.kind == "const":
                 result = self._make_const(instr.lhs.value + instr.rhs.value, instr.dest.type)
             else:
@@ -152,6 +156,49 @@ class NumericCodegenMixin:
         if opcode == Opcode.CMP_EQ:
             return eq
         return self._builder.not_(eq, name=name)
+
+    def _emit_str_concat(self, left: ll.Value, right: ll.Value, name: str) -> ll.Value:
+        left_ptr = self._builder.extract_value(left, 0, name=f"{name}_left_ptr")
+        left_len = self._builder.extract_value(left, 1, name=f"{name}_left_len")
+        right_ptr = self._builder.extract_value(right, 0, name=f"{name}_right_ptr")
+        right_len = self._builder.extract_value(right, 1, name=f"{name}_right_len")
+        total_len = self._builder.add(left_len, right_len, name=f"{name}_len")
+        raw = self._builder.call(
+            self._llvm_module.get_global("cy_alloc"),
+            [total_len, ll.Constant(self._int64, 1)],
+            name=f"{name}_raw",
+        )
+        self._emit_str_copy_loop(raw, left_ptr, left_len, f"{name}_left")
+        right_dest = self._builder.gep(raw, [left_len], name=f"{name}_right_dest")
+        self._emit_str_copy_loop(right_dest, right_ptr, right_len, f"{name}_right")
+        result = ll.Constant(self._str_type, None)
+        result = self._builder.insert_value(result, raw, 0, name=f"{name}_value_ptr")
+        return self._builder.insert_value(result, total_len, 1, name=name)
+
+    def _emit_str_copy_loop(self, dest_ptr: ll.Value, src_ptr: ll.Value, length: ll.Value, name: str) -> None:
+        func = self._builder.block.function
+        start_block = self._builder.block
+        cond_block = func.append_basic_block(f"{name}_copy_cond")
+        body_block = func.append_basic_block(f"{name}_copy_body")
+        done_block = func.append_basic_block(f"{name}_copy_done")
+        self._builder.branch(cond_block)
+
+        self._builder.position_at_end(cond_block)
+        idx = self._builder.phi(self._int64, name=f"{name}_idx")
+        idx.add_incoming(ll.Constant(self._int64, 0), start_block)
+        has_next = self._builder.icmp_signed("<", idx, length, name=f"{name}_has_next")
+        self._builder.cbranch(has_next, body_block, done_block)
+
+        self._builder.position_at_end(body_block)
+        src_byte_ptr = self._builder.gep(src_ptr, [idx], name=f"{name}_src")
+        byte = self._builder.load(src_byte_ptr, name=f"{name}_byte")
+        dest_byte_ptr = self._builder.gep(dest_ptr, [idx], name=f"{name}_dest")
+        self._builder.store(byte, dest_byte_ptr)
+        next_idx = self._builder.add(idx, ll.Constant(self._int64, 1), name=f"{name}_next")
+        idx.add_incoming(next_idx, body_block)
+        self._builder.branch(cond_block)
+
+        self._builder.position_at_end(done_block)
 
     def _emit_str_equal(self, left: ll.Value, right: ll.Value, name: str) -> ll.Value:
         left_ptr = self._builder.extract_value(left, 0, name=f"{name}_left_ptr")

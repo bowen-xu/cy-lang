@@ -10,14 +10,23 @@ class DictViewIteratorLoweringMixin:
     """Lower loops over `iter(dict.values())` and `iter(dict.items())`."""
 
     def _lower_for_dict_view_iterator(self, stmt: HirFor, iterator_type: HirType):
-        if len(stmt.targets) != 1:
-            raise TypeError(f"for over {iterator_type.name} expects one target")
+        if iterator_type.name == "dict.items.iterator" and len(stmt.targets) == 2:
+            target_specs = [
+                (stmt.targets[0], getattr(iterator_type, "key", None), "key"),
+                (stmt.targets[1], getattr(iterator_type, "value", None), "dict_value"),
+            ]
+        else:
+            target_specs = self._loop_value_target_specs(
+                stmt.targets,
+                self._dict_view_iterator_value_type(iterator_type),
+                f"for over {iterator_type.name} expects one target or tuple-arity targets",
+            )
         iter_var, _ = self._lower_expr(stmt.iterable)
         self._lower_dict_view_iterator_loop(
             stmt,
             iterator_type,
             iter_var,
-            [(stmt.targets[0], self._dict_view_iterator_value_type(iterator_type), "value")],
+            target_specs,
         )
 
     def _lower_for_enumerate_dict_view_iterator(self, stmt: HirFor, iterator_type: HirType):
@@ -135,12 +144,21 @@ class DictViewIteratorLoweringMixin:
 
         self._increment_int64_slot(idx_addr, "dict_view_iter_idx")
         for target_name, _, source in target_specs:
-            if source == "value":
+            if source == "key":
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=yielded_var),
+                    lhs=MirOperand(kind='var', value=key_var),
                     rhs=MirOperand(kind='var', value=target_allocs[target_name]),
                 ))
+                continue
+            if source == "dict_value":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=value_var),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+                continue
+        self._store_loop_value_targets(target_specs, target_allocs, yielded_var, yielded_type)
 
         self._enter_scope()
         for s in stmt.body:

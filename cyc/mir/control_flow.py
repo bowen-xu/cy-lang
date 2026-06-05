@@ -18,6 +18,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     HirWhile,
 )
+from cyc.hir.match_narrowing import match_narrowing_key
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_control_flow import MatchLoweringMixin
@@ -67,7 +68,11 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                     break
                 if cond_value is False:
                     continue
-                self._lower_if_body(body)
+                self._push_if_isinstance_narrowing(cond)
+                try:
+                    self._lower_if_body(body)
+                finally:
+                    self._match_narrowing_stack.pop()
                 if merge_block is not None:
                     branch_to_merge()
                 static_branch_selected = True
@@ -89,7 +94,11 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             )
 
             self._current_block = then_block
-            self._lower_if_body(body)
+            self._push_if_isinstance_narrowing(cond)
+            try:
+                self._lower_if_body(body)
+            finally:
+                self._match_narrowing_stack.pop()
             branch_to_merge()
             self._current_block = next_block
 
@@ -108,6 +117,79 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             if self._current_block.terminator is not None:
                 break
         self._leave_scope()
+
+    def _push_if_isinstance_narrowing(self, cond) -> None:
+        self._match_narrowing_stack.append(self._if_isinstance_narrowing(cond) or {})
+
+    def _if_isinstance_narrowing(self, cond) -> dict[str, MirVar] | None:
+        if not isinstance(cond, HirIsinstance):
+            return None
+        key = match_narrowing_key(cond.expr)
+        if key is None:
+            return None
+        narrowed_var = self._lower_if_isinstance_narrowed_var(cond)
+        if narrowed_var is None:
+            return None
+        return {key: narrowed_var}
+
+    def _lower_if_isinstance_narrowed_var(self, cond: HirIsinstance) -> MirVar | None:
+        subject_type = self._canonical_type(getattr(cond.expr, "resolved_type", None))
+        target_type = self._canonical_type(cond.type)
+        if not isinstance(subject_type, HirVariantType):
+            return None
+        member_indexes = self._variant_member_indexes(subject_type, target_type)
+        if len(member_indexes) != 1:
+            return None
+        member_index = member_indexes[0]
+        if not self._is_lowerable_lvalue_expr(cond.expr):
+            return None
+        source_slot = self._lower_lvalue_addr(cond.expr)
+        member_type = self._canonical_type(subject_type.members[member_index])
+        if self._is_none_type(member_type):
+            return None
+        if self._is_class_value_variant_member(member_type):
+            member_addr = self._current_func.new_var("if_isinstance_bind_addr")
+            member_addr.type = member_type
+            member_addr.type_hint = self._variant_method_receiver_class(member_type)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VARIANT_MEMBER_ADDR,
+                dest=member_addr,
+                lhs=MirOperand(kind="var", value=source_slot),
+                rhs=MirOperand(kind="const", value={
+                    "variant_type": subject_type,
+                    "member_index": member_index,
+                    "member_type": member_type,
+                }),
+            ))
+            return member_addr
+        subject_value = self._current_func.new_var("if_isinstance_subject")
+        subject_value.type = subject_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=subject_value,
+            lhs=MirOperand(kind="var", value=source_slot),
+        ))
+        narrowed_value = self._current_func.new_var("if_isinstance_bind")
+        narrowed_value.type = member_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.VARIANT_UNWRAP,
+            dest=narrowed_value,
+            lhs=MirOperand(kind="var", value=subject_value),
+            rhs=MirOperand(kind="const", value={
+                "variant_type": subject_type,
+                "member_index": member_index,
+                "member_type": member_type,
+            }),
+        ))
+        narrowed_slot = self._current_func.new_var("if_isinstance_bind_addr")
+        narrowed_slot.type = member_type
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=narrowed_slot))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=narrowed_value),
+            rhs=MirOperand(kind="var", value=narrowed_slot),
+        ))
+        return narrowed_slot
 
     def _static_condition_bool(self, expr) -> bool | None:
         isinstance_value = self._static_isinstance_bool(expr)

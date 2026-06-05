@@ -7,24 +7,48 @@ from cyc.hir.nodes import *
 from cyc.mir.exception_abi import function_uses_exception_abi, method_uses_exception_abi
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads, resolve_call_overload
 
-BUILTIN_CALL_NAMES = {"range", "len", "enumerate", "iter"}
+BUILTIN_CALL_NAMES = {"range", "len", "enumerate", "iter", "alloc", "dealloc"}
 
 
 class CallExpressionInferenceMixin:
     """Infer function, method, constructor, and pointer-load call expressions."""
 
     def _infer_call_expr(self, expr: HirCall) -> None:
+        alias_constructor_class = self._type_alias_call_constructor_class(expr)
+        if alias_constructor_class is not None:
+            for arg in expr.args:
+                self._infer_expr(arg)
+            for arg in expr.kwargs.values():
+                self._infer_expr(arg)
+            for arg in expr.kw_unpack_args:
+                self._infer_expr(arg)
+            self._expand_star_call_args(expr)
+            self._expand_kw_star_call_args(expr)
+            expr._type_alias_constructor_class = alias_constructor_class
+            expr.callee.resolved_def = alias_constructor_class
+            self._infer_constructor_call_expr(expr, alias_constructor_class)
+            return
+
         self._infer_expr(expr.callee)
         for arg in expr.args:
             self._infer_expr(arg)
         for arg in expr.kwargs.values():
             self._infer_expr(arg)
+        for arg in expr.kw_unpack_args:
+            self._infer_expr(arg)
+        self._expand_star_call_args(expr)
+        self._expand_kw_star_call_args(expr)
 
         if self._infer_nullary_ref_load(expr):
             return
 
         type_object_class = self._type_object_expr_constructor_class(expr.callee)
         if type_object_class is not None:
+            if type_object_class.generic_params:
+                type_object_class = self._generic_class_instance_for_type(
+                    HirGenericClassType(name=type_object_class.name, type_args=[]),
+                    target=type_object_class,
+                )
             expr._type_object_constructor_class = type_object_class
             self._infer_constructor_call_expr(expr, type_object_class)
             return
@@ -35,6 +59,9 @@ class CallExpressionInferenceMixin:
             expr.resolved_type = variant_type_object_cases[0]["result_variant_type"]
             return
 
+        if self._infer_type_object_zero_call(expr):
+            return
+
         if isinstance(expr.callee, HirAttr):
             self._infer_attr_call_expr(expr)
         elif isinstance(expr.callee, HirNameRef):
@@ -42,6 +69,181 @@ class CallExpressionInferenceMixin:
 
         if expr.resolved_type is None:
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+
+    def _type_alias_call_constructor_class(self, expr: HirCall) -> HirClass | None:
+        if not isinstance(expr.callee, HirNameRef):
+            return None
+        target_type = None
+        target = getattr(expr.callee, "resolved_def", None)
+        if isinstance(target, HirTypeAlias):
+            target_type = target.target_type
+        elif isinstance(target, HirVarDecl):
+            alias = getattr(target, "_type_alias", None)
+            if isinstance(alias, HirTypeAlias):
+                target_type = alias.target_type
+        if target_type is None:
+            return None
+        resolved = self._resolve_type(target_type)
+        if isinstance(resolved, HirUnresolvedType):
+            return self._classes.get(resolved.name)
+        return None
+
+    def _expand_star_call_args(self, expr: HirCall) -> None:
+        if not any(isinstance(arg, HirStarArg) for arg in expr.args):
+            return
+        expanded: list[HirExpression] = []
+        unpack_temps: list[HirVarDecl] = []
+        for arg in expr.args:
+            if not isinstance(arg, HirStarArg):
+                expanded.append(arg)
+                continue
+            tuple_type = self._resolve_type(getattr(arg.value, "resolved_type", None))
+            if not isinstance(tuple_type, HirTupleType):
+                raise self._type_error_cls("call argument unpacking with * requires a tuple value")
+            if isinstance(arg.value, HirTupleLiteral):
+                expanded.extend(arg.value.elements)
+                continue
+            if isinstance(arg.value, HirNameRef):
+                for index in range(len(tuple_type.elements)):
+                    item = HirSubscript(
+                        obj=copy.deepcopy(arg.value),
+                        index=HirLiteral(value=index, kind="int"),
+                    )
+                    item.scope = getattr(arg.value, "scope", None)
+                    self._infer_expr(item)
+                    expanded.append(item)
+                continue
+            temp = self._make_call_unpack_temp(arg.value, tuple_type)
+            unpack_temps.append(temp)
+            for index in range(len(tuple_type.elements)):
+                item = HirSubscript(
+                    obj=HirNameRef(name=temp.name, resolved_def=temp),
+                    index=HirLiteral(value=index, kind="int"),
+                )
+                item.scope = getattr(arg.value, "scope", None)
+                self._infer_expr(item)
+                expanded.append(item)
+        expr.args = expanded
+        if unpack_temps:
+            expr._unpack_temps = [*getattr(expr, "_unpack_temps", []), *unpack_temps]
+
+    def _make_call_unpack_temp(self, value: HirExpression, tuple_type: HirTupleType) -> HirVarDecl:
+        counter = getattr(self, "_unpack_temp_counter", 0)
+        self._unpack_temp_counter = counter + 1
+        name = f"__cy_unpack_tmp_{counter}"
+        temp = HirVarDecl(
+            name=name,
+            type_annotation=copy.deepcopy(tuple_type),
+            initializer=value,
+        )
+        temp.resolved_type = copy.deepcopy(tuple_type)
+        temp.scope = getattr(value, "scope", None)
+        temp._synthetic_call_unpack_temp = True
+        temp._hidden = True
+        self._assigned.add(name)
+        return temp
+
+    def _expand_kw_star_call_args(self, expr: HirCall) -> None:
+        if not expr.kw_unpack_args:
+            return
+        pending: list[HirKwStarArg] = []
+        for unpack in expr.kw_unpack_args:
+            source = unpack.value
+            literal = self._static_keyword_unpack_literal(source)
+            if literal is None:
+                pending.append(unpack)
+                continue
+            for key_expr, value_expr in literal.entries:
+                if not isinstance(key_expr, HirLiteral) or key_expr.kind != "str":
+                    raise self._type_error_cls("call keyword unpacking with ** requires string literal keys")
+                if key_expr.value in expr.kwargs:
+                    raise self._type_error_cls(f"Keyword argument {key_expr.value} passed multiple times")
+                self._infer_expr(value_expr)
+                expr.kwargs[key_expr.value] = value_expr
+        expr.kw_unpack_args = pending
+
+    def _expand_runtime_kw_star_call_args_for_function(
+        self,
+        expr: HirCall,
+        target: HirFunction,
+        *,
+        skip_self: bool = False,
+    ) -> None:
+        if not expr.kw_unpack_args:
+            return
+        params = target.params[1:] if skip_self and target.params and target.params[0].name == "self" else target.params
+        positional_params = [param for param in params if not param.is_args and not param.is_kwargs]
+        assigned = {param.name for param in positional_params[:len(expr.args)]}
+        kwarg_template = next((param for param in params if param.is_kwargs), None)
+        for unpack in expr.kw_unpack_args:
+            source = unpack.value
+            literal = self._static_keyword_unpack_literal(source)
+            if literal is not None:
+                for key_expr, value_expr in literal.entries:
+                    if not isinstance(key_expr, HirLiteral) or key_expr.kind != "str":
+                        raise self._type_error_cls("call keyword unpacking with ** requires string literal keys")
+                    if key_expr.value in expr.kwargs:
+                        raise self._type_error_cls(f"Keyword argument {key_expr.value} passed multiple times")
+                    self._infer_expr(value_expr)
+                    expr.kwargs[key_expr.value] = value_expr
+                continue
+            source_type = self._resolve_type(getattr(source, "resolved_type", None))
+            if not (
+                isinstance(source_type, HirDictType)
+                and isinstance(self._resolve_type(source_type.key), HirPrimitiveType)
+                and self._resolve_type(source_type.key).kind == PrimitiveKind.STR
+            ):
+                raise self._type_error_cls("call keyword unpacking with ** currently requires a dict literal, a name bound to a dict literal, or a dict[str, T] value for a statically known callee")
+            for param in positional_params:
+                if param.name in assigned or param.name in expr.kwargs:
+                    continue
+                if param.default is not None:
+                    continue
+                item = HirSubscript(
+                    obj=copy.deepcopy(source),
+                    index=HirLiteral(value=param.name, kind="str"),
+                )
+                item.scope = getattr(source, "scope", None)
+                self._infer_expr(item)
+                expr.kwargs[param.name] = item
+            if kwarg_template is not None:
+                if kwarg_template.type_annotation is None:
+                    raise self._type_error_cls(f"**{kwarg_template.name} requires a value type annotation")
+                value_type = self._resolve_type(kwarg_template.type_annotation)
+                self._check_assignable(value_type, source_type.value)
+                runtime_sources = getattr(expr, "_runtime_kwarg_sources", [])
+                if runtime_sources:
+                    raise self._type_error_cls("runtime **dict unpacking into **kwargs currently supports one runtime dict source")
+                expr._runtime_kwarg_sources = [source]
+        expr.kw_unpack_args = []
+
+    def _runtime_kw_unpack_overload_target(self, expr: HirCall, overloads, display_name: str) -> HirFunction | None:
+        if not expr.kw_unpack_args or overloads is None:
+            return None
+        funcs = list(getattr(overloads, "funcs", []) or [])
+        if len(funcs) == 1:
+            return funcs[0]
+        if len(funcs) > 1:
+            raise self._type_error_cls(
+                f"runtime **dict unpacking for {display_name} requires a single overload candidate"
+            )
+        return None
+
+    def _runtime_kw_unpack_name_call_target(self, expr: HirCall, fallback: HirFunction) -> HirFunction:
+        if not expr.kw_unpack_args or not isinstance(expr.callee, HirNameRef):
+            return fallback
+        scope = getattr(expr, "scope", None) or getattr(expr.callee, "scope", None)
+        overloads = scope.lookup_overloads(expr.callee.name) if scope is not None else None
+        return self._runtime_kw_unpack_overload_target(expr, overloads, expr.callee.name) or fallback
+
+    def _static_keyword_unpack_literal(self, source: HirExpression) -> HirDictLiteral | None:
+        if isinstance(source, HirDictLiteral):
+            return source
+        if isinstance(source, HirNameRef) and isinstance(source.resolved_def, HirVarDecl):
+            initializer = source.resolved_def.initializer
+            if isinstance(initializer, HirDictLiteral):
+                return initializer
+        return None
 
     def _infer_nullary_ref_load(self, expr: HirCall) -> bool:
         if expr.args or expr.kwargs:
@@ -52,6 +254,16 @@ class CallExpressionInferenceMixin:
         expr.resolved_type = callee_type.inner
         if isinstance(callee_type, HirCrefType):
             expr._readonly = True
+        return True
+
+    def _infer_type_object_zero_call(self, expr: HirCall) -> bool:
+        callee_type = self._resolve_type(getattr(expr.callee, "resolved_type", None))
+        if not isinstance(callee_type, HirTypeObjectType):
+            return False
+        if expr.args or expr.kwargs:
+            raise self._type_error_cls("type object zero/default construction does not accept arguments")
+        expr._type_object_zero_call = True
+        expr.resolved_type = self._resolve_type(callee_type.inner)
         return True
 
     def _infer_attr_call_expr(self, expr: HirCall) -> None:
@@ -97,6 +309,13 @@ class CallExpressionInferenceMixin:
             self._classes,
             predicate=(lambda func: "const" in getattr(func, "decorators", [])) if const_receiver else None,
         )
+        runtime_kw_target = self._runtime_kw_unpack_overload_target(
+            expr,
+            method_overloads,
+            f"{method_owner_type.name}.{expr.callee.name}",
+        )
+        if runtime_kw_target is not None:
+            self._expand_runtime_kw_star_call_args_for_function(expr, runtime_kw_target, skip_self=True)
         method = None
         if method_overloads:
             method = resolve_call_overload(
@@ -112,9 +331,20 @@ class CallExpressionInferenceMixin:
             method = getattr(cls, "_method_defs", {}).get(expr.callee.name)
         if method is None:
             return
+        if expr.kw_unpack_args:
+            self._expand_runtime_kw_star_call_args_for_function(expr, method, skip_self=True)
 
         if const_receiver and "const" not in getattr(method, "decorators", []):
             raise self._type_error_cls("Cannot call non-const method through cref")
+        if self._function_has_varargs(method, skip_self=True):
+            method = self._monomorphize_varargs(method, expr.args, expr.kwargs, skip_self=True, owner_class=cls) or method
+            self._infer_function(method)
+        if self._function_has_kwargs(method, skip_self=True):
+            method = self._monomorphize_kwargs(method, expr.args, expr.kwargs, skip_self=True, owner_class=cls, call_expr=expr) or method
+            self._infer_function(method)
+        if self._function_has_duck_params(method, skip_self=True):
+            method = self._monomorphize_duck_params(method, expr.args, expr.kwargs, skip_self=True, owner_class=cls) or method
+            self._infer_function(method)
         if self._function_has_union_params(method, skip_self=True):
             method = self._monomorphize_union_params(method, expr.args, expr.kwargs, skip_self=True, owner_class=cls) or method
             self._infer_function(method)
@@ -162,6 +392,12 @@ class CallExpressionInferenceMixin:
         if isinstance(target, HirFunction):
             self._infer_function_call_expr(expr, target)
         elif isinstance(target, HirClass):
+            if target.generic_params:
+                target = self._generic_class_instance_for_type(
+                    HirGenericClassType(name=target.name, type_args=[]),
+                    target=target,
+                )
+                expr.callee.resolved_def = target
             self._infer_constructor_call_expr(expr, target)
         elif isinstance(target, HirVarDecl):
             type_object_class = self._type_object_constructor_class(target)
@@ -256,14 +492,29 @@ class CallExpressionInferenceMixin:
         expr.resolved_type = self._resolve_type(func_type.return_type) if func_type.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
 
     def _infer_function_call_expr(self, expr: HirCall, target: HirFunction) -> None:
+        if not getattr(target, "_local_function", False):
+            target = self._runtime_kw_unpack_name_call_target(expr, target)
+            self._expand_runtime_kw_star_call_args_for_function(expr, target)
         selected = target if getattr(target, "_local_function", False) else self._resolve_function_call(expr) or target
+        self._expand_runtime_kw_star_call_args_for_function(expr, selected)
+        if self._function_has_varargs(selected):
+            selected = self._monomorphize_varargs(selected, expr.args, expr.kwargs) or selected
+            self._infer_function(selected)
+        if self._function_has_kwargs(selected):
+            selected = self._monomorphize_kwargs(selected, expr.args, expr.kwargs, call_expr=expr) or selected
+            self._infer_function(selected)
         if selected.generic_params:
-            type_args = self._infer_generic_args(selected, expr.args)
+            type_args = self._infer_generic_args(selected, expr.args, expr.kwargs)
             if type_args and not hasattr(selected, "_monomorphized"):
                 mono = self._monomorphize(selected, type_args)
                 if mono:
                     self._mono_instances.append(mono)
                     selected = mono
+        if getattr(selected, "_monomorphized", False):
+            self._infer_function(selected)
+        if self._function_has_duck_params(selected):
+            selected = self._monomorphize_duck_params(selected, expr.args, expr.kwargs) or selected
+            self._infer_function(selected)
         if self._function_has_union_params(selected):
             selected = self._monomorphize_union_params(selected, expr.args, expr.kwargs) or selected
             self._infer_function(selected)
@@ -278,7 +529,18 @@ class CallExpressionInferenceMixin:
         self._check_destructor_call_boundary(selected)
 
     def _infer_constructor_call_expr(self, expr: HirCall, target: HirClass) -> None:
-        ctor = self._resolve_constructor(target, target.name, expr)
+        try:
+            ctor = self._resolve_constructor(target, target.name, expr)
+        except Exception:
+            ctor = None
+            if not expr.kw_unpack_args:
+                raise
+            ctor = self._single_constructor_candidate(target)
+        if ctor is not None:
+            self._expand_runtime_kw_star_call_args_for_function(expr, ctor, skip_self=True)
+            ctor = self._resolve_constructor(target, target.name, expr)
+        elif expr.kw_unpack_args:
+            raise self._type_error_cls("constructor keyword unpacking with ** requires a constructor signature")
         if ctor:
             expr.resolved_ctor = ctor
             self._check_destructor_call_boundary(ctor)
@@ -287,12 +549,25 @@ class CallExpressionInferenceMixin:
         expr.resolved_type = HirUnresolvedType(name=target.name)
         expr.resolved_type._field_types = getattr(target, "_field_types", {})
 
+    def _single_constructor_candidate(self, target: HirClass) -> HirFunction | None:
+        overloads = lookup_method_overloads(target, "__init__", self._classes)
+        candidates = list(getattr(overloads, "funcs", []) or []) if overloads is not None else []
+        if not candidates:
+            method = getattr(target, "_method_defs", {}).get("__init__")
+            return method
+        if len(candidates) == 1:
+            return candidates[0]
+        raise self._type_error_cls(f"constructor keyword unpacking with ** for {target.name} requires an unambiguous __init__ overload")
+
     def _infer_generic_class_cons_expr(self, expr: HirGenericClassConsExpr) -> None:
         target = getattr(expr, "resolved_def", None)
         for arg in expr.args:
             self._infer_expr(arg)
         for arg in expr.kwargs.values():
             self._infer_expr(arg)
+        for arg in expr.kw_unpack_args:
+            self._infer_expr(arg)
+        self._expand_kw_star_call_args(expr)
         concrete = self._generic_class_instance_for_type(
             HirGenericClassType(name=expr.class_name, type_args=expr.type_args),
             target=target,
@@ -301,6 +576,7 @@ class CallExpressionInferenceMixin:
             callee=HirNameRef(name=concrete.name, resolved_def=concrete),
             args=expr.args,
             kwargs=expr.kwargs,
+            kw_unpack_args=expr.kw_unpack_args,
         )
         call.scope = getattr(expr, "scope", None)
         self._infer_constructor_call_expr(call, concrete)
@@ -308,6 +584,15 @@ class CallExpressionInferenceMixin:
         expr.args = call.args
         expr.kwargs = call.kwargs
         expr.resolved_type = call.resolved_type
+
+    def _infer_generic_class_type_object_expr(self, expr: HirGenericClassTypeObjectExpr) -> None:
+        target = getattr(expr, "resolved_def", None)
+        concrete = self._generic_class_instance_for_type(
+            HirGenericClassType(name=expr.class_name, type_args=expr.type_args),
+            target=target,
+        )
+        expr.resolved_class = concrete
+        expr.resolved_type = HirTypeObjectType(inner=HirUnresolvedType(name=concrete.name))
 
     def _resolve_generic_class_type(self, typ: HirGenericClassType) -> HirUnresolvedType:
         concrete = self._generic_class_instance_for_type(typ)
@@ -320,15 +605,47 @@ class CallExpressionInferenceMixin:
             raise self._type_error_cls(f"Undefined generic class: {typ.name}")
         if not target.generic_params:
             raise self._type_error_cls(f"class {target.name} is not generic")
-        if len(typ.type_args) != len(target.generic_params):
+        type_arg_values = self._complete_generic_class_type_args(target, typ.type_args)
+        if len(type_arg_values) != len(target.generic_params):
             raise self._type_error_cls(
                 f"class {target.name} expects {len(target.generic_params)} type arguments, got {len(typ.type_args)}"
             )
         type_args = {
             param.name: self._resolve_type(type_arg)
-            for param, type_arg in zip(target.generic_params, typ.type_args)
+            for param, type_arg in zip(target.generic_params, type_arg_values)
         }
+        self._check_generic_class_type_args(target, type_args)
         return self._generic_class_instance(target, type_args)
+
+    def _complete_generic_class_type_args(self, target: HirClass, type_args: list[HirType]) -> list[HirType]:
+        if len(type_args) > len(target.generic_params):
+            return list(type_args)
+        completed = list(type_args)
+        bindings = {
+            param.name: self._resolve_type(type_arg)
+            for param, type_arg in zip(target.generic_params, completed)
+        }
+        for param in target.generic_params[len(completed):]:
+            if param.default is None:
+                break
+            default = self._substitute_type_args(param.default, bindings)
+            completed.append(default)
+            bindings[param.name] = self._resolve_type(default)
+        return completed
+
+    def _check_generic_class_type_args(self, target: HirClass, type_args: dict[str, HirType]) -> None:
+        for param in target.generic_params:
+            constraint = getattr(param, "constraint", None)
+            if constraint is None:
+                continue
+            actual = type_args[param.name]
+            constraint = self._substitute_type_args(constraint, type_args)
+            try:
+                self._check_assignable(constraint, actual)
+            except Exception as exc:
+                raise self._type_error_cls(
+                    f"class {target.name} type argument {param.name}={actual} does not satisfy constraint {constraint}"
+                ) from exc
 
     def _generic_class_instance(self, template: HirClass, type_args: dict[str, HirType]) -> HirClass:
         key = (template.name, tuple((name, repr(self._resolve_type(typ))) for name, typ in sorted(type_args.items())))
@@ -337,8 +654,16 @@ class CallExpressionInferenceMixin:
             return instances[key]
 
         suffix = "_".join(self._generic_class_type_key(type_args[param.name]) for param in template.generic_params)
+        concrete_name = f"{template.name}__{suffix}"
+        existing = self._existing_generic_class_instance(concrete_name)
+        if existing is not None:
+            instances[key] = existing
+            self._generic_class_instances = instances
+            self._infer_class(existing)
+            return existing
+
         concrete = copy.deepcopy(template)
-        concrete.name = f"{template.name}__{suffix}"
+        concrete.name = concrete_name
         concrete.generic_params = []
         concrete.is_template = False
         concrete._generic_class_instance = True
@@ -349,10 +674,26 @@ class CallExpressionInferenceMixin:
         instances[key] = concrete
         self._generic_class_instances = instances
         self._classes[concrete.name] = concrete
-        if self._module is not None and concrete not in self._module.declarations:
+        if self._module is not None and not any(decl is concrete for decl in self._module.declarations):
             self._module.declarations.append(concrete)
         self._infer_class(concrete)
         return concrete
+
+    def _existing_generic_class_instance(self, name: str) -> HirClass | None:
+        existing = self._classes.get(name)
+        if isinstance(existing, HirClass) and getattr(existing, "_generic_class_instance", False):
+            return existing
+        if self._module is None:
+            return None
+        for decl in self._module.declarations:
+            if (
+                isinstance(decl, HirClass)
+                and decl.name == name
+                and getattr(decl, "_generic_class_instance", False)
+            ):
+                self._classes[name] = decl
+                return decl
+        return None
 
     def _rebuild_generic_class_scope(self, cls: HirClass, template: HirClass) -> None:
         parent = getattr(getattr(template, "scope", None), "parent", None)
@@ -372,59 +713,49 @@ class CallExpressionInferenceMixin:
     def _substitute_generic_class_types(self, cls: HirClass, type_args: dict[str, HirType]) -> None:
         cls.base_types = [self._substitute_type_args(base, type_args) for base in getattr(cls, "base_types", [])]
         cls.base_type = cls.base_types[0] if cls.base_types else None
+        self._substitute_generic_class_type_metadata(cls, type_args)
         for member in cls.members:
             self._substitute_generic_class_node(member, type_args)
 
+    def _substitute_generic_class_type_metadata(self, cls: HirClass, type_args: dict[str, HirType]) -> None:
+        for attr_name in ("_declared_field_types", "_direct_field_types", "_field_types"):
+            values = getattr(cls, attr_name, None)
+            if isinstance(values, dict):
+                setattr(
+                    cls,
+                    attr_name,
+                    {name: self._substitute_type_args(typ, type_args) for name, typ in values.items()},
+                )
+
     def _substitute_generic_class_node(self, node, type_args: dict[str, HirType]) -> None:
+        if hasattr(node, "resolved_type"):
+            node.resolved_type = self._substitute_type_args(node.resolved_type, type_args)
         if isinstance(node, HirAssociatedTypeDecl) and node.type_annotation is not None:
             node.type_annotation = self._substitute_type_args(node.type_annotation, type_args)
             return
+        if isinstance(node, HirVarDecl):
+            if node.type_annotation is not None:
+                node.type_annotation = self._substitute_type_args(node.type_annotation, type_args)
+                node.resolved_type = None
+            if node.initializer is not None:
+                node.initializer = self._substitute_type_object_exprs(node.initializer, type_args)
+            return
         if isinstance(node, HirFunction):
+            if hasattr(node, "resolved_type"):
+                node.resolved_type = None
             node.generic_params = []
             for param in node.params:
                 if param.type_annotation is not None:
                     param.type_annotation = self._substitute_type_args(param.type_annotation, type_args)
+                    if getattr(param, "_var_decl", None) is not None:
+                        param._var_decl.type_annotation = param.type_annotation
+                        param._var_decl.resolved_type = param.type_annotation
             if node.return_type is not None:
                 node.return_type = self._substitute_type_args(node.return_type, type_args)
-            for stmt in node.body:
-                self._substitute_generic_class_node(stmt, type_args)
-            return
-        if isinstance(node, HirVarDecl) and node.type_annotation is not None:
-            node.type_annotation = self._substitute_type_args(node.type_annotation, type_args)
-            return
-        if isinstance(node, HirReturn) and node.value is not None:
-            self._substitute_generic_class_expr(node.value, type_args)
-            return
-        if isinstance(node, HirAssign):
-            self._substitute_generic_class_expr(node.target, type_args)
-            self._substitute_generic_class_expr(node.value, type_args)
-            return
-        if isinstance(node, HirExprStmt):
-            self._substitute_generic_class_expr(node.expr, type_args)
+            node.body = [self._substitute_type_object_exprs(stmt, type_args) for stmt in node.body]
             return
         for child in getattr(node, "body", []) or []:
             self._substitute_generic_class_node(child, type_args)
-
-    def _substitute_generic_class_expr(self, expr, type_args: dict[str, HirType]) -> None:
-        if isinstance(expr, HirGenericClassConsExpr):
-            expr.type_args = [self._substitute_type_args(typ, type_args) for typ in expr.type_args]
-        if isinstance(expr, HirArrayConsExpr):
-            expr.element_type = self._substitute_type_args(expr.element_type, type_args)
-        if isinstance(expr, HirVariantConsExpr):
-            expr.variant_type = self._substitute_type_args(expr.variant_type, type_args)
-        if isinstance(expr, HirVrefExpr):
-            expr.target_type = self._substitute_type_args(expr.target_type, type_args)
-        if isinstance(expr, HirNewExpr):
-            expr.target_type = self._substitute_type_args(expr.target_type, type_args)
-        for attr in ("args", "elements"):
-            for child in getattr(expr, attr, []) or []:
-                self._substitute_generic_class_expr(child, type_args)
-        for child in getattr(expr, "kwargs", {}).values():
-            self._substitute_generic_class_expr(child, type_args)
-        for attr in ("value", "target", "obj", "index", "left", "right", "operand", "cond", "true_val", "false_val"):
-            child = getattr(expr, attr, None)
-            if isinstance(child, HirExpression):
-                self._substitute_generic_class_expr(child, type_args)
 
     def _check_destructor_call_boundary(self, target: HirFunction | None) -> None:
         if target is None or not self._current_function_is_destructor():

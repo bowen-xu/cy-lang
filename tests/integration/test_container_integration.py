@@ -7,6 +7,145 @@ from tests.integration.ref_model_helpers import compile_source, function
 
 
 class ContainerIntegrationTests(unittest.TestCase):
+    def test_list_concat_preserves_order_and_length(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                left: list[int64] = [1, 2]
+                right: list[int64] = [3, 4]
+                values: list[int64] = left + right
+                return len(values) + values[0] * 1000 + values[1] * 100 + values[2] * 10 + values[3]
+        """)
+
+        self.assertIn("list_concat_left", ir)
+        self.assertIn("list_concat_right", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_concat"), 1238)
+
+    def test_generic_twice_accepts_list_concat_duck_type(self):
+        module, ir = compile_source("""
+            def twice(x):
+                return x + x
+
+            def main() -> int64:
+                values: list[int64] = twice([1, 2])
+                return len(values) + values[0] * 1000 + values[1] * 100 + values[2] * 10 + values[3]
+        """)
+
+        self.assertIn("list_concat_left", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_concat_generic_twice"), 1216)
+
+    def test_generic_list_concat_infers_type_from_keyword_argument(self):
+        module, ir = compile_source("""
+            def twice(x):
+                return x + x
+
+            def main() -> int64:
+                values: list[int64] = twice(x=[1, 2])
+                return len(values) + values[0] * 1000 + values[1] * 100 + values[2] * 10 + values[3]
+        """)
+
+        self.assertIn("list_concat_left", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_concat_generic_keyword"), 1216)
+
+    def test_duck_function_infers_return_type_from_value_return(self):
+        module, ir = compile_source("""
+            def add(a, b):
+                return a + b
+
+            def main() -> int64:
+                return add(20, 22)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "duck_return_add"), 42)
+
+    def test_module_duck_parameter_named_self_is_not_method_self(self):
+        module, ir = compile_source("""
+            def identity(self):
+                return self
+
+            def main() -> int64:
+                return identity(42)
+        """)
+
+        self.assertNotIn('define i64 @"identity"(', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "duck_param_named_self"), 42)
+
+    def test_generic_type_parameter_call_returns_zero_value_for_primitive(self):
+        module, ir = compile_source("""
+            def zero[T: int64 | float64](x: T) -> T:
+                return T()
+
+            def main() -> int64:
+                return zero(5)
+        """)
+
+        self.assertNotIn('define i64 @"zero"(', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_type_zero_i64"), 0)
+
+    def test_generic_union_constraint_trunc_div_returns_same_type(self):
+        module, ir = compile_source("""
+            def safe_trunc_div[T: int64 | float64](a: T, b: T) -> T:
+                if b == 0:
+                    return T()
+                return a // b
+
+            def main() -> int64:
+                return safe_trunc_div(7, 2) * 10 + safe_trunc_div(5, 0)
+        """)
+
+        self.assertNotIn('define i64 @"safe_trunc_div"(', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_union_trunc_div"), 30)
+
+    def test_generic_type_parameter_call_uses_class_default_constructor(self):
+        module, ir = compile_source("""
+            class Box:
+                value: int64 = 42
+
+            def make[T: Box](x: T) -> T:
+                return T()
+
+            def main() -> int64:
+                box = make(Box())
+                return box.value
+        """)
+
+        self.assertIn('define void @"Box____init__"', ir)
+        self.assertNotIn('define {i64} @"make"(', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_type_default_class"), 42)
+
+    def test_bare_return_infers_none_return_type(self):
+        module, ir = compile_source("""
+            def noop():
+                return
+
+            def main() -> int64:
+                noop()
+                return 7
+        """)
+
+        self.assertIn('define void @"noop"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "bare_return_noop"), 7)
+
+    def test_inferred_return_rejects_bare_and_value_return_mix(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot mix bare return and value return"):
+            compile_source("""
+                def bad(cond: bool):
+                    if cond:
+                        return
+                    return 1
+
+                def main() -> int64:
+                    return bad(False)
+            """)
+
     def test_dict_literal_lookup_assignment_len_and_membership_run(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -453,6 +592,136 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "dict_for_items"), 66)
         self.assertIn('call i8* @"cy_dict_key_ref"', ir)
         self.assertIn('call i8* @"cy_dict_value_ref"', ir)
+
+    def test_for_loop_can_unpack_dict_items_targets(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                total = 0
+                for key, value in values.items():
+                    total = total + key + value
+                return total
+        """)
+
+        main = function(module, "main")
+        item_loop = next(stmt for stmt in main.body if getattr(stmt, "targets", None) == ["key", "value"])
+        self.assertEqual(repr(item_loop._target_decls[0].resolved_type), "int64")
+        self.assertEqual(repr(item_loop._target_decls[1].resolved_type), "int64")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_for_items_unpack_targets"), 66)
+
+    def test_for_loop_can_unpack_tuple_elements_from_list(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[tuple[int64, int64]] = [(1, 10), (2, 20), (3, 30)]
+                total = 0
+                for left, right in values:
+                    total = total + left + right
+                return total
+        """)
+
+        main = function(module, "main")
+        loop = next(stmt for stmt in main.body if getattr(stmt, "targets", None) == ["left", "right"])
+        self.assertEqual(repr(loop._target_decls[0].resolved_type), "int64")
+        self.assertEqual(repr(loop._target_decls[1].resolved_type), "int64")
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_tuple_loop_unpack_targets"), 66)
+
+    def test_saved_list_iterator_can_unpack_tuple_elements(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[tuple[int64, int64]] = [(1, 10), (2, 20), (3, 30)]
+                it = iter(values)
+                total = 0
+                for left, right in it:
+                    total = total + left + right
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_iterator_tuple_unpack_targets"), 66)
+
+    def test_for_loop_can_unpack_tuple_elements_from_array(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: array[tuple[int64, int64], 3] = array[tuple[int64, int64], 3]([(1, 10), (2, 20), (3, 30)])
+                total = 0
+                for left, right in values:
+                    total = total + left + right
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_tuple_loop_unpack_targets"), 66)
+
+    def test_saved_array_iterator_can_unpack_tuple_elements(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: array[tuple[int64, int64], 3] = array[tuple[int64, int64], 3]([(1, 10), (2, 20), (3, 30)])
+                it = iter(values)
+                total = 0
+                for left, right in it:
+                    total = total + left + right
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "array_iterator_tuple_unpack_targets"), 66)
+
+    def test_for_loop_can_unpack_tuple_values_from_dict_values_view(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, tuple[int64, int64]] = {1: (1, 10), 2: (2, 20), 3: (3, 30)}
+                total = 0
+                for left, right in values.values():
+                    total = total + left + right
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_tuple_unpack_targets"), 66)
+
+    def test_saved_dict_values_iterator_can_unpack_tuple_values(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, tuple[int64, int64]] = {1: (1, 10), 2: (2, 20), 3: (3, 30)}
+                it = iter(values.values())
+                total = 0
+                for left, right in it:
+                    total = total + left + right
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_iterator_tuple_unpack_targets"), 66)
+
+    def test_saved_dict_items_view_can_unpack_loop_targets(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                view = values.items()
+                total = 0
+                for key, value in view:
+                    total = total + key + value
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_view_unpack_targets"), 66)
+
+    def test_saved_dict_items_iterator_can_unpack_loop_targets(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: dict[int64, int64] = {1: 10, 2: 20, 3: 30}
+                it = iter(values.items())
+                total = 0
+                for key, value in it:
+                    total = total + key + value
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_iterator_unpack_targets"), 66)
 
     def test_saved_dict_items_view_can_be_enumerated(self):
         module, ir = compile_source("""

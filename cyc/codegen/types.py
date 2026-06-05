@@ -52,6 +52,16 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         code_ptr = ll.PointerType(self._llvm_function_type(hir_type))
         return ll.LiteralStructType([code_ptr, ll.PointerType(self._int8)])
 
+    def _llvm_slice_type(self) -> ll.Type:
+        return ll.LiteralStructType([
+            self._int64,
+            self._int64,
+            self._int64,
+            self._int1,
+            self._int1,
+            self._int1,
+        ])
+
     def _llvm_direct_function_type(self, hir_type: HirFuncType) -> ll.FunctionType:
         ret_type = self._llvm_type(hir_type.return_type)
         if isinstance(ret_type, ll.VoidType):
@@ -138,6 +148,8 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             if hasattr(size, "value"):
                 size = size.value
             return ll.ArrayType(self._llvm_type(hir_type.inner), int(size))
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "slice":
+            return self._llvm_slice_type()
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "list.iterator.storage":
             return ll.LiteralStructType([ll.PointerType(self._int8), self._int64, self._int64])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "list.iterator":

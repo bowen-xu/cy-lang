@@ -12,19 +12,24 @@ class ExpressionInferenceMixin:
     """Infer types for HIR expressions and expression-local helper forms."""
 
     def _infer_expr(self, expr: HirExpression):
-        if expr.resolved_type is not None:
-            return
-
         narrowed_type = self._match_narrowed_expr_type(expr)
         if narrowed_type is not None:
             expr.resolved_type = narrowed_type
             return
+
+        if expr.resolved_type is not None:
+            return
         
         if isinstance(expr, HirNameRef):
-            if expr.resolved_def and isinstance(expr.resolved_def, HirVarDecl):
+            generic_type_object = getattr(expr, "_generic_type_object_type", None)
+            if generic_type_object is not None:
+                expr.resolved_type = HirTypeObjectType(inner=generic_type_object)
+            elif expr.resolved_def and isinstance(expr.resolved_def, HirVarDecl):
                 if expr.name not in self._assigned:
                     raise self._type_error_cls(f"Variable used before assignment: {expr.name}")
                 expr.resolved_type = expr.resolved_def.resolved_type
+                if expr.resolved_type is None:
+                    expr.resolved_type = self._redefined_var_type(expr.resolved_def)
                 if expr.resolved_type is None and expr.name == 'self' and self._current_class is not None:
                     expr.resolved_type = HirUnresolvedType(name=self._current_class.name)
             elif expr.resolved_def and isinstance(expr.resolved_def, (HirFunction, HirClass, HirProtocol, HirModule)):
@@ -57,8 +62,16 @@ class ExpressionInferenceMixin:
             expr.resolved_type = expr.operand.resolved_type
         elif isinstance(expr, HirCall):
             self._infer_call_expr(expr)
+        elif isinstance(expr, HirStarArg):
+            self._infer_expr(expr.value)
+            expr.resolved_type = expr.value.resolved_type
+        elif isinstance(expr, HirKwStarArg):
+            self._infer_expr(expr.value)
+            expr.resolved_type = expr.value.resolved_type
         elif isinstance(expr, HirGenericClassConsExpr):
             self._infer_generic_class_cons_expr(expr)
+        elif isinstance(expr, HirGenericClassTypeObjectExpr):
+            self._infer_generic_class_type_object_expr(expr)
         elif isinstance(expr, HirTernary):
             self._infer_expr(expr.cond)
             self._infer_expr(expr.true_val)
@@ -68,6 +81,7 @@ class ExpressionInferenceMixin:
                 self._check_assignable(expr.true_val.resolved_type, expr.false_val.resolved_type)
         elif isinstance(expr, HirIsinstance):
             self._infer_expr(expr.expr)
+            expr.type = self._resolve_type(expr.type)
             if self._is_except_exception_binding_expr(expr.expr):
                 expr._except_exception_runtime_check = True
             elif self._is_exception_record_type(self._resolve_type(expr.expr.resolved_type)):
@@ -180,7 +194,7 @@ class ExpressionInferenceMixin:
                     if sequence_methods is None:
                         raise self._type_error_cls(f"Membership is not supported for {rt}")
                     len_method, getitem = sequence_methods
-                    item_type = self._resolve_type(getitem.return_type) if getitem.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+                    item_type = self._sequence_item_type(getitem.return_type)
                     self._check_assignable(item_type, lt)
                     expr._sequence_len_func = len_method
                     expr._sequence_getitem_func = getitem
@@ -202,6 +216,29 @@ class ExpressionInferenceMixin:
             raise self._type_error_cls(f"Unsupported ref pointer operator {lt} {expr.op} {rt}")
         if isinstance(lt, (HirCrefType, HirVrefType)) or isinstance(rt, (HirCrefType, HirVrefType)):
             raise self._type_error_cls(f"Unsupported pointer operator {lt} {expr.op} {rt}")
+
+        resolved_left = self._resolve_type(lt)
+        resolved_right = self._resolve_type(rt)
+        if (
+            expr.op == "+"
+            and isinstance(resolved_left, HirPrimitiveType)
+            and isinstance(resolved_right, HirPrimitiveType)
+            and resolved_left.kind == PrimitiveKind.STR
+            and resolved_right.kind == PrimitiveKind.STR
+        ):
+            return HirPrimitiveType(kind=PrimitiveKind.STR)
+        if expr.op == "+" and isinstance(resolved_left, HirListType):
+            if not isinstance(resolved_right, HirListType):
+                raise self._type_error_cls(f"Cannot concatenate list with non-list: {lt} + {rt}")
+            self._check_assignable(resolved_left, resolved_right)
+            self._check_assignable(resolved_right, resolved_left)
+            return resolved_left
+
+        if expr.op == "%" and isinstance(lt, HirPrimitiveType) and isinstance(rt, HirPrimitiveType):
+            result_kind = self._primitive_mod_result_kind(lt.kind, rt.kind)
+            if result_kind is None:
+                raise self._type_error_cls(f"Unsupported primitive operator {lk} {expr.op} {rk}")
+            return HirPrimitiveType(kind=result_kind)
 
         method_name = self._operator_method_name(expr.op)
         if method_name and isinstance(lt, HirPrimitiveType) and isinstance(rt, HirPrimitiveType):
@@ -258,6 +295,51 @@ class ExpressionInferenceMixin:
         if isinstance(t, HirPrimitiveType):
             return t.kind.name.lower()
         return 'int64'
+
+    def _redefined_var_type(self, decl: HirVarDecl) -> HirType | None:
+        seen: set[int] = set()
+        target = getattr(decl, "_redefined_target", None)
+        while isinstance(target, HirVarDecl) and id(target) not in seen:
+            seen.add(id(target))
+            if target.resolved_type is not None:
+                return target.resolved_type
+            target = getattr(target, "_redefined_target", None)
+        return None
+
+    _INTEGER_PRIMITIVE_WIDTHS = {
+        PrimitiveKind.INT8: 8,
+        PrimitiveKind.INT16: 16,
+        PrimitiveKind.INT32: 32,
+        PrimitiveKind.INT64: 64,
+        PrimitiveKind.UINT8: 8,
+        PrimitiveKind.UINT16: 16,
+        PrimitiveKind.UINT32: 32,
+        PrimitiveKind.UINT64: 64,
+    }
+    _SIGNED_INTEGER_BY_WIDTH = {
+        8: PrimitiveKind.INT8,
+        16: PrimitiveKind.INT16,
+        32: PrimitiveKind.INT32,
+        64: PrimitiveKind.INT64,
+    }
+    _UNSIGNED_INTEGER_BY_WIDTH = {
+        8: PrimitiveKind.UINT8,
+        16: PrimitiveKind.UINT16,
+        32: PrimitiveKind.UINT32,
+        64: PrimitiveKind.UINT64,
+    }
+
+    def _primitive_mod_result_kind(self, left: PrimitiveKind, right: PrimitiveKind) -> PrimitiveKind | None:
+        left_width = self._INTEGER_PRIMITIVE_WIDTHS.get(left)
+        right_width = self._INTEGER_PRIMITIVE_WIDTHS.get(right)
+        if left_width is None or right_width is None:
+            return None
+        left_unsigned = left in self._UNSIGNED_INTEGER_BY_WIDTH.values()
+        right_unsigned = right in self._UNSIGNED_INTEGER_BY_WIDTH.values()
+        if left_unsigned != right_unsigned:
+            return None
+        by_width = self._UNSIGNED_INTEGER_BY_WIDTH if left_unsigned else self._SIGNED_INTEGER_BY_WIDTH
+        return by_width[max(left_width, right_width)]
 
     def _infer_slice(self, expr: HirSlice):
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)

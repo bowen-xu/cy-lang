@@ -201,7 +201,7 @@ class TupleLoweringMixin:
     def _lower_static_tuple_subscript_value(self, expr: HirSubscript, tuple_type: HirTupleType, index: int):
         if index < 0 or index >= len(tuple_type.elements):
             raise IndexError(f"tuple index {index} out of bounds")
-        tuple_ptr = self._lower_lvalue_addr(expr.obj)
+        tuple_ptr = self._tuple_subscript_source_addr(expr)
         elem_addr = self._tuple_elem_addr(tuple_ptr, tuple_type.elements[index], index, "tuple_elem")
         elem_val = self._current_func.new_var("subscript")
         elem_val.type = expr.resolved_type
@@ -215,7 +215,7 @@ class TupleLoweringMixin:
     def _lower_dynamic_tuple_subscript_value(self, expr: HirSubscript, tuple_type: HirTupleType):
         if not tuple_type.elements:
             raise TypeError("cannot dynamically index empty tuple")
-        tuple_ptr = self._lower_lvalue_addr(expr.obj)
+        tuple_ptr = self._tuple_subscript_source_addr(expr)
         index_var, _ = self._lower_expr(expr.index)
         result_type = self._canonical_type(expr.resolved_type)
 
@@ -262,6 +262,12 @@ class TupleLoweringMixin:
             lhs=MirOperand(kind="var", value=result_slot),
         ))
         return result_var, expr.resolved_type
+
+    def _tuple_subscript_source_addr(self, expr: HirSubscript) -> MirVar:
+        narrowed = self._match_narrowed_expr_var(expr.obj)
+        if narrowed is not None:
+            return narrowed
+        return self._lower_lvalue_addr(expr.obj)
 
     def _lower_dynamic_tuple_subscript_addr(self, expr: HirSubscript, tuple_type: HirTupleType) -> MirVar:
         elem_type = self._homogeneous_tuple_lvalue_type(tuple_type)

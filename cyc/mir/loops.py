@@ -158,6 +158,63 @@ class LoopLoweringMixin(
         else:
             self._var_map[name] = old_binding
 
+    def _loop_value_target_specs(self, targets: list[str], value_type: HirType, error_message: str) -> list[tuple[str, HirType, str]]:
+        value_type = self._canonical_type(value_type)
+        if len(targets) == 1:
+            return [(targets[0], value_type, "value")]
+        if not isinstance(value_type, HirTupleType) or len(targets) != len(value_type.elements):
+            raise TypeError(error_message)
+        return [
+            (target, element_type, f"tuple_item:{index}")
+            for index, (target, element_type) in enumerate(zip(targets, value_type.elements))
+        ]
+
+    def _store_loop_value_targets(
+        self,
+        target_specs: list[tuple[str, HirType, str]],
+        target_allocs: dict[str, MirVar],
+        value_var: MirVar,
+        value_type: HirType,
+    ) -> None:
+        tuple_ptr = None
+        value_type = self._canonical_type(value_type)
+        for target_name, _, source in target_specs:
+            if source == "value":
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=value_var),
+                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+                ))
+                continue
+            if not source.startswith("tuple_item:"):
+                continue
+            if not isinstance(value_type, HirTupleType):
+                raise TypeError(f"Cannot unpack loop value of non-tuple type {value_type}")
+            if tuple_ptr is None:
+                tuple_ptr = self._current_func.new_var("loop_tuple_value_addr")
+                tuple_ptr.type = value_type
+                self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=tuple_ptr))
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind='var', value=value_var),
+                    rhs=MirOperand(kind='var', value=tuple_ptr),
+                ))
+            index = int(source.split(":", 1)[1])
+            element_type = value_type.elements[index]
+            elem_addr = self._tuple_elem_addr(tuple_ptr, element_type, index, "loop_tuple_elem_addr")
+            elem_var = self._current_func.new_var("loop_tuple_elem")
+            elem_var.type = element_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=elem_var,
+                lhs=MirOperand(kind='var', value=elem_addr),
+            ))
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind='var', value=elem_var),
+                rhs=MirOperand(kind='var', value=target_allocs[target_name]),
+            ))
+
     def _enumerate_source_type(self, stmt: HirFor):
         if not (
             isinstance(stmt.iterable, HirCall)

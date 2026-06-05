@@ -5,7 +5,6 @@ from __future__ import annotations
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.match_patterns import tuple_pattern_matches_arity
 from cyc.hir.nodes import (
-    HirBinOp,
     HirIsinstance,
     HirMatch,
     HirNameRef,
@@ -183,11 +182,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
         self._var_map["__match_subject"] = subject_slot
         try:
             if case.kind == "literal":
-                comparison = HirBinOp("==", subject_expr, case.pattern_expr)
-                comparison.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-                comparison.left.resolved_type = subject_type
-                comparison.right.resolved_type = case.pattern_expr.resolved_type
-                return self._lower_expr(comparison)[0]
+                return self._lower_literal_match_case_condition(subject_slot, subject_type, subject_expr, case)
             if case.kind == "type":
                 check = HirIsinstance(subject_expr, case.pattern_type)
                 check.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
@@ -202,6 +197,9 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
             else:
                 self._var_map[subject_expr.name] = old_binding
         raise TypeError(f"unsupported match case kind {case.kind}")
+
+    def _lower_literal_match_case_condition(self, subject_slot: MirVar, subject_type, subject_expr: HirNameRef, case) -> MirVar:
+        return self._lower_literal_pattern_condition(subject_slot, subject_type, case.pattern_expr, subject_expr=subject_expr)
 
     def _bind_match_case_value(self, stmt: HirMatch, subject_slot: MirVar, subject_type, case) -> None:
         if not case.bind_name:

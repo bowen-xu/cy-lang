@@ -16,6 +16,7 @@ class ListContainerCodegenMixin:
         Opcode.LIST_APPEND,
         Opcode.LIST_GET_ADDR,
         Opcode.LIST_LEN,
+        Opcode.LIST_CONCAT,
         Opcode.LIST_SLICE,
         Opcode.LIST_SET_SLICE,
     }
@@ -60,6 +61,24 @@ class ListContainerCodegenMixin:
             list_ptr = self._get_operand(instr.lhs)
             fn = self._llvm_module.get_global("cy_list_len")
             self._bind_mir_var(instr.dest, self._builder.call(fn, [list_ptr], name=instr.dest.name.strip("%")))
+            return True
+
+        if instr.opcode == Opcode.LIST_CONCAT:
+            elem_type = meta.get("elem_type")
+            llvm_elem_type = self._llvm_type(elem_type)
+            create = self._llvm_module.get_global("cy_list_create")
+            result = self._builder.call(create, [
+                ll.Constant(self._int64, self._abi_sizeof(llvm_elem_type)),
+            ], name=instr.dest.name.strip("%"))
+            get_fn = self._llvm_module.get_global("cy_list_get_ref")
+            len_fn = self._llvm_module.get_global("cy_list_len")
+            left = self._get_operand(instr.lhs)
+            right = self._get_operand(MirOperand(kind="var", value=meta.get("right")))
+            left_len = self._builder.call(len_fn, [left], name="list_concat_left_len")
+            self._emit_list_clone_loop(result, left, left_len, get_fn, elem_type, llvm_elem_type, "list_concat_left")
+            right_len = self._builder.call(len_fn, [right], name="list_concat_right_len")
+            self._emit_list_clone_loop(result, right, right_len, get_fn, elem_type, llvm_elem_type, "list_concat_right")
+            self._bind_mir_var(instr.dest, result)
             return True
 
         if instr.opcode == Opcode.LIST_SLICE:

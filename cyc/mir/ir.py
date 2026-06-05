@@ -15,7 +15,7 @@ GROUNDED_FUNCTIONS = frozenset(GLOBAL_FUNCTIONS)
 PRIMITIVE_METHODS = primitive_methods()
 
 # Compiler intrinsics that are legal to reference without prior definition
-COMPILER_INTRINSICS = frozenset({'range'}) | BUILTIN_EXCEPTIONS | GROUNDED_FUNCTIONS
+COMPILER_INTRINSICS = frozenset({'range', 'alloc', 'dealloc'}) | BUILTIN_EXCEPTIONS | GROUNDED_FUNCTIONS
 
 
 # -- opcodes ------------------------------------------------------------------
@@ -35,6 +35,7 @@ class Opcode(Enum):
     # Memory
     ALLOCA = auto(); LOAD = auto(); STORE = auto()
     PTR_ADD = auto(); PTR_DIFF = auto(); DEREF = auto()
+    RAW_ALLOC = auto(); RAW_DEALLOC = auto()
     # Control flow
     BR = auto(); BR_COND = auto();     RET = auto(); RET_VOID = auto()
     TRAP = auto()
@@ -46,6 +47,7 @@ class Opcode(Enum):
     DICT_VIEW_FREE = auto()
     # Struct
     GEP = auto()
+    SLICE_NEW = auto()
     CLASS_BASE_ADDR = auto()
     # Heap objects
     NEW_OBJECT = auto()
@@ -66,6 +68,7 @@ class Opcode(Enum):
     LIST_APPEND = auto()
     LIST_GET_ADDR = auto()
     LIST_LEN = auto()
+    LIST_CONCAT = auto()
     LIST_SLICE = auto()
     LIST_SET_SLICE = auto()
     # Built-in dict/set runtime

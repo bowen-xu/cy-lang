@@ -55,8 +55,8 @@ top_level_stmt
     | func_def
     | protocol_def
     | class_def
-    | top_level_var_decl
     | top_level_type_alias_decl
+    | top_level_var_decl
     | const_decl
     | top_level_exec_stmt
     | NEWLINE
@@ -67,7 +67,7 @@ top_level_type_alias_decl
     ;
 
 top_level_var_decl
-    : NAME ':' type_expr ('=' expr)?
+    : NAME ':' type_expr (LPAREN arglist? RPAREN | '=' expr)?
     | NAME '=' expr
     ;
 
@@ -77,10 +77,11 @@ top_level_exec_stmt
     ;
 
 top_level_simple_stmt
-    : 'return' expr (',' expr)*
+    : 'return' (expr (',' expr)*)?
     | 'pass'
     | 'raise' expr?
     | 'del' expr
+    | typed_assignment
     | assignment
     | expr
     ;
@@ -112,7 +113,9 @@ dotted_name: NAME ('.' NAME)*;
 // For standalone var_decl at module level or inside simple_stmt
 // NOTE: no NEWLINE here — simple_stmt/stmt handles it
 var_decl
-    : NAME (':' type_expr)? ('=' expr)?
+    : NAME ':' type_expr (LPAREN arglist? RPAREN | '=' expr)?
+    | NAME '=' expr
+    | NAME
     ;
 
 const_decl
@@ -143,7 +146,7 @@ generic_params
     ;
 
 generic_param
-    : NAME (':' type_expr ('=' type_expr)?)?
+    : NAME (':' type_expr ('=' type_expr)? | '=' type_expr)?
     ;
 
 params
@@ -218,7 +221,7 @@ stmt
     ;
 
 simple_stmt
-    : 'return' expr (',' expr)*
+    : 'return' (expr (',' expr)*)?
     | 'break'
     | 'continue'
     | 'pass'
@@ -229,6 +232,7 @@ simple_stmt
     | type_alias_decl
     | var_decl
     | const_decl
+    | typed_assignment
     | assignment
     | expr
     ;
@@ -284,6 +288,7 @@ tuple_match_pattern_element
     : '*' ('_' | NAME)
     | '_' ('as' NAME)?
     | tuple_match_pattern ('as' NAME)?
+    | class_match_pattern ('as' NAME)?
     | literal ('as' NAME)?
     | type_expr ('as' NAME)?
     ;
@@ -338,6 +343,12 @@ target
     | attr_access
     ;
 
+typed_target
+    : subscript
+    | deref_expr
+    | attr_access
+    ;
+
 attr_access
     : ('self' | NAME) '.' NAME
     ;
@@ -350,6 +361,10 @@ expr
 
 assignment
     : target_list '=' expr
+    ;
+
+typed_assignment
+    : typed_target ':' type_expr '=' expr
     ;
 
 ternary
@@ -422,11 +437,13 @@ atom
     : LPAREN expr RPAREN                        # ParenExpr
     | literal                                   # LitExpr
     | NAME LBRACK type_expr (',' type_expr)* RBRACK LPAREN arglist? RPAREN  # GenericClassConsExpr
+    | NAME LBRACK type_expr (',' type_expr)* RBRACK  # GenericClassTypeObjectExpr
     | NAME                                      # NameExpr
     | 'self'                                    # SelfExpr
     | 'isinstance' LPAREN expr ',' type_expr RPAREN   # IsinstanceExpr
     | 'type' LPAREN expr RPAREN                       # TypeExpr
     | 'hasattr' LPAREN expr ',' STRING RPAREN         # HasattrExpr
+    | 'slice' LPAREN arglist? RPAREN                  # SliceConsExpr
     | list_literal                              # ListLitExpr
     | tuple_literal                             # TupleLitExpr
     | dict_literal                              # DictLitExpr
@@ -455,6 +472,8 @@ arglist
 
 argument
     : NAME '=' expr                                # KeywordArgument
+    | '**' expr                                    # KwStarArgument
+    | '*' expr                                     # StarArgument
     | expr                                         # PositionalArgument
     ;
 
@@ -527,6 +546,8 @@ type_alias_type_expr
 
 type_alias_type_term
     : primitive_type_alias_keyword
+    | type_alias_type_primary
+    | LPAREN type_expr RPAREN
     | 'ref' LBRACK type_expr RBRACK
     | 'cref' LBRACK type_expr RBRACK
     | 'uref'
@@ -543,6 +564,10 @@ type_alias_type_term
     | 'callable' LBRACK LBRACK (type_expr (',' type_expr)*)? RBRACK ',' type_expr RBRACK
     ;
 
+type_alias_type_primary
+    : NAME ('.' NAME)* LBRACK (associated_type_constraint (',' associated_type_constraint)* | type_expr (',' type_expr)*) RBRACK
+    ;
+
 primitive_type_alias_keyword
     : 'int8' | 'int16' | 'int32' | 'int64'
     | 'uint8' | 'uint16' | 'uint32' | 'uint64'
@@ -553,6 +578,7 @@ primitive_type_alias_keyword
 
 type_term
     : type_primary
+    | LPAREN type_expr RPAREN
     | 'ref' LBRACK type_expr RBRACK
     | 'cref' LBRACK type_expr RBRACK
     | 'uref'

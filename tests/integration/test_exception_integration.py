@@ -30,6 +30,33 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_len"), 5)
 
+    def test_str_add_concatenates_bytes(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = "hello" + " world"
+                if value == "hello world":
+                    return len(value)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_add_concat"), 11)
+
+    def test_duck_function_can_infer_str_concat_return(self):
+        module, ir = compile_source("""
+            def twice(x):
+                return x + x
+
+            def main() -> int64:
+                value = twice("ha")
+                if value == "haha":
+                    return len(value)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_duck_twice_concat"), 4)
+
     def test_str_byte_at_reads_utf8_byte(self):
         module, ir = compile_source("""
             def main() -> int64:

@@ -18,7 +18,14 @@ class StatementInferenceMixin:
                 else:
                     self._infer_expr(stmt.value)
                 if self._infer_current_return_type and self._current_return_type is None:
+                    if self._is_none_type(stmt.value.resolved_type):
+                        self._infer_current_return_none_seen = True
+                        return
+                    if self._infer_current_return_none_seen:
+                        raise self._type_error_cls("Cannot mix bare return and value return in an inferred-return function")
                     self._current_return_type = stmt.value.resolved_type
+                elif self._infer_current_return_type and self._is_none_type(stmt.value.resolved_type):
+                    raise self._type_error_cls("Cannot mix bare return and value return in an inferred-return function")
                 if self._current_return_type is None:
                     raise self._type_error_cls("Cannot return a value from a function without an explicit return type")
                 if self._current_return_type:
@@ -29,8 +36,11 @@ class StatementInferenceMixin:
                     stmt.value = self._coerce_storage_value(stmt.value, self._current_return_type)
                     self._check_function_value_runtime_escape(self._current_return_type, stmt.value, context="return")
                     self._check_assignable(self._current_return_type, stmt.value.resolved_type)
-            elif self._current_return_type and not self._is_none_type(self._current_return_type):
-                raise self._type_error_cls(f"Cannot return None from function returning {self._current_return_type}")
+            else:
+                if self._infer_current_return_type and self._current_return_type is None:
+                    self._infer_current_return_none_seen = True
+                elif self._current_return_type and not self._is_none_type(self._current_return_type):
+                    raise self._type_error_cls(f"Cannot return None from function returning {self._current_return_type}")
         elif isinstance(stmt, HirExprStmt):
             self._infer_expr(stmt.expr)
         elif isinstance(stmt, HirAssign):
@@ -91,7 +101,16 @@ class StatementInferenceMixin:
 
     def _infer_attr_assignment(self, target: HirAttr, value: HirExpression) -> HirExpression:
         self._infer_expr(target)
-        target_type = self._resolve_type(target.resolved_type)
+        declared_type = getattr(target, "_declared_target_type", None)
+        if declared_type is not None:
+            existing_type = self._resolve_type(target.resolved_type)
+            target_type = self._storage_type_context(declared_type)
+            if not (isinstance(existing_type, HirUnresolvedType) and existing_type.name == "?"):
+                self._check_assignable(existing_type, target_type)
+                self._check_assignable(target_type, existing_type)
+            target.resolved_type = target_type
+        else:
+            target_type = self._resolve_type(target.resolved_type)
         if isinstance(target_type, HirUnresolvedType) and target_type.name == "?":
             return value
         value = self._coerce_storage_value(value, target_type)
@@ -143,6 +162,18 @@ class StatementInferenceMixin:
 
     def _infer_subscript_assignment(self, target: HirSubscript, value: HirExpression) -> HirExpression:
         self._infer_expr(target)
+        if getattr(target, "resolved_func", None) is not None:
+            getitem_return = self._resolve_type(target.resolved_func.return_type)
+            if not isinstance(getitem_return, HirRefType):
+                raise self._type_error_cls("sequence protocol item assignment requires __getitem__ returning ref[T]")
+        declared_type = getattr(target, "_declared_target_type", None)
+        if declared_type is not None:
+            existing_type = self._resolve_type(target.resolved_type)
+            target_type = self._storage_type_context(declared_type)
+            if not (isinstance(existing_type, HirUnresolvedType) and existing_type.name == "?"):
+                self._check_assignable(existing_type, target_type)
+                self._check_assignable(target_type, existing_type)
+            target.resolved_type = target_type
         if isinstance(target.index, HirSlice):
             target_type = self._resolve_type(target.resolved_type)
             value_type = self._resolve_type(value.resolved_type)

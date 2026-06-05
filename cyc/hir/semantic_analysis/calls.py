@@ -66,6 +66,15 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             raise self._type_error_cls(f"Undefined function: {obj.name}.{expr.callee.name}")
 
         selected = self._resolve_module_function_call(obj.resolved_def, expr, target)
+        if self._function_has_varargs(selected):
+            selected = self._monomorphize_varargs(selected, expr.args, expr.kwargs) or selected
+            self._infer_function(selected)
+        if self._function_has_kwargs(selected):
+            selected = self._monomorphize_kwargs(selected, expr.args, expr.kwargs, call_expr=expr) or selected
+            self._infer_function(selected)
+        if self._function_has_duck_params(selected):
+            selected = self._monomorphize_duck_params(selected, expr.args, expr.kwargs) or selected
+            self._infer_function(selected)
         if self._function_has_union_params(selected):
             selected = self._monomorphize_union_params(selected, expr.args, expr.kwargs) or selected
             self._infer_function(selected)
@@ -82,6 +91,13 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         overloads = scope.lookup_overloads(expr.callee.name)
         if overloads is None:
             return fallback
+        runtime_kw_target = self._runtime_kw_unpack_overload_target(
+            expr,
+            overloads,
+            f"{module.name}.{expr.callee.name}",
+        )
+        if runtime_kw_target is not None:
+            self._expand_runtime_kw_star_call_args_for_function(expr, runtime_kw_target)
         return resolve_call_overload(
             overloads,
             f"{module.name}.{expr.callee.name}",

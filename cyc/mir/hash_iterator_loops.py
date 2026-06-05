@@ -12,15 +12,13 @@ class HashIteratorLoopLoweringMixin:
     """Lower loops over `iter(dict[K, V])` and `iter(set[T])` state objects."""
 
     def _lower_for_hash_iterator(self, stmt: HirFor, iterator_type: HirType):
-        if len(stmt.targets) != 1:
-            raise TypeError("for over hash iterator expects one target")
         iter_var, _ = self._lower_expr(stmt.iterable)
         value_type = self._hash_iterator_value_type(iterator_type)
         self._lower_hash_iterator_loop(
             stmt=stmt,
             iterator_type=iterator_type,
             iter_var=iter_var,
-            target_specs=[(stmt.targets[0], value_type, "value")],
+            target_specs=self._loop_value_target_specs(stmt.targets, value_type, "for over hash iterator expects one target or tuple-arity targets"),
         )
 
     def _lower_for_enumerate_hash_iterator(self, stmt: HirFor, iterator_type: HirType):
@@ -148,13 +146,7 @@ class HashIteratorLoopLoweringMixin:
             lhs=MirOperand(kind='var', value=value_addr),
         ))
         self._increment_int64_slot(idx_addr, f"{spec.prefix}_iter_idx")
-        for target_name, _, source in target_specs:
-            if source == "value":
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=value_var),
-                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                ))
+        self._store_loop_value_targets(target_specs, target_allocs, value_var, spec.value_type)
 
         self._enter_scope()
         for s in stmt.body:

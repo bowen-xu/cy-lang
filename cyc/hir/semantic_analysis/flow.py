@@ -18,6 +18,7 @@ from cyc.hir.nodes import (
     HirReturn,
     HirStatement,
     HirTry,
+    HirTupleType,
     HirUnionType,
     HirUnresolvedType,
     HirUnaryOp,
@@ -27,6 +28,7 @@ from cyc.hir.nodes import (
     HirWhile,
     PrimitiveKind,
 )
+from cyc.hir.match_narrowing import match_narrowing_key
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.semantic_analysis.match_flow import MatchFlowInferenceMixin
 from cyc.mir.exception_abi import exception_record_value_type
@@ -67,7 +69,11 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         cond_value = self._const_bool(stmt.cond)
         if cond_value is not False:
             self._flow_restore(incoming)
-            branch_state = self._infer_flow_body(stmt.then_body)
+            self._push_if_isinstance_narrowing(stmt.cond)
+            try:
+                branch_state = self._infer_flow_body(stmt.then_body)
+            finally:
+                self._match_narrowing_stack.pop()
             if self._block_can_fallthrough(stmt.then_body):
                 fallthrough_states.append(branch_state)
         if cond_value is True:
@@ -81,7 +87,11 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             cond_value = self._const_bool(cond)
             if cond_value is not False:
                 self._flow_restore(incoming)
-                branch_state = self._infer_flow_body(body)
+                self._push_if_isinstance_narrowing(cond)
+                try:
+                    branch_state = self._infer_flow_body(body)
+                finally:
+                    self._match_narrowing_stack.pop()
                 if self._block_can_fallthrough(body):
                     fallthrough_states.append(branch_state)
             if cond_value is True:
@@ -99,6 +109,36 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             self._flow_restore(self._flow_intersection(fallthrough_states))
         else:
             self._flow_restore(incoming)
+
+    def _push_if_isinstance_narrowing(self, cond) -> None:
+        self._match_narrowing_stack.append(self._if_isinstance_narrowing(cond) or {})
+
+    def _if_isinstance_narrowing(self, cond) -> dict[str, object] | None:
+        if not isinstance(cond, HirIsinstance):
+            return None
+        key = match_narrowing_key(cond.expr)
+        if key is None:
+            return None
+        narrowed_type = self._isinstance_narrowed_type(cond.expr.resolved_type, cond.type)
+        if narrowed_type is None:
+            return None
+        return {key: narrowed_type}
+
+    def _isinstance_narrowed_type(self, subject_type, target_type):
+        subject_type = self._resolve_type(subject_type)
+        target_type = self._resolve_type(target_type)
+        if isinstance(subject_type, HirVariantType):
+            targets = target_type.members if isinstance(target_type, HirUnionType) else [target_type]
+            matches = []
+            for member in subject_type.members:
+                for target in targets:
+                    if self._static_type_matches_isinstance(member, target) is True:
+                        matches.append(self._resolve_type(member))
+                        break
+            if len(matches) != 1:
+                return None
+            return None if self._is_none_type(matches[0]) else matches[0]
+        return None
 
     def _infer_predeclared_variant_unions(self, stmt: HirStatement) -> None:
         for decl in self._predeclared_variant_union_decls(stmt):
@@ -421,6 +461,13 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
                 if result is not None:
                     saw_static = True
             return False if saw_static else None
+        if isinstance(subject_type, HirTupleType) and isinstance(target_type, HirTupleType):
+            if len(subject_type.elements) != len(target_type.elements):
+                return False
+            return all(
+                repr(self._resolve_type(subject_elem)) == repr(self._resolve_type(target_elem))
+                for subject_elem, target_elem in zip(subject_type.elements, target_type.elements)
+            )
         if isinstance(subject_type, HirPrimitiveType) and isinstance(target_type, HirPrimitiveType):
             return subject_type.kind == target_type.kind
         if isinstance(subject_type, HirUnresolvedType) and isinstance(target_type, HirUnresolvedType):

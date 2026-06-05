@@ -1,5 +1,8 @@
 """Function, class, and variable body resolution helpers."""
 
+import copy
+
+from cyc.hir.class_layout import class_linearization
 from cyc.hir.nodes import *
 from cyc.hir.protocol_defaults import protocol_default_function
 
@@ -44,8 +47,7 @@ class BodyNameResolutionMixin:
         if "overload" in func.decorators:
             func._is_overload = True
 
-        for stmt in func.body:
-            self._resolve_stmt(stmt)
+        self._resolve_body_with_outer_read_marker(func.body, set())
 
         self._collect_captures(func)
 
@@ -57,10 +59,14 @@ class BodyNameResolutionMixin:
         cls.scope = HirScope(parent=prev_scope)
         self._current_scope = cls.scope
 
+        self._prepare_class_field_initializers(cls)
+
         for member in cls.members:
             if isinstance(member, HirFunction):
                 self._register_function_binding(cls.scope, member)
             elif isinstance(member, HirAssociatedTypeDecl):
+                self._resolve_type_exprs(member.type_annotation)
+            elif isinstance(member, HirVarDecl):
                 self._resolve_type_exprs(member.type_annotation)
 
         for member in cls.members:
@@ -68,6 +74,57 @@ class BodyNameResolutionMixin:
                 self._resolve_function_body(member)
 
         self._current_scope = prev_scope
+
+    def _prepare_class_field_initializers(self, cls: HirClass) -> None:
+        field_decls = self._class_field_initializer_decls(cls)
+        if not field_decls:
+            return
+
+        init_methods = [
+            member for member in cls.members
+            if isinstance(member, HirFunction)
+            and (member.source_name or member.name) == "__init__"
+        ]
+        if not init_methods:
+            init_methods = [self._make_synthetic_class_init(cls)]
+            cls.members.append(init_methods[0])
+
+        for method in init_methods:
+            if getattr(method, "_class_field_initializers_prepared", False):
+                continue
+            prefix = [
+                HirAssign(
+                    target=HirAttr(
+                        obj=HirNameRef(name="self"),
+                        name=field.name,
+                    ),
+                    value=copy.deepcopy(field.initializer),
+                )
+                for field in field_decls
+            ]
+            for stmt in prefix:
+                stmt._class_field_initializer = True
+            method.body = prefix + method.body
+            method._class_field_initializers_prepared = True
+
+    def _make_synthetic_class_init(self, cls: HirClass) -> HirFunction:
+        init = HirFunction(
+            name="__init__",
+            params=[HirParam(name="self")],
+            return_type=None,
+            body=[],
+        )
+        init._synthetic_class_init = True
+        init._owner_class_name = cls.name
+        return init
+
+    def _class_field_initializer_decls(self, cls: HirClass) -> list[HirVarDecl]:
+        field_decls: list[HirVarDecl] = []
+        for scan_cls in class_linearization(cls, getattr(self, "_classes", {})):
+            for member in scan_cls.members:
+                if isinstance(member, HirVarDecl) and member.initializer is not None:
+                    field_decls.append(member)
+        return field_decls
 
     def _resolve_protocol_body(self, protocol: HirProtocol):
         for associated_type in getattr(protocol, "associated_types", []):
@@ -99,6 +156,8 @@ class BodyNameResolutionMixin:
         self._resolve_type_exprs(decl.type_annotation)
         existing = self._current_scope.lookup(decl.name)
         if existing and existing is not decl:
+            if self._current_scope.lookup_local(decl.name) is None:
+                self._check_implicit_local_write_after_outer_read(decl.name)
             decl._is_redefinition = True
             decl._redefined_target = existing
         else:
@@ -107,6 +166,14 @@ class BodyNameResolutionMixin:
             self._resolve_expr(decl.initializer)
             self._record_function_alias_initializer(decl)
             self._resolve_lambda_alias_initializer(decl.initializer)
+        decl._static_name_resolution_type = self._static_var_decl_type(decl)
+
+    def _static_var_decl_type(self, decl: HirVarDecl) -> HirType | None:
+        if decl.type_annotation is not None:
+            return decl.type_annotation
+        if decl.initializer is not None:
+            return self._static_expr_type(decl.initializer)
+        return None
 
     def _record_function_alias_initializer(self, decl: HirVarDecl) -> None:
         if not isinstance(decl.initializer, HirNameRef):

@@ -14,7 +14,9 @@ from cyc.hir.nodes import (
     HirExprStmt,
     HirFor,
     HirFunction,
+    HirHasattr,
     HirIf,
+    HirIsinstance,
     HirListLiteral,
     HirMatch,
     HirNewExpr,
@@ -22,10 +24,13 @@ from cyc.hir.nodes import (
     HirReturn,
     HirSetLiteral,
     HirSlice,
+    HirStarArg,
+    HirKwStarArg,
     HirSubscript,
     HirTernary,
     HirTry,
     HirTupleLiteral,
+    HirTypeExpr,
     HirType,
     HirTypeAlias,
     HirUnaryOp,
@@ -51,6 +56,7 @@ class InferenceStateResetMixin:
             self._clear_inference_state(node.callee)
             self._clear_inference_state(node.args)
             self._clear_inference_state(list(node.kwargs.values()))
+            self._clear_inference_state(node.kw_unpack_args)
         elif isinstance(node, HirVarDecl):
             node.resolved_type = None
             if node.initializer:
@@ -110,6 +116,12 @@ class InferenceStateResetMixin:
             self._clear_inference_state(node.operand)
         elif isinstance(node, HirAttr):
             self._clear_inference_state(node.obj)
+        elif isinstance(node, HirIsinstance):
+            self._clear_inference_state(node.expr)
+        elif isinstance(node, HirTypeExpr):
+            self._clear_inference_state(node.expr)
+        elif isinstance(node, HirHasattr):
+            self._clear_inference_state(node.obj)
         elif isinstance(node, HirSubscript):
             self._clear_inference_state(node.obj)
             self._clear_inference_state(node.index)
@@ -123,11 +135,17 @@ class InferenceStateResetMixin:
         elif isinstance(node, HirArrayConsExpr):
             self._clear_inference_state(node.elements)
         elif isinstance(node, HirVariantConsExpr):
+            node.selected_index = None
+            self._clear_inference_state(node.value)
+        elif isinstance(node, HirStarArg):
+            self._clear_inference_state(node.value)
+        elif isinstance(node, HirKwStarArg):
             self._clear_inference_state(node.value)
         elif isinstance(node, HirNewExpr):
             self._clear_inference_state(node.placement)
             self._clear_inference_state(node.args)
             self._clear_inference_state(list(node.kwargs.values()))
+            self._clear_inference_state(node.kw_unpack_args)
         elif isinstance(node, HirTernary):
             self._clear_inference_state(node.cond)
             self._clear_inference_state(node.true_val)

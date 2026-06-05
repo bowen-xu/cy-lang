@@ -10,14 +10,13 @@ class ArrayIteratorLoopLoweringMixin:
     """Lower loops over `iter(array[T, N])` state objects."""
 
     def _lower_for_array_iterator(self, stmt: HirFor, iterator_type: HirType):
-        if len(stmt.targets) != 1:
-            raise TypeError("for over array iterator expects one target")
         iter_var, _ = self._lower_expr(stmt.iterable)
+        value_type = self._array_iterator_value_type(iterator_type)
         self._lower_array_iterator_loop(
             stmt,
             iterator_type,
             iter_var,
-            [(stmt.targets[0], self._array_iterator_value_type(iterator_type), "value")],
+            self._loop_value_target_specs(stmt.targets, value_type, "for over array iterator expects one target or tuple-arity targets"),
         )
 
     def _lower_for_enumerate_array_iterator(self, stmt: HirFor, iterator_type: HirType):
@@ -134,13 +133,7 @@ class ArrayIteratorLoopLoweringMixin:
             lhs=MirOperand(kind='var', value=elem_addr),
         ))
         self._increment_int64_slot(idx_addr, "array_iter_idx")
-        for target_name, _, source in target_specs:
-            if source == "value":
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=elem_val),
-                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                ))
+        self._store_loop_value_targets(target_specs, target_allocs, elem_val, elem_type)
 
         self._enter_scope()
         for child in stmt.body:

@@ -14,11 +14,14 @@ from cyc.hir.nodes import (
     HirFor,
     HirFunction,
     HirIf,
+    HirKwStarArg,
     HirListLiteral,
     HirMatch,
+    HirNewExpr,
     HirRaise,
     HirReturn,
     HirSetLiteral,
+    HirStarArg,
     HirTernary,
     HirTry,
     HirTupleLiteral,
@@ -46,7 +49,19 @@ def walk_hir_children(node):
 def direct_hir_children(node) -> list:
     """Return direct HIR child nodes for common expression/statement forms."""
     if isinstance(node, HirCall):
-        return [node.callee, *node.args, *node.kwargs.values()]
+        return [node.callee, *node.args, *node.kwargs.values(), *node.kw_unpack_args]
+    if isinstance(node, HirNewExpr):
+        children = []
+        if node.placement is not None:
+            children.append(node.placement)
+        children.extend(node.args)
+        children.extend(node.kwargs.values())
+        children.extend(node.kw_unpack_args)
+        return children
+    if isinstance(node, HirStarArg):
+        return [node.value]
+    if isinstance(node, HirKwStarArg):
+        return [node.value]
     if isinstance(node, HirReturn):
         return [node.value] if node.value else []
     if isinstance(node, HirExprStmt):

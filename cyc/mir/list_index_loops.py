@@ -11,14 +11,12 @@ class ListIndexLoopLoweringMixin:
 
     def _lower_for_list(self, stmt: HirFor, list_type: HirListType):
         """Lower `for x in list[T]` to an index loop over the list runtime."""
-        if len(stmt.targets) != 1:
-            raise TypeError("for over list expects one target")
         list_var, _ = self._lower_expr(stmt.iterable)
         self._lower_list_index_loop(
             stmt,
             list_type,
             list_var,
-            [(stmt.targets[0], list_type.inner, "value")],
+            self._loop_value_target_specs(stmt.targets, list_type.inner, "for over list expects one target or tuple-arity targets"),
         )
 
     def _lower_for_enumerate_list(self, stmt: HirFor, list_type: HirListType):
@@ -129,13 +127,7 @@ class ListIndexLoopLoweringMixin:
             dest=elem_val,
             lhs=MirOperand(kind='var', value=elem_addr),
         ))
-        for target_name, _, source in target_specs:
-            if source == "value":
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=elem_val),
-                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                ))
+        self._store_loop_value_targets(target_specs, target_allocs, elem_val, list_type.inner)
 
         self._enter_scope()
         for s in stmt.body:

@@ -16,7 +16,8 @@ class FunctionCodegenMixin:
         is_method = "__" in func.name and func.name not in self._func_cache
         struct_type = None
         if is_method:
-            cls_name = func.name.split("__")[0]
+            cls_name = getattr(func.params[0], "type_hint", None) if func.params else None
+            cls_name = cls_name or func.name.split("__")[0]
             struct_type = self._class_types.get(cls_name)
 
         ret_type = self._void

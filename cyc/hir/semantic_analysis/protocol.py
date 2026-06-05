@@ -858,12 +858,17 @@ class ProtocolInferenceMixin:
         self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), self._resolve_type(len_method.return_type))
         return len_method, getitem
 
+    def _sequence_item_type(self, return_type: HirType | None) -> HirType:
+        item_type = self._resolve_type(return_type) if return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        if isinstance(item_type, (HirRefType, HirCrefType)):
+            return self._resolve_type(item_type.inner)
+        return item_type
+
     def _resolve_sequence_getitem(self, obj_type: HirType, expr: HirSubscript) -> HirFunction | None:
         owner_type = self._protocol_owner_type(obj_type)
         cls = self._classes.get(owner_type.name) if isinstance(owner_type, HirUnresolvedType) else None
         if cls is None:
             return None
-        self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), expr.index.resolved_type)
         call = HirCall(callee=HirNameRef(name="__getitem__"), args=[expr.index])
         return self._resolve_method_by_call(cls, "__getitem__", call)
 

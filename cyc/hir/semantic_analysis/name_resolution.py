@@ -38,6 +38,8 @@ class NameResolver(
         self._current_scope = module.scope
         self._module_scope = module.scope
         self._current_function = None
+        self._classes = {decl.name: decl for decl in module.declarations if isinstance(decl, HirClass)}
+        self._protocols = {decl.name: decl for decl in module.declarations if isinstance(decl, HirProtocol)}
         
         # Pass 1: declare top-level imports and declarations in source order.
         for decl in getattr(module, "body", module.declarations):

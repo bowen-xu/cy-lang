@@ -10,8 +10,10 @@ from cyc.hir.nodes import (
     HirDictType,
     HirListType,
     HirPrimitiveType,
+    HirRefType,
     HirSetType,
     HirTupleType,
+    HirTypeObjectType,
     HirUnresolvedType,
     PrimitiveKind,
 )
@@ -30,6 +32,12 @@ class BuiltinCallInferenceMixin:
             return True
         if name == "iter":
             self._infer_iter_call(expr)
+            return True
+        if name == "alloc":
+            self._infer_alloc_call(expr)
+            return True
+        if name == "dealloc":
+            self._infer_dealloc_call(expr)
             return True
         grounded_type = self._grounded_call_type(name)
         if grounded_type:
@@ -82,6 +90,7 @@ class BuiltinCallInferenceMixin:
     def _infer_len_call(self, expr: HirCall) -> None:
         if len(expr.args) != 1 or expr.kwargs:
             raise self._type_error_cls("len expects exactly one positional argument")
+        original_arg = expr.args[0]
         expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
         arg_type = self._resolve_type(expr.args[0].resolved_type)
         if isinstance(arg_type, HirPrimitiveType) and arg_type.kind == PrimitiveKind.STR:
@@ -95,6 +104,8 @@ class BuiltinCallInferenceMixin:
             len_method, _ = sequence_methods
             self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), self._resolve_type(len_method.return_type))
             expr.resolved_func = len_method
+            if expr.args[0] is not original_arg:
+                expr._cref_protocol_receiver = original_arg
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
             return
         raise self._type_error_cls(f"len is not supported for {arg_type}")
@@ -102,7 +113,10 @@ class BuiltinCallInferenceMixin:
     def _infer_enumerate_call(self, expr: HirCall) -> None:
         if len(expr.args) != 1 or expr.kwargs:
             raise self._type_error_cls("enumerate expects exactly one positional argument")
+        original_arg = expr.args[0]
         expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
+        if expr.args[0] is not original_arg:
+            expr._cref_protocol_receiver = original_arg
         arg_type = self._resolve_type(expr.args[0].resolved_type)
         if self._is_supported_for_iterable_type(arg_type):
             expr.resolved_type = HirUnresolvedType(name="enumerate")
@@ -120,12 +134,15 @@ class BuiltinCallInferenceMixin:
     def _infer_iter_call(self, expr: HirCall) -> None:
         if len(expr.args) != 1 or expr.kwargs:
             raise self._type_error_cls("iter expects exactly one positional argument")
+        original_arg = expr.args[0]
         expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
         arg_type = self._resolve_type(expr.args[0].resolved_type)
         iterator_methods = self._iterator_protocol_methods(arg_type)
         if iterator_methods:
             iter_method, _ = iterator_methods
             expr.resolved_func = iter_method
+            if expr.args[0] is not original_arg:
+                expr._cref_protocol_receiver = original_arg
             expr.resolved_type = self._resolve_type(iter_method.return_type) if iter_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
             return
         if isinstance(arg_type, HirListType):
@@ -147,7 +164,7 @@ class BuiltinCallInferenceMixin:
             expr.resolved_type = self._dict_view_iterator_type(arg_type)
             return
         raise self._type_error_cls(
-            "iter currently supports list[T], array[T, N], tuple[...], dict[K, V], dict views, set[T], and class/ref/vref objects with __iter__ and __next__"
+            "iter currently supports list[T], array[T, N], tuple[...], dict[K, V], dict views, set[T], and class/ref/cref/vref objects with __iter__ and __next__"
         )
 
     def _infer_list_append(self, expr: HirCall, list_type: HirListType) -> None:
@@ -197,6 +214,28 @@ class BuiltinCallInferenceMixin:
         if expr.args or expr.kwargs:
             raise self._type_error_cls(f"dict.{expr.callee.name} expects no arguments")
         expr.resolved_type = self._dict_view_type(dict_type, expr.callee.name)
+
+    def _infer_alloc_call(self, expr: HirCall) -> None:
+        if len(expr.args) != 2 or expr.kwargs:
+            raise self._type_error_cls("alloc expects alloc(Type, count)")
+        type_arg = expr.args[0]
+        type_arg_type = self._resolve_type(type_arg.resolved_type)
+        if not isinstance(type_arg_type, HirTypeObjectType):
+            raise self._type_error_cls("alloc first argument must be a type object")
+        count_type = self._resolve_type(expr.args[1].resolved_type)
+        self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), count_type)
+        elem_type = self._resolve_type(type_arg_type.inner)
+        expr._alloc_element_type = elem_type
+        expr.resolved_type = HirRefType(inner=elem_type)
+
+    def _infer_dealloc_call(self, expr: HirCall) -> None:
+        if len(expr.args) != 1 or expr.kwargs:
+            raise self._type_error_cls("dealloc expects exactly one ref argument")
+        ref_type = self._resolve_type(expr.args[0].resolved_type)
+        if not isinstance(ref_type, HirRefType):
+            raise self._type_error_cls("dealloc argument must be ref[T]")
+        expr._dealloc_ref_type = ref_type
+        expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
 
     def _grounded_call_type(self, name: str):
         grounded = self._grounding.function(name)

@@ -144,7 +144,7 @@ else:
 
 这是一条语言级规则，不是当前实现的临时限制：编译器不应为了“更聪明”而重新引入普通分支赋值的自动 variant 合流。需要 tagged storage 时，程序必须先有显式类型表面，之后的赋值、return、容器元素写入再按该表面装箱。嵌套形态同样如此，例如 `tuple[A, int64] | tuple[B, int64]`、`list[A | B]`、`dict[str, A | B]` 都以声明处的存储类型为准；嵌套 member 可以继续展开和规范化，但触发点仍必须是显式 storage 类型声明。实现层也不得从 tuple return、container literal 或 name-ref 分支来源自动合成新的 owned variant storage；这些路径只能消费已经声明好的 storage 类型并执行装箱。
 
-variant 方法派发当前支持第一阶段的封闭静态派发：若 `variant[A, B, ...]`、`variant[ref[A], ref[B], ...]` 或 `variant[vref[A], vref[B], ...]` 的所有 class member 都能静态解析同名方法，且返回类型一致，则 `value.method(args...)` 会按 runtime tag 解出 active member 并调用对应方法；如果任一 member 缺少该方法或返回类型不兼容，编译期报错。`variant[A, B]` 直接持有 class value 时，method receiver 会指向 variant data 中的 active member，因此可变 method 会写回 variant 内对象，而不是写入临时副本。
+variant 方法派发当前支持第一阶段的封闭静态派发：若 `variant[A, B, ...]`、`variant[ref[A], ref[B], ...]`、`variant[cref[A], cref[B], ...]` 或 `variant[vref[A], vref[B], ...]` 的所有 class member 都能静态解析同名方法，且返回类型一致，则 `value.method(args...)` 会按 runtime tag 解出 active member 并调用对应方法；如果任一 member 缺少该方法或返回类型不兼容，编译期报错。`variant[A, B]` 直接持有 class value 时，method receiver 会指向 variant data 中的 active member，因此可变 method 会写回 variant 内对象，而不是写入临时副本。
 
 **约束上下文（函数形式参数/泛型约束）**: `A | B | C` 作为**可选类型组合**，编译器接受所有可能类型的并集：
 
@@ -239,7 +239,7 @@ v: vref[Animal] = vref[Animal](d)    # T/ref[T] -> vref[Animal]，显式动态�
 
 `vref[T]` 严格按照注解类型 `T` 构造动态调用表。即使传入的是 `Dog`，`vref[Animal](d)` 的可调用方法集合也由 `Animal` 决定，不会展开成 `Dog` 或其他子类的 variant。若 `T` 上存在同名 overload，调用点先按 `T` 的 overload set 做静态解析；选中的接口签名对应一个独立 vtable slot，实际对象类型再为该 slot 查找最新可匹配 override。
 
-当前实现中，`ref[T]` / `vref[T]` 的空引用解引用或调用会在 LLVM codegen 中插入 runtime null check，失败时调用 support trap。`ref(...)` / `cref(...)` 目前支持局部变量、对象字段、固定数组元素、tuple 元素、list 元素和 dict value（如 `ref(arr[i])`、`ref(t[0])`、同构 tuple 的 `ref(t[i])`、`ref(list[i])`、`ref(dict[key])`）这类可寻址 lvalue；异构 tuple 的动态下标结果是 `variant[...]` 值，不是单一元素地址；set 没有下标访问，因此不能通过下标形成 lvalue。`cref[T]` 参数会自动绑定可寻址 lvalue，例如 `read(x)` 可匹配 `def read(x: cref[int64])`；非 lvalue 表达式和 `None` 不能绑定到 `cref[T]` 参数。`cref[T]` 在普通读表达式中会自动解引用为只读 `T`，例如 `x: cref[int64]` 可直接写 `x + 1`；`c: cref[Box]` 可直接读 `c.field`；`a: cref[array[int64, N]]` 可直接读 `a[i]`；`len(cref_container)`、`for item in cref_container`、`enumerate(cref_container)`、`value in cref_container` 和 `cref_container.contains(...)` 会按目标容器类型处理，其中 `cref_container` 可为当前已支持迭代或 membership 的 list、array、同构 tuple、dict 或 set。显式 `x()` 仍可用于强调解引用。`cref` 的只读视图会传播：不能给 `x()`、`c.field`、`a[i]`、`x().field` 或 `x()[i]` 赋值；通过 `cref[T]` 调用 class method 时，只在带 `@const` 的同名 method overload set 中做解析，仍遵循倒序匹配的“最新原则”；普通方法和内建可变容器方法（例如 `add` / `append` / `remove`）会编译时报错。`@const` 方法体内的 `self` 视为只读，因此不能写 `self.field` 或经由 `self` 的下标目标；当前 `@const` 是编译期只读约束，不改变 method ABI。
+当前实现中，`ref[T]` / `vref[T]` 的空引用解引用或调用会在 LLVM codegen 中插入 runtime null check，失败时调用 support trap。`ref[T]` 支持整数指针算术和下标访问：`r + i` 返回偏移后的 `ref[T]`，`r[i]` 等价于 `(r + i)()`，可作为读写 lvalue 使用；下标表达式要求为 `int64`，并沿用同一 null check。`ref(...)` / `cref(...)` 目前支持局部变量、对象字段、固定数组元素、tuple 元素、list 元素和 dict value（如 `ref(arr[i])`、`ref(t[0])`、同构 tuple 的 `ref(t[i])`、`ref(list[i])`、`ref(dict[key])`）这类可寻址 lvalue；异构 tuple 的动态下标结果是 `variant[...]` 值，不是单一元素地址；set 没有下标访问，因此不能通过下标形成 lvalue。`cref[T]` 参数会自动绑定可寻址 lvalue，例如 `read(x)` 可匹配 `def read(x: cref[int64])`；非 lvalue 表达式和 `None` 不能绑定到 `cref[T]` 参数。`cref[T]` 在普通读表达式中会自动解引用为只读 `T`，例如 `x: cref[int64]` 可直接写 `x + 1`；`c: cref[Box]` 可直接读 `c.field`；`a: cref[array[int64, N]]` 可直接读 `a[i]`；`len(cref_container)`、`for item in cref_container`、`enumerate(cref_container)`、`value in cref_container` 和 `cref_container.contains(...)` 会按目标容器类型处理，其中 `cref_container` 可为当前已支持迭代或 membership 的 list、array、同构 tuple、dict 或 set。显式 `x()` 仍可用于强调解引用。`cref` 的只读视图会传播：不能给 `x()`、`c.field`、`a[i]`、`x().field` 或 `x()[i]` 赋值；通过 `cref[T]` 调用 class method 时，只在带 `@const` 的同名 method overload set 中做解析，仍遵循倒序匹配的“最新原则”；普通方法和内建可变容器方法（例如 `add` / `append` / `remove`）会编译时报错。`@const` 方法体内的 `self` 视为只读，因此不能写 `self.field` 或经由 `self` 的下标目标；当前 `@const` 是编译期只读约束，不改变 method ABI。
 
 需要显式 unsafe 的转换：
 
@@ -315,7 +315,7 @@ class Vec[T]:
 v = Vec[int64]([1, 2, 3])                # items 类型为 ilist[int64]
 ```
 
-当前实现中，`[...]` 可在 `list[T]` 变量声明上下文中构造成 heap-backed raw-buffer list；已支持 `list[T] = [values]`、`append(value)`、`len(list)`、整数下标读写、`value in list` / `value not in list`、`list.contains(value)`、`list[start:stop:step]` 切片、`list[start:stop:step] = other_list` 切片赋值、`for item in list_value` 值迭代、`for i, item in enumerate(list_value)` 带索引迭代、`iter(list_value)` 创建可保存的轻量 list iterator，以及 `ref(list[i])` / `cref(list[i])` 绑定元素。list membership 会在 MIR 中生成基于 `cy_list_len` / `cy_list_get_ref` 的线性扫描。局部 list 变量会在作用域退出或显式 return 前释放：若 `T` 是带 `__del__` 的 class value，编译器会先按逆序逐元素调用析构；若 `T` 是 runtime callable，编译器会逐元素销毁闭包环境；然后调用 `cy_list_free` 释放 raw buffer。`list[i] = value` 覆盖 class value 元素时，会在写入新值前先析构旧元素；`list[start:stop:step] = other_list` 会按实际被替换/删除的旧元素集合逐个析构，再调用 runtime 完成字节移动，支持普通切片、扩展切片和反向切片。当前 list runtime 按元素字节拷贝，已覆盖 primitive、平凡值、runtime callable 和 class value 的作用域 cleanup/单元素覆盖/切片替换。list iterator 是编译器内部小对象，保存 `{list_ptr, index, owned}`，可赋给局部变量后用于 `for item in it` 或 `for i, item in enumerate(it)`；它对已有 lvalue list 只借用，不延长该 list 生命周期；对 `iter(make_list())` 这类非 lvalue 临时 list 则拥有 list handle，并在 iterator 作用域 cleanup 时释放底层 list。元素在取出时推进 cursor，因此 `break` 后再次遍历同一个 iterator 会从下一个元素继续。array/tuple iterator 是借用地址的小对象；若来源是函数返回 array/tuple 等非 lvalue aggregate value，`iter(...)` 会先把该 aggregate materialize 到 iterator 构造点的私有栈槽，再让 saved iterator 借用该槽，避免指向瞬时 aggregate rvalue。`len(array)` 和 `len(tuple)` 当前会静态折叠为编译期已知长度。
+当前实现中，`[...]` 可在 `list[T]` 变量声明上下文中构造成 heap-backed raw-buffer list；已支持 `list[T] = [values]`、`append(value)`、`len(list)`、整数下标读写、`value in list` / `value not in list`、`list.contains(value)`、`list[start:stop:step]` 切片、`list[start:stop:step] = other_list` 切片赋值、`for item in list_value` 值迭代、`for i, item in enumerate(list_value)` 带索引迭代、`iter(list_value)` 创建可保存的轻量 list iterator，以及 `ref(list[i])` / `cref(list[i])` 绑定元素。若 list 元素静态类型是 `tuple[...]`，直接 `for a, b in list_value` 和 saved list iterator 的 `for a, b in it` 可按 tuple arity 解构本轮元素；arity 不匹配或元素不是 tuple 会编译时报错。list membership 会在 MIR 中生成基于 `cy_list_len` / `cy_list_get_ref` 的线性扫描。局部 list 变量会在作用域退出或显式 return 前释放：若 `T` 是带 `__del__` 的 class value，编译器会先按逆序逐元素调用析构；若 `T` 是 runtime callable，编译器会逐元素销毁闭包环境；然后调用 `cy_list_free` 释放 raw buffer。`list[i] = value` 覆盖 class value 元素时，会在写入新值前先析构旧元素；`list[start:stop:step] = other_list` 会按实际被替换/删除的旧元素集合逐个析构，再调用 runtime 完成字节移动，支持普通切片、扩展切片和反向切片。当前 list runtime 按元素字节拷贝，已覆盖 primitive、平凡值、runtime callable 和 class value 的作用域 cleanup/单元素覆盖/切片替换。list iterator 是编译器内部小对象，保存 `{list_ptr, index, owned}`，可赋给局部变量后用于 `for item in it` 或 `for i, item in enumerate(it)`；它对已有 lvalue list 只借用，不延长该 list 生命周期；对 `iter(make_list())` 这类非 lvalue 临时 list 则拥有 list handle，并在 iterator 作用域 cleanup 时释放底层 list。元素在取出时推进 cursor，因此 `break` 后再次遍历同一个 iterator 会从下一个元素继续。array/tuple iterator 是借用地址的小对象；若来源是函数返回 array/tuple 等非 lvalue aggregate value，`iter(...)` 会先把该 aggregate materialize 到 iterator 构造点的私有栈槽，再让 saved iterator 借用该槽，避免指向瞬时 aggregate rvalue。`len(array)` 和 `len(tuple)` 当前会静态折叠为编译期已知长度。
 
 ### 2.5 元组字面量
 
@@ -336,7 +336,7 @@ v = Vec[int64]([1, 2, 3])                # items 类型为 ilist[int64]
 {1: 10, 2: 20}                   # dict[int64, int64]
 ```
 
-当前实现中，`{key: value, ...}` 可在 `dict[K, V]` 变量声明上下文中构造成 heap-backed raw-buffer dict；已支持 `dict[K, V] = {...}`、整数/布尔/浮点等 primitive key 的字节级哈希与比较、`str` key 的内容级哈希与比较、带显式 hash contract 的 class value key、`d[key]` 读取、`d[key] = value` 写入、`ref(d[key])` / `cref(d[key])` 绑定 value lvalue、`len(d)`、`key in d` / `key not in d`、`d.contains(key)`、`d.remove(key) -> bool`、`for key in d` 遍历 key、`for value in d.values()` 遍历 value、`for item in d.items()` 遍历 `tuple[K, V]`、这些形式的 `enumerate(...)` 带索引遍历、`iter(d)` 创建可保存的 dict key iterator，以及 `iter(d.values())` / `iter(d.items())` 创建可保存的 dict view iterator。runtime callable 接近 `std::function` 值语义，不定义稳定 hash/equality，因此不能作为 dict key；它仍可作为 dict value 保存和间接调用。class value 作为 key 时，class 必须定义 `__hash__(self) -> int64` 和 `__eq__(self, other: cref[SameClass]) -> bool`；runtime 会通过编译器生成的回调 wrapper 调用这两个方法，而不是按对象字节比较。若 key class 定义了 `__del__`，编译器会生成 key 析构 wrapper；`d.remove(key)` 成功删除时 runtime 会清理被移除 key，`cy_dict_free` 会清理所有 live key，rehash 迁移只搬迁字节、不析构旧 buffer 中的迁移副本。`values()` / `items()` 当前是保存 `{dict_ptr, owned}` 的轻量 view：既可直接写在 `for` / `enumerate` / `len(...)` / membership 中，也可保存到局部变量后继续遍历或取长度，例如 `view = d.values(); for value in view: ...; n = len(view)`；对已有 lvalue dict 创建的 view 只借用 dict，不延长该 dict 生命周期；对 `make_dict().values()` / `make_dict().items()` 这类非 lvalue 临时 dict 来源创建的 saved view 会拥有 dict handle，并在 view 作用域 cleanup 时释放底层 dict。`value in d.values()` / `value not in d.values()` 会在 MIR 中生成按 value 线性扫描的静态 lowering，`(key, value) in d.items()` / `not in` 会生成按 key/value pair 扫描的静态 lowering。`iter(d)` 返回的 dict key iterator、`iter(d.values())` 返回的 value iterator 和 `iter(d.items())` 返回的 item iterator 都是编译器内部小对象，保存 `{dict_ptr, index, owned}`，可赋给局部变量后用于 `for` 或 `enumerate`；它们对已有 lvalue dict 只借用，对 `iter(make_dict())`、`iter(make_dict().values())` 和 `iter(make_dict().items())` 这类非 lvalue 临时 dict 来源则拥有 dict handle，并在 iterator cleanup 时释放底层 dict。元素在取出时推进 cursor，因此 `break` 后再次遍历同一个 iterator 会从下一个元素继续。局部 dict 变量会在作用域退出或显式 return 前释放：若 `V` 是带 `__del__` 的 class value 或 runtime callable，编译器会先按逆序遍历 live values 并执行对应析构/闭包释放，再调用 `cy_dict_free` 释放 raw buffer。`d[key] = value` 覆盖已存在 key 的 class value 或 runtime callable value 时，会在写入新 value 前先清理旧 value；`d.remove(key)` 成功删除时，会在 runtime remove 前先清理对应 value。当前 dict runtime 仍按 value 字节拷贝。
+当前实现中，`{key: value, ...}` 可在 `dict[K, V]` 变量声明上下文中构造成 heap-backed raw-buffer dict；已支持 `dict[K, V] = {...}`、整数/布尔/浮点等 primitive key 的字节级哈希与比较、`str` key 的内容级哈希与比较、带显式 hash contract 的 class value key、`d[key]` 读取、`d[key] = value` 写入、`ref(d[key])` / `cref(d[key])` 绑定 value lvalue、`len(d)`、`key in d` / `key not in d`、`d.contains(key)`、`d.remove(key) -> bool`、`for key in d` 遍历 key、`for value in d.values()` 遍历 value、`for item in d.items()` 遍历 `tuple[K, V]`、`for key, value in d.items()` / saved items view / items iterator 中直接解构 item，以及这些形式的 `enumerate(...)` 带索引遍历、`iter(d)` 创建可保存的 dict key iterator，以及 `iter(d.values())` / `iter(d.items())` 创建可保存的 dict view iterator。若 dict value 静态类型是 `tuple[...]`，`for a, b in d.values()`、saved values view 和 values iterator 可按 tuple arity 解构本轮 value；`for key, value in d.items()` 仍直接绑定 key/value，不把 `enumerate(d.items())` 扩展为多于两个目标。runtime callable 接近 `std::function` 值语义，不定义稳定 hash/equality，因此不能作为 dict key；它仍可作为 dict value 保存和间接调用。class value 作为 key 时，class 必须定义 `__hash__(self) -> int64` 和 `__eq__(self, other: cref[SameClass]) -> bool`；runtime 会通过编译器生成的回调 wrapper 调用这两个方法，而不是按对象字节比较。若 key class 定义了 `__del__`，编译器会生成 key 析构 wrapper；`d.remove(key)` 成功删除时 runtime 会清理被移除 key，`cy_dict_free` 会清理所有 live key，rehash 迁移只搬迁字节、不析构旧 buffer 中的迁移副本。`values()` / `items()` 当前是保存 `{dict_ptr, owned}` 的轻量 view：既可直接写在 `for` / `enumerate` / `len(...)` / membership 中，也可保存到局部变量后继续遍历或取长度，例如 `view = d.values(); for value in view: ...; n = len(view)`；对已有 lvalue dict 创建的 view 只借用 dict，不延长该 dict 生命周期；对 `make_dict().values()` / `make_dict().items()` 这类非 lvalue 临时 dict 来源创建的 saved view 会拥有 dict handle，并在 view 作用域 cleanup 时释放底层 dict。`value in d.values()` / `value not in d.values()` 会在 MIR 中生成按 value 线性扫描的静态 lowering，`(key, value) in d.items()` / `not in` 会生成按 key/value pair 扫描的静态 lowering。`iter(d)` 返回的 dict key iterator、`iter(d.values())` 返回的 value iterator 和 `iter(d.items())` 返回的 item iterator 都是编译器内部小对象，保存 `{dict_ptr, index, owned}`，可赋给局部变量后用于 `for` 或 `enumerate`；它们对已有 lvalue dict 只借用，对 `iter(make_dict())`、`iter(make_dict().values())` 和 `iter(make_dict().items())` 这类非 lvalue 临时 dict 来源则拥有 dict handle，并在 iterator cleanup 时释放底层 dict。元素在取出时推进 cursor，因此 `break` 后再次遍历同一个 iterator 会从下一个元素继续。局部 dict 变量会在作用域退出或显式 return 前释放：若 `V` 是带 `__del__` 的 class value 或 runtime callable，编译器会先按逆序遍历 live values 并执行对应析构/闭包释放，再调用 `cy_dict_free` 释放 raw buffer。`d[key] = value` 覆盖已存在 key 的 class value 或 runtime callable value 时，会在写入新 value 前先清理旧 value；`d.remove(key)` 成功删除时，会在 runtime remove 前先清理对应 value。当前 dict runtime 仍按 value 字节拷贝。
 
 ### 2.7 集合字面量
 
@@ -359,7 +359,7 @@ array[int64]([1, 2, 3])              # 等价于上一行
 array[float64, 4]()                   # 默认初始化
 ```
 
-当前实现已支持 `array[T, N]([values])` 的固定数组构造、`array[T]([values])` / `array[T, ...]([values])` 的长度推断、`array[T, N]()` 的零值默认初始化、读写下标、`value in array` / `value not in array`、`array.contains(value)`、`for item in array_value` 值迭代、`for i, item in enumerate(array_value)` 带索引迭代、`iter(array_value)` 创建可保存的轻量 array iterator，以及 `ref(arr[i])` / `cref(arr[i])` 绑定数组元素。array membership 会按编译期长度在 MIR 中静态展开为逐元素比较。array iterator 是编译器内部小对象，保存 `{array_ptr, index}`，可赋给局部变量后用于 `for item in it` 或 `for i, item in enumerate(it)`；它对已有 lvalue array 借用原 array，不延长 array 生命周期；对函数返回 array 等非 lvalue aggregate value，会先 materialize 到 iterator 构造点的私有栈槽再借用该槽。元素在取出时推进 cursor，因此 `break` 后再次遍历同一个 iterator 会从下一个元素继续。若 `T` 是带 `__del__` 的 class value，`arr[i] = value` 覆盖元素时会先析构旧元素。`N` 必须是编译期整数表达式或 `...`：可直接写整数字面量，也可引用 `const[int*]` / `const[uint*]` 常量；`...` 会由初始化列表长度推断。
+当前实现已支持 `array[T, N]([values])` 的固定数组构造、`array[T]([values])` / `array[T, ...]([values])` 的长度推断、`array[T, N]()` 的零值默认初始化、读写下标、`value in array` / `value not in array`、`array.contains(value)`、`for item in array_value` 值迭代、`for i, item in enumerate(array_value)` 带索引迭代、`iter(array_value)` 创建可保存的轻量 array iterator，以及 `ref(arr[i])` / `cref(arr[i])` 绑定数组元素。若 array 元素静态类型是 `tuple[...]`，直接 array 循环和 saved array iterator 循环也支持 `for a, b in ...` 按 tuple arity 解构。array membership 会按编译期长度在 MIR 中静态展开为逐元素比较。array iterator 是编译器内部小对象，保存 `{array_ptr, index}`，可赋给局部变量后用于 `for item in it` 或 `for i, item in enumerate(it)`；它对已有 lvalue array 借用原 array，不延长 array 生命周期；对函数返回 array 等非 lvalue aggregate value，会先 materialize 到 iterator 构造点的私有栈槽再借用该槽。元素在取出时推进 cursor，因此 `break` 后再次遍历同一个 iterator 会从下一个元素继续。若 `T` 是带 `__del__` 的 class value，`arr[i] = value` 覆盖元素时会先析构旧元素。`N` 必须是编译期整数表达式或 `...`：可直接写整数字面量，也可引用 `const[int*]` / `const[uint*]` 常量；`...` 会由初始化列表长度推断。
 
 ### 2.9 切片字面量
 
@@ -386,6 +386,7 @@ array[float64, 4]()                   # 默认初始化
 - **变量定义**：作用域内首次赋值即定义变量，类型由赋值对象推断
 - **类型推断**：默认缺省类型声明，采用懒惰求解——泛型/模板类型在实际调用时确定具体类型
 - **延迟初始化**：允许声明 `x: T` 不赋初值，但使用前必须确定赋值（definite assignment analysis）
+- **声明处直接初始化**：`x: T(args...)` 是 `x: T = T(args...)` 的语法糖，用于按声明类型调用构造/默认初始化，例如 `arr: array[float64, SIZE]()`
 - **显式 variant storage**：若同一变量需要在不同路径保存多种类型，必须在首次写入或路径分叉前显式声明 `variant[...]`、`optional[...]` 或存储上下文 `A | B`
 - **作用域查找**：当前作用域未定义的变量，默认查找外层作用域
 - **隔离作用域**：`x: T` 类型声明或 `x = ...` 首次赋值均在本作用域创建新变量，隔离外层同名变量
@@ -500,17 +501,20 @@ w: int64 | str | bool       # variant[int64, str, bool]
 
 - 所有函数默认都是模板（泛型），采用懒惰求解——实际调用时编译器对实参类型组合生成特化代码
 - 类型注释为**约束**（constraint），而非强制类型
+- 参数省略类型注解时表示无约束鸭子参数；编译器按每个调用点的实参类型生成具体实例并推断函数体和返回类型
 - 显式泛型参数 `[T]` 用于表达类型间关系
 - 泛型参数约束主要有三种形式：继承约束（名义子类型）、联合约束（`|`）和结构化 `protocol` 约束
 - 函数重写与重载是 module/class 层级的静态机制，详见 [overload-resolution.md](overload-resolution.md)
-- `*args` / `**kwargs` 变长参数已支持，见 §4.4
-- 动态解包 `foo(*dat)` 时，`args` 元素类型为 `cref[T]`（对元组元素的常量引用）
+- `*args` 静态调用已支持：调用点会生成固定 arity 实例，函数体内 `for x in args:` 会按传入实参顺序展开
+- 调用点 tuple 解包已支持：`foo(*tuple_name)`、`foo(*(a, b))` 和 `foo(*make_tuple())` 都会按 tuple 静态 arity 展开为位置实参；非名字/非 literal 的 unpack 源会先 materialize 到隐藏临时 tuple，保证源表达式只求值一次
+- `**kwargs: T` catch-all 参数第一阶段已支持：调用点会按实际 keyword 集合生成固定 key 实例，函数体内可用字符串字面量下标读取，例如 `kw["name"]`；所有 catch-all value 必须可赋给 `T`，缺失 key 或动态 key 访问会编译时报错
+- 调用点 `foo(**kw)` 已支持静态展开和第一阶段运行时 dict 展开：`foo(**{"name": value})` 和 `kw = {"name": value}; foo(**kw)` 可展开为普通 keyword 参数；key 必须是字符串字面量，展开后不能与显式 keyword 重名。若 `kw` 是 `dict[str, T]` 运行时值，且被调普通函数、method、module 函数或 constructor 目标签名已经静态确定，编译器会按缺失的必需参数名生成 `kw["param"]` 读取；缺失 key 走当前 dict runtime trap，value type 仍按参数类型静态检查。若目标函数有 `**kwargs: T` catch-all，运行时 `dict[str, T]` 可作为 catch-all backing，函数体内 `kw["literal"]` 会读取该 dict；显式 keyword 仍优先生成静态参数。单候选 overload set 可按该唯一候选展开；多候选 overload set 仍不做运行时 dict key 驱动的动态选择，会编译时报错
 - `ref[T]` 参数传参需显式 `ref(...)`；`cref[T]` 参数自动绑定可寻址 lvalue，无需显式 `cref(...)`；非 lvalue 和 `None` 会编译时报错
 - `vref[T]` 参数传参需显式构造 `vref[T](...)`，以保证类型匹配；`vref` 绑定临时对象时，临时对象生命周期延长到当前作用域结束
 
 ```python
 # === 无约束（纯鸭子类型） ===
-def add[T](a: T, b: T) -> T:
+def add(a, b):
     return a + b                       # a, b 只需支持 +
 
 print(add(1, 2))                       # int64
@@ -572,8 +576,9 @@ square(2.5)                          # float64 → float64
 
 ### 4.2 返回值
 
-- `-> type` 可选，省略时函数返回 `None`（即不返回有意义的值）
+- `-> type` 可选；省略时若存在 `return value`，返回类型按静态可达的 value return 推断；若没有 value return，则函数返回 `None`
 - 无显式 `return` 时，函数返回 `None`
+- 省略 `->` 的函数中，`return None` / 裸 `return` 与 value return 混用当前报错；需要这种控制流时应显式写返回类型并保证所有返回值可赋给该类型
 - 支持多返回值，`-> T1, T2` 与 `-> tuple[T1, T2]` 均可，语义等价
 - return 多个值用逗号分隔，`return a, b` 与 `return (a, b)` 均可
 
@@ -657,8 +662,8 @@ f = lambda (x: int64): x + ref(z)()    # z 引用捕获
 - 析构函数：`__del__(self)` — 普通对象离开作用域时自动调用，不可手动 `del`
 - 手动析构：仅 `new` 分配后由 `ref` 持有的对象支持 `del x` 手动释放
 - 拷贝赋值初始化：`__assign__(self, other: T)` — 新变量通过 `=` 从已有值初始化时调用。若未定义，编译器生成逐字段拷贝
-- 字段声明：在 `__init__` 中通过 `self.field = ...` 声明
-- 类支持泛型参数，可带类型约束与默认值：`class MyCls[T1, T2: int32 | float32 = int32]`
+- 字段声明：类体中的 `field: T` 是显式实例字段声明，会参与 class layout；`field: T = value` 表示每次构造实例时先按声明类型初始化该实例字段，然后再执行用户 `__init__` body；`__init__` 中的 `self.field = ...` 仍可引入未显式声明的新字段，也会校验对已声明字段的赋值兼容性并可覆盖字段默认值。若首次字段写入需要显式指定 storage 类型，可写 `self.field: T = value`；这会按 `T` 检查并固定该字段类型，后续写入必须兼容。非名字 lvalue 也支持同样的 typed assignment 约束，例如 `obj.field: T = value` 或 `buffer[i]: T = value`；普通 `x: T = value` 仍是局部变量声明。
+- 类支持泛型参数，可带类型约束与默认值：`class MyCls[T1, T2: int32 | float32 = int32]`；无约束默认值也可直接写作 `class Box[T = int64]`
 - 泛型类实例类型显式写作 `MyCls[int64, float64]`，可用于局部变量、字段、函数返回值、容器元素和 type alias 等类型位置；显式构造写作 `MyCls[int64, float64](...)`，类型位置和构造表达式共享同一 concrete class 实例化规则。
 - 类支持多个名义基类：`class C(A, B):`，基类按声明顺序线性化；protocol 条目可混写但不占用名义 layout
 - `ref[T]`、`cref[T]`、`uref`、`vref[T]` 都不拥有引用目标，离开作用域时不触发析构
@@ -706,6 +711,8 @@ del p                           # 手动释放，触发 __del__
 `new (place) T(args)` 是 placement new：`place` 对 class 目标可以是静态类型为 `ref[T]` 的引用，也可以是可写的 class value lvalue（例如局部变量、字段或可写下标元素）；对 array 目标可以是同一固定长度 array 类型的 `ref[array[T, N]]`，也可以是可写的 array value lvalue。`T` 必须是具体 class 类型或固定长度 array 类型；当前不允许 `place` 是 `cref`、`vref`、primitive ref、非 lvalue 临时表达式，或和目标类型不完全一致的 `ref[Other]` / class value / array value。placement new 不分配内存、不释放旧对象，也不会自动调用旧对象的 `__del__`；它只在 `place` 指向的已有存储上原地初始化，并返回同一个 `ref[T]`。对 class，原地初始化就是调用 `T.__init__`；如果构造函数抛出异常，异常正常传播，placement new 本身不会额外 `cy_dealloc` 这块存储。需要销毁旧对象时，调用方必须在 placement new 之前显式安排析构/释放策略。
 
 `del` 接受 `ref[class]`，会在对象非空时调用 `__del__`（如果存在）并通过 `cy_dealloc` 释放内存。
+
+`alloc(T, count)` / `dealloc(ptr)` 是更底层的 raw buffer API：`alloc` 的第一个参数必须是类型对象（典型用法是在泛型函数或泛型类方法内写 `alloc(T, n)`），第二个参数必须是 `int64` 元素个数，返回 `ref[T]` 并通过 support ABI `cy_alloc(sizeof(T), count)` 分配连续零初始化存储；`dealloc` 接受 `ref[T]` 并直接调用 `cy_dealloc` 释放该 buffer。它不调用 `T.__init__` / `T.__del__`，也不参与 definite-deleted 诊断；需要 class 元素生命周期时应使用 `new array[T, N]`、placement new 或调用方显式安排构造/析构。`ref[T]` 指针下标可配合它读写运行时长度 buffer，例如 `p[i] = value`。
 
 局部 class value 的拷贝初始化、同名重新赋值和函数/普通方法参数值传递当前都会在 HIR type inference 阶段解析 `__assign__`：如果目标 class 存在可匹配的 `__assign__` overload，则 MIR lowering 按已解析出的函数目标发射方法调用；如果没有 `__assign__`，仍保持逐字段/raw copy fallback。`__assign__` 的参数匹配复用普通 method overload resolution，支持 `__assign__(self, other: cref[T])` 这类签名，调用点会把右侧 lvalue 绑定为 `cref` 地址。class value 参数的 ABI 仍是调用方传对象地址，但 callee entry 会立即建立本地 owned copy，函数体内读写参数都作用于本地副本；method 的 `self` 仍是接收者引用，不按值拷贝。
 
@@ -756,8 +763,14 @@ class 头部可以声明多个名义基类，也可以混合 protocol 条目，�
 | `a - b` | `__sub__(self, other)` |
 | `a * b` | `__mul__(self, other)` |
 | `a / b` | `__div__(self, other)` |
+| `a // b` | `__truncdiv__(self, other)` |
+| `a % b` | `__mod__(self, other)` |
 | `a == b` | `__eq__(self, other) -> bool` |
+| `a != b` | `__ne__(self, other) -> bool` |
 | `a < b` | `__lt__(self, other) -> bool` |
+| `a <= b` | `__le__(self, other) -> bool` |
+| `a > b` | `__gt__(self, other) -> bool` |
+| `a >= b` | `__ge__(self, other) -> bool` |
 | `a[index]` | `__getitem__(self, idx)` — idx 可为 int64 或 slice |
 | `len(a)` | `__len__(self) -> int64` |
 | `iter(a)` | `__iter__(self) -> Iterator` |
@@ -964,11 +977,11 @@ for i in range(0, 10, 2):        # 步长为2: 0,2,4,6,8
     print(i)
 ```
 
-当前实现已支持 `range(...)` 循环、`for item in list_value`、`for i, item in enumerate(list_value)`、`for item in array_value`、`for i, item in enumerate(array_value)`、`for key in dict_value`、`for value in dict_value.values()`、`for item in dict_value.items()`、这些 dict 形式的 `enumerate(...)`、`for item in set_value`、`for i, item in enumerate(set_value)`，以及 tuple 的 `for item in tuple_value` / `for i, item in enumerate(tuple_value)`。list 循环和 `enumerate(list)` 会在 MIR 中展开为基于 `cy_list_len` / `cy_list_get_ref` 的 index loop；dict/set 循环和 `enumerate(dict/set)` 会展开为基于 `cy_dict_len` / `cy_dict_key_ref` / `cy_dict_value_ref` 或 `cy_set_len` / `cy_set_elem_ref` 的 index loop；固定数组循环和 `enumerate(array)` 会展开为基于编译期长度和 GEP 的 index loop；tuple 循环会在 MIR 中静态展开为逐元素读取并重复 lower 循环体：同构 tuple 的循环变量类型为元素类型，异构 tuple 的循环变量类型为 `variant[...]`。
+当前实现已支持 `range(...)` 循环、`for item in list_value`、`for i, item in enumerate(list_value)`、`for item in array_value`、`for i, item in enumerate(array_value)`、`for key in dict_value`、`for value in dict_value.values()`、`for item in dict_value.items()`、`for key, value in dict_value.items()` / saved items view / items iterator 中直接解构 item、这些 dict 形式的 `enumerate(...)`、`for item in set_value`、`for i, item in enumerate(set_value)`，以及 tuple 的 `for item in tuple_value` / `for i, item in enumerate(tuple_value)`。若非 enumerate 的内建循环每轮 value 静态类型是 `tuple[...]`，可直接写与 tuple arity 相同的目标列表，例如 `for a, b in list_of_pairs:`、`for a, b in array_of_pairs:`、`for a, b in dict_values_of_pairs:` 或对应 saved iterator；这只是对本轮 value 的 tuple 解构，不会把 `enumerate(...)` 扩展为 `for i, a, b`。list 循环和 `enumerate(list)` 会在 MIR 中展开为基于 `cy_list_len` / `cy_list_get_ref` 的 index loop；dict/set 循环和 `enumerate(dict/set)` 会展开为基于 `cy_dict_len` / `cy_dict_key_ref` / `cy_dict_value_ref` 或 `cy_set_len` / `cy_set_elem_ref` 的 index loop；固定数组循环和 `enumerate(array)` 会展开为基于编译期长度和 GEP 的 index loop；tuple 循环会在 MIR 中静态展开为逐元素读取并重复 lower 循环体：同构 tuple 的循环变量类型为元素类型，异构 tuple 的循环变量类型为 `variant[...]`。
 
-class/ref/vref 对象若静态提供 `__len__(self) -> int64` 和 `__getitem__(self, index: int64) -> T`，当前也可作为 sequence protocol 使用：`len(obj)` 调用 `__len__`，`obj[i]` 调用 `__getitem__`，`for item in obj` 和 `for i, item in enumerate(obj)` 会 lower 为 `i = 0..len(obj)-1` 的 index loop，并在每轮调用 `__getitem__`。`value in obj` / `value not in obj` 同样支持 sequence protocol：语义检查要求 `value` 可赋值给 `__getitem__` 返回类型 `T`，MIR 中生成从 `0` 到 `len(obj)-1` 的线性扫描，逐项调用 `__getitem__` 后做 `==` 比较，首次匹配即结束；`not in` 是该结果的布尔取反。sequence protocol 调用使用当前 method 异常 ABI，因此 `__len__` / `__getitem__` 抛出的 built-in exception 可以被调用侧 `try/except` 捕获；若对象类型是 `vref[T]`，调用会走 `T` 的 vtable 槽，vref wrapper 会继续透传隐藏异常状态。`enumerate(...)` 的 index 类型为 `int64`。
+class/ref/cref/vref 对象若静态提供 `__len__(self) -> int64` 和 `__getitem__(self, index: int64) -> T`，当前也可作为 sequence protocol 使用：`len(obj)` 调用 `__len__`，`obj[i]` 调用 `__getitem__`，`for item in obj` 和 `for i, item in enumerate(obj)` 会 lower 为 `i = 0..len(obj)-1` 的 index loop，并在每轮调用 `__getitem__`。若 `__getitem__` 返回的本轮 value 静态类型是 `tuple[...]`，非 enumerate 的 `for a, b in obj` 也可按 tuple arity 解构。若 `__getitem__` 返回 `ref[T]` 或 `cref[T]`，普通读、`for` / `enumerate` 和 membership 会自动读取底层 `T` 值；返回 `ref[T]` 的 `obj[i]` 也可作为可写 lvalue，用于 `obj[i] = value` 或 `ref(obj[i])`；返回 `cref[T]` 的 `obj[i]` 只提供只读借用，不能赋值或绑定为 `ref[T]`。`value in obj` / `value not in obj` 同样支持 sequence protocol：语义检查要求 `value` 可赋值给 sequence item type `T`，MIR 中生成从 `0` 到 `len(obj)-1` 的线性扫描，逐项调用 `__getitem__` 后做 `==` 比较，首次匹配即结束；`not in` 是该结果的布尔取反。sequence protocol 调用使用当前 method 异常 ABI，因此 `__len__` / `__getitem__` 抛出的 built-in exception 可以被调用侧 `try/except` 捕获；若对象类型是 `vref[T]`，调用会走 `T` 的 vtable 槽，vref wrapper 会继续透传隐藏异常状态。`enumerate(...)` 的 index 类型为 `int64`。
 
-class/ref/vref 对象若静态提供 `__iter__(self) -> IteratorType` 和 `__next__(self) -> T`，也可作为 iterator protocol 使用：`for item in obj` 会先调用 `__iter__` 获得 iterator 对象，然后重复调用 `__next__`；`__next__` 抛出 `StopIteration` 时结束循环，抛出其它 built-in exception 时按当前异常 ABI 传播到外层 `try/except`。`enumerate(iterator)` 同样支持，index 类型为 `int64`。显式 `iter(obj)` 也支持这类 class/ref/vref protocol 对象，返回 `__iter__` 的结果，可保存到局部变量后继续用于 `for` / `enumerate`。显式 `iter(list_value)`、`iter(array_value)`、`iter(tuple_value)`、`iter(dict_value)`、`iter(dict_value.values())`、`iter(dict_value.items())` 和 `iter(set_value)` 当前返回内建 iterator 小对象，可保存后用于 `for` / `enumerate`；`iter(dict_value)` 遍历 key。直接 `for item in list_value` / `enumerate(list_value)`、`for item in array_value` / `enumerate(array_value)`、`for item in tuple_value` / `enumerate(tuple_value)`、`for key in dict_value` / `enumerate(dict_value)` 和 `for item in set_value` / `enumerate(set_value)` 仍使用更简单的内建特化 lowering。如果一个类型同时满足 sequence protocol 和 iterator protocol，当前优先使用 sequence protocol；iterator protocol 主要覆盖只提供 `__iter__` / `__next__` 的对象。
+class/ref/cref/vref 对象若静态提供 `__iter__(self) -> IteratorType` 和 `__next__(self) -> T`，也可作为 iterator protocol 使用：`for item in obj` 会先调用 `__iter__` 获得 iterator 对象，然后重复调用 `__next__`；若 `__next__` 返回的本轮 value 静态类型是 `tuple[...]`，非 enumerate 的 `for a, b in obj` 也可按 tuple arity 解构；`__next__` 抛出 `StopIteration` 时结束循环，抛出其它 built-in exception 时按当前异常 ABI 传播到外层 `try/except`。`enumerate(iterator)` 同样支持，index 类型为 `int64`。显式 `iter(obj)` 也支持这类 class/ref/cref/vref protocol 对象，返回 `__iter__` 的结果，可保存到局部变量后继续用于 `for` / `enumerate`。显式 `iter(list_value)`、`iter(array_value)`、`iter(tuple_value)`、`iter(dict_value)`、`iter(dict_value.values())`、`iter(dict_value.items())` 和 `iter(set_value)` 当前返回内建 iterator 小对象，可保存后用于 `for` / `enumerate`；`iter(dict_value)` 遍历 key。直接 `for item in list_value` / `enumerate(list_value)`、`for item in array_value` / `enumerate(array_value)`、`for item in tuple_value` / `enumerate(tuple_value)`、`for key in dict_value` / `enumerate(dict_value)` 和 `for item in set_value` / `enumerate(set_value)` 仍使用更简单的内建特化 lowering。如果一个类型同时满足 sequence protocol 和 iterator protocol，当前优先使用 sequence protocol；iterator protocol 主要覆盖只提供 `__iter__` / `__next__` 的对象。
 
 ### 6.5 match/case
 
@@ -1003,13 +1016,13 @@ match value:
 
 ```
 try:
-    ...
+    pass
 except ExcType as e:
-    ...
+    pass
 except:
-    ...
+    pass
 finally:
-    ...
+    pass
 ```
 
 - `try ... except ... finally` 遵循类似 Python 的控制流模型：`except` 按源码顺序匹配异常类型，`finally` 无论正常离开、异常传播、`return`、`break` 或 `continue` 都会执行
@@ -1208,8 +1221,8 @@ class Vec[T]:
         self.data = new_data
         self.cap = new_cap
 
-    def __getitem__(self, idx: int64) -> cref[T]:
-        return self.data[idx]
+    def __getitem__(self, idx: int64) -> ref[T]:
+        return ref(self.data[idx])
 
     def __len__(self) -> int64:
         return self.len
@@ -1279,10 +1292,10 @@ make_sound(variant[Dog, Cat](Cat()))  # "Meow!"
 make_sound(variant[Dog, Cat](Dog()))  # "Woof!"
 
 # === 联合约束示例 ===
-def safe_div[T: int64 | float64](a: T, b: T) -> T:
+def safe_trunc_div[T: int64 | float64](a: T, b: T) -> T:
     if b == 0:
         return T()             # 零值
-    return a / b
+    return a // b              # 截断除法，返回同一 T；/ 对整数会返回 float
 ```
 
 ---

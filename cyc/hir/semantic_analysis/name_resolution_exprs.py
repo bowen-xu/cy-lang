@@ -13,6 +13,7 @@ class ExpressionNameResolutionMixin:
         if isinstance(target, HirNameRef):
             resolved = self._current_scope.lookup_local(target.name)
             if resolved is None:
+                self._check_implicit_local_write_after_outer_read(target.name)
                 resolved = HirVarDecl(name=target.name)
                 resolved._implicit_from_assignment = True
                 self._current_scope.define(target.name, resolved)
@@ -40,6 +41,7 @@ class ExpressionNameResolutionMixin:
             target = self._current_scope.lookup(expr.name)
             if target:
                 expr.resolved_def = target
+                self._record_outer_read_before_local_write(expr.name)
                 self._resolve_lambda_alias_initializer(expr)
         elif isinstance(expr, HirBinOp):
             self._resolve_expr(expr.left)
@@ -52,6 +54,16 @@ class ExpressionNameResolutionMixin:
                 self._resolve_expr(arg)
             for arg in expr.kwargs.values():
                 self._resolve_expr(arg)
+            for arg in expr.kw_unpack_args:
+                self._resolve_expr(arg)
+            for arg in expr.kw_unpack_args:
+                self._resolve_expr(arg)
+            for arg in expr.kw_unpack_args:
+                self._resolve_expr(arg)
+        elif isinstance(expr, HirStarArg):
+            self._resolve_expr(expr.value)
+        elif isinstance(expr, HirKwStarArg):
+            self._resolve_expr(expr.value)
         elif isinstance(expr, HirTupleLiteral):
             for element in expr.elements:
                 self._resolve_expr(element)
@@ -80,6 +92,14 @@ class ExpressionNameResolutionMixin:
                 self._resolve_expr(arg)
             for arg in expr.kwargs.values():
                 self._resolve_expr(arg)
+            for arg in expr.kw_unpack_args:
+                self._resolve_expr(arg)
+        elif isinstance(expr, HirGenericClassTypeObjectExpr):
+            target = self._current_scope.lookup(expr.class_name)
+            if target:
+                expr.resolved_def = target
+            for type_arg in expr.type_args:
+                self._resolve_type_exprs(type_arg)
         elif isinstance(expr, HirLiteral):
             pass
         elif isinstance(expr, HirTernary):
@@ -122,6 +142,8 @@ class ExpressionNameResolutionMixin:
             for arg in expr.args:
                 self._resolve_expr(arg)
             for arg in expr.kwargs.values():
+                self._resolve_expr(arg)
+            for arg in expr.kw_unpack_args:
                 self._resolve_expr(arg)
         elif isinstance(expr, HirIsinstance):
             self._resolve_expr(expr.expr)

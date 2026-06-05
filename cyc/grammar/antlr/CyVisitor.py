@@ -279,6 +279,11 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by CyParser#typed_target.
+    def visitTyped_target(self, ctx:CyParser.Typed_targetContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by CyParser#attr_access.
     def visitAttr_access(self, ctx:CyParser.Attr_accessContext):
         return self.visitChildren(ctx)
@@ -291,6 +296,11 @@ class CyVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by CyParser#assignment.
     def visitAssignment(self, ctx:CyParser.AssignmentContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#typed_assignment.
+    def visitTyped_assignment(self, ctx:CyParser.Typed_assignmentContext):
         return self.visitChildren(ctx)
 
 
@@ -389,6 +399,11 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by CyParser#GenericClassTypeObjectExpr.
+    def visitGenericClassTypeObjectExpr(self, ctx:CyParser.GenericClassTypeObjectExprContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by CyParser#NameExpr.
     def visitNameExpr(self, ctx:CyParser.NameExprContext):
         return self.visitChildren(ctx)
@@ -411,6 +426,11 @@ class CyVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by CyParser#HasattrExpr.
     def visitHasattrExpr(self, ctx:CyParser.HasattrExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#SliceConsExpr.
+    def visitSliceConsExpr(self, ctx:CyParser.SliceConsExprContext):
         return self.visitChildren(ctx)
 
 
@@ -509,6 +529,16 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by CyParser#KwStarArgument.
+    def visitKwStarArgument(self, ctx:CyParser.KwStarArgumentContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#StarArgument.
+    def visitStarArgument(self, ctx:CyParser.StarArgumentContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by CyParser#PositionalArgument.
     def visitPositionalArgument(self, ctx:CyParser.PositionalArgumentContext):
         return self.visitChildren(ctx)
@@ -591,6 +621,11 @@ class CyVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by CyParser#type_alias_type_term.
     def visitType_alias_type_term(self, ctx:CyParser.Type_alias_type_termContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by CyParser#type_alias_type_primary.
+    def visitType_alias_type_primary(self, ctx:CyParser.Type_alias_type_primaryContext):
         return self.visitChildren(ctx)
 
 
