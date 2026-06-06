@@ -228,6 +228,17 @@ class CrefIntegrationTests(unittest.TestCase):
                     return read(1 + 2)
             """)
 
+    def test_cref_parameter_rejects_list_slice_lvalue(self):
+        with self.assertRaisesRegex(ModuleLoadError, "cref parameter requires an addressable lvalue"):
+            compile_source("""
+                def read(values: cref[list[int64]]) -> int64:
+                    return len(values)
+
+                def main() -> int64:
+                    values: list[int64] = [1, 2, 3]
+                    return read(values[1:3])
+            """)
+
     def test_cref_parameter_rejects_none(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
@@ -365,6 +376,97 @@ class CrefIntegrationTests(unittest.TestCase):
                     b = Box(8)
                     return b.bump()
             """)
+
+    def test_const_method_cannot_call_non_const_self_method(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot call non-const method through cref"):
+            compile_source("""
+                class Box:
+                    def __init__(self, value: int64):
+                        self.value = value
+
+                    def bump(self):
+                        self.value = self.value + 1
+
+                    @const
+                    def read(self) -> int64:
+                        self.bump()
+                        return self.value
+
+                def main() -> int64:
+                    b = Box(8)
+                    return b.read()
+            """)
+
+    def test_const_method_can_call_const_self_method(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                @const
+                def read_value(self) -> int64:
+                    return self.value
+
+                @const
+                def read(self) -> int64:
+                    return self.read_value() + 1
+
+            def main() -> int64:
+                b = Box(8)
+                return b.read()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "const_method_calls_const_self_method"), 9)
+
+    def test_const_method_self_overload_ignores_non_const_candidates(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                @const
+                def value_of(self, x: int64) -> int64:
+                    return self.value + x
+
+                @overload
+                def value_of(self, x: int64, y: int64 = 100) -> int64:
+                    self.value = self.value + y
+                    return self.value + x
+
+                @const
+                def read(self) -> int64:
+                    return self.value_of(7)
+
+            def main() -> int64:
+                b = Box(5)
+                return b.read()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "const_method_self_overload_filter"), 12)
+
+    def test_const_method_can_call_staticmethod_through_self(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                @staticmethod
+                def offset(x: int64) -> int64:
+                    return x + 1
+
+                @const
+                def read(self) -> int64:
+                    return self.offset(self.value)
+
+            def main() -> int64:
+                b = Box(8)
+                return b.read()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "const_method_calls_staticmethod_through_self"), 9)
 
     def test_cref_array_element_view_is_readonly(self):
         with self.assertRaises(ModuleLoadError):

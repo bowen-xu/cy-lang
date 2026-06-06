@@ -1,5 +1,7 @@
 """Variable declaration inference helpers."""
 
+import copy
+
 from cyc.hir.nodes import *
 from cyc.hir.typed_direct_init import build_typed_direct_init, direct_init_args_from_call
 
@@ -68,6 +70,13 @@ class VariableInferenceMixin:
         if alias_target is not None:
             if decl.type_annotation and isinstance(self._resolve_type(decl.type_annotation), HirFuncType):
                 self._ensure_function_inferred(alias_target)
+                alias_target = self._specialize_function_value_for_callable_type(alias_target, decl.type_annotation)
+                self._ensure_function_inferred(alias_target)
+                decl.initializer._function_value_target = alias_target
+                decl.initializer.resolved_type = HirFuncType(
+                    params=[param.type_annotation or HirUnresolvedType(name="?") for param in alias_target.params],
+                    return_type=alias_target.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
+                )
                 decl._function_alias = alias_target
                 decl.resolved_type = self._resolve_type(decl.type_annotation)
                 self._check_function_value_runtime_escape(decl.resolved_type, decl.initializer)
@@ -141,6 +150,9 @@ class VariableInferenceMixin:
         self._assigned.add(decl.name)
 
     def _bind_type_alias_var(self, decl: HirVarDecl, alias_target: HirTypeAlias) -> None:
+        if not hasattr(alias_target, "_declared_target_type"):
+            alias_target._declared_target_type = copy.deepcopy(alias_target.target_type)
+        self._attach_type_alias_constructor_metadata(alias_target)
         decl._type_alias = alias_target
         decl.resolved_type = self._resolve_type(alias_target.target_type)
         if getattr(decl, "is_global", False):
@@ -163,10 +175,13 @@ class VariableInferenceMixin:
         if not isinstance(init, HirCall) or not isinstance(init.callee, HirNameRef):
             return init
         target = getattr(init.callee, "resolved_def", None)
+        alias_decl = None
         if isinstance(target, HirTypeAlias):
+            alias_decl = target
             alias_type = target.target_type
             declared_alias_type = getattr(target, "_declared_target_type", alias_type)
         elif isinstance(target, HirVarDecl) and isinstance(getattr(target, "_type_alias", None), HirTypeAlias):
+            alias_decl = target._type_alias
             alias_type = target._type_alias.target_type
             declared_alias_type = getattr(target._type_alias, "_declared_target_type", alias_type)
         else:
@@ -181,10 +196,14 @@ class VariableInferenceMixin:
             raise self._type_error_cls(str(exc)) from exc
         if isinstance(rewritten, HirGenericClassConsExpr):
             rewritten.scope = getattr(init, "scope", None)
-            scope = getattr(rewritten, "scope", None)
-            target = scope.lookup(rewritten.class_name) if scope is not None else None
-            if isinstance(target, HirClass):
-                rewritten.resolved_def = target
+            template = getattr(alias_decl, "_generic_class_template", None)
+            if isinstance(template, HirClass):
+                rewritten.resolved_def = template
+            else:
+                scope = getattr(rewritten, "scope", None)
+                target = scope.lookup(rewritten.class_name) if scope is not None else None
+                if isinstance(target, HirClass):
+                    rewritten.resolved_def = target
         return rewritten
 
     def _function_alias_target(self, expr: HirExpression) -> HirFunction | None:
@@ -210,11 +229,14 @@ class VariableInferenceMixin:
             target = getattr(expr.resolved_def, "_type_alias", None)
             if isinstance(target, HirTypeAlias):
                 return target
-        if isinstance(expr, HirGenericClassTypeObjectExpr):
-            return HirTypeAlias(
+        if isinstance(expr, HirGenericClassTypeObjectExpr) and isinstance(getattr(expr, "resolved_def", None), HirClass):
+            alias = HirTypeAlias(
                 name=expr.class_name,
                 target_type=HirGenericClassType(name=expr.class_name, type_args=list(expr.type_args)),
             )
+            alias._declared_target_type = copy.deepcopy(alias.target_type)
+            alias._generic_class_template = expr.resolved_def
+            return alias
         return None
 
     def _mark_ref_reassigned(self, name: str) -> None:

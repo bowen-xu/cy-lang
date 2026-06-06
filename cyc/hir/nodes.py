@@ -341,6 +341,7 @@ class HirSubscript(HirExpression):
     """Index access: expr[index]."""
     obj: HirExpression
     index: HirExpression
+    resolved_setitem: Any = None
 
     def __repr__(self):
         return f"Subscript"
@@ -763,6 +764,8 @@ class HirClass(HirNode):
     base_types: list[HirType] = field(default_factory=list)
     protocol_impls: list[HirType] = field(default_factory=list)
     members: list[HirNode] = field(default_factory=list)  # methods & field decls
+    decorators: list[str] = field(default_factory=list)
+    decorator_calls: list[HirDecorator] = field(default_factory=list)
     scope: Any = None
 
     def __repr__(self):

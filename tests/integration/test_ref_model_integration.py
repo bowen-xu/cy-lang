@@ -322,6 +322,227 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "imported_type_alias_name_chain"), 42)
 
+    def test_imported_nested_tuple_union_type_alias_storage_contexts(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            types_path = os.path.join(tmpdir, "types.cy")
+            with open(types_path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class A:
+                        def __init__(self, value: int64):
+                            self.value = value
+
+                    class B:
+                        def __init__(self, value: int64):
+                            self.value = value
+
+                    Pair = tuple[A, int64] | tuple[B, int64]
+                """).lstrip())
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    from types import A, B, Pair
+
+                    def make_pair() -> Pair:
+                        return B(20), 22
+
+                    def main() -> int64:
+                        values: list[Pair] = [(A(1), 2), make_pair()]
+                        if isinstance(values[1], tuple[B, int64]):
+                            return values[1][0].value + values[1][1]
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_nested_tuple_union_alias_storage"), 42)
+
+    def test_imported_type_aliases_support_typed_direct_initialization(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            types_path = os.path.join(tmpdir, "types.cy")
+            with open(types_path, "w") as f:
+                f.write(textwrap.dedent("""
+                    MyInt = int64
+                    Nums = list[int64]
+                    MyRef = ref[int64]
+                    Maybe = optional[int64]
+                """).lstrip())
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    from types import MyInt, Nums, MyRef, Maybe
+
+                    def main() -> int64:
+                        x = 10
+                        zero: MyInt()
+                        xs: Nums([1, 2, 3])
+                        r: MyRef(x)
+                        value: Maybe(29)
+                        if isinstance(value, int64):
+                            return zero + xs[2] + r() + value
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_type_alias_typed_direct"), 42)
+
+    def test_reexported_imported_type_aliases_support_typed_direct_initialization(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            types_path = os.path.join(tmpdir, "types.cy")
+            with open(types_path, "w") as f:
+                f.write(textwrap.dedent("""
+                    MyInt = int64
+                    Nums = list[int64]
+                    MyRef = ref[int64]
+                """).lstrip())
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    from types import MyInt, Nums, MyRef
+
+                    LocalInt = MyInt
+                    LocalNums = Nums
+                    LocalRef = MyRef
+
+                    def main() -> int64:
+                        x = 39
+                        zero: LocalInt()
+                        xs: LocalNums([1, 2])
+                        r: LocalRef(x)
+                        return zero + xs[1] + r() + 1
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "reexported_type_alias_typed_direct"), 42)
+
+    def test_reexported_nested_tuple_union_type_alias_branch_assignment(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            types_path = os.path.join(tmpdir, "types.cy")
+            with open(types_path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class A:
+                        def __init__(self, value: int64):
+                            self.value = value
+
+                    class B:
+                        def __init__(self, value: int64):
+                            self.value = value
+
+                    Pair = tuple[A, int64] | tuple[B, int64]
+                """).lstrip())
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    from types import A, B, Pair
+
+                    LocalPair = Pair
+
+                    def main() -> int64:
+                        cond = False
+                        if cond:
+                            value: LocalPair = (A(1), 2)
+                        else:
+                            value = (B(20), 22)
+                        if isinstance(value, tuple[B, int64]):
+                            return value[0].value + value[1]
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "reexported_nested_tuple_union_alias_branch"), 42)
+
+    def test_imported_generic_class_type_alias_supports_typed_direct_initialization(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            types_path = os.path.join(tmpdir, "types.cy")
+            with open(types_path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Box[T]:
+                        value: T
+
+                        def __init__(self, value: T):
+                            self.value = value
+
+                    IntBox = Box[int64]
+                """).lstrip())
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    from types import IntBox
+
+                    def main() -> int64:
+                        box: IntBox(42)
+                        return box.value
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_generic_type_alias_typed_direct"), 42)
+
+    def test_imported_generic_class_type_alias_can_be_reexported_and_direct_initialized(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            types_path = os.path.join(tmpdir, "types.cy")
+            with open(types_path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Box[T]:
+                        value: T
+
+                        def __init__(self, value: T):
+                            self.value = value
+
+                    IntBox = Box[int64]
+                """).lstrip())
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    from types import IntBox
+
+                    LocalBox = IntBox
+
+                    def main() -> int64:
+                        box: LocalBox(42)
+                        return box.value
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "reexported_generic_type_alias_typed_direct"), 42)
+
+    def test_imported_generic_class_type_alias_constructor_uses_source_template(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            types_path = os.path.join(tmpdir, "types.cy")
+            with open(types_path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Box[T]:
+                        value: T
+
+                        def __init__(self, value: T):
+                            self.value = value
+
+                    IntBox = Box[int64]
+                """).lstrip())
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    from types import IntBox
+
+                    def main() -> int64:
+                        box: IntBox = IntBox(42)
+                        return box.value
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_generic_type_alias_constructor"), 42)
+
     def test_local_type_alias_name_chain_is_available_in_annotations(self):
         module, ir = compile_source("""
             MyInt = int64
@@ -780,6 +1001,87 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "explicit_nested_tuple_storage_union_cleanup"), 110)
+
+    def test_type_alias_nested_tuple_storage_union_branch_assignment(self):
+        module, ir = compile_source("""
+            total: int64 = 0
+
+            class A:
+                def __init__(self, value: int64):
+                    self.value = value
+                def __del__(self):
+                    global total
+                    total = total + self.value
+
+            class B:
+                def __init__(self, value: int64):
+                    self.value = value
+                def __del__(self):
+                    global total
+                    total = total + self.value
+
+            Pair = tuple[A, int64] | tuple[B, int64]
+            LocalPair = Pair
+
+            def main() -> int64:
+                cond = False
+                if cond:
+                    value: LocalPair = (A(1), 2)
+                else:
+                    value = (B(10), 20)
+                if isinstance(value, tuple[B, int64]):
+                    return total + 100
+                return total
+        """)
+
+        main = function(module, "main")
+        if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
+        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[tuple[Unresolved(A), int64], tuple[Unresolved(B), int64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "alias_nested_tuple_storage_union_cleanup"), 110)
+
+    def test_type_alias_nested_tuple_storage_union_match_assignment(self):
+        module, ir = compile_source("""
+            total: int64 = 0
+
+            class A:
+                def __init__(self, value: int64):
+                    self.value = value
+                def __del__(self):
+                    global total
+                    total = total + self.value
+
+            class B:
+                def __init__(self, value: int64):
+                    self.value = value
+                def __del__(self):
+                    global total
+                    total = total + self.value
+
+            Pair = tuple[A, int64] | tuple[B, int64]
+            LocalPair = Pair
+
+            def main() -> int64:
+                subject = 1
+                match subject:
+                    case 0:
+                        value: LocalPair = (A(1), 2)
+                    case _:
+                        value = (B(10), 20)
+                if isinstance(value, tuple[B, int64]):
+                    return total + 100
+                return total
+        """)
+
+        main = function(module, "main")
+        match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
+        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        self.assertEqual(repr(decl.resolved_type), "variant[tuple[Unresolved(A), int64], tuple[Unresolved(B), int64]]")
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "alias_nested_tuple_storage_union_match"), 110)
 
     def test_if_branch_literal_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
@@ -2987,6 +3289,39 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_ilist_parameter_rejects_existing_list_value(self):
+        with self.assertRaisesRegex(ModuleLoadError, "No overload of Vec.__init__ matches call"):
+            compile_source("""
+                class Vec:
+                    def __init__(self, items: ilist[int64]):
+                        pass
+
+                def main() -> int64:
+                    items: list[int64] = [1, 2]
+                    value = Vec(items)
+                    return 0
+            """)
+
+    def test_ilist_overload_does_not_match_existing_list_value(self):
+        module, ir = compile_source("""
+            @overload
+            def score(items: ilist[int64]) -> int64:
+                return 1
+
+            @overload
+            def score(items: list[int64]) -> int64:
+                return 2
+
+            def main() -> int64:
+                literal = score([1, 2])
+                items: list[int64] = [1, 2]
+                existing = score(items)
+                return literal * 10 + existing
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "ilist_overload_existing_list"), 12)
+
     def test_generic_class_constructor_accepts_explicit_type_arguments(self):
         module, ir = compile_source("""
             class Box[T]:
@@ -3333,6 +3668,32 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "lambda_direct_call"), 7)
 
+    def test_lambda_allows_mixed_parenthesized_and_bare_params(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                add = lambda (x: int64), y: x + y
+                return add(3, 4)
+        """)
+
+        main = function(module, "main")
+        alias = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "add")
+        self.assertEqual(repr(alias.resolved_type), "HirFuncType(params=[int64, Unresolved(?)], return_type=nonetype)")
+        self.assertIn('define i64 @"__lambda_case_0__duck_y_int64"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "lambda_mixed_param_forms"), 7)
+
+    def test_lambda_duck_param_can_be_stored_as_explicit_runtime_callable(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                f: callable[[int64, int64], int64] = lambda (x: int64), y: x + y
+                return f(3, 4)
+        """)
+
+        self.assertIn('define i64 @"__lambda_case_0__duck_y_int64"', ir)
+        self.assertIn('%"callable_code" = extractvalue', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "lambda_duck_runtime_callable"), 7)
+
     def test_function_alias_can_be_called_directly(self):
         module, ir = compile_source("""
             def inc(x: int64) -> int64:
@@ -3345,6 +3706,22 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "function_alias_direct_call"), 7)
+
+    def test_function_duck_param_can_be_stored_as_explicit_runtime_callable(self):
+        module, ir = compile_source("""
+            def add(x: int64, y):
+                return x + y
+
+            def main() -> int64:
+                f: callable[[int64, int64], int64] = add
+                return f(3, 4)
+        """)
+
+        self.assertIn('define i64 @"add__duck_y_int64"', ir)
+        self.assertIn('%"callable_code" = extractvalue', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "function_duck_runtime_callable"), 7)
+
 
     def test_class_alias_can_construct_and_annotate_values(self):
         module, ir = compile_source("""
@@ -3535,6 +3912,19 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "function_alias_runtime_return"), 7)
+
+    def test_function_value_call_rejects_keyword_arguments(self):
+        with self.assertRaisesRegex(ModuleLoadError, "function value calls do not support keyword arguments"):
+            compile_source("""
+                def inc(x: int64) -> int64:
+                    return x + 1
+
+                def choose() -> callable[[int64], int64]:
+                    return inc
+
+                def main() -> int64:
+                    return choose()(x=6)
+            """)
 
     def test_function_value_call_propagates_builtin_exception(self):
         module, ir = compile_source("""
@@ -3906,6 +4296,164 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"cy_dealloc"', main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_env_cleanup"), 11)
+
+    def test_value_capturing_callable_env_destroys_class_value_capture(self):
+        module, ir = compile_source("""
+            total: int64 = 0
+
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __del__(self):
+                    global total
+                    total = total + self.value
+
+            def main() -> int64:
+                base = Box(41)
+                f: callable[[], int64] = lambda: base.value + 1
+                result = f()
+                return result + total
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("callable_free_env", main_ir)
+        self.assertIn('call void @"Box____del__"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_class_value_cleanup"), 83)
+
+    def test_value_capturing_callable_env_copy_destroys_class_value_capture(self):
+        module, ir = compile_source("""
+            total: int64 = 0
+
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __del__(self):
+                    global total
+                    total = total + self.value
+
+            def make() -> callable[[], int64]:
+                base = Box(10)
+                return lambda: base.value
+
+            def take(f: callable[[], int64]) -> int64:
+                return f()
+
+            def main() -> int64:
+                f = make()
+                first = f()
+                second = take(f)
+                return first + second + total
+        """)
+
+        self.assertIn("closure_env_copy_raw", ir)
+        self.assertIn('call void @"Box____del__"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_class_value_copy_cleanup"), 60)
+
+    def test_value_capturing_callable_env_owns_list_capture(self):
+        module, ir = compile_source("""
+            def make() -> callable[[], int64]:
+                values: list[int64] = [10, 20]
+                return lambda: len(values)
+
+            def take(f: callable[[], int64]) -> int64:
+                return f()
+
+            def main() -> int64:
+                f = make()
+                first = f()
+                second = take(f)
+                return first * 10 + second
+        """)
+
+        self.assertIn("closure_capture_list", ir)
+        self.assertIn("closure_copy_list", ir)
+        self.assertIn("callable_capture_list", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_list_value_copy"), 22)
+
+    def test_value_capturing_callable_env_owns_tuple_list_capture(self):
+        module, ir = compile_source("""
+            def make() -> callable[[], int64]:
+                values: list[int64] = [10, 20, 30]
+                pair: tuple[list[int64]] = (values,)
+                return lambda: len(pair[0])
+
+            def take(f: callable[[], int64]) -> int64:
+                return f()
+
+            def main() -> int64:
+                f = make()
+                first = f()
+                second = take(f)
+                return first * 10 + second
+        """)
+
+        self.assertIn("closure_capture_tuple", ir)
+        self.assertIn("closure_copy_tuple", ir)
+        self.assertIn("closure_capture_tuple_elem_0_list", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_list_capture"), 33)
+
+    def test_value_capturing_callable_env_owns_tuple_callable_capture(self):
+        module, ir = compile_source("""
+            def make() -> callable[[], int64]:
+                base = 5
+
+                def add() -> int64:
+                    return base + 1
+
+                pair: tuple[callable[[], int64]] = (add,)
+                return lambda: pair[0]()
+
+            def take(f: callable[[], int64]) -> int64:
+                return f()
+
+            def main() -> int64:
+                f = make()
+                first = f()
+                second = take(f)
+                return first * 10 + second
+        """)
+
+        lambda_ir = ir[ir.index('define i64 @"__lambda_case_0"'):]
+        self.assertIn("closure_capture_tuple", ir)
+        self.assertIn("closure_copy_tuple", ir)
+        self.assertNotIn("tuple_destroy", lambda_ir[:lambda_ir.index("\ndefine ")])
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_tuple_callable_capture"), 66)
+
+    def test_value_capturing_callable_env_owns_mixed_tuple_capture(self):
+        module, ir = compile_source("""
+            def make() -> callable[[], int64]:
+                values: list[int64] = [10, 20]
+                base = 7
+
+                def add() -> int64:
+                    return base + len(values)
+
+                pair: tuple[list[int64], callable[[], int64]] = (values, add)
+                return lambda: len(pair[0]) * 10 + pair[1]()
+
+            def take(f: callable[[], int64]) -> int64:
+                return f()
+
+            def main() -> int64:
+                f = make()
+                first = f()
+                second = take(f)
+                return first * 100 + second
+        """)
+
+        self.assertIn("closure_capture_tuple", ir)
+        self.assertIn("closure_copy_tuple", ir)
+        self.assertIn("closure_capture_tuple_elem_0_list", ir)
+        self.assertIn("callable_copy_value", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_mixed_tuple_capture"), 2929)
 
     def test_value_capturing_callable_env_is_freed_on_exception_cleanup(self):
         module, ir = compile_source("""
@@ -4444,6 +4992,38 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "callable_union_parameter_dispatch"), 78)
 
+    def test_direct_union_parameter_accepts_none_member_without_tagged_abi(self):
+        module, ir = compile_source("""
+            def score(value: int64 | None) -> int64:
+                if isinstance(value, NoneType):
+                    return 7
+                return value
+
+            def main() -> int64:
+                return score(None) * 10 + score(8)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "direct_union_none_parameter"), 78)
+
+    def test_callable_union_parameter_supports_none_member(self):
+        module, ir = compile_source("""
+            def score(value: int64 | None) -> int64:
+                if isinstance(value, NoneType):
+                    return 7
+                return value
+
+            def apply(f: callable[[int64 | None], int64]) -> int64:
+                return f(None) * 10 + f(8)
+
+            def main() -> int64:
+                return apply(score)
+        """)
+
+        self.assertIn("callable_union", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "callable_union_none_parameter"), 78)
+
     def test_callable_union_parameter_specialized_instance_reinfers_isinstance(self):
         module, ir = compile_source("""
             def score(value: int64 | float64) -> int64:
@@ -4476,6 +5056,45 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "callable_union_variable"), 34)
+
+    def test_callable_union_parameter_can_pin_lambda_duck_param(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                f: callable[[int64 | float64], int64] = lambda value: 7
+                return f(1) + f(2.5)
+        """)
+
+        self.assertIn("callable_union", ir)
+        self.assertIn('define i64 @"__lambda_case_0__duck_value_variant_int64_float64_', ir)
+        self.assertIn('%"callable_code" = extractvalue', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "callable_union_lambda_duck"), 14)
+
+    def test_callable_union_parameter_supports_class_values(self):
+        module, ir = compile_source("""
+            class A:
+                def __init__(self, value: int64):
+                    self.value = value
+
+            class B:
+                def __init__(self, value: int64):
+                    self.value = value
+
+            def score(value: A | B) -> int64:
+                if isinstance(value, A):
+                    return value.value
+                return value.value + 10
+
+            def apply(f: callable[[A | B], int64]) -> int64:
+                return f(A(3)) * 10 + f(B(4))
+
+            def main() -> int64:
+                return apply(score)
+        """)
+
+        self.assertIn("callable_union", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "callable_union_class_values"), 44)
 
     def test_callable_union_parameter_supports_multiple_union_arguments(self):
         module, ir = compile_source("""

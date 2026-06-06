@@ -193,7 +193,7 @@ associated_type_decl
     ;
 
 class_def
-    : decorator* 'class' NAME generic_params? (LPAREN type_expr (',' type_expr)* RPAREN)? ':' NEWLINE class_block
+    : (decorator NEWLINE)* 'class' NAME generic_params? (LPAREN type_expr (',' type_expr)* RPAREN)? ':' NEWLINE class_block
     ;
 
 class_block
@@ -338,13 +338,15 @@ target_list
 
 target
     : NAME
+    | primary
     | subscript
     | deref_expr
     | attr_access
     ;
 
 typed_target
-    : subscript
+    : primary
+    | subscript
     | deref_expr
     | attr_access
     ;

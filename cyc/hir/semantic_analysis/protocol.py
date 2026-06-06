@@ -872,6 +872,19 @@ class ProtocolInferenceMixin:
         call = HirCall(callee=HirNameRef(name="__getitem__"), args=[expr.index])
         return self._resolve_method_by_call(cls, "__getitem__", call)
 
+    def _resolve_sequence_setitem(
+        self,
+        obj_type: HirType,
+        expr: HirSubscript,
+        value: HirExpression,
+    ) -> HirFunction | None:
+        owner_type = self._protocol_owner_type(obj_type)
+        cls = self._classes.get(owner_type.name) if isinstance(owner_type, HirUnresolvedType) else None
+        if cls is None:
+            return None
+        call = HirCall(callee=HirNameRef(name="__setitem__"), args=[expr.index, value])
+        return self._resolve_method_by_call(cls, "__setitem__", call)
+
     def _iterator_protocol_methods(self, typ: HirType) -> tuple[HirFunction, HirFunction] | None:
         owner_type = self._protocol_owner_type(typ)
         cls = self._classes.get(owner_type.name) if isinstance(owner_type, HirUnresolvedType) else None

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirFuncType, HirTupleType
+from cyc.hir.nodes import HirFuncType, HirListType, HirTupleType
 from cyc.mir.ir import MirOperand, Opcode
 
 
@@ -13,6 +13,7 @@ class ListContainerCodegenMixin:
 
     _LIST_CONTAINER_OPS = {
         Opcode.LIST_NEW,
+        Opcode.LIST_COPY,
         Opcode.LIST_APPEND,
         Opcode.LIST_GET_ADDR,
         Opcode.LIST_LEN,
@@ -37,6 +38,17 @@ class ListContainerCodegenMixin:
                 value = self._get_operand(MirOperand(kind="var", value=value_var))
                 value = self._retain_value_for_container_boundary(value, elem_type, value_var)
                 self._emit_list_append(list_ptr, value, llvm_elem_type)
+            return True
+
+        if instr.opcode == Opcode.LIST_COPY:
+            source = self._get_operand(instr.lhs)
+            list_type = meta.get("type") or getattr(instr.dest, "type", None)
+            if not isinstance(list_type, HirListType):
+                self._bind_mir_var(instr.dest, source)
+                return True
+            copied = self._emit_list_copy_value(source, list_type, "list_copy")
+            self._bind_mir_var(instr.dest, copied)
+            instr.dest._list_owned = True
             return True
 
         if instr.opcode == Opcode.LIST_APPEND:
@@ -86,8 +98,8 @@ class ListContainerCodegenMixin:
             args = [list_ptr]
             for key in ("start", "stop", "step"):
                 args.append(self._coerce_index_to_i64(self._get_operand(MirOperand(kind="var", value=meta.get(key)))))
-            args.append(ll.Constant(self._int64, 1 if meta.get("has_start") else 0))
-            args.append(ll.Constant(self._int64, 1 if meta.get("has_stop") else 0))
+            args.append(self._slice_flag_i64(meta.get("has_start"), "list_slice_has_start"))
+            args.append(self._slice_flag_i64(meta.get("has_stop"), "list_slice_has_stop"))
             fn = self._llvm_module.get_global("cy_list_slice")
             result = self._builder.call(fn, args, name=instr.dest.name.strip("%"))
             self._retain_list_elements_in_place(result, meta.get("elem_type"), "list_slice_retain")
@@ -104,13 +116,13 @@ class ListContainerCodegenMixin:
                 start,
                 stop,
                 step,
-                bool(meta.get("has_start")),
-                bool(meta.get("has_stop")),
+                self._slice_flag_i1(meta.get("has_start"), "list_slice_set_has_start"),
+                self._slice_flag_i1(meta.get("has_stop"), "list_slice_set_has_stop"),
                 meta.get("elem_type"),
             )
             args = [list_ptr, start, stop, step]
-            args.append(ll.Constant(self._int64, 1 if meta.get("has_start") else 0))
-            args.append(ll.Constant(self._int64, 1 if meta.get("has_stop") else 0))
+            args.append(self._slice_flag_i64(meta.get("has_start"), "list_slice_set_arg_has_start"))
+            args.append(self._slice_flag_i64(meta.get("has_stop"), "list_slice_set_arg_has_stop"))
             replacement = self._get_operand(MirOperand(kind="var", value=meta.get("replacement")))
             replacement_clone = None
             if self._list_element_needs_value_retain(meta.get("elem_type")):
@@ -131,6 +143,18 @@ class ListContainerCodegenMixin:
 
         return False
 
+    def _slice_flag_i1(self, value, name: str):
+        if isinstance(value, bool):
+            return ll.Constant(self._int1, int(value))
+        flag = self._get_operand(MirOperand(kind="var", value=value))
+        if flag.type == self._int1:
+            return flag
+        return self._builder.icmp_unsigned("!=", flag, ll.Constant(flag.type, 0), name=name)
+
+    def _slice_flag_i64(self, value, name: str):
+        flag = self._slice_flag_i1(value, name)
+        return self._builder.zext(flag, self._int64, name=f"{name}_i64")
+
     def _emit_list_append(self, list_ptr: ll.Value, value: ll.Value, elem_type: ll.Type) -> None:
         erased = self._emit_temp_ptr(value, elem_type, "list_append_elem")
         fn = self._llvm_module.get_global("cy_list_append")
@@ -142,15 +166,27 @@ class ListContainerCodegenMixin:
                 source_var._callable_env_moved = True
                 return value
             return self._emit_callable_copy_value(value, hir_type)
-        if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_callable_cleanup(hir_type):
+        if isinstance(hir_type, HirListType):
+            return self._retain_list_for_value_boundary(value, hir_type, source_var)
+        if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_owned_cleanup(hir_type):
             return self._retain_tuple_for_value_boundary(value, hir_type, source_var)
         return value
 
     def _list_element_needs_value_retain(self, hir_type) -> bool:
         return (
             isinstance(hir_type, HirFuncType)
-            or (isinstance(hir_type, HirTupleType) and self._tuple_member_needs_callable_cleanup(hir_type))
+            or isinstance(hir_type, HirListType)
+            or (isinstance(hir_type, HirTupleType) and self._tuple_member_needs_owned_cleanup(hir_type))
         )
+
+    def _retain_list_for_value_boundary(self, list_ptr: ll.Value, list_type: HirListType, source_var=None) -> ll.Value:
+        if bool(getattr(source_var, "_list_owned", False)):
+            source_var._list_moved = True
+            return list_ptr
+        return self._emit_list_copy_value(list_ptr, list_type, "list_retain")
+
+    def _emit_list_copy_value(self, list_ptr: ll.Value, list_type: HirListType, name: str) -> ll.Value:
+        return self._clone_list_with_retained_values(list_ptr, list_type.inner, name)
 
     def _retain_list_elements_in_place(self, list_ptr: ll.Value, elem_hir_type, name: str) -> None:
         if not self._list_element_needs_value_retain(elem_hir_type):

@@ -46,6 +46,14 @@ class RefUrefIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_assignment_rejects_non_lvalue_target(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Assignment target must be an addressable lvalue"):
+            compile_source("""
+                def main() -> int64:
+                    1 = 2
+                    return 0
+            """)
+
     def test_ref_pointer_addition_returns_ref(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -116,6 +124,53 @@ class RefUrefIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "raw_alloc_generic"), 21)
         self.assertIn('call i8* @"cy_alloc"', ir)
         self.assertIn('call void @"cy_dealloc"', ir)
+
+    def test_alloc_dealloc_raw_class_buffer_skips_init_and_del(self):
+        module, ir = compile_source("""
+            constructed: int64 = 0
+            destroyed: int64 = 0
+
+            class Box:
+                def __init__(self):
+                    global constructed
+                    constructed = constructed + 1
+                    self.value = 99
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            def main() -> int64:
+                values: ref[Box] = alloc(Box, 2)
+                values[0].value = 4
+                values[1].value = 5
+                total: int64 = values[0].value + values[1].value
+                dealloc(values)
+                return total + constructed * 100 + destroyed * 1000
+        """)
+
+        self.assertNotIn('call void @"Box____init__"', ir)
+        self.assertNotIn('call void @"Box____del__"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "raw_alloc_class_no_lifecycle"), 9)
+
+    def test_typed_assignment_supports_ref_subscript_and_subscript_field_lvalues(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+            def main() -> int64:
+                values: ref[Box] = alloc(Box, 2)
+                values[0]: Box = Box(4)
+                values[1].value: int64 = 5
+                total: int64 = values[0].value + values[1].value
+                dealloc(values)
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_ref_subscript_lvalues"), 9)
 
     def test_alloc_requires_type_object_first_argument(self):
         with self.assertRaises(ModuleLoadError):
@@ -193,6 +248,25 @@ class RefUrefIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_ref_element"), 8)
+
+    def test_ref_rejects_direct_list_slice_lvalue(self):
+        with self.assertRaisesRegex(ModuleLoadError, "ref\\(\\.\\.\\.\\) target must be an addressable lvalue"):
+            compile_source("""
+                def main() -> int64:
+                    values: list[int64] = [1, 2, 3]
+                    elem: ref[list[int64]] = ref(values[1:3])
+                    return 0
+            """)
+
+    def test_ref_rejects_saved_slice_list_lvalue(self):
+        with self.assertRaisesRegex(ModuleLoadError, "ref\\(\\.\\.\\.\\) target must be an addressable lvalue"):
+            compile_source("""
+                def main() -> int64:
+                    values: list[int64] = [1, 2, 3]
+                    sl = slice(1, 3)
+                    elem: ref[list[int64]] = ref(values[sl])
+                    return 0
+            """)
 
     def test_ref_expression_can_be_explicitly_dereferenced(self):
         module, ir = compile_source("""

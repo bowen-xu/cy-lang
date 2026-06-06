@@ -1,6 +1,7 @@
 """Top-level declaration and overload binding helpers for name resolution."""
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
+from cyc.hir.decorators import decorators_mark_overload, function_decorator_binding_mode
 from cyc.hir.nodes import *
 from cyc.hir.overloader import ImportBinding, ScopeBinding, apply_binding_to_scope
 
@@ -15,7 +16,7 @@ class TopLevelNameBindingMixin:
             for import_info in getattr(decl, "_resolved_imports", []):
                 self._register_import_binding(module, import_info)
         elif isinstance(decl, HirFunction):
-            self._register_function_binding(module.scope, decl)
+            self._register_function_binding(module.scope, decl, context="module function")
         elif isinstance(decl, HirModule):
             self._current_scope.define(decl.name, decl)
         elif isinstance(decl, HirClass):
@@ -39,7 +40,6 @@ class TopLevelNameBindingMixin:
         local_name = import_info.local_name
         imported_module = import_info.imported_module
         source_name = import_info.source_name
-        mode = import_info.mode
         representative = self._representative_export(imported_module, source_name)
         source_scope = getattr(imported_module, "scope", None)
         source_overloads = source_scope.lookup_overloads(source_name) if source_scope is not None else None
@@ -51,7 +51,7 @@ class TopLevelNameBindingMixin:
                 source_module=imported_module,
                 source_name=source_name,
             )
-        bind_mode = "append" if mode == "overload" else "replace"
+        bind_mode = import_info.mode
         if binding is not None:
             apply_binding_to_scope(module.scope, ScopeBinding(local_name, bind_mode, binding))
         elif bind_mode == "replace":
@@ -68,11 +68,12 @@ class TopLevelNameBindingMixin:
                 return decl
         return None
 
-    def _register_function_binding(self, scope: HirScope, func: HirFunction) -> None:
+    def _register_function_binding(self, scope: HirScope, func: HirFunction, *, context: str) -> None:
         if self._is_generated_function_instance(func):
             return
+        self._validate_function_decorators(func, context=context)
         source_name = func.source_name or func.name
-        mode = "append" if "overload" in func.decorators else "replace"
+        mode = function_decorator_binding_mode(getattr(func, "decorator_calls", []))
         apply_binding_to_scope(scope, ScopeBinding(source_name, mode, func))
         scope.define(source_name, func)
 
@@ -108,7 +109,7 @@ class TopLevelNameBindingMixin:
                 node.source_name = node.source_name or node.name
                 groups.setdefault(node.source_name, []).append(node)
         for source_name, funcs in groups.items():
-            if len(funcs) == 1 and "overload" not in funcs[0].decorators:
+            if len(funcs) == 1 and not decorators_mark_overload(getattr(funcs[0], "decorator_calls", [])):
                 continue
             for index, func in enumerate(funcs, start=1):
                 func.name = f"{source_name}__ov{index}"

@@ -94,9 +94,21 @@ class ExceptionStateSlots:
 
 
 @dataclass(frozen=True)
+class ExceptionObjectSlots:
+    """Slots for the current nested ``ExceptionObject`` ABI value."""
+
+    object: MirVar
+    type_id: MirVar
+    message: MirVar
+    payload: MirVar
+    payload_class_name: str | None = None
+
+
+@dataclass(frozen=True)
 class ExceptionBindingStateSlots:
     """Exception state slots associated with an ``except ... as`` binding."""
 
+    object: MirVar
     message: MirVar
     type_id: MirVar
     payload: MirVar
@@ -193,16 +205,35 @@ def exception_state_slot(slots: dict[str, object], field_name: str):
     return slots.get(field_name)
 
 
-def exception_state_value_slot(state: ExceptionStateSlots, field_name: str) -> MirVar:
+def exception_state_object_slots(state: ExceptionStateSlots) -> ExceptionObjectSlots:
+    return ExceptionObjectSlots(
+        object=state.object,
+        type_id=state.type_id,
+        message=state.message,
+        payload=state.payload,
+        payload_class_name=state.payload_class_name,
+    )
+
+
+def exception_object_slot(slots: ExceptionObjectSlots, field_name: str) -> MirVar | None:
+    if field_name == "object":
+        return slots.object
     if exception_object_field(field_name) is None:
-        raise KeyError(f"Unknown ExceptionState value field {field_name}")
+        return None
     if field_name == "type_id":
-        return state.type_id
+        return slots.type_id
     if field_name == "message":
-        return state.message
+        return slots.message
     if field_name == "payload":
-        return state.payload
-    raise AssertionError(f"Unhandled ExceptionObject field {field_name}")
+        return slots.payload
+    return None
+
+
+def exception_state_value_slot(state: ExceptionStateSlots, field_name: str) -> MirVar:
+    slot = exception_object_slot(exception_state_object_slots(state), field_name)
+    if slot is None or field_name == "object":
+        raise KeyError(f"Unknown ExceptionState value field {field_name}")
+    return slot
 
 
 def exception_object_field(field_name: str) -> ExceptionAbiField | None:
@@ -240,6 +271,7 @@ def set_except_binding_state(
     payload_class_name: str | None,
 ) -> None:
     except_decl._except_state_slots = ExceptionBindingStateSlots(
+        object=state.object,
         message=state.message,
         type_id=state.type_id,
         payload=state.payload,
@@ -251,17 +283,24 @@ def except_binding_state(except_decl) -> ExceptionBindingStateSlots | None:
     return getattr(except_decl, "_except_state_slots", None)
 
 
-def except_binding_state_slot(except_decl, field_name: str) -> MirVar | None:
+def except_binding_object_slots(except_decl) -> ExceptionObjectSlots | None:
     state = except_binding_state(except_decl)
     if state is None:
         return None
-    if field_name == "message":
-        return state.message
-    if field_name == "type_id":
-        return state.type_id
-    if field_name == "payload":
-        return state.payload
-    return None
+    return ExceptionObjectSlots(
+        object=state.object,
+        type_id=state.type_id,
+        message=state.message,
+        payload=state.payload,
+        payload_class_name=state.payload_class_name,
+    )
+
+
+def except_binding_state_slot(except_decl, field_name: str) -> MirVar | None:
+    slots = except_binding_object_slots(except_decl)
+    if slots is None:
+        return None
+    return exception_object_slot(slots, field_name)
 
 
 def exception_state_slots(prefix: str, *, abi_arg: MirVar | None = None, propagates_to_caller: bool = False) -> ExceptionStateSlots:

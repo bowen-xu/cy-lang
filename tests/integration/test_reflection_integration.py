@@ -279,6 +279,38 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_else_type_object_union_construct"), 15)
 
+    def test_type_alias_type_object_variant_if_assignment(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score + 80
+
+                def value(self) -> int64:
+                    return self.score
+
+            TypeChoice = variant[type[Dog], type[Cat]]
+            LocalChoice = TypeChoice
+
+            def main() -> int64:
+                cond = False
+                if cond:
+                    T: LocalChoice = Dog
+                else:
+                    T = Cat
+                obj = T(8)
+                return obj.value()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "alias_type_object_union_if"), 88)
+
     def test_if_elif_else_class_type_objects_require_explicit_variant_type_object_union(self):
         module, ir = compile_source("""
             class Dog:
@@ -541,6 +573,39 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_type_object_union_construct"), 58)
 
+    def test_type_alias_type_object_variant_match_assignment(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, score: int64):
+                    self.score = score
+
+                def value(self) -> int64:
+                    return self.score
+
+            class Cat:
+                def __init__(self, score: int64):
+                    self.score = score + 70
+
+                def value(self) -> int64:
+                    return self.score
+
+            TypeChoice = variant[type[Dog], type[Cat]]
+            LocalChoice = TypeChoice
+
+            def main() -> int64:
+                tag = 1
+                match tag:
+                    case 0:
+                        T: LocalChoice = Dog
+                    case _:
+                        T = Cat
+                obj = T(8)
+                return obj.value()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "alias_type_object_union_match"), 78)
+
     def test_match_type_object_union_requires_wildcard_coverage(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
@@ -784,6 +849,36 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hasattr_protocol_vref_surface"), 3)
+
+    def test_hasattr_uses_constrained_protocol_vref_interface_surface(self):
+        module, ir = compile_source("""
+            protocol Readable:
+                type Item
+
+                def get(self) -> Self.Item
+
+            class Box:
+                type Item = int64
+
+                def __init__(self):
+                    self.value = 7
+
+                def get(self) -> int64:
+                    return self.value
+
+            def main() -> int64:
+                box = Box()
+                view: Readable[Item = int64] = box
+                total = 0
+                if hasattr(view, "get"):
+                    total = total + 1
+                if hasattr(view, "value"):
+                    total = total + 10
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "hasattr_constrained_protocol_surface"), 1)
 
     def test_static_hasattr_sees_str_builtin_methods(self):
         module, ir = compile_source("""

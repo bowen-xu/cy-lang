@@ -13,9 +13,10 @@ class FunctionCodegenMixin:
 
     def _declare_function(self, func: MirFunction):
         """Declare LLVM function stub for forward references."""
-        is_method = "__" in func.name and func.name not in self._func_cache
+        is_method = bool(getattr(func, "is_method", False))
+        binds_receiver = bool(getattr(func, "binds_receiver", False))
         struct_type = None
-        if is_method:
+        if is_method and binds_receiver:
             cls_name = getattr(func.params[0], "type_hint", None) if func.params else None
             cls_name = cls_name or func.name.split("__")[0]
             struct_type = self._class_types.get(cls_name)
@@ -30,12 +31,12 @@ class FunctionCodegenMixin:
 
         param_types = []
         for i, param in enumerate(func.params):
-            if i == 0 and is_method and struct_type:
+            if i == 0 and is_method and binds_receiver and struct_type:
                 param_types.append(ll.PointerType(struct_type))
             elif param.type_hint and param.type_hint in self._class_types:
                 param_types.append(ll.PointerType(self._class_types[param.type_hint]))
             elif param.type is not None:
-                param_types.append(self._llvm_type(param.type))
+                param_types.append(self._llvm_param_type(param.type))
             else:
                 param_types.append(self._int64)
 

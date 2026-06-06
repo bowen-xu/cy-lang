@@ -14,8 +14,8 @@ class ContainerSliceCleanupCodegenMixin:
         start: ll.Value,
         stop: ll.Value,
         step: ll.Value,
-        has_start: bool,
-        has_stop: bool,
+        has_start,
+        has_stop,
         elem_hir_type,
     ) -> None:
         dtor = self._cleanup_fn_for_type(elem_hir_type)
@@ -100,8 +100,8 @@ class ContainerSliceCleanupCodegenMixin:
         start: ll.Value,
         stop: ll.Value,
         step: ll.Value,
-        has_start: bool,
-        has_stop: bool,
+        has_start,
+        has_stop,
         name: str,
     ) -> tuple[ll.Value, ll.Value]:
         zero = ll.Constant(self._int64, 0)
@@ -110,13 +110,15 @@ class ContainerSliceCleanupCodegenMixin:
         step_positive = self._builder.icmp_signed(">", step, zero, name=f"{name}_step_positive")
         default_start = self._builder.select(step_positive, zero, self._builder.sub(length, one), name=f"{name}_default_start")
         default_stop = self._builder.select(step_positive, length, neg_one, name=f"{name}_default_stop")
-        norm_start = start if has_start else default_start
-        norm_stop = stop if has_stop else default_stop
+        has_start_flag = self._slice_presence_flag(has_start, f"{name}_has_start")
+        has_stop_flag = self._slice_presence_flag(has_stop, f"{name}_has_stop")
+        norm_start = self._builder.select(has_start_flag, start, default_start, name=f"{name}_norm_start")
+        norm_stop = self._builder.select(has_stop_flag, stop, default_stop, name=f"{name}_norm_stop")
         start_negative = self._builder.icmp_signed("<", norm_start, zero, name=f"{name}_start_negative")
         norm_start = self._builder.select(start_negative, self._builder.add(norm_start, length), norm_start, name=f"{name}_start_adj")
         stop_negative = self._builder.icmp_signed("<", norm_stop, zero, name=f"{name}_stop_negative")
         norm_stop = self._builder.select(
-            self._builder.and_(ll.Constant(self._int1, 1 if has_stop else 0), stop_negative),
+            self._builder.and_(has_stop_flag, stop_negative),
             self._builder.add(norm_stop, length),
             norm_stop,
             name=f"{name}_stop_adj",
@@ -124,6 +126,13 @@ class ContainerSliceCleanupCodegenMixin:
         norm_start = self._clamp_slice_bound(norm_start, zero, length, neg_one, step_positive, name + "_start")
         norm_stop = self._clamp_slice_bound(norm_stop, zero, length, neg_one, step_positive, name + "_stop")
         return norm_start, norm_stop
+
+    def _slice_presence_flag(self, value, name: str) -> ll.Value:
+        if isinstance(value, bool):
+            return ll.Constant(self._int1, int(value))
+        if value.type == self._int1:
+            return value
+        return self._builder.icmp_unsigned("!=", value, ll.Constant(value.type, 0), name=name)
 
     def _clamp_slice_bound(
         self,

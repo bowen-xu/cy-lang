@@ -65,6 +65,47 @@ class FlowNameResolutionMixin:
             branch_bodies.append(stmt.else_body)
         return branch_bodies
 
+    def _block_has_break_to_current_loop(self, body: list[HirStatement]) -> bool:
+        for child in body:
+            if isinstance(child, HirBreak):
+                return True
+            if isinstance(child, (HirContinue, HirRaise, HirReturn)):
+                return False
+            if isinstance(child, HirIf):
+                branch_bodies = self._reachable_if_branch_bodies(child)
+                if any(self._block_has_break_to_current_loop(branch) for branch in branch_bodies):
+                    return True
+                if not self._if_variant_union_has_implicit_fallthrough(child):
+                    return False
+                continue
+            if isinstance(child, HirMatch):
+                has_wildcard = False
+                for case in child.cases:
+                    if self._block_has_break_to_current_loop(case.body):
+                        return True
+                    if case.kind == "wildcard":
+                        has_wildcard = True
+                        break
+                if has_wildcard and not self._name_resolution_match_can_fallthrough(child):
+                    return False
+                continue
+            if isinstance(child, HirTry):
+                if child.finally_body and self._block_has_break_to_current_loop(child.finally_body):
+                    return True
+                if child.finally_body and not self._name_resolution_block_can_fallthrough(child.finally_body):
+                    return False
+                if self._block_has_break_to_current_loop(child.body):
+                    return True
+                if any(self._block_has_break_to_current_loop(body) for _exc_type, _as_name, body in child.except_clauses):
+                    return True
+                if not self._name_resolution_try_can_fallthrough(child):
+                    return False
+                continue
+            if isinstance(child, HirWhile):
+                if self._name_resolution_stmt_stops_current_flow(child):
+                    return False
+        return False
+
     def _const_bool(self, expr) -> bool | None:
         static_value = self._static_condition_bool(expr)
         if static_value is not None:

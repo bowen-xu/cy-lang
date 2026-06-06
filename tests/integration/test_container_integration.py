@@ -2,11 +2,18 @@ import unittest
 
 from cyc.hir.modules import ModuleLoadError
 from cyc.hir.nodes import HirVarDecl
-from cyc.support import jit_execute, link_support_into_module
+from cyc.support import jit_execute, link_support_into_module, reset_jit_state
 from tests.integration.ref_model_helpers import compile_source, function
 
 
 class ContainerIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        reset_jit_state()
+
+    @classmethod
+    def tearDownClass(cls):
+        reset_jit_state()
+
     def test_list_concat_preserves_order_and_length(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -20,6 +27,46 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertIn("list_concat_right", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_concat"), 1238)
+
+    def test_list_value_assignment_clones_owner(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                original: list[int64] = [1, 2]
+                copied = original
+                original.append(3)
+                return len(original) * 10 + len(copied)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_value_assignment_clone"), 32)
+
+    def test_list_argument_value_boundary_clones_source(self):
+        module, ir = compile_source("""
+            def grow(values: list[int64]) -> int64:
+                values.append(9)
+                return len(values)
+
+            def main() -> int64:
+                original: list[int64] = [1, 2]
+                return grow(original) * 10 + len(original)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_argument_value_clone"), 32)
+
+    def test_returning_local_list_preserves_returned_owner(self):
+        module, ir = compile_source("""
+            def make() -> list[int64]:
+                values: list[int64] = [1, 2]
+                return values
+
+            def main() -> int64:
+                values = make()
+                return len(values)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "list_return_local_owner"), 2)
 
     def test_generic_twice_accepts_list_concat_duck_type(self):
         module, ir = compile_source("""
@@ -585,6 +632,73 @@ class ContainerIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_view_owns_returned_temporary"), 60)
 
+    def test_saved_dict_values_view_frees_destructible_returned_temporary_source(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.value
+
+            def make_values() -> dict[int64, Box]:
+                return {1: Box(5), 2: Box(6)}
+
+            def main() -> int64:
+                total = 0
+                if True:
+                    view = make_values().values()
+                    for value in view:
+                        total = total + value.value
+                return destroyed * 100 + total
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("dict_view_free", main_ir)
+        self.assertLess(main_ir.index('call void @"Box____del__"'), main_ir.index('call void @"cy_dict_free"'))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_view_class_temp_cleanup"), 2211)
+
+    def test_saved_dict_values_view_frees_destructible_returned_temporary_keys(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Key:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __hash__(self) -> int64:
+                    return self.value
+
+                def __eq__(self, other: cref[Key]) -> bool:
+                    return self.value == other.value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.value
+
+            def make_values() -> dict[Key, int64]:
+                return {Key(5): 10, Key(6): 20}
+
+            def main() -> int64:
+                total = 0
+                if True:
+                    view = make_values().values()
+                    for value in view:
+                        total = total + value
+                return destroyed * 100 + total
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("dict_view_free", main_ir)
+        self.assertIn("__cy_dtor_Key", ir)
+        self.assertIn('call void @"cy_dict_free"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_view_class_key_temp_cleanup"), 2230)
+
     def test_len_direct_dict_values_view(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -795,6 +909,36 @@ class ContainerIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_view_owns_returned_temporary"), 66)
 
+    def test_saved_dict_items_view_frees_destructible_returned_temporary_source(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.value
+
+            def make_values() -> dict[int64, Box]:
+                return {1: Box(5), 2: Box(6)}
+
+            def main() -> int64:
+                total = 0
+                if True:
+                    view = make_values().items()
+                    for key, value in view:
+                        total = total + key + value.value
+                return destroyed * 100 + total
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("dict_view_free", main_ir)
+        self.assertLess(main_ir.index('call void @"Box____del__"'), main_ir.index('call void @"cy_dict_free"'))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_view_class_temp_cleanup"), 2214)
+
     def test_iter_builtin_returns_saved_dict_values_iterator(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -831,6 +975,73 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"cy_dict_free"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_iterator_owns_returned_temporary"), 60)
+
+    def test_saved_dict_values_iterator_frees_destructible_returned_temporary_source(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.value
+
+            def make_values() -> dict[int64, Box]:
+                return {1: Box(5), 2: Box(6)}
+
+            def main() -> int64:
+                total = 0
+                if True:
+                    it = iter(make_values().values())
+                    for value in it:
+                        total = total + value.value
+                return destroyed * 100 + total
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("iterator_free", main_ir)
+        self.assertLess(main_ir.index('call void @"Box____del__"'), main_ir.index('call void @"cy_dict_free"'))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_iterator_class_temp_cleanup"), 2211)
+
+    def test_saved_dict_values_iterator_frees_destructible_returned_temporary_keys(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Key:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __hash__(self) -> int64:
+                    return self.value
+
+                def __eq__(self, other: cref[Key]) -> bool:
+                    return self.value == other.value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.value
+
+            def make_values() -> dict[Key, int64]:
+                return {Key(5): 10, Key(6): 20}
+
+            def main() -> int64:
+                total = 0
+                if True:
+                    it = iter(make_values().values())
+                    for value in it:
+                        total = total + value
+                return destroyed * 100 + total
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("iterator_free", main_ir)
+        self.assertIn("__cy_dtor_Key", ir)
+        self.assertIn('call void @"cy_dict_free"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_values_iterator_class_key_temp_cleanup"), 2230)
 
     def test_saved_dict_values_iterator_can_be_enumerated(self):
         module, ir = compile_source("""
@@ -900,6 +1111,36 @@ class ContainerIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"cy_dict_free"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_iterator_owns_returned_temporary"), 66)
+
+    def test_saved_dict_items_iterator_frees_destructible_returned_temporary_source(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Box:
+                def __init__(self, value: int64 = 0):
+                    self.value = value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.value
+
+            def make_values() -> dict[int64, Box]:
+                return {1: Box(5), 2: Box(6)}
+
+            def main() -> int64:
+                total = 0
+                if True:
+                    it = iter(make_values().items())
+                    for key, value in it:
+                        total = total + key + value.value
+                return destroyed * 100 + total
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn("iterator_free", main_ir)
+        self.assertLess(main_ir.index('call void @"Box____del__"'), main_ir.index('call void @"cy_dict_free"'))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "dict_items_iterator_class_temp_cleanup"), 2214)
 
     def test_saved_dict_items_iterator_can_be_enumerated(self):
         module, ir = compile_source("""
@@ -1533,6 +1774,28 @@ class ContainerIntegrationTests(unittest.TestCase):
                     return len(values)
             """)
 
+    def test_set_rejects_runtime_callable_elements(self):
+        with self.assertRaisesRegex(ModuleLoadError, "set element callable type .* is not hashable"):
+            compile_source("""
+                def inc(x: int64) -> int64:
+                    return x + 1
+
+                def main() -> int64:
+                    funcs: set[callable[[int64], int64]] = {inc}
+                    return len(funcs)
+            """)
+
+    def test_dict_rejects_runtime_callable_keys(self):
+        with self.assertRaisesRegex(ModuleLoadError, "dict key callable type .* is not hashable"):
+            compile_source("""
+                def inc(x: int64) -> int64:
+                    return x + 1
+
+                def main() -> int64:
+                    funcs: dict[callable[[int64], int64], int64] = {inc: 1}
+                    return len(funcs)
+            """)
+
     def test_set_class_value_elements_with_destructor_are_destroyed_on_remove_and_free(self):
         module, ir = compile_source("""
             destroyed: int64 = 0
@@ -1745,6 +2008,32 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_slice_set"), 37)
+        self.assertIn('call void @"cy_list_set_slice"', ir)
+
+    def test_saved_slice_value_can_read_list_slice(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3, 4, 5]
+                sl = slice(1, 5, 2)
+                part: list[int64] = values[sl]
+                return part[0] + part[1] + len(part)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "saved_slice_list_read"), 8)
+        self.assertIn('call i8* @"cy_list_slice"', ir)
+
+    def test_saved_slice_value_can_assign_list_slice(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2, 3, 4]
+                sl = slice(None, 2)
+                values[sl] = [8, 9, 10]
+                return values[0] + values[1] + values[2] + values[3] + values[4] + len(values)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "saved_slice_list_assign"), 39)
         self.assertIn('call void @"cy_list_set_slice"', ir)
 
     def test_list_slice_assignment_can_insert_and_delete(self):

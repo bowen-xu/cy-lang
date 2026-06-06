@@ -30,6 +30,8 @@ def resolve_call_overload(
         resolve_type=resolve_type,
         check_assignable=check_assignable,
         skip_self=skip_self,
+        arg_exprs=expr.args,
+        kwarg_exprs=expr.kwargs,
     )
     if selected is None:
         raise error_type(f"No overload of {display_name} matches call")

@@ -144,6 +144,29 @@ class TypeCheckSupportMixin:
         """Check if inferred type is assignable to declared type."""
         declared = self._resolve_type(declared)
         inferred = self._resolve_type(inferred)
+        if isinstance(declared, HirVariantType):
+            if self._is_none_type(inferred):
+                if any(self._is_none_type(member) for member in declared.members):
+                    return
+                raise self._type_error_cls(f"Cannot assign None to {declared}")
+            if isinstance(inferred, HirVariantType):
+                if len(declared.members) != len(inferred.members):
+                    raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
+                for declared_member, inferred_member in zip(declared.members, inferred.members):
+                    if repr(self._resolve_type(declared_member)) != repr(self._resolve_type(inferred_member)):
+                        raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
+                return
+            if self._select_variant_member(declared, inferred) is not None:
+                return
+            raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
+        if isinstance(declared, HirUnionType):
+            for member in declared.members:
+                try:
+                    self._check_assignable(member, inferred)
+                    return
+                except Exception:
+                    continue
+            raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
         if self._is_none_type(inferred):
             if self._is_none_type(declared) or isinstance(declared, (HirRefType, HirUrefType, HirVrefType)):
                 return
@@ -228,29 +251,6 @@ class TypeCheckSupportMixin:
                 if declared_size == '...' and inferred_size != '...':
                     declared.size = inferred_size
                 return
-            raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
-        if isinstance(declared, HirVariantType):
-            if self._is_none_type(inferred):
-                if any(self._is_none_type(member) for member in declared.members):
-                    return
-                raise self._type_error_cls(f"Cannot assign None to {declared}")
-            if isinstance(inferred, HirVariantType):
-                if len(declared.members) != len(inferred.members):
-                    raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
-                for declared_member, inferred_member in zip(declared.members, inferred.members):
-                    if repr(self._resolve_type(declared_member)) != repr(self._resolve_type(inferred_member)):
-                        raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
-                return
-            if self._select_variant_member(declared, inferred) is not None:
-                return
-            raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
-        if isinstance(declared, HirUnionType):
-            for member in declared.members:
-                try:
-                    self._check_assignable(member, inferred)
-                    return
-                except Exception:
-                    continue
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
         if self._is_protocol_type(declared):
             if isinstance(inferred, HirUnresolvedType) and self._class_satisfies_protocol(inferred, declared):
@@ -351,6 +351,47 @@ class TypeCheckSupportMixin:
         }
         target._callable_union_dispatches = dispatches
 
+    def _specialize_function_value_for_callable_type(self, target: HirFunction, declared: HirType) -> HirFunction:
+        declared = self._resolve_type(declared)
+        if not isinstance(declared, HirFuncType):
+            return target
+        params = [
+            param for param in self._callable_params(target)
+            if not param.is_args and not param.is_kwargs
+        ]
+        if len(params) != len(declared.params):
+            return target
+        concrete_types: dict[str, HirType] = {}
+        for param, declared_param in zip(params, declared.params):
+            if param.type_annotation is None:
+                concrete_types[param.name] = self._callable_runtime_param_type(declared_param)
+        if not concrete_types:
+            return target
+        return self._callable_duck_instance(target, concrete_types)
+
+    def _callable_duck_instance(self, target: HirFunction, concrete_types: dict[str, HirType]) -> HirFunction:
+        if not concrete_types:
+            return target
+        key_parts = "_".join(f"{name}_{self._type_key(typ)}" for name, typ in sorted(concrete_types.items()))
+        name = f"{target.name}__duck_{key_parts}"
+        existing = next((item for item in getattr(self, "_mono_instances", []) if item.name == name), None)
+        if existing is not None:
+            return existing
+        instance = copy.deepcopy(target)
+        instance.name = name
+        instance.is_template = False
+        instance._duck_param_instance = True
+        instance._duck_param_template = target
+        for param in instance.params:
+            if param.name in concrete_types:
+                param.type_annotation = copy.deepcopy(concrete_types[param.name])
+                if getattr(param, "_var_decl", None) is not None:
+                    param._var_decl.type_annotation = param.type_annotation
+                    param._var_decl.resolved_type = param.type_annotation
+        self._clear_inferred_function(instance)
+        self._mono_instances.append(instance)
+        return instance
+
     def _callable_union_instance(self, target: HirFunction, concrete_types: dict[int, HirType]) -> HirFunction:
         if not concrete_types:
             return target
@@ -375,6 +416,9 @@ class TypeCheckSupportMixin:
         return instance
 
     def _function_value_target(self, value) -> HirFunction | None:
+        target = getattr(value, "_function_value_target", None)
+        if isinstance(target, HirFunction):
+            return target
         if not isinstance(value, HirNameRef):
             return None
         if isinstance(value.resolved_def, HirFunction):

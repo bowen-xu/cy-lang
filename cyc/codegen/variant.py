@@ -177,7 +177,7 @@ class VariantCodegenMixin:
             slot = self._builder.alloca(self._llvm_type(tuple_type), name="tuple_destroy_slot")
             self._builder.store(tuple_ptr, slot)
             tuple_ptr = slot
-        self._emit_tuple_destroy_for_ptr(tuple_ptr, tuple_type, callable_only=True)
+        self._emit_tuple_destroy_for_ptr(tuple_ptr, tuple_type)
 
     def _emit_tuple_destroy_for_ptr(self, tuple_ptr, tuple_type: HirTupleType, *, callable_only: bool = False) -> None:
         for index, element_type in reversed(list(enumerate(tuple_type.elements))):
@@ -199,6 +199,13 @@ class VariantCodegenMixin:
             return True
         if isinstance(member_type, HirTupleType):
             return any(self._tuple_member_needs_callable_cleanup(element) for element in member_type.elements)
+        return False
+
+    def _tuple_member_needs_owned_cleanup(self, member_type) -> bool:
+        if isinstance(member_type, (HirFuncType, HirListType)):
+            return True
+        if isinstance(member_type, HirTupleType):
+            return any(self._tuple_member_needs_owned_cleanup(element) for element in member_type.elements)
         return False
 
     def _emit_variant_destroy_for_ptr(self, variant_ptr, variant_type) -> None:

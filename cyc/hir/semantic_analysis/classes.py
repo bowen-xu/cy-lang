@@ -41,6 +41,7 @@ class ClassInferenceMixin:
         for base_cls in base_classes:
             self._infer_class(base_cls)
         self._check_multiple_base_field_conflicts(cls, base_classes)
+        external_field_types = self._existing_external_field_types(cls)
 
         associated_types = {}
         for base_cls in base_classes:
@@ -73,6 +74,7 @@ class ClassInferenceMixin:
         for member in init_members:
             self._infer_function(member)
             self._collect_init_field_types(member, fields, inherited_field_types)
+        self._collect_external_field_types(cls, fields, inherited_field_types, external_field_types)
 
         cls._direct_field_types = fields
         cls._field_types = ordered_class_field_types(cls, self._classes)
@@ -154,6 +156,30 @@ class ClassInferenceMixin:
                     continue
                 fields[target.name] = assigned_type
 
+    def _existing_external_field_types(self, cls: HirClass) -> dict[str, HirType]:
+        existing = getattr(cls, "_direct_field_types", {}) or {}
+        return {
+            name: existing[name]
+            for name in getattr(cls, "_external_field_order", []) or []
+            if name in existing
+        }
+
+    def _collect_external_field_types(
+        self,
+        cls: HirClass,
+        fields: dict[str, HirType],
+        inherited_fields: dict[str, HirType],
+        external_field_types: dict[str, HirType],
+    ) -> None:
+        for name, typ in external_field_types.items():
+            if name in fields:
+                self._check_assignable(fields[name], typ)
+                continue
+            if name in inherited_fields:
+                self._check_assignable(inherited_fields[name], typ)
+                continue
+            fields[name] = typ
+
     def _init_field_assignment_type(self, target: HirAttr, value) -> HirType | None:
         target_type = self._resolve_type(getattr(target, "resolved_type", None))
         if not self._is_unknown_type(target_type):
@@ -162,6 +188,29 @@ class ClassInferenceMixin:
         if not self._is_unknown_type(value_type):
             return value_type
         return None
+
+    def _record_external_class_field(self, cls: HirClass, name: str, typ: HirType) -> HirType:
+        existing = (getattr(cls, "_field_types", {}) or {}).get(name)
+        if existing is not None:
+            self._check_assignable(existing, typ)
+            self._check_assignable(typ, existing)
+            return existing
+
+        direct = dict(getattr(cls, "_direct_field_types", {}) or {})
+        direct[name] = typ
+        cls._direct_field_types = direct
+        order = list(getattr(cls, "_external_field_order", []) or [])
+        if name not in order:
+            order.append(name)
+        cls._external_field_order = order
+        self._refresh_class_field_types()
+        return typ
+
+    def _refresh_class_field_types(self) -> None:
+        for cls in self._classes.values():
+            if not hasattr(cls, "_direct_field_types"):
+                continue
+            cls._field_types = ordered_class_field_types(cls, self._classes)
 
     def _is_unknown_type(self, typ) -> bool:
         return typ is None or (hasattr(typ, "name") and typ.name == "?")

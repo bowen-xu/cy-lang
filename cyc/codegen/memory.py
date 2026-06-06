@@ -6,7 +6,7 @@ import sys
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirFuncType, HirRefType, HirTupleType
+from cyc.hir.nodes import HirFuncType, HirListType, HirRefType, HirTupleType
 from cyc.mir.ir import MirOperand, Opcode
 
 
@@ -77,6 +77,8 @@ class MemoryCodegenMixin:
                 alloc_type = self._class_types[cls_name]
         elif instr.dest.type is not None:
             alloc_type = self._llvm_type(instr.dest.type)
+            if isinstance(alloc_type, ll.VoidType):
+                alloc_type = self._llvm_param_type(instr.dest.type)
         result = self._builder.alloca(alloc_type, name=var_name)
         self._bind_mir_var(instr.dest, result)
         self._mark_unsigned(result, instr.dest.type)
@@ -99,9 +101,12 @@ class MemoryCodegenMixin:
                         lhs_var._callable_env_moved = True
                     else:
                         src = self._emit_callable_copy_value(src, lhs_var.type)
+                elif isinstance(getattr(lhs_var, "type", None), HirListType):
+                    src = self._retain_list_for_value_boundary(src, lhs_var.type, lhs_var)
                 elif (
                     isinstance(getattr(lhs_var, "type", None), HirTupleType)
                     and not bool(getattr(lhs_var, "_address_value", False))
+                    and not self._store_is_pointer_value(src, dst)
                 ):
                     src = self._retain_tuple_for_value_boundary(src, lhs_var.type, lhs_var)
             self._builder.store(src, dst)
@@ -116,6 +121,14 @@ class MemoryCodegenMixin:
             return tuple_value
         return self._emit_tuple_copy_value(tuple_value, tuple_type)
 
+    def _store_is_pointer_value(self, src: ll.Value, dst: ll.Value) -> bool:
+        return (
+            hasattr(src.type, "pointee")
+            and hasattr(dst.type, "pointee")
+            and hasattr(dst.type.pointee, "pointee")
+            and src.type == dst.type.pointee
+        )
+
     def _emit_tuple_copy_value(self, tuple_value: ll.Value, tuple_type: HirTupleType) -> ll.Value:
         copied = tuple_value
         for index, element_type in enumerate(tuple_type.elements):
@@ -126,6 +139,10 @@ class MemoryCodegenMixin:
         if isinstance(element_type, HirFuncType):
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_callable")
             copied = self._emit_callable_copy_value(element, element_type)
+            return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
+        if isinstance(element_type, HirListType):
+            element = self._builder.extract_value(tuple_value, index, name="tuple_copy_list")
+            copied = self._emit_list_copy_value(element, element_type, "tuple_copy_list")
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
         if isinstance(element_type, HirTupleType):
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_nested")

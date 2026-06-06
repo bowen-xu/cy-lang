@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.class_layout import class_base_field_offset
+from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.nodes import *
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
@@ -11,6 +12,8 @@ class AttributeCallLoweringMixin:
     """Lower module-qualified calls, methods, container methods, and vref calls."""
 
     def _lower_attr_call_expr(self, expr: HirCall):
+        if getattr(expr, "_class_staticmethod_call", False):
+            return self._lower_class_staticmethod_call(expr)
         if getattr(expr, "_variant_method_cases", None):
             return self._lower_variant_method_call(expr)
         dict_view = self._lower_dict_view_expr(expr)
@@ -60,6 +63,40 @@ class AttributeCallLoweringMixin:
             dest=v,
             lhs=MirOperand(kind='const', value=callee_name),
             rhs=MirOperand(kind='const', value=lowered_args),
+        ))
+        if uses_exception_abi:
+            self._emit_exception_check_after_call()
+        return v, expr.resolved_type
+
+    def _lower_class_staticmethod_call(self, expr: HirCall):
+        resolved_method = getattr(expr, "resolved_func", None)
+        if resolved_method is None:
+            raise NotImplementedError(f"unresolved staticmethod call: {expr.callee.name}")
+        owner_cls_name = getattr(resolved_method, "_owner_class_name", None)
+        if owner_cls_name is None:
+            raise NotImplementedError(f"staticmethod without owner class: {expr.callee.name}")
+        mangled = (
+            resolved_method.name
+            if resolved_method.name.startswith(f"{owner_cls_name}__")
+            else f"{owner_cls_name}__{resolved_method.name}"
+        )
+        method_args = self._complete_call_args(resolved_method, list(expr.args), expr.kwargs)
+        lowered_args = []
+        for arg in method_args:
+            av, _ = self._lower_expr(arg)
+            lowered_args.append(av)
+        uses_exception_abi = self._append_exception_abi_args_for_call(
+            resolved_method,
+            mangled,
+            lowered_args,
+        )
+        v = self._current_func.new_var("call")
+        v.type = expr.resolved_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CALL,
+            dest=v,
+            lhs=MirOperand(kind="const", value=mangled),
+            rhs=MirOperand(kind="const", value=lowered_args),
         ))
         if uses_exception_abi:
             self._emit_exception_check_after_call()
@@ -241,11 +278,14 @@ class AttributeCallLoweringMixin:
             mangled = f"{receiver_cls_name}__{method_name}"
         if mangled not in self._class_methods.get(owner_cls_name, set()):
             raise NotImplementedError(f"unknown method {receiver_cls_name}.{method_name}")
-        obj_var = self._adjust_method_receiver_to_owner(obj_var, receiver_cls_name, owner_cls_name)
-        lowered_args = [obj_var]
+        binds_receiver = self._method_binds_receiver(resolved_method)
+        lowered_args = []
+        if binds_receiver:
+            obj_var = self._adjust_method_receiver_to_owner(obj_var, receiver_cls_name, owner_cls_name)
+            lowered_args.append(obj_var)
         method_args = list(expr.args)
         if resolved_method is not None:
-            method_args = self._complete_call_args(resolved_method, method_args, expr.kwargs, skip_self=True)
+            method_args = self._complete_call_args(resolved_method, method_args, expr.kwargs, skip_self=binds_receiver)
         for arg in method_args:
             av, _ = self._lower_expr(arg)
             lowered_args.append(av)
@@ -265,6 +305,9 @@ class AttributeCallLoweringMixin:
         if uses_exception_abi:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
+
+    def _method_binds_receiver(self, method) -> bool:
+        return method is None or not decorators_mark_staticmethod(getattr(method, "decorator_calls", []))
 
     def _adjust_method_receiver_to_owner(self, obj_var, cls_name: str, owner_cls_name: str):
         if cls_name == owner_cls_name:

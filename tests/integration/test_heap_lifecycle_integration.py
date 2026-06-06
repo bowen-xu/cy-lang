@@ -402,6 +402,100 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_del_after_one_if_branch_deleted_ref_is_not_definitely_deleted(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    pass
+
+            def run(cond: bool) -> int64:
+                p: ref[Box] = new Box()
+                if cond:
+                    del p
+                del p
+                return 7
+
+            def main() -> int64:
+                return run(False)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "del_one_if_branch"), 7)
+
+    def test_del_inside_while_body_does_not_propagate_to_after_loop(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                p: ref[Box] = new Box()
+                i = 0
+                while i < 0:
+                    del p
+                    i = i + 1
+                del p
+                return 11
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "del_while_body_not_propagated"), 11)
+
+    def test_del_inside_for_body_does_not_propagate_to_after_loop(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                p: ref[Box] = new Box()
+                for i in []:
+                    del p
+                del p
+                return 13
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "del_for_body_not_propagated"), 13)
+
+    def test_del_array_name_clears_slot_and_repeated_del_errors(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: ref[array[int64, 2]] = new array[int64, 2]([3, 4])
+                del values
+                return 17
+        """)
+
+        self.assertRegex(ir, r'store \[2 x i64\]\* null, \[2 x i64\]\*\* %"values_addr"')
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "del_array_clears_ref"), 17)
+
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def main() -> int64:
+                    values: ref[array[int64, 2]] = new array[int64, 2]()
+                    del values
+                    del values
+                    return 0
+            """)
+
+    def test_try_body_deleted_ref_is_definitely_deleted_in_except_handler(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Box:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    p: ref[Box] = new Box()
+                    try:
+                        del p
+                        raise RuntimeError("boom")
+                    except RuntimeError:
+                        del p
+                    return 0
+            """)
+
     def test_del_requires_ref_target(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""

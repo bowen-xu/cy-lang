@@ -7,13 +7,16 @@ from typing import Callable, Type
 from cyc.hir.nodes import (
     HirAttr,
     HirCall,
+    HirClass,
     HirCrefExpr,
     HirCrefLoadExpr,
     HirCrefType,
     HirExpression,
+    HirGenericClassTypeObjectExpr,
     HirLiteral,
     HirNameRef,
     HirRefType,
+    HirSlice,
     HirSubscript,
     HirTupleType,
     HirType,
@@ -52,6 +55,7 @@ class CrefTypeSupportMixin:
         return loaded
 
     def _bind_cref_argument(self, expr: HirExpression, expected_type: HirCrefType) -> HirExpression:
+        expr = self._normalize_lvalue_candidate(expr)
         expr_type = self._resolve_type(expr.resolved_type)
         if isinstance(expr_type, HirCrefType):
             return expr
@@ -66,11 +70,21 @@ class CrefTypeSupportMixin:
         return bound
 
     def _check_writable_target(self, target: HirExpression) -> None:
+        target = self._normalize_lvalue_candidate(target)
+        if isinstance(target, HirSubscript) and self._is_slice_subscript(target):
+            if self._is_readonly_expr(target.obj):
+                raise self._type_error_cls("Cannot assign through cref")
+            return
         if isinstance(target, HirCall) and not target.args:
             self._infer_expr(target.callee)
             callee_type = self._resolve_type(target.callee.resolved_type)
             if isinstance(callee_type, HirCrefType):
                 raise self._type_error_cls("Cannot assign through cref")
+            if not isinstance(callee_type, HirRefType):
+                raise self._type_error_cls("Assignment target must be an addressable lvalue")
+            return
+        if not self._is_lvalue_expr(target):
+            raise self._type_error_cls("Assignment target must be an addressable lvalue")
         if isinstance(target, HirAttr):
             if self._is_except_binding_state_view_attr(target) or self._is_exception_record_field_attr(target):
                 raise self._type_error_cls("except binding exception state fields are read-only")
@@ -99,8 +113,11 @@ class CrefTypeSupportMixin:
         return False
 
     def _is_lvalue_expr(self, expr: HirExpression) -> bool:
+        expr = self._normalize_lvalue_candidate(expr)
         if isinstance(expr, HirSubscript):
             self._infer_expr(expr.obj)
+            if self._is_slice_subscript(expr):
+                return False
             obj_type = self._resolve_type(expr.obj.resolved_type)
             if isinstance(obj_type, HirTupleType):
                 if isinstance(expr.index, HirLiteral) and expr.index.kind == "int":
@@ -112,6 +129,23 @@ class CrefTypeSupportMixin:
         if isinstance(expr, HirCall) and not expr.args:
             return isinstance(getattr(expr, "resolved_type", None), HirRefType)
         return False
+
+    def _normalize_lvalue_candidate(self, expr: HirExpression) -> HirExpression:
+        if isinstance(expr, HirGenericClassTypeObjectExpr):
+            fallback = getattr(expr, "_subscript_fallback", None)
+            if fallback is not None:
+                return fallback
+            target = getattr(expr, "resolved_def", None)
+            if not isinstance(target, HirClass):
+                self._infer_expr(expr)
+                return getattr(expr, "_subscript_fallback", expr)
+        return expr
+
+    def _is_slice_subscript(self, expr: HirSubscript) -> bool:
+        if isinstance(expr.index, HirSlice):
+            return True
+        self._infer_expr(expr.index)
+        return self._is_slice_type(self._resolve_type(expr.index.resolved_type))
 
     def _is_except_binding_state_view_attr(self, expr: HirAttr) -> bool:
         if exception_record_field(expr.name) is None:

@@ -20,7 +20,17 @@ from cyc.codegen.unicode_grapheme_data import (
     GRAPHEME_REGIONAL_INDICATOR_RANGES,
     GRAPHEME_ZWJ_RANGES,
 )
-from cyc.hir.nodes import HirFuncType, HirFunction, HirRefType, HirTupleType, HirUnionType
+from cyc.hir.nodes import (
+    HirFuncType,
+    HirFunction,
+    HirListType,
+    HirPrimitiveType,
+    HirRefType,
+    HirTupleType,
+    HirUnionType,
+    HirUnresolvedType,
+    PrimitiveKind,
+)
 from cyc.mir.ir import MirOperand, MirVar, Opcode
 
 
@@ -551,6 +561,8 @@ class CallCodegenMixin:
                         arg._callable_env_moved = True
                     else:
                         value = self._emit_callable_copy_value(value, arg.type)
+                elif isinstance(getattr(arg, "type", None), HirListType):
+                    value = self._retain_list_for_value_boundary(value, arg.type, arg)
                 elif isinstance(getattr(arg, "type", None), HirTupleType):
                     value = self._retain_tuple_for_value_boundary(value, arg.type, arg)
             else:
@@ -565,6 +577,8 @@ class CallCodegenMixin:
             self._bind_mir_var(instr.dest, result)
             if isinstance(getattr(instr.dest, "type", None), HirFuncType):
                 instr.dest._callable_env_owned = True
+            elif isinstance(getattr(instr.dest, "type", None), HirListType):
+                instr.dest._list_owned = True
             elif isinstance(getattr(instr.dest, "type", None), HirTupleType):
                 instr.dest._tuple_env_owned = True
 
@@ -639,10 +653,20 @@ class CallCodegenMixin:
         if capture_types:
             env_typed = self._builder.bitcast(env, ll.PointerType(self._closure_env_type(capture_types)), name="env_typed")
             zero = ll.Constant(self._int32, 0)
+            by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
             for idx, capture_type in enumerate(capture_types):
                 slot = self._builder.gep(env_typed, [zero, ll.Constant(self._int32, idx + 2)], name=f"capture_{idx}_ptr")
-                captured = self._builder.load(slot, name=f"capture_{idx}")
                 param_idx = len(real_args)
+                captured_decl = hir_func.captured_vars[idx] if idx < len(getattr(hir_func, "captured_vars", [])) else None
+                target_arg_type = real_fn.function_type.args[param_idx] if param_idx < len(real_fn.function_type.args) else None
+                captured = self._closure_capture_call_arg(
+                    slot,
+                    captured_decl,
+                    capture_type,
+                    target_arg_type,
+                    by_ref_ids,
+                    f"capture_{idx}",
+                )
                 if param_idx < len(real_fn.function_type.args):
                     captured = self._coerce_value_to_type(captured, real_fn.function_type.args[param_idx])
                 real_args.append(captured)
@@ -658,6 +682,26 @@ class CallCodegenMixin:
             self._builder.ret(self._coerce_value_to_type(result, thunk_type.return_type))
         self._builder = saved_builder
         return thunk
+
+    def _closure_capture_call_arg(
+        self,
+        slot: ll.Value,
+        captured_decl,
+        capture_type: ll.Type,
+        target_arg_type,
+        by_ref_ids: set[int],
+        name: str,
+    ) -> ll.Value:
+        if (
+            captured_decl is not None
+            and id(captured_decl) not in by_ref_ids
+            and isinstance(captured_decl.resolved_type, HirUnresolvedType)
+            and captured_decl.resolved_type.name in self._class_types
+            and hasattr(target_arg_type, "pointee")
+            and str(target_arg_type.pointee) == str(capture_type)
+        ):
+            return slot if slot.type == target_arg_type else self._builder.bitcast(slot, target_arg_type, name=f"{name}_addr")
+        return self._builder.load(slot, name=name)
 
     def _callable_union_dispatch(self, hir_func, func_type: HirFuncType):
         if not isinstance(hir_func, HirFunction):
@@ -743,17 +787,27 @@ class CallCodegenMixin:
             if isinstance(param_type, HirUnionType):
                 arg = self._extract_callable_union_arg(arg, type_by_position[idx])
             if idx < len(real_fn.function_type.args):
-                arg = self._coerce_value_to_type(arg, real_fn.function_type.args[idx])
+                arg = self._coerce_callable_union_arg(arg, real_fn.function_type.args[idx])
             args.append(arg)
         capture_types = self._closure_capture_types(hir_func)
         if capture_types:
             env = thunk.args[0]
             env_typed = self._builder.bitcast(env, ll.PointerType(self._closure_env_type(capture_types)), name="callable_union_env_typed")
             zero = ll.Constant(self._int32, 0)
+            by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
             for idx, _capture_type in enumerate(capture_types):
                 slot = self._builder.gep(env_typed, [zero, ll.Constant(self._int32, idx + 2)], name=f"callable_union_capture_{idx}_ptr")
-                captured = self._builder.load(slot, name=f"callable_union_capture_{idx}")
                 param_idx = len(args)
+                captured_decl = hir_func.captured_vars[idx] if idx < len(getattr(hir_func, "captured_vars", [])) else None
+                target_arg_type = real_fn.function_type.args[param_idx] if param_idx < len(real_fn.function_type.args) else None
+                captured = self._closure_capture_call_arg(
+                    slot,
+                    captured_decl,
+                    capture_types[idx],
+                    target_arg_type,
+                    by_ref_ids,
+                    f"callable_union_capture_{idx}",
+                )
                 if param_idx < len(real_fn.function_type.args):
                     captured = self._coerce_value_to_type(captured, real_fn.function_type.args[param_idx])
                 args.append(captured)
@@ -764,7 +818,17 @@ class CallCodegenMixin:
             args.append(arg)
         return self._builder.call(real_fn, args)
 
+    def _coerce_callable_union_arg(self, arg, target_type):
+        if hasattr(target_type, "pointee") and not hasattr(arg.type, "pointee"):
+            if str(arg.type) == str(target_type.pointee):
+                slot = self._builder.alloca(arg.type, name="callable_union_class_arg")
+                self._builder.store(arg, slot)
+                return slot
+        return self._coerce_value_to_type(arg, target_type)
+
     def _extract_callable_union_arg(self, variant_value, member_type):
+        if isinstance(member_type, HirPrimitiveType) and member_type.kind == PrimitiveKind.NONETYPE:
+            return ll.Constant(self._llvm_param_type(member_type), 0)
         llvm_member_type = self._llvm_type(member_type)
         data = self._builder.extract_value(variant_value, 1, name="callable_union_data")
         data_slot = self._builder.alloca(data.type, name="callable_union_data_slot")
@@ -815,10 +879,28 @@ class CallCodegenMixin:
         for idx, value in enumerate(captured_values):
             slot = self._builder.gep(env, [zero, ll.Constant(self._int32, idx + 2)], name=f"closure_capture_{idx}")
             captured_decl = hir_func.captured_vars[idx] if idx < len(getattr(hir_func, "captured_vars", [])) else None
-            if captured_decl is not None and id(captured_decl) not in by_ref_ids and isinstance(captured_decl.resolved_type, HirFuncType):
-                value = self._emit_callable_copy_value(value, captured_decl.resolved_type)
+            if captured_decl is not None and id(captured_decl) not in by_ref_ids:
+                value = self._closure_capture_store_value(value, captured_decl.resolved_type, capture_types[idx])
             self._builder.store(self._coerce_value_to_type(value, capture_types[idx]), slot)
         return raw
+
+    def _closure_capture_store_value(self, value: ll.Value, hir_type, capture_type: ll.Type) -> ll.Value:
+        if isinstance(hir_type, HirFuncType):
+            return self._emit_callable_copy_value(value, hir_type)
+        if (
+            isinstance(hir_type, HirUnresolvedType)
+            and hir_type.name in self._class_types
+            and hasattr(value.type, "pointee")
+            and str(value.type.pointee) == str(capture_type)
+        ):
+            return self._builder.load(value, name="closure_capture_class_value")
+        if isinstance(hir_type, HirListType):
+            return self._clone_list_with_retained_values(value, hir_type.inner, "closure_capture_list")
+        if isinstance(hir_type, HirTupleType):
+            if hasattr(value.type, "pointee"):
+                value = self._builder.load(value, name="closure_capture_tuple_value")
+            return self._emit_closure_tuple_capture_copy(value, hir_type, "closure_capture_tuple")
+        return value
 
     def _emit_callable_copy_value(self, callable_value: ll.Value, callable_type: HirFuncType | None = None) -> ll.Value:
         if isinstance(callable_type, HirFuncType):
@@ -933,7 +1015,7 @@ class CallCodegenMixin:
         releasable_captures = [
             captured
             for captured in getattr(hir_func, "captured_vars", [])
-            if id(captured) not in by_ref_ids and isinstance(captured.resolved_type, HirFuncType)
+            if id(captured) not in by_ref_ids and self._closure_capture_needs_release(captured.resolved_type)
         ]
         if not releasable_captures:
             return None
@@ -958,12 +1040,39 @@ class CallCodegenMixin:
             if id(captured_decl) not in releasable_ids:
                 continue
             slot = self._builder.gep(env_typed, [zero, ll.Constant(self._int32, idx + 2)], name="callable_capture_slot")
-            captured = self._builder.load(slot, name="callable_capture_value")
-            self._emit_callable_free_value(captured, captured_decl.resolved_type)
+            self._emit_closure_capture_release_from_slot(slot, captured_decl.resolved_type)
         if not self._builder.block.is_terminated:
             self._builder.ret_void()
         self._builder = saved_builder
         return fn
+
+    def _closure_capture_needs_release(self, hir_type) -> bool:
+        if isinstance(hir_type, HirFuncType):
+            return True
+        if isinstance(hir_type, HirListType):
+            return True
+        if isinstance(hir_type, HirTupleType):
+            return any(self._closure_capture_needs_release(element) for element in hir_type.elements)
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name in self._class_types:
+            return self._func_cache.get(f"{hir_type.name}____del__") is not None
+        return False
+
+    def _emit_closure_capture_release_from_slot(self, slot: ll.Value, hir_type) -> None:
+        if isinstance(hir_type, HirFuncType):
+            captured = self._builder.load(slot, name="callable_capture_value")
+            self._emit_callable_free_value(captured, hir_type)
+            return
+        if isinstance(hir_type, HirListType):
+            captured = self._builder.load(slot, name="callable_capture_list")
+            self._emit_container_free_value(captured, "list", hir_type)
+            return
+        if isinstance(hir_type, HirTupleType):
+            self._emit_closure_tuple_capture_release_from_slot(slot, hir_type)
+            return
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name in self._class_types:
+            dtor = self._func_cache.get(f"{hir_type.name}____del__")
+            if dtor is not None:
+                self._builder.call(dtor, [slot])
 
     def _closure_capture_copy_fn(self, hir_func: HirFunction, capture_types: list[ll.Type]):
         fn_name = f"__cy_closure_copy_{hir_func.name}"
@@ -995,8 +1104,8 @@ class CallCodegenMixin:
         for idx, captured_decl in enumerate(getattr(hir_func, "captured_vars", [])):
             slot = self._builder.gep(src, [zero, ll.Constant(self._int32, idx + 2)], name="closure_copy_src_slot")
             captured = self._builder.load(slot, name="closure_copy_capture")
-            if id(captured_decl) not in by_ref_ids and isinstance(captured_decl.resolved_type, HirFuncType):
-                captured = self._emit_callable_copy_value(captured, captured_decl.resolved_type)
+            if id(captured_decl) not in by_ref_ids:
+                captured = self._closure_capture_copy_value(captured, captured_decl.resolved_type)
             dst_slot = self._builder.gep(dst, [zero, ll.Constant(self._int32, idx + 2)], name="closure_copy_dst_slot")
             self._builder.store(self._coerce_value_to_type(captured, capture_types[idx]), dst_slot)
         copy_slot = self._builder.gep(dst, [zero, ll.Constant(self._int32, 0)], name="closure_copy_copy_fn")
@@ -1008,3 +1117,33 @@ class CallCodegenMixin:
         self._builder.ret(raw)
         self._builder = saved_builder
         return fn
+
+    def _closure_capture_copy_value(self, captured: ll.Value, hir_type, name: str = "closure_copy") -> ll.Value:
+        if isinstance(hir_type, HirFuncType):
+            return self._emit_callable_copy_value(captured, hir_type)
+        if isinstance(hir_type, HirListType):
+            return self._clone_list_with_retained_values(captured, hir_type.inner, f"{name}_list")
+        if isinstance(hir_type, HirTupleType):
+            return self._emit_closure_tuple_capture_copy(captured, hir_type, f"{name}_tuple")
+        return captured
+
+    def _emit_closure_tuple_capture_copy(self, tuple_value: ll.Value, tuple_type: HirTupleType, name: str) -> ll.Value:
+        copied = tuple_value
+        for index, element_type in enumerate(tuple_type.elements):
+            if not self._closure_capture_needs_release(element_type):
+                continue
+            element = self._builder.extract_value(copied, index, name=f"{name}_elem")
+            retained = self._closure_capture_copy_value(element, element_type, f"{name}_elem_{index}")
+            copied = self._builder.insert_value(copied, retained, index, name=f"{name}_value")
+        return copied
+
+    def _emit_closure_tuple_capture_release_from_slot(self, tuple_ptr: ll.Value, tuple_type: HirTupleType) -> None:
+        for index, element_type in reversed(list(enumerate(tuple_type.elements))):
+            if not self._closure_capture_needs_release(element_type):
+                continue
+            elem_ptr = self._builder.gep(
+                tuple_ptr,
+                [ll.Constant(self._int32, 0), ll.Constant(self._int32, index)],
+                name="closure_tuple_capture_elem",
+            )
+            self._emit_closure_capture_release_from_slot(elem_ptr, element_type)

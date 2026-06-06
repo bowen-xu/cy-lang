@@ -9,11 +9,15 @@ from cyc.mir.exception_abi import exception_record_value_type
 class StatementNameResolutionMixin:
     """Resolve statement contents and introduce statement-local bindings."""
 
-    def _resolve_stmt(self, stmt: HirStatement):
+    def _resolve_stmt(self, stmt: HirStatement) -> HirStatement:
         stmt.scope = self._current_scope
         if isinstance(stmt, HirVarDecl):
             self._resolve_var_decl(stmt)
         elif isinstance(stmt, HirTypeAlias):
+            replacement = self._type_alias_stmt_subscript_fallback(stmt)
+            if replacement is not stmt:
+                self._resolve_var_decl(replacement)
+                return replacement
             self._resolve_type_alias_stmt(stmt)
         elif isinstance(stmt, HirReturn):
             if stmt.value:
@@ -46,6 +50,7 @@ class StatementNameResolutionMixin:
             self._resolve_global_stmt(stmt)
         elif isinstance(stmt, HirFunction):
             self._resolve_local_function_stmt(stmt)
+        return stmt
 
     def _resolve_if_stmt(self, stmt: HirIf) -> None:
         self._resolve_expr(stmt.cond)
@@ -95,8 +100,9 @@ class StatementNameResolutionMixin:
         incoming: set[str],
     ) -> tuple[set[str], bool]:
         self._set_outer_read_marker(incoming)
-        for child in body:
-            self._resolve_stmt(child)
+        for index, child in enumerate(body):
+            body[index] = self._resolve_stmt(child)
+            child = body[index]
             if self._name_resolution_stmt_stops_current_flow(child):
                 return self._outer_read_marker(), False
         return self._outer_read_marker(), True
@@ -112,7 +118,11 @@ class StatementNameResolutionMixin:
             return not self._name_resolution_try_can_fallthrough(stmt)
         if isinstance(stmt, HirWhile):
             cond_value = self._const_bool(stmt.cond)
-            return cond_value is True and not self._name_resolution_block_can_fallthrough(stmt.body)
+            return (
+                cond_value is True
+                and not self._name_resolution_block_can_fallthrough(stmt.body)
+                and not self._block_has_break_to_current_loop(stmt.body)
+            )
         return False
 
     def _name_resolution_block_can_fallthrough(self, body: list[HirStatement]) -> bool:
@@ -283,7 +293,53 @@ class StatementNameResolutionMixin:
         return {name: candidates}
 
     def _explicit_variant_union_annotation(self, typ: HirType) -> bool:
-        return isinstance(typ, (HirVariantType, HirUnionType))
+        return isinstance(self._explicit_variant_union_annotation_type(typ), (HirVariantType, HirUnionType))
+
+    def _explicit_variant_union_annotation_type(self, typ: HirType, seen: set[str] | None = None) -> HirType:
+        if isinstance(typ, HirUnresolvedType):
+            alias_type = self._explicit_variant_union_alias_target(typ, seen or set())
+            if alias_type is not None:
+                return alias_type
+        return typ
+
+    def _explicit_variant_union_alias_target(self, typ: HirUnresolvedType, seen: set[str]) -> HirType | None:
+        if typ.name in seen:
+            return None
+        seen.add(typ.name)
+        scope = getattr(typ, "scope", None) or getattr(self, "_current_scope", None)
+        target = scope.lookup(typ.name) if scope is not None else None
+        if isinstance(target, HirTypeAlias):
+            return self._explicit_variant_union_normalize_alias_target(target.target_type, seen)
+        if isinstance(target, HirVarDecl):
+            alias = getattr(target, "_type_alias", None)
+            if isinstance(alias, HirTypeAlias):
+                return self._explicit_variant_union_normalize_alias_target(alias.target_type, seen)
+            alias_target = self._explicit_variant_union_alias_var_target(target)
+            if alias_target is not None:
+                return self._explicit_variant_union_normalize_alias_target(alias_target.target_type, seen)
+        return None
+
+    def _explicit_variant_union_normalize_alias_target(self, typ: HirType, seen: set[str]) -> HirType:
+        typ = copy.deepcopy(typ)
+        self._resolve_type_exprs(typ)
+        typ = self._explicit_variant_union_annotation_type(typ, seen)
+        if isinstance(typ, HirUnionType):
+            return HirVariantType(members=typ.members)
+        return typ
+
+    def _explicit_variant_union_alias_var_target(self, decl: HirVarDecl) -> HirTypeAlias | None:
+        initializer = getattr(decl, "initializer", None)
+        if not isinstance(initializer, HirNameRef):
+            return None
+        target = getattr(initializer, "resolved_def", None)
+        if isinstance(target, HirTypeAlias):
+            return target
+        if isinstance(target, HirVarDecl):
+            alias = getattr(target, "_type_alias", None)
+            if isinstance(alias, HirTypeAlias):
+                return alias
+            return self._explicit_variant_union_alias_var_target(target)
+        return None
 
     def _variant_union_member_type(self, expr: HirExpression) -> HirType | None:
         constructor_class = self._constructor_class_for_name_ref_call(expr)
@@ -590,6 +646,37 @@ class StatementNameResolutionMixin:
         self._current_scope.define(stmt.name, stmt)
         self._resolve_type_exprs(stmt.target_type)
 
+    def _type_alias_stmt_subscript_fallback(self, stmt: HirTypeAlias) -> HirStatement:
+        target = stmt.target_type
+        if not isinstance(target, HirGenericClassType) or len(target.type_args) != 1:
+            return stmt
+        resolved = self._current_scope.lookup(target.name) if self._current_scope is not None else None
+        if isinstance(resolved, (HirClass, HirTypeAlias)):
+            return stmt
+        if isinstance(resolved, HirVarDecl) and isinstance(getattr(resolved, "_type_alias", None), HirTypeAlias):
+            return stmt
+        index = self._subscript_fallback_index_from_type_arg(target.type_args[0])
+        obj = HirNameRef(name=target.name, resolved_def=resolved)
+        obj.scope = self._current_scope
+        initializer = HirSubscript(obj=obj, index=index)
+        initializer.scope = self._current_scope
+        decl = HirVarDecl(name=stmt.name, initializer=initializer)
+        decl.scope = getattr(stmt, "scope", None)
+        return decl
+
+    def _subscript_fallback_index_from_type_arg(self, type_arg: HirType) -> HirExpression:
+        if isinstance(type_arg, HirUnresolvedType):
+            resolved = None
+            scope = getattr(type_arg, "scope", None) or self._current_scope
+            if scope is not None:
+                resolved = scope.lookup(type_arg.name)
+            ref = HirNameRef(name=type_arg.name, resolved_def=resolved)
+            ref.scope = scope
+            return ref
+        if isinstance(type_arg, HirLiteral):
+            return type_arg
+        raise self._name_error("Name[...] is not a type alias when Name resolves to a value")
+
     def _resolve_match_stmt(self, stmt: HirMatch) -> None:
         self._resolve_expr(stmt.subject)
         for case in stmt.cases:
@@ -711,14 +798,14 @@ class StatementNameResolutionMixin:
             self._current_scope.define(target, target_decl)
         stmt._target_decls = target_decls
         stmt._target_decl = target_decls[0] if target_decls else None
-        for child in stmt.body:
-            self._resolve_stmt(child)
+        for index, child in enumerate(stmt.body):
+            stmt.body[index] = self._resolve_stmt(child)
         self._current_scope = prev
 
     def _resolve_try_stmt(self, stmt: HirTry) -> None:
         self._check_try_outer_read_local_write_ambiguity(stmt)
-        for child in stmt.body:
-            self._resolve_stmt(child)
+        for index, child in enumerate(stmt.body):
+            stmt.body[index] = self._resolve_stmt(child)
         except_decls = []
         for exc_type, as_name, body in stmt.except_clauses:
             prev = self._current_scope
@@ -733,11 +820,11 @@ class StatementNameResolutionMixin:
                 except_decl._except_exception_type_name = exc_type
                 self._current_scope.define(as_name, except_decl)
             except_decls.append(except_decl)
-            for child in body:
-                self._resolve_stmt(child)
+            for index, child in enumerate(body):
+                body[index] = self._resolve_stmt(child)
             self._current_scope = prev
-        for child in stmt.finally_body:
-            self._resolve_stmt(child)
+        for index, child in enumerate(stmt.finally_body):
+            stmt.finally_body[index] = self._resolve_stmt(child)
         stmt._except_decls = except_decls
 
     def _except_binding_type_annotation(self, exc_type: str) -> HirType:

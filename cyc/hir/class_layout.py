@@ -37,6 +37,9 @@ def direct_class_field_names(cls: HirClass) -> list[str]:
                 and target.name not in fields
             ):
                 fields.append(target.name)
+    for name in getattr(cls, "_external_field_order", []) or []:
+        if name not in fields:
+            fields.append(name)
     return fields
 
 

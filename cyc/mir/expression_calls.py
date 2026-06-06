@@ -64,7 +64,14 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
 
             if expr.callee.resolved_def and isinstance(expr.callee.resolved_def, HirVarDecl):
                 var_decl = expr.callee.resolved_def
-                if var_decl.initializer and isinstance(var_decl.initializer, HirNameRef):
+                if (
+                    var_decl.initializer
+                    and isinstance(var_decl.initializer, HirNameRef)
+                    and not (
+                        var_decl.type_annotation is not None
+                        and isinstance(self._canonical_type(var_decl.type_annotation), HirFuncType)
+                    )
+                ):
                     callee_name = var_decl.initializer.name
                     if var_decl.initializer.resolved_def and isinstance(var_decl.initializer.resolved_def, HirFunction):
                         resolved_func = var_decl.initializer.resolved_def
@@ -116,6 +123,8 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         v.type = expr.resolved_type
         if isinstance(self._canonical_type(expr.resolved_type), HirFuncType):
             v._callable_env_owned = True
+        elif isinstance(self._canonical_type(expr.resolved_type), HirListType):
+            v._list_owned = True
         elif self._tuple_needs_cleanup(expr.resolved_type):
             v._tuple_env_owned = True
         self._current_block.instructions.append(MirInstr(

@@ -195,12 +195,9 @@ class FunctionLoweringMixin:
         return bool(cls.generic_params) and not getattr(cls, "_generic_class_instance", False)
 
     def _is_class_member_alias(self, func: HirFunction) -> bool:
-        if not func.params or func.params[0].name != 'self':
-            return False
-        source = func.source_name or func.name
         for cls in self._classes.values():
             for member in cls.members:
-                if isinstance(member, HirFunction) and (member is func or (member.source_name or member.name) == source):
+                if isinstance(member, HirFunction) and member is func:
                     return True
         return False
 
@@ -229,6 +226,8 @@ class FunctionLoweringMixin:
         self._cleanup_vars = []
         self._by_ref_capture_names = set()
         mf = MirFunction(name=func.name, return_type=func.return_type)
+        mf.is_method = True
+        mf.binds_receiver = self._method_binds_receiver(func)
         mf.uses_exception_abi = method_uses_exception_abi(func)
         self._current_func = mf
 
@@ -236,8 +235,12 @@ class FunctionLoweringMixin:
         mf.entry_block = entry
         self._current_block = entry
 
-        self._append_method_self_param(func, cls.name)
-        pending_params = self._append_user_param_vars(func.params[1:])
+        if mf.binds_receiver:
+            self._append_method_self_param(func, cls.name)
+            user_params = func.params[1:]
+        else:
+            user_params = func.params
+        pending_params = self._append_user_param_vars(user_params)
         self._setup_function_exception_state(mf)
         self._materialize_param_slots(pending_params)
         self._preallocate_implicit_destructure_locals(func)
@@ -468,6 +471,8 @@ class FunctionLoweringMixin:
             param = HirParam(name=captured.name, type_annotation=captured_type)
             if id(captured) in by_ref_ids:
                 param._captured_by_ref = True
+            else:
+                param._captured_by_value = True
             func.params.append(param)
 
     def _preallocate_implicit_destructure_locals(self, func: HirFunction) -> None:

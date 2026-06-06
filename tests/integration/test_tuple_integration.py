@@ -5,11 +5,18 @@ import unittest
 
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirFunction, HirVarDecl
-from cyc.support import jit_execute, link_support_into_module
+from cyc.support import jit_execute, link_support_into_module, reset_jit_state
 from tests.integration.ref_model_helpers import ROOT, compile_source, function
 
 
 class TupleIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        reset_jit_state()
+
+    @classmethod
+    def tearDownClass(cls):
+        reset_jit_state()
+
     def test_tuple_static_subscript_reads_elements(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -19,6 +26,34 @@ class TupleIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "tuple_subscript_read"), 7)
+
+    def test_tuple_list_member_value_assignment_clones_owner(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                values: list[int64] = [1, 2]
+                first: tuple[list[int64]] = (values,)
+                second = first
+                first[0].append(3)
+                return len(first[0]) * 10 + len(second[0])
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_list_member_assignment_clone"), 32)
+
+    def test_tuple_list_member_argument_boundary_clones_source(self):
+        module, ir = compile_source("""
+            def grow(pair: tuple[list[int64]]) -> int64:
+                pair[0].append(9)
+                return len(pair[0])
+
+            def main() -> int64:
+                values: list[int64] = [1, 2]
+                pair: tuple[list[int64]] = (values,)
+                return grow(pair) * 10 + len(pair[0])
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "tuple_list_member_argument_clone"), 32)
 
     def test_tuple_equality_compares_elements(self):
         module, ir = compile_source("""
@@ -469,6 +504,7 @@ class TupleIntegrationTests(unittest.TestCase):
                 values: tuple[int64, float64, bool] = (1, 2.0, True)
                 total = 0
                 for item in values:
+                    nonlocal total
                     if isinstance(item, int64):
                         total = total + 1
                     if isinstance(item, float64):
@@ -488,6 +524,7 @@ class TupleIntegrationTests(unittest.TestCase):
                 values: tuple[int64, float64, bool] = (1, 2.0, True)
                 total = 0
                 for i, item in enumerate(values):
+                    nonlocal total
                     total = total + i
                     if isinstance(item, int64):
                         total = total + 1
@@ -575,6 +612,7 @@ class TupleIntegrationTests(unittest.TestCase):
                 it = iter(values)
                 total = 0
                 for item in it:
+                    nonlocal total
                     if isinstance(item, int64):
                         total = total + 1
                     if isinstance(item, float64):

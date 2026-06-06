@@ -11,6 +11,7 @@ from cyc.grammar.antlr.CyVisitor import CyVisitor as CyVisitorBase
 from cyc.hir.builder_expressions import ExpressionBuilderMixin
 from cyc.hir.builder_statements import StatementBuilderMixin
 from cyc.hir.builder_types import TypeBuilderMixin
+from cyc.hir.decorators import decorators_strip_implicit_self
 from cyc.hir.nodes import (
     HirModule, HirImport, HirFunction, HirClass, HirParam,
     HirType, HirUnresolvedType,
@@ -167,11 +168,14 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
         decorators = []
         if hasattr(ctx, "decorator"):
             for d in ctx.decorator():
-                if d.getChildCount() > 1:
-                    arglist = self._visit_arglist(d.arglist())
-                    args, kwargs = arglist
+                arglist_ctx = d.arglist()
+                arglist = self._visit_arglist(arglist_ctx) if arglist_ctx is not None else None
+                if arglist is not None:
                     self._reject_kw_unpack(arglist, "decorator")
-                    decorators.append(HirDecorator(d.decorator_name().getText(), args, kwargs))
+                    args, kwargs = arglist
+                else:
+                    args, kwargs = [], {}
+                decorators.append(HirDecorator(d.decorator_name().getText(), args, kwargs))
         return decorators
 
     def _visit_import_like(self, ctx, decorators: list[str], decorator_calls: list[HirDecorator]) -> HirImport:
@@ -260,8 +264,7 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
         
         params = self._visit_params(ctx.params())
         
-        # Apply @staticmethod: remove self param
-        if 'staticmethod' in decorators and params and params[0].name == 'self':
+        if decorators_strip_implicit_self(decorator_calls or []) and params and params[0].name == 'self':
             params = params[1:]
         
         ret_type = None
@@ -372,6 +375,8 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
 
     def visitClass_def(self, ctx: CyParser.Class_defContext) -> HirClass:
         name = self._name_text(ctx, 0)
+        decorator_calls = self._decorator_calls(ctx)
+        decorators = [d.name for d in decorator_calls]
         generics = []
         if ctx.generic_params():
             generics = self._visit_generic_params(ctx.generic_params())
@@ -387,6 +392,8 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             base_type=parsed_bases[0] if parsed_bases else None,
             base_types=parsed_bases,
             members=body,
+            decorators=decorators,
+            decorator_calls=decorator_calls,
         )
 
     def _visit_class_block(self, ctx) -> list:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from cyc.hir.nodes import *
-from cyc.mir.exception_abi import except_binding_state_slot
+from cyc.mir.exception_abi import except_binding_object_slots
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -266,6 +266,7 @@ class ExpressionLoweringMixin:
                     "elem_type": list_type.inner,
                 }),
             ))
+            v._list_owned = True
             return v, expr.resolved_type
 
         v = mf.new_var("binop")
@@ -386,21 +387,15 @@ class ExpressionLoweringMixin:
             return None
         if self._except_binding_has_object_field(except_decl, expr.name):
             return None
+        slots = except_binding_object_slots(except_decl)
+        if slots is None:
+            return None
         if expr.name == "message":
-            slot = except_binding_state_slot(except_decl, "message")
-            if slot is None:
-                return None
-            return self._load_str(slot, f"{expr.obj.name}_message_field"), expr.resolved_type
+            return self._load_str(slots.message, f"{expr.obj.name}_message_field"), expr.resolved_type
         if expr.name == "type_id":
-            slot = except_binding_state_slot(except_decl, "type_id")
-            if slot is None:
-                return None
-            return self._load_int64(slot, f"{expr.obj.name}_type_id_field"), expr.resolved_type
+            return self._load_int64(slots.type_id, f"{expr.obj.name}_type_id_field"), expr.resolved_type
         if expr.name == "payload":
-            slot = except_binding_state_slot(except_decl, "payload")
-            if slot is None:
-                return None
-            return self._load_payload(slot, f"{expr.obj.name}_payload_field"), expr.resolved_type
+            return self._load_payload(slots.payload, f"{expr.obj.name}_payload_field"), expr.resolved_type
         return None
 
     def _except_binding_has_object_field(self, except_decl, field_name: str) -> bool:
@@ -494,7 +489,10 @@ class ExpressionLoweringMixin:
                 lhs=MirOperand(kind="var", value=narrowed),
             ))
             return v, expr.resolved_type
-        if isinstance(expr.index, HirSlice) and getattr(expr, "resolved_func", None) is None:
+        if (
+            (isinstance(expr.index, HirSlice) or getattr(expr, "_slice_value_subscript", False))
+            and getattr(expr, "resolved_func", None) is None
+        ):
             return self._lower_slice_subscript(expr)
         obj_type = self._canonical_type(expr.obj.resolved_type)
         if isinstance(obj_type, HirTupleType):

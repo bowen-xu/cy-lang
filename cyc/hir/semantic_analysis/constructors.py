@@ -18,7 +18,7 @@ class ConstructorInferenceMixin:
             self._infer_new_array_expr(expr, target_type)
             return
         if not isinstance(target_type, HirUnresolvedType) or target_type.name not in self._classes:
-            raise self._type_error_cls("new currently supports only class types")
+            raise self._type_error_cls("new currently supports only class types or array[T, N]")
 
         cls = self._classes[target_type.name]
         for arg in expr.args:
@@ -51,7 +51,7 @@ class ConstructorInferenceMixin:
             self._infer_placement_new_array_expr(expr, target_type)
             return
         if not isinstance(target_type, HirUnresolvedType) or target_type.name not in self._classes:
-            raise self._type_error_cls("placement new currently supports only class types")
+            raise self._type_error_cls("placement new currently supports only class types or array[T, N]")
 
         self._infer_expr(expr.placement)
         placement_type = self._resolve_type(expr.placement.resolved_type)
@@ -137,8 +137,10 @@ class ConstructorInferenceMixin:
         params = ctor.params[1:] if ctor.params and ctor.params[0].name == "self" else ctor.params
         for arg_index, (param, arg) in enumerate(zip(params, expr.args)):
             if param.type_annotation and arg.resolved_type:
-                param_type = self._resolve_type(param.type_annotation)
-                arg = self._coerce_argument_expr(arg, param_type)
+                param_type = self._resolve_type(
+                    getattr(param, "_surface_type_annotation", None) or param.type_annotation
+                )
+                arg = self._coerce_argument_for_param(arg, param, generic_params=ctor.generic_params)
                 expr.args[arg_index] = arg
                 fake_call.args[arg_index] = arg
                 self._check_assignable(param_type, arg.resolved_type)

@@ -6,6 +6,8 @@ import unittest
 from cyc.compiler import compile_file
 from cyc.grammar.lexer import parse
 from cyc.hir.builder import HirBuilder
+from cyc.hir.decorators import decorators_mark_const_method, function_decorator_binding_mode, import_decorator_binding_mode
+from cyc.hir.module_imports import select_imports
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirCall, HirExprStmt, HirFunction, HirLiteral, HirNameRef, HirPrimitiveType, HirReturn
 from cyc.support import jit_execute, link_support_into_module
@@ -431,6 +433,221 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
         self.assertIn("@overload import decorator does not accept arguments", str(err.exception))
 
+    def test_unknown_function_decorator_is_rejected(self):
+        source = textwrap.dedent("""
+            @custom
+            def foo(x: int64) -> int64:
+                return x
+
+            def main() -> int64:
+                return foo(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "unknown_function_decorator.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Unsupported module function decorator @custom", str(err.exception))
+
+    def test_const_decorator_is_rejected_on_module_function(self):
+        source = textwrap.dedent("""
+            @const
+            def foo(x: int64) -> int64:
+                return x
+
+            def main() -> int64:
+                return foo(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "const_module_function.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@const decorator is not supported on module function foo", str(err.exception))
+
+    def test_staticmethod_decorator_is_rejected_on_local_function(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                @staticmethod
+                def foo(x: int64) -> int64:
+                    return x
+                return foo(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "staticmethod_local_function.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@staticmethod decorator is not supported on local function foo", str(err.exception))
+
+    def test_staticmethod_instance_call_does_not_bind_self(self):
+        source = textwrap.dedent("""
+            class Box:
+                def __init__(self):
+                    self.value = 10
+
+                @staticmethod
+                def score(x: int64) -> int64:
+                    return x + 1
+
+            def main() -> int64:
+                box = Box()
+                return box.score(41)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "staticmethod_instance_call.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+        self.assertIn('call i64 @"Box__score"(i64 41', ir)
+        self.assertNotIn('call i64 @"Box__score"({i64}* %"box_addr"', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+    def test_staticmethod_param_rewrite_comes_from_decorator_metadata(self):
+        source = textwrap.dedent("""
+            class Box:
+                @staticmethod
+                def score(self: int64, x: int64) -> int64:
+                    return x + 1
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "staticmethod_hir_metadata.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+
+        box = next(decl for decl in module.declarations if getattr(decl, "name", None) == "Box")
+        score = next(member for member in box.members if getattr(member, "name", None) == "score")
+        self.assertEqual([param.name for param in score.params], ["x"])
+
+    def test_staticmethod_can_be_called_through_class_name(self):
+        source = textwrap.dedent("""
+            class Box:
+                @staticmethod
+                def score(x: int64) -> int64:
+                    return x + 1
+
+            def main() -> int64:
+                return Box.score(41)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "staticmethod_class_call.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+    def test_const_staticmethod_conflict_comes_from_decorator_metadata(self):
+        source = textwrap.dedent("""
+            class Box:
+                @staticmethod
+                @const
+                def score(self) -> int64:
+                    return 1
+
+            def main() -> int64:
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "const_staticmethod_conflict.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@const and @staticmethod cannot be combined on class method score", str(err.exception))
+
+    def test_class_name_call_rejects_non_staticmethod(self):
+        source = textwrap.dedent("""
+            class Box:
+                def value(self) -> int64:
+                    return 1
+
+            def main() -> int64:
+                return Box.value()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "class_name_non_staticmethod_call.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Box.value is not a staticmethod", str(err.exception))
+
+    def test_class_decorator_is_rejected_with_explicit_boundary(self):
+        source = textwrap.dedent("""
+            @custom
+            class Box:
+                def __init__(self):
+                    self.value = 1
+
+            def main() -> int64:
+                b = Box()
+                return b.value
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "class_decorator_boundary.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Unsupported class decorator @custom", str(err.exception))
+
+    def test_known_function_decorator_is_rejected_on_class_via_registry(self):
+        source = textwrap.dedent("""
+            @staticmethod
+            class Box:
+                def __init__(self):
+                    self.value = 1
+
+            def main() -> int64:
+                b = Box()
+                return b.value
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "known_class_decorator_boundary.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@staticmethod decorator is not supported on class Box", str(err.exception))
+
     def test_repeated_overload_import_decorators_are_idempotent(self):
         source = textwrap.dedent("""
             @overload
@@ -467,6 +684,10 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
         foo_overloads = module.scope.lookup_overloads("foo")
         self.assertEqual([type_name(f.params[0].type_annotation) for f in foo_overloads.funcs], ["int64", "bool"])
+        parsed_base = HirBuilder("base").visit(parse(base_source))
+        parsed_user = HirBuilder("user").visit(parse(source))
+        _, resolved_imports = select_imports(parsed_base, parsed_user.imports[0])
+        self.assertEqual(resolved_imports[0].mode, "append")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 42)
 
@@ -485,6 +706,41 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertIsInstance(decorator.args[0], HirLiteral)
         self.assertEqual(decorator.args[0].value, "x")
         self.assertIn("flag", decorator.kwargs)
+
+    def test_import_binding_mode_comes_from_decorator_metadata(self):
+        source = textwrap.dedent("""
+            @overload
+            from base import foo
+        """)
+        module = HirBuilder("user").visit(parse(source))
+
+        self.assertEqual(import_decorator_binding_mode(module.imports[0].decorator_calls), "append")
+
+    def test_known_non_import_decorator_is_rejected_on_import(self):
+        source = textwrap.dedent("""
+            @staticmethod
+            from base import foo
+
+            def main() -> int64:
+                return foo(1)
+        """)
+        base_source = textwrap.dedent("""
+            def foo(x: int64) -> int64:
+                return x
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Unsupported import decorator @staticmethod", str(err.exception))
 
     def test_plain_def_after_wildcard_import_restarts_local_overload_set(self):
         base_source = textwrap.dedent("""
@@ -752,6 +1008,37 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
                 load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
 
         self.assertIn("@overload function foo must be defined at module or class level", str(err.exception))
+
+    def test_function_binding_mode_comes_from_decorator_metadata(self):
+        source = textwrap.dedent("""
+            @overload
+            def foo(x: int64) -> int64:
+                return x
+
+            def bar(x: int64) -> int64:
+                return x
+        """)
+
+        tree = parse(source)
+        module = HirBuilder(module_name="decorator_binding_mode").visit(tree)
+        foo = next(decl for decl in module.declarations if getattr(decl, "name", None) == "foo")
+        bar = next(decl for decl in module.declarations if getattr(decl, "name", None) == "bar")
+        self.assertEqual(function_decorator_binding_mode(foo.decorator_calls), "append")
+        self.assertEqual(function_decorator_binding_mode(bar.decorator_calls), "replace")
+
+    def test_const_method_capability_comes_from_decorator_metadata(self):
+        source = textwrap.dedent("""
+            class Box:
+                @const
+                def value(self) -> int64:
+                    return 1
+        """)
+
+        tree = parse(source)
+        module = HirBuilder(module_name="const_method_metadata").visit(tree)
+        box = next(decl for decl in module.declarations if getattr(decl, "name", None) == "Box")
+        value = next(member for member in box.members if getattr(member, "name", None) == "value")
+        self.assertTrue(decorators_mark_const_method(value.decorator_calls))
 
     def test_local_generic_function_is_rejected(self):
         source = textwrap.dedent("""
@@ -1994,6 +2281,147 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             self.assertIn('@"dep__x" = internal global i64 0', ir)
             self.assertEqual(jit_execute(link_support_into_module(ir), "main"), 9)
 
+    def test_imported_function_can_use_imported_class_value_global(self):
+        dep = textwrap.dedent("""
+            destroyed: int64 = 0
+
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.value
+
+            g: Box = Box(7)
+
+            def get() -> int64:
+                return g.value + destroyed
+        """)
+        main = textwrap.dedent("""
+            from dep import get
+
+            def main() -> int64:
+                return get()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            path = os.path.join(tmpdir, "main.cy")
+            with open(dep_path, "w") as f:
+                f.write(dep)
+            with open(path, "w") as f:
+                f.write(main)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            self.assertIn('@"dep__g" = internal global {i64} zeroinitializer', ir)
+            self.assertIn('call void @"Box____init__"({i64}* @"dep__g", i64 7', ir)
+            self.assertIn('call void @"Box____del__"({i64}* @"dep__g")', ir)
+            self.assertEqual(jit_execute(link_support_into_module(ir), "main"), 7)
+
+    def test_imported_class_value_global_type_annotation_provides_class_metadata(self):
+        dep = textwrap.dedent("""
+            class Box:
+                value: int64
+
+            g: Box
+
+            def init_and_get() -> int64:
+                global g
+                g.value = 13
+                return g.value
+        """)
+        main = textwrap.dedent("""
+            from dep import init_and_get
+
+            def main() -> int64:
+                return init_and_get()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            path = os.path.join(tmpdir, "main.cy")
+            with open(dep_path, "w") as f:
+                f.write(dep)
+            with open(path, "w") as f:
+                f.write(main)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            self.assertIn('@"dep__g" = internal global {i64} zeroinitializer', ir)
+            self.assertEqual(jit_execute(link_support_into_module(ir), "main"), 13)
+
+    def test_imported_global_nested_type_annotation_provides_class_metadata(self):
+        dep = textwrap.dedent("""
+            class Box:
+                value: int64
+
+            slot: tuple[Box, int64]
+
+            def get() -> int64:
+                return slot[0].value + slot[1]
+        """)
+        main = textwrap.dedent("""
+            from dep import get
+
+            def main() -> int64:
+                return get()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            path = os.path.join(tmpdir, "main.cy")
+            with open(dep_path, "w") as f:
+                f.write(dep)
+            with open(path, "w") as f:
+                f.write(main)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            self.assertIn('@"dep__slot" = internal global {{i64}, i64} zeroinitializer', ir)
+            self.assertEqual(jit_execute(link_support_into_module(ir), "main"), 0)
+
+    def test_imported_class_value_global_rolls_back_on_later_initializer_exception(self):
+        dep = textwrap.dedent("""
+            class Box:
+                def __init__(self, value: int64):
+                    if value == 2:
+                        raise ValueError("bad")
+                    self.value = value
+
+                def __del__(self):
+                    self.value = self.value + 10
+
+            first: Box = Box(1)
+            second: Box = Box(2)
+
+            def get() -> int64:
+                return first.value + second.value
+        """)
+        main = textwrap.dedent("""
+            from dep import get
+
+            def main() -> int64:
+                return get()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            path = os.path.join(tmpdir, "main.cy")
+            with open(dep_path, "w") as f:
+                f.write(dep)
+            with open(path, "w") as f:
+                f.write(main)
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            init_start = ir.index('define void @"__cy_module_init"()')
+            init_end = ir.index('\ndefine void @"__cy_module_fini"()', init_start)
+            init_ir = ir[init_start:init_end]
+            cleanup_start = init_ir.index("call_exception_cleanup_1:")
+            cleanup_end = init_ir.index("\nnull_ref_store_ok:", cleanup_start)
+            cleanup_ir = init_ir[cleanup_start:cleanup_end]
+            self.assertIn('call void @"Box____del__"({i64}* @"dep__first")', cleanup_ir)
+            self.assertNotIn('call void @"Box____del__"({i64}* @"dep__second")', cleanup_ir)
+            self.assertIn('call void @"cy_panic_null_ref"()', cleanup_ir)
+
     def test_const_type_annotation_marks_const_and_is_evaluated(self):
         source = textwrap.dedent("""
             x: const[int64] = 1 + 2
@@ -2239,6 +2667,24 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
                 load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
 
         self.assertIn("cannot appear after main", str(err.exception))
+
+    def test_explicit_main_rejects_later_top_level_executable_statement(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                return 0
+
+            pass
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "main_then_top_level_stmt.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Top-level executable statements cannot appear with main", str(err.exception))
 
     def test_import_cycle_allows_declaration_cycle(self):
         a_source = textwrap.dedent("""

@@ -56,6 +56,9 @@ class CleanupLoweringMixin:
     def _emit_cleanup_range(self, start: int, end: int):
         for idx in range(end - 1, start - 1, -1):
             kind, var_name, metadata = self._cleanup_vars[idx]
+            alloc = self._alloc_for_name(var_name)
+            if self._cleanup_owner_moved(kind, alloc):
+                continue
             if kind == "class":
                 self._emit_class_destructor(var_name, metadata)
             elif kind == "variant":
@@ -70,6 +73,17 @@ class CleanupLoweringMixin:
                 self._emit_iterator_free(var_name, metadata)
             elif kind == "dict_view":
                 self._emit_dict_view_free(var_name, metadata)
+
+    def _cleanup_owner_moved(self, kind: str, alloc) -> bool:
+        if alloc is None:
+            return False
+        if kind == "list":
+            return bool(getattr(alloc, "_list_moved", False))
+        if kind == "callable":
+            return bool(getattr(alloc, "_callable_env_moved", False))
+        if kind == "tuple":
+            return bool(getattr(alloc, "_tuple_env_moved", False))
+        return False
 
     def _emit_class_destructor(self, var_name: str, cls_name: str | None):
         if cls_name is None:
@@ -258,7 +272,7 @@ class CleanupLoweringMixin:
 
     def _tuple_member_needs_cleanup(self, typ) -> bool:
         typ = self._canonical_type(typ)
-        if isinstance(typ, HirFuncType):
+        if isinstance(typ, (HirFuncType, HirListType)):
             return True
         if isinstance(typ, HirTupleType):
             return self._tuple_needs_cleanup(typ)

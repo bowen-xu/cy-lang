@@ -61,6 +61,7 @@ class ConstructorExpressionLoweringMixin:
                     "values": values,
                 }),
             ))
+            v._list_owned = True
             return v, expr.resolved_type
 
         elif isinstance(expr, HirDictLiteral):

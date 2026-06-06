@@ -131,3 +131,79 @@
 - 2026-06-05 23:30: 抽取声明处直接初始化共享 helper，统一 builder 与 type alias 重写逻辑，并保留泛型 class type alias 原型以支持 `Alias(...)` 构造。
 - 2026-06-05 23:35: 同步 grammar 文档中的 type alias 初始化语义，明确 alias 覆盖声明处直接初始化和泛型 class alias constructor。
 - 2026-06-05 23:42: 补充 module/local 泛型 class type alias 的声明处直接初始化回归，验证 `box: Alias(...)` 按 alias 目标构造。
+- 2026-06-05 23:48: 补充 imported 泛型 class type alias 的声明处直接初始化和再导出回归，覆盖跨模块 alias 初始化语义。
+- 2026-06-05 23:53: 为泛型 class type alias 保存原始模板类元数据，修复 imported alias 在 direct init 和 alias constructor 中无法定位模板类的问题。
+- 2026-06-05 23:54: 补充 imported 泛型 class type alias 作为 constructor 调用的回归，锁住跨模块 alias 构造语义。
+- 2026-06-05 23:58: 同步 grammar 文档，明确 imported/re-exported 泛型 class type alias 初始化必须复用源模块模板。
+- 2026-06-06 00:00: 补充 imported 与 re-exported 非泛型 type alias 的声明处直接初始化回归，覆盖 primitive/container/ref-like/optional alias。
+- 2026-06-06 00:04: 补充显式 `main` 后出现顶层可执行语句的拒绝回归，锁住入口声明区规则。
+- 2026-06-06 00:06: 补充 `try` 缺少 `except`/`finally` 子句的解析拒绝回归，锁住异常语法入口约束。
+- 2026-06-06 00:18: 明确 runtime callable 非名字/擦除边界不支持 keyword 调用，并补充 `choose()(x=...)` 编译期拒绝回归。
+- 2026-06-06 00:27: 收紧 runtime callable keyword 调用诊断文案，去掉临时性 `yet`，与函数值不保存参数名的 grammar 边界保持一致。
+- 2026-06-06 00:36: 调整 grammar 完整示例结构，确保所有声明位于顶层可执行入口块之前，避免示例违反当前 module 声明区规则。
+- 2026-06-06 01:08: 为 except binding ABI metadata 保留 `ExceptionObject` 槽，补充单元测试，并同步 grammar 中异常对象模型的阶段性边界。
+- 2026-06-06 01:22: 抽出 MIR `ExceptionObjectSlots` 统一视图，让 exception state 与 except binding 的复制/重抛路径按对象槽分组消费，保持用户表面不变。
+- 2026-06-06 01:36: 收拢 import decorator handler 语义，`@overload` 直接产出 scope binding `append` mode，name resolution 不再硬编码 decorator 名称到绑定模式的转换。
+- 2026-06-06 01:49: 继续收拢异常对象 ABI，payload cleanup 和 active/inactive exception object 写入都改为消费 `ExceptionObjectSlots`，减少 MIR 中散落的三字段操作。
+- 2026-06-06 02:02: 将 except binding 的兼容字段读取、`type(e)` 和 `isinstance(e, T)` lowering 改为通过 `ExceptionObjectSlots` 访问 runtime exception metadata。
+- 2026-06-06 02:24: 增加 function/class decorator 语义 registry，未知或位置错误的 decorator 在 name resolution 阶段明确拒绝，并让 class decorator 换行语法可解析、HIR 保留 decorator metadata。
+- 2026-06-06 02:40: 补齐 `@staticmethod` 实例调用 ABI：静态方法不再绑定 receiver，MIR/codegen 改用显式 method metadata 声明函数签名，避免按名称猜测导致参数错位。
+- 2026-06-06 02:43: 补齐 `ClassName.static_method(...)` 调用路径，HIR 只允许 class namespace 访问 `@staticmethod`，MIR 直接发出无 receiver 的 method call，并补普通实例方法误用诊断。
+- 2026-06-06 02:47: 补充字符串 primitive API 集成回归，覆盖 UTF-8 byte/codepoint/grapheme 计数以及 `cref[str]` 只读调用路径，锁住 grammar 中已声明的 `str` 行为。
+- 2026-06-06 02:53: 补齐保存后的 `slice` 值用于 list 读取和切片赋值，HIR/MIR/codegen 统一读取 slice 字段与动态 presence flag，使 `lst[sl]` 与 `lst[slice(...)]` 语义一致。
+- 2026-06-06 03:03: 收紧 ref/cref 取址边界：list slice 下标和值形式 `slice` 下标都按值语义结果处理，禁止绑定为 addressable lvalue，并补充 ref/cref 负例回归。
+- 2026-06-06 03:18: 补充 constrained protocol vref 的 `hasattr` 反射回归，确认 `Protocol[Assoc = Type]` 注解只暴露 protocol interface surface，不泄露实际 class 字段。
+- 2026-06-06 03:31: 修正显式 variant 分支预声明对 type alias/alias 转发链的识别，`Alias = A | B` 或嵌套 tuple union alias 可在分支首次声明处共享 tagged storage。
+- 2026-06-06 03:38: 补充 `match ... case _` 分支中的嵌套 tuple union type alias 转发回归，锁住 match 与 if 共用的显式 tagged storage 预声明语义。
+- 2026-06-06 03:45: 补充 type-object variant alias 转发在 if/match 分支中的动态构造回归，确认 `variant[type[A], type[B]]` alias 注解同样触发共享 tagged storage。
+- 2026-06-06 04:02: 修正直接导入 class 名称调用先被 type-object 零值调用截获的问题，`from mod import A; A(args...)` 现在按 constructor lowering。
+- 2026-06-06 04:09: 追加 imported class 依赖进入 HIR declarations，确保 MIR/codegen 能看到跨模块 class 字段和方法元数据。
+- 2026-06-06 04:16: 修正 lvalue 地址 lowering 对 isinstance/match narrowing 的优先级，避免收窄后的 tuple/class member 访问回落到原 variant storage。
+- 2026-06-06 04:18: 补充 imported/re-exported nested tuple union type alias 在 storage context 与 if 分支共享 tagged storage 中的回归。
+- 2026-06-06 04:42: 修正 callable union dispatch thunk 对 class value member 的调用 ABI，解包后按目标函数指针参数需要传递临时对象地址，并补 class value union callable 回归。
+- 2026-06-06 04:58: 补充 match 稳定动态 list 下标 subject 对 class-value variant member 的收窄回归，确认 case body 内重复下标访问保持地址语义并可写回 active member。
+- 2026-06-06 05:17: 锁定用户异常 object-value raise 的所有权边界：具名局部 value move，字段/容器元素等非名字 lvalue 和 cref 形式 heap-copy，源 owner 继续正常析构；同步 grammar 文档和析构计数回归。
+- 2026-06-06 05:31: 补充运行时 `dict[str, T]` 作为 `**kwargs` catch-all backing 时的动态 key 访问拒绝回归，锁住 grammar 中“只允许字符串字面量 key”的边界。
+- 2026-06-06 05:48: 补充 saved `dict.values()` / `dict.items()` view 与 iterator 持有临时 destructible dict key/value 时的析构回归，确认 owned 临时源 cleanup 会释放 class value 和通过 runtime dtor wrapper 释放 class key。
+- 2026-06-06 06:11: 修正 imported function 依赖 class-value global 时的 dependency closure：新增 imported function 后继续收集 class metadata，并跳过 imported dependency class 的二次 body resolution；补充跨模块 class global 初始化/析构回归。
+- 2026-06-06 06:23: 补强 imported global 类型注解里的 class metadata 收集，`g: Box` 无 initializer 时也能让 imported function 正确 lower `g.field`；增加 type-annotation-only 跨模块 class global 回归。
+- 2026-06-06 06:46: 修正 HIR traversal 漏遍历 `HirSubscript` 的问题，确保 imported function 通过下标访问 imported global 时能收集 global storage 与嵌套 class metadata；补充嵌套 tuple global 和 imported init rollback 回归。
+- 2026-06-06 07:16: 收紧 `ilist[T]` 调用边界，保留参数原始 surface annotation，使 `ilist` overload 只匹配列表字面量且优先于普通 list overload；已有 `list[T]` 值不再能传给 `ilist[T]` 参数。
+- 2026-06-06 04:34: 补充 `del` definite-deleted 回归，覆盖单分支/循环体删除不传播、array ref 名字删除清 slot 并禁止重复删除，以及 try body 删除在 except handler 中保持已删除状态。
+- 2026-06-06 04:36: 补充保存后的 class/vref iterator protocol 对象可继续 `enumerate(...)` 的集成回归，锁住 `iter(obj)` 返回值再进入 iterator protocol lowering 的组合路径。
+- 2026-06-06 04:39: 补充 sequence/iterator protocol 的 `for` 循环体内 `raise StopIteration` 回归，确认通用 for lowering 会按 break 处理而不是走异常传播路径。
+- 2026-06-06 04:50: 修正 `A | None` 参数 assignability 与 callable union dispatch 的 `NoneType` ABI，直接调用保持静态联合约束，函数值边界可把 `None` member 装箱/解包为占位参数。
+- 2026-06-06 04:52: 补充多个名义基类混写 protocol 条目的回归，确认 protocol 不占用 class layout slot，且派生类仍可作为 protocol vref 参数传入。
+- 2026-06-06 04:58: 修正值捕获 closure env 对 class value 捕获的 ABI 与生命周期：env 中保存 owned 值副本，thunk 调用按 class 参数 ABI 传地址，env cleanup 会调用捕获对象析构。
+- 2026-06-06 05:02: 补充 class value 值捕获 callable env 被复制时的析构回归，确认传参复制出的 closure env 与原 env 都会释放 owned class 捕获。
+- 2026-06-06 05:05: 修正值捕获 closure env 对 list 捕获的所有权语义，capture 和 env copy 都 clone list 并 retain 元素资源，env release 释放 owned list。
+- 2026-06-06 07:32: 修正值捕获 closure env 对 tuple 捕获的递归 owned copy/release，覆盖 tuple[list]、tuple[callable] 与混合 tuple；同时将闭包 by-value 捕获参数标记为 borrowed，避免函数体每次调用销毁 env 中借出的捕获值。
+- 2026-06-06 05:30: 补齐 list 值边界所有权复制：赋值、参数传递和返回局部 list 会 clone/move owner，tuple[list] 递归 copy/cleanup 也按 owned 值处理；同时给 container/tuple integration JIT 测试补 reset，降低同进程 MCJIT 状态累积风险。
+- 2026-06-06 05:39: 修正 ref/cref 目标中的 `Name[index]` 泛型 type-object fallback，还原为真实 subscript 后再做 lvalue 判定，使同构 tuple 动态下标可按 grammar 作为 addressable lvalue，异构 tuple 动态下标仍保持拒绝。
+- 2026-06-06 05:45: 修正 statement 位置 `item = values[index]` 被 type-alias 语法优先解析的问题；name resolution 会在 `values` 是普通值时把 `Name[index]` 还原为普通局部初始化，动态异构 tuple 下标继续按 grammar 产生 `variant[...]` 值，同时更新 tuple 循环测试显式使用 `nonlocal total`。
+- 2026-06-06 07:52: 收紧 MIR class member alias 判定，只按函数对象身份识别已由 class lowering 处理的成员，不再用 `source_name` 文本匹配；修复顶层 union 参数专门化函数与 class method 同名时被误跳过 lowering，导致 LLVM codegen 找不到 `score__union_value_*` 的问题。
+- 2026-06-06 08:03: 修正 name resolution 对 `while True` 后续语句的可达性判断：循环体存在可达 `break` 时继续解析循环后的语句，交给 type flow 用 break 路径交集判断 definite assignment；覆盖 if/match/try/finally/except 中 break 赋值路径。
+- 2026-06-06 08:18: 将 class decorator 校验接入统一 function/class decorator handler registry，未知 class decorator 和已知 function decorator 误用于 class 都通过 registry 给出明确诊断；同步 grammar 文档中 decorator 扩展入口说明。
+- 2026-06-06 08:31: 更新 class `__assign__` 集成测试的 IR 断言以适配隐藏异常状态 ABI 和 cref 零偏移地址临时，继续锁住目标/源槽顺序与运行时行为。
+- 2026-06-06 08:36: 同步 `new` / placement new 非法目标诊断文案到当前 class 与固定长度 array 均已支持的语义，避免过时错误信息误导后续排查。
+- 2026-06-06 08:48: 将 `@staticmethod` 的隐式 `self` 参数改写语义收进 function/class decorator handler registry，builder 只查询 decorator metadata；补充 HIR 参数改写回归并同步 grammar 文档。
+- 2026-06-06 09:02: 将 `@overload` 的 function binding mode 收进 decorator handler registry，name resolution 与 overloader 通过 helper 消费 append/replace 语义；补充绑定模式 metadata 回归并同步 grammar 文档。
+- 2026-06-06 09:15: 将 `@const` 的 cref receiver capability 收进 decorator handler registry，调用解析和 const method self 检查通过 helper 查询；补充 const metadata 回归并同步 grammar 文档。
+- 2026-06-06 09:27: 将 MIR attribute-call lowering 的 staticmethod receiver 判定改为消费 decorator registry helper，补充实例调用 staticmethod 不传 receiver 的 IR 回归。
+- 2026-06-06 09:43: 将 import decorator 语义并入同一份 decorator handler registry，`@overload` import 的 append/functions-only/no-namespace 规则由 registry metadata 提供；补充 import binding mode 与非 import decorator 误用回归并同步 grammar 文档。
+- 2026-06-06 10:02: 将内建 decorator 组合冲突也收进 handler metadata，`@const` 与 `@staticmethod` 的互斥不再由 validate 末尾字符串硬编码；补充冲突诊断回归并同步 grammar 文档。
+- 2026-06-06 10:26: 补齐 class sequence protocol 的 `__setitem__(self, index, value)` 下标赋值 lowering，index 支持 `int64` 和 `slice`，并保留无 setter 时通过 `__getitem__ -> ref[T]` 写入的旧路径；补充 int/slice setter 集成回归并同步 grammar 文档。
+- 2026-06-06 10:38: 补强 sequence protocol setter 回归，覆盖 `ref[T]` receiver、`vref[T]` 动态派发以及 `__setitem__` 抛出 built-in exception 后被调用侧 `try/except` 捕获。
+- 2026-06-06 10:55: 审计 iterator protocol 的 `cref` receiver 路径，补充 `iter(cref_obj)` 保存后再 `for` 的集成回归，锁住显式 `iter(...)` 与只读 protocol receiver 元数据的组合路径。
+- 2026-06-06 11:16: 收紧 `@const` 方法体内的 `self` 只读语义，`self.method(...)` 现在只解析 `@const` 绑定方法和不绑定 receiver 的 `@staticmethod`，禁止通过普通 self method 间接修改对象；补充 const self 调用/overload/staticmethod 回归并同步 grammar 文档。
+- 2026-06-06 11:42: 补充子 protocol 同签名 default method 覆盖父 protocol default 的 vref 集成回归，锁住 grammar 中“子 default 覆盖父 default”的协议合并语义。
+- 2026-06-06 12:05: 放宽赋值目标 grammar 到 primary trailer 链，支持 `values[0].field = ...` 这类链式 lvalue；同时在语义层显式拒绝非 addressable assignment target。
+- 2026-06-06 12:07: 补充 raw `alloc/dealloc` class buffer 不调用 `__init__`/`__del__` 的集成回归，覆盖 `ref[T]` 下标字段写入并锁住底层生命周期边界。
+- 2026-06-06 12:18: 补充 runtime callable 不能作为 set 元素或 dict key 的负例回归，锁住 callable 只可作为普通 value、不可参与 hash/equality 的 grammar 边界。
+- 2026-06-06 12:24: 补充非名字 lvalue 的 typed assignment 回归，覆盖 `ref[T]` 下标元素和下标后字段声明式写入，确认 grammar 中 `buffer[i]: T = ...` / `buffer[i].field: T = ...` 边界。
+- 2026-06-06 12:36: 收紧多名义基类同名字段冲突回归的诊断断言，确认保守布局边界报出 `inherits field ... from both ...` 而不是被其它错误假阳性覆盖。
+- 2026-06-06 12:49: 修复无捕获 duck lambda alias 的声明期 lowering，避免 `lambda (x: T), y: ...` 在直接调用前被过早构造成未专门化 runtime callable；补充混合参数表面语法回归。
+- 2026-06-06 13:12: 支持显式 `callable[...]` 注解反向约束函数/lambda duck 参数，运行时函数值会绑定到按 callable 参数专门化后的目标；补充普通 duck callable、lambda duck callable 和 union callable duck lambda 回归。
+- 2026-06-06 14:14: 支持 `obj.field: T = value` typed assignment 为 class 引入外部字段并同步 class layout，补充普通字段和 variant 字段回归。
+- 2026-06-06 14:17: 修复泛型 class 实例后置重推断时保留外部 typed assignment 字段类型，避免 variant 字段 layout 退化为默认槽位类型。
+- 2026-06-06 14:19: 修复 slice subscript 赋值的 writable target 检查，允许 `obj[1:3] = value` 进入内建 list slice 或 sequence `__setitem__(slice, ...)` 解析。

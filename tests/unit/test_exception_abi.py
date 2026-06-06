@@ -8,11 +8,13 @@ from cyc.mir.exception_abi import (
     ExceptionStateSlots,
     append_exception_state_args,
     append_hidden_exception_params,
+    except_binding_object_slots,
     except_binding_state,
     except_binding_state_slot,
     exception_object_field_index,
     exception_object_field_type,
     exception_object_value_type,
+    exception_state_object_slots,
     exception_record_field_index,
     exception_record_field_type,
     exception_state_field_index,
@@ -146,6 +148,16 @@ class ExceptionAbiTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             exception_state_value_slot(slots, "flag")
 
+    def test_exception_state_object_slots_group_nested_object_fields(self):
+        slots = exception_state_slots("caught")
+
+        object_slots = exception_state_object_slots(slots)
+
+        self.assertEqual(object_slots.object.name, "%caught_object")
+        self.assertEqual(object_slots.type_id.name, "%caught_type")
+        self.assertEqual(object_slots.message.name, "%caught_message")
+        self.assertEqual(object_slots.payload.name, "%caught_payload")
+
     def test_exception_state_slot_helper_validates_field_name(self):
         slots = {"flag": "flag-slot", "unknown": "ignored"}
 
@@ -184,6 +196,14 @@ class ExceptionAbiTests(unittest.TestCase):
 
         self.assertIsNotNone(binding)
         self.assertEqual(binding.payload_class_name, "MyError")
+        object_slots = except_binding_object_slots(decl)
+        self.assertIsNotNone(object_slots)
+        self.assertEqual(object_slots.object.name, "%caught_object")
+        self.assertEqual(object_slots.type_id.name, "%caught_type")
+        self.assertEqual(object_slots.message.name, "%caught_message")
+        self.assertEqual(object_slots.payload.name, "%caught_payload")
+        self.assertEqual(object_slots.payload_class_name, "MyError")
+        self.assertEqual(except_binding_state_slot(decl, "object").name, "%caught_object")
         self.assertEqual(except_binding_state_slot(decl, "message").name, "%caught_message")
         self.assertEqual(except_binding_state_slot(decl, "type_id").name, "%caught_type")
         self.assertEqual(except_binding_state_slot(decl, "payload").name, "%caught_payload")

@@ -415,6 +415,8 @@ class ExpressionBuilderMixin:
         return assign
 
     def _target_to_expr(self, target):
+        if hasattr(target, "primary") and target.primary():
+            return self.visit(target.primary())
         if hasattr(target, "subscript") and target.subscript():
             sub = target.subscript()
             obj = self.visit(sub.primary())

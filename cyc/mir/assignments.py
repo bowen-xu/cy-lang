@@ -25,7 +25,10 @@ class AssignmentLoweringMixin:
             self._lower_tuple_destructure(stmt, val, val_type)
             return
         if isinstance(stmt.target, HirSubscript):
-            if isinstance(stmt.target.index, HirSlice):
+            if getattr(stmt.target, "resolved_setitem", None) is not None:
+                self._emit_sequence_protocol_setitem(stmt.target, val)
+                return
+            if self._is_slice_assignment_target(stmt.target):
                 if self._lower_slice_assign(stmt.target, val):
                     return
                 raise NotImplementedError("slice assignment lowering not implemented for this type")
@@ -148,7 +151,10 @@ class AssignmentLoweringMixin:
             return
 
         if isinstance(target, HirSubscript):
-            if isinstance(target.index, HirSlice):
+            if getattr(target, "resolved_setitem", None) is not None:
+                self._emit_sequence_protocol_setitem(target, val)
+                return
+            if self._is_slice_assignment_target(target):
                 if self._lower_slice_assign(target, val):
                     return
                 raise NotImplementedError("slice assignment lowering not implemented for this type")
@@ -174,6 +180,17 @@ class AssignmentLoweringMixin:
             raise NotImplementedError("subscript assignment lowering not implemented for this type")
 
         raise NotImplementedError(f"unsupported assignment target: {type(target).__name__}")
+
+    def _is_slice_assignment_target(self, target: HirSubscript) -> bool:
+        return isinstance(target.index, HirSlice) or bool(getattr(target, "_slice_value_subscript", False))
+
+    def _emit_sequence_protocol_setitem(self, target: HirSubscript, value: MirVar) -> None:
+        setitem = target.resolved_setitem
+        obj_var, _ = self._lower_expr(target.obj)
+        idx_var, _ = self._lower_expr(target.index)
+        result = self._current_func.new_var("seq_setitem")
+        result.type = setitem.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        self._emit_sequence_protocol_method_call(obj_var, setitem, [idx_var, value], result)
 
     def _store_to_addr(self, addr: MirVar, val: MirVar, target_type, *, cleanup_existing: bool = True) -> None:
         if cleanup_existing:
@@ -202,6 +219,23 @@ class AssignmentLoweringMixin:
                 opcode=Opcode.TUPLE_DESTROY,
                 lhs=MirOperand(kind="var", value=addr),
                 rhs=MirOperand(kind="const", value={"tuple_type": self._canonical_type(typ)}),
+            ))
+            return
+        if isinstance(self._canonical_type(typ), HirListType):
+            value_var = self._current_func.new_var("list_cleanup")
+            value_var.type = typ
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=value_var,
+                lhs=MirOperand(kind="var", value=addr),
+            ))
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CONTAINER_FREE,
+                lhs=MirOperand(kind="var", value=value_var),
+                rhs=MirOperand(kind="const", value={
+                    "kind": "list",
+                    "type": self._canonical_type(typ),
+                }),
             ))
             return
         if isinstance(self._canonical_type(typ), HirFuncType):

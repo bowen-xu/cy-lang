@@ -25,6 +25,8 @@ class VariableLoweringMixin:
                         and not getattr(decl, "_variant_union_initial_write", False)
                     ):
                         self._emit_variant_destructor_for_addr(alloc, self._canonical_type(decl.resolved_type))
+                    elif isinstance(self._canonical_type(decl.resolved_type), HirListType):
+                        self._emit_destructor_for_address(alloc, decl.resolved_type)
                     val, _ = self._lower_expr(decl.initializer)
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.STORE,
@@ -104,7 +106,16 @@ class VariableLoweringMixin:
             return False
         if getattr(target, "captured_vars", None):
             return True
+        if decl.type_annotation is None and self._function_alias_has_duck_params(target):
+            return False
         return isinstance(getattr(decl, "resolved_type", None), HirFuncType)
+
+    def _function_alias_has_duck_params(self, target: HirFunction) -> bool:
+        return any(
+            param.type_annotation is None
+            for param in target.params
+            if not param.is_args and not param.is_kwargs
+        )
 
     def _lower_runtime_function_alias_decl(self, decl: HirVarDecl) -> None:
         decl_type = decl.resolved_type

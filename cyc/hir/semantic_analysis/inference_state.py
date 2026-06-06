@@ -123,6 +123,7 @@ class InferenceStateResetMixin:
         elif isinstance(node, HirHasattr):
             self._clear_inference_state(node.obj)
         elif isinstance(node, HirSubscript):
+            node.resolved_setitem = None
             self._clear_inference_state(node.obj)
             self._clear_inference_state(node.index)
         elif isinstance(node, HirSlice):

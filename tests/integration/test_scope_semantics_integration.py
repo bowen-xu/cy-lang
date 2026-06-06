@@ -308,6 +308,20 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "call_kwargs_unpack_runtime_dict_kwargs_explicit"), 42)
 
+    def test_call_kwargs_unpack_runtime_dict_kwargs_rejects_dynamic_key_access(self):
+        with self.assertRaisesRegex(ModuleLoadError, "string literal key"):
+            compile_source("""
+                def make() -> dict[str, int64]:
+                    return {"left": 42}
+
+                def score(**kw: int64) -> int64:
+                    key = "left"
+                    return kw[key]
+
+                def main() -> int64:
+                    return score(**make())
+            """)
+
     def test_call_kwargs_unpack_runtime_dict_kwargs_checks_value_type(self):
         with self.assertRaisesRegex(ModuleLoadError, "Cannot assign"):
             compile_source("""
@@ -482,6 +496,45 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_body_field_multiple_base_layout"), 42)
+
+    def test_multiple_nominal_bases_can_mix_protocol_entry_without_layout_slot(self):
+        module, ir = compile_source("""
+            protocol Scored:
+                def score(self) -> int64
+
+            class A:
+                a: int64
+
+                def __init__(self):
+                    self.a = 10
+
+            class B:
+                b: int64
+
+                def __init__(self):
+                    self.b = 20
+
+            class C(A, B, Scored):
+                c: int64
+
+                def __init__(self):
+                    self.a = 1
+                    self.b = 2
+                    self.c = 39
+
+                def score(self) -> int64:
+                    return self.a + self.b + self.c
+
+            def take(x: Scored) -> int64:
+                return x.score()
+
+            def main() -> int64:
+                v = C()
+                return v.a + v.b + take(v) - 3
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "multiple_bases_protocol_mix"), 42)
 
     def test_class_body_field_declaration_rejects_incompatible_assignment(self):
         with self.assertRaisesRegex(ModuleLoadError, "Cannot assign str to int64"):
@@ -1422,6 +1475,39 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_type_narrows_dynamic_list_subscript_variant"), 102)
+
+    def test_match_type_case_narrows_dynamic_list_subscript_class_variant_subject_in_body(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def bump(self):
+                    self.value = self.value + 1
+
+                def score(self) -> int64:
+                    return self.value
+
+            class Other:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                values: list[variant[Box, Other]] = [
+                    variant[Box, Other](Other()),
+                    variant[Box, Other](Box(41)),
+                ]
+                i = 1
+                match values[i]:
+                    case Box:
+                        values[i].bump()
+                        return values[i].score()
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_type_narrows_dynamic_list_subscript_class_variant"), 42)
 
     def test_match_type_case_narrows_dynamic_dict_subscript_variant_subject_in_body(self):
         module, ir = compile_source("""

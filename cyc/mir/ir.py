@@ -65,6 +65,7 @@ class Opcode(Enum):
     STR_GRAPHEME_LEN = auto()
     # Built-in list runtime
     LIST_NEW = auto()
+    LIST_COPY = auto()
     LIST_APPEND = auto()
     LIST_GET_ADDR = auto()
     LIST_LEN = auto()
@@ -144,6 +145,8 @@ class MirFunction:
     params: list[MirVar] = field(default_factory=list)
     return_type: Any = None
     uses_exception_abi: bool = False
+    is_method: bool = False
+    binds_receiver: bool = False
     entry_block: MirBasicBlock | None = None
     blocks: dict[str, MirBasicBlock] = field(default_factory=dict)
     locals: list[MirVar] = field(default_factory=list)

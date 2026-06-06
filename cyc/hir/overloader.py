@@ -22,7 +22,8 @@ from dataclasses import dataclass, field
 import copy
 from typing import Callable, Iterable, Literal, TYPE_CHECKING
 
-from .nodes import HirFunction, HirPrimitiveType, HirType, HirUnionType, HirUnresolvedType, HirVariantType, PrimitiveKind
+from .decorators import decorators_mark_overload, function_decorator_binding_mode
+from .nodes import HirFunction, HirIListType, HirListLiteral, HirPrimitiveType, HirType, HirUnionType, HirUnresolvedType, HirVariantType, PrimitiveKind
 
 if TYPE_CHECKING:  # pragma: no cover - imported only for typing
     from .nodes import HirModule, HirScope
@@ -41,6 +42,8 @@ def _matches_function(
     resolve_type: TypeResolver,
     check_assignable: AssignableChecker,
     skip_self: bool = False,
+    arg_exprs: list | None = None,
+    kwarg_exprs: dict | None = None,
 ) -> bool:
     """Return whether one function can accept the given call shape/types."""
     params = func.params[1:] if skip_self and func.params and func.params[0].name == "self" else func.params
@@ -60,9 +63,12 @@ def _matches_function(
     if len(arg_types) > len(positional_params) and not has_args:
         return False
 
-    assigned: dict[str, HirType] = {}
-    for param, arg_type in zip(positional_params, arg_types):
-        assigned[param.name] = arg_type
+    assigned: dict[str, tuple[HirType, object | None]] = {}
+    arg_exprs = arg_exprs or []
+    kwarg_exprs = kwarg_exprs or {}
+    for index, (param, arg_type) in enumerate(zip(positional_params, arg_types)):
+        arg_expr = arg_exprs[index] if index < len(arg_exprs) else None
+        assigned[param.name] = (arg_type, arg_expr)
 
     for name, kw_type in kwargs.items():
         if name in assigned:
@@ -72,19 +78,22 @@ def _matches_function(
             if has_kwargs:
                 continue
             return False
-        assigned[name] = kw_type
+        assigned[name] = (kw_type, kwarg_exprs.get(name))
 
     for param in keyword_params:
-        arg_type = assigned.get(param.name)
-        if arg_type is None:
+        assigned_arg = assigned.get(param.name)
+        if assigned_arg is None:
             if param.default is not None:
                 continue
             return False
-        if param.type_annotation is None:
+        arg_type, arg_expr = assigned_arg
+        annotation = getattr(param, "_surface_type_annotation", None) or param.type_annotation
+        if annotation is None:
             continue
         if not _matches_type_annotation(
-            param.type_annotation,
+            annotation,
             arg_type,
+            arg_expr=arg_expr,
             generic_params=generic_params,
             generic_bindings=generic_bindings,
             resolve_type=resolve_type,
@@ -95,10 +104,36 @@ def _matches_function(
     return True
 
 
+def _match_specificity(
+    func: HirFunction,
+    arg_exprs: list | None,
+    kwarg_exprs: dict | None,
+    *,
+    resolve_type: TypeResolver,
+    skip_self: bool = False,
+) -> int:
+    """Rank matches that are semantically more specific than ordinary assignability."""
+    params = func.params[1:] if skip_self and func.params and func.params[0].name == "self" else func.params
+    positional_params = [p for p in params if not p.is_args and not p.is_kwargs]
+    score = 0
+    for param, arg_expr in zip(positional_params, arg_exprs or []):
+        annotation = getattr(param, "_surface_type_annotation", None) or param.type_annotation
+        if isinstance(resolve_type(annotation), HirIListType) and isinstance(arg_expr, HirListLiteral):
+            score += 1
+    kwarg_exprs = kwarg_exprs or {}
+    for param in positional_params[len(arg_exprs or []):]:
+        arg_expr = kwarg_exprs.get(param.name)
+        annotation = getattr(param, "_surface_type_annotation", None) or param.type_annotation
+        if isinstance(resolve_type(annotation), HirIListType) and isinstance(arg_expr, HirListLiteral):
+            score += 1
+    return score
+
+
 def _matches_type_annotation(
     annotation: HirType,
     arg_type: HirType,
     *,
+    arg_expr=None,
     generic_params: dict,
     generic_bindings: dict[str, HirType],
     resolve_type: TypeResolver,
@@ -115,12 +150,15 @@ def _matches_type_annotation(
         )
     try:
         annotation = resolve_type(annotation)
+        if isinstance(annotation, HirIListType) and not isinstance(arg_expr, HirListLiteral):
+            return False
         if isinstance(annotation, HirUnionType):
             members = annotation.members
             return any(
                 _matches_type_annotation(
                     member,
                     arg_type,
+                    arg_expr=arg_expr,
                     generic_params=generic_params,
                     generic_bindings=generic_bindings,
                     resolve_type=resolve_type,
@@ -144,6 +182,7 @@ def _matches_type_annotation(
                 _matches_type_annotation(
                     member,
                     arg_type,
+                    arg_expr=arg_expr,
                     generic_params=generic_params,
                     generic_bindings=generic_bindings,
                     resolve_type=resolve_type,
@@ -301,7 +340,7 @@ class Overloads:
         self.kind: str | None = None
 
     def add_definition(self, func: HirFunction) -> None:
-        if "overload" in func.decorators:
+        if decorators_mark_overload(getattr(func, "decorator_calls", [])):
             self.add_overload(func)
         else:
             self.overwrite(func)
@@ -329,7 +368,11 @@ class Overloads:
         resolve_type: TypeResolver,
         check_assignable: AssignableChecker,
         skip_self: bool = False,
+        arg_exprs: list | None = None,
+        kwarg_exprs: dict | None = None,
     ) -> HirFunction | None:
+        best_func = None
+        best_specificity = None
         for func in reversed(self.funcs):
             if _matches_function(
                 func,
@@ -338,9 +381,23 @@ class Overloads:
                 resolve_type=resolve_type,
                 check_assignable=check_assignable,
                 skip_self=skip_self,
+                arg_exprs=arg_exprs,
+                kwarg_exprs=kwarg_exprs,
             ):
-                return func
-        return None
+                specificity = _match_specificity(
+                    func,
+                    arg_exprs,
+                    kwarg_exprs,
+                    resolve_type=resolve_type,
+                    skip_self=skip_self,
+                )
+                if best_specificity is None or specificity > best_specificity:
+                    best_func = func
+                    best_specificity = specificity
+                    continue
+                if specificity == best_specificity:
+                    return best_func
+        return best_func
 
     def clone_exported(
         self,
@@ -372,7 +429,7 @@ def add_definition_to_scope(scope: "HirScope", func: HirFunction) -> Overloads:
     """Register a function definition into ``scope`` and return its overload set."""
     source_name = func.source_name or func.name
     func.source_name = source_name
-    mode = "append" if "overload" in func.decorators else "replace"
+    mode = function_decorator_binding_mode(getattr(func, "decorator_calls", []))
     return apply_binding_to_scope(scope, ScopeBinding(source_name, mode, func))
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 from cyc.hir.nodes import *
@@ -22,13 +23,8 @@ class LvalueLoweringMixin:
         obj_type = self._canonical_type(expr.obj.resolved_type)
         if not isinstance(obj_type, HirListType):
             raise NotImplementedError("slice subscript lowering is currently implemented only for list[T]")
-        idx = expr.index
-        if not isinstance(idx, HirSlice):
-            raise TypeError("expected HirSlice")
         list_var, _ = self._lower_expr(expr.obj)
-        start_var = self._lower_slice_part(idx.start, 0)
-        stop_var = self._lower_slice_part(idx.stop, 0)
-        step_var = self._lower_slice_part(idx.step, 1)
+        slice_meta = self._lower_slice_index_parts(expr.index)
         v = self._current_func.new_var("list_slice")
         v.type = expr.resolved_type
         self._current_block.instructions.append(MirInstr(
@@ -36,15 +32,46 @@ class LvalueLoweringMixin:
             dest=v,
             lhs=MirOperand(kind='var', value=list_var),
             rhs=MirOperand(kind='const', value={
-                "start": start_var,
-                "stop": stop_var,
-                "step": step_var,
-                "has_start": idx.start is not None,
-                "has_stop": idx.stop is not None,
+                **slice_meta,
                 "elem_type": obj_type.inner,
             }),
         ))
+        v._list_owned = True
         return v, expr.resolved_type
+
+    def _lower_slice_index_parts(self, expr: HirExpression) -> dict[str, MirVar | bool]:
+        if isinstance(expr, HirSlice):
+            return {
+                "start": self._lower_slice_part(expr.start, 0),
+                "stop": self._lower_slice_part(expr.stop, 0),
+                "step": self._lower_slice_part(expr.step, 1),
+                "has_start": expr.start is not None,
+                "has_stop": expr.stop is not None,
+                "has_step": expr.step is not None,
+            }
+        slice_type = self._canonical_type(getattr(expr, "resolved_type", None))
+        if not isinstance(slice_type, HirUnresolvedType) or slice_type.name != "slice":
+            raise TypeError("expected slice index")
+        return {
+            "start": self._lower_slice_field(expr, "start"),
+            "stop": self._lower_slice_field(expr, "stop"),
+            "step": self._lower_slice_field(expr, "step"),
+            "has_start": self._lower_slice_bool_field(expr, "has_start"),
+            "has_stop": self._lower_slice_bool_field(expr, "has_stop"),
+            "has_step": self._lower_slice_bool_field(expr, "has_step"),
+        }
+
+    def _lower_slice_field(self, expr: HirExpression, field_name: str) -> MirVar:
+        attr = HirAttr(obj=copy.deepcopy(expr), name=field_name)
+        attr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        value, _ = self._lower_expr(attr)
+        return value
+
+    def _lower_slice_bool_field(self, expr: HirExpression, field_name: str) -> MirVar:
+        attr = HirAttr(obj=copy.deepcopy(expr), name=field_name)
+        attr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        value, _ = self._lower_expr(attr)
+        return value
 
     def _lower_slice_part(self, expr: HirExpression | None, default_value: int) -> MirVar:
         if expr is not None:
@@ -66,21 +93,15 @@ class LvalueLoweringMixin:
         if not isinstance(obj_type, HirListType):
             return False
         idx = target.index
-        if not isinstance(idx, HirSlice):
+        if not isinstance(idx, HirSlice) and not getattr(target, "_slice_value_subscript", False):
             return False
         list_var, _ = self._lower_expr(target.obj)
-        start_var = self._lower_slice_part(idx.start, 0)
-        stop_var = self._lower_slice_part(idx.stop, 0)
-        step_var = self._lower_slice_part(idx.step, 1)
+        slice_meta = self._lower_slice_index_parts(idx)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LIST_SET_SLICE,
             lhs=MirOperand(kind='var', value=list_var),
             rhs=MirOperand(kind='const', value={
-                "start": start_var,
-                "stop": stop_var,
-                "step": step_var,
-                "has_start": idx.start is not None,
-                "has_stop": idx.stop is not None,
+                **slice_meta,
                 "replacement": value,
                 "elem_type": obj_type.inner,
             }),
@@ -88,6 +109,10 @@ class LvalueLoweringMixin:
         return True
 
     def _lower_lvalue_addr(self, expr: HirExpression) -> MirVar:
+        narrowed = self._match_narrowed_expr_var(expr)
+        if narrowed is not None:
+            return narrowed
+
         if isinstance(expr, HirCrefLoadExpr):
             ref_var, _ = self._lower_expr(expr.source)
             return ref_var
@@ -107,9 +132,6 @@ class LvalueLoweringMixin:
             raise NameError(f"Unknown lvalue during MIR lowering: {expr.name}")
 
         if isinstance(expr, HirAttr):
-            narrowed = self._match_narrowed_expr_var(expr)
-            if narrowed is not None:
-                return narrowed
             narrowed_obj = self._match_narrowed_expr_var(expr.obj)
             if narrowed_obj is not None:
                 obj_var = narrowed_obj
@@ -141,9 +163,6 @@ class LvalueLoweringMixin:
             return ref_var
 
         if isinstance(expr, HirSubscript):
-            narrowed = self._match_narrowed_expr_var(expr)
-            if narrowed is not None:
-                return narrowed
             elem_addr = self._lower_subscript_addr(expr)
             if elem_addr is not None:
                 return elem_addr

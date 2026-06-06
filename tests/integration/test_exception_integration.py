@@ -861,6 +861,15 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_try_requires_except_or_finally_clause(self):
+        with self.assertRaisesRegex(ModuleLoadError, "try statement requires at least one except or finally clause"):
+            compile_source("""
+                def main() -> int64:
+                    try:
+                        return 1
+                    return 0
+            """)
+
     def test_except_binding_message_field_is_readonly(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
@@ -1997,6 +2006,68 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn("new_obj_copy", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "user_exception_cref_subscript_raise"), 93)
+
+    def test_raise_destructible_exception_owned_field_heap_copies_without_moving_source(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Holder:
+                def __init__(self):
+                    self.err = MyError(60)
+
+            def run() -> int64:
+                holder = Holder()
+                try:
+                    raise holder.err
+                except MyError as e:
+                    return e.code + destroyed * 100
+                return 0
+
+            def main() -> int64:
+                value = run()
+                return value + destroyed * 1000
+        """)
+
+        self.assertIn("new_obj_copy", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "destructible_exception_owned_field_copy"), 2160)
+
+    def test_raise_destructible_exception_owned_list_element_heap_copies_without_moving_source(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                def __init__(self, code: int64):
+                    self.code = code
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            def run() -> int64:
+                items: list[MyError] = [MyError(61)]
+                try:
+                    raise items[0]
+                except MyError as e:
+                    return e.code + destroyed * 100
+                return 0
+
+            def main() -> int64:
+                value = run()
+                return value + destroyed * 1000
+        """)
+
+        self.assertIn("new_obj_copy", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "destructible_exception_owned_list_elem_copy"), 3061)
 
     def test_raise_ref_requires_base_exception_subclass(self):
         with self.assertRaises(ModuleLoadError):

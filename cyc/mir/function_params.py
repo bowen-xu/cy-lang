@@ -47,6 +47,7 @@ class FunctionParamLoweringMixin:
         alloc_var = MirVar(name=f"%{param.name}_addr", type=param.type_annotation)
         self._current_func.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
+        borrowed_capture = bool(getattr(param, "_captured_by_value", False))
         if isinstance(param.type_annotation, HirFuncType):
             param_var._callable_env_owned = True
         elif isinstance(param.type_annotation, HirTupleType):
@@ -57,6 +58,8 @@ class FunctionParamLoweringMixin:
             rhs=MirOperand(kind="var", value=alloc_var),
         ))
         self._var_map[param.name] = alloc_var
+        if borrowed_capture:
+            return
         if isinstance(param.type_annotation, HirFuncType):
             self._register_owned_callable(param.name, param.type_annotation)
         self._register_owned_tuple(param.name, param.type_annotation)

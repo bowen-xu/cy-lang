@@ -2,6 +2,7 @@
 
 import copy
 
+from cyc.hir.decorators import DecoratorSemanticError, decorators_mark_overload, validate_decorators
 from cyc.hir.class_layout import class_linearization
 from cyc.hir.nodes import *
 from cyc.hir.protocol_defaults import protocol_default_function
@@ -18,6 +19,8 @@ class BodyNameResolutionMixin:
                 return
             self._resolve_function_body(node)
         elif isinstance(node, HirClass):
+            if getattr(node, "_imported_dependency", False):
+                return
             self._resolve_class_body(node)
         elif isinstance(node, HirProtocol):
             self._resolve_protocol_body(node)
@@ -45,7 +48,7 @@ class BodyNameResolutionMixin:
             self._current_scope.define(param.name, decl)
         self._resolve_type_exprs(func.return_type)
 
-        if "overload" in func.decorators:
+        if decorators_mark_overload(getattr(func, "decorator_calls", [])):
             func._is_overload = True
 
         self._resolve_body_with_outer_read_marker(func.body, set())
@@ -56,6 +59,7 @@ class BodyNameResolutionMixin:
         self._current_scope = prev_scope
 
     def _resolve_class_body(self, cls: HirClass):
+        self._validate_class_decorators(cls)
         prev_scope = self._current_scope
         cls.scope = HirScope(parent=prev_scope)
         self._current_scope = cls.scope
@@ -64,7 +68,7 @@ class BodyNameResolutionMixin:
 
         for member in cls.members:
             if isinstance(member, HirFunction):
-                self._register_function_binding(cls.scope, member)
+                self._register_function_binding(cls.scope, member, context="class method")
             elif isinstance(member, HirAssociatedTypeDecl):
                 self._resolve_type_exprs(member.type_annotation)
             elif isinstance(member, HirVarDecl):
@@ -138,9 +142,10 @@ class BodyNameResolutionMixin:
 
     def _validate_non_module_function(self, func: HirFunction, *, context: str):
         source_name = func.source_name or func.name
+        self._validate_function_decorators(func, context=context)
         if context != "local function":
             return
-        if "overload" in func.decorators:
+        if decorators_mark_overload(getattr(func, "decorator_calls", [])):
             raise self._name_error(f"@overload function {source_name} must be defined at module or class level")
         if func.generic_params:
             raise self._name_error(f"Generic function {source_name} must be defined at module or class level")
@@ -152,6 +157,26 @@ class BodyNameResolutionMixin:
         existing = self._current_scope.lookup_local(source_name)
         if isinstance(existing, HirFunction):
             raise self._name_error(f"Local function {source_name} cannot redefine another local function")
+
+    def _validate_class_decorators(self, cls: HirClass) -> None:
+        try:
+            validate_decorators(
+                getattr(cls, "decorator_calls", []),
+                target="class",
+                display_name=cls.name,
+            )
+        except DecoratorSemanticError as exc:
+            raise self._name_error(str(exc)) from exc
+
+    def _validate_function_decorators(self, func: HirFunction, *, context: str) -> None:
+        try:
+            validate_decorators(
+                getattr(func, "decorator_calls", []),
+                target=context,
+                display_name=func.source_name or func.name,
+            )
+        except DecoratorSemanticError as exc:
+            raise self._name_error(str(exc)) from exc
 
     def _resolve_var_decl(self, decl: HirVarDecl):
         self._resolve_type_exprs(decl.type_annotation)

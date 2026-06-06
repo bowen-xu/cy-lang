@@ -1,6 +1,7 @@
 """Function-level state management for HIR type inference."""
 
 from cyc.grounding.grounding_space import grounding_for_module
+from cyc.hir.decorators import decorators_mark_const_method
 from cyc.hir.nodes import HirFunction, HirIListType, HirListType
 
 
@@ -70,7 +71,7 @@ class FunctionInferenceMixin:
         self._assigned = set(self._module_assigned)
         self._deleted_refs = set()
         self._current_generic_params = func.generic_params
-        self._const_method_self = "const" in getattr(func, "decorators", [])
+        self._const_method_self = decorators_mark_const_method(getattr(func, "decorator_calls", []))
         self._except_depth = 0
         self._match_narrowing_stack = []
         self._current_function = func
@@ -85,6 +86,7 @@ class FunctionInferenceMixin:
         for param in func.params:
             if param.type_annotation:
                 original_param_type = self._resolve_type(param.type_annotation)
+                param._surface_type_annotation = original_param_type
                 if isinstance(original_param_type, HirIListType):
                     original_param_type = HirListType(inner=original_param_type.inner)
                 param._protocol_annotation = original_param_type if self._is_protocol_type(original_param_type) else None

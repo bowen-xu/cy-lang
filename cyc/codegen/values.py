@@ -90,6 +90,8 @@ class LLVMValueCodegenMixin:
     def _coerce_value_to_type(self, value: ll.Value, target_type: ll.Type) -> ll.Value:
         if value.type == target_type:
             return value
+        if isinstance(value.type, ll.VoidType) and not isinstance(target_type, ll.VoidType):
+            return ll.Constant(target_type, None) if hasattr(target_type, "pointee") else ll.Constant(target_type, 0)
         if isinstance(value.type, ll.LiteralStructType) and isinstance(target_type, ll.LiteralStructType):
             if str(value.type) == str(target_type):
                 return value

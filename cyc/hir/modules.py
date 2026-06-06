@@ -201,6 +201,7 @@ def _tag_module_origin(hir_module: HirModule) -> None:
 
 def _predeclare_signature_scope(hir_module: HirModule) -> None:
     resolver = NameResolver()
+    resolver._skip_decorator_validation = True
     resolver._prepare_overload_metadata(hir_module)
     scope = HirScope(parent=None)
     hir_module.scope = scope

@@ -44,7 +44,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         if isinstance(ret_type, ll.VoidType):
             ret_type = ll.VoidType()
         arg_types = [ll.PointerType(self._int8)]
-        arg_types.extend(self._llvm_type(param) for param in hir_type.params)
+        arg_types.extend(self._llvm_param_type(param) for param in hir_type.params)
         arg_types.append(self._llvm_type(exception_state_param_type()))
         return ll.FunctionType(ret_type, arg_types)
 
@@ -66,9 +66,15 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         ret_type = self._llvm_type(hir_type.return_type)
         if isinstance(ret_type, ll.VoidType):
             ret_type = ll.VoidType()
-        arg_types = [self._llvm_type(param) for param in hir_type.params]
+        arg_types = [self._llvm_param_type(param) for param in hir_type.params]
         arg_types.append(self._llvm_type(exception_state_param_type()))
         return ll.FunctionType(ret_type, arg_types)
+
+    def _llvm_param_type(self, hir_type) -> ll.Type:
+        llvm_type = self._llvm_type(hir_type)
+        if isinstance(llvm_type, ll.VoidType):
+            return self._int8
+        return llvm_type
 
     def _alloc_local_exception_state(
         self,

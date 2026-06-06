@@ -142,7 +142,7 @@ class LifetimeLoweringMixin:
     def _lower_placement_new_object_expr(self, expr: HirNewExpr):
         class_name = self._class_name_from_type(expr.target_type)
         if class_name is None:
-            raise TypeError("placement new currently supports only class types")
+            raise TypeError("placement new currently supports only class types or array[T, N]")
 
         placement_type = self._canonical_type(getattr(expr.placement, "resolved_type", None))
         if isinstance(placement_type, HirRefType):
@@ -180,7 +180,7 @@ class LifetimeLoweringMixin:
     def _lower_new_object_expr(self, expr: HirNewExpr):
         class_name = self._class_name_from_type(expr.target_type)
         if class_name is None:
-            raise TypeError("new currently supports only class types")
+            raise TypeError("new currently supports only class types or array[T, N]")
 
         ctor = getattr(expr, "resolved_ctor", None)
         ctor_args = list(expr.args)

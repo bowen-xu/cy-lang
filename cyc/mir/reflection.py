@@ -16,7 +16,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
-from cyc.mir.exception_abi import except_binding_state_slot
+from cyc.mir.exception_abi import except_binding_object_slots
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -182,17 +182,17 @@ class ReflectionLoweringMixin:
 
     def _lower_except_exception_type_expr(self, expr: HirTypeExpr) -> tuple[MirVar, Any]:
         except_decl = getattr(expr.expr, "resolved_def", None)
-        slot = except_binding_state_slot(except_decl, "type_id")
-        if slot is None:
+        slots = except_binding_object_slots(except_decl)
+        if slots is None:
             raise TypeError("except binding is missing exception type slot")
-        return self._load_int64(slot, f"{expr.expr.name}_runtime_type"), expr.resolved_type
+        return self._load_int64(slots.type_id, f"{expr.expr.name}_runtime_type"), expr.resolved_type
 
     def _lower_except_exception_isinstance_expr(self, expr: HirIsinstance) -> tuple[MirVar, Any]:
         except_decl = getattr(expr.expr, "resolved_def", None)
-        slot = except_binding_state_slot(except_decl, "type_id")
-        if slot is None:
+        slots = except_binding_object_slots(except_decl)
+        if slots is None:
             raise TypeError("except binding is missing exception type slot")
-        exc_type_value = self._load_int64(slot, f"{expr.expr.name}_isinstance_type")
+        exc_type_value = self._load_int64(slots.type_id, f"{expr.expr.name}_isinstance_type")
         target_name = getattr(self._canonical_type(expr.type), "name", None)
         if target_name is None or (target_name not in BUILTIN_EXCEPTIONS and target_name not in getattr(self, "_class_fields", {})):
             return self._const_bool_reflection_var("is_inst", 0, expr.resolved_type), None

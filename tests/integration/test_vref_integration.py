@@ -561,6 +561,35 @@ class VrefIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "protocol_inherited_default"), 16)
 
+    def test_protocol_child_default_overrides_parent_default_method(self):
+        module, ir = compile_source("""
+            protocol Scored:
+                def score(self) -> int64:
+                    return 9
+
+            protocol Ranked(Scored):
+                def score(self) -> int64:
+                    return 40
+
+                def rank(self) -> int64
+
+            class Entry:
+                def __init__(self):
+                    pass
+
+                def rank(self) -> int64:
+                    return 2
+
+            def main() -> int64:
+                e = Entry()
+                r: Ranked = e
+                return r.score() + r.rank()
+        """)
+
+        self.assertIn('cy_protocol_default_Ranked_score', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "protocol_child_default_override"), 42)
+
     def test_protocol_associated_type_requirement_is_satisfied_by_class_binding(self):
         module, ir = compile_source("""
             protocol Container:
@@ -1266,7 +1295,7 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "variant_ref_second_nominal_base"), 40)
 
     def test_class_rejects_duplicate_fields_from_multiple_bases(self):
-        with self.assertRaises(ModuleLoadError):
+        with self.assertRaisesRegex(ModuleLoadError, "inherits field value from both A and B"):
             compile_source("""
                 class A:
                     def __init__(self):

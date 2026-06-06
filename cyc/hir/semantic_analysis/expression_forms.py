@@ -14,6 +14,7 @@ class ExpressionFormInferenceMixin:
     """Infer concrete expression forms used by the main expression dispatcher."""
 
     def _infer_ref_expr(self, expr: HirRefExpr):
+        expr.target = self._normalize_lvalue_candidate(expr.target)
         if not self._is_lvalue_expr(expr.target):
             raise self._type_error_cls("ref(...) target must be an addressable lvalue")
         self._infer_expr(expr.target)
@@ -27,6 +28,7 @@ class ExpressionFormInferenceMixin:
         expr.resolved_type = HirRefType(inner=expr.target.resolved_type or HirUnresolvedType(name="?"))
 
     def _infer_cref_expr(self, expr: HirCrefExpr):
+        expr.target = self._normalize_lvalue_candidate(expr.target)
         if not self._is_lvalue_expr(expr.target):
             raise self._type_error_cls("cref(...) target must be an addressable lvalue")
         self._infer_expr(expr.target)
@@ -161,6 +163,17 @@ class ExpressionFormInferenceMixin:
             self._infer_slice(idx)
             if isinstance(obj_type, HirListType):
                 expr.resolved_type = obj_type
+                return
+            getitem = self._resolve_sequence_getitem(obj_type, expr)
+            if getitem is not None:
+                expr.resolved_func = getitem
+                expr.resolved_type = self._sequence_item_type(getitem.return_type)
+                return
+            raise self._type_error_cls(f"Slice subscript is not supported for {obj_type}")
+        if self._is_slice_type(self._resolve_type(idx.resolved_type)):
+            if isinstance(obj_type, HirListType):
+                expr.resolved_type = obj_type
+                expr._slice_value_subscript = True
                 return
             getitem = self._resolve_sequence_getitem(obj_type, expr)
             if getitem is not None:

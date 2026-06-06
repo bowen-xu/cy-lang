@@ -198,7 +198,9 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         generic_params: list[HirGenericParam] | None = None,
     ) -> HirExpression:
         if param.type_annotation and arg.resolved_type:
-            param_type = self._resolve_type(param.type_annotation)
+            param_type = self._resolve_type(
+                getattr(param, "_surface_type_annotation", None) or param.type_annotation
+            )
             generic_params = generic_params if generic_params is not None else self._current_generic_params
             if isinstance(param_type, HirUnresolvedType) and any(generic.name == param_type.name for generic in generic_params):
                 return arg
@@ -217,9 +219,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             list_type = HirListType(inner=expected_type.inner)
             if isinstance(expr, HirListLiteral):
                 return self._infer_storage_expr(expr, list_type)
-            expr = self._coerce_cref_rvalue(expr, list_type)
-            self._check_assignable(list_type, expr.resolved_type)
-            return expr
+            raise self._type_error_cls("ilist[T] parameter expects a list literal")
         if self._is_protocol_type(expected_type):
             return self._coerce_protocol_value(expected_type, expr)
         if isinstance(expected_type, HirCrefType):

@@ -100,22 +100,37 @@ class StatementInferenceMixin:
         return value
 
     def _infer_attr_assignment(self, target: HirAttr, value: HirExpression) -> HirExpression:
-        self._infer_expr(target)
         declared_type = getattr(target, "_declared_target_type", None)
         if declared_type is not None:
-            existing_type = self._resolve_type(target.resolved_type)
-            target_type = self._storage_type_context(declared_type)
-            if not (isinstance(existing_type, HirUnresolvedType) and existing_type.name == "?"):
-                self._check_assignable(existing_type, target_type)
-                self._check_assignable(target_type, existing_type)
-            target.resolved_type = target_type
+            target_type = self._protocol_storage_type(self._storage_type_context(declared_type))
+            self._infer_expr(target.obj)
+            cls = self._class_for_attr_assignment_target(target)
+            if cls is not None:
+                target.resolved_type = self._record_external_class_field(cls, target.name, target_type)
+                target_type = target.resolved_type
+            else:
+                self._infer_expr(target)
+                existing_type = self._resolve_type(target.resolved_type)
+                if not (isinstance(existing_type, HirUnresolvedType) and existing_type.name == "?"):
+                    self._check_assignable(existing_type, target_type)
+                    self._check_assignable(target_type, existing_type)
+                target.resolved_type = target_type
         else:
+            self._infer_expr(target)
             target_type = self._resolve_type(target.resolved_type)
         if isinstance(target_type, HirUnresolvedType) and target_type.name == "?":
             return value
         value = self._coerce_storage_value(value, target_type)
         self._check_assignable(target_type, value.resolved_type)
         return value
+
+    def _class_for_attr_assignment_target(self, target: HirAttr) -> HirClass | None:
+        obj_type = self._resolve_type(target.obj.resolved_type)
+        if isinstance(obj_type, (HirRefType, HirCrefType)):
+            obj_type = self._resolve_type(obj_type.inner)
+        if isinstance(obj_type, HirUnresolvedType):
+            return self._classes.get(obj_type.name)
+        return None
 
     def _infer_tuple_assignment(self, target: HirTupleLiteral, value: HirExpression) -> None:
         if not isinstance(value.resolved_type, HirTupleType):
@@ -161,6 +176,16 @@ class StatementInferenceMixin:
         self._mark_ref_reassigned(target_expr.name)
 
     def _infer_subscript_assignment(self, target: HirSubscript, value: HirExpression) -> HirExpression:
+        self._infer_expr(target.obj)
+        self._infer_expr(target.index)
+        if isinstance(target.index, HirSlice):
+            self._infer_slice(target.index)
+        obj_type = self._resolve_type(target.obj.resolved_type)
+        setitem = self._resolve_sequence_setitem(obj_type, target, value)
+        if setitem is not None:
+            target.resolved_setitem = setitem
+            target.resolved_type = value.resolved_type
+            return value
         self._infer_expr(target)
         if getattr(target, "resolved_func", None) is not None:
             getitem_return = self._resolve_type(target.resolved_func.return_type)
@@ -174,13 +199,14 @@ class StatementInferenceMixin:
                 self._check_assignable(existing_type, target_type)
                 self._check_assignable(target_type, existing_type)
             target.resolved_type = target_type
-        if isinstance(target.index, HirSlice):
+        if isinstance(target.index, HirSlice) or self._is_slice_type(self._resolve_type(target.index.resolved_type)):
             target_type = self._resolve_type(target.resolved_type)
             value_type = self._resolve_type(value.resolved_type)
             if not isinstance(target_type, HirListType) or not isinstance(value_type, HirListType):
                 raise self._type_error_cls("Slice assignment currently requires list[T] = list[T]")
             self._check_assignable(target_type, value_type)
-            self._check_simple_slice_assignment(target.index)
+            if isinstance(target.index, HirSlice):
+                self._check_simple_slice_assignment(target.index)
             return value
         obj_type = self._resolve_type(target.obj.resolved_type)
         if isinstance(obj_type, HirDictType):

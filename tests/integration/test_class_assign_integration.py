@@ -1,3 +1,4 @@
+import re
 import unittest
 
 from cyc.support import jit_execute, link_support_into_module
@@ -5,6 +6,26 @@ from tests.integration.ref_model_helpers import compile_source, ir_block, ir_fun
 
 
 class ClassAssignIntegrationTests(unittest.TestCase):
+    def assertAssignCall(self, ir: str, target: str, source: str):
+        assign_lines = [
+            line.strip()
+            for line in ir.splitlines()
+            if line.strip().startswith('call void @"Box____assign__"')
+        ]
+        for line in assign_lines:
+            if f'{{i64}}* {target}, ' not in line:
+                continue
+            if f'{{i64}}* {source}' in line:
+                return
+            temp_match = re.search(r', \{i64\}\* (%"[^"]+"),', line)
+            if temp_match is None:
+                continue
+            temp = temp_match.group(1)
+            source_gep = f'{temp} = getelementptr {{i64}}, {{i64}}* {source}, i64 0'
+            if source_gep in ir:
+                return
+        self.fail(f"missing Box.__assign__ call from {source} to {target}")
+
     def test_class_value_copy_initialization_calls_assign_method(self):
         module, ir = compile_source("""
             class Box:
@@ -20,7 +41,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
                 return b.value
         """)
 
-        self.assertIn('call void @"Box____assign__"({i64}* %"b_addr", {i64}* %"a_addr"', ir)
+        self.assertAssignCall(ir, '%"b_addr"', '%"a_addr"')
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_copy_init"), 15)
 
@@ -40,6 +61,57 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_raw_copy"), 5)
 
+    def test_typed_attr_assignment_can_introduce_class_field(self):
+        module, ir = compile_source("""
+            class Box:
+                def touch(self) -> int64:
+                    return 0
+
+            def main() -> int64:
+                box = Box()
+                box.value: int64 = 4
+                return box.value + 3
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_attr_declares_field"), 7)
+
+    def test_typed_attr_assignment_can_introduce_variant_class_field(self):
+        module, ir = compile_source("""
+            class Box:
+                def touch(self) -> int64:
+                    return 0
+
+            def main() -> int64:
+                box = Box()
+                box.value: int64 | float64 = 1
+                box.value = 2.5
+                if isinstance(box.value, float64):
+                    return 8
+                return 1
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_attr_declares_variant_field"), 8)
+
+    def test_typed_attr_assignment_preserves_generic_variant_field_layout(self):
+        module, ir = compile_source("""
+            class Box[T]:
+                def touch(self) -> int64:
+                    return 0
+
+            def main() -> int64:
+                box = Box[int64]()
+                box.value: int64 | float64 = 1
+                box.value = 2.5
+                if isinstance(box.value, float64):
+                    return 12
+                return 1
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_attr_generic_variant_field"), 12)
+
     def test_class_value_name_assignment_calls_assign_method(self):
         module, ir = compile_source("""
             class Box:
@@ -56,7 +128,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
                 return b.value
         """)
 
-        self.assertIn('call void @"Box____assign__"({i64}* %"b_addr", {i64}* %"a_addr"', ir)
+        self.assertAssignCall(ir, '%"b_addr"', '%"a_addr"')
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_name_assignment"), 21)
 
@@ -81,7 +153,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         """)
 
         take_ir = ir[ir.index('define i64 @"take"'):]
-        self.assertIn('call void @"Box____assign__"({i64}* %"x_addr", {i64}* %"x"', take_ir)
+        self.assertAssignCall(take_ir, '%"x_addr"', '%"x"')
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_value_parameter"), 32)
 
@@ -125,7 +197,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
                 return g.value
         """)
 
-        self.assertIn('call void @"Box____assign__"({i64}* @"case__g", {i64}* %"local_addr"', ir)
+        self.assertAssignCall(ir, '@"case__g"', '%"local_addr"')
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "global_class_assign"), 15)
 
