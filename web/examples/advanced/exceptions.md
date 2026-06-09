@@ -13,7 +13,7 @@ concepts:
 
 `raise` 用于报告异常路径。右侧的 `checked_div` 在除数为零时抛出 `ValueError("divide by zero")`，而不是返回一个看起来像正常结果的数值。
 
-```python
+```cy
 if b == 0:
     raise ValueError("divide by zero")
 ```

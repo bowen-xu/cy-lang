@@ -15,7 +15,7 @@ concepts:
 
 右侧的 `Speaker` 要求实现：
 
-```python
+```cy
 def speak(self) -> str
 ```
 

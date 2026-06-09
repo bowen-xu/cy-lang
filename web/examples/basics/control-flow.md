@@ -15,7 +15,7 @@ Cy 的 `if / elif / else` 写法接近 Python。条件表达式必须产生布�
 
 右侧示例把分数转换成等级：
 
-```python
+```cy
 if score >= 90:
     return "A"
 elif score >= 60:

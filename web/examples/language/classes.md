@@ -13,7 +13,7 @@ concepts:
 
 Cy 的 `class` 同时描述对象的字段和方法。右侧的 `Counter` 有一个 `value: int64` 字段，并通过 `__init__` 初始化它。
 
-```python
+```cy
 class Counter:
     value: int64
 

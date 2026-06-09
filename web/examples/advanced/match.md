@@ -23,7 +23,7 @@ concepts:
 
 Cy 的 pattern 不只匹配字面量和类型，也能拆 tuple 和 class：
 
-```python
+```cy
 case (int64 as head, (int64 as left, int64 as right)):
 ```
 

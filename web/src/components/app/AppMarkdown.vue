@@ -5,9 +5,25 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import {
+  cyBuiltinKeywords,
+  cyKeywords,
+  cyLiterals,
+  cyOperatorKeywords,
+  cyOperators,
+  cyTypeKeywords
+} from '@/editor/cyMonarch.generated';
+
 const props = defineProps<{
   source: string;
 }>();
+
+const cyKeywordSet = new Set<string>(cyKeywords);
+const cyOperatorKeywordSet = new Set<string>(cyOperatorKeywords);
+const cyBuiltinKeywordSet = new Set<string>(cyBuiltinKeywords);
+const cyLiteralSet = new Set<string>(cyLiterals);
+const cyTypeKeywordSet = new Set<string>(cyTypeKeywords);
+const cyOperatorList = [...cyOperators].sort((left, right) => right.length - left.length);
 
 const html = computed(() => renderMarkdown(props.source));
 
@@ -17,6 +33,7 @@ function renderMarkdown(source: string): string {
   let paragraph: string[] = [];
   let list: string[] = [];
   let code: string[] = [];
+  let codeLanguage = '';
   let inCode = false;
 
   function flushParagraph(): void {
@@ -36,8 +53,14 @@ function renderMarkdown(source: string): string {
   }
 
   function flushCode(): void {
-    blocks.push(`<pre><code>${escapeHtml(code.join('\n'))}</code></pre>`);
+    const sourceCode = code.join('\n');
+    const languageClass = codeLanguage ? ` language-${escapeAttribute(codeLanguage)}` : '';
+    const renderedCode = codeLanguage === 'cy'
+      ? highlightCyCode(sourceCode)
+      : escapeHtml(sourceCode);
+    blocks.push(`<pre class="app-markdown__code-block${languageClass}"><code class="${languageClass.trim()}">${renderedCode}</code></pre>`);
     code = [];
+    codeLanguage = '';
   }
 
   for (const line of lines) {
@@ -48,6 +71,7 @@ function renderMarkdown(source: string): string {
       } else {
         flushParagraph();
         flushList();
+        codeLanguage = line.slice(3).trim().split(/\s+/)[0] ?? '';
         inCode = true;
       }
       continue;
@@ -99,6 +123,111 @@ function renderInline(value: string): string {
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 }
 
+function highlightCyCode(source: string): string {
+  let rendered = '';
+  let index = 0;
+
+  while (index < source.length) {
+    const char = source[index];
+    const nextThree = source.slice(index, index + 3);
+
+    if (char === '#') {
+      const end = source.indexOf('\n', index);
+      const stop = end === -1 ? source.length : end;
+      rendered += tokenSpan('comment', source.slice(index, stop));
+      index = stop;
+      continue;
+    }
+
+    if (nextThree === '"""' || nextThree === "'''") {
+      const quote = nextThree;
+      const end = source.indexOf(quote, index + 3);
+      const stop = end === -1 ? source.length : end + 3;
+      rendered += tokenSpan('string', source.slice(index, stop));
+      index = stop;
+      continue;
+    }
+
+    if (char === '"' || char === "'") {
+      const stop = readQuotedString(source, index, char);
+      rendered += tokenSpan('string', source.slice(index, stop));
+      index = stop;
+      continue;
+    }
+
+    const number = source.slice(index).match(/^(?:0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+|\d*\.\d+(?:[eE][+-]?\d+)?|\d+[eE][+-]?\d+|\d+)/);
+    if (number) {
+      rendered += tokenSpan('number', number[0]);
+      index += number[0].length;
+      continue;
+    }
+
+    const identifier = source.slice(index).match(/^[A-Za-z_]\w*/);
+    if (identifier) {
+      const word = identifier[0];
+      rendered += tokenSpan(cyTokenClass(word), word);
+      index += word.length;
+      continue;
+    }
+
+    const operator = cyOperatorList.find((candidate) => source.startsWith(candidate, index));
+    if (operator) {
+      rendered += tokenSpan('operator', operator);
+      index += operator.length;
+      continue;
+    }
+
+    if ('{}[]()'.includes(char)) {
+      rendered += tokenSpan('delimiter', char);
+      index += 1;
+      continue;
+    }
+
+    rendered += escapeHtml(char);
+    index += 1;
+  }
+
+  return rendered;
+}
+
+function readQuotedString(source: string, start: number, quote: string): number {
+  let index = start + 1;
+  while (index < source.length) {
+    if (source[index] === '\\') {
+      index += 2;
+      continue;
+    }
+    if (source[index] === quote) {
+      return index + 1;
+    }
+    index += 1;
+  }
+  return source.length;
+}
+
+function cyTokenClass(word: string): string {
+  if (cyKeywordSet.has(word)) {
+    return 'keyword';
+  }
+  if (cyOperatorKeywordSet.has(word)) {
+    return 'operator-keyword';
+  }
+  if (cyBuiltinKeywordSet.has(word)) {
+    return 'builtin';
+  }
+  if (cyLiteralSet.has(word)) {
+    return 'literal';
+  }
+  if (cyTypeKeywordSet.has(word)) {
+    return 'type';
+  }
+  return 'identifier';
+}
+
+function tokenSpan(token: string, value: string): string {
+  return `<span class="cy-md-token cy-md-token--${token}">${escapeHtml(value)}</span>`;
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -106,6 +235,10 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function escapeAttribute(value: string): string {
+  return value.replace(/[^\w-]/g, '');
 }
 </script>
 
@@ -178,6 +311,42 @@ function escapeHtml(value: string): string {
   color: #d8e4ec;
   font-size: 13px;
   line-height: 1.6;
+}
+
+.app-markdown :deep(.cy-md-token--keyword) {
+  color: #77d5ff;
+  font-weight: 700;
+}
+
+.app-markdown :deep(.cy-md-token--operator-keyword),
+.app-markdown :deep(.cy-md-token--operator) {
+  color: #d8a7ff;
+}
+
+.app-markdown :deep(.cy-md-token--builtin) {
+  color: #8df0d8;
+}
+
+.app-markdown :deep(.cy-md-token--type) {
+  color: #f2d277;
+}
+
+.app-markdown :deep(.cy-md-token--literal),
+.app-markdown :deep(.cy-md-token--number) {
+  color: #ffb88a;
+}
+
+.app-markdown :deep(.cy-md-token--string) {
+  color: #f2d277;
+}
+
+.app-markdown :deep(.cy-md-token--comment) {
+  color: #718195;
+  font-style: italic;
+}
+
+.app-markdown :deep(.cy-md-token--delimiter) {
+  color: #9fb0c0;
 }
 
 .app-markdown :deep(strong) {

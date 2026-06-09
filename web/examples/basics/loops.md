@@ -19,7 +19,7 @@ concepts:
 
 `while` 适合循环次数不完全由集合或 range 决定的场景。右侧示例中，`n` 每轮减一，直到条件 `n > 0` 不再成立。
 
-```python
+```cy
 while n > 0:
     print("count", n)
     n = n - 1

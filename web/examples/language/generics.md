@@ -15,7 +15,7 @@ concepts:
 
 右侧示例：
 
-```python
+```cy
 def identity[T](x: T) -> T:
     return x
 ```

@@ -15,7 +15,7 @@ Cy 中，局部变量通常在第一次赋值时被定义。右侧示例里的 `
 
 当你希望类型表面更明确，或者需要固定存储类型时，可以写显式标注：
 
-```python
+```cy
 count: int64 = 40
 name: str = "Cy"
 ok: bool = count + step == 42
@@ -27,7 +27,7 @@ ok: bool = count + step == 42
 
 `const[T]` 表示编译期常量。它适合保存数组长度、配置开关、固定比例等必须在编译期求值的值：
 
-```python
+```cy
 TARGET: const[int64] = 42
 ```
 

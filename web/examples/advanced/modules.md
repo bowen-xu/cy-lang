@@ -19,7 +19,7 @@ Cy 的模块系统按文件组织代码。`import math` 会查找 `math.cy` 或 
 
 入口模块会注入：
 
-```python
+```cy
 __name__ = "__main__"
 ```
 

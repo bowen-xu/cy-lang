@@ -13,7 +13,7 @@ concepts:
 
 Cy 用特殊方法把运算符映射到普通方法调用。右侧示例里的 `Vec.__add__` 对应 `+`：
 
-```python
+```cy
 def __add__(self, other: Vec) -> Vec:
     return Vec(self.x + other.x, self.y + other.y)
 ```
