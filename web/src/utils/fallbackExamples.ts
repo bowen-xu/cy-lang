@@ -1,13 +1,19 @@
+import lessonIndex from '../../examples/learn.index.json';
 import type { LessonExample } from '@/types/learn';
 
-interface LessonMeta {
-  title?: string;
-  summary?: string;
-  section?: string;
+interface LessonIndex {
+  sections: Array<{
+    title: string;
+    items: string[];
+  }>;
+}
+
+interface MarkdownLessonMeta {
+  title: string;
+  summary: string;
   guideSection?: string;
-  order?: number;
-  concepts?: string[];
-  lessons?: Record<string, Omit<LessonMeta, 'lessons'>>;
+  code: string;
+  concepts: string[];
 }
 
 const sourceModules = import.meta.glob('../../examples/**/*.cy', {
@@ -16,53 +22,94 @@ const sourceModules = import.meta.glob('../../examples/**/*.cy', {
   import: 'default'
 }) as Record<string, string>;
 
-const metaModules = import.meta.glob('../../examples/**/lesson.json', {
+const markdownModules = import.meta.glob('../../examples/**/*.md', {
   eager: true,
+  query: '?raw',
   import: 'default'
-}) as Record<string, LessonMeta>;
+}) as Record<string, string>;
 
-function titleFromFilename(filename: string): string {
-  return filename
-    .replace(/\.cy$/, '')
-    .split(/[-_]/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
-}
+function parseMarkdownLesson(raw: string, markdownPath: string): { meta: MarkdownLessonMeta; body: string } {
+  const match = raw.match(/^---\n([\s\S]*?)\n---\n?/);
+  if (!match) {
+    throw new Error(`${markdownPath} 缺少 front matter`);
+  }
 
-function normalizePath(path: string): string {
-  return path.replace('../../examples/', '');
-}
+  const data: Record<string, string | string[]> = {};
+  const lines = match[1].split('\n');
 
-function metaFor(path: string): LessonMeta {
-  const dir = path.split('/').slice(0, -1).join('/');
-  const filename = path.split('/').at(-1) ?? path;
-  const modulePath = `../../examples/${dir}/lesson.json`;
-  const dirMeta = metaModules[modulePath] ?? {};
-  return dirMeta.lessons?.[filename] ?? dirMeta;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (!line.trim()) {
+      continue;
+    }
+
+    const scalar = line.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
+    if (!scalar) {
+      throw new Error(`${markdownPath} front matter 语法错误: ${line}`);
+    }
+
+    const [, key, value] = scalar;
+    if (value !== '') {
+      data[key] = value;
+      continue;
+    }
+
+    const items: string[] = [];
+    while (lines[index + 1]?.startsWith('  - ')) {
+      index += 1;
+      items.push(lines[index].slice(4));
+    }
+    data[key] = items;
+  }
+
+  for (const key of ['title', 'summary', 'code'] as const) {
+    if (typeof data[key] !== 'string' || !data[key]) {
+      throw new Error(`${markdownPath} front matter 缺少 ${key}`);
+    }
+  }
+
+  return {
+    meta: {
+      title: String(data.title),
+      summary: String(data.summary),
+      guideSection: typeof data.guideSection === 'string' ? data.guideSection : String(data.title),
+      code: String(data.code),
+      concepts: Array.isArray(data.concepts) ? data.concepts : []
+    },
+    body: raw.slice(match[0].length).trimEnd()
+  };
 }
 
 export function loadFallbackExamples(): LessonExample[] {
-  return Object.entries(sourceModules)
-    .map(([modulePath, source], index) => {
-      const relativePath = normalizePath(modulePath);
-      const filename = relativePath.split('/').at(-1) ?? relativePath;
-      const meta = metaFor(relativePath);
-      const directoryPath = relativePath.split('/').slice(0, -1).join('/');
-      const directoryMeta = metaModules[`../../examples/${directoryPath}/lesson.json`] ?? {};
-      const section = meta.section ?? directoryMeta.section ?? relativePath.split('/')[0] ?? 'Examples';
+  const examples: LessonExample[] = [];
 
-      return {
-        id: relativePath.replace(/\.cy$/, ''),
-        title: meta.title ?? titleFromFilename(filename),
-        summary: meta.summary ?? '运行该示例，查看 Cy 编译器返回的标准输出、错误信息和退出码。',
-        section,
-        guideSection: meta.guideSection ?? meta.title ?? titleFromFilename(filename),
-        order: meta.order ?? index + 100,
-        path: relativePath,
-        concepts: meta.concepts ?? ['编辑当前示例代码', '可随时还原为示例原始内容', '查看编译输出和进程退出码'],
+  for (const section of (lessonIndex as LessonIndex).sections) {
+    for (const markdownItem of section.items) {
+      const markdown = markdownModules[`../../examples/${markdownItem}`];
+      if (!markdown) {
+        throw new Error(`${markdownItem} 不存在`);
+      }
+
+      const { meta, body } = parseMarkdownLesson(markdown, markdownItem);
+      const source = sourceModules[`../../examples/${meta.code}`];
+      if (!source) {
+        throw new Error(`${markdownItem} 指向的 ${meta.code} 不存在`);
+      }
+
+      examples.push({
+        id: meta.code.replace(/\.cy$/, ''),
+        title: meta.title,
+        summary: meta.summary,
+        section: section.title,
+        guideSection: meta.guideSection ?? meta.title,
+        order: examples.length + 1,
+        path: meta.code,
+        concepts: meta.concepts,
+        markdown: body,
         defaultSource: source.trimEnd()
-      };
-    })
-    .sort((a, b) => a.order - b.order || a.path.localeCompare(b.path));
+      });
+    }
+  }
+
+  return examples;
 }

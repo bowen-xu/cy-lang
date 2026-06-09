@@ -1,0 +1,42 @@
+{
+  "sections": [
+    {
+      "title": "入门",
+      "items": [
+        "quick-start/hello.md"
+      ]
+    },
+    {
+      "title": "基础语法",
+      "items": [
+        "basics/variables.md",
+        "basics/literals.md",
+        "basics/collections.md",
+        "basics/control-flow.md",
+        "basics/loops.md"
+      ]
+    },
+    {
+      "title": "语言特性",
+      "items": [
+        "language/functions.md",
+        "language/generics.md",
+        "language/classes.md",
+        "language/operators.md",
+        "language/closures.md",
+        "language/reflection.md",
+        "language/protocols.md"
+      ]
+    },
+    {
+      "title": "进阶主题",
+      "items": [
+        "advanced/references.md",
+        "advanced/variants.md",
+        "advanced/match.md",
+        "advanced/exceptions.md",
+        "advanced/modules.md"
+      ]
+    }
+  ]
+}

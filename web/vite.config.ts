@@ -1,17 +1,22 @@
 import vue from '@vitejs/plugin-vue';
 import { spawn } from 'node:child_process';
-import { mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { join, relative, resolve, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
-interface LessonMeta {
-  title?: string;
-  summary?: string;
-  section?: string;
+interface LessonIndex {
+  sections: Array<{
+    title: string;
+    items: string[];
+  }>;
+}
+
+interface MarkdownLessonMeta {
+  title: string;
+  summary: string;
   guideSection?: string;
-  order?: number;
-  concepts?: string[];
-  lessons?: Record<string, Omit<LessonMeta, 'lessons'>>;
+  code: string;
+  concepts: string[];
 }
 
 const webRoot = __dirname;
@@ -36,65 +41,90 @@ async function readRequestBody(request: import('node:http').IncomingMessage): Pr
   return raw ? JSON.parse(raw) as Record<string, unknown> : {};
 }
 
-function titleFromFilename(filename: string): string {
-  return filename
-    .replace(/\.cy$/, '')
-    .split(/[-_]/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
-}
-
-async function listFiles(root: string): Promise<string[]> {
-  const entries = await readdir(root, { withFileTypes: true });
-  const files = await Promise.all(entries.map(async (entry) => {
-    const fullPath = join(root, entry.name);
-    if (entry.isDirectory()) {
-      return listFiles(fullPath);
-    }
-    return [fullPath];
-  }));
-
-  return files.flat();
-}
-
-async function loadLessonMeta(directory: string): Promise<LessonMeta> {
-  try {
-    const raw = await readFile(join(directory, 'lesson.json'), 'utf8');
-    return JSON.parse(raw) as LessonMeta;
-  } catch {
-    return {};
+function parseMarkdownLesson(raw: string, markdownPath: string): { meta: MarkdownLessonMeta; body: string } {
+  const match = raw.match(/^---\n([\s\S]*?)\n---\n?/);
+  if (!match) {
+    throw new Error(`${markdownPath} 缺少 front matter`);
   }
+
+  const data: Record<string, string | string[]> = {};
+  const lines = match[1].split('\n');
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (!line.trim()) {
+      continue;
+    }
+
+    const scalar = line.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
+    if (!scalar) {
+      throw new Error(`${markdownPath} front matter 语法错误: ${line}`);
+    }
+
+    const [, key, value] = scalar;
+    if (value !== '') {
+      data[key] = value;
+      continue;
+    }
+
+    const items: string[] = [];
+    while (lines[index + 1]?.startsWith('  - ')) {
+      index += 1;
+      items.push(lines[index].slice(4));
+    }
+    data[key] = items;
+  }
+
+  for (const key of ['title', 'summary', 'code'] as const) {
+    if (typeof data[key] !== 'string' || !data[key]) {
+      throw new Error(`${markdownPath} front matter 缺少 ${key}`);
+    }
+  }
+
+  return {
+    meta: {
+      title: String(data.title),
+      summary: String(data.summary),
+      guideSection: typeof data.guideSection === 'string' ? data.guideSection : String(data.title),
+      code: String(data.code),
+      concepts: Array.isArray(data.concepts) ? data.concepts : []
+    },
+    body: raw.slice(match[0].length).trimEnd()
+  };
 }
 
 async function scanExamples(): Promise<unknown[]> {
-  const files = (await listFiles(examplesRoot)).filter((file) => extname(file) === '.cy');
-  const examples = await Promise.all(files.map(async (file, index) => {
-    const relativePath = relative(examplesRoot, file).split(sep).join('/');
-    const filename = basename(file);
-    const source = await readFile(file, 'utf8');
-    const directoryMeta = await loadLessonMeta(dirname(file));
-    const lessonMeta = directoryMeta.lessons?.[filename] ?? directoryMeta;
-    const section = lessonMeta.section ?? directoryMeta.section ?? relativePath.split('/')[0] ?? 'Examples';
+  const index = JSON.parse(await readFile(join(examplesRoot, 'learn.index.json'), 'utf8')) as LessonIndex;
+  const examples: unknown[] = [];
 
-    return {
-      id: relativePath.replace(/\.cy$/, ''),
-      title: lessonMeta.title ?? titleFromFilename(filename),
-      summary: lessonMeta.summary ?? '运行该示例，查看 Cy 编译器返回的标准输出、错误信息和退出码。',
-      section,
-      guideSection: lessonMeta.guideSection ?? lessonMeta.title ?? titleFromFilename(filename),
-      order: lessonMeta.order ?? index + 100,
-      path: relativePath,
-      concepts: lessonMeta.concepts ?? ['编辑当前示例代码', '可随时还原为示例原始内容', '查看编译输出和进程退出码'],
-      defaultSource: source.trimEnd()
-    };
-  }));
+  for (const section of index.sections) {
+    for (const markdownItem of section.items) {
+      const markdownPath = join(examplesRoot, markdownItem);
+      const { meta, body } = parseMarkdownLesson(await readFile(markdownPath, 'utf8'), markdownItem);
+      const codePath = resolve(examplesRoot, meta.code);
+      const [examplesRootReal, codeReal] = await Promise.all([realpath(examplesRoot), realpath(codePath)]);
 
-  return examples.sort((a, b) => {
-    const left = a as { order: number; path: string };
-    const right = b as { order: number; path: string };
-    return left.order - right.order || left.path.localeCompare(right.path);
-  });
+      if (examplesRootReal !== codeReal && !codeReal.startsWith(`${examplesRootReal}${sep}`)) {
+        throw new Error(`${markdownItem} 的 code 必须位于 web/examples 内`);
+      }
+
+      const relativeCodePath = relative(examplesRoot, codeReal).split(sep).join('/');
+      examples.push({
+        id: relativeCodePath.replace(/\.cy$/, ''),
+        title: meta.title,
+        summary: meta.summary,
+        section: section.title,
+        guideSection: meta.guideSection ?? meta.title,
+        order: examples.length + 1,
+        path: relativeCodePath,
+        concepts: meta.concepts,
+        markdown: body,
+        defaultSource: (await readFile(codeReal, 'utf8')).trimEnd()
+      });
+    }
+  }
+
+  return examples;
 }
 
 async function runSource(source: string, filename: string): Promise<unknown> {

@@ -11,6 +11,7 @@ export interface LessonExample {
   order: number;
   path: string;
   concepts: string[];
+  markdown: string;
   defaultSource: string;
 }
 

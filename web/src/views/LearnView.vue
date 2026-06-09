@@ -26,17 +26,27 @@
             <span>{{ store.selectedExample.path }}</span>
           </div>
           <h2>{{ store.selectedExample.title }}</h2>
-          <p>{{ store.selectedExample.summary }}</p>
-          <div class="learn-view__callout">
-            示例来源：`web/examples/{{ store.selectedExample.path }}`。还原示例只会恢复当前编辑器内容，
-            不会修改已保存到 `web/user-code` 的个人代码。
-          </div>
-          <section class="learn-view__concepts" aria-label="本节要点">
+          <p v-if="store.selectedExample.summary" class="learn-view__summary">
+            {{ store.selectedExample.summary }}
+          </p>
+          <AppMarkdown
+            v-if="store.selectedExample.markdown"
+            :source="store.selectedExample.markdown"
+          />
+          <section
+            v-if="store.selectedExample.concepts.length > 0"
+            class="learn-view__concepts"
+            aria-label="本节要点"
+          >
             <h3>本节要点</h3>
             <div v-for="concept in store.selectedExample.concepts" :key="concept">
               {{ concept }}
             </div>
           </section>
+          <div class="learn-view__callout">
+            示例文件：<code>web/examples/{{ store.selectedExample.path }}</code>。你可以修改右侧代码并运行；
+            “还原示例”只恢复当前编辑器内容，不会改动已经保存到 <code>web/user-code</code> 的个人代码。
+          </div>
         </article>
       </main>
 
@@ -118,6 +128,7 @@ import AppButton from '@/components/app/AppButton.vue';
 import AppCodeEditor from '@/components/app/AppCodeEditor.vue';
 import AppDialogForm from '@/components/app/AppDialogForm.vue';
 import AppLessonNav from '@/components/app/AppLessonNav.vue';
+import AppMarkdown from '@/components/app/AppMarkdown.vue';
 import AppRunOutput from '@/components/app/AppRunOutput.vue';
 import { useLearnStore } from '@/stores/learn';
 
@@ -286,20 +297,25 @@ async function submitSave(): Promise<void> {
   line-height: 1.08;
 }
 
-.learn-view__lesson p {
+.learn-view__summary {
   margin: 0;
+  margin-bottom: 20px;
   color: var(--cy-muted);
   line-height: 1.72;
 }
 
 .learn-view__callout {
-  margin-top: 18px;
+  margin-top: 22px;
   padding: 14px 16px;
   color: #d8eee9;
   border: 1px solid rgba(50, 211, 182, 0.22);
   border-radius: 8px;
   background: rgba(50, 211, 182, 0.08);
   line-height: 1.62;
+}
+
+.learn-view__callout code {
+  color: #d8eee9;
 }
 
 .learn-view__concepts {
