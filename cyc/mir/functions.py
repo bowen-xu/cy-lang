@@ -451,7 +451,11 @@ class FunctionLoweringMixin:
     def _terminate_open_function_block(self) -> None:
         if self._current_block is None or self._current_block.terminator is not None:
             return
-        if self._current_func is None or self._current_func.return_type is None:
+        if (
+            self._current_func is None
+            or self._current_func.return_type is None
+            or self._is_none_type(self._current_func.return_type)
+        ):
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
             return
         default_value = self._zero_value(self._current_func, self._current_func.return_type)

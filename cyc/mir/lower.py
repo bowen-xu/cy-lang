@@ -194,7 +194,15 @@ class MirLowerer(
         if self._current_block.terminator is not None:
             return
         mf = self._current_func
-        if stmt.value:
+        if stmt.value and self._is_none_type(mf.return_type):
+            self._lower_expr(stmt.value)
+            self._emit_active_finally_bodies()
+            if self._current_block.terminator is not None:
+                return
+            self._emit_active_caught_exception_payload_cleanup()
+            self._emit_function_exit_cleanups()
+            self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
+        elif stmt.value:
             val, val_type = self._lower_expr(stmt.value)
             # If returning a struct alloca, load the struct value
             if hasattr(val, 'type_hint') and val.type_hint and not isinstance(mf.return_type, (HirRefType, HirCrefType, HirVrefType)):

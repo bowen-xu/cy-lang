@@ -176,10 +176,12 @@ class GenericCallInferenceMixin:
         vararg_args = list(args[call_vararg_start:])
         post_defaults = {param.name: copy.deepcopy(param.default) for param in post_params if param.default is not None}
         remaining_kwargs = dict(kwargs)
+        consumed_post_kwargs: list[str] = []
         for name, value in kwargs.items():
             if name in post_defaults:
                 post_defaults[name] = copy.deepcopy(value)
                 remaining_kwargs.pop(name, None)
+                consumed_post_kwargs.append(name)
             elif any(param.name == name for param in fixed_prefix[param_offset:]):
                 remaining_kwargs.pop(name, None)
             elif kwarg_template is None:
@@ -220,6 +222,8 @@ class GenericCallInferenceMixin:
         instance._varargs_template = func
         self._clear_inferred_function(instance)
         instance.body = self._rewrite_varargs_body(instance.body, vararg_template.name, generated_params, post_defaults, func.name)
+        for name in consumed_post_kwargs:
+            kwargs.pop(name, None)
         if kwarg_template is not None:
             kw_replacements, kw_params = self._kwargs_replacements(func, kwarg_template, remaining_kwargs)
             self._rewrite_call_kwargs_for_generated_params(kwargs, kwarg_template.name, kw_params)

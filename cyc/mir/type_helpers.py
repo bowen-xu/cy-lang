@@ -112,6 +112,10 @@ class MirTypeHelperMixin:
             )
         return typ
 
+    def _is_none_type(self, typ: HirType | None) -> bool:
+        typ = self._canonical_type(typ)
+        return isinstance(typ, HirPrimitiveType) and typ.kind == PrimitiveKind.NONETYPE
+
     def _is_subclass_name(self, cls_name: str, base_name: str) -> bool:
         if cls_name == base_name:
             return True
