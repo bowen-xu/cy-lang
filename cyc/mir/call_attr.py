@@ -269,7 +269,7 @@ class AttributeCallLoweringMixin:
         resolved_method = getattr(expr, 'resolved_func', None)
         receiver_cls_name = self._class_hint_for_expr(obj)
         if not receiver_cls_name:
-            raise NotImplementedError(f"method call on non-class object: {method_name}")
+            raise TypeError(f"method call on non-class object: {method_name}")
         if resolved_method is not None:
             owner_cls_name = getattr(resolved_method, '_owner_class_name', receiver_cls_name)
             mangled = resolved_method.name if resolved_method.name.startswith(f"{owner_cls_name}__") else f"{owner_cls_name}__{resolved_method.name}"
@@ -277,7 +277,7 @@ class AttributeCallLoweringMixin:
             owner_cls_name = receiver_cls_name
             mangled = f"{receiver_cls_name}__{method_name}"
         if mangled not in self._class_methods.get(owner_cls_name, set()):
-            raise NotImplementedError(f"unknown method {receiver_cls_name}.{method_name}")
+            raise TypeError(f"unknown method {receiver_cls_name}.{method_name}")
         binds_receiver = self._method_binds_receiver(resolved_method)
         lowered_args = []
         if binds_receiver:

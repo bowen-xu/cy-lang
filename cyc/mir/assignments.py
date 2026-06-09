@@ -31,7 +31,7 @@ class AssignmentLoweringMixin:
             if self._is_slice_assignment_target(stmt.target):
                 if self._lower_slice_assign(stmt.target, val):
                     return
-                raise NotImplementedError("slice assignment lowering not implemented for this type")
+                raise TypeError("slice assignment currently requires list[T] or a resolved __setitem__(slice, value)")
             target_obj_type = self._canonical_type(stmt.target.obj.resolved_type)
             if isinstance(target_obj_type, HirDictType):
                 dict_var, _ = self._lower_expr(stmt.target.obj)
@@ -56,7 +56,7 @@ class AssignmentLoweringMixin:
                     cleanup_existing=not getattr(stmt, "_class_field_initializer", False),
                 )
                 return
-            raise NotImplementedError("subscript assignment lowering not implemented for this type")
+            raise TypeError("subscript assignment target is not addressable")
         if isinstance(stmt.target, HirAttr):
             self._store_to_existing_target(
                 stmt.target,
@@ -157,7 +157,7 @@ class AssignmentLoweringMixin:
             if self._is_slice_assignment_target(target):
                 if self._lower_slice_assign(target, val):
                     return
-                raise NotImplementedError("slice assignment lowering not implemented for this type")
+                raise TypeError("slice assignment currently requires list[T] or a resolved __setitem__(slice, value)")
             obj_type = self._canonical_type(target.obj.resolved_type)
             if isinstance(obj_type, HirDictType):
                 dict_var, _ = self._lower_expr(target.obj)
@@ -177,9 +177,9 @@ class AssignmentLoweringMixin:
             if addr is not None:
                 self._store_to_addr(addr, val, target.resolved_type, cleanup_existing=cleanup_existing)
                 return
-            raise NotImplementedError("subscript assignment lowering not implemented for this type")
+            raise TypeError("subscript assignment target is not addressable")
 
-        raise NotImplementedError(f"unsupported assignment target: {type(target).__name__}")
+        raise TypeError(f"unsupported assignment target: {type(target).__name__}")
 
     def _is_slice_assignment_target(self, target: HirSubscript) -> bool:
         return isinstance(target.index, HirSlice) or bool(getattr(target, "_slice_value_subscript", False))

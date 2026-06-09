@@ -207,3 +207,4 @@
 - 2026-06-06 14:14: 支持 `obj.field: T = value` typed assignment 为 class 引入外部字段并同步 class layout，补充普通字段和 variant 字段回归。
 - 2026-06-06 14:17: 修复泛型 class 实例后置重推断时保留外部 typed assignment 字段类型，避免 variant 字段 layout 退化为默认槽位类型。
 - 2026-06-06 14:19: 修复 slice subscript 赋值的 writable target 检查，允许 `obj[1:3] = value` 进入内建 list slice 或 sequence `__setitem__(slice, ...)` 解析。
+- 2026-06-06 14:39: 增加当前阶段交接用 `todos.md`，整理后续设计、工程收尾和验证待办事项。

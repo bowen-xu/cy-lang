@@ -22,7 +22,7 @@ class LvalueLoweringMixin:
     def _lower_slice_subscript(self, expr: HirSubscript) -> tuple[MirVar, Any]:
         obj_type = self._canonical_type(expr.obj.resolved_type)
         if not isinstance(obj_type, HirListType):
-            raise NotImplementedError("slice subscript lowering is currently implemented only for list[T]")
+            raise TypeError(f"Slice subscript is not supported for {obj_type}")
         list_var, _ = self._lower_expr(expr.obj)
         slice_meta = self._lower_slice_index_parts(expr.index)
         v = self._current_func.new_var("list_slice")
@@ -166,9 +166,9 @@ class LvalueLoweringMixin:
             elem_addr = self._lower_subscript_addr(expr)
             if elem_addr is not None:
                 return elem_addr
-            raise NotImplementedError("ref/cref subscript lvalue lowering is not implemented for this type")
+            raise TypeError("subscript expression is not an addressable lvalue")
 
-        raise NotImplementedError(f"unsupported lvalue target: {type(expr).__name__}")
+        raise TypeError(f"unsupported lvalue target: {type(expr).__name__}")
 
     def _lower_class_value_temp_addr(self, expr: HirExpression, typ=None) -> MirVar:
         typ = self._canonical_type(typ or getattr(expr, "resolved_type", None))
@@ -190,7 +190,9 @@ class LvalueLoweringMixin:
 
     def _lower_subscript_addr(self, expr: HirSubscript) -> MirVar | None:
         if isinstance(expr.index, HirSlice):
-            raise NotImplementedError("slice subscript lowering not implemented yet")
+            raise TypeError("slice subscript result is not an addressable lvalue")
+        if getattr(expr, "resolved_setitem", None) is not None:
+            return None
         resolved_getitem = getattr(expr, "resolved_func", None)
         if resolved_getitem is not None:
             obj_var, _ = self._lower_expr(expr.obj)
@@ -265,11 +267,4 @@ class LvalueLoweringMixin:
             ))
             return value_addr
 
-        obj_var, _ = self._lower_expr(expr.obj)
-        idx_var, _ = self._lower_expr(expr.index)
-        if hasattr(obj_var, 'type_hint') and obj_var.type_hint:
-            cls_name = obj_var.type_hint
-            mangled = f"{cls_name}____setitem__"
-            if mangled in self._class_methods.get(cls_name, set()):
-                return None
         return None

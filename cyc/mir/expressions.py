@@ -57,7 +57,7 @@ class ExpressionLoweringMixin:
         if constructor_result is not None:
             return constructor_result
 
-        raise NotImplementedError(f"Unsupported expression during MIR lowering: {type(expr).__name__}")
+        raise TypeError(f"Unsupported expression during MIR lowering: {type(expr).__name__}")
 
     def _lower_slice_expr(self, expr: HirSlice) -> tuple[MirVar, Any]:
         start_var = self._lower_slice_part(expr.start, 0)

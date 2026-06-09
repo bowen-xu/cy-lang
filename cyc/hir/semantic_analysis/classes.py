@@ -108,6 +108,12 @@ class ClassInferenceMixin:
             for ancestor in class_linearization(base_cls, self._classes):
                 previous = owner_by_ancestor.get(ancestor.name)
                 if previous is not None and previous != base_cls.name:
+                    if ancestor.name in {previous, base_cls.name}:
+                        repeated_owner = previous if previous == ancestor.name else base_cls.name
+                        nested_owner = base_cls.name if repeated_owner == previous else previous
+                        raise self._type_error_cls(
+                            f"class {cls.name} cannot inherit base class {repeated_owner} directly and through {nested_owner}"
+                        )
                     raise self._type_error_cls(
                         f"class {cls.name} cannot inherit shared ancestor {ancestor.name} through both {previous} and {base_cls.name}"
                     )

@@ -68,18 +68,24 @@ class StatementInferenceMixin:
 
     def _infer_assignment(self, stmt: HirAssign) -> None:
         self._infer_expr(stmt.value)
-        self._check_writable_target(stmt.target)
+        stmt.target = self._normalize_lvalue_candidate(stmt.target)
         if isinstance(stmt.target, HirNameRef):
+            self._check_writable_target(stmt.target)
             stmt.value = self._infer_name_assignment(stmt.target, stmt.value)
             self._resolve_class_name_assignment(stmt)
         elif isinstance(stmt.target, HirTupleLiteral):
             self._infer_tuple_assignment(stmt.target, stmt.value)
         elif isinstance(stmt.target, HirAttr):
+            self._check_writable_target(stmt.target)
             stmt.value = self._infer_attr_assignment(stmt.target, stmt.value)
         elif isinstance(stmt.target, HirCall):
+            self._check_writable_target(stmt.target)
             self._infer_expr(stmt.target.callee)
         elif isinstance(stmt.target, HirSubscript):
+            self._check_writable_target(stmt.target)
             stmt.value = self._infer_subscript_assignment(stmt.target, stmt.value)
+        else:
+            self._check_writable_target(stmt.target)
 
     def _infer_name_assignment(self, target_expr: HirNameRef, value: HirExpression) -> HirExpression:
         target = target_expr.resolved_def
