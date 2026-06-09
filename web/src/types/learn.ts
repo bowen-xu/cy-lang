@@ -12,7 +12,16 @@ export interface LessonExample {
   path: string;
   concepts: string[];
   markdown: string;
+  codeFenceHighlights?: LessonCodeFenceHighlight[];
   defaultSource: string;
+}
+
+export interface LessonCodeFenceHighlight {
+  index: number;
+  language: 'cy';
+  status: HighlightStatus;
+  tokens: HighlightToken[];
+  errors: HighlightError[];
 }
 
 export interface RunRequest {

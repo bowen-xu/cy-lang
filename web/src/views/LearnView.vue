@@ -32,6 +32,7 @@
           <AppMarkdown
             v-if="store.selectedExample.markdown"
             :source="store.selectedExample.markdown"
+            :code-fence-highlights="store.selectedExample.codeFenceHighlights"
           />
           <section
             v-if="store.selectedExample.concepts.length > 0"

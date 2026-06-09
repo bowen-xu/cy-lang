@@ -10,28 +10,31 @@ const outputPath = resolve(webRoot, 'src/editor/cyMonarch.generated.ts');
 
 const declarationKeywords = new Set([
   'as',
+  'class',
+  'def',
+  'from',
+  'global',
+  'import',
+  'lambda',
+  'new',
+  'nonlocal',
+  'protocol'
+]);
+
+const controlKeywords = new Set([
   'break',
   'case',
-  'class',
   'continue',
-  'def',
   'del',
   'elif',
   'else',
   'except',
   'finally',
   'for',
-  'from',
-  'global',
   'if',
-  'import',
   'in',
-  'lambda',
   'match',
-  'new',
-  'nonlocal',
   'pass',
-  'protocol',
   'raise',
   'return',
   'try',
@@ -40,6 +43,23 @@ const declarationKeywords = new Set([
 
 const operatorKeywords = new Set(['and', 'not', 'or']);
 const languageLiterals = new Set(['False', 'None', 'True']);
+const typeConstructorKeywords = new Set([
+  'array',
+  'callable',
+  'const',
+  'cref',
+  'dict',
+  'ilist',
+  'list',
+  'optional',
+  'ref',
+  'set',
+  'tuple',
+  'type',
+  'uref',
+  'variant',
+  'vref'
+]);
 
 function uniqueSorted(values) {
   return [...new Set(values)].sort((left, right) => left.localeCompare(right));
@@ -67,13 +87,16 @@ const grammar = await readFile(grammarPath, 'utf8');
 const wordLiterals = uniqueSorted(extractQuotedLiterals(grammar).filter(isWordLiteral));
 const typeKeywordLiterals = uniqueSorted([
   ...extractQuotedLiterals(extractRuleBody(grammar, 'primitive_type_keyword')),
-  ...extractQuotedLiterals(extractRuleBody(grammar, 'primitive_type_alias_keyword'))
+  ...extractQuotedLiterals(extractRuleBody(grammar, 'primitive_type_alias_keyword')),
+  ...wordLiterals.filter((literal) => typeConstructorKeywords.has(literal))
 ].filter(isWordLiteral));
 const typeKeywordSet = new Set(typeKeywordLiterals);
 
 const keywords = uniqueSorted(wordLiterals.filter((literal) => declarationKeywords.has(literal)));
+const controlKeywordLiterals = uniqueSorted(wordLiterals.filter((literal) => controlKeywords.has(literal)));
 const builtinKeywords = uniqueSorted(wordLiterals.filter((literal) => {
   return !declarationKeywords.has(literal)
+    && !controlKeywords.has(literal)
     && !operatorKeywords.has(literal)
     && !languageLiterals.has(literal)
     && !typeKeywordSet.has(literal);
@@ -108,6 +131,8 @@ import type * as monaco from 'monaco-editor';
 
 ${toTsArray('cyKeywords', keywords)}
 
+${toTsArray('cyControlKeywords', controlKeywordLiterals)}
+
 ${toTsArray('cyOperatorKeywords', uniqueSorted([...operatorKeywords]))}
 
 ${toTsArray('cyBuiltinKeywords', builtinKeywords)}
@@ -122,6 +147,7 @@ export const cyMonarchLanguage: monaco.languages.IMonarchLanguage = {
   defaultToken: '',
   tokenPostfix: '.cy',
   keywords: [...cyKeywords],
+  controlKeywords: [...cyControlKeywords],
   operatorKeywords: [...cyOperatorKeywords],
   builtinKeywords: [...cyBuiltinKeywords],
   typeKeywords: [...cyTypeKeywords],
@@ -136,6 +162,7 @@ export const cyMonarchLanguage: monaco.languages.IMonarchLanguage = {
     root: [
       [/[a-zA-Z_][\\w]*/, {
         cases: {
+          '@controlKeywords': 'keyword.control',
           '@keywords': 'keyword',
           '@operatorKeywords': 'keyword.operator',
           '@builtinKeywords': 'support.function',

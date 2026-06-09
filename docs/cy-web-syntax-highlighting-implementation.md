@@ -1,14 +1,31 @@
 # Cy Web 语法高亮实现机制
 
-本文档记录 `web/` 学习页代码编辑器的当前语法高亮机制。它对应实现代码，而不是早期方案草案。
+本文档记录 `web/` 学习页当前代码高亮机制。它对应现有实现，而不是早期方案草案。
 
 ## 目标
 
 - 使用 Monaco Editor 提供正式编辑体验。
 - 基础词法高亮从 `cyc/grammar/definition/Cy.g4` 生成，避免前端维护另一份关键字真相。
-- 用户定义符号高亮由后端 Python + ANTLR 解析当前文件后返回。
+- 用户定义符号高亮由后端 Python + ANTLR 解析当前代码后返回。
+- Markdown 文档中的 `cy` code fence 复用同一套词法 token、语义 token 和主题色。
 - 不引入完整 LSP，不做跨文件索引、跳转、补全或 linting。
-- Monaco 采用最小可行引入方式，避免把内置语言、额外 worker 和完整包入口一起打进 bundle。
+- 保持当前项目约束：Monaco 使用包根入口。
+
+## Monaco 引入方式
+
+当前按项目要求保留：
+
+```ts
+import * as monaco from 'monaco-editor';
+```
+
+`registerCyLanguage.ts` 仍显式配置 editor worker：
+
+```ts
+import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
+```
+
+这样能保持现有代码写法和类型使用方式稳定。若后续要继续优化 Monaco bundle 体积，应作为单独任务处理，不在语法高亮机制中隐式改变入口。
 
 ## 整体链路
 
@@ -18,10 +35,12 @@ cyc/grammar/definition/Cy.g4
   | npm run generate:highlight
   v
 web/src/editor/cyMonarch.generated.ts
-  |
-  | registerCyLanguage()
-  v
-Monaco Monarch lexical highlighting
+  |-- Monaco Monarch lexical highlighting
+  `-- Markdown snippet lexical highlighting
+
+web/src/editor/cyCodeTheme.ts
+  |-- Monaco defineTheme
+  `-- Markdown code CSS variables
 
 current editor source
   |
@@ -29,52 +48,40 @@ current editor source
   v
 python -m cyc.tools.highlight
   |
-  | CyLexer / CyParser / parse tree listener
   v
-current-file symbols and semantic tokens
+Monaco semantic decorations
+
+Markdown ```cy fenced block
+  |
+  | /api/examples load phase
+  v
+python -m cyc.tools.highlight
   |
   v
-Monaco decorations overlay
+Markdown static HTML spans + semantic overlay
 ```
 
-## Monaco 最小体积引入
+## 统一主题
 
-当前不要从 `monaco-editor` 包根入口引入：
+主题源：
 
-```ts
-import * as monaco from 'monaco-editor';
+```text
+web/src/editor/cyCodeTheme.ts
 ```
 
-包根入口会带入 Monaco 的大量默认语言贡献和多类 worker，构建产物会出现额外的 language chunks、`ts.worker`、`css.worker`、`html.worker` 等文件。
+颜色参考用户导出的 VS Code Dark Modern 配色 `color.jsonc` 中的 `tokenColors`：
 
-当前实现只引入编辑器核心 API 和 editor worker：
+- `keyword`: `#569CD6`
+- `keyword.control`: `#C586C0`
+- `function`: `#DCDCAA`
+- `class` / `type` / `interface`: `#4EC9B0`
+- `variable` / `identifier`: `#9CDCFE`
+- `string`: `#CE9178`
+- `number`: `#B5CEA8`
+- `comment`: `#6A9955`
+- `operator`: `#D4D4D4`
 
-```ts
-import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
-```
-
-对应文件：
-
-- `web/src/editor/registerCyLanguage.ts`
-- `web/src/components/app/AppCodeEditor.vue`
-- `web/src/editor/cyMonarch.generated.ts`
-
-`web/tsconfig.json` 为 ESM 子路径补了类型映射：
-
-```json
-{
-  "paths": {
-    "monaco-editor/esm/vs/editor/editor.api": [
-      "node_modules/monaco-editor/esm/vs/editor/editor.api.d.ts"
-    ]
-  }
-}
-```
-
-`registerCyLanguage()` 中通过 `MonacoEnvironment.getWorker` 显式绑定 editor worker。这样 Cy 编辑器只需要 Monaco 核心编辑能力，不加载 Monaco 内置语言服务。
-
-当前构建结果仍会有一个较大的主 chunk，因为 Monaco editor core 本身体积不小；但已经避免了包根入口带来的额外语言和 worker。后续如果还要继续拆包，可以把学习页或编辑器组件做路由级懒加载。
+Monaco theme 和 Markdown CSS 都从 `cyCodeTheme.ts` 读取颜色。新增 token 类型时，应先扩展 `cyCodeTheme.ts`，再分别映射到 Monaco rules 和 Markdown CSS class。
 
 ## Monarch 基础高亮生成
 
@@ -96,33 +103,40 @@ cyc/grammar/definition/Cy.g4
 web/src/editor/cyMonarch.generated.ts
 ```
 
-脚本从 grammar 中提取：
+脚本从 grammar 中提取或派生：
 
 - declaration keywords
+- control keywords
 - operator keywords
 - builtin-like keywords
 - primitive type keywords
+- type constructor keywords
 - language literals
+- operators
 
-并生成 Monaco Monarch 配置，覆盖：
+生成的 Monarch 配置覆盖：
 
-- keyword
-- type
-- literal
-- string
-- number
-- comment
-- operator
-- delimiter
+- `keyword`
+- `keyword.control`
+- `keyword.operator`
+- `support.function`
+- `type`
+- `constant.language`
+- `identifier`
+- `string`
+- `number`
+- `comment`
+- `operator`
+- `delimiter`
 
-生成文件头部带有 `Do not edit by hand`。修改 `Cy.g4` 后，应运行：
+生成文件头部带有 `Do not edit by hand`。修改 `Cy.g4` 或生成规则后，应运行：
 
 ```bash
 cd web
 npm run generate:highlight
 ```
 
-`web/package.json` 中 `prebuild` 已经自动执行该生成步骤，因此正式构建前会同步一次生成文件。
+`web/package.json` 中 `prebuild` 会自动执行该生成步骤，因此正式构建前会同步一次生成文件。
 
 ## Cy 语言注册
 
@@ -138,7 +152,7 @@ web/src/editor/registerCyLanguage.ts
 - 绑定 `.cy` 扩展名和 `Cy` alias
 - 注册生成出的 Monarch tokenizer
 - 配置注释、括号、自动补全括号、folding
-- 定义 `cy-dark` 主题
+- 使用 `cyCodeTheme.ts` 定义 `cy-dark` 主题
 - 配置 Monaco editor worker
 
 该函数带有 `registered` guard，避免组件多次挂载时重复注册语言和主题。
@@ -168,7 +182,7 @@ python -m cyc.tools.highlight
 
 实现机制：
 
-- 使用 `antlr4.InputStream` 读取当前编辑器内容。
+- 使用 `antlr4.InputStream` 读取当前代码内容。
 - 使用 `CyLexer`、`CommonTokenStream`、`CyParser` 解析 `module()`。
 - 使用 `CollectingErrorListener` 收集 lexer/parser 错误。
 - 使用 `SymbolDeclarationListener` 从 parse tree 中提取声明符号。
@@ -186,18 +200,23 @@ python -m cyc.tools.highlight
 
 当前支持的使用处来自 parser context，不做前端文本扫描，也不做正则式轻量符号扫描。对于无法可靠判断的 `NAME`，不做语义高亮，避免误报。
 
-解析失败时返回：
+全局内建符号入口：
 
-```json
-{
-  "status": "partial",
-  "tokens": [],
-  "symbols": [],
-  "errors": []
-}
+```text
+cyc/hir/builtin_symbols.py
 ```
 
-基础 Monarch 高亮仍然可用，编辑、保存和运行不被语义解析失败阻塞。
+这份 metadata 被名称解析和高亮工具共享，用于管理每个 module scope 中天然存在的名称，例如：
+
+- builtin function：`print`、`len`、`isinstance`、`hasattr`、`alloc`、`dealloc`
+- builtin class：`range`、`Exception`、`ValueError`、`StopIteration`
+- builtin type：`int64`、`float64`、`bool`、`str`、`list`、`dict`、`tuple`、`variant`
+
+`int64` 这类 primitive/type constructor 在基础高亮层也会从 `Cy.g4` 和生成脚本进入 `cyTypeKeywords`，因此即使语义解析失败，也会有 type 颜色。`print/range/len` 这类全局 builtin 不从 grammar 推导；它们由后端在明确 parser context 中标记为 semantic token，例如调用位置的 builtin function 和类型/构造位置的 builtin class/type。
+
+异常类型也走同一条 builtin class 语义通道。`except ValueError as err` 中第一个 `NAME`、`raise ValueError` 中直接抛出的异常名，以及 `raise ValueError("...")` 中的构造调用都会被标记为 builtin class；`as err` 的绑定名不会被误标记。
+
+解析失败时返回 `partial`，并尽量附带错误信息。基础词法高亮仍然可用，编辑、保存、运行和文档渲染不被语义解析失败阻塞。
 
 ## Vite 开发接口
 
@@ -210,14 +229,13 @@ web/vite.config.ts
 接口：
 
 ```text
+GET /api/examples
 POST /api/highlight
 ```
 
-Vite middleware 调用：
+`POST /api/highlight` 用于当前编辑器内容的语义高亮。
 
-```text
-python -m cyc.tools.highlight
-```
+`GET /api/examples` 扫描 Markdown lesson 时会识别 fenced code block；对 language 为 `cy` 的 code fence 调用 `python -m cyc.tools.highlight`，并把结果作为 `codeFenceHighlights` 返回给前端。
 
 执行目录为仓库根目录，并设置：
 
@@ -242,59 +260,44 @@ web/src/components/app/AppCodeEditor.vue
 - 防抖调用 `fetchCyHighlight()`。
 - 使用 `highlightRequestId` 丢弃过期响应。
 - 使用 Monaco decorations 将后端 token 叠加到编辑器中。
+- 语义 decoration 的颜色通过 `cyCodeTheme.ts` 暴露的 CSS variables 获取。
 - 在组件卸载时 dispose editor、model、decorations 和 listener。
-
-API 封装：
-
-```text
-web/src/api/learn.ts
-```
-
-类型定义：
-
-```text
-web/src/types/learn.ts
-```
 
 当前使用 decorations 而不是完整 semantic token provider，是为了让第一版实现更直接，同时保留后端结构化 token 数据。后续如果 token 数量明显增加，可以迁移为 Monaco semantic tokens provider。
 
-## 当前边界
+## Markdown 代码块高亮
 
-- 不是 LSP。
-- 只分析当前编辑器内容。
-- 不支持跨文件符号索引。
-- 不支持跳转、补全、重命名、引用查找。
-- 不做复杂作用域遮蔽分析。
-- 不把语义符号表塞进 Monarch tokenizer。
-- Monaco core 仍然较大；当前优化目标是避免全量包入口和无关语言服务。
+Markdown 渲染组件：
 
-## 验证命令
-
-生成基础高亮：
-
-```bash
-cd web
-npm run generate:highlight
+```text
+web/src/components/app/AppMarkdown.vue
 ```
 
-类型检查：
+静态 snippet highlighter：
 
-```bash
-cd web
-npm run typecheck
+```text
+web/src/editor/highlightCySnippet.ts
 ```
 
-生产构建：
+职责分工：
 
-```bash
-cd web
-npm run build
+- `AppMarkdown.vue` 只负责 Markdown block 解析、fenced code block 识别和 HTML 组装。
+- `highlightCySnippet.ts` 使用 `cyMonarch.generated.ts` 的 token lists 做基础词法扫描。
+- `highlightCySnippet.ts` 接收可选后端 semantic tokens，并在位置和长度完全匹配时覆盖基础 token kind。
+- Markdown code block 的颜色通过 `cyCodeTheme.ts` 暴露的 CSS variables 获取。
+
+`LessonExample` 中的相关字段：
+
+```ts
+interface LessonCodeFenceHighlight {
+  index: number;
+  language: 'cy';
+  status: 'ok' | 'partial';
+  tokens: HighlightToken[];
+  errors: HighlightError[];
+}
 ```
 
-后端解析样例：
+`index` 按 Markdown 文档中所有 fenced code block 的顺序从 `0` 计数。非 `cy` code fence 也参与计数，确保前后端定位稳定。
 
-```bash
-printf '%s' '{"source":"class Dog:\n    pass\n\ndef make() -> Dog:\n    return Dog()\n","filename":"snippet.cy"}' | python -m cyc.tools.highlight
-```
-
-预期结果中应包含 `Dog` 的 declaration token 和后续 use token。
+生产 fallback loader 无法运行 Python，因此 `web/src/utils/fallbackExamples.ts` 会返回 `codeFenceHighlights: []`。这种情况下 Markdown `cy` code block 仍保留基础词法高亮。

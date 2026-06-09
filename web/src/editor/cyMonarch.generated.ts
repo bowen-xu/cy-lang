@@ -5,28 +5,31 @@ import type * as monaco from 'monaco-editor';
 
 export const cyKeywords = [
   "as",
+  "class",
+  "def",
+  "from",
+  "global",
+  "import",
+  "lambda",
+  "new",
+  "nonlocal",
+  "protocol"
+] as const;
+
+export const cyControlKeywords = [
   "break",
   "case",
-  "class",
   "continue",
-  "def",
   "del",
   "elif",
   "else",
   "except",
   "finally",
   "for",
-  "from",
-  "global",
   "if",
-  "import",
   "in",
-  "lambda",
   "match",
-  "new",
-  "nonlocal",
   "pass",
-  "protocol",
   "raise",
   "return",
   "try",
@@ -41,49 +44,49 @@ export const cyOperatorKeywords = [
 
 export const cyBuiltinKeywords = [
   "_",
-  "array",
-  "callable",
   "classmethod",
-  "const",
-  "cref",
-  "dict",
   "hasattr",
-  "ilist",
   "isinstance",
-  "list",
-  "optional",
   "overload",
   "property",
-  "ref",
   "self",
-  "set",
   "staticmethod",
-  "tuple",
-  "type",
-  "unsafe_cast",
-  "uref",
-  "variant",
-  "vref"
+  "unsafe_cast"
 ] as const;
 
 export const cyTypeKeywords = [
+  "array",
   "bool",
+  "callable",
+  "const",
+  "cref",
+  "dict",
   "float32",
   "float64",
+  "ilist",
   "int16",
   "int32",
   "int64",
   "int8",
   "Iterable",
   "Iterator",
+  "list",
   "None",
   "NoneType",
+  "optional",
+  "ref",
+  "set",
   "slice",
   "str",
+  "tuple",
+  "type",
   "uint16",
   "uint32",
   "uint64",
-  "uint8"
+  "uint8",
+  "uref",
+  "variant",
+  "vref"
 ] as const;
 
 export const cyLiterals = [
@@ -119,6 +122,7 @@ export const cyMonarchLanguage: monaco.languages.IMonarchLanguage = {
   defaultToken: '',
   tokenPostfix: '.cy',
   keywords: [...cyKeywords],
+  controlKeywords: [...cyControlKeywords],
   operatorKeywords: [...cyOperatorKeywords],
   builtinKeywords: [...cyBuiltinKeywords],
   typeKeywords: [...cyTypeKeywords],
@@ -133,6 +137,7 @@ export const cyMonarchLanguage: monaco.languages.IMonarchLanguage = {
     root: [
       [/[a-zA-Z_][\w]*/, {
         cases: {
+          '@controlKeywords': 'keyword.control',
           '@keywords': 'keyword',
           '@operatorKeywords': 'keyword.operator',
           '@builtinKeywords': 'support.function',

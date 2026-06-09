@@ -106,6 +106,7 @@ export function loadFallbackExamples(): LessonExample[] {
         path: meta.code,
         concepts: meta.concepts,
         markdown: body,
+        codeFenceHighlights: [],
         defaultSource: source.trimEnd()
       });
     }

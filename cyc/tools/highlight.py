@@ -13,6 +13,7 @@ from antlr4.error.ErrorListener import ErrorListener
 from cyc.grammar.antlr.CyLexer import CyLexer
 from cyc.grammar.antlr.CyListener import CyListener
 from cyc.grammar.antlr.CyParser import CyParser
+from cyc.hir.builtin_symbols import builtin_semantic_type
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,26 @@ def _terminal_token(node: Any) -> Token | None:
     get_symbol = getattr(node, "getSymbol", None)
     if callable(get_symbol):
         return get_symbol()
+    return None
+
+
+def _first_name_token(node: Any) -> Token | None:
+    if node is None:
+        return None
+    if isinstance(node, list | tuple):
+        for item in node:
+            found = _first_name_token(item)
+            if found is not None:
+                return found
+        return None
+    token = _terminal_token(node)
+    if token is not None and token.text and token.text.isidentifier():
+        return token
+    children = getattr(node, "children", None) or []
+    for child in children:
+        found = _first_name_token(child)
+        if found is not None:
+            return found
     return None
 
 
@@ -139,26 +160,58 @@ class SymbolUseListener(CyListener):
         payload = _token_payload(token, token_type)
         self.tokens.setdefault((payload.line, payload.column, payload.text), payload)
 
-    def _add_first_name_use(self, ctx: Any) -> None:
+    def _add_builtin_use(self, token: Token | None, allowed_types: set[str] | None = None) -> None:
+        if token is None or not token.text:
+            return
+        token_type = builtin_semantic_type(token.text)
+        if token_type is None:
+            return
+        if allowed_types is not None and token_type not in allowed_types:
+            return
+        payload = _token_payload(token, token_type, ["builtin"])
+        self.tokens.setdefault((payload.line, payload.column, payload.text), payload)
+
+    def _add_first_name_use(self, ctx: Any, *, allow_builtin_types: set[str] | None = None) -> None:
         names = ctx.NAME() if hasattr(ctx, "NAME") else []
         if not isinstance(names, list):
             names = [names]
         token = _terminal_token(names[0] if names else None)
         self._add_symbol_use(token)
+        if allow_builtin_types is not None:
+            self._add_builtin_use(token, allow_builtin_types)
 
     def enterType_primary(self, ctx: CyParser.Type_primaryContext) -> None:  # noqa: N802
-        self._add_first_name_use(ctx)
+        self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
 
     def enterType_alias_type_primary(self, ctx: CyParser.Type_alias_type_primaryContext) -> None:  # noqa: N802
-        self._add_first_name_use(ctx)
+        self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
 
     def enterClass_match_pattern(self, ctx: CyParser.Class_match_patternContext) -> None:  # noqa: N802
         token = getattr(ctx, "type_name", None)
         self._add_symbol_use(token)
+        self._add_builtin_use(token, {"class", "type"})
 
     def enterDecorator_name(self, ctx: CyParser.Decorator_nameContext) -> None:  # noqa: N802
         token = _terminal_token(ctx.NAME())
         self._add_symbol_use(token)
+
+    def enterExcept_clause(self, ctx: CyParser.Except_clauseContext) -> None:  # noqa: N802
+        names = ctx.NAME() if hasattr(ctx, "NAME") else []
+        if not isinstance(names, list):
+            names = [names]
+        self._add_builtin_use(_terminal_token(names[0] if names else None), {"class"})
+
+    def enterSimple_stmt(self, ctx: CyParser.Simple_stmtContext) -> None:  # noqa: N802
+        if not ctx.children or ctx.children[0].getText() != "raise":
+            return
+        expr = ctx.expr() if hasattr(ctx, "expr") else None
+        self._add_builtin_use(_first_name_token(expr), {"class"})
+
+    def enterTop_level_simple_stmt(self, ctx: CyParser.Top_level_simple_stmtContext) -> None:  # noqa: N802
+        if not ctx.children or ctx.children[0].getText() != "raise":
+            return
+        expr = ctx.expr() if hasattr(ctx, "expr") else None
+        self._add_builtin_use(_first_name_token(expr), {"class"})
 
     def enterAtom(self, ctx: CyParser.AtomContext) -> None:  # noqa: N802
         # Constructor calls, generic constructors, and explicit name expressions share NAME terminals.
@@ -169,10 +222,25 @@ class SymbolUseListener(CyListener):
         self._add_first_name_use(ctx)
 
     def enterGenericClassConsExpr(self, ctx: CyParser.GenericClassConsExprContext) -> None:  # noqa: N802
-        self._add_first_name_use(ctx)
+        self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
 
     def enterGenericClassTypeObjectExpr(self, ctx: CyParser.GenericClassTypeObjectExprContext) -> None:  # noqa: N802
-        self._add_first_name_use(ctx)
+        self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
+
+    def enterPrimary(self, ctx: CyParser.PrimaryContext) -> None:  # noqa: N802
+        atom = ctx.atom()
+        if atom is None:
+            return
+        trailers = ctx.trailer()
+        if not isinstance(trailers, list):
+            trailers = [trailers] if trailers is not None else []
+        if not trailers or not isinstance(trailers[0], CyParser.CallTrailerContext):
+            return
+        names = atom.NAME() if hasattr(atom, "NAME") else []
+        if not isinstance(names, list):
+            names = [names]
+        token = _terminal_token(names[0] if names else None)
+        self._add_builtin_use(token, {"function", "class", "type"})
 
 
 def analyze_source(source: str) -> dict[str, Any]:

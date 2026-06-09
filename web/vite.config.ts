@@ -19,6 +19,36 @@ interface MarkdownLessonMeta {
   concepts: string[];
 }
 
+interface HighlightToken {
+  line: number;
+  column: number;
+  length: number;
+  type: string;
+  modifiers: string[];
+  text: string;
+}
+
+interface HighlightError {
+  line: number;
+  column: number;
+  message: string;
+}
+
+interface HighlightResult {
+  status: 'ok' | 'partial';
+  tokens: HighlightToken[];
+  symbols: unknown[];
+  errors: HighlightError[];
+}
+
+interface LessonCodeFenceHighlight {
+  index: number;
+  language: 'cy';
+  status: HighlightResult['status'];
+  tokens: HighlightToken[];
+  errors: HighlightError[];
+}
+
 const webRoot = __dirname;
 const projectRoot = resolve(webRoot, '..');
 const examplesRoot = resolve(webRoot, 'examples');
@@ -119,12 +149,63 @@ async function scanExamples(): Promise<unknown[]> {
         path: relativeCodePath,
         concepts: meta.concepts,
         markdown: body,
+        codeFenceHighlights: await collectMarkdownCodeFenceHighlights(body, `${relativeCodePath.replace(/\.cy$/, '')}.md`),
         defaultSource: (await readFile(codeReal, 'utf8')).trimEnd()
       });
     }
   }
 
   return examples;
+}
+
+async function collectMarkdownCodeFenceHighlights(markdown: string, lessonId: string): Promise<LessonCodeFenceHighlight[]> {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const highlights: LessonCodeFenceHighlight[] = [];
+  let inCode = false;
+  let codeLanguage = '';
+  let codeFenceIndex = 0;
+  let code: string[] = [];
+
+  async function closeFence(): Promise<void> {
+    if (codeLanguage === 'cy') {
+      const source = code.join('\n');
+      const result = await highlightSource(source, `${lessonId}#fence-${codeFenceIndex}.cy`);
+      highlights.push({
+        index: codeFenceIndex,
+        language: 'cy',
+        status: result.status,
+        tokens: result.tokens,
+        errors: result.errors
+      });
+    }
+
+    code = [];
+    codeLanguage = '';
+    codeFenceIndex += 1;
+  }
+
+  for (const line of lines) {
+    if (line.startsWith('```')) {
+      if (inCode) {
+        await closeFence();
+        inCode = false;
+      } else {
+        codeLanguage = line.slice(3).trim().split(/\s+/)[0] ?? '';
+        inCode = true;
+      }
+      continue;
+    }
+
+    if (inCode) {
+      code.push(line);
+    }
+  }
+
+  if (inCode) {
+    await closeFence();
+  }
+
+  return highlights;
 }
 
 async function runSource(source: string, filename: string): Promise<unknown> {
@@ -176,7 +257,7 @@ async function runSource(source: string, filename: string): Promise<unknown> {
   });
 }
 
-async function highlightSource(source: string, filename: string): Promise<unknown> {
+async function highlightSource(source: string, filename: string): Promise<HighlightResult> {
   return new Promise((resolveResult) => {
     const child = spawn('python', ['-m', 'cyc.tools.highlight'], {
       cwd: projectRoot,
@@ -205,7 +286,7 @@ async function highlightSource(source: string, filename: string): Promise<unknow
     });
     child.on('close', () => {
       try {
-        resolveResult(JSON.parse(stdout));
+        resolveResult(normalizeHighlightResult(JSON.parse(stdout)));
       } catch {
         resolveResult({
           status: 'partial',
@@ -218,6 +299,51 @@ async function highlightSource(source: string, filename: string): Promise<unknow
 
     child.stdin.end(JSON.stringify({ source, filename }));
   });
+}
+
+function normalizeHighlightResult(value: unknown): HighlightResult {
+  const data = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  return {
+    status: data.status === 'ok' ? 'ok' : 'partial',
+    tokens: Array.isArray(data.tokens) ? data.tokens.map(normalizeHighlightToken).filter(Boolean) as HighlightToken[] : [],
+    symbols: Array.isArray(data.symbols) ? data.symbols : [],
+    errors: Array.isArray(data.errors) ? data.errors.map(normalizeHighlightError).filter(Boolean) as HighlightError[] : []
+  };
+}
+
+function normalizeHighlightToken(value: unknown): HighlightToken | undefined {
+  const data = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  if (
+    typeof data.line !== 'number' ||
+    typeof data.column !== 'number' ||
+    typeof data.length !== 'number' ||
+    typeof data.type !== 'string' ||
+    typeof data.text !== 'string'
+  ) {
+    return undefined;
+  }
+
+  return {
+    line: data.line,
+    column: data.column,
+    length: data.length,
+    type: data.type,
+    modifiers: Array.isArray(data.modifiers) ? data.modifiers.filter((item): item is string => typeof item === 'string') : [],
+    text: data.text
+  };
+}
+
+function normalizeHighlightError(value: unknown): HighlightError | undefined {
+  const data = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  if (typeof data.message !== 'string') {
+    return undefined;
+  }
+
+  return {
+    line: typeof data.line === 'number' ? data.line : 1,
+    column: typeof data.column === 'number' ? data.column : 0,
+    message: data.message
+  };
 }
 
 async function saveUserCode(payload: Record<string, unknown>): Promise<unknown> {

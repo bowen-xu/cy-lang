@@ -1,6 +1,6 @@
 """Top-level declaration and overload binding helpers for name resolution."""
 
-from cyc.exceptions import BUILTIN_EXCEPTIONS
+from cyc.hir.builtin_symbols import GLOBAL_BUILTIN_NAMES
 from cyc.hir.decorators import decorators_mark_overload, function_decorator_binding_mode
 from cyc.hir.nodes import *
 from cyc.hir.overloader import ImportBinding, ScopeBinding, apply_binding_to_scope
@@ -80,17 +80,7 @@ class TopLevelNameBindingMixin:
     def _build_global_scope(self) -> HirScope:
         """Create the prelude/global scope used as every module scope parent."""
         scope = HirScope(parent=None)
-        for name in (
-            "print", "isinstance", "type", "hasattr", "len", "range",
-            "alloc", "dealloc",
-            "int8", "int16", "int32", "int64",
-            "uint8", "uint16", "uint32", "uint64",
-            "float32", "float64", "bool", "str",
-            "list", "dict", "set", "tuple", "variant",
-            "None", "NoneType",
-        ):
-            scope.define(name, HirNameRef(name))
-        for name in BUILTIN_EXCEPTIONS:
+        for name in sorted(GLOBAL_BUILTIN_NAMES):
             scope.define(name, HirNameRef(name))
         return scope
 

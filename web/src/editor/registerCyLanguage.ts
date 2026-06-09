@@ -1,6 +1,7 @@
 import * as monaco from 'monaco-editor';
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
 
+import { cyCodeTheme } from './cyCodeTheme';
 import { cyMonarchLanguage } from './cyMonarch.generated';
 
 const CY_LANGUAGE_ID = 'cy';
@@ -59,35 +60,45 @@ export function registerCyLanguage(): void {
     base: 'vs-dark',
     inherit: true,
     rules: [
-      { token: 'keyword', foreground: '77d5ff', fontStyle: 'bold' },
-      { token: 'keyword.operator', foreground: 'd8a7ff' },
-      { token: 'support.function', foreground: '8df0d8' },
-      { token: 'type', foreground: 'f2d277' },
-      { token: 'constant.language', foreground: 'ffb88a' },
-      { token: 'number', foreground: 'ffb88a' },
-      { token: 'string', foreground: 'f2d277' },
-      { token: 'string.escape', foreground: '8df0d8' },
-      { token: 'comment', foreground: '718195', fontStyle: 'italic' },
-      { token: 'operator', foreground: 'd8e4ec' },
-      { token: 'delimiter', foreground: '9fb0c0' }
+      { token: 'keyword', foreground: colorForMonaco(cyCodeTheme.keyword), fontStyle: 'bold' },
+      { token: 'keyword.control', foreground: colorForMonaco(cyCodeTheme.controlKeyword) },
+      { token: 'keyword.operator', foreground: colorForMonaco(cyCodeTheme.operatorKeyword) },
+      { token: 'support.function', foreground: colorForMonaco(cyCodeTheme.builtin) },
+      { token: 'type', foreground: colorForMonaco(cyCodeTheme.type) },
+      { token: 'constant.language', foreground: colorForMonaco(cyCodeTheme.literal) },
+      { token: 'identifier', foreground: colorForMonaco(cyCodeTheme.identifier) },
+      { token: 'number', foreground: colorForMonaco(cyCodeTheme.number) },
+      { token: 'number.float', foreground: colorForMonaco(cyCodeTheme.number) },
+      { token: 'number.hex', foreground: colorForMonaco(cyCodeTheme.number) },
+      { token: 'number.octal', foreground: colorForMonaco(cyCodeTheme.number) },
+      { token: 'number.binary', foreground: colorForMonaco(cyCodeTheme.number) },
+      { token: 'string', foreground: colorForMonaco(cyCodeTheme.string) },
+      { token: 'string.escape', foreground: colorForMonaco(cyCodeTheme.stringEscape) },
+      { token: 'comment', foreground: colorForMonaco(cyCodeTheme.comment), fontStyle: 'italic' },
+      { token: 'operator', foreground: colorForMonaco(cyCodeTheme.operator) },
+      { token: 'delimiter', foreground: colorForMonaco(cyCodeTheme.delimiter) }
     ],
     colors: {
-      'editor.background': '#0a1016',
-      'editor.foreground': '#e6edf3',
-      'editorLineNumber.foreground': '#5d6b78',
-      'editorLineNumber.activeForeground': '#9fb0c0',
-      'editorCursor.foreground': '#32d3b6',
-      'editor.selectionBackground': '#1f4f5e',
-      'editor.inactiveSelectionBackground': '#18303a',
-      'editor.lineHighlightBackground': '#0f1922',
-      'editorGutter.background': '#0a1016',
-      'editorWidget.background': '#111923',
-      'editorSuggestWidget.background': '#111923',
-      'editorSuggestWidget.border': '#263545'
+      'editor.background': cyCodeTheme.background,
+      'editor.foreground': cyCodeTheme.foreground,
+      'editorLineNumber.foreground': cyCodeTheme.lineNumber,
+      'editorLineNumber.activeForeground': cyCodeTheme.activeLineNumber,
+      'editorCursor.foreground': cyCodeTheme.cursor,
+      'editor.selectionBackground': cyCodeTheme.selection,
+      'editor.inactiveSelectionBackground': cyCodeTheme.inactiveSelection,
+      'editor.lineHighlightBackground': cyCodeTheme.lineHighlight,
+      'editorGutter.background': cyCodeTheme.background,
+      'editorWidget.background': cyCodeTheme.widgetBackground,
+      'editorSuggestWidget.background': cyCodeTheme.widgetBackground,
+      'editorSuggestWidget.border': cyCodeTheme.widgetBorder
     }
   });
 
   registered = true;
+}
+
+function colorForMonaco(color: string): string {
+  return color.replace(/^#/, '');
 }
 
 export { CY_LANGUAGE_ID, CY_THEME_ID };

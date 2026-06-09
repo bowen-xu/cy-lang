@@ -1,0 +1,63 @@
+"""Shared metadata for names that exist in every Cy module scope."""
+
+from __future__ import annotations
+
+from cyc.exceptions import BUILTIN_EXCEPTIONS
+
+
+GLOBAL_BUILTIN_FUNCTIONS = frozenset({
+    "print",
+    "isinstance",
+    "hasattr",
+    "len",
+    "alloc",
+    "dealloc",
+})
+
+GLOBAL_BUILTIN_CLASSES = frozenset({
+    "range",
+    *BUILTIN_EXCEPTIONS,
+})
+
+GLOBAL_BUILTIN_TYPES = frozenset({
+    "type",
+    "int8",
+    "int16",
+    "int32",
+    "int64",
+    "uint8",
+    "uint16",
+    "uint32",
+    "uint64",
+    "float32",
+    "float64",
+    "bool",
+    "str",
+    "list",
+    "dict",
+    "set",
+    "tuple",
+    "variant",
+    "NoneType",
+})
+
+GLOBAL_BUILTIN_LITERALS = frozenset({
+    "None",
+})
+
+GLOBAL_BUILTIN_NAMES = frozenset({
+    *GLOBAL_BUILTIN_FUNCTIONS,
+    *GLOBAL_BUILTIN_CLASSES,
+    *GLOBAL_BUILTIN_TYPES,
+    *GLOBAL_BUILTIN_LITERALS,
+})
+
+
+def builtin_semantic_type(name: str) -> str | None:
+    if name in GLOBAL_BUILTIN_FUNCTIONS:
+        return "function"
+    if name in GLOBAL_BUILTIN_CLASSES:
+        return "class"
+    if name in GLOBAL_BUILTIN_TYPES:
+        return "type"
+    return None

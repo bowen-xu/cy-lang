@@ -1,5 +1,5 @@
 <template>
-  <section class="code-editor">
+  <section class="code-editor" :style="codeThemeVariables">
     <div class="code-editor__header">
       <div>
         <strong>{{ filename }}</strong>
@@ -16,6 +16,7 @@ import * as monaco from 'monaco-editor';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { fetchCyHighlight } from '@/api/learn';
+import { codeThemeCssVariables } from '@/editor/cyCodeTheme';
 import { CY_LANGUAGE_ID, CY_THEME_ID, registerCyLanguage } from '@/editor/registerCyLanguage';
 import type { HighlightResult, HighlightToken } from '@/types/learn';
 
@@ -30,6 +31,7 @@ const emit = defineEmits<{
 }>();
 
 const editorHost = ref<HTMLElement | null>(null);
+const codeThemeVariables = codeThemeCssVariables();
 let editor: monaco.editor.IStandaloneCodeEditor | null = null;
 let model: monaco.editor.ITextModel | null = null;
 let semanticDecorations: monaco.editor.IEditorDecorationsCollection | null = null;
@@ -200,20 +202,24 @@ function semanticTokenClassName(token: HighlightToken): string {
 }
 
 :global(.cy-semantic-token--class) {
-  color: #7ee7c7 !important;
+  color: var(--cy-code-class) !important;
 }
 
 :global(.cy-semantic-token--interface) {
-  color: #8dd7ff !important;
+  color: var(--cy-code-interface) !important;
 }
 
 :global(.cy-semantic-token--type),
 :global(.cy-semantic-token--typeParameter) {
-  color: #f2d277 !important;
+  color: var(--cy-code-type) !important;
 }
 
 :global(.cy-semantic-token--function) {
-  color: #b8f08d !important;
+  color: var(--cy-code-function) !important;
+}
+
+:global(.cy-semantic-token--variable) {
+  color: var(--cy-code-variable) !important;
 }
 
 :global(.cy-semantic-token.is-declaration) {
