@@ -61,6 +61,39 @@ def type_name(t):
 
 
 class ScopeOverloaderIntegrationTests(unittest.TestCase):
+    def test_print_none_return_lowers_to_void(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def main() -> int64:
+                        print("Hello, Cy!")
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn('define void @"print__va_1_str"', ir)
+        self.assertIn("ret void", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "print_none_return"), 0)
+
+    def test_print_varargs_keywords_are_consumed_by_specialization(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def main() -> int64:
+                        print("Hello", True, "Cy", 42, sep="-", end="!\\n")
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("print__va_4_str_bool_str_int64__kw_end_str_sep_str", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "print_varargs_keywords"), 0)
+
     def test_demo_resolves_final_overload_sets(self):
         module = load_semantic_hir(
             DEMO,

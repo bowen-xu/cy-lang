@@ -1,0 +1,16 @@
+{
+  "section": "入门",
+  "lessons": {
+    "hello.cy": {
+      "title": "快速开始",
+      "summary": "编写第一个 Cy 程序，并通过标准输出与退出码理解程序入口。",
+      "guideSection": "快速开始",
+      "order": 1,
+      "concepts": [
+        "普通程序推荐显式定义 main() -> int64 作为入口。",
+        "print(...) 会向标准输出写入文本。",
+        "main 的返回值会作为进程退出码。"
+      ]
+    }
+  }
+}

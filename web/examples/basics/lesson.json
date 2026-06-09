@@ -1,0 +1,38 @@
+{
+  "section": "基础语法",
+  "lessons": {
+    "variables.cy": {
+      "title": "基本类型和变量",
+      "summary": "学习显式类型标注、类型推断、bool、str 和 int64 的基础用法。",
+      "guideSection": "基本类型和变量",
+      "order": 10,
+      "concepts": [
+        "变量可以由初始化表达式推断类型。",
+        "也可以显式写出 count: int64 这类类型标注。",
+        "if 语句使用缩进组织代码块。"
+      ]
+    },
+    "control-flow.cy": {
+      "title": "控制流",
+      "summary": "使用 if、elif、else 表达分支逻辑，并通过函数返回字符串。",
+      "guideSection": "控制流",
+      "order": 20,
+      "concepts": [
+        "Cy 的条件分支写法接近 Python。",
+        "函数可以返回 str 等内建类型。",
+        "缩进决定代码块范围，行尾不需要分号。"
+      ]
+    },
+    "loops.cy": {
+      "title": "循环",
+      "summary": "使用 for 遍历 range(...)，并用 while 表达条件循环。",
+      "guideSection": "循环",
+      "order": 30,
+      "concepts": [
+        "for 可以遍历 range(...)。",
+        "while 适合未知次数循环。",
+        "修改返回值可以直接观察 exit code 的变化。"
+      ]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "section": "语言特性",
+  "lessons": {
+    "functions.cy": {
+      "title": "函数和多返回值",
+      "summary": "学习默认泛型函数、显式参数类型、多返回值和解包。",
+      "guideSection": "函数",
+      "order": 40,
+      "concepts": [
+        "函数默认就是泛型模板。",
+        "类型注解表示约束和返回类型。",
+        "返回多个值时可以在调用处解包。"
+      ]
+    },
+    "generics.cy": {
+      "title": "显式泛型",
+      "summary": "当签名中需要复用同一个类型变量时，可以显式写出泛型参数。",
+      "guideSection": "显式泛型",
+      "order": 50,
+      "concepts": [
+        "identity[T](x: T) -> T 表示输入和输出共享同一类型。",
+        "简单函数通常不需要显式写泛型。",
+        "泛型参数可以让签名约束更清晰。"
+      ]
+    },
+    "classes.cy": {
+      "title": "类和值语义",
+      "summary": "用 class 表达数据和方法，理解值语义与方法调用的基础形态。",
+      "guideSection": "类和值语义",
+      "order": 60,
+      "concepts": [
+        "class 可以声明字段和方法。",
+        "__init__ 用于初始化对象。",
+        "方法通过 self 访问和修改当前对象。"
+      ]
+    }
+  }
+}

@@ -19,10 +19,13 @@
 - 已补一轮多名义基类保守拒绝边界：同名字段、重复直接基类、共享祖先，以及直接/间接重复 base subobject 都有明确诊断回归。未来若支持这些布局，需要先设计显式消歧语法或更完整的 base-subobject layout。
 - 已补外部 typed assignment 引入 class 字段后的继承/match positional field 顺序回归；当前覆盖普通 class、variant 字段、泛型实例字段和继承 positional match 组合。后续仍可按需补跨模块/多基类组合测试。
 - 本轮收尾未修改 `cyc/grammar/definition/Cy.g4` 或 generated ANTLR 文件；当前无需重新生成。后续若改 grammar，仍需按 README 命令重新生成并提交 `cyc/grammar/antlr/*`。
+- 已新增根目录 `User-guide.md` 入门指南，并修复 Quick Start 会触发的 `print`/`NoneType` 返回 lowering 与 `print(..., sep=..., end=...)` varargs keyword 特化问题。
 
 ## 测试/验证
 
-- 当前阶段已使用 targeted integration tests、15 个 integration 测试文件的文件级隔离验证、全量 unit tests、`py_compile` 和 `git diff --check`；完整 integration suite 未作为单一同进程命令运行，主要因为同进程 MCJIT/global state 历史上可能累积崩溃。
+- 2026-06-09 收尾复验：15 个 integration 测试文件已按文件级隔离进程全部跑通，共 1256 个用例；全量 unit tests 共 48 个用例通过；`python -m compileall cyc tests` 和 `git diff --check` 通过。
+- 2026-06-09 用户指南复验：`User-guide.md` 中 35 个可运行/多文件示例通过；`./cy run examples/hello.cy`、`./cy run examples/print.cy` 通过；全量 unit tests、`test_scope_overloader_integration`（含新增 print 回归）、`test_ref_model_integration`、`test_exception_integration`、`python -m compileall cyc tests` 和 `git diff --check` 通过。
+- 当前阶段已使用 targeted integration tests、15 个 integration 测试文件的文件级隔离验证、全量 unit tests、Python 编译检查和 `git diff --check`；完整 integration suite 未作为单一同进程命令运行，主要因为同进程 MCJIT/global state 历史上可能累积崩溃。
 - 若要做发布级验证，建议继续按测试文件隔离进程或分批运行 integration tests，并记录是否仍存在同进程 MCJIT 状态问题。
 - 针对 runtime callable、container ownership、exception payload cleanup、variant class-value address semantics 这些高风险路径，后续改动时优先跑对应精确回归。
 - 手动修改当前阶段代码前，建议先保留当前工作树快照或提交当前变更，避免和后续人工编辑混淆。

@@ -3,6 +3,9 @@
 /.archive/
 .DS_Store
 .idea/
+node_modules/
+web/dist/
+web/.tmp-run/
 *.log
 *.tmp
 *.bak
