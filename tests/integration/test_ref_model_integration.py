@@ -2387,7 +2387,7 @@ class RefModelIntegrationTests(unittest.TestCase):
             """)
 
     def test_container_literal_variant_union_requires_typed_elements(self):
-        with self.assertRaisesRegex(ModuleLoadError, r"Cannot assign set\[int64\] to list\[Unresolved\(\?\)\]"):
+        with self.assertRaisesRegex(ModuleLoadError, "empty list initializer for value requires an explicit type annotation"):
             compile_source("""
                 def main() -> int64:
                     cond = True

@@ -122,8 +122,17 @@ class StatementInferenceMixin:
                     self._check_assignable(target_type, existing_type)
                 target.resolved_type = target_type
         else:
-            self._infer_expr(target)
-            target_type = self._resolve_type(target.resolved_type)
+            self._infer_expr(target.obj)
+            cls = self._class_for_attr_assignment_target(target)
+            if cls is not None:
+                target_type = (getattr(cls, "_field_types", {}) or {}).get(
+                    target.name,
+                    HirUnresolvedType(name="?"),
+                )
+                target.resolved_type = target_type
+            else:
+                self._infer_expr(target)
+                target_type = self._resolve_type(target.resolved_type)
         if isinstance(target_type, HirUnresolvedType) and target_type.name == "?":
             return value
         value = self._coerce_storage_value(value, target_type)
@@ -197,6 +206,9 @@ class StatementInferenceMixin:
             getitem_return = self._resolve_type(target.resolved_func.return_type)
             if not isinstance(getitem_return, HirRefType):
                 raise self._type_error_cls("sequence protocol item assignment requires __getitem__ returning ref[T]")
+        target_resolved_type = self._resolve_type(target.resolved_type)
+        if isinstance(target_resolved_type, HirUnresolvedType) and target_resolved_type.name == "?":
+            raise self._type_error_cls(f"{obj_type} does not support subscript assignment")
         declared_type = getattr(target, "_declared_target_type", None)
         if declared_type is not None:
             existing_type = self._resolve_type(target.resolved_type)

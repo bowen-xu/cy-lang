@@ -739,6 +739,42 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hasattr_inherited_members"), 3)
 
+    def test_unknown_field_access_reports_object_type(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Box has no field missing"):
+            compile_source("""
+                class Box:
+                    def __init__(self):
+                        self.value = 1
+
+                def main() -> int64:
+                    box = Box()
+                    return box.missing
+            """)
+
+    def test_primitive_unknown_field_access_reports_object_type(self):
+        with self.assertRaisesRegex(ModuleLoadError, "float64 has no field missing"):
+            compile_source("""
+                def main() -> int64:
+                    value = 1.5
+                    return value.missing
+            """)
+
+    def test_non_callable_value_call_reports_type(self):
+        with self.assertRaisesRegex(ModuleLoadError, "int64 is not callable"):
+            compile_source("""
+                def main() -> int64:
+                    value = 1
+                    return value()
+            """)
+
+    def test_primitive_unknown_method_call_reports_object_type(self):
+        with self.assertRaisesRegex(ModuleLoadError, "int64 has no method missing"):
+            compile_source("""
+                def main() -> int64:
+                    value = 1
+                    return value.missing()
+            """)
+
     def test_static_hasattr_sees_class_body_declared_fields(self):
         module, ir = compile_source("""
             class Base:

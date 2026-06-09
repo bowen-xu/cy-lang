@@ -29,7 +29,12 @@ class ExceptionInferenceMixin:
             if not getattr(self, "_except_depth", 0):
                 raise self._type_error_cls("bare raise is only valid inside except")
             return
-        self._infer_expr(stmt.expr)
+        prev_allow_builtin_exception_ctor = getattr(self, "_allow_builtin_exception_constructor_call", False)
+        self._allow_builtin_exception_constructor_call = True
+        try:
+            self._infer_expr(stmt.expr)
+        finally:
+            self._allow_builtin_exception_constructor_call = prev_allow_builtin_exception_ctor
         if isinstance(stmt.expr, HirNameRef) and stmt.expr.name in BUILTIN_EXCEPTIONS:
             return
         if self._is_user_exception_name(stmt.expr):

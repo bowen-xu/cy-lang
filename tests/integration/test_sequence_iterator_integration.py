@@ -1,5 +1,6 @@
 import unittest
 
+from cyc.compiler import CompileError
 from cyc.hir.modules import ModuleLoadError
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.ref_model_helpers import compile_source, function
@@ -96,6 +97,19 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"Seq____setitem__"({i64}* %"values_addr", i64 3, i64 9', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_setitem_int_index"), 12)
+
+    def test_setitem_only_subscript_is_not_ref_lvalue(self):
+        with self.assertRaisesRegex(ModuleLoadError, "ref\\(\\.\\.\\.\\) target must be an addressable lvalue"):
+            compile_source("""
+                class Seq:
+                    def __setitem__(self, index: int64, value: int64):
+                        pass
+
+                def main() -> int64:
+                    values = Seq()
+                    item = ref(values[0])
+                    return 0
+            """)
 
     def test_class_setitem_accepts_slice_argument(self):
         module, ir = compile_source("""

@@ -642,6 +642,25 @@ class VrefIntegrationTests(unittest.TestCase):
                     return dyn(box)
             """)
 
+    def test_vref_unknown_method_call_reports_protocol_type(self):
+        with self.assertRaisesRegex(ModuleLoadError, "vref\\[Runner\\] has no method missing"):
+            compile_source("""
+                protocol Runner:
+                    def run(self) -> int64
+
+                class Job:
+                    def __init__(self):
+                        pass
+
+                    def run(self) -> int64:
+                        return 1
+
+                def main() -> int64:
+                    job = Job()
+                    runner: vref[Runner] = job
+                    return runner.missing()
+            """)
+
     def test_protocol_inherits_associated_type_requirement(self):
         module, ir = compile_source("""
             protocol Container:
@@ -1350,6 +1369,27 @@ class VrefIntegrationTests(unittest.TestCase):
                         self.base = 4
                         self.left = 11
                         self.right = 22
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_class_rejects_direct_and_indirect_repeated_base(self):
+        with self.assertRaisesRegex(ModuleLoadError, "inherit base class Base directly and through Left"):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        self.base = 1
+
+                class Left(Base):
+                    def __init__(self):
+                        self.base = 2
+                        self.left = 10
+
+                class C(Base, Left):
+                    def __init__(self):
+                        self.base = 3
+                        self.left = 11
 
                 def main() -> int64:
                     return 0

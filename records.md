@@ -208,3 +208,25 @@
 - 2026-06-06 14:17: 修复泛型 class 实例后置重推断时保留外部 typed assignment 字段类型，避免 variant 字段 layout 退化为默认槽位类型。
 - 2026-06-06 14:19: 修复 slice subscript 赋值的 writable target 检查，允许 `obj[1:3] = value` 进入内建 list slice 或 sequence `__setitem__(slice, ...)` 解析。
 - 2026-06-06 14:39: 增加当前阶段交接用 `todos.md`，整理后续设计、工程收尾和验证待办事项。
+- 2026-06-06 14:44: 按 `todos.md` 做收尾，清理一轮 MIR 用户可触发 fallback 诊断，并让 subscript lvalue lowering 消费 `resolved_setitem` metadata 替代 `__setitem__` 名称猜测。
+- 2026-06-06 14:45: 补充 setter-only sequence subscript 不能被 `ref(...)` 当作 lvalue 的负例回归，锁住 metadata 驱动的下标 lvalue 判定。
+- 2026-06-09 09:24: 收紧多名义基类直接/间接重复 base subobject 的诊断，并补充对应拒绝回归。
+- 2026-06-09 09:26: 补充外部 typed assignment 新增派生类字段后仍按 base-first 顺序执行 class positional match 的回归。
+- 2026-06-09 09:28: 审计 grammar 生成物同步状态，本轮未改 `Cy.g4` 或 generated ANTLR 文件，并在 `todos.md` 记录无需重新生成。
+- 2026-06-09 09:31: 按文件隔离运行 class assignment、sequence/iterator 和 vref integration tests，确认本轮收尾相关测试文件均通过。
+- 2026-06-09 09:34: 同步 scope overloader 单元测试 fixture 到当前 `decorator_calls` registry 模型，并确认全量 unit tests 通过。
+- 2026-06-09 09:36: 运行 scope overloader integration tests，确认 decorator registry、overload/import binding 与 module 入口相关路径通过。
+- 2026-06-09 09:37: 更新 `todos.md` 测试/验证说明，补充全量 unit tests 和相关 integration 文件级隔离验证已通过的事实。
+- 2026-06-09 09:42: 修复 assignment writable target 前置检查误伤 tuple destructure，恢复解构赋值逐元素校验。
+- 2026-06-09 09:55: 修复 assignment target 中 `Name[index]` fallback 未写回的问题，使动态 dict key 赋值走 `DICT_SET`，并补强 `dict[str]` 内容相等 key 覆盖回归。
+- 2026-06-09 10:03: 补回非 lvalue assignment target 的兜底拒绝，避免 tuple destructure 修复放过 `1 = 2` 这类非法目标。
+- 2026-06-09 10:09: 按文件隔离跑通全部 15 个 integration 测试文件，并重跑全量 unit、`py_compile` 与 `git diff --check`；`todos.md` 同步最终验证状态。
+- 2026-06-09 10:18: 收紧不支持下标的 assignment target 诊断，`float_value[i] = ...` 这类语法现在明确报出目标类型不支持 subscript assignment。
+- 2026-06-09 10:26: 收紧不支持下标的读取表达式诊断，避免 `float_value[i]` 继续退化成 `Unresolved(?)` 后续赋值错误。
+- 2026-06-09 10:33: 收紧未知字段读取诊断，class/primitive 的 `obj.missing` 不再退化为 `Unresolved(?)` 后续赋值错误，同时保留 class 字段初始化赋值路径。
+- 2026-06-09 10:38: 调整属性调用推断入口，`obj.method(...)` 不再先把 `method` 当字段读取，避免依赖 `Unresolved(?)` 兜底支撑 method/variant dynamic constructor 解析。
+- 2026-06-09 10:45: 收紧无注解空 list/dict 初始化诊断，要求显式类型上下文，避免空容器元素类型以 `Unresolved(?)` 泄漏到后续错误。
+- 2026-06-09 11:28: 收紧 call expression 末尾默认 `int64` 兜底，普通值调用、未知 primitive/class/vref 方法调用现在在 HIR 阶段给出明确诊断；同时显式建模 `range(...)` 和 raise-only 内建异常构造。
+- 2026-06-09 11:31: 将 `ref/cref` 下标目标的 addressability 检查前移到 HIR，setter-only sequence subscript 不再拖到 MIR 才报错，同时保留 list/dict/tuple/ref 和 `__getitem__ -> ref/cref` 的合法取址路径。
+- 2026-06-09 11:34: 将 imported class/protocol binding 纳入 TypeInferrer 映射，并在字段读取时按 class metadata 推断 imported class 字段，修复 imported/re-exported nested tuple union alias narrowing 后字段访问。
+- 2026-06-09 11:40: 按文件隔离重跑全部 15 个 integration 测试文件，并重跑全量 unit、触碰文件 `py_compile` 与 `git diff --check`；`todos.md` 更新为当前阶段交接清单。

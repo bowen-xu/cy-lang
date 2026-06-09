@@ -112,6 +112,29 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "typed_attr_generic_variant_field"), 12)
 
+    def test_typed_attr_assignment_preserves_inherited_positional_match_order(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    self.base = 0
+
+            class Child(Base):
+                def __init__(self):
+                    self.base = 10
+
+            def main() -> int64:
+                child = Child()
+                child.extra: int64 = 32
+                match child:
+                    case Child(int64 as base, int64 as extra):
+                        return base + extra
+                    case _:
+                        return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "typed_attr_inherited_match_order"), 42)
+
     def test_class_value_name_assignment_calls_assign_method(self):
         module, ir = compile_source("""
             class Box:

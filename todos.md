@@ -12,15 +12,17 @@
 
 ## 工程收尾
 
-- 将目前仍由 `NotImplementedError` 兜底的不可达/非法路径逐步改为更明确的语义诊断，优先处理用户能直接触发的语法表面。
-- 继续收拢 MIR/codegen 中按名称猜测 class/method/field 的旧路径，优先消费 HIR 已解析 metadata。
-- 对多名义基类的保守拒绝边界做更细的诊断整理，例如 diamond、重复祖先、同名字段冲突和未来消歧语法。
-- 关注外部 typed assignment 引入 class 字段后的继承/match positional field 顺序；当前已覆盖普通 class、variant 字段和泛型实例字段，后续可补跨模块/多基类组合测试。
-- 保持 generated ANTLR 文件与 `cyc/grammar/definition/Cy.g4` 同步；后续改 grammar 后需要重新生成并提交生成物。
+- 已处理一轮用户可触发的 HIR/MIR 兜底诊断：slice/subscript assignment、subscript read、未知字段/方法、不可调用值、`ref/cref` 下标取址、lvalue lowering、普通 expression lowering 和 class method call 的若干内部 fallback 已改为明确语义错误。后续仍可继续清理其它内部 fallback。
+- 已处理一处 MIR 按名称猜测路径：subscript lvalue lowering 不再通过 `Class____setitem__` 文本判断 setter-only 对象，而是消费 HIR 的 `resolved_setitem` metadata。后续仍可继续收拢其它 MIR/codegen 名称兜底。
+- 已显式补齐 `range(...)` 和内建异常构造的 HIR 类型推断边界；`ValueError(...)` 等内建异常构造只允许出现在 `raise` 中，普通表达式不再拖到 LLVM codegen 失败。
+- 已补齐 imported class/protocol 进入 TypeInferrer 绑定映射，避免 imported tuple/variant alias narrowing 后字段读取依赖旧的 unknown-field 兜底。
+- 已补一轮多名义基类保守拒绝边界：同名字段、重复直接基类、共享祖先，以及直接/间接重复 base subobject 都有明确诊断回归。未来若支持这些布局，需要先设计显式消歧语法或更完整的 base-subobject layout。
+- 已补外部 typed assignment 引入 class 字段后的继承/match positional field 顺序回归；当前覆盖普通 class、variant 字段、泛型实例字段和继承 positional match 组合。后续仍可按需补跨模块/多基类组合测试。
+- 本轮收尾未修改 `cyc/grammar/definition/Cy.g4` 或 generated ANTLR 文件；当前无需重新生成。后续若改 grammar，仍需按 README 命令重新生成并提交 `cyc/grammar/antlr/*`。
 
 ## 测试/验证
 
-- 当前阶段主要使用 targeted integration tests、`py_compile` 和 `git diff --check`；完整 integration suite 未作为最终收尾运行，主要因为同进程 MCJIT/global state 历史上可能累积崩溃。
-- 若要做发布级验证，建议分批运行 integration tests，必要时按测试文件隔离进程，并记录是否仍存在 MCJIT 状态问题。
+- 当前阶段已使用 targeted integration tests、15 个 integration 测试文件的文件级隔离验证、全量 unit tests、`py_compile` 和 `git diff --check`；完整 integration suite 未作为单一同进程命令运行，主要因为同进程 MCJIT/global state 历史上可能累积崩溃。
+- 若要做发布级验证，建议继续按测试文件隔离进程或分批运行 integration tests，并记录是否仍存在同进程 MCJIT 状态问题。
 - 针对 runtime callable、container ownership、exception payload cleanup、variant class-value address semantics 这些高风险路径，后续改动时优先跑对应精确回归。
 - 手动修改当前阶段代码前，建议先保留当前工作树快照或提交当前变更，避免和后续人工编辑混淆。

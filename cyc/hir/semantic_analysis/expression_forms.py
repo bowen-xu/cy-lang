@@ -17,6 +17,8 @@ class ExpressionFormInferenceMixin:
         expr.target = self._normalize_lvalue_candidate(expr.target)
         if not self._is_lvalue_expr(expr.target):
             raise self._type_error_cls("ref(...) target must be an addressable lvalue")
+        if isinstance(expr.target, HirSubscript) and not self._infer_addressable_subscript_target(expr.target):
+            raise self._type_error_cls("ref(...) target must be an addressable lvalue")
         self._infer_expr(expr.target)
         if isinstance(expr.target, HirSubscript) and getattr(expr.target, "resolved_func", None) is not None:
             getitem_return = self._resolve_type(expr.target.resolved_func.return_type)
@@ -31,8 +33,58 @@ class ExpressionFormInferenceMixin:
         expr.target = self._normalize_lvalue_candidate(expr.target)
         if not self._is_lvalue_expr(expr.target):
             raise self._type_error_cls("cref(...) target must be an addressable lvalue")
+        if isinstance(expr.target, HirSubscript) and not self._infer_addressable_subscript_target(expr.target):
+            raise self._type_error_cls("cref(...) target must be an addressable lvalue")
         self._infer_expr(expr.target)
         expr.resolved_type = HirCrefType(inner=expr.target.resolved_type or HirUnresolvedType(name="?"))
+
+    def _infer_addressable_subscript_target(self, expr: HirSubscript) -> bool:
+        self._infer_expr(expr.obj)
+        self._infer_expr(expr.index)
+        if self._is_slice_subscript(expr):
+            return False
+        obj_type = self._resolve_type(expr.obj.resolved_type)
+        if isinstance(obj_type, HirCrefType):
+            return False
+        if isinstance(obj_type, HirRefType):
+            self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), expr.index.resolved_type)
+            expr.resolved_type = self._resolve_type(obj_type.inner)
+            return True
+        if isinstance(obj_type, HirArrayType):
+            self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), expr.index.resolved_type)
+            expr.resolved_type = obj_type.inner
+            return True
+        if isinstance(obj_type, HirTupleType):
+            self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), expr.index.resolved_type)
+            if isinstance(expr.index, HirLiteral) and expr.index.kind == "int":
+                if 0 <= expr.index.value < len(obj_type.elements):
+                    expr.resolved_type = obj_type.elements[int(expr.index.value)]
+                    return True
+                raise self._type_error_cls(f"Tuple index {expr.index.value} out of bounds for {obj_type}")
+            homogeneous = self._tuple_homogeneous_lvalue_type(obj_type)
+            if homogeneous is not None:
+                expr.resolved_type = homogeneous
+                return True
+            return False
+        if isinstance(obj_type, HirListType):
+            self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), expr.index.resolved_type)
+            expr.resolved_type = obj_type.inner
+            return True
+        if isinstance(obj_type, HirDictType):
+            self._check_hashable_runtime_type(obj_type.key, "dict key")
+            expr.index = self._coerce_storage_value(expr.index, obj_type.key)
+            self._check_assignable(obj_type.key, expr.index.resolved_type)
+            expr.resolved_type = obj_type.value
+            return True
+        getitem = self._resolve_sequence_getitem(obj_type, expr)
+        if getitem is None:
+            return False
+        item_type = self._resolve_type(getitem.return_type)
+        if not isinstance(item_type, (HirRefType, HirCrefType)):
+            return False
+        expr.resolved_func = getitem
+        expr.resolved_type = self._sequence_item_type(getitem.return_type)
+        return True
 
     def _infer_cref_load_expr(self, expr: HirCrefLoadExpr):
         self._infer_expr(expr.source)
@@ -105,13 +157,24 @@ class ExpressionFormInferenceMixin:
             if exception_record_field is not None:
                 expr.resolved_type = exception_record_field
                 return
-            field_types = getattr(obj_type, '_field_types', {})
-            if not field_types and obj_type.name in self._classes:
-                field_types = getattr(self._classes[obj_type.name], '_field_types', {})
+            field_types = self._class_field_types_for_attr_object(obj_type)
             if expr.name in field_types:
                 expr.resolved_type = field_types[expr.name]
                 return
-        expr.resolved_type = HirUnresolvedType(name='?')
+        obj_display = obj_type.name if isinstance(obj_type, HirUnresolvedType) else str(obj_type)
+        raise self._type_error_cls(f"{obj_display} has no field {expr.name}")
+
+    def _class_field_types_for_attr_object(self, obj_type: HirUnresolvedType) -> dict[str, HirType]:
+        field_types = getattr(obj_type, "_field_types", None)
+        if field_types:
+            return field_types
+        cls = getattr(obj_type, "resolved_def", None)
+        if not isinstance(cls, HirClass):
+            cls = self._classes.get(obj_type.name)
+        if isinstance(cls, HirClass):
+            self._infer_class(cls)
+            return getattr(cls, "_field_types", {}) or {}
+        return {}
 
     def _slice_field_type(self, obj_type: HirType, field_name: str):
         if not self._is_slice_type(obj_type):
@@ -216,7 +279,7 @@ class ExpressionFormInferenceMixin:
                 expr.resolved_func = getitem
                 expr.resolved_type = self._sequence_item_type(getitem.return_type)
             else:
-                expr.resolved_type = HirUnresolvedType(name='?')
+                raise self._type_error_cls(f"{obj_type} does not support subscript access")
 
     def _infer_array_cons_expr(self, expr: HirArrayConsExpr):
         element_type = self._resolve_type(expr.element_type)

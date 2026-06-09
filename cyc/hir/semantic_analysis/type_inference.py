@@ -114,11 +114,11 @@ class TypeInferrer(
         self._match_narrowing_stack = []
         self._unpack_temp_counter = 0
         self._infer_current_return_none_seen = False
-        self._classes = {decl.name: decl for decl in module.declarations if isinstance(decl, HirClass)}
+        self._classes = self._collect_class_bindings(module)
         self._class_aliases = {}
         self._type_aliases = self._collect_type_alias_bindings(module)
         self._resolving_type_aliases = set()
-        self._protocols = {decl.name: decl for decl in module.declarations if isinstance(decl, HirProtocol)}
+        self._protocols = self._collect_protocol_bindings(module)
         self._grounding = grounding_for_module(module.name)
         self._module_assigned = {
             decl.name for decl in module.declarations if isinstance(decl, HirVarDecl)
@@ -157,6 +157,32 @@ class TypeInferrer(
             self._infer_var_decl(node)
         elif isinstance(node, HirTypeAlias):
             pass
+
+    def _collect_class_bindings(self, module: HirModule) -> dict[str, HirClass]:
+        bindings = {
+            decl.name: decl
+            for decl in module.declarations
+            if isinstance(decl, HirClass)
+        }
+        scope = getattr(module, "scope", None)
+        if scope is not None:
+            for name, decl in scope.symbols.items():
+                if isinstance(decl, HirClass):
+                    bindings.setdefault(name, decl)
+        return bindings
+
+    def _collect_protocol_bindings(self, module: HirModule) -> dict[str, HirProtocol]:
+        bindings = {
+            decl.name: decl
+            for decl in module.declarations
+            if isinstance(decl, HirProtocol)
+        }
+        scope = getattr(module, "scope", None)
+        if scope is not None:
+            for name, decl in scope.symbols.items():
+                if isinstance(decl, HirProtocol):
+                    bindings.setdefault(name, decl)
+        return bindings
 
     def _collect_type_alias_bindings(self, module: HirModule) -> dict[str, HirType]:
         scope = getattr(module, "scope", None)

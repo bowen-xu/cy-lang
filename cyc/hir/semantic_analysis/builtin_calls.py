@@ -33,6 +33,9 @@ class BuiltinCallInferenceMixin:
         if name == "iter":
             self._infer_iter_call(expr)
             return True
+        if name == "range":
+            self._infer_range_call(expr)
+            return True
         if name == "alloc":
             self._infer_alloc_call(expr)
             return True
@@ -166,6 +169,14 @@ class BuiltinCallInferenceMixin:
         raise self._type_error_cls(
             "iter currently supports list[T], array[T, N], tuple[...], dict[K, V], dict views, set[T], and class/ref/cref/vref objects with __iter__ and __next__"
         )
+
+    def _infer_range_call(self, expr: HirCall) -> None:
+        if len(expr.args) not in (1, 2, 3) or expr.kwargs:
+            raise self._type_error_cls("range expects range(stop), range(start, stop), or range(start, stop, step)")
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        for arg in expr.args:
+            self._check_assignable(int64_type, arg.resolved_type)
+        expr.resolved_type = HirUnresolvedType(name="range")
 
     def _infer_list_append(self, expr: HirCall, list_type: HirListType) -> None:
         if len(expr.args) != 1 or expr.kwargs:

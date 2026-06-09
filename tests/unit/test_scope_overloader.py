@@ -1,6 +1,7 @@
 import unittest
 
 from cyc.hir.nodes import (
+    HirDecorator,
     HirFunction,
     HirGenericParam,
     HirParam,
@@ -42,6 +43,10 @@ def check_exact_assignable(declared, inferred):
 _NO_PARAM = object()
 
 
+def overload_decorators(enabled: bool):
+    return [HirDecorator("overload")] if enabled else []
+
+
 def func(name, typ=_NO_PARAM, *, overload=False, returns=None, default=False):
     params = []
     if typ is not _NO_PARAM:
@@ -55,6 +60,7 @@ def func(name, typ=_NO_PARAM, *, overload=False, returns=None, default=False):
         params=params,
         return_type=returns or I64,
         decorators=["overload"] if overload else [],
+        decorator_calls=overload_decorators(overload),
     )
     return f
 
@@ -72,6 +78,7 @@ def func_with_params(name, params, *, overload=False):
         ],
         return_type=I64,
         decorators=["overload"] if overload else [],
+        decorator_calls=overload_decorators(overload),
     )
 
 
@@ -157,6 +164,7 @@ class ScopeOverloaderTests(unittest.TestCase):
             params=[HirParam(name="x", type_annotation=HirUnresolvedType("T"))],
             return_type=I64,
             decorators=["overload"],
+            decorator_calls=overload_decorators(True),
         )
         constrained = HirFunction(
             name="pick",
@@ -170,6 +178,7 @@ class ScopeOverloaderTests(unittest.TestCase):
             params=[HirParam(name="x", type_annotation=HirUnresolvedType("T"))],
             return_type=I64,
             decorators=["overload"],
+            decorator_calls=overload_decorators(True),
         )
 
         scope.add_definition(broad)

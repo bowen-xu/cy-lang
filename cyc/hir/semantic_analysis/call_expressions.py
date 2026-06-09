@@ -30,7 +30,10 @@ class CallExpressionInferenceMixin:
             self._infer_constructor_call_expr(expr, alias_constructor_class)
             return
 
-        self._infer_expr(expr.callee)
+        if isinstance(expr.callee, HirAttr):
+            self._infer_expr(expr.callee.obj)
+        else:
+            self._infer_expr(expr.callee)
         for arg in expr.args:
             self._infer_expr(arg)
         for arg in expr.kwargs.values():
@@ -79,13 +82,61 @@ class CallExpressionInferenceMixin:
         elif isinstance(expr.callee, HirNameRef):
             self._infer_name_call_expr(expr)
 
+        if expr.resolved_type is None and self._infer_builtin_exception_constructor_call(expr):
+            return
+
         if expr.resolved_type is None:
             callee_type = self._resolve_type(getattr(expr.callee, "resolved_type", None))
             if isinstance(callee_type, HirFuncType):
                 self._infer_function_value_call_expr(expr, callee_type)
 
         if expr.resolved_type is None:
-            expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+            self._raise_unresolved_call(expr)
+
+    def _raise_unresolved_call(self, expr: HirCall) -> None:
+        if isinstance(expr.callee, HirAttr):
+            receiver_type = self._resolve_type(getattr(expr.callee.obj, "resolved_type", None))
+            if isinstance(receiver_type, HirVrefType):
+                raise self._type_error_cls(f"{self._call_type_display(receiver_type)} has no method {expr.callee.name}")
+            if isinstance(receiver_type, HirRefType):
+                receiver_type = self._resolve_type(receiver_type.inner)
+            if isinstance(receiver_type, HirUnresolvedType):
+                raise self._type_error_cls(f"{receiver_type.name} has no method {expr.callee.name}")
+            raise self._type_error_cls(f"{self._call_type_display(receiver_type)} has no method {expr.callee.name}")
+        callee_type = self._resolve_type(getattr(expr.callee, "resolved_type", None))
+        if callee_type is not None:
+            raise self._type_error_cls(f"{self._call_type_display(callee_type)} is not callable")
+        raise self._type_error_cls("unresolved call expression")
+
+    def _infer_builtin_exception_constructor_call(self, expr: HirCall) -> bool:
+        if not isinstance(expr.callee, HirNameRef) or expr.callee.name not in BUILTIN_EXCEPTIONS:
+            return False
+        if not getattr(self, "_allow_builtin_exception_constructor_call", False):
+            raise self._type_error_cls("built-in exception constructor calls are only valid in raise statements")
+        if expr.kwargs:
+            raise self._type_error_cls("built-in exception messages must be positional")
+        if len(expr.args) > 1:
+            raise self._type_error_cls("built-in exception constructor accepts at most one message")
+        if expr.args:
+            self._check_assignable(
+                HirPrimitiveType(kind=PrimitiveKind.STR),
+                expr.args[0].resolved_type,
+            )
+        expr.resolved_type = HirUnresolvedType(name=expr.callee.name)
+        return True
+
+    def _call_type_display(self, typ: HirType | None) -> str:
+        if isinstance(typ, HirUnresolvedType):
+            return typ.name
+        if isinstance(typ, HirRefType):
+            return f"ref[{self._call_type_display(typ.inner)}]"
+        if isinstance(typ, HirCrefType):
+            return f"cref[{self._call_type_display(typ.inner)}]"
+        if isinstance(typ, HirVrefType):
+            return f"vref[{self._call_type_display(typ.inner)}]"
+        if isinstance(typ, HirTypeObjectType):
+            return f"type[{self._call_type_display(typ.inner)}]"
+        return repr(typ)
 
     def _type_alias_call_constructor_class(self, expr: HirCall) -> HirClass | None:
         if not isinstance(expr.callee, HirNameRef):

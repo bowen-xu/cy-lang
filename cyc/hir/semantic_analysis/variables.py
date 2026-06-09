@@ -88,6 +88,8 @@ class VariableInferenceMixin:
                 return
 
         inferred = decl.initializer.resolved_type
+        if decl.type_annotation is None:
+            self._check_untyped_empty_container_initializer(decl)
         if decl.type_annotation and inferred:
             decl_type = decl.type_annotation
             decl.initializer = self._coerce_type_object_value(decl.initializer, decl_type)
@@ -110,6 +112,14 @@ class VariableInferenceMixin:
         self._resolve_class_assign_initializer(decl)
         self._assigned.add(decl.name)
         self._mark_ref_reassigned(decl.name)
+
+    def _check_untyped_empty_container_initializer(self, decl: HirVarDecl) -> None:
+        if isinstance(decl.initializer, HirListLiteral) and not decl.initializer.elements:
+            raise self._type_error_cls(f"empty list initializer for {decl.name} requires an explicit type annotation")
+        if isinstance(decl.initializer, HirDictLiteral) and not decl.initializer.entries:
+            raise self._type_error_cls(f"empty dict initializer for {decl.name} requires an explicit type annotation")
+        if isinstance(decl.initializer, HirSetLiteral) and not decl.initializer.elements:
+            raise self._type_error_cls(f"empty set initializer for {decl.name} requires an explicit type annotation")
 
     def _bind_class_alias(self, decl: HirVarDecl, alias_target: HirClass) -> None:
         decl._class_alias = alias_target

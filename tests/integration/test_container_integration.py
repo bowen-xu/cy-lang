@@ -420,6 +420,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_str_key"), 3)
+        self.assertGreaterEqual(ir.count('call void @"cy_dict_set"'), 2)
 
     def test_set_str_element_uses_content_hash_and_equality(self):
         module, ir = compile_source("""
@@ -485,6 +486,22 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "empty_dict_declared_type"), 5)
+
+    def test_empty_list_initializer_requires_type_annotation(self):
+        with self.assertRaisesRegex(ModuleLoadError, "empty list initializer for values requires an explicit type annotation"):
+            compile_source("""
+                def main() -> int64:
+                    values = []
+                    return len(values)
+            """)
+
+    def test_empty_dict_initializer_requires_type_annotation(self):
+        with self.assertRaisesRegex(ModuleLoadError, "empty dict initializer for values requires an explicit type annotation"):
+            compile_source("""
+                def main() -> int64:
+                    values = {}
+                    return len(values)
+            """)
 
     def test_empty_set_literal_requires_declared_set_type_context(self):
         with self.assertRaises(ModuleLoadError):
@@ -564,12 +581,29 @@ class ContainerIntegrationTests(unittest.TestCase):
                     return values[1.5]
             """)
 
+    def test_subscript_read_rejects_non_subscriptable_target(self):
+        with self.assertRaisesRegex(ModuleLoadError, "float64 does not support subscript access"):
+            compile_source("""
+                def main() -> int64:
+                    value = 1.5
+                    return value[0]
+            """)
+
     def test_dict_subscript_write_rejects_wrong_key_type(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 def main() -> int64:
                     values: dict[int64, int64] = {1: 10}
                     values[1.5] = 20
+                    return 0
+            """)
+
+    def test_subscript_assignment_rejects_non_subscriptable_target(self):
+        with self.assertRaisesRegex(ModuleLoadError, "float64 does not support subscript (assignment|access)"):
+            compile_source("""
+                def main() -> int64:
+                    value = 1.5
+                    value[0] = 20
                     return 0
             """)
 

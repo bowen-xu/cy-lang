@@ -1125,6 +1125,14 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_builtin_exception_constructor_call_is_only_valid_in_raise(self):
+        with self.assertRaisesRegex(ModuleLoadError, "only valid in raise statements"):
+            compile_source("""
+                def main() -> int64:
+                    err = ValueError("bad")
+                    return 0
+            """)
+
     def test_try_except_exception_handles_regular_builtin_errors(self):
         module, ir = compile_source("""
             def main() -> int64:
