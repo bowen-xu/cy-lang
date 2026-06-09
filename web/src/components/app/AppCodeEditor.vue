@@ -7,23 +7,17 @@
       </div>
       <slot name="actions" />
     </div>
-    <div class="code-editor__body">
-      <div class="code-editor__lines" aria-hidden="true">
-        <span v-for="line in lineCount" :key="line">{{ line }}</span>
-      </div>
-      <textarea
-        :value="modelValue"
-        class="code-editor__input cy-mono"
-        spellcheck="false"
-        aria-label="Cy 代码编辑器"
-        @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
-      />
-    </div>
+    <div ref="editorHost" class="code-editor__body" />
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import * as monaco from 'monaco-editor';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
+import { fetchCyHighlight } from '@/api/learn';
+import { CY_LANGUAGE_ID, CY_THEME_ID, registerCyLanguage } from '@/editor/registerCyLanguage';
+import type { HighlightResult, HighlightToken } from '@/types/learn';
 
 const props = defineProps<{
   modelValue: string;
@@ -35,7 +29,133 @@ const emit = defineEmits<{
   'update:modelValue': [value: string];
 }>();
 
-const lineCount = computed(() => Math.max(props.modelValue.split('\n').length, 8));
+const editorHost = ref<HTMLElement | null>(null);
+let editor: monaco.editor.IStandaloneCodeEditor | null = null;
+let model: monaco.editor.ITextModel | null = null;
+let semanticDecorations: monaco.editor.IEditorDecorationsCollection | null = null;
+let contentChangeDisposable: monaco.IDisposable | null = null;
+let highlightTimer: number | undefined;
+let highlightRequestId = 0;
+let isApplyingExternalValue = false;
+
+onMounted(async () => {
+  registerCyLanguage();
+  await nextTick();
+  if (!editorHost.value) {
+    return;
+  }
+
+  model = monaco.editor.createModel(props.modelValue, CY_LANGUAGE_ID);
+  editor = monaco.editor.create(editorHost.value, {
+    model,
+    theme: CY_THEME_ID,
+    automaticLayout: true,
+    minimap: { enabled: false },
+    fontFamily: '"SFMono-Regular", "JetBrains Mono", "Cascadia Code", Consolas, monospace',
+    fontSize: 14,
+    lineHeight: 24,
+    tabSize: 4,
+    insertSpaces: true,
+    detectIndentation: false,
+    wordWrap: 'on',
+    scrollBeyondLastLine: false,
+    renderWhitespace: 'selection',
+    overviewRulerBorder: false,
+    scrollbar: {
+      verticalScrollbarSize: 10,
+      horizontalScrollbarSize: 10
+    }
+  });
+  semanticDecorations = editor.createDecorationsCollection();
+  contentChangeDisposable = model.onDidChangeContent(() => {
+    if (isApplyingExternalValue || !model) {
+      return;
+    }
+    const nextValue = model.getValue();
+    emit('update:modelValue', nextValue);
+    scheduleHighlight(nextValue);
+  });
+  scheduleHighlight(props.modelValue, 0);
+});
+
+onBeforeUnmount(() => {
+  window.clearTimeout(highlightTimer);
+  contentChangeDisposable?.dispose();
+  semanticDecorations?.clear();
+  editor?.dispose();
+  model?.dispose();
+});
+
+watch(() => props.modelValue, (nextValue) => {
+  if (!model || nextValue === model.getValue()) {
+    return;
+  }
+
+  isApplyingExternalValue = true;
+  model.setValue(nextValue);
+  isApplyingExternalValue = false;
+  scheduleHighlight(nextValue);
+});
+
+watch(() => props.filename, () => {
+  scheduleHighlight(model?.getValue() ?? props.modelValue, 0);
+});
+
+function scheduleHighlight(source: string, delay = 350): void {
+  window.clearTimeout(highlightTimer);
+  highlightTimer = window.setTimeout(() => {
+    void requestHighlight(source);
+  }, delay);
+}
+
+async function requestHighlight(source: string): Promise<void> {
+  const requestId = ++highlightRequestId;
+  try {
+    const result = await fetchCyHighlight({
+      source,
+      filename: props.filename
+    });
+    if (requestId !== highlightRequestId) {
+      return;
+    }
+    applySemanticHighlight(result);
+  } catch {
+    if (requestId === highlightRequestId) {
+      semanticDecorations?.clear();
+    }
+  }
+}
+
+function applySemanticHighlight(result: HighlightResult): void {
+  if (!semanticDecorations) {
+    return;
+  }
+
+  const decorations = result.tokens.map((token) => {
+    return {
+      range: tokenToRange(token),
+      options: {
+        inlineClassName: semanticTokenClassName(token),
+        hoverMessage: token.modifiers.includes('declaration')
+          ? { value: `${token.type} declaration: \`${token.text}\`` }
+          : { value: `${token.type}: \`${token.text}\`` }
+      }
+    } satisfies monaco.editor.IModelDeltaDecoration;
+  });
+  semanticDecorations.set(decorations);
+}
+
+function tokenToRange(token: HighlightToken): monaco.Range {
+  const line = Math.max(1, token.line);
+  const startColumn = token.column + 1;
+  const endColumn = startColumn + Math.max(1, token.length);
+  return new monaco.Range(line, startColumn, line, endColumn);
+}
+
+function semanticTokenClassName(token: HighlightToken): string {
+  const modifier = token.modifiers.includes('declaration') ? ' is-declaration' : '';
+  return `cy-semantic-token cy-semantic-token--${token.type}${modifier}`;
+}
 </script>
 
 <style scoped>
@@ -76,39 +196,28 @@ const lineCount = computed(() => Math.max(props.modelValue.split('\n').length, 8
 }
 
 .code-editor__body {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
   min-height: 430px;
 }
 
-.code-editor__lines {
-  padding: 14px 0;
-  border-right: 1px solid var(--cy-line-soft);
-  color: var(--cy-subtle);
-  font-family: "SFMono-Regular", Consolas, monospace;
-  font-size: 13px;
-  line-height: 1.65;
-  text-align: right;
-  user-select: none;
+:global(.cy-semantic-token--class) {
+  color: #7ee7c7 !important;
 }
 
-.code-editor__lines span {
-  display: block;
-  padding-right: 12px;
+:global(.cy-semantic-token--interface) {
+  color: #8dd7ff !important;
 }
 
-.code-editor__input {
-  width: 100%;
-  min-height: 430px;
-  padding: 18px 20px;
-  resize: vertical;
-  color: #e6edf3;
-  border: 0;
-  outline: none;
-  background: transparent;
-  font-size: 14px;
-  line-height: 1.7;
-  tab-size: 4;
+:global(.cy-semantic-token--type),
+:global(.cy-semantic-token--typeParameter) {
+  color: #f2d277 !important;
+}
+
+:global(.cy-semantic-token--function) {
+  color: #b8f08d !important;
+}
+
+:global(.cy-semantic-token.is-declaration) {
+  font-weight: 700;
 }
 
 @media (max-width: 760px) {

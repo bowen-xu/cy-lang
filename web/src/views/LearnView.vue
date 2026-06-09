@@ -350,17 +350,6 @@ async function submitSave(): Promise<void> {
   overflow: hidden;
 }
 
-.learn-view__lab :deep(.code-editor__lines) {
-  overflow: hidden;
-}
-
-.learn-view__lab :deep(.code-editor__input) {
-  height: 100%;
-  min-height: 0;
-  resize: none;
-  overflow: auto;
-}
-
 .learn-view__actions {
   display: flex;
   flex-wrap: wrap;

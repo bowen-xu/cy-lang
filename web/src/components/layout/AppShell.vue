@@ -5,7 +5,7 @@
         <img class="app-shell__logo" src="/logo/cy-lang-logo.ico" alt="" aria-hidden="true" />
         <span>
           <strong>Cy Programming Language</strong>
-          <small>Python-shaped syntax · C++-style semantics</small>
+          <small>Python-styled syntax · C++-styled semantics</small>
         </span>
       </RouterLink>
 
@@ -14,7 +14,7 @@
         <RouterLink to="/learn">学习</RouterLink>
         <RouterLink to="/examples">示例</RouterLink>
         <RouterLink to="/docs">文档</RouterLink>
-        <a href="https://github.com" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://github.com/bowen-xu/cy-lang" target="_blank" rel="noreferrer">GitHub</a>
       </nav>
     </header>
 

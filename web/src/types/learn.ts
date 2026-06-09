@@ -37,3 +37,41 @@ export interface SaveUserCodeResult {
   status: 'saved';
   relativePath: string;
 }
+
+export type HighlightStatus = 'ok' | 'partial';
+
+export type HighlightTokenType = 'class' | 'interface' | 'type' | 'typeParameter' | 'function' | 'variable';
+
+export interface HighlightToken {
+  line: number;
+  column: number;
+  length: number;
+  type: HighlightTokenType;
+  modifiers: string[];
+  text: string;
+}
+
+export interface HighlightSymbol {
+  name: string;
+  kind: 'class' | 'protocol' | 'typeAlias' | 'function' | 'associatedType';
+  line: number;
+  column: number;
+}
+
+export interface HighlightError {
+  line: number;
+  column: number;
+  message: string;
+}
+
+export interface HighlightRequest {
+  source: string;
+  filename: string;
+}
+
+export interface HighlightResult {
+  status: HighlightStatus;
+  tokens: HighlightToken[];
+  symbols: HighlightSymbol[];
+  errors: HighlightError[];
+}

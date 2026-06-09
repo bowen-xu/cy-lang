@@ -1,7 +1,7 @@
 <template>
   <aside class="lesson-nav">
     <AppSearchForm v-model="keyword" placeholder="搜索章节或示例" />
-    <ElScrollbar class="lesson-nav__scroll">
+    <div class="lesson-nav__list">
       <div v-for="[section, items] in filteredGroups" :key="section" class="lesson-nav__section">
         <p>{{ section }}</p>
         <button
@@ -15,7 +15,7 @@
           <small>{{ item.path }}</small>
         </button>
       </div>
-    </ElScrollbar>
+    </div>
   </aside>
 </template>
 
@@ -55,21 +55,16 @@ const filteredGroups = computed(() => {
 
 <style scoped>
 .lesson-nav {
-  position: sticky;
-  top: calc(var(--learn-header-offset, 72px) + 10px);
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-height: calc(100svh - var(--learn-header-offset, 72px) - 80px);
-  padding: 18px;
+  padding: 0 14px 140px 16px;
   border-right: 1px solid var(--cy-line-soft);
   background: transparent;
 }
 
-.lesson-nav__scroll {
-  flex: 1;
-  min-height: 0;
-  margin-top: 16px;
+.lesson-nav__list {
+  margin-top: 14px;
 }
 
 .lesson-nav__section {
@@ -123,12 +118,4 @@ const filteredGroups = computed(() => {
   white-space: nowrap;
 }
 
-@media (max-width: 980px) {
-  .lesson-nav {
-    position: static;
-    max-height: none;
-    border-right: 0;
-    border-bottom: 1px solid var(--cy-line-soft);
-  }
-}
 </style>

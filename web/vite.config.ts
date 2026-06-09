@@ -146,6 +146,50 @@ async function runSource(source: string, filename: string): Promise<unknown> {
   });
 }
 
+async function highlightSource(source: string, filename: string): Promise<unknown> {
+  return new Promise((resolveResult) => {
+    const child = spawn('python', ['-m', 'cyc.tools.highlight'], {
+      cwd: projectRoot,
+      env: {
+        ...process.env,
+        PYTHONPATH: projectRoot
+      }
+    });
+
+    let stdout = '';
+    let stderr = '';
+
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString('utf8');
+    });
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8');
+    });
+    child.on('error', (error) => {
+      resolveResult({
+        status: 'partial',
+        tokens: [],
+        symbols: [],
+        errors: [{ line: 1, column: 0, message: error.message }]
+      });
+    });
+    child.on('close', () => {
+      try {
+        resolveResult(JSON.parse(stdout));
+      } catch {
+        resolveResult({
+          status: 'partial',
+          tokens: [],
+          symbols: [],
+          errors: [{ line: 1, column: 0, message: stderr || '高亮解析失败' }]
+        });
+      }
+    });
+
+    child.stdin.end(JSON.stringify({ source, filename }));
+  });
+}
+
 async function saveUserCode(payload: Record<string, unknown>): Promise<unknown> {
   const requestedPath = String(payload.path ?? '').trim();
   const requestedFilename = String(payload.filename ?? '').trim();
@@ -208,6 +252,20 @@ function cyApiPlugin(): Plugin {
           sendJson(response, 200, await runSource(String(body.source ?? ''), String(body.filename ?? 'snippet.cy')));
         } catch (error) {
           sendJson(response, 500, { message: error instanceof Error ? error.message : '运行失败' });
+        }
+      });
+
+      server.middlewares.use('/api/highlight', async (request, response) => {
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { message: 'Method not allowed' });
+          return;
+        }
+
+        try {
+          const body = await readRequestBody(request);
+          sendJson(response, 200, await highlightSource(String(body.source ?? ''), String(body.filename ?? 'snippet.cy')));
+        } catch (error) {
+          sendJson(response, 500, { message: error instanceof Error ? error.message : '高亮解析失败' });
         }
       });
 
