@@ -11,13 +11,15 @@ import tempfile
 from contextlib import suppress
 
 from cyc.compiler import compile_file
+from cyc.optimization import optimize_ir, parse_optimization_level
 
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _JIT_ENGINES = []
 
 
-def link_support_into_module(main_ir: str) -> str:
+def link_support_into_module(main_ir: str, *, opt_level: str | int | None = 0) -> str:
+    normalized_opt_level = parse_optimization_level(opt_level)
     support_ll = ensure_support_ir()
     with open(support_ll) as f:
         support_ir = f.read()
@@ -36,7 +38,7 @@ def link_support_into_module(main_ir: str) -> str:
     target_machine = target.create_target_machine()
     main_mod.data_layout = str(target_machine.target_data)
 
-    return str(main_mod)
+    return optimize_ir(str(main_mod), normalized_opt_level)
 
 
 def ensure_support_ir() -> str:
@@ -121,16 +123,17 @@ def _internalize_jit_definitions(mod) -> None:
             global_var.linkage = llvm.Linkage.internal
 
 
-def jit_execute(ir_str: str, module_name: str) -> int:
+def jit_execute(ir_str: str, module_name: str, *, opt_level: str | int | None = 0) -> int:
     import llvmlite.binding as llvm
 
     init_llvm()
+    normalized_opt_level = parse_optimization_level(opt_level)
     mod = llvm.parse_assembly(ir_str)
     _internalize_jit_definitions(mod)
     mod.verify()
 
     target = llvm.Target.from_default_triple()
-    target_machine = target.create_target_machine()
+    target_machine = target.create_target_machine(opt=normalized_opt_level)
     engine = llvm.create_mcjit_compiler(mod, target_machine)
     _JIT_ENGINES.append(engine)
     try:
@@ -149,15 +152,16 @@ def jit_execute(ir_str: str, module_name: str) -> int:
             _JIT_ENGINES.remove(engine)
 
 
-def compile_to_exe(filepath: str, output: str | None = None) -> str:
-    ir_str = compile_file(filepath)
-    linked_ir = link_support_into_module(ir_str)
+def compile_to_exe(filepath: str, output: str | None = None, *, opt_level: str | int | None = 0) -> str:
+    normalized_opt_level = parse_optimization_level(opt_level)
+    ir_str = compile_file(filepath, opt_level=normalized_opt_level)
+    linked_ir = link_support_into_module(ir_str, opt_level=normalized_opt_level)
 
     exe_file = os.path.abspath(output or filepath.replace(".cy", ""))
     obj_file = exe_file + ".o"
 
     try:
-        emit_object(linked_ir, obj_file)
+        emit_object(linked_ir, obj_file, opt_level=normalized_opt_level)
         link_exe(obj_file, exe_file)
     finally:
         if os.path.exists(obj_file):
@@ -165,23 +169,21 @@ def compile_to_exe(filepath: str, output: str | None = None) -> str:
     return exe_file
 
 
-def emit_object(ir_str: str, output_path: str) -> None:
+def emit_object(ir_str: str, output_path: str, *, opt_level: str | int | None = 0) -> None:
     import llvmlite.binding as llvm
 
     init_llvm()
+    normalized_opt_level = parse_optimization_level(opt_level)
     mod = llvm.parse_assembly(ir_str)
     mod.verify()
     target = llvm.Target.from_default_triple()
-    target_machine = target.create_target_machine()
+    target_machine = target.create_target_machine(opt=normalized_opt_level)
     with open(output_path, "wb") as f:
         f.write(target_machine.emit_object(mod))
 
 
 def link_exe(obj_path: str, exe_path: str) -> None:
     if platform.system() == "Darwin":
-        sdk_path = subprocess.run(
-            ["xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True
-        ).stdout.strip()
-        subprocess.run(["ld", "-o", exe_path, obj_path, "-lSystem", "-syslibroot", sdk_path], check=True)
+        subprocess.run(["clang++", obj_path, "-o", exe_path], check=True)
     else:
-        subprocess.run(["cc", obj_path, "-o", exe_path], check=True)
+        subprocess.run(["c++", obj_path, "-o", exe_path], check=True)

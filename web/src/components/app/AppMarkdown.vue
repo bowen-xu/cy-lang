@@ -117,7 +117,13 @@ function renderMarkdown(source: string, codeFenceHighlights: LessonCodeFenceHigh
 function renderInline(value: string): string {
   return escapeHtml(value)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, href: string) => {
+      if (!isSafeLinkHref(href)) {
+        return label;
+      }
+      return `<a class="app-markdown__link" href="${escapeHtmlAttribute(href)}">${label}</a>`;
+    });
 }
 
 function escapeHtml(value: string): string {
@@ -131,6 +137,18 @@ function escapeHtml(value: string): string {
 
 function escapeAttribute(value: string): string {
   return value.replace(/[^\w-]/g, '');
+}
+
+function escapeHtmlAttribute(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function isSafeLinkHref(value: string): boolean {
+  return /^\/learn\/[\w/-]+$/.test(value) || /^https?:\/\/[^\s<>"']+$/.test(value);
 }
 </script>
 
@@ -186,6 +204,17 @@ function escapeAttribute(value: string): string {
   border-radius: 5px;
   background: rgba(255, 255, 255, 0.045);
   font-size: 0.9em;
+}
+
+.app-markdown :deep(a) {
+  color: var(--cy-accent);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(45, 212, 191, 0.42);
+}
+
+.app-markdown :deep(a:hover) {
+  color: var(--cy-accent-strong);
+  border-bottom-color: currentColor;
 }
 
 .app-markdown :deep(pre) {
@@ -273,7 +302,6 @@ function escapeAttribute(value: string): string {
 
 .app-markdown :deep(.cy-code-token--comment) {
   color: var(--cy-code-comment);
-  font-style: italic;
 }
 
 .app-markdown :deep(.cy-code-token--delimiter) {

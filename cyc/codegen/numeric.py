@@ -92,7 +92,10 @@ class NumericCodegenMixin:
         elif instr.opcode == Opcode.MUL:
             result = builder.fmul(left, right, name=name) if self._is_float(left) or self._is_float(right) else builder.mul(left, right, name=name)
         elif instr.opcode == Opcode.DIV:
-            if self._is_float(left) or self._is_float(right):
+            if self._division_result_is_float(instr):
+                left, right = self._coerce_division_pair_to_result_type(left, right, instr.dest.type)
+                result = builder.fdiv(left, right, name=name)
+            elif self._is_float(left) or self._is_float(right):
                 result = builder.fdiv(left, right, name=name)
             elif self._is_unsigned(left):
                 result = builder.udiv(left, right, name=name)
@@ -367,6 +370,19 @@ class NumericCodegenMixin:
 
     def _is_float(self, value: ll.Value) -> bool:
         return isinstance(value.type, (ll.FloatType, ll.DoubleType))
+
+    def _division_result_is_float(self, instr) -> bool:
+        return isinstance(self._llvm_type(instr.dest.type), (ll.FloatType, ll.DoubleType))
+
+    def _coerce_division_pair_to_result_type(self, lhs: ll.Value, rhs: ll.Value, hir_type) -> tuple[ll.Value, ll.Value]:
+        target_type = self._llvm_type(hir_type)
+        if not isinstance(target_type, (ll.FloatType, ll.DoubleType)):
+            return lhs, rhs
+        if lhs.type != target_type:
+            lhs = self._coerce_value_to_type(lhs, target_type)
+        if rhs.type != target_type:
+            rhs = self._coerce_value_to_type(rhs, target_type)
+        return lhs, rhs
 
     def _compare_predicate(self, opcode: Opcode) -> str:
         predicates = {

@@ -17,6 +17,8 @@ Cy 的模块系统按文件组织代码。`import math` 会查找 `math.cy` 或 
 
 这一节的示例包含两个文件：入口文件 `modules.cy` 和辅助模块 `math_utils.cy`。运行入口文件时，学习页会把当前示例的所有文件一起提交给后端，因此你可以直接修改模块文件并观察 import 后的运行结果。
 
+本节只介绍普通 import。`@overload from module import name` 这种把导入函数追加到同名候选集合的写法，放在 [函数重载和重写](/learn/language/overload-resolution) 中说明。
+
 ## __name__
 
 入口模块会注入：

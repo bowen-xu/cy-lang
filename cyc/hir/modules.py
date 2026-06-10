@@ -25,6 +25,7 @@ from cyc.hir.semantic_analysis.const_eval import ConstEvalError, ConstEvaluator
 
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BUILTINS_DIR = os.path.join(PROJECT_ROOT, "builtins")
 BUILTINS_HIR: dict[str, list] = {}
 
 
@@ -34,7 +35,7 @@ class ModuleLoadError(Exception):
 
 def compile_builtins() -> None:
     """Pre-compile all supported builtins to HIR once and cache them."""
-    builtins_dir = os.path.join(PROJECT_ROOT, "builtins")
+    builtins_dir = BUILTINS_DIR
     if not os.path.isdir(builtins_dir):
         return
 
@@ -76,7 +77,9 @@ def inject_builtins(hir_module: HirModule) -> None:
     if not BUILTINS_HIR:
         compile_builtins()
     builtins = []
-    for decls in BUILTINS_HIR.values():
+    for name, decls in BUILTINS_HIR.items():
+        if name != "print":
+            continue
         for decl in decls:
             builtins.append(copy.deepcopy(decl))
     hir_module.declarations = builtins + hir_module.declarations
@@ -105,7 +108,10 @@ def load_semantic_hir(
 
     hir_module, builder = _build_hir(filepath, module_name)
     _tag_module_origin(hir_module)
-    inject_builtins(hir_module)
+    if os.path.abspath(filepath).startswith(os.path.abspath(BUILTINS_DIR) + os.sep):
+        compile_builtins()
+    else:
+        inject_builtins(hir_module)
 
     runtime_name = "__main__" if include_entry_declarations else module_name
     _inject_entry_declarations(hir_module, module_name, runtime_name, builder)
@@ -142,7 +148,7 @@ def load_semantic_hir(
 
 def find_module(name: str, search_paths: list[str]) -> str | None:
     parts = name.split(".")
-    for path in search_paths:
+    for path in [*search_paths, BUILTINS_DIR]:
         candidate = os.path.join(path, f"{name}.cy")
         if os.path.exists(candidate):
             return candidate
@@ -234,8 +240,7 @@ def _resolve_imports(hir_module: HirModule, search_paths: list[str], compiled: d
     for imp in list(hir_module.imports):
         module_file = find_module(imp.module, search_paths)
         if not module_file:
-            hir_module.imports.remove(imp)
-            continue
+            raise ModuleLoadError(f"Import module not found: {imp.module}")
 
         imported = load_semantic_hir(
             module_file,

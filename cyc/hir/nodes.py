@@ -883,6 +883,7 @@ class HirImport(HirNode):
     module: str
     names: list[tuple[str, str | None]] = field(default_factory=list)  # (name, alias)
     is_wildcard: bool = False
+    is_namespace_import: bool = False
     decorators: list[str] = field(default_factory=list)
     decorator_calls: list[HirDecorator] = field(default_factory=list)
 

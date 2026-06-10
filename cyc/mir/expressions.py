@@ -243,6 +243,18 @@ class ExpressionLoweringMixin:
 
         primitive_target = self._primitive_binop_target(expr)
         if primitive_target:
+            primitive_opcode = self._primitive_numeric_binop_opcode(expr)
+            if primitive_opcode is not None:
+                v = mf.new_var("binop")
+                v.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=primitive_opcode,
+                    dest=v,
+                    lhs=MirOperand(kind="var", value=lv),
+                    rhs=MirOperand(kind="var", value=rv),
+                ))
+                return v, expr.resolved_type
+
             v = self._current_func.new_var("popcall")
             v.type = expr.resolved_type
             self._current_block.instructions.append(MirInstr(
@@ -278,6 +290,23 @@ class ExpressionLoweringMixin:
             rhs=MirOperand(kind="var", value=rv),
         ))
         return v, expr.resolved_type
+
+    def _primitive_numeric_binop_opcode(self, expr: HirBinOp) -> Opcode | None:
+        if not isinstance(expr.left.resolved_type, HirPrimitiveType):
+            return None
+        if not isinstance(expr.right.resolved_type, HirPrimitiveType):
+            return None
+        if not isinstance(expr.resolved_type, HirPrimitiveType):
+            return None
+        mapping = {
+            "+": Opcode.ADD,
+            "-": Opcode.SUB,
+            "*": Opcode.MUL,
+            "/": Opcode.DIV,
+            "//": Opcode.IDIV,
+            "%": Opcode.MOD,
+        }
+        return mapping.get(expr.op)
 
     def _lower_operator_call_expr(self, expr: HirBinOp) -> tuple[MirVar, Any]:
         receiver = self._lower_lvalue_addr(expr.left) if self._is_lowerable_lvalue_expr(expr.left) else self._lower_expr(expr.left)[0]

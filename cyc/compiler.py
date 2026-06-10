@@ -11,6 +11,7 @@ from cyc.hir.semantic_analysis import NameResolutionError, NameResolver, TypeInf
 from cyc.hir.semantic_analysis.const_eval import ConstEvaluator
 from cyc.hir.semantic_analysis.monomorphize import Monomorphizer
 from cyc.mir.lower import MirLowerer
+from cyc.optimization import optimize_ir, parse_optimization_level
 
 
 class CompileError(Exception):
@@ -22,6 +23,7 @@ def compile_file(
     *,
     search_paths: list[str] | None = None,
     compiled: dict | None = None,
+    opt_level: str | int | None = 0,
 ) -> str:
     """Compile a .cy file and return LLVM IR as a string."""
     if compiled is None:
@@ -31,7 +33,8 @@ def compile_file(
 
     abs_path = os.path.abspath(filepath)
     source_hash = _source_hash(filepath)
-    cache_key = f"llvm:{abs_path}:{source_hash}"
+    normalized_opt_level = parse_optimization_level(opt_level)
+    cache_key = f"llvm:{abs_path}:{source_hash}:O{normalized_opt_level}"
     if cache_key in compiled:
         return compiled[cache_key]
 
@@ -57,7 +60,7 @@ def compile_file(
     codegen.set_hir_protocols([d for d in hir_module.declarations if hasattr(d, "methods")])
     llvm_module = codegen.generate(mir_module)
 
-    result_ir = str(llvm_module)
+    result_ir = optimize_ir(str(llvm_module), normalized_opt_level)
     compiled[cache_key] = result_ir
     return result_ir
 

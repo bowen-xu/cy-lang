@@ -209,7 +209,7 @@ watch(() => store.runState, (state) => {
 
 async function handleSelect(id: string): Promise<void> {
   outputExpanded.value = false;
-  await router.push({ name: 'learn', params: { exampleId: id } });
+  await router.push(`/learn/${id}`);
   await nextTick();
   window.scrollTo({ top: 0, behavior: 'auto' });
 }

@@ -41,7 +41,7 @@ def select_imports(imported: HirModule, imp) -> tuple[list[HirModule], list[HirR
             names.append(HirResolvedImport(public_name, imported, public_name, semantics.binding_mode))
         return modules, names
 
-    if not imp.names or imp.names[0][0] == imp.module:
+    if not imp.names or getattr(imp, "is_namespace_import", False):
         if not semantics.allow_namespace_import:
             raise ImportSelectionError(f"@{semantics.name} import module does not import any functions")
         modules.append(_namespace_import(imported, imp))
@@ -51,9 +51,9 @@ def select_imports(imported: HirModule, imp) -> tuple[list[HirModule], list[HirR
         local_name = alias or name
         decl = find_exported_decl(imported, name)
         if decl is None:
-            continue
+            raise ImportSelectionError(f"Module {imported.name} has no exported symbol {name}")
         if semantics.functions_only and not isinstance(decl, HirFunction):
-            continue
+            raise ImportSelectionError(f"@{semantics.name} from {imported.name} import {name} requires a function symbol")
         names.append(HirResolvedImport(local_name, imported, name, semantics.binding_mode))
     return modules, names
 

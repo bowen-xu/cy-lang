@@ -187,6 +187,7 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             return HirImport(
                 module=module_path,
                 names=[(module_path, alias)],
+                is_namespace_import=True,
                 decorators=decorators,
                 decorator_calls=decorator_calls,
             )

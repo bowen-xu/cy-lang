@@ -74,7 +74,7 @@ export function registerCyLanguage(): void {
       { token: 'number.binary', foreground: colorForMonaco(cyCodeTheme.number) },
       { token: 'string', foreground: colorForMonaco(cyCodeTheme.string) },
       { token: 'string.escape', foreground: colorForMonaco(cyCodeTheme.stringEscape) },
-      { token: 'comment', foreground: colorForMonaco(cyCodeTheme.comment), fontStyle: 'italic' },
+      { token: 'comment', foreground: colorForMonaco(cyCodeTheme.comment) },
       { token: 'operator', foreground: colorForMonaco(cyCodeTheme.operator) },
       { token: 'delimiter', foreground: colorForMonaco(cyCodeTheme.delimiter) }
     ],

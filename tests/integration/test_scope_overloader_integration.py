@@ -94,6 +94,62 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "print_varargs_keywords"), 0)
 
+    def test_time_builtin_module_import_runs(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    from time import time
+
+                    def main() -> int64:
+                        start: float64 = time()
+                        end: float64 = time()
+                        if end < start:
+                            return 1
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn('declare double @"_time"()', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "time_builtin_module"), 0)
+
+    def test_time_private_runtime_symbol_is_not_exported(self):
+        source = textwrap.dedent("""
+            from time import _time
+
+            def main() -> int64:
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(user_path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Module time has no exported symbol _time", str(err.exception))
+
+    def test_time_private_runtime_symbol_is_not_global(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                value: float64 = _time()
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(user_path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Undefined name: _time", str(err.exception))
+
     def test_demo_resolves_final_overload_sets(self):
         module = load_semantic_hir(
             DEMO,
@@ -439,6 +495,74 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
                 load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
 
         self.assertIn("Unsupported import decorator @custom", str(err.exception))
+
+    def test_missing_import_module_is_rejected_even_when_unused(self):
+        source = textwrap.dedent("""
+            from missing_module import value
+
+            def main() -> int64:
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(user_path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Import module not found: missing_module", str(err.exception))
+
+    def test_missing_explicit_import_symbol_is_rejected_even_when_unused(self):
+        base_source = textwrap.dedent("""
+            def existing() -> int64:
+                return 1
+        """)
+        user_source = textwrap.dedent("""
+            from base import missing
+
+            def main() -> int64:
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Module base has no exported symbol missing", str(err.exception))
+
+    def test_overload_import_of_non_function_is_rejected_even_when_unused(self):
+        base_source = textwrap.dedent("""
+            value: int64 = 1
+        """)
+        user_source = textwrap.dedent("""
+            @overload
+            from base import value
+
+            def main() -> int64:
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_path = os.path.join(tmpdir, "base.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(base_path, "w") as f:
+                f.write(base_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@overload from base import value requires a function symbol", str(err.exception))
 
     def test_overload_import_decorator_arguments_are_rejected(self):
         source = textwrap.dedent("""

@@ -232,19 +232,19 @@
         {
           "markdown": "language/decorators.md",
           "title": "Decorator",
-          "summary": "使用内建 decorator 表达重载、静态方法和方法约束。",
+          "summary": "认识 Cy 当前支持的内建 decorator，并理解它们改变声明语义的位置。",
           "guideSection": "Decorator",
           "code": "language/decorators.cy",
           "concepts": [
-            "当前主要支持语言内建 decorator。",
-            "@overload 用于声明同名重载函数。",
-            "@staticmethod 用于不绑定 self 的类方法。"
+            "当前 decorator 主要用于语言内建语义。",
+            "@overload 会把同名函数追加为候选。",
+            "@staticmethod 定义不绑定 self 的类方法。"
           ]
         },
         {
           "markdown": "language/overload-resolution.md",
           "title": "函数重载和重写",
-          "summary": "理解普通 def 的替换语义、@overload 的追加语义，以及静态解析的候选选择顺序。",
+          "summary": "理解普通 def 的替换语义、@overload 的追加语义，以及调用点如何选择候选。",
           "guideSection": "函数重载和重写",
           "code": "language/overload-resolution.cy",
           "files": [
@@ -252,9 +252,9 @@
             "language/overload_import_b.cy"
           ],
           "concepts": [
-            "普通 def 会重启当前作用域中的同名 overload set。",
-            "@overload 会向当前 overload set 追加一个候选。",
-            "调用点按静态实参类型解析，并优先选择后出现的匹配候选。"
+            "普通 def 会替换当前作用域中的同名候选集合。",
+            "@overload 会把函数或导入项追加到候选集合。",
+            "调用点按静态实参类型解析，后出现的匹配候选优先。"
           ]
         },
         {

@@ -50,6 +50,14 @@ MODULE_FUNCTIONS: dict[str, dict[str, GroundedFunction]] = {
             support_source="support/_print.cpp",
         ),
     },
+    "time": {
+        "_time": GroundedFunction(
+            "_time",
+            (),
+            "float64",
+            support_source="support/_time.cpp",
+        ),
+    },
 }
 
 
