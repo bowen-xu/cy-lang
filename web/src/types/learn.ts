@@ -63,7 +63,15 @@ export interface SaveUserCodeResult {
 
 export type HighlightStatus = 'ok' | 'partial';
 
-export type HighlightTokenType = 'class' | 'interface' | 'type' | 'typeParameter' | 'function' | 'variable' | 'module';
+export type HighlightTokenType =
+  | 'class'
+  | 'interface'
+  | 'type'
+  | 'typeParameter'
+  | 'function'
+  | 'variable'
+  | 'module'
+  | 'decorator';
 
 export interface HighlightToken {
   line: number;

@@ -382,6 +382,10 @@ function isFileDirty(file: EditorTabFile): boolean {
   color: var(--cy-code-module) !important;
 }
 
+:global(.cy-semantic-token--decorator) {
+  color: var(--cy-code-decorator) !important;
+}
+
 :global(.cy-semantic-token--variable) {
   color: var(--cy-code-variable) !important;
 }

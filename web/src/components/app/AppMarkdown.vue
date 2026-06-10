@@ -250,6 +250,10 @@ function escapeAttribute(value: string): string {
   color: var(--cy-code-module);
 }
 
+.app-markdown :deep(.cy-code-token--decorator) {
+  color: var(--cy-code-decorator);
+}
+
 .app-markdown :deep(.cy-code-token--variable) {
   color: var(--cy-code-variable);
 }

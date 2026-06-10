@@ -72,6 +72,20 @@ def _terminal_token(node: Any) -> Token | None:
     return None
 
 
+def _first_terminal_token(node: Any) -> Token | None:
+    if node is None:
+        return None
+    token = _terminal_token(node)
+    if token is not None and token.type != Token.EOF and token.text:
+        return token
+    children = getattr(node, "children", None) or []
+    for child in children:
+        found = _first_terminal_token(child)
+        if found is not None:
+            return found
+    return None
+
+
 def _first_name_token(node: Any) -> Token | None:
     if node is None:
         return None
@@ -201,6 +215,10 @@ class SymbolDeclarationListener(CyListener):
     def enterFunc_def(self, ctx: CyParser.Func_defContext) -> None:  # noqa: N802
         self._add_declaration(ctx, "function", "function")
 
+    def enterDecorated_top_level_target(self, ctx: CyParser.Decorated_top_level_targetContext) -> None:  # noqa: N802
+        if ctx.DEF() is not None:
+            self._add_declaration(ctx, "function", "function")
+
     def enterTop_level_type_alias_decl(self, ctx: CyParser.Top_level_type_alias_declContext) -> None:  # noqa: N802
         self._add_declaration(ctx, "typeAlias", "type")
 
@@ -266,6 +284,12 @@ class SymbolUseListener(CyListener):
         payload = _token_payload(token, "module", ["import"])
         self.tokens.setdefault((payload.line, payload.column, payload.text), payload)
 
+    def _add_decorator_token(self, token: Token | None) -> None:
+        if token is None or not token.text:
+            return
+        payload = _token_payload(token, "decorator", ["builtin"])
+        self.tokens.setdefault((payload.line, payload.column, payload.text), payload)
+
     def _resolve_imported_symbol(self, module_name: str, imported_name: str) -> Symbol | None:
         module = self.module_symbols.get(module_name)
         if module is None:
@@ -294,8 +318,14 @@ class SymbolUseListener(CyListener):
             pairs.append((token, alias))
         return pairs
 
-    def enterImport_stmt(self, ctx: CyParser.Import_stmtContext) -> None:  # noqa: N802
-        dotted_name = ctx.dotted_name()
+    def _handle_import(
+        self,
+        dotted_name: Any,
+        import_items: CyParser.Import_itemsContext | None,
+        *,
+        is_from_import: bool,
+        alias_node: Any = None,
+    ) -> None:
         module_tokens = _name_tokens(dotted_name)
         if not module_tokens:
             return
@@ -303,14 +333,14 @@ class SymbolUseListener(CyListener):
             self._add_module_token(token)
 
         module_name = ".".join(token.text or "" for token in module_tokens)
-        if ctx.FROM() is not None:
-            for imported_token, alias_token in self._import_item_pairs(ctx.import_items()):
+        if is_from_import:
+            for imported_token, alias_token in self._import_item_pairs(import_items):
                 imported_symbol = self._resolve_imported_symbol(module_name, imported_token.text or "")
                 self._add_import_binding(imported_token, imported_symbol)
                 self._add_import_binding(alias_token, imported_symbol)
             return
 
-        alias_token = _terminal_token(ctx.NAME())
+        alias_token = _terminal_token(alias_node)
         local_token = alias_token or module_tokens[0]
         self.symbols[local_token.text or ""] = Symbol(
             name=local_token.text or "",
@@ -320,6 +350,23 @@ class SymbolUseListener(CyListener):
         )
         if alias_token is not None:
             self._add_module_token(alias_token)
+
+    def enterImport_stmt(self, ctx: CyParser.Import_stmtContext) -> None:  # noqa: N802
+        self._handle_import(
+            ctx.dotted_name(),
+            ctx.import_items(),
+            is_from_import=ctx.FROM() is not None,
+            alias_node=ctx.NAME(),
+        )
+
+    def enterDecorated_top_level_target(self, ctx: CyParser.Decorated_top_level_targetContext) -> None:  # noqa: N802
+        if ctx.FROM() is not None or ctx.IMPORT() is not None:
+            self._handle_import(
+                ctx.dotted_name(),
+                ctx.import_items(),
+                is_from_import=ctx.FROM() is not None,
+                alias_node=ctx.NAME(),
+            )
 
     def enterType_primary(self, ctx: CyParser.Type_primaryContext) -> None:  # noqa: N802
         self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
@@ -333,7 +380,8 @@ class SymbolUseListener(CyListener):
         self._add_builtin_use(token, {"class", "type"})
 
     def enterDecorator_name(self, ctx: CyParser.Decorator_nameContext) -> None:  # noqa: N802
-        token = _terminal_token(ctx.NAME())
+        token = _first_terminal_token(ctx)
+        self._add_decorator_token(token)
         self._add_symbol_use(token)
 
     def enterExcept_clause(self, ctx: CyParser.Except_clauseContext) -> None:  # noqa: N802
