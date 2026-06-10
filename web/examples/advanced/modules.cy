@@ -1,4 +1,4 @@
+from math_utils import twice
+
 def main() -> int64:
-    if __name__ == "__main__":
-        return 42
-    return 0
+    return twice(21)

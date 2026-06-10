@@ -24,6 +24,7 @@ export const cyCodeTheme = {
   interface: '#4ec9b0',
   typeParameter: '#4ec9b0',
   function: '#dcdcaa',
+  module: '#4ec9b0',
   variable: '#9cdcfe',
   identifier: '#9cdcfe',
   delimiter: '#d4d4d4'
@@ -50,6 +51,7 @@ export function codeThemeCssVariables(): Record<string, string> {
     '--cy-code-interface': cyCodeTheme.interface,
     '--cy-code-type-parameter': cyCodeTheme.typeParameter,
     '--cy-code-function': cyCodeTheme.function,
+    '--cy-code-module': cyCodeTheme.module,
     '--cy-code-variable': cyCodeTheme.variable,
     '--cy-code-identifier': cyCodeTheme.identifier,
     '--cy-code-delimiter': cyCodeTheme.delimiter

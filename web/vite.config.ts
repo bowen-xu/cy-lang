@@ -1,22 +1,62 @@
 import vue from '@vitejs/plugin-vue';
 import { spawn } from 'node:child_process';
-import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
-import { join, relative, resolve, sep } from 'node:path';
+import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 interface LessonIndex {
   sections: Array<{
     title: string;
-    items: string[];
+    items: LessonIndexItem[];
   }>;
 }
 
-interface MarkdownLessonMeta {
+interface LessonIndexItem {
+  markdown: string;
   title: string;
   summary: string;
   guideSection?: string;
   code: string;
+  files?: string[];
   concepts: string[];
+}
+
+type MarkdownLessonMeta = Omit<LessonIndexItem, 'markdown'>;
+
+interface LessonListItem {
+  id: string;
+  title: string;
+  summary: string;
+  section: string;
+  guideSection: string;
+  order: number;
+  path: string;
+  concepts: string[];
+}
+
+interface LessonExample extends LessonListItem {
+  markdown: string;
+  codeFenceHighlights?: LessonCodeFenceHighlight[];
+  entryPath: string;
+  files: LessonFile[];
+  defaultSource: string;
+}
+
+interface LessonFile {
+  path: string;
+  source: string;
+  isEntry?: boolean;
+}
+
+interface LessonResolvedPaths {
+  markdownItem: string;
+  markdownPath: string;
+  codePaths: Array<{
+    absolutePath: string;
+    relativePath: string;
+    isEntry: boolean;
+  }>;
+  entryRelativePath: string;
 }
 
 interface HighlightToken {
@@ -53,11 +93,35 @@ const webRoot = __dirname;
 const projectRoot = resolve(webRoot, '..');
 const examplesRoot = resolve(webRoot, 'examples');
 const userCodeRoot = resolve(webRoot, 'user-code');
+const lessonCache = new Map<string, { key: string; value: LessonExample }>();
+const highlightCache = new Map<string, { key: string; value: LessonCodeFenceHighlight[] }>();
 
 function sendJson(response: import('node:http').ServerResponse, status: number, body: unknown): void {
   response.statusCode = status;
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
   response.end(JSON.stringify(body));
+}
+
+function parseExampleApiPath(path: string): { exampleId: string; highlights: boolean } | null {
+  const normalized = path.replace(/^\/+|\/+$/g, '');
+  if (!normalized) {
+    return null;
+  }
+
+  const highlights = normalized.endsWith('/highlights');
+  const encodedId = highlights ? normalized.slice(0, -'/highlights'.length) : normalized;
+  if (!encodedId) {
+    return null;
+  }
+
+  try {
+    return {
+      exampleId: decodeURIComponent(encodedId),
+      highlights
+    };
+  } catch {
+    return null;
+  }
 }
 
 async function readRequestBody(request: import('node:http').IncomingMessage): Promise<Record<string, unknown>> {
@@ -117,40 +181,28 @@ function parseMarkdownLesson(raw: string, markdownPath: string): { meta: Markdow
       summary: String(data.summary),
       guideSection: typeof data.guideSection === 'string' ? data.guideSection : String(data.title),
       code: String(data.code),
+      files: Array.isArray(data.files) ? data.files : [],
       concepts: Array.isArray(data.concepts) ? data.concepts : []
     },
     body: raw.slice(match[0].length).trimEnd()
   };
 }
 
-async function scanExamples(): Promise<unknown[]> {
+async function scanExamples(): Promise<LessonListItem[]> {
   const index = JSON.parse(await readFile(join(examplesRoot, 'learn.index.json'), 'utf8')) as LessonIndex;
-  const examples: unknown[] = [];
+  const examples: LessonListItem[] = [];
 
   for (const section of index.sections) {
-    for (const markdownItem of section.items) {
-      const markdownPath = join(examplesRoot, markdownItem);
-      const { meta, body } = parseMarkdownLesson(await readFile(markdownPath, 'utf8'), markdownItem);
-      const codePath = resolve(examplesRoot, meta.code);
-      const [examplesRootReal, codeReal] = await Promise.all([realpath(examplesRoot), realpath(codePath)]);
-
-      if (examplesRootReal !== codeReal && !codeReal.startsWith(`${examplesRootReal}${sep}`)) {
-        throw new Error(`${markdownItem} 的 code 必须位于 web/examples 内`);
-      }
-
-      const relativeCodePath = relative(examplesRoot, codeReal).split(sep).join('/');
+    for (const item of section.items) {
       examples.push({
-        id: relativeCodePath.replace(/\.cy$/, ''),
-        title: meta.title,
-        summary: meta.summary,
+        id: item.code.replace(/\.cy$/, ''),
+        title: item.title,
+        summary: item.summary,
         section: section.title,
-        guideSection: meta.guideSection ?? meta.title,
+        guideSection: item.guideSection ?? item.title,
         order: examples.length + 1,
-        path: relativeCodePath,
-        concepts: meta.concepts,
-        markdown: body,
-        codeFenceHighlights: await collectMarkdownCodeFenceHighlights(body, `${relativeCodePath.replace(/\.cy$/, '')}.md`),
-        defaultSource: (await readFile(codeReal, 'utf8')).trimEnd()
+        path: item.code,
+        concepts: item.concepts
       });
     }
   }
@@ -158,25 +210,159 @@ async function scanExamples(): Promise<unknown[]> {
   return examples;
 }
 
+async function loadLesson(exampleId: string): Promise<LessonExample> {
+  const index = JSON.parse(await readFile(join(examplesRoot, 'learn.index.json'), 'utf8')) as LessonIndex;
+  let order = 0;
+
+  for (const section of index.sections) {
+    for (const item of section.items) {
+      order += 1;
+      const id = item.code.replace(/\.cy$/, '');
+      if (id !== exampleId) {
+        continue;
+      }
+
+      const markdownItem = item.markdown;
+      const paths = await resolveLessonPaths(markdownItem, item);
+      const key = await lessonCacheKey(paths);
+      const cached = lessonCache.get(id);
+      if (cached?.key === key) {
+        return cached.value;
+      }
+
+      const markdownRaw = await readFile(paths.markdownPath, 'utf8');
+      const { meta, body } = parseMarkdownLesson(markdownRaw, markdownItem);
+      const files = await readLessonFiles(paths);
+      const entryFile = files.find((file) => file.isEntry) ?? files[0];
+      const value: LessonExample = {
+        id,
+        title: meta.title,
+        summary: meta.summary,
+        section: section.title,
+        guideSection: meta.guideSection ?? meta.title,
+        order,
+        path: paths.entryRelativePath,
+        concepts: meta.concepts,
+        markdown: body,
+        codeFenceHighlights: [],
+        entryPath: paths.entryRelativePath,
+        files,
+        defaultSource: entryFile?.source ?? ''
+      };
+      lessonCache.set(id, { key, value });
+      return value;
+    }
+  }
+
+  throw new Error(`示例不存在: ${exampleId}`);
+}
+
+async function resolveLessonPaths(markdownItem: string, meta: MarkdownLessonMeta): Promise<LessonResolvedPaths> {
+  const markdownPath = join(examplesRoot, markdownItem);
+  const requestedFiles = uniquePaths([meta.code, ...(meta.files ?? [])]);
+  const examplesRootReal = await realpath(examplesRoot);
+  const codePaths = await Promise.all(requestedFiles.map(async (relativeFile) => {
+    const codePath = resolve(examplesRoot, relativeFile);
+    const codeReal = await realpath(codePath);
+
+    if (examplesRootReal !== codeReal && !codeReal.startsWith(`${examplesRootReal}${sep}`)) {
+      throw new Error(`${markdownItem} 的 code/files 必须位于 web/examples 内`);
+    }
+
+    return {
+      absolutePath: codeReal,
+      relativePath: relative(examplesRoot, codeReal).split(sep).join('/'),
+      isEntry: relativeFile === meta.code
+    };
+  }));
+
+  return {
+    markdownItem,
+    markdownPath,
+    codePaths,
+    entryRelativePath: codePaths.find((item) => item.isEntry)?.relativePath ?? meta.code
+  };
+}
+
+async function lessonCacheKey(paths: LessonResolvedPaths): Promise<string> {
+  const [markdownStat, ...codeStats] = await Promise.all([
+    stat(paths.markdownPath),
+    ...paths.codePaths.map((path) => stat(path.absolutePath))
+  ]);
+  const codeKey = paths.codePaths
+    .map((path, index) => `${path.relativePath}:${codeStats[index].mtimeMs}:${codeStats[index].size}`)
+    .join('|');
+  return `${paths.markdownItem}:${markdownStat.mtimeMs}:${markdownStat.size}:${codeKey}`;
+}
+
+async function readLessonFiles(paths: LessonResolvedPaths): Promise<LessonFile[]> {
+  return Promise.all(paths.codePaths.map(async (path) => {
+    return {
+      path: path.relativePath,
+      source: (await readFile(path.absolutePath, 'utf8')).trimEnd(),
+      isEntry: path.isEntry || undefined
+    };
+  }));
+}
+
+function uniquePaths(paths: string[]): string[] {
+  return [...new Set(paths.map((path) => path.trim()).filter(Boolean))];
+}
+
+async function loadLessonCodeFenceHighlights(exampleId: string): Promise<LessonCodeFenceHighlight[]> {
+  const lesson = await loadLesson(exampleId);
+  const markdownPath = await markdownPathForExampleId(exampleId);
+  const markdownStat = await stat(markdownPath);
+  const key = `${exampleId}:${markdownStat.mtimeMs}:${markdownStat.size}`;
+  const cached = highlightCache.get(exampleId);
+  if (cached?.key === key) {
+    return cached.value;
+  }
+
+  const value = await collectMarkdownCodeFenceHighlights(lesson.markdown, `${exampleId}.md`);
+  highlightCache.set(exampleId, { key, value });
+  return value;
+}
+
+async function markdownPathForExampleId(exampleId: string): Promise<string> {
+  const index = JSON.parse(await readFile(join(examplesRoot, 'learn.index.json'), 'utf8')) as LessonIndex;
+  for (const section of index.sections) {
+    for (const item of section.items) {
+      if (item.code.replace(/\.cy$/, '') !== exampleId) {
+        continue;
+      }
+      const markdownItem = item.markdown;
+      const paths = await resolveLessonPaths(markdownItem, item);
+      return paths.markdownPath;
+    }
+  }
+  throw new Error(`示例不存在: ${exampleId}`);
+}
+
 async function collectMarkdownCodeFenceHighlights(markdown: string, lessonId: string): Promise<LessonCodeFenceHighlight[]> {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
-  const highlights: LessonCodeFenceHighlight[] = [];
+  const tasks: Array<Promise<LessonCodeFenceHighlight>> = [];
   let inCode = false;
   let codeLanguage = '';
   let codeFenceIndex = 0;
   let code: string[] = [];
 
-  async function closeFence(): Promise<void> {
+  function closeFence(): void {
     if (codeLanguage === 'cy') {
       const source = code.join('\n');
-      const result = await highlightSource(source, `${lessonId}#fence-${codeFenceIndex}.cy`);
-      highlights.push({
-        index: codeFenceIndex,
-        language: 'cy',
-        status: result.status,
-        tokens: result.tokens,
-        errors: result.errors
-      });
+      const index = codeFenceIndex;
+      tasks.push(highlightSource({
+        source,
+        filename: `${lessonId}#fence-${index}.cy`
+      }).then((result) => {
+        return {
+          index,
+          language: 'cy',
+          status: result.status,
+          tokens: result.tokens,
+          errors: result.errors
+        };
+      }));
     }
 
     code = [];
@@ -187,7 +373,7 @@ async function collectMarkdownCodeFenceHighlights(markdown: string, lessonId: st
   for (const line of lines) {
     if (line.startsWith('```')) {
       if (inCode) {
-        await closeFence();
+        closeFence();
         inCode = false;
       } else {
         codeLanguage = line.slice(3).trim().split(/\s+/)[0] ?? '';
@@ -202,22 +388,32 @@ async function collectMarkdownCodeFenceHighlights(markdown: string, lessonId: st
   }
 
   if (inCode) {
-    await closeFence();
+    closeFence();
   }
 
-  return highlights;
+  return (await Promise.all(tasks)).sort((left, right) => left.index - right.index);
 }
 
-async function runSource(source: string, filename: string): Promise<unknown> {
+async function runSource(payload: Record<string, unknown>): Promise<unknown> {
   const startedAt = Date.now();
-  const tempDir = resolve(webRoot, '.tmp-run');
+  const tempDir = resolve(webRoot, '.tmp-run', `run-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   await mkdir(tempDir, { recursive: true });
-  const safeName = filename.replace(/[^\w.-]+/g, '_') || 'snippet.cy';
-  const tempFile = join(tempDir, safeName.endsWith('.cy') ? safeName : `${safeName}.cy`);
-  await writeFile(tempFile, source, 'utf8');
+  const files = normalizeRunFiles(payload);
+  const entryPath = safeRelativeRunPath(String(payload.entryPath ?? payload.filename ?? files[0]?.path ?? 'snippet.cy'));
+  const entryFile = resolve(tempDir, entryPath);
+
+  await Promise.all(files.map(async (file) => {
+    const safePath = safeRelativeRunPath(file.path);
+    const targetFile = resolve(tempDir, safePath);
+    if (tempDir !== targetFile && !targetFile.startsWith(`${tempDir}${sep}`)) {
+      throw new Error('运行文件路径不合法');
+    }
+    await mkdir(dirname(targetFile), { recursive: true });
+    await writeFile(targetFile, file.source, 'utf8');
+  }));
 
   return new Promise((resolveResult) => {
-    const child = spawn(resolve(projectRoot, 'cy'), ['run', tempFile], {
+    const child = spawn(resolve(projectRoot, 'cy'), ['run', entryFile], {
       cwd: projectRoot,
       env: {
         ...process.env,
@@ -257,7 +453,50 @@ async function runSource(source: string, filename: string): Promise<unknown> {
   });
 }
 
-async function highlightSource(source: string, filename: string): Promise<HighlightResult> {
+function normalizeRunFiles(payload: Record<string, unknown>): LessonFile[] {
+  if (Array.isArray(payload.files)) {
+    const files = payload.files
+      .map((item): LessonFile | null => {
+        const data = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+        const path = String(data.path ?? '').trim();
+        if (!path) {
+          return null;
+        }
+        return {
+          path,
+          source: String(data.source ?? ''),
+          isEntry: Boolean(data.isEntry)
+        };
+      })
+      .filter((file): file is LessonFile => Boolean(file));
+    if (files.length > 0) {
+      return files;
+    }
+  }
+
+  return [{
+    path: String(payload.filename ?? 'snippet.cy'),
+    source: String(payload.source ?? ''),
+    isEntry: true
+  }];
+}
+
+function safeRelativeRunPath(path: string): string {
+  const normalized = path.trim().replace(/\\/g, '/');
+  const clean = normalized.endsWith('.cy') ? normalized : `${normalized || 'snippet'}.cy`;
+  const parts = clean.split('/').filter(Boolean);
+  if (
+    clean.startsWith('/') ||
+    parts.length === 0 ||
+    parts.includes('..') ||
+    parts.some((part) => part.includes('\0'))
+  ) {
+    throw new Error('运行文件路径不合法');
+  }
+  return parts.join('/');
+}
+
+async function highlightSource(payload: { source: string; filename: string; files?: LessonFile[] }): Promise<HighlightResult> {
   return new Promise((resolveResult) => {
     const child = spawn('python', ['-m', 'cyc.tools.highlight'], {
       cwd: projectRoot,
@@ -297,7 +536,7 @@ async function highlightSource(source: string, filename: string): Promise<Highli
       }
     });
 
-    child.stdin.end(JSON.stringify({ source, filename }));
+    child.stdin.end(JSON.stringify(payload));
   });
 }
 
@@ -389,7 +628,29 @@ function cyApiPlugin(): Plugin {
   return {
     name: 'cy-dev-api',
     configureServer(server) {
-      server.middlewares.use('/api/examples', async (_request, response) => {
+      server.middlewares.use('/api/examples', async (request, response, next) => {
+        const rawUrl = request.url ?? '';
+        const path = rawUrl.split('?', 1)[0] ?? '';
+
+        if (path && path !== '/') {
+          const target = parseExampleApiPath(path);
+          if (!target) {
+            next();
+            return;
+          }
+
+          try {
+            if (target.highlights) {
+              sendJson(response, 200, await loadLessonCodeFenceHighlights(target.exampleId));
+            } else {
+              sendJson(response, 200, await loadLesson(target.exampleId));
+            }
+          } catch (error) {
+            sendJson(response, 404, { message: error instanceof Error ? error.message : '示例不存在' });
+          }
+          return;
+        }
+
         try {
           sendJson(response, 200, await scanExamples());
         } catch (error) {
@@ -405,7 +666,7 @@ function cyApiPlugin(): Plugin {
 
         try {
           const body = await readRequestBody(request);
-          sendJson(response, 200, await runSource(String(body.source ?? ''), String(body.filename ?? 'snippet.cy')));
+          sendJson(response, 200, await runSource(body));
         } catch (error) {
           sendJson(response, 500, { message: error instanceof Error ? error.message : '运行失败' });
         }
@@ -419,7 +680,26 @@ function cyApiPlugin(): Plugin {
 
         try {
           const body = await readRequestBody(request);
-          sendJson(response, 200, await highlightSource(String(body.source ?? ''), String(body.filename ?? 'snippet.cy')));
+          const files = Array.isArray(body.files)
+            ? body.files
+                .map((file): LessonFile | null => {
+                  const data = file && typeof file === 'object' ? file as Record<string, unknown> : {};
+                  if (typeof data.path !== 'string') {
+                    return null;
+                  }
+                  return {
+                    path: data.path,
+                    source: String(data.source ?? ''),
+                    isEntry: Boolean(data.isEntry)
+                  };
+                })
+                .filter((file): file is LessonFile => Boolean(file))
+            : undefined;
+          sendJson(response, 200, await highlightSource({
+            source: String(body.source ?? ''),
+            filename: String(body.filename ?? 'snippet.cy'),
+            files
+          }));
         } catch (error) {
           sendJson(response, 500, { message: error instanceof Error ? error.message : '高亮解析失败' });
         }

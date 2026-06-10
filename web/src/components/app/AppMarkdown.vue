@@ -246,6 +246,10 @@ function escapeAttribute(value: string): string {
   color: var(--cy-code-function);
 }
 
+.app-markdown :deep(.cy-code-token--module) {
+  color: var(--cy-code-module);
+}
+
 .app-markdown :deep(.cy-code-token--variable) {
   color: var(--cy-code-variable);
 }

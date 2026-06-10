@@ -3,14 +3,26 @@ import type {
   HighlightRequest,
   HighlightResult,
   LessonExample,
+  LessonCodeFenceHighlight,
+  LessonListItem,
   RunRequest,
   RunResult,
   SaveUserCodeRequest,
   SaveUserCodeResult
 } from '@/types/learn';
 
-export async function fetchExamples(): Promise<LessonExample[]> {
-  const response = await apiClient.get<LessonExample[]>('/examples');
+export async function fetchExamples(): Promise<LessonListItem[]> {
+  const response = await apiClient.get<LessonListItem[]>('/examples');
+  return response.data;
+}
+
+export async function fetchExample(exampleId: string): Promise<LessonExample> {
+  const response = await apiClient.get<LessonExample>(`/examples/${encodeURIComponent(exampleId)}`);
+  return response.data;
+}
+
+export async function fetchExampleHighlights(exampleId: string): Promise<LessonCodeFenceHighlight[]> {
+  const response = await apiClient.get<LessonCodeFenceHighlight[]>(`/examples/${encodeURIComponent(exampleId)}/highlights`);
   return response.data;
 }
 

@@ -3,39 +3,240 @@
     {
       "title": "入门",
       "items": [
-        "quick-start/hello.md"
+        {
+          "markdown": "quick-start/hello.md",
+          "title": "快速开始",
+          "summary": "从一个完整的 main 函数开始，理解 Cy 程序如何输出文本并返回退出码。",
+          "guideSection": "快速开始",
+          "code": "quick-start/hello.cy",
+          "concepts": [
+            "普通程序推荐显式定义 main() -> int64 作为入口。",
+            "print(...) 会向标准输出写入文本。",
+            "main 的返回值会作为进程退出码。"
+          ]
+        }
       ]
     },
     {
       "title": "基础语法",
       "items": [
-        "basics/variables.md",
-        "basics/literals.md",
-        "basics/collections.md",
-        "basics/control-flow.md",
-        "basics/loops.md"
+        {
+          "markdown": "basics/variables.md",
+          "title": "基本类型和变量",
+          "summary": "学习类型推断、显式类型标注、编译期常量和最常见的基本类型。",
+          "guideSection": "基本类型和变量",
+          "code": "basics/variables.cy",
+          "concepts": [
+            "变量可以由初始化表达式推断类型。",
+            "也可以显式写出 count: int64 这类类型标注。",
+            "if 语句使用缩进组织代码块。"
+          ]
+        },
+        {
+          "markdown": "basics/literals.md",
+          "title": "字面量",
+          "summary": "认识整数、浮点数、布尔值、字符串和三引号多行字符串。",
+          "guideSection": "字面量",
+          "code": "basics/literals.cy",
+          "concepts": [
+            "整数默认推断为 int64，浮点数默认推断为 float64。",
+            "字符串是不可变 UTF-8 值，可以用 len(...) 获取字节长度。",
+            "True、False、None 是语言内建字面量。"
+          ]
+        },
+        {
+          "markdown": "basics/collections.md",
+          "title": "集合类型",
+          "summary": "使用 list、tuple、dict、set 和 array 组织多值数据。",
+          "guideSection": "集合类型",
+          "code": "basics/collections.cy",
+          "concepts": [
+            "list[T] 是动态列表，array[T, N] 是定长数组。",
+            "tuple 可以保存不同类型的固定长度值。",
+            "dict 和 set 支持 membership 检查与遍历。"
+          ]
+        },
+        {
+          "markdown": "basics/control-flow.md",
+          "title": "控制流",
+          "summary": "使用 if、elif、else 表达分支逻辑，并通过函数返回字符串。",
+          "guideSection": "控制流",
+          "code": "basics/control-flow.cy",
+          "concepts": [
+            "Cy 的条件分支写法接近 Python。",
+            "函数可以返回 str 等内建类型。",
+            "缩进决定代码块范围，行尾不需要分号。"
+          ]
+        },
+        {
+          "markdown": "basics/loops.md",
+          "title": "循环",
+          "summary": "使用 for 遍历 range(...)，并用 while 表达条件循环。",
+          "guideSection": "循环",
+          "code": "basics/loops.cy",
+          "concepts": [
+            "for 可以遍历 range(...)。",
+            "while 适合未知次数循环。",
+            "修改返回值可以直接观察 exit code 的变化。"
+          ]
+        }
       ]
     },
     {
       "title": "语言特性",
       "items": [
-        "language/functions.md",
-        "language/generics.md",
-        "language/classes.md",
-        "language/operators.md",
-        "language/closures.md",
-        "language/reflection.md",
-        "language/protocols.md"
+        {
+          "markdown": "language/functions.md",
+          "title": "函数和多返回值",
+          "summary": "学习默认泛型函数、显式参数类型、多返回值和解包。",
+          "guideSection": "函数",
+          "code": "language/functions.cy",
+          "concepts": [
+            "函数默认就是泛型模板。",
+            "类型注解表示约束和返回类型。",
+            "返回多个值时可以在调用处解包。"
+          ]
+        },
+        {
+          "markdown": "language/generics.md",
+          "title": "显式泛型",
+          "summary": "当签名中需要复用同一个类型变量时，可以显式写出泛型参数。",
+          "guideSection": "显式泛型",
+          "code": "language/generics.cy",
+          "concepts": [
+            "identity[T](x: T) -> T 表示输入和输出共享同一类型。",
+            "简单函数通常不需要显式写泛型。",
+            "泛型参数可以让签名约束更清晰。"
+          ]
+        },
+        {
+          "markdown": "language/classes.md",
+          "title": "类和值语义",
+          "summary": "用 class 表达数据和方法，理解值语义与方法调用的基础形态。",
+          "guideSection": "类和值语义",
+          "code": "language/classes.cy",
+          "concepts": [
+            "class 可以声明字段和方法。",
+            "__init__ 用于初始化对象。",
+            "方法通过 self 访问和修改当前对象。"
+          ]
+        },
+        {
+          "markdown": "language/operators.md",
+          "title": "运算符重载",
+          "summary": "通过特殊方法定义自定义类型的 +、== 等运算行为。",
+          "guideSection": "运算符重载",
+          "code": "language/operators.cy",
+          "concepts": [
+            "__add__ 对应 + 运算符。",
+            "比较运算符应返回 bool。",
+            "运算符重载复用普通方法解析规则。"
+          ]
+        },
+        {
+          "markdown": "language/closures.md",
+          "title": "闭包和 Lambda",
+          "summary": "在函数内部定义函数，或用 lambda 创建小型函数值。",
+          "guideSection": "闭包和 Lambda",
+          "code": "language/closures.cy",
+          "concepts": [
+            "局部函数可以读取外层变量。",
+            "lambda 适合表达很短的函数逻辑。",
+            "nonlocal 用于显式修改外层局部变量。"
+          ]
+        },
+        {
+          "markdown": "language/reflection.md",
+          "title": "反射",
+          "summary": "使用 type(...)、isinstance(...) 和 hasattr(...) 做类型相关判断。",
+          "guideSection": "反射",
+          "code": "language/reflection.cy",
+          "concepts": [
+            "type(expr) 返回表达式的类型对象。",
+            "isinstance(expr, T) 判断值是否兼容某个类型。",
+            "hasattr(expr, \"name\") 查询静态可见成员。"
+          ]
+        },
+        {
+          "markdown": "language/protocols.md",
+          "title": "Protocol 和 vref",
+          "summary": "了解结构化接口约束，以及显式动态引用 vref[T] 的使用方式。",
+          "guideSection": "Protocol 和 vref",
+          "code": "language/protocols.cy",
+          "concepts": [
+            "protocol 描述一组结构化方法要求。",
+            "满足 protocol 的 class 不一定需要名义继承它。",
+            "vref[T] 是非拥有的动态引用，方法调用通过 T 的接口表面派发。"
+          ]
+        }
       ]
     },
     {
       "title": "进阶主题",
       "items": [
-        "advanced/references.md",
-        "advanced/variants.md",
-        "advanced/match.md",
-        "advanced/exceptions.md",
-        "advanced/modules.md"
+        {
+          "markdown": "advanced/references.md",
+          "title": "引用",
+          "summary": "使用 ref[T] 显式传递可变引用，观察调用后原始变量的变化。",
+          "guideSection": "引用",
+          "code": "advanced/references.cy",
+          "concepts": [
+            "ref[T] 是显式引用，可以为空并可重新绑定。",
+            "x() 表示解引用，访问引用指向的值。",
+            "引用不拥有对象，离开作用域不触发析构。"
+          ]
+        },
+        {
+          "markdown": "advanced/variants.md",
+          "title": "Variant 和 Optional",
+          "summary": "用显式 tagged storage 保存多种可能类型，并用 isinstance 缩小当前分支。",
+          "guideSection": "Variant 和 Optional",
+          "code": "advanced/variants.cy",
+          "concepts": [
+            "变量存储上下文中的 A | B 等价于 variant[A, B]。",
+            "函数参数中的 A | B 是静态联合约束，不是 tagged storage。",
+            "optional[T] 是 variant[T, None] 的语法糖。"
+          ]
+        },
+        {
+          "markdown": "advanced/match.md",
+          "title": "模式匹配",
+          "summary": "用 match/case 按字面量、类型和结构拆分值。",
+          "guideSection": "模式匹配",
+          "code": "advanced/match.cy",
+          "concepts": [
+            "match subject 只求值一次。",
+            "case Type as name 可以匹配并绑定当前值。",
+            "tuple 和 class pattern 可以做结构化拆解。"
+          ]
+        },
+        {
+          "markdown": "advanced/exceptions.md",
+          "title": "异常",
+          "summary": "使用 raise、try 和 except 处理运行时错误路径。",
+          "guideSection": "异常",
+          "code": "advanced/exceptions.cy",
+          "concepts": [
+            "raise 用于抛出异常。",
+            "try/except 可以捕获特定异常。",
+            "错误路径也应返回明确 exit code。"
+          ]
+        },
+        {
+          "markdown": "advanced/modules.md",
+          "title": "模块和入口",
+          "summary": "理解 __name__、显式 main() 和顶层执行语句之间的关系。",
+          "guideSection": "模块和入口",
+          "code": "advanced/modules.cy",
+          "files": [
+            "advanced/math_utils.cy"
+          ],
+          "concepts": [
+            "入口模块的 __name__ 是 \"__main__\"。",
+            "import 必须位于顶层声明区域。",
+            "显式 main() 和顶层可执行语句不能混用。"
+          ]
+        }
       ]
     }
   ]

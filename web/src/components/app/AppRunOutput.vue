@@ -64,7 +64,7 @@ const statusText = computed(() => {
 
 const stderrText = computed(() => {
   if (!props.result) {
-    return '尚未运行。运行失败时，这里会保留 stderr 和 exit code。';
+    return '尚未运行。';
   }
 
   return `${props.result.stderr || 'stderr 为空。'}\nexit code: ${props.result.exitCode}`;
@@ -200,14 +200,14 @@ async function copyError(): Promise<void> {
 .run-output pre {
   min-height: 40px;
   margin: 0;
-  padding: 7px 12px;
+  padding: 8px 12px;
   overflow: auto;
   color: #d7e4ed;
   border: 0;
   border-radius: 0;
   background: var(--cy-code);
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .run-output pre.is-error {

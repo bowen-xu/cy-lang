@@ -12,7 +12,6 @@
           @click="$emit('select', item.id)"
         >
           <span>{{ item.title }}</span>
-          <small>{{ item.path }}</small>
         </button>
       </div>
     </div>
@@ -23,10 +22,10 @@
 import { computed, ref } from 'vue';
 
 import AppSearchForm from './AppSearchForm.vue';
-import type { LessonExample } from '@/types/learn';
+import type { LessonListItem } from '@/types/learn';
 
 const props = defineProps<{
-  groups: Record<string, LessonExample[]>;
+  groups: Record<string, LessonListItem[]>;
   selectedId: string;
 }>();
 
@@ -48,7 +47,7 @@ const filteredGroups = computed(() => {
           });
         })
         : items
-    ] as [string, LessonExample[]])
+    ] as [string, LessonListItem[]])
     .filter(([, items]) => items.length > 0);
 });
 </script>
@@ -81,8 +80,8 @@ const filteredGroups = computed(() => {
 .lesson-nav__item {
   display: block;
   width: 100%;
-  margin: 0 0 8px;
-  padding: 12px 13px;
+  margin: 0 0 6px;
+  padding: 10px 12px;
   text-align: left;
   color: var(--cy-muted);
   border: 1px solid transparent;
@@ -98,8 +97,7 @@ const filteredGroups = computed(() => {
   background: rgba(50, 211, 182, 0.08);
 }
 
-.lesson-nav__item span,
-.lesson-nav__item small {
+.lesson-nav__item span {
   display: block;
 }
 
@@ -107,15 +105,6 @@ const filteredGroups = computed(() => {
   font-size: 14px;
   font-weight: 800;
   line-height: 1.35;
-}
-
-.lesson-nav__item small {
-  margin-top: 4px;
-  overflow: hidden;
-  color: var(--cy-subtle);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 </style>

@@ -60,7 +60,7 @@ export function registerCyLanguage(): void {
     base: 'vs-dark',
     inherit: true,
     rules: [
-      { token: 'keyword', foreground: colorForMonaco(cyCodeTheme.keyword), fontStyle: 'bold' },
+      { token: 'keyword', foreground: colorForMonaco(cyCodeTheme.keyword) },
       { token: 'keyword.control', foreground: colorForMonaco(cyCodeTheme.controlKeyword) },
       { token: 'keyword.operator', foreground: colorForMonaco(cyCodeTheme.operatorKeyword) },
       { token: 'support.function', foreground: colorForMonaco(cyCodeTheme.builtin) },

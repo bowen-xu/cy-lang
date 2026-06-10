@@ -41,6 +41,16 @@ class HighlightToken:
     text: str
 
 
+SEMANTIC_TYPE_BY_SYMBOL_KIND = {
+    "class": "class",
+    "protocol": "interface",
+    "typeAlias": "type",
+    "function": "function",
+    "associatedType": "typeParameter",
+    "module": "module",
+}
+
+
 class CollectingErrorListener(ErrorListener):
     def __init__(self) -> None:
         super().__init__()
@@ -98,6 +108,70 @@ def _symbol_payload(token: Token, kind: str) -> Symbol:
     return Symbol(name=token.text or "", kind=kind, line=token.line, column=token.column)
 
 
+def _name_tokens(node: Any) -> list[Token]:
+    if node is None or not hasattr(node, "NAME"):
+        return []
+    names = node.NAME()
+    if not isinstance(names, list):
+        names = [names]
+    return [token for token in (_terminal_token(name) for name in names) if token is not None and token.text]
+
+
+def _module_names_for_path(path: str) -> set[str]:
+    normalized = path.replace("\\", "/").strip("/")
+    if normalized.startswith("web/examples/"):
+        normalized = normalized[len("web/examples/"):]
+    if normalized.endswith(".cy"):
+        normalized = normalized[:-3]
+
+    parts = [part for part in normalized.split("/") if part]
+    names: set[str] = set()
+    if not parts:
+        return names
+
+    module_parts = parts[:-1] if parts[-1] == "__init__" and len(parts) > 1 else parts
+    for index in range(len(module_parts)):
+        names.add(".".join(module_parts[index:]))
+    return names
+
+
+def _parse_source(source: str) -> tuple[Any, list[HighlightError]]:
+    input_stream = InputStream(source)
+    lexer = CyLexer(input_stream)
+    lexer_errors = CollectingErrorListener()
+    lexer.removeErrorListeners()
+    lexer.addErrorListener(lexer_errors)
+    token_stream = CommonTokenStream(lexer)
+    parser = CyParser(token_stream)
+    parser_errors = CollectingErrorListener()
+    parser.removeErrorListeners()
+    parser.addErrorListener(parser_errors)
+
+    tree = parser.module()
+    return tree, lexer_errors.errors + parser_errors.errors
+
+
+def _collect_declarations(source: str) -> SymbolDeclarationListener:
+    tree, _errors = _parse_source(source)
+    declaration_listener = SymbolDeclarationListener()
+    if tree is not None:
+        ParseTreeWalker().walk(declaration_listener, tree)
+    return declaration_listener
+
+
+def _build_module_symbol_index(files: list[dict[str, Any]]) -> dict[str, dict[str, Symbol]]:
+    modules: dict[str, dict[str, Symbol]] = {}
+    for file in files:
+        path = str(file.get("path") or file.get("filename") or "")
+        source = str(file.get("source") or "")
+        if not path or not source:
+            continue
+        declarations = _collect_declarations(source)
+        for module_name in _module_names_for_path(path):
+            modules[module_name] = declarations.symbols
+    return modules
+
+
 class SymbolDeclarationListener(CyListener):
     """Collect current-file declarations from parser contexts."""
 
@@ -140,9 +214,15 @@ class SymbolDeclarationListener(CyListener):
 class SymbolUseListener(CyListener):
     """Mark clear parser-derived symbol uses without doing text scanning."""
 
-    def __init__(self, symbols: dict[str, Symbol], initial_tokens: dict[tuple[int, int, str], HighlightToken]) -> None:
-        self.symbols = symbols
+    def __init__(
+        self,
+        symbols: dict[str, Symbol],
+        initial_tokens: dict[tuple[int, int, str], HighlightToken],
+        module_symbols: dict[str, dict[str, Symbol]] | None = None,
+    ) -> None:
+        self.symbols = dict(symbols)
         self.tokens = dict(initial_tokens)
+        self.module_symbols = module_symbols or {}
 
     def _add_symbol_use(self, token: Token | None) -> None:
         if token is None or not token.text:
@@ -150,13 +230,7 @@ class SymbolUseListener(CyListener):
         symbol = self.symbols.get(token.text)
         if symbol is None:
             return
-        token_type = {
-            "class": "class",
-            "protocol": "interface",
-            "typeAlias": "type",
-            "function": "function",
-            "associatedType": "typeParameter",
-        }.get(symbol.kind, "variable")
+        token_type = SEMANTIC_TYPE_BY_SYMBOL_KIND.get(symbol.kind, "variable")
         payload = _token_payload(token, token_type)
         self.tokens.setdefault((payload.line, payload.column, payload.text), payload)
 
@@ -172,13 +246,80 @@ class SymbolUseListener(CyListener):
         self.tokens.setdefault((payload.line, payload.column, payload.text), payload)
 
     def _add_first_name_use(self, ctx: Any, *, allow_builtin_types: set[str] | None = None) -> None:
-        names = ctx.NAME() if hasattr(ctx, "NAME") else []
-        if not isinstance(names, list):
-            names = [names]
-        token = _terminal_token(names[0] if names else None)
+        names = _name_tokens(ctx)
+        token = names[0] if names else None
         self._add_symbol_use(token)
         if allow_builtin_types is not None:
             self._add_builtin_use(token, allow_builtin_types)
+
+    def _add_import_binding(self, token: Token | None, symbol: Symbol | None) -> None:
+        if token is None or not token.text or symbol is None:
+            return
+        self.symbols[token.text] = Symbol(name=token.text, kind=symbol.kind, line=token.line, column=token.column)
+        token_type = SEMANTIC_TYPE_BY_SYMBOL_KIND.get(symbol.kind, "variable")
+        payload = _token_payload(token, token_type, ["import"])
+        self.tokens.setdefault((payload.line, payload.column, payload.text), payload)
+
+    def _add_module_token(self, token: Token | None) -> None:
+        if token is None or not token.text:
+            return
+        payload = _token_payload(token, "module", ["import"])
+        self.tokens.setdefault((payload.line, payload.column, payload.text), payload)
+
+    def _resolve_imported_symbol(self, module_name: str, imported_name: str) -> Symbol | None:
+        module = self.module_symbols.get(module_name)
+        if module is None:
+            return None
+        return module.get(imported_name)
+
+    def _import_item_pairs(self, ctx: CyParser.Import_itemsContext | None) -> list[tuple[Token, Token | None]]:
+        if ctx is None:
+            return []
+        pairs: list[tuple[Token, Token | None]] = []
+        children = getattr(ctx, "children", None) or []
+        index = 0
+        while index < len(children):
+            token = _terminal_token(children[index])
+            if token is None or token.type != CyParser.NAME:
+                index += 1
+                continue
+            alias: Token | None = None
+            next_token = _terminal_token(children[index + 1]) if index + 1 < len(children) else None
+            next_next_token = _terminal_token(children[index + 2]) if index + 2 < len(children) else None
+            if next_token is not None and next_token.type == CyParser.AS and next_next_token is not None:
+                alias = next_next_token
+                index += 3
+            else:
+                index += 1
+            pairs.append((token, alias))
+        return pairs
+
+    def enterImport_stmt(self, ctx: CyParser.Import_stmtContext) -> None:  # noqa: N802
+        dotted_name = ctx.dotted_name()
+        module_tokens = _name_tokens(dotted_name)
+        if not module_tokens:
+            return
+        for token in module_tokens:
+            self._add_module_token(token)
+
+        module_name = ".".join(token.text or "" for token in module_tokens)
+        if ctx.FROM() is not None:
+            for imported_token, alias_token in self._import_item_pairs(ctx.import_items()):
+                imported_symbol = self._resolve_imported_symbol(module_name, imported_token.text or "")
+                self._add_import_binding(imported_token, imported_symbol)
+                self._add_import_binding(alias_token, imported_symbol)
+            return
+
+        alias_token = _terminal_token(ctx.NAME())
+        local_token = alias_token or module_tokens[0]
+        self.symbols[local_token.text or ""] = Symbol(
+            name=local_token.text or "",
+            kind="module",
+            line=local_token.line,
+            column=local_token.column,
+        )
+        if alias_token is not None:
+            self._add_module_token(alias_token)
 
     def enterType_primary(self, ctx: CyParser.Type_primaryContext) -> None:  # noqa: N802
         self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
@@ -196,10 +337,8 @@ class SymbolUseListener(CyListener):
         self._add_symbol_use(token)
 
     def enterExcept_clause(self, ctx: CyParser.Except_clauseContext) -> None:  # noqa: N802
-        names = ctx.NAME() if hasattr(ctx, "NAME") else []
-        if not isinstance(names, list):
-            names = [names]
-        self._add_builtin_use(_terminal_token(names[0] if names else None), {"class"})
+        names = _name_tokens(ctx)
+        self._add_builtin_use(names[0] if names else None, {"class"})
 
     def enterSimple_stmt(self, ctx: CyParser.Simple_stmtContext) -> None:  # noqa: N802
         if not ctx.children or ctx.children[0].getText() != "raise":
@@ -236,34 +375,24 @@ class SymbolUseListener(CyListener):
             trailers = [trailers] if trailers is not None else []
         if not trailers or not isinstance(trailers[0], CyParser.CallTrailerContext):
             return
-        names = atom.NAME() if hasattr(atom, "NAME") else []
-        if not isinstance(names, list):
-            names = [names]
-        token = _terminal_token(names[0] if names else None)
+        names = _name_tokens(atom)
+        token = names[0] if names else None
         self._add_builtin_use(token, {"function", "class", "type"})
 
 
-def analyze_source(source: str) -> dict[str, Any]:
-    input_stream = InputStream(source)
-    lexer = CyLexer(input_stream)
-    lexer_errors = CollectingErrorListener()
-    lexer.removeErrorListeners()
-    lexer.addErrorListener(lexer_errors)
-    token_stream = CommonTokenStream(lexer)
-    parser = CyParser(token_stream)
-    parser_errors = CollectingErrorListener()
-    parser.removeErrorListeners()
-    parser.addErrorListener(parser_errors)
-
-    tree = parser.module()
-    errors = lexer_errors.errors + parser_errors.errors
+def analyze_source(source: str, filename: str = "snippet.cy", files: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    tree, errors = _parse_source(source)
+    module_files = files or []
+    if not module_files:
+        module_files = [{"path": filename, "source": source}]
+    module_symbols = _build_module_symbol_index(module_files)
 
     declaration_listener = SymbolDeclarationListener()
     use_listener = SymbolUseListener({}, {})
     if tree is not None:
         walker = ParseTreeWalker()
         walker.walk(declaration_listener, tree)
-        use_listener = SymbolUseListener(declaration_listener.symbols, declaration_listener.tokens)
+        use_listener = SymbolUseListener(declaration_listener.symbols, declaration_listener.tokens, module_symbols)
         walker.walk(use_listener, tree)
 
     return {
@@ -278,7 +407,11 @@ def main() -> int:
     try:
         payload = json.loads(sys.stdin.read() or "{}")
         source = str(payload.get("source", ""))
-        result = analyze_source(source)
+        filename = str(payload.get("filename", "snippet.cy"))
+        files = payload.get("files", [])
+        if not isinstance(files, list):
+            files = []
+        result = analyze_source(source, filename, files)
         sys.stdout.write(json.dumps(result, ensure_ascii=False))
         return 0
     except Exception as exc:  # pragma: no cover - defensive CLI boundary

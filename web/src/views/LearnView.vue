@@ -12,19 +12,19 @@
       :closable="false"
     />
 
-    <section v-loading="loading" class="learn-view__layout" @pointerdown="collapseOutput">
+    <section class="learn-view__layout" @pointerdown="collapseOutput">
       <AppLessonNav
         :groups="store.groupedExamples"
         :selected-id="store.selectedExampleId"
         @select="handleSelect"
       />
 
+      <main v-if="store.lessonLoading && !store.selectedExample" class="learn-view__content">
+        <div class="learn-view__loading">正在加载当前章节...</div>
+      </main>
+
       <main v-if="store.selectedExample" class="learn-view__content">
         <article class="learn-view__lesson">
-          <div class="learn-view__lesson-meta">
-            <ElTag effect="dark">{{ store.selectedExample.guideSection }}</ElTag>
-            <span>{{ store.selectedExample.path }}</span>
-          </div>
           <h2>{{ store.selectedExample.title }}</h2>
           <p v-if="store.selectedExample.summary" class="learn-view__summary">
             {{ store.selectedExample.summary }}
@@ -44,32 +44,58 @@
               {{ concept }}
             </div>
           </section>
-          <div class="learn-view__callout">
-            示例文件：<code>web/examples/{{ store.selectedExample.path }}</code>。你可以修改右侧代码并运行；
-            “还原示例”只恢复当前编辑器内容，不会改动已经保存到 <code>web/user-code</code> 的个人代码。
-          </div>
         </article>
       </main>
 
       <section v-if="store.selectedExample" class="learn-view__lab" aria-label="代码实验区">
         <AppCodeEditor
-          :key="store.selectedExample.id"
           v-model="store.editorSource"
-          :filename="`web/examples/${store.selectedExample.path}`"
+          :files="store.openEditorFiles"
+          :highlight-files="store.editorFiles"
+          :active-path="store.activeFilePath"
+          :filename="activeEditorFilename"
           :dirty="store.isDirty"
+          @select-file="store.selectFile"
+          @close-file="store.closeFile"
         >
           <template #actions>
             <div class="learn-view__actions">
-              <AppButton :icon="RefreshLeft" @click="confirmRestore">还原示例</AppButton>
-              <AppButton :icon="FolderChecked" @click="openSaveDialog">保存副本</AppButton>
               <AppButton
                 type="primary"
-                :icon="VideoPlay"
-                :loading="store.runState === 'compiling' || store.runState === 'running'"
+                :loading="store.lessonLoading || store.runState === 'compiling' || store.runState === 'running'"
+                :disabled="store.lessonLoading"
+                circle
+                aria-label="运行代码"
+                title="运行代码"
                 @click="runAndReveal"
+              />
+              <ElDropdown
+                trigger="click"
+                placement="bottom-end"
+                :disabled="store.lessonLoading"
+                @command="handleEditorCommand"
               >
-                运行代码
-              </AppButton>
+                <button class="learn-view__more-button" type="button" aria-label="更多编辑器操作">
+                  <ElIcon>
+                    <MoreFilled />
+                  </ElIcon>
+                </button>
+                <template #dropdown>
+                  <ElDropdownMenu>
+                    <ElDropdownItem command="restore">还原示例</ElDropdownItem>
+                    <ElDropdownItem command="save">保存副本</ElDropdownItem>
+                    <ElDropdownItem command="create">创建页面</ElDropdownItem>
+                    <ElDropdownItem command="open" :disabled="store.closedEditorFiles.length === 0">打开页面</ElDropdownItem>
+                    <ElDropdownItem
+                      v-for="file in store.closedEditorFiles"
+                      :key="file.path"
+                      :command="`open:${file.path}`"
+                    >
+                      打开 {{ fileName(file.path) }}
+                    </ElDropdownItem>
+                  </ElDropdownMenu>
+                </template>
+              </ElDropdown>
             </div>
           </template>
         </AppCodeEditor>
@@ -120,9 +146,9 @@
 </template>
 
 <script setup lang="ts">
-import { FolderChecked, RefreshLeft, VideoPlay } from '@element-plus/icons-vue';
+import { MoreFilled } from '@element-plus/icons-vue';
 import { ElMessageBox } from 'element-plus';
-import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import AppButton from '@/components/app/AppButton.vue';
@@ -136,7 +162,6 @@ import { useLearnStore } from '@/stores/learn';
 const route = useRoute();
 const router = useRouter();
 const store = useLearnStore();
-const loading = ref(false);
 const saveDialogVisible = ref(false);
 const outputExpanded = ref(false);
 const headerOffset = ref(72);
@@ -144,27 +169,35 @@ const saveForm = reactive({
   path: 'basics/quick-start',
   filename: 'hello.cy'
 });
+const activeEditorFilename = computed(() => {
+  return store.activeEditorFile ? `web/examples/${store.activeEditorFile.path}` : 'web/examples/snippet.cy';
+});
 
 onMounted(async () => {
   updateHeaderOffset();
   window.addEventListener('resize', updateHeaderOffset);
-  loading.value = true;
   await store.loadExamples();
-  const routeExampleId = route.params.exampleId;
-  if (typeof routeExampleId === 'string') {
-    store.selectExample(routeExampleId);
+  const routeExampleId = normalizedRouteExampleId();
+  if (routeExampleId) {
+    await store.selectExample(routeExampleId);
+  } else if (!store.selectedExample && store.examples.length > 0) {
+    await store.selectExample(store.examples[0].id);
   }
-  loading.value = false;
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updateHeaderOffset);
 });
 
-watch(() => route.params.exampleId, (nextId) => {
-  if (typeof nextId === 'string') {
-    store.selectExample(nextId);
+watch(() => route.params.exampleId, () => {
+  const nextId = normalizedRouteExampleId();
+  if (nextId) {
+    void store.selectExample(nextId);
     outputExpanded.value = false;
+    return;
+  }
+  if (!store.selectedExample && store.examples.length > 0) {
+    void store.selectExample(store.examples[0].id);
   }
 });
 
@@ -198,6 +231,14 @@ function updateHeaderOffset(): void {
     : 0;
 }
 
+function normalizedRouteExampleId(): string {
+  const value = route.params.exampleId;
+  if (Array.isArray(value)) {
+    return value.filter(Boolean).join('/').trim();
+  }
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 async function runAndReveal(): Promise<void> {
   outputExpanded.value = true;
   await store.runCurrentCode();
@@ -215,15 +256,45 @@ async function confirmRestore(): Promise<void> {
 }
 
 function openSaveDialog(): void {
-  const example = store.selectedExample;
-  if (!example) {
+  const activeFile = store.activeEditorFile;
+  if (!activeFile) {
     return;
   }
 
-  const pathParts = example.path.split('/');
+  const pathParts = activeFile.path.split('/');
   saveForm.filename = pathParts.pop() ?? 'snippet.cy';
   saveForm.path = pathParts.join('/');
   saveDialogVisible.value = true;
+}
+
+async function handleEditorCommand(command: string | number | object): Promise<void> {
+  const value = String(command);
+  if (value === 'restore') {
+    await confirmRestore();
+    return;
+  }
+  if (value === 'save') {
+    openSaveDialog();
+    return;
+  }
+  if (value === 'create') {
+    store.createFile();
+    return;
+  }
+  if (value === 'open') {
+    const file = store.closedEditorFiles[0];
+    if (file) {
+      store.openFile(file.path);
+    }
+    return;
+  }
+  if (value.startsWith('open:')) {
+    store.openFile(value.slice('open:'.length));
+  }
+}
+
+function fileName(path: string): string {
+  return path.split('/').filter(Boolean).pop() ?? path;
 }
 
 async function submitSave(): Promise<void> {
@@ -267,8 +338,18 @@ async function submitSave(): Promise<void> {
 
 .learn-view__content {
   min-width: 0;
-  padding: 0 20px 0 18px;
+  padding: 18px 20px 0 18px;
   border-left: 1px solid var(--cy-line-soft);
+}
+
+.learn-view__loading {
+  margin: 24px 0;
+  padding: 14px 16px;
+  color: var(--cy-muted);
+  border: 1px solid var(--cy-line-soft);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  font-size: 14px;
 }
 
 .learn-view__lesson {
@@ -276,23 +357,8 @@ async function submitSave(): Promise<void> {
   padding: 0 0 140px;
 }
 
-.learn-view__lesson-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.learn-view__lesson-meta span {
-  overflow: hidden;
-  color: var(--cy-subtle);
-  font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .learn-view__lesson h2 {
-  margin: 18px 0 12px;
+  margin: 0 0 12px;
   font-size: clamp(28px, 3vw, 42px);
   letter-spacing: 0;
   line-height: 1.08;
@@ -303,20 +369,6 @@ async function submitSave(): Promise<void> {
   margin-bottom: 20px;
   color: var(--cy-muted);
   line-height: 1.72;
-}
-
-.learn-view__callout {
-  margin-top: 22px;
-  padding: 14px 16px;
-  color: #d8eee9;
-  border: 1px solid rgba(50, 211, 182, 0.22);
-  border-radius: 8px;
-  background: rgba(50, 211, 182, 0.08);
-  line-height: 1.62;
-}
-
-.learn-view__callout code {
-  color: #d8eee9;
 }
 
 .learn-view__concepts {
@@ -369,9 +421,32 @@ async function submitSave(): Promise<void> {
 
 .learn-view__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
   justify-content: flex-end;
+}
+
+.learn-view__more-button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--cy-muted);
+  border: 1px solid var(--cy-line-soft);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.035);
+  cursor: pointer;
+}
+
+.learn-view__more-button:hover {
+  color: var(--cy-text);
+  border-color: rgba(50, 211, 182, 0.36);
+  background: rgba(50, 211, 182, 0.08);
+}
+
+.learn-view__more-button .el-icon {
+  transform: rotate(90deg);
 }
 
 .learn-view__save-form {

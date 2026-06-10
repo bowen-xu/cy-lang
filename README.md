@@ -1,30 +1,115 @@
+<p align="center">
+  <img src="logo/cy-lang-logo.png" alt="Cy Programming Language" width="132" />
+</p>
 
-Generate the grammar code
-```
-antlr -Dlanguage=Python3 -visitor cyc/grammar/definition/Cy.g4 -o cyc/grammar/antlr -Xexact-output-dir
+<h1 align="center">Cy Programming Language</h1>
+
+<p align="center">
+  A Python-styled, statically typed programming language with C++-styled value semantics.
+</p>
+
+<p align="center">
+  <a href="User-guide.md">User Guide</a>
+  ·
+  <a href="docs/grammar.md">Language Grammar</a>
+  ·
+  <a href="docs/architecture.md">Architecture</a>
+  ·
+  <a href="web/">Website</a>
+</p>
+
+---
+
+## Overview
+
+Cy is an experimental programming language focused on readable syntax, explicit types, deterministic value semantics, and a compiler pipeline that is small enough to understand.
+
+The current implementation includes:
+
+- Python-like surface syntax with indentation-based blocks.
+- Static type checking with primitive types, classes, protocols, variants, references, and generics.
+- Function overloading, method dispatch, constructors, destructors, and RAII-style cleanup.
+- LLVM IR generation through `llvmlite`, with JIT execution and executable build paths.
+- A web learning experience with editable examples and semantic syntax highlighting.
+
+## Quick Example
+
+```cy
+class Point:
+    def __init__(self, x: int64, y: int64):
+        self.x = x
+        self.y = y
+
+def main() -> int64:
+    p = Point(3, 4)
+    print("Hello, Cy!")
+    return p.x + p.y
 ```
 
-```
-python generate_basictype_ops.py
+## Getting Started
+
+Install the Python dependencies:
+
+```bash
+pip install -r requirements.txt
 ```
 
-Generate Unicode grapheme property tables from local UCD files
-```
-python tools/generate_unicode_grapheme_data.py \
-  --grapheme-break-property /path/to/GraphemeBreakProperty.txt \
-  --emoji-data /path/to/emoji-data.txt \
-  --derived-core-properties /path/to/DerivedCoreProperties.txt \
-  --grapheme-break-test /path/to/GraphemeBreakTest.txt \
-  --output cyc/codegen/unicode_grapheme_data.py
+Run a Cy program:
+
+```bash
+./cy run examples/hello.cy
 ```
 
-Check that the generated tables are current and still pass GraphemeBreakTest
+Emit LLVM IR:
+
+```bash
+./cy ir examples/hello.cy
 ```
-python tools/generate_unicode_grapheme_data.py \
-  --grapheme-break-property /path/to/GraphemeBreakProperty.txt \
-  --emoji-data /path/to/emoji-data.txt \
-  --derived-core-properties /path/to/DerivedCoreProperties.txt \
-  --grapheme-break-test /path/to/GraphemeBreakTest.txt \
-  --output cyc/codegen/unicode_grapheme_data.py \
-  --check
+
+Build an executable:
+
+```bash
+./cy build examples/hello.cy -o hello
 ```
+
+## Learn Cy
+
+Start with the language guide:
+
+- [User Guide](User-guide.md)
+- [Grammar Reference](docs/grammar.md)
+- [Overload Resolution](docs/overload-resolution.md)
+
+The `examples/` directory contains small programs that exercise individual language features. The `web/` directory contains the website and interactive learning pages.
+
+## Project Layout
+
+```text
+cy-lang/
+  cy                         # command-line wrapper
+  cyc/                       # compiler implementation
+    grammar/                 # ANTLR grammar and generated parser
+    hir/                     # high-level IR and semantic analysis
+    mir/                     # mid-level IR
+    codegen/                 # LLVM code generation helpers
+  docs/                      # design and implementation notes
+  examples/                  # runnable Cy examples
+  logo/                      # project logo assets
+  web/                       # Cy website and learning UI
+```
+
+## Documentation
+
+Implementation notes live under `docs/`:
+
+- [Compiler Pipeline](docs/compiler-pipeline.md)
+- [Architecture](docs/architecture.md)
+- [HIR](docs/hir.md)
+- [MIR](docs/mir.md)
+- [Caching](docs/caching.md)
+
+Grammar maintenance notes are in [cyc/grammar/definition/README.md](cyc/grammar/definition/README.md).
+
+## Status
+
+Cy is under active development. The language, compiler internals, and web learning tools are still evolving, so examples and documentation should be treated as the current working shape of the project rather than a frozen specification.

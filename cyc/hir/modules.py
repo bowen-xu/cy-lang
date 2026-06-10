@@ -15,6 +15,8 @@ from cyc.hir.nodes import (
     HirScope,
     HirTypeAlias,
     HirVarDecl,
+    HirPrimitiveType,
+    PrimitiveKind,
 )
 from cyc.hir.module_dependencies import append_resolved_import_dependencies, loading_module_refs
 from cyc.hir.module_imports import ImportSelectionError, insert_imported_modules, select_imports
@@ -175,7 +177,9 @@ def _inject_entry_declarations(
     name_decl = HirVarDecl(
         name="__name__",
         initializer=HirLiteral(value=runtime_name, kind="str"),
+        type_annotation=HirPrimitiveType(kind=PrimitiveKind.STR),
     )
+    name_decl.resolved_type = HirPrimitiveType(kind=PrimitiveKind.STR)
     name_decl._origin_module_name = module_name
     name_decl._module_order = len(hir_module.body)
     hir_module.declarations.append(name_decl)

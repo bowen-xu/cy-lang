@@ -2,7 +2,7 @@ export type RunState = 'idle' | 'compiling' | 'running' | 'success' | 'error';
 
 export type SaveState = 'idle' | 'validating' | 'saving' | 'saved' | 'error';
 
-export interface LessonExample {
+export interface LessonListItem {
   id: string;
   title: string;
   summary: string;
@@ -11,9 +11,20 @@ export interface LessonExample {
   order: number;
   path: string;
   concepts: string[];
+}
+
+export interface LessonExample extends LessonListItem {
   markdown: string;
   codeFenceHighlights?: LessonCodeFenceHighlight[];
+  entryPath: string;
+  files: LessonFile[];
   defaultSource: string;
+}
+
+export interface LessonFile {
+  path: string;
+  source: string;
+  isEntry?: boolean;
 }
 
 export interface LessonCodeFenceHighlight {
@@ -25,8 +36,10 @@ export interface LessonCodeFenceHighlight {
 }
 
 export interface RunRequest {
-  source: string;
-  filename: string;
+  source?: string;
+  filename?: string;
+  entryPath?: string;
+  files?: LessonFile[];
 }
 
 export interface RunResult {
@@ -50,7 +63,7 @@ export interface SaveUserCodeResult {
 
 export type HighlightStatus = 'ok' | 'partial';
 
-export type HighlightTokenType = 'class' | 'interface' | 'type' | 'typeParameter' | 'function' | 'variable';
+export type HighlightTokenType = 'class' | 'interface' | 'type' | 'typeParameter' | 'function' | 'variable' | 'module';
 
 export interface HighlightToken {
   line: number;
@@ -77,6 +90,7 @@ export interface HighlightError {
 export interface HighlightRequest {
   source: string;
   filename: string;
+  files?: LessonFile[];
 }
 
 export interface HighlightResult {

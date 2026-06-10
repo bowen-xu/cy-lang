@@ -175,8 +175,14 @@ python -m cyc.tools.highlight
 
 ```json
 {
-  "source": "class Dog:\n    pass\n",
-  "filename": "snippet.cy"
+  "source": "from animals import Dog\n",
+  "filename": "snippet.cy",
+  "files": [
+    {
+      "path": "animals.cy",
+      "source": "class Dog:\n    pass\n"
+    }
+  ]
 }
 ```
 
@@ -187,6 +193,7 @@ python -m cyc.tools.highlight
 - 使用 `CollectingErrorListener` 收集 lexer/parser 错误。
 - 使用 `SymbolDeclarationListener` 从 parse tree 中提取声明符号。
 - 使用 `SymbolUseListener` 基于 parse tree 标记明确的符号使用处。
+- 当请求包含 `files` 时，后端会先为这些文件建立 module symbol index；`from module import name` 会据此把 module 名标记为 `module`，并按被导入声明的实际类型把 import item 标记为 `function`、`class`、`interface` 或 `type`。
 - 返回 `tokens`、`symbols`、`errors` 和 `status`。
 
 当前支持的声明类型：
@@ -230,12 +237,18 @@ web/vite.config.ts
 
 ```text
 GET /api/examples
+GET /api/examples/:exampleId
+GET /api/examples/:exampleId/highlights
 POST /api/highlight
 ```
 
 `POST /api/highlight` 用于当前编辑器内容的语义高亮。
 
-`GET /api/examples` 扫描 Markdown lesson 时会识别 fenced code block；对 language 为 `cy` 的 code fence 调用 `python -m cyc.tools.highlight`，并把结果作为 `codeFenceHighlights` 返回给前端。
+`GET /api/examples` 只读取 `web/examples/learn.index.json`，返回学习目录需要的轻量元数据，不读取所有 Markdown 文件，也不运行 Python 高亮。
+
+`GET /api/examples/:exampleId` 只加载当前 lesson 对应的 Markdown 和 `.cy` 示例源码。服务端基于 Markdown 和源码文件的 mtime/size 做内存缓存。
+
+`GET /api/examples/:exampleId/highlights` 懒加载当前 lesson 的 Markdown code fence 语义高亮。该接口只扫描当前 Markdown，多个 `cy` fenced code block 会并行调用 `python -m cyc.tools.highlight`，并基于 Markdown 文件 mtime/size 缓存结果。
 
 执行目录为仓库根目录，并设置：
 
@@ -300,4 +313,4 @@ interface LessonCodeFenceHighlight {
 
 `index` 按 Markdown 文档中所有 fenced code block 的顺序从 `0` 计数。非 `cy` code fence 也参与计数，确保前后端定位稳定。
 
-生产 fallback loader 无法运行 Python，因此 `web/src/utils/fallbackExamples.ts` 会返回 `codeFenceHighlights: []`。这种情况下 Markdown `cy` code block 仍保留基础词法高亮。
+生产 fallback loader 无法运行 Python，因此 `web/src/utils/fallbackExamples.ts` 会返回 `codeFenceHighlights: []`。这种情况下 Markdown `cy` code block 仍保留基础词法高亮。fallback 路径同样先从 `learn.index.json` 返回轻量目录，只有当前 lesson 需要展示时才动态加载对应 Markdown 和 `.cy` 源码。
