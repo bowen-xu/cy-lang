@@ -11,7 +11,7 @@ from cyc.hir.semantic_analysis import NameResolutionError, NameResolver, TypeInf
 from cyc.hir.semantic_analysis.const_eval import ConstEvaluator
 from cyc.hir.semantic_analysis.monomorphize import Monomorphizer
 from cyc.mir.lower import MirLowerer
-from cyc.optimization import optimize_ir, parse_optimization_level
+from cyc.optimization import assert_no_inline_primitive_calls, optimize_ir, parse_optimization_level
 
 
 class CompileError(Exception):
@@ -58,9 +58,8 @@ def compile_file(
     codegen = LLVMCodeGen(module_name)
     codegen.set_hir_classes([d for d in hir_module.declarations if hasattr(d, "members")])
     codegen.set_hir_protocols([d for d in hir_module.declarations if hasattr(d, "methods")])
-    llvm_module = codegen.generate(mir_module)
-
-    result_ir = optimize_ir(str(llvm_module), normalized_opt_level)
+    result_ir = optimize_ir(codegen.generate_ir(mir_module), normalized_opt_level)
+    assert_no_inline_primitive_calls(result_ir, normalized_opt_level)
     compiled[cache_key] = result_ir
     return result_ir
 

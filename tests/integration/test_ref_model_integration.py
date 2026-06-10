@@ -7,7 +7,7 @@ from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirFuncType, HirFunction, HirIf, HirMatch, HirReturn, HirTypeAlias, HirUnionType, HirVariantConsExpr, HirVariantType, HirVarDecl
 from cyc.support import ensure_support_ir, jit_execute, link_support_into_module, reset_jit_state
-from tests.integration.ref_model_helpers import REF_MODEL, ROOT, compile_source, function, ir_block
+from tests.integration.ref_model_helpers import REF_MODEL, ROOT, compile_source, function, ir_block, ir_function
 
 
 class RefModelIntegrationTests(unittest.TestCase):
@@ -2809,13 +2809,37 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_ref_class_members"), 3)
 
-    def test_arithmetic_support_symbols_are_defined(self):
+    def test_arithmetic_support_symbols_are_inline_builtins_not_runtime_support(self):
         support_ll = ensure_support_ir()
         with open(support_ll) as f:
             support_ir = f.read()
 
-        self.assertIn("define i64 @_add_int64_int64", support_ir)
-        self.assertNotIn("declare i64 @_add_int64_int64", support_ir)
+        self.assertNotIn("_add_int64_int64", support_ir)
+
+        _, ir_o0 = compile_source("""
+            def math(x: int64, y: int64) -> int64:
+                return (x + y) - 1
+
+            def main() -> int64:
+                return math(5, 3)
+        """)
+        self.assertIn('define internal i64 @"_add_int64_int64"', ir_o0)
+        self.assertIn("alwaysinline", ir_o0)
+        self.assertIn('call i64 @"_add_int64_int64"', ir_function(ir_o0, "math"))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def math(x: int64, y: int64) -> int64:
+                        return (x + y) - 1
+
+                    def main() -> int64:
+                        return math(5, 3)
+                """).lstrip())
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        self.assertNotIn("_add_int64_int64", ir_function(ir_o3, "math"))
 
     def test_memory_support_symbols_are_defined(self):
         support_ll = ensure_support_ir()

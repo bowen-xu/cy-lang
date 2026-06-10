@@ -1,11 +1,18 @@
-; ModuleID = '/var/folders/2j/sb9lktsj6x9cwdqxzdtd4kl80000gn/T/tmp698wfvtr.cpp'
-source_filename = "/var/folders/2j/sb9lktsj6x9cwdqxzdtd4kl80000gn/T/tmp698wfvtr.cpp"
+; ModuleID = '/var/folders/2j/sb9lktsj6x9cwdqxzdtd4kl80000gn/T/tmphlgc2bed.cpp'
+source_filename = "/var/folders/2j/sb9lktsj6x9cwdqxzdtd4kl80000gn/T/tmphlgc2bed.cpp"
 target datalayout = "e-m:o-i64:64-i128:128-n32:64-S128-Fn32"
 target triple = "arm64-apple-macosx26.0.0"
 
 @.str = private unnamed_addr constant [3 x i8] c"%g\00", align 1
 @.str.1 = private unnamed_addr constant [5 x i8] c"True\00", align 1
 @.str.2 = private unnamed_addr constant [6 x i8] c"False\00", align 1
+@_ZTVN10__cxxabiv117__class_type_infoE = external global [0 x ptr]
+@_ZTS20cy_runtime_exception = linkonce_odr hidden constant [23 x i8] c"20cy_runtime_exception\00", align 1
+@_ZTI20cy_runtime_exception = linkonce_odr hidden constant { ptr, ptr } { ptr getelementptr inbounds (ptr, ptr @_ZTVN10__cxxabiv117__class_type_infoE, i64 2), ptr inttoptr (i64 add (i64 ptrtoint (ptr @_ZTS20cy_runtime_exception to i64), i64 -9223372036854775808) to ptr) }, align 8
+@__cy_typeinfo_BaseException = local_unnamed_addr global i8 0, align 1
+@__cy_typeinfo_Exception = local_unnamed_addr global i8 0, align 1
+@__cy_typeinfo_ValueError = local_unnamed_addr global i8 0, align 1
+@__cy_typeinfo_StopIteration = local_unnamed_addr global i8 0, align 1
 
 ; Function Attrs: mustprogress uwtable(sync)
 define void @_print([2 x i64] %0) local_unnamed_addr #0 {
@@ -20,7 +27,7 @@ declare i64 @"\01_write"(i32 noundef, ptr noundef, i64 noundef) local_unnamed_ad
 
 ; Function Attrs: mustprogress nounwind uwtable(sync)
 define double @_time() local_unnamed_addr #2 {
-  %1 = tail call i64 @_ZNSt3__16chrono12system_clock3nowEv() #23
+  %1 = tail call i64 @_ZNSt3__16chrono12system_clock3nowEv() #24
   %2 = sitofp i64 %1 to double
   %3 = fdiv double %2, 1.000000e+06
   ret double %3
@@ -37,7 +44,7 @@ declare void @llvm.lifetime.end.p0(i64 immarg, ptr nocapture) #3
 
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_int8_to_str(i8 noundef signext %0) local_unnamed_addr #5 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #24
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
   %3 = icmp sgt i8 %0, -1
   %4 = tail call i8 @llvm.abs.i8(i8 %0, i1 false)
   %5 = zext i8 %4 to i64
@@ -107,7 +114,7 @@ define [2 x i64] @_int8_to_str(i8 noundef signext %0) local_unnamed_addr #5 {
 
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_int16_to_str(i16 noundef signext %0) local_unnamed_addr #5 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #24
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
   %3 = icmp sgt i16 %0, -1
   %4 = tail call i16 @llvm.abs.i16(i16 %0, i1 false)
   %5 = zext i16 %4 to i64
@@ -177,7 +184,7 @@ define [2 x i64] @_int16_to_str(i16 noundef signext %0) local_unnamed_addr #5 {
 
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_int32_to_str(i32 noundef %0) local_unnamed_addr #5 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #24
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
   %3 = icmp sgt i32 %0, -1
   %4 = tail call i32 @llvm.abs.i32(i32 %0, i1 false)
   %5 = zext i32 %4 to i64
@@ -247,7 +254,7 @@ define [2 x i64] @_int32_to_str(i32 noundef %0) local_unnamed_addr #5 {
 
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_int64_to_str(i64 noundef %0) local_unnamed_addr #5 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #24
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
   %3 = icmp sgt i64 %0, -1
   %4 = tail call i64 @llvm.abs.i64(i64 %0, i1 true)
   %5 = getelementptr inbounds i8, ptr %2, i64 31
@@ -317,7 +324,7 @@ define [2 x i64] @_int64_to_str(i64 noundef %0) local_unnamed_addr #5 {
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_uint8_to_str(i8 noundef zeroext %0) local_unnamed_addr #5 {
   %2 = zext i8 %0 to i64
-  %3 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #24
+  %3 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
   %4 = getelementptr inbounds i8, ptr %3, i64 31
   store i8 0, ptr %4, align 1, !tbaa !6
   %5 = icmp eq i8 %0, 0
@@ -374,7 +381,7 @@ define [2 x i64] @_uint8_to_str(i8 noundef zeroext %0) local_unnamed_addr #5 {
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_uint16_to_str(i16 noundef zeroext %0) local_unnamed_addr #5 {
   %2 = zext i16 %0 to i64
-  %3 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #24
+  %3 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
   %4 = getelementptr inbounds i8, ptr %3, i64 31
   store i8 0, ptr %4, align 1, !tbaa !6
   %5 = icmp eq i16 %0, 0
@@ -431,7 +438,7 @@ define [2 x i64] @_uint16_to_str(i16 noundef zeroext %0) local_unnamed_addr #5 {
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_uint32_to_str(i32 noundef %0) local_unnamed_addr #5 {
   %2 = zext i32 %0 to i64
-  %3 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #24
+  %3 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
   %4 = getelementptr inbounds i8, ptr %3, i64 31
   store i8 0, ptr %4, align 1, !tbaa !6
   %5 = icmp eq i32 %0, 0
@@ -487,7 +494,7 @@ define [2 x i64] @_uint32_to_str(i32 noundef %0) local_unnamed_addr #5 {
 
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_uint64_to_str(i64 noundef %0) local_unnamed_addr #5 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #24
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
   %3 = getelementptr inbounds i8, ptr %2, i64 31
   store i8 0, ptr %3, align 1, !tbaa !6
   %4 = icmp eq i64 %0, 0
@@ -543,9 +550,9 @@ define [2 x i64] @_uint64_to_str(i64 noundef %0) local_unnamed_addr #5 {
 
 ; Function Attrs: mustprogress nofree nounwind uwtable(sync)
 define [2 x i64] @_float32_to_str(float noundef %0) local_unnamed_addr #6 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #24
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
   %3 = fpext float %0 to double
-  %4 = tail call i32 (ptr, i64, ptr, ...) @snprintf(ptr noundef nonnull dereferenceable(1) %2, i64 noundef 32, ptr noundef nonnull @.str, double noundef %3) #23
+  %4 = tail call i32 (ptr, i64, ptr, ...) @snprintf(ptr noundef nonnull dereferenceable(1) %2, i64 noundef 32, ptr noundef nonnull @.str, double noundef %3) #24
   %5 = tail call i32 @llvm.smax.i32(i32 %4, i32 0)
   %6 = zext nneg i32 %5 to i64
   %7 = ptrtoint ptr %2 to i64
@@ -562,8 +569,8 @@ declare noundef i32 @snprintf(ptr noalias nocapture noundef writeonly, i64 nound
 
 ; Function Attrs: mustprogress nofree nounwind uwtable(sync)
 define [2 x i64] @_float64_to_str(double noundef %0) local_unnamed_addr #6 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #24
-  %3 = tail call i32 (ptr, i64, ptr, ...) @snprintf(ptr noundef nonnull dereferenceable(1) %2, i64 noundef 32, ptr noundef nonnull @.str, double noundef %0) #23
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
+  %3 = tail call i32 (ptr, i64, ptr, ...) @snprintf(ptr noundef nonnull dereferenceable(1) %2, i64 noundef 32, ptr noundef nonnull @.str, double noundef %0) #24
   %4 = tail call i32 @llvm.smax.i32(i32 %3, i32 0)
   %5 = zext nneg i32 %4 to i64
   %6 = ptrtoint ptr %2 to i64
@@ -589,4339 +596,133 @@ define [2 x i64] @_str_to_str([2 x i64] returned %0) local_unnamed_addr #9 {
 ; Function Attrs: mustprogress nocallback nofree nounwind willreturn memory(argmem: readwrite)
 declare void @llvm.memcpy.p0.p0.i64(ptr noalias nocapture writeonly, ptr noalias nocapture readonly, i64, i1 immarg) #10
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_add_int8_int8(i8 noundef signext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = add i8 %1, %0
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_add_int8_int16(i8 noundef signext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i16
-  %4 = add i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_int8_int32(i8 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i32
-  %4 = add nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int8_int64(i8 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i64
-  %4 = add nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_add_int8_uint8(i8 noundef signext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = add i8 %1, %0
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_add_int8_uint16(i8 noundef signext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i16
-  %4 = add i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_int8_uint32(i8 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i32
-  %4 = add nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int8_uint64(i8 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i64
-  %4 = add nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_int8_float32(i8 noundef signext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to float
-  %4 = fadd float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_int8_float64(i8 noundef signext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = fadd double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_add_int8_bool(i8 noundef signext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %1 to i8
-  %4 = add i8 %3, %0
-  ret i8 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_add_int16_int8(i16 noundef signext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i16
-  %4 = add i16 %3, %0
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_add_int16_int16(i16 noundef signext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = add i16 %1, %0
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_int16_int32(i16 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i32
-  %4 = add nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int16_int64(i16 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i64
-  %4 = add nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_add_int16_uint8(i16 noundef signext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i16
-  %4 = add i16 %3, %0
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_add_int16_uint16(i16 noundef signext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = add i16 %1, %0
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_int16_uint32(i16 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i32
-  %4 = add nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int16_uint64(i16 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i64
-  %4 = add nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_int16_float32(i16 noundef signext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to float
-  %4 = fadd float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_int16_float64(i16 noundef signext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = fadd double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_add_int16_bool(i16 noundef signext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %1 to i16
-  %4 = add i16 %3, %0
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_int32_int8(i32 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i32
-  %4 = add nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_int32_int16(i32 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i32
-  %4 = add nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_int32_int32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = add nsw i32 %1, %0
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int32_int64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %0 to i64
-  %4 = add nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_int32_uint8(i32 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i32
-  %4 = add nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_int32_uint16(i32 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i32
-  %4 = add nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_int32_uint32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = add nsw i32 %1, %0
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int32_uint64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %0 to i64
-  %4 = add nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_int32_float32(i32 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to float
-  %4 = fadd float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_int32_float64(i32 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = fadd double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_int32_bool(i32 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %1 to i32
-  %4 = add nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int64_int8(i64 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i64
-  %4 = add nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int64_int16(i64 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i64
-  %4 = add nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int64_int32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %1 to i64
-  %4 = add nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int64_int64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = add nsw i64 %1, %0
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int64_uint8(i64 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i64
-  %4 = add nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int64_uint16(i64 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i64
-  %4 = add nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int64_uint32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %1 to i64
-  %4 = add nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int64_uint64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = add nsw i64 %1, %0
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_int64_float32(i64 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to float
-  %4 = fadd float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_int64_float64(i64 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = fadd double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_int64_bool(i64 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %1 to i64
-  %4 = add nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_add_uint8_int8(i8 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = add i8 %1, %0
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_add_uint8_int16(i8 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i16
-  %4 = add i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_uint8_int32(i8 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i32
-  %4 = add nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_uint8_int64(i8 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i64
-  %4 = add nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i8 @_add_uint8_uint8(i8 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = add i8 %1, %0
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_add_uint8_uint16(i8 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i16
-  %4 = add i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_add_uint8_uint32(i8 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i32
-  %4 = add i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_add_uint8_uint64(i8 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i64
-  %4 = add i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_uint8_float32(i8 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to float
-  %4 = fadd float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_uint8_float64(i8 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = fadd double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i8 @_add_uint8_bool(i8 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %1 to i8
-  %4 = add i8 %3, %0
-  ret i8 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_add_uint16_int8(i16 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i16
-  %4 = add i16 %3, %0
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_add_uint16_int16(i16 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = add i16 %1, %0
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_uint16_int32(i16 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i16 %0 to i32
-  %4 = add nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_uint16_int64(i16 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i16 %0 to i64
-  %4 = add nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_add_uint16_uint8(i16 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i16
-  %4 = add i16 %3, %0
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_add_uint16_uint16(i16 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = add i16 %1, %0
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_add_uint16_uint32(i16 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i16 %0 to i32
-  %4 = add i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_add_uint16_uint64(i16 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i16 %0 to i64
-  %4 = add i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_uint16_float32(i16 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to float
-  %4 = fadd float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_uint16_float64(i16 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = fadd double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_add_uint16_bool(i16 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %1 to i16
-  %4 = add i16 %3, %0
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_uint32_int8(i32 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i32
-  %4 = add nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_uint32_int16(i32 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i32
-  %4 = add nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_uint32_int32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = add nsw i32 %1, %0
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_uint32_int64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %0 to i64
-  %4 = add nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_add_uint32_uint8(i32 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i32
-  %4 = add i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_add_uint32_uint16(i32 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i32
-  %4 = add i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_add_uint32_uint32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = add i32 %1, %0
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_add_uint32_uint64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %0 to i64
-  %4 = add i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_uint32_float32(i32 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to float
-  %4 = fadd float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_uint32_float64(i32 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = fadd double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_add_uint32_bool(i32 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %1 to i32
-  %4 = add i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_uint64_int8(i64 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i64
-  %4 = add nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_uint64_int16(i64 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i64
-  %4 = add nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_uint64_int32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %1 to i64
-  %4 = add nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_uint64_int64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = add nsw i64 %1, %0
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_add_uint64_uint8(i64 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i64
-  %4 = add i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_add_uint64_uint16(i64 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i64
-  %4 = add i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_add_uint64_uint32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %1 to i64
-  %4 = add i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_add_uint64_uint64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = add i64 %1, %0
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_uint64_float32(i64 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to float
-  %4 = fadd float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_uint64_float64(i64 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = fadd double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_add_uint64_bool(i64 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %1 to i64
-  %4 = add i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_float32_int8(float noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %1 to float
-  %4 = fadd float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_float32_int16(float noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %1 to float
-  %4 = fadd float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_float32_int32(float noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %1 to float
-  %4 = fadd float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_float32_int64(float noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %1 to float
-  %4 = fadd float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_float32_uint8(float noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %1 to float
-  %4 = fadd float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_float32_uint16(float noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %1 to float
-  %4 = fadd float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_float32_uint32(float noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %1 to float
-  %4 = fadd float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_float32_uint64(float noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %1 to float
-  %4 = fadd float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_float32_float32(float noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = fadd float %0, %1
-  ret float %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_float32_float64(float noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = fpext float %0 to double
-  %4 = fadd double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_float32_bool(float noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %1 to float
-  %4 = fadd float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_float64_int8(double noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %1 to double
-  %4 = fadd double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_float64_int16(double noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %1 to double
-  %4 = fadd double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_float64_int32(double noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %1 to double
-  %4 = fadd double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_float64_int64(double noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %1 to double
-  %4 = fadd double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_float64_uint8(double noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %1 to double
-  %4 = fadd double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_float64_uint16(double noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %1 to double
-  %4 = fadd double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_float64_uint32(double noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %1 to double
-  %4 = fadd double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_float64_uint64(double noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %1 to double
-  %4 = fadd double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_float64_float32(double noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = fpext float %1 to double
-  %4 = fadd double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_float64_float64(double noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = fadd double %0, %1
-  ret double %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_float64_bool(double noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %1 to double
-  %4 = fadd double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_add_bool_int8(i1 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i8
-  %4 = add i8 %3, %1
-  ret i8 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_add_bool_int16(i1 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i16
-  %4 = add i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_add_bool_int32(i1 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i32
-  %4 = add nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_add_bool_int64(i1 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i64
-  %4 = add nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i8 @_add_bool_uint8(i1 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i8
-  %4 = add i8 %3, %1
-  ret i8 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_add_bool_uint16(i1 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i16
-  %4 = add i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_add_bool_uint32(i1 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i32
-  %4 = add i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_add_bool_uint64(i1 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i64
-  %4 = add i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_add_bool_float32(i1 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to float
-  %4 = fadd float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_add_bool_float64(i1 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = fadd double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext range(i8 0, 3) i8 @_add_bool_bool(i1 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i8
-  %4 = zext i1 %1 to i8
-  %5 = add nuw nsw i8 %4, %3
-  ret i8 %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_sub_int8_int8(i8 noundef signext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sub i8 %0, %1
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_sub_int8_int16(i8 noundef signext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i16
-  %4 = sub i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_int8_int32(i8 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i32
-  %4 = sub nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int8_int64(i8 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i64
-  %4 = sub nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_sub_int8_uint8(i8 noundef signext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sub i8 %0, %1
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_sub_int8_uint16(i8 noundef signext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i16
-  %4 = sub i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_int8_uint32(i8 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i32
-  %4 = sub nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int8_uint64(i8 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i64
-  %4 = sub nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_int8_float32(i8 noundef signext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to float
-  %4 = fsub float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_int8_float64(i8 noundef signext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = fsub double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_sub_int8_bool(i8 noundef signext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i1 %1 to i8
-  %4 = add i8 %3, %0
-  ret i8 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_sub_int16_int8(i16 noundef signext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i16
-  %4 = sub i16 %0, %3
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_sub_int16_int16(i16 noundef signext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sub i16 %0, %1
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_int16_int32(i16 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i32
-  %4 = sub nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int16_int64(i16 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i64
-  %4 = sub nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_sub_int16_uint8(i16 noundef signext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i16
-  %4 = sub i16 %0, %3
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_sub_int16_uint16(i16 noundef signext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sub i16 %0, %1
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_int16_uint32(i16 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i32
-  %4 = sub nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int16_uint64(i16 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i64
-  %4 = sub nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_int16_float32(i16 noundef signext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to float
-  %4 = fsub float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_int16_float64(i16 noundef signext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = fsub double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_sub_int16_bool(i16 noundef signext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i1 %1 to i16
-  %4 = add i16 %3, %0
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_int32_int8(i32 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i32
-  %4 = sub nsw i32 %0, %3
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_int32_int16(i32 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i32
-  %4 = sub nsw i32 %0, %3
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_int32_int32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sub nsw i32 %0, %1
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int32_int64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %0 to i64
-  %4 = sub nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_int32_uint8(i32 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i32
-  %4 = sub nsw i32 %0, %3
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_int32_uint16(i32 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i32
-  %4 = sub nsw i32 %0, %3
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_int32_uint32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sub nsw i32 %0, %1
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int32_uint64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %0 to i64
-  %4 = sub nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_int32_float32(i32 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to float
-  %4 = fsub float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_int32_float64(i32 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = fsub double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_sub_int32_bool(i32 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i1 %1 to i32
-  %4 = add i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int64_int8(i64 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i64
-  %4 = sub nsw i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int64_int16(i64 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i64
-  %4 = sub nsw i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int64_int32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %1 to i64
-  %4 = sub nsw i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int64_int64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sub nsw i64 %0, %1
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int64_uint8(i64 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i64
-  %4 = sub nsw i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int64_uint16(i64 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i64
-  %4 = sub nsw i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int64_uint32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %1 to i64
-  %4 = sub nsw i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_int64_uint64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sub nsw i64 %0, %1
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_int64_float32(i64 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to float
-  %4 = fsub float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_int64_float64(i64 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = fsub double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_sub_int64_bool(i64 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i1 %1 to i64
-  %4 = add i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_sub_uint8_int8(i8 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sub i8 %0, %1
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_sub_uint8_int16(i8 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i16
-  %4 = sub i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -2147483647, -2147483648) i32 @_sub_uint8_int32(i8 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i32
-  %4 = sub nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -9223372036854775807, -9223372036854775808) i64 @_sub_uint8_int64(i8 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i64
-  %4 = sub nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i8 @_sub_uint8_uint8(i8 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sub i8 %0, %1
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_sub_uint8_uint16(i8 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i16
-  %4 = sub i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_sub_uint8_uint32(i8 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i32
-  %4 = sub i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_sub_uint8_uint64(i8 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i64
-  %4 = sub i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_uint8_float32(i8 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to float
-  %4 = fsub float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_uint8_float64(i8 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = fsub double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i8 @_sub_uint8_bool(i8 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i1 %1 to i8
-  %4 = add i8 %3, %0
-  ret i8 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_sub_uint16_int8(i16 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i16
-  %4 = sub i16 %0, %3
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_sub_uint16_int16(i16 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sub i16 %0, %1
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -2147483647, -2147483648) i32 @_sub_uint16_int32(i16 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i16 %0 to i32
-  %4 = sub nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -9223372036854775807, -9223372036854775808) i64 @_sub_uint16_int64(i16 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i16 %0 to i64
-  %4 = sub nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_sub_uint16_uint8(i16 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i16
-  %4 = sub i16 %0, %3
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_sub_uint16_uint16(i16 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sub i16 %0, %1
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_sub_uint16_uint32(i16 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i16 %0 to i32
-  %4 = sub i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_sub_uint16_uint64(i16 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i16 %0 to i64
-  %4 = sub i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_uint16_float32(i16 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to float
-  %4 = fsub float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_uint16_float64(i16 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = fsub double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_sub_uint16_bool(i16 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i1 %1 to i16
-  %4 = add i16 %3, %0
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_uint32_int8(i32 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i32
-  %4 = sub nsw i32 %0, %3
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_uint32_int16(i32 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i32
-  %4 = sub nsw i32 %0, %3
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_sub_uint32_int32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sub nsw i32 %0, %1
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -9223372036854775807, -9223372036854775808) i64 @_sub_uint32_int64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %0 to i64
-  %4 = sub nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_sub_uint32_uint8(i32 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i32
-  %4 = sub i32 %0, %3
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_sub_uint32_uint16(i32 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i32
-  %4 = sub i32 %0, %3
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_sub_uint32_uint32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sub i32 %0, %1
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_sub_uint32_uint64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %0 to i64
-  %4 = sub i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_uint32_float32(i32 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to float
-  %4 = fsub float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_uint32_float64(i32 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = fsub double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_sub_uint32_bool(i32 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i1 %1 to i32
-  %4 = add i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_uint64_int8(i64 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i64
-  %4 = sub nsw i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_uint64_int16(i64 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i64
-  %4 = sub nsw i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_uint64_int32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %1 to i64
-  %4 = sub nsw i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_sub_uint64_int64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sub nsw i64 %0, %1
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_sub_uint64_uint8(i64 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i64
-  %4 = sub i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_sub_uint64_uint16(i64 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i64
-  %4 = sub i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_sub_uint64_uint32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %1 to i64
-  %4 = sub i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_sub_uint64_uint64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sub i64 %0, %1
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_uint64_float32(i64 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to float
-  %4 = fsub float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_uint64_float64(i64 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = fsub double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_sub_uint64_bool(i64 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i1 %1 to i64
-  %4 = add i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_float32_int8(float noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %1 to float
-  %4 = fsub float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_float32_int16(float noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %1 to float
-  %4 = fsub float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_float32_int32(float noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %1 to float
-  %4 = fsub float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_float32_int64(float noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %1 to float
-  %4 = fsub float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_float32_uint8(float noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %1 to float
-  %4 = fsub float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_float32_uint16(float noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %1 to float
-  %4 = fsub float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_float32_uint32(float noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %1 to float
-  %4 = fsub float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_float32_uint64(float noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %1 to float
-  %4 = fsub float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_float32_float32(float noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = fsub float %0, %1
-  ret float %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_float32_float64(float noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = fpext float %0 to double
-  %4 = fsub double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_float32_bool(float noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %1 to float
-  %4 = fsub float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_float64_int8(double noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %1 to double
-  %4 = fsub double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_float64_int16(double noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %1 to double
-  %4 = fsub double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_float64_int32(double noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %1 to double
-  %4 = fsub double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_float64_int64(double noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %1 to double
-  %4 = fsub double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_float64_uint8(double noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %1 to double
-  %4 = fsub double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_float64_uint16(double noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %1 to double
-  %4 = fsub double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_float64_uint32(double noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %1 to double
-  %4 = fsub double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_float64_uint64(double noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %1 to double
-  %4 = fsub double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_float64_float32(double noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = fpext float %1 to double
-  %4 = fsub double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_float64_float64(double noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = fsub double %0, %1
-  ret double %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_float64_bool(double noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %1 to double
-  %4 = fsub double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_sub_bool_int8(i1 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i8
-  %4 = sub i8 %3, %1
-  ret i8 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_sub_bool_int16(i1 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i16
-  %4 = sub i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -2147483647, -2147483648) i32 @_sub_bool_int32(i1 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i32
-  %4 = sub nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -9223372036854775807, -9223372036854775808) i64 @_sub_bool_int64(i1 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i64
-  %4 = sub nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i8 @_sub_bool_uint8(i1 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i8
-  %4 = sub i8 %3, %1
-  ret i8 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_sub_bool_uint16(i1 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i16
-  %4 = sub i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_sub_bool_uint32(i1 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i32
-  %4 = sub i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_sub_bool_uint64(i1 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i64
-  %4 = sub i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_sub_bool_float32(i1 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to float
-  %4 = fsub float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_sub_bool_float64(i1 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = fsub double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext range(i8 -1, 2) i8 @_sub_bool_bool(i1 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i8
-  %4 = sext i1 %1 to i8
-  %5 = add nsw i8 %4, %3
-  ret i8 %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_mul_int8_int8(i8 noundef signext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = mul i8 %1, %0
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_mul_int8_int16(i8 noundef signext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i16
-  %4 = mul i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_int8_int32(i8 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i32
-  %4 = mul nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int8_int64(i8 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i64
-  %4 = mul nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_mul_int8_uint8(i8 noundef signext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = mul i8 %1, %0
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_mul_int8_uint16(i8 noundef signext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i16
-  %4 = mul i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_int8_uint32(i8 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i32
-  %4 = mul nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int8_uint64(i8 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i64
-  %4 = mul nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_int8_float32(i8 noundef signext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to float
-  %4 = fmul float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_int8_float64(i8 noundef signext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = fmul double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_mul_int8_bool(i8 noundef signext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = select i1 %1, i8 %0, i8 0
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_mul_int16_int8(i16 noundef signext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i16
-  %4 = mul i16 %3, %0
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_mul_int16_int16(i16 noundef signext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = mul i16 %1, %0
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_int16_int32(i16 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i32
-  %4 = mul nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int16_int64(i16 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i64
-  %4 = mul nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_mul_int16_uint8(i16 noundef signext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i16
-  %4 = mul i16 %3, %0
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_mul_int16_uint16(i16 noundef signext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = mul i16 %1, %0
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_int16_uint32(i16 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i32
-  %4 = mul nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int16_uint64(i16 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i64
-  %4 = mul nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_int16_float32(i16 noundef signext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to float
-  %4 = fmul float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_int16_float64(i16 noundef signext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = fmul double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_mul_int16_bool(i16 noundef signext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = select i1 %1, i16 %0, i16 0
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_int32_int8(i32 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i32
-  %4 = mul nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_int32_int16(i32 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i32
-  %4 = mul nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_int32_int32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = mul nsw i32 %1, %0
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int32_int64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %0 to i64
-  %4 = mul nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_int32_uint8(i32 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i32
-  %4 = mul nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_int32_uint16(i32 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i32
-  %4 = mul nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_int32_uint32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = mul nsw i32 %1, %0
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int32_uint64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %0 to i64
-  %4 = mul nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_int32_float32(i32 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to float
-  %4 = fmul float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_int32_float64(i32 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = fmul double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_mul_int32_bool(i32 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = select i1 %1, i32 %0, i32 0
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int64_int8(i64 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i64
-  %4 = mul nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int64_int16(i64 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i64
-  %4 = mul nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int64_int32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %1 to i64
-  %4 = mul nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int64_int64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = mul nsw i64 %1, %0
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int64_uint8(i64 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i64
-  %4 = mul nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int64_uint16(i64 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i64
-  %4 = mul nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int64_uint32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %1 to i64
-  %4 = mul nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_int64_uint64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = mul nsw i64 %1, %0
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_int64_float32(i64 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to float
-  %4 = fmul float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_int64_float64(i64 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = fmul double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_mul_int64_bool(i64 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = select i1 %1, i64 %0, i64 0
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_mul_uint8_int8(i8 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = mul i8 %1, %0
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_mul_uint8_int16(i8 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i16
-  %4 = mul i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_uint8_int32(i8 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i32
-  %4 = mul nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_uint8_int64(i8 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i64
-  %4 = mul nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i8 @_mul_uint8_uint8(i8 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = mul i8 %1, %0
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_mul_uint8_uint16(i8 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i16
-  %4 = mul i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_mul_uint8_uint32(i8 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i32
-  %4 = mul i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_mul_uint8_uint64(i8 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i64
-  %4 = mul i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_uint8_float32(i8 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to float
-  %4 = fmul float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_uint8_float64(i8 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = fmul double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i8 @_mul_uint8_bool(i8 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = select i1 %1, i8 %0, i8 0
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_mul_uint16_int8(i16 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i16
-  %4 = mul i16 %3, %0
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_mul_uint16_int16(i16 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = mul i16 %1, %0
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_uint16_int32(i16 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i16 %0 to i32
-  %4 = mul nsw i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_uint16_int64(i16 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i16 %0 to i64
-  %4 = mul nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_mul_uint16_uint8(i16 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i16
-  %4 = mul i16 %3, %0
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_mul_uint16_uint16(i16 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = mul i16 %1, %0
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_mul_uint16_uint32(i16 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i16 %0 to i32
-  %4 = mul i32 %3, %1
-  ret i32 %4
-}
+; Function Attrs: mustprogress noreturn uwtable(sync)
+define void @cy_throw(ptr noundef readonly %0) local_unnamed_addr #11 {
+  %2 = icmp eq ptr %0, null
+  %3 = tail call ptr @__cxa_allocate_exception(i64 32) #24
+  br i1 %2, label %4, label %5
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_mul_uint16_uint64(i16 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i16 %0 to i64
-  %4 = mul i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_uint16_float32(i16 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to float
-  %4 = fmul float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_uint16_float64(i16 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = fmul double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_mul_uint16_bool(i16 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = select i1 %1, i16 %0, i16 0
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_uint32_int8(i32 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i32
-  %4 = mul nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_uint32_int16(i32 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i32
-  %4 = mul nsw i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_mul_uint32_int32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = mul nsw i32 %1, %0
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_uint32_int64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %0 to i64
-  %4 = mul nsw i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_mul_uint32_uint8(i32 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i32
-  %4 = mul i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_mul_uint32_uint16(i32 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i32
-  %4 = mul i32 %3, %0
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_mul_uint32_uint32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = mul i32 %1, %0
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_mul_uint32_uint64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %0 to i64
-  %4 = mul i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_uint32_float32(i32 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to float
-  %4 = fmul float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_uint32_float64(i32 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = fmul double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_mul_uint32_bool(i32 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = select i1 %1, i32 %0, i32 0
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_uint64_int8(i64 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i64
-  %4 = mul nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_uint64_int16(i64 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i64
-  %4 = mul nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_uint64_int32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %1 to i64
-  %4 = mul nsw i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_mul_uint64_int64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = mul nsw i64 %1, %0
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_mul_uint64_uint8(i64 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i64
-  %4 = mul i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_mul_uint64_uint16(i64 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i64
-  %4 = mul i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_mul_uint64_uint32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %1 to i64
-  %4 = mul i64 %3, %0
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_mul_uint64_uint64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = mul i64 %1, %0
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_uint64_float32(i64 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to float
-  %4 = fmul float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_uint64_float64(i64 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = fmul double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_mul_uint64_bool(i64 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = select i1 %1, i64 %0, i64 0
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_float32_int8(float noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %1 to float
-  %4 = fmul float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_float32_int16(float noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %1 to float
-  %4 = fmul float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_float32_int32(float noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %1 to float
-  %4 = fmul float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_float32_int64(float noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %1 to float
-  %4 = fmul float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_float32_uint8(float noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %1 to float
-  %4 = fmul float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_float32_uint16(float noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %1 to float
-  %4 = fmul float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_float32_uint32(float noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %1 to float
-  %4 = fmul float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_float32_uint64(float noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %1 to float
-  %4 = fmul float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_float32_float32(float noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = fmul float %0, %1
-  ret float %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_float32_float64(float noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = fpext float %0 to double
-  %4 = fmul double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_float32_bool(float noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %1 to float
-  %4 = fmul float %3, %0
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_float64_int8(double noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %1 to double
-  %4 = fmul double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_float64_int16(double noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %1 to double
-  %4 = fmul double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_float64_int32(double noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %1 to double
-  %4 = fmul double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_float64_int64(double noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %1 to double
-  %4 = fmul double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_float64_uint8(double noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %1 to double
-  %4 = fmul double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_float64_uint16(double noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %1 to double
-  %4 = fmul double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_float64_uint32(double noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %1 to double
-  %4 = fmul double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_float64_uint64(double noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %1 to double
-  %4 = fmul double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_float64_float32(double noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = fpext float %1 to double
-  %4 = fmul double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_float64_float64(double noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = fmul double %0, %1
-  ret double %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_float64_bool(double noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %1 to double
-  %4 = fmul double %3, %0
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_mul_bool_int8(i1 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = select i1 %0, i8 %1, i8 0
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_mul_bool_int16(i1 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = select i1 %0, i16 %1, i16 0
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_mul_bool_int32(i1 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = select i1 %0, i32 %1, i32 0
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_mul_bool_int64(i1 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = select i1 %0, i64 %1, i64 0
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i8 @_mul_bool_uint8(i1 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = select i1 %0, i8 %1, i8 0
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_mul_bool_uint16(i1 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = select i1 %0, i16 %1, i16 0
-  ret i16 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_mul_bool_uint32(i1 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = select i1 %0, i32 %1, i32 0
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_mul_bool_uint64(i1 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = select i1 %0, i64 %1, i64 0
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_mul_bool_float32(i1 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to float
-  %4 = fmul float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_mul_bool_float64(i1 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = fmul double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext range(i8 0, 2) i8 @_mul_bool_bool(i1 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = and i1 %0, %1
-  %4 = zext i1 %3 to i8
-  ret i8 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_truncdiv_int8_int8(i8 noundef signext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i32
-  %4 = sext i8 %1 to i32
-  %5 = sdiv i32 %3, %4
-  %6 = trunc i32 %5 to i8
-  ret i8 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext range(i16 -128, 129) i16 @_truncdiv_int8_int16(i8 noundef signext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i32
-  %4 = sext i16 %1 to i32
-  %5 = sdiv i32 %3, %4
-  %6 = trunc nsw i32 %5 to i16
-  ret i16 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -128, 129) i32 @_truncdiv_int8_int32(i8 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i32
-  %4 = sdiv i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -128, 129) i64 @_truncdiv_int8_int64(i8 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i64
-  %4 = sdiv i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext i8 @_truncdiv_int8_uint8(i8 noundef signext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i64
-  %4 = zext i8 %1 to i64
-  %5 = sdiv i64 %3, %4
-  %6 = trunc nsw i64 %5 to i8
-  ret i8 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext range(i16 -128, 128) i16 @_truncdiv_int8_uint16(i8 noundef signext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i64
-  %4 = zext i16 %1 to i64
-  %5 = sdiv i64 %3, %4
-  %6 = trunc nsw i64 %5 to i16
-  ret i16 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -128, 128) i32 @_truncdiv_int8_uint32(i8 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i64
-  %4 = zext i32 %1 to i64
-  %5 = sdiv i64 %3, %4
-  %6 = trunc nsw i64 %5 to i32
-  ret i32 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -128, 129) i64 @_truncdiv_int8_uint64(i8 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i8 %0 to i64
-  %4 = sdiv i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_int8_float32(i8 noundef signext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to float
-  %4 = fdiv float %3, %1
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare float @llvm.trunc.f32(float) #11
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_int8_float64(i8 noundef signext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = fdiv double %3, %1
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare double @llvm.trunc.f64(double) #11
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_truncdiv_int8_bool(i8 noundef returned signext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  ret i8 %0
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_truncdiv_int16_int8(i16 noundef signext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i32
-  %4 = sext i8 %1 to i32
-  %5 = sdiv i32 %3, %4
-  %6 = trunc i32 %5 to i16
-  ret i16 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_truncdiv_int16_int16(i16 noundef signext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i32
-  %4 = sext i16 %1 to i32
-  %5 = sdiv i32 %3, %4
-  %6 = trunc i32 %5 to i16
-  ret i16 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -32768, 32769) i32 @_truncdiv_int16_int32(i16 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i32
-  %4 = sdiv i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -32768, 32769) i64 @_truncdiv_int16_int64(i16 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i64
-  %4 = sdiv i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext i16 @_truncdiv_int16_uint8(i16 noundef signext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i64
-  %4 = zext i8 %1 to i64
-  %5 = sdiv i64 %3, %4
-  %6 = trunc nsw i64 %5 to i16
-  ret i16 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext i16 @_truncdiv_int16_uint16(i16 noundef signext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i64
-  %4 = zext i16 %1 to i64
-  %5 = sdiv i64 %3, %4
-  %6 = trunc nsw i64 %5 to i16
-  ret i16 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -32768, 32768) i32 @_truncdiv_int16_uint32(i16 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i64
-  %4 = zext i32 %1 to i64
-  %5 = sdiv i64 %3, %4
-  %6 = trunc nsw i64 %5 to i32
-  ret i32 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -32768, 32769) i64 @_truncdiv_int16_uint64(i16 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i16 %0 to i64
-  %4 = sdiv i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_int16_float32(i16 noundef signext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to float
-  %4 = fdiv float %3, %1
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_int16_float64(i16 noundef signext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = fdiv double %3, %1
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i16 @_truncdiv_int16_bool(i16 noundef returned signext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  ret i16 %0
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_truncdiv_int32_int8(i32 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i32
-  %4 = sdiv i32 %0, %3
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_truncdiv_int32_int16(i32 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i32
-  %4 = sdiv i32 %0, %3
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_truncdiv_int32_int32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sdiv i32 %0, %1
-  ret i32 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -2147483648, 2147483649) i64 @_truncdiv_int32_int64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %0 to i64
-  %4 = sdiv i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_truncdiv_int32_uint8(i32 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i32 %0 to i64
-  %4 = zext i8 %1 to i64
-  %5 = sdiv i64 %3, %4
-  %6 = trunc nsw i64 %5 to i32
-  ret i32 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_truncdiv_int32_uint16(i32 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sext i32 %0 to i64
-  %4 = zext i16 %1 to i64
-  %5 = sdiv i64 %3, %4
-  %6 = trunc nsw i64 %5 to i32
-  ret i32 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i32 @_truncdiv_int32_uint32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %0 to i64
-  %4 = zext i32 %1 to i64
-  %5 = sdiv i64 %3, %4
-  %6 = trunc nsw i64 %5 to i32
-  ret i32 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -2147483648, 2147483649) i64 @_truncdiv_int32_uint64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %0 to i64
-  %4 = sdiv i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_int32_float32(i32 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to float
-  %4 = fdiv float %3, %1
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_int32_float64(i32 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = fdiv double %3, %1
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_truncdiv_int32_bool(i32 noundef returned %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  ret i32 %0
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_truncdiv_int64_int8(i64 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i8 %1 to i64
-  %4 = sdiv i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_truncdiv_int64_int16(i64 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sext i16 %1 to i64
-  %4 = sdiv i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_truncdiv_int64_int32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sext i32 %1 to i64
-  %4 = sdiv i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_truncdiv_int64_int64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sdiv i64 %0, %1
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_truncdiv_int64_uint8(i64 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %1 to i64
-  %4 = sdiv i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_truncdiv_int64_uint16(i64 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i16 %1 to i64
-  %4 = sdiv i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_truncdiv_int64_uint32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i32 %1 to i64
-  %4 = sdiv i64 %0, %3
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i64 @_truncdiv_int64_uint64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sdiv i64 %0, %1
-  ret i64 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_int64_float32(i64 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to float
-  %4 = fdiv float %3, %1
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_int64_float64(i64 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = fdiv double %3, %1
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_truncdiv_int64_bool(i64 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = fptosi double %3 to i64
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef signext i8 @_truncdiv_uint8_int8(i8 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i64
-  %4 = sext i8 %1 to i64
-  %5 = sdiv i64 %3, %4
-  %6 = trunc i64 %5 to i8
-  ret i8 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext range(i16 -255, 256) i16 @_truncdiv_uint8_int16(i8 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i64
-  %4 = sext i16 %1 to i64
-  %5 = sdiv i64 %3, %4
-  %6 = trunc nsw i64 %5 to i16
-  ret i16 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -255, 256) i32 @_truncdiv_uint8_int32(i8 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i64
-  %4 = sext i32 %1 to i64
-  %5 = sdiv i64 %3, %4
-  %6 = trunc nsw i64 %5 to i32
-  ret i32 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -255, 256) i64 @_truncdiv_uint8_int64(i8 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i64
-  %4 = sdiv i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i8 @_truncdiv_uint8_uint8(i8 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = udiv i8 %0, %1
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define zeroext range(i16 0, 256) i16 @_truncdiv_uint8_uint16(i8 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i16
-  %4 = udiv i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 0, 256) i32 @_truncdiv_uint8_uint32(i8 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i32
-  %4 = udiv i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -255, 256) i64 @_truncdiv_uint8_uint64(i8 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i8 %0 to i64
-  %4 = sdiv i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_uint8_float32(i8 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to float
-  %4 = fdiv float %3, %1
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_uint8_float64(i8 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = fdiv double %3, %1
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i8 @_truncdiv_uint8_bool(i8 noundef returned zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  ret i8 %0
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext range(i16 -255, 256) i16 @_truncdiv_uint16_int8(i16 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = and i16 %0, 255
-  %4 = zext nneg i16 %3 to i32
-  %5 = sext i8 %1 to i32
-  %6 = sdiv i32 %4, %5
-  %7 = trunc nsw i32 %6 to i16
-  ret i16 %7
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext range(i16 -255, 256) i16 @_truncdiv_uint16_int16(i16 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = and i16 %0, 255
-  %4 = zext nneg i16 %3 to i32
-  %5 = sext i16 %1 to i32
-  %6 = sdiv i32 %4, %5
-  %7 = trunc nsw i32 %6 to i16
-  ret i16 %7
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -255, 256) i32 @_truncdiv_uint16_int32(i16 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = and i16 %0, 255
-  %4 = zext nneg i16 %3 to i32
-  %5 = sdiv i32 %4, %1
-  ret i32 %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -255, 256) i64 @_truncdiv_uint16_int64(i16 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = and i16 %0, 255
-  %4 = zext nneg i16 %3 to i64
-  %5 = sdiv i64 %4, %1
-  ret i64 %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define zeroext range(i16 0, 256) i16 @_truncdiv_uint16_uint8(i16 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = and i16 %0, 255
-  %4 = zext i8 %1 to i16
-  %5 = udiv i16 %3, %4
-  ret i16 %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define zeroext range(i16 0, 256) i16 @_truncdiv_uint16_uint16(i16 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = and i16 %0, 255
-  %4 = udiv i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 0, 256) i32 @_truncdiv_uint16_uint32(i16 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = and i16 %0, 255
-  %4 = zext nneg i16 %3 to i32
-  %5 = udiv i32 %4, %1
-  ret i32 %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -255, 256) i64 @_truncdiv_uint16_uint64(i16 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = and i16 %0, 255
-  %4 = zext nneg i16 %3 to i64
-  %5 = sdiv i64 %4, %1
-  ret i64 %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_uint16_float32(i16 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to float
-  %4 = fdiv float %3, %1
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_uint16_float64(i16 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = fdiv double %3, %1
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
+4:                                                ; preds = %1
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 16 dereferenceable(32) %3, i8 0, i64 32, i1 false)
+  tail call void @__cxa_throw(ptr %3, ptr nonnull @_ZTI20cy_runtime_exception, ptr null) #26
+  unreachable
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef zeroext i16 @_truncdiv_uint16_bool(i16 noundef returned zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  ret i16 %0
+5:                                                ; preds = %1
+  %6 = load i64, ptr %0, align 8, !tbaa !13
+  store i64 %6, ptr %3, align 16, !tbaa !18
+  %7 = getelementptr inbounds i8, ptr %3, i64 8
+  %8 = getelementptr inbounds i8, ptr %0, i64 8
+  %9 = load ptr, ptr %8, align 8, !tbaa !20
+  store ptr %9, ptr %7, align 8, !tbaa !21
+  %10 = getelementptr inbounds i8, ptr %3, i64 16
+  %11 = getelementptr inbounds i8, ptr %0, i64 16
+  %12 = load i64, ptr %11, align 8, !tbaa !22
+  store i64 %12, ptr %10, align 16, !tbaa !23
+  %13 = getelementptr inbounds i8, ptr %3, i64 24
+  %14 = getelementptr inbounds i8, ptr %0, i64 24
+  %15 = load ptr, ptr %14, align 8, !tbaa !24
+  store ptr %15, ptr %13, align 8, !tbaa !25
+  tail call void @__cxa_throw(ptr nonnull %3, ptr nonnull @_ZTI20cy_runtime_exception, ptr null) #26
+  unreachable
 }
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -65535, 65536) i32 @_truncdiv_uint32_int8(i32 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = and i32 %0, 65535
-  %4 = sext i8 %1 to i32
-  %5 = sdiv i32 %3, %4
-  ret i32 %5
-}
+declare ptr @__cxa_allocate_exception(i64) local_unnamed_addr
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -65535, 65536) i32 @_truncdiv_uint32_int16(i32 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = and i32 %0, 65535
-  %4 = sext i16 %1 to i32
-  %5 = sdiv i32 %3, %4
-  ret i32 %5
-}
+; Function Attrs: mustprogress nocallback nofree nounwind willreturn memory(argmem: write)
+declare void @llvm.memset.p0.i64(ptr nocapture writeonly, i8, i64, i1 immarg) #12
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -65535, 65536) i32 @_truncdiv_uint32_int32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = and i32 %0, 65535
-  %4 = sdiv i32 %3, %1
-  ret i32 %4
-}
+declare void @__cxa_throw(ptr, ptr, ptr) local_unnamed_addr
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -65535, 65536) i64 @_truncdiv_uint32_int64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = and i32 %0, 65535
-  %4 = zext nneg i32 %3 to i64
-  %5 = sdiv i64 %4, %1
-  ret i64 %5
+; Function Attrs: mustprogress noreturn uwtable(sync)
+define void @cy_rethrow(ptr nocapture noundef readnone %0) local_unnamed_addr #11 {
+  tail call void @__cxa_rethrow() #26
+  unreachable
 }
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 0, 65536) i32 @_truncdiv_uint32_uint8(i32 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = and i32 %0, 65535
-  %4 = zext i8 %1 to i32
-  %5 = udiv i32 %3, %4
-  ret i32 %5
-}
+declare void @__cxa_rethrow() local_unnamed_addr
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 0, 65536) i32 @_truncdiv_uint32_uint16(i32 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = and i32 %0, 65535
-  %4 = zext i16 %1 to i32
-  %5 = udiv i32 %3, %4
-  ret i32 %5
+; Function Attrs: mustprogress uwtable(sync)
+define ptr @cy_begin_catch(ptr noundef %0) local_unnamed_addr #0 {
+  %2 = tail call ptr @__cxa_begin_catch(ptr noundef %0)
+  ret ptr %2
 }
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 0, 65536) i32 @_truncdiv_uint32_uint32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = and i32 %0, 65535
-  %4 = udiv i32 %3, %1
-  ret i32 %4
-}
+declare ptr @__cxa_begin_catch(ptr noundef) local_unnamed_addr #1
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -65535, 65536) i64 @_truncdiv_uint32_uint64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = and i32 %0, 65535
-  %4 = zext nneg i32 %3 to i64
-  %5 = sdiv i64 %4, %1
-  ret i64 %5
+; Function Attrs: mustprogress uwtable(sync)
+define void @cy_end_catch() local_unnamed_addr #0 {
+  tail call void @__cxa_end_catch()
+  ret void
 }
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_uint32_float32(i32 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to float
-  %4 = fdiv float %3, %1
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
+declare void @__cxa_end_catch() local_unnamed_addr #1
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_uint32_float64(i32 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = fdiv double %3, %1
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
+; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(argmem: read) uwtable(sync)
+define i64 @cy_caught_exception_type_id(ptr noundef readonly %0) local_unnamed_addr #13 {
+  %2 = icmp eq ptr %0, null
+  br i1 %2, label %5, label %3
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef i32 @_truncdiv_uint32_bool(i32 noundef returned %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  ret i32 %0
-}
+3:                                                ; preds = %1
+  %4 = load i64, ptr %0, align 8, !tbaa !18
+  br label %5
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 0, 4294967296) i64 @_truncdiv_uint64_int8(i64 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = trunc i64 %0 to i32
-  %4 = sext i8 %1 to i32
-  %5 = udiv i32 %3, %4
-  %6 = zext i32 %5 to i64
+5:                                                ; preds = %1, %3
+  %6 = phi i64 [ %4, %3 ], [ 0, %1 ]
   ret i64 %6
 }
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 0, 4294967296) i64 @_truncdiv_uint64_int16(i64 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = trunc i64 %0 to i32
-  %4 = sext i16 %1 to i32
-  %5 = udiv i32 %3, %4
-  %6 = zext i32 %5 to i64
-  ret i64 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 0, 4294967296) i64 @_truncdiv_uint64_int32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = trunc i64 %0 to i32
-  %4 = udiv i32 %3, %1
-  %5 = zext i32 %4 to i64
-  ret i64 %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -4294967295, 4294967296) i64 @_truncdiv_uint64_int64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = and i64 %0, 4294967295
-  %4 = sdiv i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 0, 4294967296) i64 @_truncdiv_uint64_uint8(i64 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = and i64 %0, 4294967295
-  %4 = zext i8 %1 to i64
-  %5 = udiv i64 %3, %4
-  ret i64 %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 0, 4294967296) i64 @_truncdiv_uint64_uint16(i64 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = and i64 %0, 4294967295
-  %4 = zext i16 %1 to i64
-  %5 = udiv i64 %3, %4
-  ret i64 %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 0, 4294967296) i64 @_truncdiv_uint64_uint32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = and i64 %0, 4294967295
-  %4 = zext i32 %1 to i64
-  %5 = udiv i64 %3, %4
-  ret i64 %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -4294967295, 4294967296) i64 @_truncdiv_uint64_uint64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = and i64 %0, 4294967295
-  %4 = sdiv i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_uint64_float32(i64 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to float
-  %4 = fdiv float %3, %1
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_uint64_float64(i64 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = fdiv double %3, %1
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define i64 @_truncdiv_uint64_bool(i64 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = fptoui double %3 to i64
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_float32_int8(float noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %1 to float
-  %4 = fdiv float %0, %3
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_float32_int16(float noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %1 to float
-  %4 = fdiv float %0, %3
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_float32_int32(float noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %1 to float
-  %4 = fdiv float %0, %3
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_float32_int64(float noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %1 to float
-  %4 = fdiv float %0, %3
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_float32_uint8(float noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %1 to float
-  %4 = fdiv float %0, %3
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_float32_uint16(float noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %1 to float
-  %4 = fdiv float %0, %3
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_float32_uint32(float noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %1 to float
-  %4 = fdiv float %0, %3
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_float32_uint64(float noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %1 to float
-  %4 = fdiv float %0, %3
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_float32_float32(float noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = fdiv float %0, %1
-  %4 = tail call float @llvm.trunc.f32(float %3)
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_float32_float64(float noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = fpext float %0 to double
-  %4 = fdiv double %3, %1
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_float32_bool(float noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %1 to float
-  %4 = fdiv float %0, %3
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_float64_int8(double noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %1 to double
-  %4 = fdiv double %0, %3
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_float64_int16(double noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %1 to double
-  %4 = fdiv double %0, %3
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_float64_int32(double noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %1 to double
-  %4 = fdiv double %0, %3
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_float64_int64(double noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %1 to double
-  %4 = fdiv double %0, %3
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_float64_uint8(double noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %1 to double
-  %4 = fdiv double %0, %3
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_float64_uint16(double noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %1 to double
-  %4 = fdiv double %0, %3
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_float64_uint32(double noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %1 to double
-  %4 = fdiv double %0, %3
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_float64_uint64(double noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %1 to double
-  %4 = fdiv double %0, %3
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_float64_float32(double noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = fpext float %1 to double
-  %4 = fdiv double %0, %3
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_float64_float64(double noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = fdiv double %0, %1
-  %4 = tail call double @llvm.trunc.f64(double %3)
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_float64_bool(double noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %1 to double
-  %4 = fdiv double %0, %3
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext range(i8 -1, 2) i8 @_truncdiv_bool_int8(i1 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i32
-  %4 = sext i8 %1 to i32
-  %5 = sdiv i32 %3, %4
-  %6 = trunc nsw i32 %5 to i8
-  ret i8 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext range(i16 -1, 2) i16 @_truncdiv_bool_int16(i1 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i32
-  %4 = sext i16 %1 to i32
-  %5 = sdiv i32 %3, %4
-  %6 = trunc nsw i32 %5 to i16
-  ret i16 %6
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 -1, 2) i32 @_truncdiv_bool_int32(i1 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i32
-  %4 = sdiv i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 -1, 2) i64 @_truncdiv_bool_int64(i1 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i64
-  %4 = sdiv i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define zeroext range(i8 0, 2) i8 @_truncdiv_bool_uint8(i1 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i8
-  %4 = udiv i8 %3, %1
-  ret i8 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define zeroext range(i16 0, 2) i16 @_truncdiv_bool_uint16(i1 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i16
-  %4 = udiv i16 %3, %1
-  ret i16 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i32 0, 2) i32 @_truncdiv_bool_uint32(i1 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i32
-  %4 = udiv i32 %3, %1
-  ret i32 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define range(i64 0, 2) i64 @_truncdiv_bool_uint64(i1 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i64
-  %4 = udiv i64 %3, %1
-  ret i64 %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_truncdiv_bool_float32(i1 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to float
-  %4 = fdiv float %3, %1
-  %5 = tail call float @llvm.trunc.f32(float %4)
-  ret float %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_truncdiv_bool_float64(i1 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = fdiv double %3, %1
-  %5 = tail call double @llvm.trunc.f64(double %4)
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define signext range(i8 0, 2) i8 @_truncdiv_bool_bool(i1 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = zext i1 %0 to i8
-  ret i8 %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int8_int8(i8 noundef signext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = sitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int8_int16(i8 noundef signext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = sitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int8_int32(i8 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = sitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int8_int64(i8 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = sitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int8_uint8(i8 noundef signext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = uitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int8_uint16(i8 noundef signext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = uitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int8_uint32(i8 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = uitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int8_uint64(i8 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = uitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_int8_float32(i8 noundef signext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to float
-  %4 = fdiv float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int8_float64(i8 noundef signext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = fdiv double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int8_bool(i8 noundef signext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %0 to double
-  %4 = uitofp i1 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int16_int8(i16 noundef signext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = sitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int16_int16(i16 noundef signext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = sitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int16_int32(i16 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = sitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int16_int64(i16 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = sitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int16_uint8(i16 noundef signext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = uitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int16_uint16(i16 noundef signext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = uitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int16_uint32(i16 noundef signext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = uitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int16_uint64(i16 noundef signext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = uitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_int16_float32(i16 noundef signext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to float
-  %4 = fdiv float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int16_float64(i16 noundef signext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = fdiv double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int16_bool(i16 noundef signext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %0 to double
-  %4 = uitofp i1 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int32_int8(i32 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = sitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int32_int16(i32 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = sitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int32_int32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = sitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int32_int64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = sitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int32_uint8(i32 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = uitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int32_uint16(i32 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = uitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int32_uint32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = uitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int32_uint64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = uitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_int32_float32(i32 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to float
-  %4 = fdiv float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int32_float64(i32 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = fdiv double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int32_bool(i32 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %0 to double
-  %4 = uitofp i1 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int64_int8(i64 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = sitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int64_int16(i64 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = sitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int64_int32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = sitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int64_int64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = sitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int64_uint8(i64 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = uitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int64_uint16(i64 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = uitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int64_uint32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = uitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int64_uint64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = uitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_int64_float32(i64 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to float
-  %4 = fdiv float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int64_float64(i64 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = fdiv double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_int64_bool(i64 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %0 to double
-  %4 = uitofp i1 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint8_int8(i8 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = sitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint8_int16(i8 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = sitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint8_int32(i8 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = sitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint8_int64(i8 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = sitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint8_uint8(i8 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = uitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint8_uint16(i8 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = uitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint8_uint32(i8 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = uitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint8_uint64(i8 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = uitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_uint8_float32(i8 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to float
-  %4 = fdiv float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint8_float64(i8 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = fdiv double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint8_bool(i8 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %0 to double
-  %4 = uitofp i1 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint16_int8(i16 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = sitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint16_int16(i16 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = sitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint16_int32(i16 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = sitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint16_int64(i16 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = sitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint16_uint8(i16 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = uitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint16_uint16(i16 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = uitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint16_uint32(i16 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = uitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint16_uint64(i16 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = uitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_uint16_float32(i16 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to float
-  %4 = fdiv float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint16_float64(i16 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = fdiv double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint16_bool(i16 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %0 to double
-  %4 = uitofp i1 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint32_int8(i32 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = sitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint32_int16(i32 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = sitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint32_int32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = sitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint32_int64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = sitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint32_uint8(i32 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = uitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint32_uint16(i32 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = uitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint32_uint32(i32 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = uitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint32_uint64(i32 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = uitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_uint32_float32(i32 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to float
-  %4 = fdiv float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint32_float64(i32 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = fdiv double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint32_bool(i32 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %0 to double
-  %4 = uitofp i1 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint64_int8(i64 noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = sitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint64_int16(i64 noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = sitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint64_int32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = sitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint64_int64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = sitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint64_uint8(i64 noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = uitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint64_uint16(i64 noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = uitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint64_uint32(i64 noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = uitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint64_uint64(i64 noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = uitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_uint64_float32(i64 noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to float
-  %4 = fdiv float %3, %1
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint64_float64(i64 noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = fdiv double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_uint64_bool(i64 noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %0 to double
-  %4 = uitofp i1 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_float32_int8(float noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %1 to float
-  %4 = fdiv float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_float32_int16(float noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %1 to float
-  %4 = fdiv float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_float32_int32(float noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %1 to float
-  %4 = fdiv float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_float32_int64(float noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %1 to float
-  %4 = fdiv float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_float32_uint8(float noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %1 to float
-  %4 = fdiv float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_float32_uint16(float noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %1 to float
-  %4 = fdiv float %0, %3
-  ret float %4
-}
+; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(argmem: read) uwtable(sync)
+define ptr @cy_caught_exception_message_ptr(ptr noundef readonly %0) local_unnamed_addr #13 {
+  %2 = icmp eq ptr %0, null
+  br i1 %2, label %6, label %3
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_float32_uint32(float noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %1 to float
-  %4 = fdiv float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_float32_uint64(float noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %1 to float
-  %4 = fdiv float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_float32_float32(float noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = fdiv float %0, %1
-  ret float %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_float32_float64(float noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = fpext float %0 to double
-  %4 = fdiv double %3, %1
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_float32_bool(float noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %1 to float
-  %4 = fdiv float %0, %3
-  ret float %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_float64_int8(double noundef %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i8 %1 to double
-  %4 = fdiv double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_float64_int16(double noundef %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = sitofp i16 %1 to double
-  %4 = fdiv double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_float64_int32(double noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i32 %1 to double
-  %4 = fdiv double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_float64_int64(double noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = sitofp i64 %1 to double
-  %4 = fdiv double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_float64_uint8(double noundef %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i8 %1 to double
-  %4 = fdiv double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_float64_uint16(double noundef %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i16 %1 to double
-  %4 = fdiv double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_float64_uint32(double noundef %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i32 %1 to double
-  %4 = fdiv double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_float64_uint64(double noundef %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i64 %1 to double
-  %4 = fdiv double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_float64_float32(double noundef %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = fpext float %1 to double
-  %4 = fdiv double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_float64_float64(double noundef %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = fdiv double %0, %1
-  ret double %3
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_float64_bool(double noundef %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %1 to double
-  %4 = fdiv double %0, %3
-  ret double %4
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_bool_int8(i1 noundef zeroext %0, i8 noundef signext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = sitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
-
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_bool_int16(i1 noundef zeroext %0, i16 noundef signext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = sitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
+3:                                                ; preds = %1
+  %4 = getelementptr inbounds i8, ptr %0, i64 8
+  %5 = load ptr, ptr %4, align 8, !tbaa !21
+  br label %6
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_bool_int32(i1 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = sitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
+6:                                                ; preds = %1, %3
+  %7 = phi ptr [ %5, %3 ], [ null, %1 ]
+  ret ptr %7
 }
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_bool_int64(i1 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = sitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
+; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(argmem: read) uwtable(sync)
+define i64 @cy_caught_exception_message_len(ptr noundef readonly %0) local_unnamed_addr #13 {
+  %2 = icmp eq ptr %0, null
+  br i1 %2, label %6, label %3
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_bool_uint8(i1 noundef zeroext %0, i8 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = uitofp i8 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
+3:                                                ; preds = %1
+  %4 = getelementptr inbounds i8, ptr %0, i64 16
+  %5 = load i64, ptr %4, align 8, !tbaa !23
+  br label %6
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_bool_uint16(i1 noundef zeroext %0, i16 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = uitofp i16 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
+6:                                                ; preds = %1, %3
+  %7 = phi i64 [ %5, %3 ], [ 0, %1 ]
+  ret i64 %7
 }
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_bool_uint32(i1 noundef zeroext %0, i32 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = uitofp i32 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
+; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(argmem: read) uwtable(sync)
+define ptr @cy_caught_exception_payload(ptr noundef readonly %0) local_unnamed_addr #13 {
+  %2 = icmp eq ptr %0, null
+  br i1 %2, label %6, label %3
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_bool_uint64(i1 noundef zeroext %0, i64 noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = uitofp i64 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
+3:                                                ; preds = %1
+  %4 = getelementptr inbounds i8, ptr %0, i64 24
+  %5 = load ptr, ptr %4, align 8, !tbaa !25
+  br label %6
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef float @_div_bool_float32(i1 noundef zeroext %0, float noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to float
-  %4 = fdiv float %3, %1
-  ret float %4
+6:                                                ; preds = %1, %3
+  %7 = phi ptr [ %5, %3 ], [ null, %1 ]
+  ret ptr %7
 }
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_bool_float64(i1 noundef zeroext %0, double noundef %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = fdiv double %3, %1
-  ret double %4
+; Function Attrs: mustprogress uwtable(sync)
+define i32 @__cy_personality_v0(i32 noundef %0, i32 noundef %1, i64 noundef %2, ptr noundef %3, ptr noundef %4) local_unnamed_addr #0 {
+  %6 = tail call i32 @__gxx_personality_v0(i32 noundef %0, i32 noundef %1, i64 noundef %2, ptr noundef %3, ptr noundef %4)
+  ret i32 %6
 }
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync)
-define noundef double @_div_bool_bool(i1 noundef zeroext %0, i1 noundef zeroext %1) local_unnamed_addr #9 {
-  %3 = uitofp i1 %0 to double
-  %4 = uitofp i1 %1 to double
-  %5 = fdiv double %3, %4
-  ret double %5
-}
+declare i32 @__gxx_personality_v0(i32 noundef, i32 noundef, i64 noundef, ptr noundef, ptr noundef) local_unnamed_addr #1
 
 ; Function Attrs: mustprogress uwtable(sync)
 define noundef ptr @cy_dict_create(i64 noundef %0, i64 noundef %1, i64 noundef %2, ptr noundef %3, ptr noundef %4, ptr noundef %5) local_unnamed_addr #0 {
@@ -4931,43 +732,43 @@ define noundef ptr @cy_dict_create(i64 noundef %0, i64 noundef %1, i64 noundef %
   br i1 %9, label %10, label %11
 
 10:                                               ; preds = %6
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 11:                                               ; preds = %6
-  %12 = tail call dereferenceable_or_null(88) ptr @malloc(i64 noundef 88) #24
+  %12 = tail call dereferenceable_or_null(88) ptr @malloc(i64 noundef 88) #25
   %13 = icmp eq ptr %12, null
   br i1 %13, label %14, label %15
 
 14:                                               ; preds = %11
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 15:                                               ; preds = %11
   %16 = getelementptr inbounds i8, ptr %12, i64 40
   tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 8 dereferenceable(40) %12, i8 0, i64 40, i1 false)
-  store i64 %0, ptr %16, align 8, !tbaa !13
+  store i64 %0, ptr %16, align 8, !tbaa !26
   %17 = getelementptr inbounds i8, ptr %12, i64 48
-  store i64 %1, ptr %17, align 8, !tbaa !17
+  store i64 %1, ptr %17, align 8, !tbaa !28
   %18 = getelementptr inbounds i8, ptr %12, i64 56
-  store i64 %2, ptr %18, align 8, !tbaa !18
+  store i64 %2, ptr %18, align 8, !tbaa !29
   %19 = getelementptr inbounds i8, ptr %12, i64 64
-  store ptr %3, ptr %19, align 8, !tbaa !19
+  store ptr %3, ptr %19, align 8, !tbaa !30
   %20 = getelementptr inbounds i8, ptr %12, i64 72
-  store ptr %4, ptr %20, align 8, !tbaa !20
+  store ptr %4, ptr %20, align 8, !tbaa !31
   %21 = getelementptr inbounds i8, ptr %12, i64 80
-  store ptr %5, ptr %21, align 8, !tbaa !21
+  store ptr %5, ptr %21, align 8, !tbaa !32
   tail call fastcc void @_ZL15cy_dict_reserveP14cy_dict_impl_tx(ptr noundef nonnull %12, i64 noundef 1)
   ret ptr %12
 }
 
 ; Function Attrs: cold noreturn nounwind
-declare void @abort() local_unnamed_addr #12
+declare void @abort() local_unnamed_addr #14
 
 ; Function Attrs: mustprogress uwtable(sync)
 define internal fastcc void @_ZL15cy_dict_reserveP14cy_dict_impl_tx(ptr noundef %0, i64 noundef %1) unnamed_addr #0 {
   %3 = getelementptr inbounds i8, ptr %0, i64 32
-  %4 = load i64, ptr %3, align 8, !tbaa !22
+  %4 = load i64, ptr %3, align 8, !tbaa !33
   %5 = icmp eq i64 %4, 0
   br i1 %5, label %10, label %6
 
@@ -4978,11 +779,11 @@ define internal fastcc void @_ZL15cy_dict_reserveP14cy_dict_impl_tx(ptr noundef 
   br i1 %9, label %66, label %10
 
 10:                                               ; preds = %6, %2
-  %11 = load ptr, ptr %0, align 8, !tbaa !23
+  %11 = load ptr, ptr %0, align 8, !tbaa !34
   %12 = getelementptr inbounds i8, ptr %0, i64 8
-  %13 = load ptr, ptr %12, align 8, !tbaa !24
+  %13 = load ptr, ptr %12, align 8, !tbaa !35
   %14 = getelementptr inbounds i8, ptr %0, i64 16
-  %15 = load ptr, ptr %14, align 8, !tbaa !25
+  %15 = load ptr, ptr %14, align 8, !tbaa !36
   %16 = shl nsw i64 %4, 1
   %17 = select i1 %5, i64 8, i64 %16
   %18 = mul nsw i64 %1, 3
@@ -4997,21 +798,21 @@ define internal fastcc void @_ZL15cy_dict_reserveP14cy_dict_impl_tx(ptr noundef 
   %25 = select i1 %24, i64 8, i64 %22
   %26 = shl nsw i64 %25, 1
   %27 = icmp slt i64 %18, %26
-  br i1 %27, label %28, label %21, !llvm.loop !26
+  br i1 %27, label %28, label %21, !llvm.loop !37
 
 28:                                               ; preds = %21, %10
   %29 = phi i64 [ %17, %10 ], [ %25, %21 ]
-  store i64 %29, ptr %3, align 8, !tbaa !22
+  store i64 %29, ptr %3, align 8, !tbaa !33
   %30 = getelementptr inbounds i8, ptr %0, i64 40
-  %31 = load i64, ptr %30, align 8, !tbaa !13
-  %32 = tail call ptr @calloc(i64 noundef %29, i64 noundef %31) #26
-  store ptr %32, ptr %0, align 8, !tbaa !23
+  %31 = load i64, ptr %30, align 8, !tbaa !26
+  %32 = tail call ptr @calloc(i64 noundef %29, i64 noundef %31) #28
+  store ptr %32, ptr %0, align 8, !tbaa !34
   %33 = getelementptr inbounds i8, ptr %0, i64 48
-  %34 = load i64, ptr %33, align 8, !tbaa !17
-  %35 = tail call ptr @calloc(i64 noundef %29, i64 noundef %34) #26
-  store ptr %35, ptr %12, align 8, !tbaa !24
-  %36 = tail call ptr @calloc(i64 noundef %29, i64 noundef 1) #26
-  store ptr %36, ptr %14, align 8, !tbaa !25
+  %34 = load i64, ptr %33, align 8, !tbaa !28
+  %35 = tail call ptr @calloc(i64 noundef %29, i64 noundef %34) #28
+  store ptr %35, ptr %12, align 8, !tbaa !35
+  %36 = tail call ptr @calloc(i64 noundef %29, i64 noundef 1) #28
+  store ptr %36, ptr %14, align 8, !tbaa !36
   %37 = icmp eq ptr %32, null
   br i1 %37, label %42, label %38
 
@@ -5022,13 +823,13 @@ define internal fastcc void @_ZL15cy_dict_reserveP14cy_dict_impl_tx(ptr noundef 
   br i1 %41, label %42, label %43
 
 42:                                               ; preds = %38, %28
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 43:                                               ; preds = %38
   %44 = getelementptr inbounds i8, ptr %0, i64 24
-  %45 = load i64, ptr %44, align 8, !tbaa !27
-  store i64 0, ptr %44, align 8, !tbaa !27
+  %45 = load i64, ptr %44, align 8, !tbaa !38
+  store i64 0, ptr %44, align 8, !tbaa !38
   %46 = icmp sgt i64 %4, 0
   br i1 %46, label %47, label %49
 
@@ -5037,7 +838,7 @@ define internal fastcc void @_ZL15cy_dict_reserveP14cy_dict_impl_tx(ptr noundef 
   br label %50
 
 49:                                               ; preds = %63, %43
-  store i64 %45, ptr %44, align 8, !tbaa !27
+  store i64 %45, ptr %44, align 8, !tbaa !38
   tail call void @free(ptr noundef %11)
   tail call void @free(ptr noundef %13)
   tail call void @free(ptr noundef %15)
@@ -5054,10 +855,10 @@ define internal fastcc void @_ZL15cy_dict_reserveP14cy_dict_impl_tx(ptr noundef 
   br i1 %55, label %56, label %63
 
 56:                                               ; preds = %52
-  %57 = load i64, ptr %30, align 8, !tbaa !13
+  %57 = load i64, ptr %30, align 8, !tbaa !26
   %58 = mul nsw i64 %57, %51
   %59 = getelementptr inbounds i8, ptr %11, i64 %58
-  %60 = load i64, ptr %33, align 8, !tbaa !17
+  %60 = load i64, ptr %33, align 8, !tbaa !28
   %61 = mul nsw i64 %60, %51
   %62 = getelementptr inbounds i8, ptr %13, i64 %61
   tail call void @cy_dict_set(ptr noundef nonnull %0, ptr noundef %59, ptr noundef %62)
@@ -5066,7 +867,7 @@ define internal fastcc void @_ZL15cy_dict_reserveP14cy_dict_impl_tx(ptr noundef 
 63:                                               ; preds = %50, %52, %56
   %64 = add nuw nsw i64 %51, 1
   %65 = icmp eq i64 %64, %4
-  br i1 %65, label %49, label %50, !llvm.loop !28
+  br i1 %65, label %49, label %50, !llvm.loop !39
 
 66:                                               ; preds = %6, %49
   ret void
@@ -5078,15 +879,15 @@ define void @cy_dict_free(ptr noundef %0) local_unnamed_addr #0 {
   br i1 %2, label %35, label %3
 
 3:                                                ; preds = %1
-  %4 = load ptr, ptr %0, align 8, !tbaa !23
+  %4 = load ptr, ptr %0, align 8, !tbaa !34
   %5 = getelementptr inbounds i8, ptr %0, i64 16
-  %6 = load ptr, ptr %5, align 8, !tbaa !25
+  %6 = load ptr, ptr %5, align 8, !tbaa !36
   %7 = getelementptr inbounds i8, ptr %0, i64 32
-  %8 = load i64, ptr %7, align 8, !tbaa !22
+  %8 = load i64, ptr %7, align 8, !tbaa !33
   %9 = getelementptr inbounds i8, ptr %0, i64 40
-  %10 = load i64, ptr %9, align 8, !tbaa !13
+  %10 = load i64, ptr %9, align 8, !tbaa !26
   %11 = getelementptr inbounds i8, ptr %0, i64 80
-  %12 = load ptr, ptr %11, align 8, !tbaa !21
+  %12 = load ptr, ptr %11, align 8, !tbaa !32
   %13 = icmp ne ptr %12, null
   %14 = icmp sgt i64 %8, 0
   %15 = and i1 %14, %13
@@ -5115,15 +916,15 @@ define void @cy_dict_free(ptr noundef %0) local_unnamed_addr #0 {
 27:                                               ; preds = %24, %20, %18
   %28 = add nuw nsw i64 %19, 1
   %29 = icmp eq i64 %28, %8
-  br i1 %29, label %30, label %18, !llvm.loop !29
+  br i1 %29, label %30, label %18, !llvm.loop !40
 
 30:                                               ; preds = %27, %3
-  %31 = load ptr, ptr %0, align 8, !tbaa !23
+  %31 = load ptr, ptr %0, align 8, !tbaa !34
   tail call void @free(ptr noundef %31)
   %32 = getelementptr inbounds i8, ptr %0, i64 8
-  %33 = load ptr, ptr %32, align 8, !tbaa !24
+  %33 = load ptr, ptr %32, align 8, !tbaa !35
   tail call void @free(ptr noundef %33)
-  %34 = load ptr, ptr %5, align 8, !tbaa !25
+  %34 = load ptr, ptr %5, align 8, !tbaa !36
   tail call void @free(ptr noundef %34)
   tail call void @free(ptr noundef %0)
   br label %35
@@ -5133,7 +934,7 @@ define void @cy_dict_free(ptr noundef %0) local_unnamed_addr #0 {
 }
 
 ; Function Attrs: mustprogress nounwind willreturn allockind("free") memory(argmem: readwrite, inaccessiblemem: readwrite)
-declare void @free(ptr allocptr nocapture noundef) local_unnamed_addr #13
+declare void @free(ptr allocptr nocapture noundef) local_unnamed_addr #15
 
 ; Function Attrs: mustprogress uwtable(sync)
 define void @cy_dict_set(ptr noundef %0, ptr noundef %1, ptr noundef readonly %2) local_unnamed_addr #0 {
@@ -5146,57 +947,57 @@ define void @cy_dict_set(ptr noundef %0, ptr noundef %1, ptr noundef readonly %2
   br i1 %9, label %11, label %10
 
 10:                                               ; preds = %3
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 11:                                               ; preds = %3
   %12 = getelementptr inbounds i8, ptr %0, i64 24
-  %13 = load i64, ptr %12, align 8, !tbaa !27
+  %13 = load i64, ptr %12, align 8, !tbaa !38
   %14 = add nsw i64 %13, 1
   tail call fastcc void @_ZL15cy_dict_reserveP14cy_dict_impl_tx(ptr noundef nonnull %0, i64 noundef %14)
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %4) #23
-  store i64 0, ptr %4, align 8, !tbaa !30
-  %15 = load ptr, ptr %0, align 8, !tbaa !23
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %4) #24
+  store i64 0, ptr %4, align 8, !tbaa !41
+  %15 = load ptr, ptr %0, align 8, !tbaa !34
   %16 = getelementptr inbounds i8, ptr %0, i64 16
-  %17 = load ptr, ptr %16, align 8, !tbaa !25
+  %17 = load ptr, ptr %16, align 8, !tbaa !36
   %18 = getelementptr inbounds i8, ptr %0, i64 32
-  %19 = load i64, ptr %18, align 8, !tbaa !22
+  %19 = load i64, ptr %18, align 8, !tbaa !33
   %20 = getelementptr inbounds i8, ptr %0, i64 40
-  %21 = load i64, ptr %20, align 8, !tbaa !13
+  %21 = load i64, ptr %20, align 8, !tbaa !26
   %22 = getelementptr inbounds i8, ptr %0, i64 56
-  %23 = load i64, ptr %22, align 8, !tbaa !18
+  %23 = load i64, ptr %22, align 8, !tbaa !29
   %24 = getelementptr inbounds i8, ptr %0, i64 64
-  %25 = load ptr, ptr %24, align 8, !tbaa !19
+  %25 = load ptr, ptr %24, align 8, !tbaa !30
   %26 = getelementptr inbounds i8, ptr %0, i64 72
-  %27 = load ptr, ptr %26, align 8, !tbaa !20
+  %27 = load ptr, ptr %26, align 8, !tbaa !31
   %28 = call fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr noundef %15, ptr noundef %17, i64 noundef %19, i64 noundef %21, i64 noundef %23, ptr noundef %25, ptr noundef %27, ptr noundef nonnull %1, ptr noundef nonnull %4)
-  %29 = load i64, ptr %4, align 8, !tbaa !30
+  %29 = load i64, ptr %4, align 8, !tbaa !41
   %30 = icmp eq i64 %29, 0
   br i1 %30, label %31, label %40
 
 31:                                               ; preds = %11
-  %32 = load ptr, ptr %0, align 8, !tbaa !23
-  %33 = load i64, ptr %20, align 8, !tbaa !13
+  %32 = load ptr, ptr %0, align 8, !tbaa !34
+  %33 = load i64, ptr %20, align 8, !tbaa !26
   %34 = mul nsw i64 %33, %28
   %35 = getelementptr inbounds i8, ptr %32, i64 %34
   tail call void @llvm.memcpy.p0.p0.i64(ptr align 1 %35, ptr nonnull align 1 %1, i64 %33, i1 false)
-  %36 = load ptr, ptr %16, align 8, !tbaa !25
+  %36 = load ptr, ptr %16, align 8, !tbaa !36
   %37 = getelementptr inbounds i8, ptr %36, i64 %28
   store i8 1, ptr %37, align 1, !tbaa !6
-  %38 = load i64, ptr %12, align 8, !tbaa !27
+  %38 = load i64, ptr %12, align 8, !tbaa !38
   %39 = add nsw i64 %38, 1
-  store i64 %39, ptr %12, align 8, !tbaa !27
+  store i64 %39, ptr %12, align 8, !tbaa !38
   br label %40
 
 40:                                               ; preds = %31, %11
   %41 = getelementptr inbounds i8, ptr %0, i64 8
-  %42 = load ptr, ptr %41, align 8, !tbaa !24
+  %42 = load ptr, ptr %41, align 8, !tbaa !35
   %43 = getelementptr inbounds i8, ptr %0, i64 48
-  %44 = load i64, ptr %43, align 8, !tbaa !17
+  %44 = load i64, ptr %43, align 8, !tbaa !28
   %45 = mul nsw i64 %44, %28
   %46 = getelementptr inbounds i8, ptr %42, i64 %45
   tail call void @llvm.memcpy.p0.p0.i64(ptr align 1 %46, ptr nonnull align 1 %2, i64 %44, i1 false)
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %4) #23
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %4) #24
   ret void
 }
 
@@ -5214,23 +1015,23 @@ define internal fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr 
   br i1 %14, label %15, label %37
 
 15:                                               ; preds = %13
-  %16 = load ptr, ptr %7, align 8, !tbaa !31
+  %16 = load ptr, ptr %7, align 8, !tbaa !42
   %17 = icmp eq ptr %16, null
   br i1 %17, label %18, label %23
 
 18:                                               ; preds = %15
   %19 = getelementptr inbounds i8, ptr %7, i64 8
-  %20 = load i64, ptr %19, align 8, !tbaa !33
+  %20 = load i64, ptr %19, align 8, !tbaa !44
   %21 = icmp eq i64 %20, 0
   br i1 %21, label %23, label %22
 
 22:                                               ; preds = %18
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 23:                                               ; preds = %18, %15
   %24 = getelementptr inbounds i8, ptr %7, i64 8
-  %25 = load i64, ptr %24, align 8, !tbaa !33
+  %25 = load i64, ptr %24, align 8, !tbaa !44
   %26 = icmp sgt i64 %25, 0
   br i1 %26, label %27, label %49
 
@@ -5244,7 +1045,7 @@ define internal fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr 
   %34 = mul i64 %33, 1099511628211
   %35 = add nuw nsw i64 %28, 1
   %36 = icmp eq i64 %35, %25
-  br i1 %36, label %49, label %27, !llvm.loop !34
+  br i1 %36, label %49, label %27, !llvm.loop !45
 
 37:                                               ; preds = %13
   %38 = icmp sgt i64 %3, 0
@@ -5260,7 +1061,7 @@ define internal fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr 
   %46 = mul i64 %45, 1099511628211
   %47 = add nuw nsw i64 %40, 1
   %48 = icmp eq i64 %47, %3
-  br i1 %48, label %49, label %39, !llvm.loop !34
+  br i1 %48, label %49, label %39, !llvm.loop !45
 
 49:                                               ; preds = %39, %27, %37, %23, %11
   %50 = phi i64 [ %12, %11 ], [ 1469598103934665603, %23 ], [ 1469598103934665603, %37 ], [ %34, %27 ], [ %46, %39 ]
@@ -5290,7 +1091,7 @@ define internal fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr 
   ]
 
 67:                                               ; preds = %58
-  store i64 0, ptr %8, align 8, !tbaa !30
+  store i64 0, ptr %8, align 8, !tbaa !41
   %68 = icmp slt i64 %62, 0
   %69 = select i1 %68, i64 %64, i64 %62
   br label %102
@@ -5315,8 +1116,8 @@ define internal fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr 
 
 80:                                               ; preds = %79
   %81 = getelementptr inbounds i8, ptr %75, i64 8
-  %82 = load i64, ptr %81, align 8, !tbaa !33
-  %83 = load i64, ptr %57, align 8, !tbaa !33
+  %82 = load i64, ptr %81, align 8, !tbaa !44
+  %83 = load i64, ptr %57, align 8, !tbaa !44
   %84 = icmp eq i64 %82, %83
   br i1 %84, label %85, label %102
 
@@ -5325,12 +1126,12 @@ define internal fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr 
   br i1 %86, label %101, label %87
 
 87:                                               ; preds = %85
-  %88 = load ptr, ptr %75, align 8, !tbaa !31
+  %88 = load ptr, ptr %75, align 8, !tbaa !42
   %89 = icmp eq ptr %88, null
   br i1 %89, label %102, label %90
 
 90:                                               ; preds = %87
-  %91 = load ptr, ptr %7, align 8, !tbaa !31
+  %91 = load ptr, ptr %7, align 8, !tbaa !42
   %92 = icmp eq ptr %91, null
   br i1 %92, label %102, label %93
 
@@ -5349,7 +1150,7 @@ define internal fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr 
   br i1 %100, label %101, label %102
 
 101:                                              ; preds = %85, %99
-  store i64 1, ptr %8, align 8, !tbaa !30
+  store i64 1, ptr %8, align 8, !tbaa !41
   br label %102
 
 102:                                              ; preds = %80, %90, %87, %99, %101, %70, %67
@@ -5365,7 +1166,7 @@ define internal fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr 
   %107 = add nuw nsw i64 %61, 1
   %108 = icmp slt i64 %107, %2
   %109 = icmp eq i64 %107, %2
-  br i1 %109, label %110, label %58, !llvm.loop !35
+  br i1 %109, label %110, label %58, !llvm.loop !46
 
 110:                                              ; preds = %102, %106, %49
   %111 = phi i1 [ %53, %49 ], [ %59, %102 ], [ %108, %106 ]
@@ -5378,11 +1179,11 @@ define internal fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr 
   br i1 %115, label %116, label %117
 
 116:                                              ; preds = %114
-  store i64 0, ptr %8, align 8, !tbaa !30
+  store i64 0, ptr %8, align 8, !tbaa !41
   br label %118
 
 117:                                              ; preds = %114
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 118:                                              ; preds = %110, %116
@@ -5399,42 +1200,42 @@ define ptr @cy_dict_get_ref(ptr noundef readonly %0, ptr noundef %1) local_unnam
   br i1 %6, label %8, label %7
 
 7:                                                ; preds = %2
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 8:                                                ; preds = %2
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #23
-  store i64 0, ptr %3, align 8, !tbaa !30
-  %9 = load ptr, ptr %0, align 8, !tbaa !23
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #24
+  store i64 0, ptr %3, align 8, !tbaa !41
+  %9 = load ptr, ptr %0, align 8, !tbaa !34
   %10 = getelementptr inbounds i8, ptr %0, i64 16
-  %11 = load ptr, ptr %10, align 8, !tbaa !25
+  %11 = load ptr, ptr %10, align 8, !tbaa !36
   %12 = getelementptr inbounds i8, ptr %0, i64 32
-  %13 = load i64, ptr %12, align 8, !tbaa !22
+  %13 = load i64, ptr %12, align 8, !tbaa !33
   %14 = getelementptr inbounds i8, ptr %0, i64 40
-  %15 = load i64, ptr %14, align 8, !tbaa !13
+  %15 = load i64, ptr %14, align 8, !tbaa !26
   %16 = getelementptr inbounds i8, ptr %0, i64 56
-  %17 = load i64, ptr %16, align 8, !tbaa !18
+  %17 = load i64, ptr %16, align 8, !tbaa !29
   %18 = getelementptr inbounds i8, ptr %0, i64 64
-  %19 = load ptr, ptr %18, align 8, !tbaa !19
+  %19 = load ptr, ptr %18, align 8, !tbaa !30
   %20 = getelementptr inbounds i8, ptr %0, i64 72
-  %21 = load ptr, ptr %20, align 8, !tbaa !20
+  %21 = load ptr, ptr %20, align 8, !tbaa !31
   %22 = call fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr noundef %9, ptr noundef %11, i64 noundef %13, i64 noundef %15, i64 noundef %17, ptr noundef %19, ptr noundef %21, ptr noundef nonnull %1, ptr noundef nonnull %3)
-  %23 = load i64, ptr %3, align 8, !tbaa !30
+  %23 = load i64, ptr %3, align 8, !tbaa !41
   %24 = icmp eq i64 %23, 0
   br i1 %24, label %25, label %26
 
 25:                                               ; preds = %8
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 26:                                               ; preds = %8
   %27 = getelementptr inbounds i8, ptr %0, i64 8
-  %28 = load ptr, ptr %27, align 8, !tbaa !24
+  %28 = load ptr, ptr %27, align 8, !tbaa !35
   %29 = getelementptr inbounds i8, ptr %0, i64 48
-  %30 = load i64, ptr %29, align 8, !tbaa !17
+  %30 = load i64, ptr %29, align 8, !tbaa !28
   %31 = mul nsw i64 %30, %22
   %32 = getelementptr inbounds i8, ptr %28, i64 %31
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #23
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #24
   ret ptr %32
 }
 
@@ -5447,23 +1248,23 @@ define ptr @cy_dict_key_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
 
 6:                                                ; preds = %2
   %7 = getelementptr inbounds i8, ptr %0, i64 24
-  %8 = load i64, ptr %7, align 8, !tbaa !27
+  %8 = load i64, ptr %7, align 8, !tbaa !38
   %9 = icmp sgt i64 %8, %1
   br i1 %9, label %10, label %17
 
 10:                                               ; preds = %6
   %11 = getelementptr inbounds i8, ptr %0, i64 32
-  %12 = load i64, ptr %11, align 8, !tbaa !22
+  %12 = load i64, ptr %11, align 8, !tbaa !33
   %13 = icmp sgt i64 %12, 0
   br i1 %13, label %14, label %40
 
 14:                                               ; preds = %10
   %15 = getelementptr inbounds i8, ptr %0, i64 16
-  %16 = load ptr, ptr %15, align 8, !tbaa !25
+  %16 = load ptr, ptr %15, align 8, !tbaa !36
   br label %18
 
 17:                                               ; preds = %6, %2
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 18:                                               ; preds = %14, %35
@@ -5480,9 +1281,9 @@ define ptr @cy_dict_key_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
   br i1 %26, label %27, label %33
 
 27:                                               ; preds = %25
-  %28 = load ptr, ptr %0, align 8, !tbaa !23
+  %28 = load ptr, ptr %0, align 8, !tbaa !34
   %29 = getelementptr inbounds i8, ptr %0, i64 40
-  %30 = load i64, ptr %29, align 8, !tbaa !13
+  %30 = load i64, ptr %29, align 8, !tbaa !26
   %31 = mul nsw i64 %30, %20
   %32 = getelementptr inbounds i8, ptr %28, i64 %31
   br label %40
@@ -5496,7 +1297,7 @@ define ptr @cy_dict_key_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
   %37 = add nuw nsw i64 %20, 1
   %38 = icmp slt i64 %37, %12
   %39 = icmp eq i64 %37, %12
-  br i1 %39, label %40, label %18, !llvm.loop !36
+  br i1 %39, label %40, label %18, !llvm.loop !47
 
 40:                                               ; preds = %35, %10, %27
   %41 = phi i1 [ %19, %27 ], [ %13, %10 ], [ %38, %35 ]
@@ -5504,7 +1305,7 @@ define ptr @cy_dict_key_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
   br i1 %41, label %44, label %43
 
 43:                                               ; preds = %40
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 44:                                               ; preds = %40
@@ -5520,23 +1321,23 @@ define ptr @cy_dict_value_ref(ptr noundef readonly %0, i64 noundef %1) local_unn
 
 6:                                                ; preds = %2
   %7 = getelementptr inbounds i8, ptr %0, i64 24
-  %8 = load i64, ptr %7, align 8, !tbaa !27
+  %8 = load i64, ptr %7, align 8, !tbaa !38
   %9 = icmp sgt i64 %8, %1
   br i1 %9, label %10, label %17
 
 10:                                               ; preds = %6
   %11 = getelementptr inbounds i8, ptr %0, i64 32
-  %12 = load i64, ptr %11, align 8, !tbaa !22
+  %12 = load i64, ptr %11, align 8, !tbaa !33
   %13 = icmp sgt i64 %12, 0
   br i1 %13, label %14, label %41
 
 14:                                               ; preds = %10
   %15 = getelementptr inbounds i8, ptr %0, i64 16
-  %16 = load ptr, ptr %15, align 8, !tbaa !25
+  %16 = load ptr, ptr %15, align 8, !tbaa !36
   br label %18
 
 17:                                               ; preds = %6, %2
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 18:                                               ; preds = %14, %36
@@ -5554,9 +1355,9 @@ define ptr @cy_dict_value_ref(ptr noundef readonly %0, i64 noundef %1) local_unn
 
 27:                                               ; preds = %25
   %28 = getelementptr inbounds i8, ptr %0, i64 8
-  %29 = load ptr, ptr %28, align 8, !tbaa !24
+  %29 = load ptr, ptr %28, align 8, !tbaa !35
   %30 = getelementptr inbounds i8, ptr %0, i64 48
-  %31 = load i64, ptr %30, align 8, !tbaa !17
+  %31 = load i64, ptr %30, align 8, !tbaa !28
   %32 = mul nsw i64 %31, %20
   %33 = getelementptr inbounds i8, ptr %29, i64 %32
   br label %41
@@ -5570,7 +1371,7 @@ define ptr @cy_dict_value_ref(ptr noundef readonly %0, i64 noundef %1) local_unn
   %38 = add nuw nsw i64 %20, 1
   %39 = icmp slt i64 %38, %12
   %40 = icmp eq i64 %38, %12
-  br i1 %40, label %41, label %18, !llvm.loop !37
+  br i1 %40, label %41, label %18, !llvm.loop !48
 
 41:                                               ; preds = %36, %10, %27
   %42 = phi i1 [ %19, %27 ], [ %13, %10 ], [ %39, %36 ]
@@ -5578,7 +1379,7 @@ define ptr @cy_dict_value_ref(ptr noundef readonly %0, i64 noundef %1) local_unn
   br i1 %42, label %45, label %44
 
 44:                                               ; preds = %41
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 45:                                               ; preds = %41
@@ -5594,30 +1395,30 @@ define range(i64 0, 2) i64 @cy_dict_contains(ptr noundef readonly %0, ptr nounde
   br i1 %6, label %8, label %7
 
 7:                                                ; preds = %2
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 8:                                                ; preds = %2
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #23
-  store i64 0, ptr %3, align 8, !tbaa !30
-  %9 = load ptr, ptr %0, align 8, !tbaa !23
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #24
+  store i64 0, ptr %3, align 8, !tbaa !41
+  %9 = load ptr, ptr %0, align 8, !tbaa !34
   %10 = getelementptr inbounds i8, ptr %0, i64 16
-  %11 = load ptr, ptr %10, align 8, !tbaa !25
+  %11 = load ptr, ptr %10, align 8, !tbaa !36
   %12 = getelementptr inbounds i8, ptr %0, i64 32
-  %13 = load i64, ptr %12, align 8, !tbaa !22
+  %13 = load i64, ptr %12, align 8, !tbaa !33
   %14 = getelementptr inbounds i8, ptr %0, i64 40
-  %15 = load i64, ptr %14, align 8, !tbaa !13
+  %15 = load i64, ptr %14, align 8, !tbaa !26
   %16 = getelementptr inbounds i8, ptr %0, i64 56
-  %17 = load i64, ptr %16, align 8, !tbaa !18
+  %17 = load i64, ptr %16, align 8, !tbaa !29
   %18 = getelementptr inbounds i8, ptr %0, i64 64
-  %19 = load ptr, ptr %18, align 8, !tbaa !19
+  %19 = load ptr, ptr %18, align 8, !tbaa !30
   %20 = getelementptr inbounds i8, ptr %0, i64 72
-  %21 = load ptr, ptr %20, align 8, !tbaa !20
+  %21 = load ptr, ptr %20, align 8, !tbaa !31
   %22 = call fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr noundef %9, ptr noundef %11, i64 noundef %13, i64 noundef %15, i64 noundef %17, ptr noundef %19, ptr noundef %21, ptr noundef nonnull %1, ptr noundef nonnull %3)
-  %23 = load i64, ptr %3, align 8, !tbaa !30
+  %23 = load i64, ptr %3, align 8, !tbaa !41
   %24 = icmp ne i64 %23, 0
   %25 = zext i1 %24 to i64
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #23
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #24
   ret i64 %25
 }
 
@@ -5630,57 +1431,57 @@ define range(i64 0, 2) i64 @cy_dict_remove(ptr noundef %0, ptr noundef %1) local
   br i1 %6, label %8, label %7
 
 7:                                                ; preds = %2
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 8:                                                ; preds = %2
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #23
-  store i64 0, ptr %3, align 8, !tbaa !30
-  %9 = load ptr, ptr %0, align 8, !tbaa !23
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #24
+  store i64 0, ptr %3, align 8, !tbaa !41
+  %9 = load ptr, ptr %0, align 8, !tbaa !34
   %10 = getelementptr inbounds i8, ptr %0, i64 16
-  %11 = load ptr, ptr %10, align 8, !tbaa !25
+  %11 = load ptr, ptr %10, align 8, !tbaa !36
   %12 = getelementptr inbounds i8, ptr %0, i64 32
-  %13 = load i64, ptr %12, align 8, !tbaa !22
+  %13 = load i64, ptr %12, align 8, !tbaa !33
   %14 = getelementptr inbounds i8, ptr %0, i64 40
-  %15 = load i64, ptr %14, align 8, !tbaa !13
+  %15 = load i64, ptr %14, align 8, !tbaa !26
   %16 = getelementptr inbounds i8, ptr %0, i64 56
-  %17 = load i64, ptr %16, align 8, !tbaa !18
+  %17 = load i64, ptr %16, align 8, !tbaa !29
   %18 = getelementptr inbounds i8, ptr %0, i64 64
-  %19 = load ptr, ptr %18, align 8, !tbaa !19
+  %19 = load ptr, ptr %18, align 8, !tbaa !30
   %20 = getelementptr inbounds i8, ptr %0, i64 72
-  %21 = load ptr, ptr %20, align 8, !tbaa !20
+  %21 = load ptr, ptr %20, align 8, !tbaa !31
   %22 = call fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr noundef %9, ptr noundef %11, i64 noundef %13, i64 noundef %15, i64 noundef %17, ptr noundef %19, ptr noundef %21, ptr noundef nonnull %1, ptr noundef nonnull %3)
-  %23 = load i64, ptr %3, align 8, !tbaa !30
+  %23 = load i64, ptr %3, align 8, !tbaa !41
   %24 = icmp eq i64 %23, 0
   br i1 %24, label %40, label %25
 
 25:                                               ; preds = %8
   %26 = getelementptr inbounds i8, ptr %0, i64 80
-  %27 = load ptr, ptr %26, align 8, !tbaa !21
+  %27 = load ptr, ptr %26, align 8, !tbaa !32
   %28 = icmp eq ptr %27, null
   br i1 %28, label %34, label %29
 
 29:                                               ; preds = %25
-  %30 = load ptr, ptr %0, align 8, !tbaa !23
-  %31 = load i64, ptr %14, align 8, !tbaa !13
+  %30 = load ptr, ptr %0, align 8, !tbaa !34
+  %31 = load i64, ptr %14, align 8, !tbaa !26
   %32 = mul nsw i64 %31, %22
   %33 = getelementptr inbounds i8, ptr %30, i64 %32
   tail call void %27(ptr noundef %33)
   br label %34
 
 34:                                               ; preds = %29, %25
-  %35 = load ptr, ptr %10, align 8, !tbaa !25
+  %35 = load ptr, ptr %10, align 8, !tbaa !36
   %36 = getelementptr inbounds i8, ptr %35, i64 %22
   store i8 2, ptr %36, align 1, !tbaa !6
   %37 = getelementptr inbounds i8, ptr %0, i64 24
-  %38 = load i64, ptr %37, align 8, !tbaa !27
+  %38 = load i64, ptr %37, align 8, !tbaa !38
   %39 = add nsw i64 %38, -1
-  store i64 %39, ptr %37, align 8, !tbaa !27
+  store i64 %39, ptr %37, align 8, !tbaa !38
   br label %40
 
 40:                                               ; preds = %8, %34
   %41 = phi i64 [ 1, %34 ], [ 0, %8 ]
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #23
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #24
   ret i64 %41
 }
 
@@ -5690,12 +1491,12 @@ define i64 @cy_dict_len(ptr noundef readonly %0) local_unnamed_addr #2 {
   br i1 %2, label %3, label %4
 
 3:                                                ; preds = %1
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 4:                                                ; preds = %1
   %5 = getelementptr inbounds i8, ptr %0, i64 24
-  %6 = load i64, ptr %5, align 8, !tbaa !27
+  %6 = load i64, ptr %5, align 8, !tbaa !38
   ret i64 %6
 }
 
@@ -5705,30 +1506,30 @@ define noundef ptr @cy_set_create(i64 noundef %0, i64 noundef %1, ptr noundef %2
   br i1 %6, label %7, label %8
 
 7:                                                ; preds = %5
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 8:                                                ; preds = %5
-  %9 = tail call dereferenceable_or_null(72) ptr @malloc(i64 noundef 72) #24
+  %9 = tail call dereferenceable_or_null(72) ptr @malloc(i64 noundef 72) #25
   %10 = icmp eq ptr %9, null
   br i1 %10, label %11, label %12
 
 11:                                               ; preds = %8
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 12:                                               ; preds = %8
   %13 = getelementptr inbounds i8, ptr %9, i64 32
   tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 8 dereferenceable(32) %9, i8 0, i64 32, i1 false)
-  store i64 %0, ptr %13, align 8, !tbaa !38
+  store i64 %0, ptr %13, align 8, !tbaa !49
   %14 = getelementptr inbounds i8, ptr %9, i64 40
-  store i64 %1, ptr %14, align 8, !tbaa !40
+  store i64 %1, ptr %14, align 8, !tbaa !51
   %15 = getelementptr inbounds i8, ptr %9, i64 48
-  store ptr %2, ptr %15, align 8, !tbaa !41
+  store ptr %2, ptr %15, align 8, !tbaa !52
   %16 = getelementptr inbounds i8, ptr %9, i64 56
-  store ptr %3, ptr %16, align 8, !tbaa !42
+  store ptr %3, ptr %16, align 8, !tbaa !53
   %17 = getelementptr inbounds i8, ptr %9, i64 64
-  store ptr %4, ptr %17, align 8, !tbaa !43
+  store ptr %4, ptr %17, align 8, !tbaa !54
   tail call fastcc void @_ZL14cy_set_reserveP13cy_set_impl_tx(ptr noundef nonnull %9, i64 noundef 1)
   ret ptr %9
 }
@@ -5736,7 +1537,7 @@ define noundef ptr @cy_set_create(i64 noundef %0, i64 noundef %1, ptr noundef %2
 ; Function Attrs: mustprogress uwtable(sync)
 define internal fastcc void @_ZL14cy_set_reserveP13cy_set_impl_tx(ptr noundef %0, i64 noundef %1) unnamed_addr #0 {
   %3 = getelementptr inbounds i8, ptr %0, i64 24
-  %4 = load i64, ptr %3, align 8, !tbaa !44
+  %4 = load i64, ptr %3, align 8, !tbaa !55
   %5 = icmp eq i64 %4, 0
   br i1 %5, label %10, label %6
 
@@ -5747,9 +1548,9 @@ define internal fastcc void @_ZL14cy_set_reserveP13cy_set_impl_tx(ptr noundef %0
   br i1 %9, label %56, label %10
 
 10:                                               ; preds = %6, %2
-  %11 = load ptr, ptr %0, align 8, !tbaa !45
+  %11 = load ptr, ptr %0, align 8, !tbaa !56
   %12 = getelementptr inbounds i8, ptr %0, i64 8
-  %13 = load ptr, ptr %12, align 8, !tbaa !46
+  %13 = load ptr, ptr %12, align 8, !tbaa !57
   %14 = shl nsw i64 %4, 1
   %15 = select i1 %5, i64 8, i64 %14
   %16 = mul nsw i64 %1, 3
@@ -5764,30 +1565,30 @@ define internal fastcc void @_ZL14cy_set_reserveP13cy_set_impl_tx(ptr noundef %0
   %23 = select i1 %22, i64 8, i64 %20
   %24 = shl nsw i64 %23, 1
   %25 = icmp slt i64 %16, %24
-  br i1 %25, label %26, label %19, !llvm.loop !47
+  br i1 %25, label %26, label %19, !llvm.loop !58
 
 26:                                               ; preds = %19, %10
   %27 = phi i64 [ %15, %10 ], [ %23, %19 ]
-  store i64 %27, ptr %3, align 8, !tbaa !44
+  store i64 %27, ptr %3, align 8, !tbaa !55
   %28 = getelementptr inbounds i8, ptr %0, i64 32
-  %29 = load i64, ptr %28, align 8, !tbaa !38
-  %30 = tail call ptr @calloc(i64 noundef %27, i64 noundef %29) #26
-  store ptr %30, ptr %0, align 8, !tbaa !45
-  %31 = tail call ptr @calloc(i64 noundef %27, i64 noundef 1) #26
-  store ptr %31, ptr %12, align 8, !tbaa !46
+  %29 = load i64, ptr %28, align 8, !tbaa !49
+  %30 = tail call ptr @calloc(i64 noundef %27, i64 noundef %29) #28
+  store ptr %30, ptr %0, align 8, !tbaa !56
+  %31 = tail call ptr @calloc(i64 noundef %27, i64 noundef 1) #28
+  store ptr %31, ptr %12, align 8, !tbaa !57
   %32 = icmp eq ptr %30, null
   %33 = icmp eq ptr %31, null
   %34 = or i1 %32, %33
   br i1 %34, label %35, label %36
 
 35:                                               ; preds = %26
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 36:                                               ; preds = %26
   %37 = getelementptr inbounds i8, ptr %0, i64 16
-  %38 = load i64, ptr %37, align 8, !tbaa !48
-  store i64 0, ptr %37, align 8, !tbaa !48
+  %38 = load i64, ptr %37, align 8, !tbaa !59
+  store i64 0, ptr %37, align 8, !tbaa !59
   %39 = icmp sgt i64 %4, 0
   br i1 %39, label %40, label %42
 
@@ -5796,7 +1597,7 @@ define internal fastcc void @_ZL14cy_set_reserveP13cy_set_impl_tx(ptr noundef %0
   br label %43
 
 42:                                               ; preds = %53, %36
-  store i64 %38, ptr %37, align 8, !tbaa !48
+  store i64 %38, ptr %37, align 8, !tbaa !59
   tail call void @free(ptr noundef %11)
   tail call void @free(ptr noundef %13)
   br label %56
@@ -5812,7 +1613,7 @@ define internal fastcc void @_ZL14cy_set_reserveP13cy_set_impl_tx(ptr noundef %0
   br i1 %48, label %49, label %53
 
 49:                                               ; preds = %45
-  %50 = load i64, ptr %28, align 8, !tbaa !38
+  %50 = load i64, ptr %28, align 8, !tbaa !49
   %51 = mul nsw i64 %50, %44
   %52 = getelementptr inbounds i8, ptr %11, i64 %51
   tail call void @cy_set_add(ptr noundef nonnull %0, ptr noundef %52)
@@ -5821,7 +1622,7 @@ define internal fastcc void @_ZL14cy_set_reserveP13cy_set_impl_tx(ptr noundef %0
 53:                                               ; preds = %43, %45, %49
   %54 = add nuw nsw i64 %44, 1
   %55 = icmp eq i64 %54, %4
-  br i1 %55, label %42, label %43, !llvm.loop !49
+  br i1 %55, label %42, label %43, !llvm.loop !60
 
 56:                                               ; preds = %6, %42
   ret void
@@ -5833,15 +1634,15 @@ define void @cy_set_free(ptr noundef %0) local_unnamed_addr #0 {
   br i1 %2, label %33, label %3
 
 3:                                                ; preds = %1
-  %4 = load ptr, ptr %0, align 8, !tbaa !45
+  %4 = load ptr, ptr %0, align 8, !tbaa !56
   %5 = getelementptr inbounds i8, ptr %0, i64 8
-  %6 = load ptr, ptr %5, align 8, !tbaa !46
+  %6 = load ptr, ptr %5, align 8, !tbaa !57
   %7 = getelementptr inbounds i8, ptr %0, i64 24
-  %8 = load i64, ptr %7, align 8, !tbaa !44
+  %8 = load i64, ptr %7, align 8, !tbaa !55
   %9 = getelementptr inbounds i8, ptr %0, i64 32
-  %10 = load i64, ptr %9, align 8, !tbaa !38
+  %10 = load i64, ptr %9, align 8, !tbaa !49
   %11 = getelementptr inbounds i8, ptr %0, i64 64
-  %12 = load ptr, ptr %11, align 8, !tbaa !43
+  %12 = load ptr, ptr %11, align 8, !tbaa !54
   %13 = icmp ne ptr %12, null
   %14 = icmp sgt i64 %8, 0
   %15 = and i1 %14, %13
@@ -5870,12 +1671,12 @@ define void @cy_set_free(ptr noundef %0) local_unnamed_addr #0 {
 27:                                               ; preds = %24, %20, %18
   %28 = add nuw nsw i64 %19, 1
   %29 = icmp eq i64 %28, %8
-  br i1 %29, label %30, label %18, !llvm.loop !29
+  br i1 %29, label %30, label %18, !llvm.loop !40
 
 30:                                               ; preds = %27, %3
-  %31 = load ptr, ptr %0, align 8, !tbaa !45
+  %31 = load ptr, ptr %0, align 8, !tbaa !56
   tail call void @free(ptr noundef %31)
-  %32 = load ptr, ptr %5, align 8, !tbaa !46
+  %32 = load ptr, ptr %5, align 8, !tbaa !57
   tail call void @free(ptr noundef %32)
   tail call void @free(ptr noundef %0)
   br label %33
@@ -5893,50 +1694,50 @@ define void @cy_set_add(ptr noundef %0, ptr noundef %1) local_unnamed_addr #0 {
   br i1 %6, label %8, label %7
 
 7:                                                ; preds = %2
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 8:                                                ; preds = %2
   %9 = getelementptr inbounds i8, ptr %0, i64 16
-  %10 = load i64, ptr %9, align 8, !tbaa !48
+  %10 = load i64, ptr %9, align 8, !tbaa !59
   %11 = add nsw i64 %10, 1
   tail call fastcc void @_ZL14cy_set_reserveP13cy_set_impl_tx(ptr noundef nonnull %0, i64 noundef %11)
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #23
-  store i64 0, ptr %3, align 8, !tbaa !30
-  %12 = load ptr, ptr %0, align 8, !tbaa !45
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #24
+  store i64 0, ptr %3, align 8, !tbaa !41
+  %12 = load ptr, ptr %0, align 8, !tbaa !56
   %13 = getelementptr inbounds i8, ptr %0, i64 8
-  %14 = load ptr, ptr %13, align 8, !tbaa !46
+  %14 = load ptr, ptr %13, align 8, !tbaa !57
   %15 = getelementptr inbounds i8, ptr %0, i64 24
-  %16 = load i64, ptr %15, align 8, !tbaa !44
+  %16 = load i64, ptr %15, align 8, !tbaa !55
   %17 = getelementptr inbounds i8, ptr %0, i64 32
-  %18 = load i64, ptr %17, align 8, !tbaa !38
+  %18 = load i64, ptr %17, align 8, !tbaa !49
   %19 = getelementptr inbounds i8, ptr %0, i64 40
-  %20 = load i64, ptr %19, align 8, !tbaa !40
+  %20 = load i64, ptr %19, align 8, !tbaa !51
   %21 = getelementptr inbounds i8, ptr %0, i64 48
-  %22 = load ptr, ptr %21, align 8, !tbaa !41
+  %22 = load ptr, ptr %21, align 8, !tbaa !52
   %23 = getelementptr inbounds i8, ptr %0, i64 56
-  %24 = load ptr, ptr %23, align 8, !tbaa !42
+  %24 = load ptr, ptr %23, align 8, !tbaa !53
   %25 = call fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr noundef %12, ptr noundef %14, i64 noundef %16, i64 noundef %18, i64 noundef %20, ptr noundef %22, ptr noundef %24, ptr noundef nonnull %1, ptr noundef nonnull %3)
-  %26 = load i64, ptr %3, align 8, !tbaa !30
+  %26 = load i64, ptr %3, align 8, !tbaa !41
   %27 = icmp eq i64 %26, 0
   br i1 %27, label %28, label %37
 
 28:                                               ; preds = %8
-  %29 = load ptr, ptr %0, align 8, !tbaa !45
-  %30 = load i64, ptr %17, align 8, !tbaa !38
+  %29 = load ptr, ptr %0, align 8, !tbaa !56
+  %30 = load i64, ptr %17, align 8, !tbaa !49
   %31 = mul nsw i64 %30, %25
   %32 = getelementptr inbounds i8, ptr %29, i64 %31
   tail call void @llvm.memcpy.p0.p0.i64(ptr align 1 %32, ptr nonnull align 1 %1, i64 %30, i1 false)
-  %33 = load ptr, ptr %13, align 8, !tbaa !46
+  %33 = load ptr, ptr %13, align 8, !tbaa !57
   %34 = getelementptr inbounds i8, ptr %33, i64 %25
   store i8 1, ptr %34, align 1, !tbaa !6
-  %35 = load i64, ptr %9, align 8, !tbaa !48
+  %35 = load i64, ptr %9, align 8, !tbaa !59
   %36 = add nsw i64 %35, 1
-  store i64 %36, ptr %9, align 8, !tbaa !48
+  store i64 %36, ptr %9, align 8, !tbaa !59
   br label %37
 
 37:                                               ; preds = %28, %8
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #23
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #24
   ret void
 }
 
@@ -5949,23 +1750,23 @@ define ptr @cy_set_elem_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
 
 6:                                                ; preds = %2
   %7 = getelementptr inbounds i8, ptr %0, i64 16
-  %8 = load i64, ptr %7, align 8, !tbaa !48
+  %8 = load i64, ptr %7, align 8, !tbaa !59
   %9 = icmp sgt i64 %8, %1
   br i1 %9, label %10, label %17
 
 10:                                               ; preds = %6
   %11 = getelementptr inbounds i8, ptr %0, i64 24
-  %12 = load i64, ptr %11, align 8, !tbaa !44
+  %12 = load i64, ptr %11, align 8, !tbaa !55
   %13 = icmp sgt i64 %12, 0
   br i1 %13, label %14, label %40
 
 14:                                               ; preds = %10
   %15 = getelementptr inbounds i8, ptr %0, i64 8
-  %16 = load ptr, ptr %15, align 8, !tbaa !46
+  %16 = load ptr, ptr %15, align 8, !tbaa !57
   br label %18
 
 17:                                               ; preds = %6, %2
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 18:                                               ; preds = %14, %35
@@ -5982,9 +1783,9 @@ define ptr @cy_set_elem_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
   br i1 %26, label %27, label %33
 
 27:                                               ; preds = %25
-  %28 = load ptr, ptr %0, align 8, !tbaa !45
+  %28 = load ptr, ptr %0, align 8, !tbaa !56
   %29 = getelementptr inbounds i8, ptr %0, i64 32
-  %30 = load i64, ptr %29, align 8, !tbaa !38
+  %30 = load i64, ptr %29, align 8, !tbaa !49
   %31 = mul nsw i64 %30, %20
   %32 = getelementptr inbounds i8, ptr %28, i64 %31
   br label %40
@@ -5998,7 +1799,7 @@ define ptr @cy_set_elem_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
   %37 = add nuw nsw i64 %20, 1
   %38 = icmp slt i64 %37, %12
   %39 = icmp eq i64 %37, %12
-  br i1 %39, label %40, label %18, !llvm.loop !50
+  br i1 %39, label %40, label %18, !llvm.loop !61
 
 40:                                               ; preds = %35, %10, %27
   %41 = phi i1 [ %19, %27 ], [ %13, %10 ], [ %38, %35 ]
@@ -6006,7 +1807,7 @@ define ptr @cy_set_elem_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
   br i1 %41, label %44, label %43
 
 43:                                               ; preds = %40
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 44:                                               ; preds = %40
@@ -6022,30 +1823,30 @@ define range(i64 0, 2) i64 @cy_set_contains(ptr noundef readonly %0, ptr noundef
   br i1 %6, label %8, label %7
 
 7:                                                ; preds = %2
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 8:                                                ; preds = %2
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #23
-  store i64 0, ptr %3, align 8, !tbaa !30
-  %9 = load ptr, ptr %0, align 8, !tbaa !45
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #24
+  store i64 0, ptr %3, align 8, !tbaa !41
+  %9 = load ptr, ptr %0, align 8, !tbaa !56
   %10 = getelementptr inbounds i8, ptr %0, i64 8
-  %11 = load ptr, ptr %10, align 8, !tbaa !46
+  %11 = load ptr, ptr %10, align 8, !tbaa !57
   %12 = getelementptr inbounds i8, ptr %0, i64 24
-  %13 = load i64, ptr %12, align 8, !tbaa !44
+  %13 = load i64, ptr %12, align 8, !tbaa !55
   %14 = getelementptr inbounds i8, ptr %0, i64 32
-  %15 = load i64, ptr %14, align 8, !tbaa !38
+  %15 = load i64, ptr %14, align 8, !tbaa !49
   %16 = getelementptr inbounds i8, ptr %0, i64 40
-  %17 = load i64, ptr %16, align 8, !tbaa !40
+  %17 = load i64, ptr %16, align 8, !tbaa !51
   %18 = getelementptr inbounds i8, ptr %0, i64 48
-  %19 = load ptr, ptr %18, align 8, !tbaa !41
+  %19 = load ptr, ptr %18, align 8, !tbaa !52
   %20 = getelementptr inbounds i8, ptr %0, i64 56
-  %21 = load ptr, ptr %20, align 8, !tbaa !42
+  %21 = load ptr, ptr %20, align 8, !tbaa !53
   %22 = call fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr noundef %9, ptr noundef %11, i64 noundef %13, i64 noundef %15, i64 noundef %17, ptr noundef %19, ptr noundef %21, ptr noundef nonnull %1, ptr noundef nonnull %3)
-  %23 = load i64, ptr %3, align 8, !tbaa !30
+  %23 = load i64, ptr %3, align 8, !tbaa !41
   %24 = icmp ne i64 %23, 0
   %25 = zext i1 %24 to i64
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #23
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #24
   ret i64 %25
 }
 
@@ -6058,57 +1859,57 @@ define range(i64 0, 2) i64 @cy_set_remove(ptr noundef %0, ptr noundef %1) local_
   br i1 %6, label %8, label %7
 
 7:                                                ; preds = %2
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 8:                                                ; preds = %2
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #23
-  store i64 0, ptr %3, align 8, !tbaa !30
-  %9 = load ptr, ptr %0, align 8, !tbaa !45
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #24
+  store i64 0, ptr %3, align 8, !tbaa !41
+  %9 = load ptr, ptr %0, align 8, !tbaa !56
   %10 = getelementptr inbounds i8, ptr %0, i64 8
-  %11 = load ptr, ptr %10, align 8, !tbaa !46
+  %11 = load ptr, ptr %10, align 8, !tbaa !57
   %12 = getelementptr inbounds i8, ptr %0, i64 24
-  %13 = load i64, ptr %12, align 8, !tbaa !44
+  %13 = load i64, ptr %12, align 8, !tbaa !55
   %14 = getelementptr inbounds i8, ptr %0, i64 32
-  %15 = load i64, ptr %14, align 8, !tbaa !38
+  %15 = load i64, ptr %14, align 8, !tbaa !49
   %16 = getelementptr inbounds i8, ptr %0, i64 40
-  %17 = load i64, ptr %16, align 8, !tbaa !40
+  %17 = load i64, ptr %16, align 8, !tbaa !51
   %18 = getelementptr inbounds i8, ptr %0, i64 48
-  %19 = load ptr, ptr %18, align 8, !tbaa !41
+  %19 = load ptr, ptr %18, align 8, !tbaa !52
   %20 = getelementptr inbounds i8, ptr %0, i64 56
-  %21 = load ptr, ptr %20, align 8, !tbaa !42
+  %21 = load ptr, ptr %20, align 8, !tbaa !53
   %22 = call fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr noundef %9, ptr noundef %11, i64 noundef %13, i64 noundef %15, i64 noundef %17, ptr noundef %19, ptr noundef %21, ptr noundef nonnull %1, ptr noundef nonnull %3)
-  %23 = load i64, ptr %3, align 8, !tbaa !30
+  %23 = load i64, ptr %3, align 8, !tbaa !41
   %24 = icmp eq i64 %23, 0
   br i1 %24, label %40, label %25
 
 25:                                               ; preds = %8
   %26 = getelementptr inbounds i8, ptr %0, i64 64
-  %27 = load ptr, ptr %26, align 8, !tbaa !43
+  %27 = load ptr, ptr %26, align 8, !tbaa !54
   %28 = icmp eq ptr %27, null
   br i1 %28, label %34, label %29
 
 29:                                               ; preds = %25
-  %30 = load ptr, ptr %0, align 8, !tbaa !45
-  %31 = load i64, ptr %14, align 8, !tbaa !38
+  %30 = load ptr, ptr %0, align 8, !tbaa !56
+  %31 = load i64, ptr %14, align 8, !tbaa !49
   %32 = mul nsw i64 %31, %22
   %33 = getelementptr inbounds i8, ptr %30, i64 %32
   tail call void %27(ptr noundef %33)
   br label %34
 
 34:                                               ; preds = %29, %25
-  %35 = load ptr, ptr %10, align 8, !tbaa !46
+  %35 = load ptr, ptr %10, align 8, !tbaa !57
   %36 = getelementptr inbounds i8, ptr %35, i64 %22
   store i8 2, ptr %36, align 1, !tbaa !6
   %37 = getelementptr inbounds i8, ptr %0, i64 16
-  %38 = load i64, ptr %37, align 8, !tbaa !48
+  %38 = load i64, ptr %37, align 8, !tbaa !59
   %39 = add nsw i64 %38, -1
-  store i64 %39, ptr %37, align 8, !tbaa !48
+  store i64 %39, ptr %37, align 8, !tbaa !59
   br label %40
 
 40:                                               ; preds = %8, %34
   %41 = phi i64 [ 1, %34 ], [ 0, %8 ]
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #23
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #24
   ret i64 %41
 }
 
@@ -6118,12 +1919,12 @@ define i64 @cy_set_len(ptr noundef readonly %0) local_unnamed_addr #2 {
   br i1 %2, label %3, label %4
 
 3:                                                ; preds = %1
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 4:                                                ; preds = %1
   %5 = getelementptr inbounds i8, ptr %0, i64 16
-  %6 = load i64, ptr %5, align 8, !tbaa !48
+  %6 = load i64, ptr %5, align 8, !tbaa !59
   ret i64 %6
 }
 
@@ -6133,32 +1934,32 @@ define noalias noundef ptr @cy_list_create(i64 noundef %0) local_unnamed_addr #2
   br i1 %2, label %3, label %4
 
 3:                                                ; preds = %1
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 4:                                                ; preds = %1
-  %5 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #24
+  %5 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
   %6 = icmp eq ptr %5, null
   br i1 %6, label %7, label %8
 
 7:                                                ; preds = %4
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 8:                                                ; preds = %4
   %9 = getelementptr inbounds i8, ptr %5, i64 24
   tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 8 dereferenceable(24) %5, i8 0, i64 24, i1 false)
-  store i64 %0, ptr %9, align 8, !tbaa !51
+  store i64 %0, ptr %9, align 8, !tbaa !62
   ret ptr %5
 }
 
 ; Function Attrs: mustprogress nounwind willreturn uwtable(sync)
-define void @cy_list_free(ptr noundef %0) local_unnamed_addr #14 {
+define void @cy_list_free(ptr noundef %0) local_unnamed_addr #16 {
   %2 = icmp eq ptr %0, null
   br i1 %2, label %5, label %3
 
 3:                                                ; preds = %1
-  %4 = load ptr, ptr %0, align 8, !tbaa !53
+  %4 = load ptr, ptr %0, align 8, !tbaa !64
   tail call void @free(ptr noundef %4)
   tail call void @free(ptr noundef %0)
   br label %5
@@ -6175,14 +1976,14 @@ define void @cy_list_append(ptr noundef %0, ptr noundef readonly %1) local_unnam
   br i1 %5, label %7, label %6
 
 6:                                                ; preds = %2
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 7:                                                ; preds = %2
   %8 = getelementptr inbounds i8, ptr %0, i64 8
-  %9 = load i64, ptr %8, align 8, !tbaa !54
+  %9 = load i64, ptr %8, align 8, !tbaa !65
   %10 = getelementptr inbounds i8, ptr %0, i64 16
-  %11 = load i64, ptr %10, align 8, !tbaa !55
+  %11 = load i64, ptr %10, align 8, !tbaa !66
   %12 = icmp eq i64 %9, %11
   br i1 %12, label %13, label %29
 
@@ -6195,37 +1996,37 @@ define void @cy_list_append(ptr noundef %0, ptr noundef readonly %1) local_unnam
   %17 = phi i64 [ %15, %13 ], [ %19, %16 ]
   %18 = icmp sgt i64 %17, %9
   %19 = shl nsw i64 %17, 1
-  br i1 %18, label %20, label %16, !llvm.loop !56
+  br i1 %18, label %20, label %16, !llvm.loop !67
 
 20:                                               ; preds = %16
-  %21 = load ptr, ptr %0, align 8, !tbaa !53
+  %21 = load ptr, ptr %0, align 8, !tbaa !64
   %22 = getelementptr inbounds i8, ptr %0, i64 24
-  %23 = load i64, ptr %22, align 8, !tbaa !51
+  %23 = load i64, ptr %22, align 8, !tbaa !62
   %24 = mul nsw i64 %23, %17
-  %25 = tail call ptr @realloc(ptr noundef %21, i64 noundef %24) #27
+  %25 = tail call ptr @realloc(ptr noundef %21, i64 noundef %24) #29
   %26 = icmp eq ptr %25, null
   br i1 %26, label %27, label %28
 
 27:                                               ; preds = %20
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 28:                                               ; preds = %20
-  store ptr %25, ptr %0, align 8, !tbaa !53
-  store i64 %17, ptr %10, align 8, !tbaa !55
+  store ptr %25, ptr %0, align 8, !tbaa !64
+  store i64 %17, ptr %10, align 8, !tbaa !66
   br label %29
 
 29:                                               ; preds = %28, %7
-  %30 = load ptr, ptr %0, align 8, !tbaa !53
-  %31 = load i64, ptr %8, align 8, !tbaa !54
+  %30 = load ptr, ptr %0, align 8, !tbaa !64
+  %31 = load i64, ptr %8, align 8, !tbaa !65
   %32 = getelementptr inbounds i8, ptr %0, i64 24
-  %33 = load i64, ptr %32, align 8, !tbaa !51
+  %33 = load i64, ptr %32, align 8, !tbaa !62
   %34 = mul nsw i64 %33, %31
   %35 = getelementptr inbounds i8, ptr %30, i64 %34
   tail call void @llvm.memcpy.p0.p0.i64(ptr align 1 %35, ptr nonnull align 1 %1, i64 %33, i1 false)
-  %36 = load i64, ptr %8, align 8, !tbaa !54
+  %36 = load i64, ptr %8, align 8, !tbaa !65
   %37 = add nsw i64 %36, 1
-  store i64 %37, ptr %8, align 8, !tbaa !54
+  store i64 %37, ptr %8, align 8, !tbaa !65
   ret void
 }
 
@@ -6238,18 +2039,18 @@ define ptr @cy_list_get_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
 
 6:                                                ; preds = %2
   %7 = getelementptr inbounds i8, ptr %0, i64 8
-  %8 = load i64, ptr %7, align 8, !tbaa !54
+  %8 = load i64, ptr %7, align 8, !tbaa !65
   %9 = icmp sgt i64 %8, %1
   br i1 %9, label %11, label %10
 
 10:                                               ; preds = %6, %2
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 11:                                               ; preds = %6
-  %12 = load ptr, ptr %0, align 8, !tbaa !53
+  %12 = load ptr, ptr %0, align 8, !tbaa !64
   %13 = getelementptr inbounds i8, ptr %0, i64 24
-  %14 = load i64, ptr %13, align 8, !tbaa !51
+  %14 = load i64, ptr %13, align 8, !tbaa !62
   %15 = mul nsw i64 %14, %1
   %16 = getelementptr inbounds i8, ptr %12, i64 %15
   ret ptr %16
@@ -6261,12 +2062,12 @@ define i64 @cy_list_len(ptr noundef readonly %0) local_unnamed_addr #2 {
   br i1 %2, label %3, label %4
 
 3:                                                ; preds = %1
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 4:                                                ; preds = %1
   %5 = getelementptr inbounds i8, ptr %0, i64 8
-  %6 = load i64, ptr %5, align 8, !tbaa !54
+  %6 = load i64, ptr %5, align 8, !tbaa !65
   ret i64 %6
 }
 
@@ -6278,12 +2079,12 @@ define noalias noundef ptr @cy_list_slice(ptr noundef readonly %0, i64 noundef %
   br i1 %9, label %10, label %11
 
 10:                                               ; preds = %6
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 11:                                               ; preds = %6
   %12 = getelementptr inbounds i8, ptr %0, i64 8
-  %13 = load i64, ptr %12, align 8, !tbaa !54
+  %13 = load i64, ptr %12, align 8, !tbaa !65
   %14 = icmp eq i64 %4, 0
   %15 = icmp sgt i64 %3, 0
   %16 = add nsw i64 %13, -1
@@ -6321,27 +2122,27 @@ define noalias noundef ptr @cy_list_slice(ptr noundef readonly %0, i64 noundef %
   %42 = phi i64 [ %31, %29 ], [ %37, %34 ]
   %43 = phi i64 [ %33, %29 ], [ %40, %34 ]
   %44 = getelementptr inbounds i8, ptr %0, i64 24
-  %45 = load i64, ptr %44, align 8, !tbaa !51
+  %45 = load i64, ptr %44, align 8, !tbaa !62
   %46 = icmp slt i64 %45, 1
   br i1 %46, label %47, label %48
 
 47:                                               ; preds = %41
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 48:                                               ; preds = %41
-  %49 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #24
+  %49 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
   %50 = icmp eq ptr %49, null
   br i1 %50, label %51, label %52
 
 51:                                               ; preds = %48
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 52:                                               ; preds = %48
   %53 = getelementptr inbounds i8, ptr %49, i64 24
   tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 8 dereferenceable(24) %49, i8 0, i64 24, i1 false)
-  store i64 %45, ptr %53, align 8, !tbaa !51
+  store i64 %45, ptr %53, align 8, !tbaa !62
   br i1 %15, label %59, label %54
 
 54:                                               ; preds = %52
@@ -6364,20 +2165,20 @@ define noalias noundef ptr @cy_list_slice(ptr noundef readonly %0, i64 noundef %
 
 64:                                               ; preds = %61, %90
   %65 = phi i64 [ %42, %61 ], [ %95, %90 ]
-  %66 = load ptr, ptr %0, align 8, !tbaa !53
-  %67 = load i64, ptr %44, align 8, !tbaa !51
+  %66 = load ptr, ptr %0, align 8, !tbaa !64
+  %67 = load i64, ptr %44, align 8, !tbaa !62
   %68 = mul nsw i64 %67, %65
   %69 = getelementptr inbounds i8, ptr %66, i64 %68
   %70 = icmp eq ptr %66, null
   br i1 %70, label %71, label %72
 
 71:                                               ; preds = %64
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 72:                                               ; preds = %64
-  %73 = load i64, ptr %62, align 8, !tbaa !54
-  %74 = load i64, ptr %63, align 8, !tbaa !55
+  %73 = load i64, ptr %62, align 8, !tbaa !65
+  %74 = load i64, ptr %63, align 8, !tbaa !66
   %75 = icmp eq i64 %73, %74
   br i1 %75, label %76, label %90
 
@@ -6390,51 +2191,51 @@ define noalias noundef ptr @cy_list_slice(ptr noundef readonly %0, i64 noundef %
   %80 = phi i64 [ %78, %76 ], [ %82, %79 ]
   %81 = icmp sgt i64 %80, %73
   %82 = shl nsw i64 %80, 1
-  br i1 %81, label %83, label %79, !llvm.loop !56
+  br i1 %81, label %83, label %79, !llvm.loop !67
 
 83:                                               ; preds = %79
-  %84 = load ptr, ptr %49, align 8, !tbaa !53
+  %84 = load ptr, ptr %49, align 8, !tbaa !64
   %85 = mul nsw i64 %80, %45
-  %86 = tail call ptr @realloc(ptr noundef %84, i64 noundef %85) #27
+  %86 = tail call ptr @realloc(ptr noundef %84, i64 noundef %85) #29
   %87 = icmp eq ptr %86, null
   br i1 %87, label %88, label %89
 
 88:                                               ; preds = %83
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 89:                                               ; preds = %83
-  store ptr %86, ptr %49, align 8, !tbaa !53
-  store i64 %80, ptr %63, align 8, !tbaa !55
+  store ptr %86, ptr %49, align 8, !tbaa !64
+  store i64 %80, ptr %63, align 8, !tbaa !66
   br label %90
 
 90:                                               ; preds = %72, %89
-  %91 = load ptr, ptr %49, align 8, !tbaa !53
+  %91 = load ptr, ptr %49, align 8, !tbaa !64
   %92 = mul nsw i64 %73, %45
   %93 = getelementptr inbounds i8, ptr %91, i64 %92
   tail call void @llvm.memcpy.p0.p0.i64(ptr align 1 %93, ptr nonnull readonly align 1 %69, i64 %45, i1 false)
   %94 = add nsw i64 %73, 1
-  store i64 %94, ptr %62, align 8, !tbaa !54
+  store i64 %94, ptr %62, align 8, !tbaa !65
   %95 = add nsw i64 %65, %3
   %96 = icmp slt i64 %95, %43
-  br i1 %96, label %64, label %130, !llvm.loop !57
+  br i1 %96, label %64, label %130, !llvm.loop !68
 
 97:                                               ; preds = %56, %123
   %98 = phi i64 [ %42, %56 ], [ %128, %123 ]
-  %99 = load ptr, ptr %0, align 8, !tbaa !53
-  %100 = load i64, ptr %44, align 8, !tbaa !51
+  %99 = load ptr, ptr %0, align 8, !tbaa !64
+  %100 = load i64, ptr %44, align 8, !tbaa !62
   %101 = mul nsw i64 %100, %98
   %102 = getelementptr inbounds i8, ptr %99, i64 %101
   %103 = icmp eq ptr %99, null
   br i1 %103, label %104, label %105
 
 104:                                              ; preds = %97
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 105:                                              ; preds = %97
-  %106 = load i64, ptr %57, align 8, !tbaa !54
-  %107 = load i64, ptr %58, align 8, !tbaa !55
+  %106 = load i64, ptr %57, align 8, !tbaa !65
+  %107 = load i64, ptr %58, align 8, !tbaa !66
   %108 = icmp eq i64 %106, %107
   br i1 %108, label %109, label %123
 
@@ -6447,34 +2248,34 @@ define noalias noundef ptr @cy_list_slice(ptr noundef readonly %0, i64 noundef %
   %113 = phi i64 [ %111, %109 ], [ %115, %112 ]
   %114 = icmp sgt i64 %113, %106
   %115 = shl nsw i64 %113, 1
-  br i1 %114, label %116, label %112, !llvm.loop !56
+  br i1 %114, label %116, label %112, !llvm.loop !67
 
 116:                                              ; preds = %112
-  %117 = load ptr, ptr %49, align 8, !tbaa !53
+  %117 = load ptr, ptr %49, align 8, !tbaa !64
   %118 = mul nsw i64 %113, %45
-  %119 = tail call ptr @realloc(ptr noundef %117, i64 noundef %118) #27
+  %119 = tail call ptr @realloc(ptr noundef %117, i64 noundef %118) #29
   %120 = icmp eq ptr %119, null
   br i1 %120, label %121, label %122
 
 121:                                              ; preds = %116
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 122:                                              ; preds = %116
-  store ptr %119, ptr %49, align 8, !tbaa !53
-  store i64 %113, ptr %58, align 8, !tbaa !55
+  store ptr %119, ptr %49, align 8, !tbaa !64
+  store i64 %113, ptr %58, align 8, !tbaa !66
   br label %123
 
 123:                                              ; preds = %105, %122
-  %124 = load ptr, ptr %49, align 8, !tbaa !53
+  %124 = load ptr, ptr %49, align 8, !tbaa !64
   %125 = mul nsw i64 %106, %45
   %126 = getelementptr inbounds i8, ptr %124, i64 %125
   tail call void @llvm.memcpy.p0.p0.i64(ptr align 1 %126, ptr nonnull readonly align 1 %102, i64 %45, i1 false)
   %127 = add nsw i64 %106, 1
-  store i64 %127, ptr %57, align 8, !tbaa !54
+  store i64 %127, ptr %57, align 8, !tbaa !65
   %128 = add nsw i64 %98, %3
   %129 = icmp sgt i64 %128, %43
-  br i1 %129, label %97, label %130, !llvm.loop !58
+  br i1 %129, label %97, label %130, !llvm.loop !69
 
 130:                                              ; preds = %123, %90, %54, %59
   ret ptr %49
@@ -6489,21 +2290,21 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
 
 11:                                               ; preds = %7
   %12 = getelementptr inbounds i8, ptr %0, i64 24
-  %13 = load i64, ptr %12, align 8, !tbaa !51
+  %13 = load i64, ptr %12, align 8, !tbaa !62
   %14 = getelementptr inbounds i8, ptr %6, i64 24
-  %15 = load i64, ptr %14, align 8, !tbaa !51
+  %15 = load i64, ptr %14, align 8, !tbaa !62
   %16 = icmp ne i64 %13, %15
   %17 = icmp eq i64 %3, 0
   %18 = or i1 %17, %16
   br i1 %18, label %19, label %20
 
 19:                                               ; preds = %11, %7
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 20:                                               ; preds = %11
   %21 = getelementptr inbounds i8, ptr %0, i64 8
-  %22 = load i64, ptr %21, align 8, !tbaa !54
+  %22 = load i64, ptr %21, align 8, !tbaa !65
   %23 = icmp eq i64 %4, 0
   %24 = icmp sgt i64 %3, 0
   %25 = add nsw i64 %22, -1
@@ -6541,22 +2342,22 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
   %51 = phi i64 [ %40, %38 ], [ %46, %43 ]
   %52 = phi i64 [ %42, %38 ], [ %49, %43 ]
   %53 = getelementptr inbounds i8, ptr %6, i64 8
-  %54 = load i64, ptr %53, align 8, !tbaa !54
+  %54 = load i64, ptr %53, align 8, !tbaa !65
   %55 = icmp sgt i64 %54, 0
   br i1 %55, label %56, label %63
 
 56:                                               ; preds = %50
   %57 = mul nsw i64 %54, %15
-  %58 = tail call ptr @malloc(i64 noundef %57) #24
+  %58 = tail call ptr @malloc(i64 noundef %57) #25
   %59 = icmp eq ptr %58, null
   br i1 %59, label %60, label %61
 
 60:                                               ; preds = %56
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 61:                                               ; preds = %56
-  %62 = load ptr, ptr %6, align 8, !tbaa !53
+  %62 = load ptr, ptr %6, align 8, !tbaa !64
   tail call void @llvm.memcpy.p0.p0.i64(ptr nonnull align 1 %58, ptr align 1 %62, i64 %57, i1 false)
   br label %63
 
@@ -6582,7 +2383,7 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
   %74 = add nuw nsw i64 %73, 1
   %75 = add nsw i64 %72, %3
   %76 = icmp slt i64 %75, %52
-  br i1 %76, label %71, label %83, !llvm.loop !59
+  br i1 %76, label %71, label %83, !llvm.loop !70
 
 77:                                               ; preds = %67, %77
   %78 = phi i64 [ %81, %77 ], [ %51, %67 ]
@@ -6590,7 +2391,7 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
   %80 = add nuw nsw i64 %79, 1
   %81 = add nsw i64 %78, %3
   %82 = icmp sgt i64 %81, %52
-  br i1 %82, label %77, label %83, !llvm.loop !60
+  br i1 %82, label %77, label %83, !llvm.loop !71
 
 83:                                               ; preds = %77, %71, %67, %69
   %84 = phi i64 [ 0, %69 ], [ 0, %67 ], [ %74, %71 ], [ %80, %77 ]
@@ -6598,20 +2399,20 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
   br i1 %85, label %86, label %89
 
 86:                                               ; preds = %83
-  %87 = load i64, ptr %53, align 8, !tbaa !54
+  %87 = load i64, ptr %53, align 8, !tbaa !65
   %88 = icmp sgt i64 %87, 0
   br i1 %88, label %90, label %144
 
 89:                                               ; preds = %83
   tail call void @free(ptr noundef %64)
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 90:                                               ; preds = %86, %90
   %91 = phi i64 [ %99, %90 ], [ 0, %86 ]
   %92 = phi i64 [ %100, %90 ], [ %51, %86 ]
-  %93 = load ptr, ptr %0, align 8, !tbaa !53
-  %94 = load i64, ptr %12, align 8, !tbaa !51
+  %93 = load ptr, ptr %0, align 8, !tbaa !64
+  %94 = load i64, ptr %12, align 8, !tbaa !62
   %95 = mul nsw i64 %94, %92
   %96 = getelementptr inbounds i8, ptr %93, i64 %95
   %97 = mul nsw i64 %94, %91
@@ -6619,9 +2420,9 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
   tail call void @llvm.memcpy.p0.p0.i64(ptr align 1 %96, ptr align 1 %98, i64 %94, i1 false)
   %99 = add nuw nsw i64 %91, 1
   %100 = add nsw i64 %92, %3
-  %101 = load i64, ptr %53, align 8, !tbaa !54
+  %101 = load i64, ptr %53, align 8, !tbaa !65
   %102 = icmp slt i64 %99, %101
-  br i1 %102, label %90, label %144, !llvm.loop !61
+  br i1 %102, label %90, label %144, !llvm.loop !72
 
 103:                                              ; preds = %63
   %104 = tail call i64 @llvm.smax.i64(i64 %52, i64 %51)
@@ -6629,7 +2430,7 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
   %106 = sub i64 %105, %104
   %107 = add nsw i64 %106, %54
   %108 = getelementptr inbounds i8, ptr %0, i64 16
-  %109 = load i64, ptr %108, align 8, !tbaa !55
+  %109 = load i64, ptr %108, align 8, !tbaa !66
   %110 = icmp slt i64 %109, %107
   br i1 %110, label %111, label %125
 
@@ -6642,50 +2443,50 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
   %115 = phi i64 [ %113, %111 ], [ %117, %114 ]
   %116 = icmp slt i64 %115, %107
   %117 = shl nsw i64 %115, 1
-  br i1 %116, label %114, label %118, !llvm.loop !56
+  br i1 %116, label %114, label %118, !llvm.loop !67
 
 118:                                              ; preds = %114
-  %119 = load ptr, ptr %0, align 8, !tbaa !53
+  %119 = load ptr, ptr %0, align 8, !tbaa !64
   %120 = mul nsw i64 %115, %13
-  %121 = tail call ptr @realloc(ptr noundef %119, i64 noundef %120) #27
+  %121 = tail call ptr @realloc(ptr noundef %119, i64 noundef %120) #29
   %122 = icmp eq ptr %121, null
   br i1 %122, label %123, label %124
 
 123:                                              ; preds = %118
-  tail call void @abort() #25
+  tail call void @abort() #27
   unreachable
 
 124:                                              ; preds = %118
-  store ptr %121, ptr %0, align 8, !tbaa !53
-  store i64 %115, ptr %108, align 8, !tbaa !55
+  store ptr %121, ptr %0, align 8, !tbaa !64
+  store i64 %115, ptr %108, align 8, !tbaa !66
   br label %125
 
 125:                                              ; preds = %103, %124
-  %126 = load ptr, ptr %0, align 8, !tbaa !53
-  %127 = load i64, ptr %12, align 8, !tbaa !51
+  %126 = load ptr, ptr %0, align 8, !tbaa !64
+  %127 = load i64, ptr %12, align 8, !tbaa !62
   %128 = mul nsw i64 %127, %51
   %129 = getelementptr inbounds i8, ptr %126, i64 %128
   %130 = mul nsw i64 %127, %104
   %131 = getelementptr inbounds i8, ptr %126, i64 %130
-  %132 = load i64, ptr %21, align 8, !tbaa !54
+  %132 = load i64, ptr %21, align 8, !tbaa !65
   %133 = sub nsw i64 %132, %104
-  %134 = load i64, ptr %53, align 8, !tbaa !54
+  %134 = load i64, ptr %53, align 8, !tbaa !65
   %135 = mul nsw i64 %134, %127
   %136 = getelementptr inbounds i8, ptr %129, i64 %135
   %137 = mul nsw i64 %133, %127
   tail call void @llvm.memmove.p0.p0.i64(ptr align 1 %136, ptr align 1 %131, i64 %137, i1 false)
-  %138 = load i64, ptr %53, align 8, !tbaa !54
+  %138 = load i64, ptr %53, align 8, !tbaa !65
   %139 = icmp sgt i64 %138, 0
   br i1 %139, label %140, label %143
 
 140:                                              ; preds = %125
-  %141 = load i64, ptr %12, align 8, !tbaa !51
+  %141 = load i64, ptr %12, align 8, !tbaa !62
   %142 = mul nsw i64 %141, %138
   tail call void @llvm.memcpy.p0.p0.i64(ptr align 1 %129, ptr align 1 %64, i64 %142, i1 false)
   br label %143
 
 143:                                              ; preds = %140, %125
-  store i64 %107, ptr %21, align 8, !tbaa !54
+  store i64 %107, ptr %21, align 8, !tbaa !65
   br label %144
 
 144:                                              ; preds = %90, %86, %143
@@ -6697,7 +2498,7 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
 declare void @llvm.memmove.p0.p0.i64(ptr nocapture writeonly, ptr nocapture readonly, i64, i1 immarg) #10
 
 ; Function Attrs: mustprogress nofree nounwind willreturn memory(inaccessiblemem: readwrite) uwtable(sync)
-define noalias noundef ptr @cy_alloc(i64 noundef %0, i64 noundef %1) local_unnamed_addr #15 {
+define noalias noundef ptr @cy_alloc(i64 noundef %0, i64 noundef %1) local_unnamed_addr #17 {
   %3 = icmp slt i64 %0, 1
   %4 = icmp slt i64 %1, 1
   %5 = or i1 %3, %4
@@ -6705,7 +2506,7 @@ define noalias noundef ptr @cy_alloc(i64 noundef %0, i64 noundef %1) local_unnam
 
 6:                                                ; preds = %2
   %7 = mul i64 %1, %0
-  %8 = tail call ptr @malloc(i64 noundef %7) #24
+  %8 = tail call ptr @malloc(i64 noundef %7) #25
   br label %9
 
 9:                                                ; preds = %2, %6
@@ -6714,7 +2515,7 @@ define noalias noundef ptr @cy_alloc(i64 noundef %0, i64 noundef %1) local_unnam
 }
 
 ; Function Attrs: mustprogress nounwind willreturn memory(argmem: readwrite, inaccessiblemem: readwrite) uwtable(sync)
-define void @cy_dealloc(ptr nocapture noundef %0) local_unnamed_addr #16 {
+define void @cy_dealloc(ptr nocapture noundef %0) local_unnamed_addr #18 {
   tail call void @free(ptr noundef %0)
   ret void
 }
@@ -6743,46 +2544,43 @@ define ptr @cy_vref_vtable([2 x i64] %0) local_unnamed_addr #9 {
 }
 
 ; Function Attrs: mustprogress noreturn nounwind uwtable(sync)
-define void @cy_panic_null_ref() local_unnamed_addr #17 {
-  tail call void @abort() #25
+define void @cy_panic_null_ref() local_unnamed_addr #19 {
+  tail call void @abort() #27
   unreachable
 }
 
 ; Function Attrs: mustprogress nofree nounwind willreturn allockind("alloc,zeroed") allocsize(0,1) memory(inaccessiblemem: readwrite)
-declare noalias noundef ptr @calloc(i64 noundef, i64 noundef) local_unnamed_addr #18
+declare noalias noundef ptr @calloc(i64 noundef, i64 noundef) local_unnamed_addr #20
 
 ; Function Attrs: mustprogress nofree nounwind willreturn memory(argmem: read)
-declare i32 @memcmp(ptr nocapture noundef, ptr nocapture noundef, i64 noundef) local_unnamed_addr #19
+declare i32 @memcmp(ptr nocapture noundef, ptr nocapture noundef, i64 noundef) local_unnamed_addr #21
 
 ; Function Attrs: mustprogress nounwind willreturn allockind("realloc") allocsize(1) memory(argmem: readwrite, inaccessiblemem: readwrite)
-declare noalias noundef ptr @realloc(ptr allocptr nocapture noundef, i64 noundef) local_unnamed_addr #20
+declare noalias noundef ptr @realloc(ptr allocptr nocapture noundef, i64 noundef) local_unnamed_addr #22
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i32 @llvm.smax.i32(i32, i32) #21
+declare i32 @llvm.smax.i32(i32, i32) #23
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i64 @llvm.umax.i64(i64, i64) #21
+declare i64 @llvm.umax.i64(i64, i64) #23
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i64 @llvm.abs.i64(i64, i1 immarg) #21
+declare i64 @llvm.abs.i64(i64, i1 immarg) #23
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i8 @llvm.abs.i8(i8, i1 immarg) #21
+declare i8 @llvm.abs.i8(i8, i1 immarg) #23
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i16 @llvm.abs.i16(i16, i1 immarg) #21
+declare i16 @llvm.abs.i16(i16, i1 immarg) #23
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i32 @llvm.abs.i32(i32, i1 immarg) #21
-
-; Function Attrs: nocallback nofree nounwind willreturn memory(argmem: write)
-declare void @llvm.memset.p0.i64(ptr nocapture writeonly, i8, i64, i1 immarg) #22
+declare i32 @llvm.abs.i32(i32, i1 immarg) #23
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i64 @llvm.smax.i64(i64, i64) #21
+declare i64 @llvm.smax.i64(i64, i64) #23
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i64 @llvm.smin.i64(i64, i64) #21
+declare i64 @llvm.smin.i64(i64, i64) #23
 
 attributes #0 = { mustprogress uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
 attributes #1 = { "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
@@ -6795,23 +2593,25 @@ attributes #7 = { mustprogress nofree nounwind willreturn allockind("alloc,unini
 attributes #8 = { nofree nounwind "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
 attributes #9 = { mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
 attributes #10 = { mustprogress nocallback nofree nounwind willreturn memory(argmem: readwrite) }
-attributes #11 = { mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none) }
-attributes #12 = { cold noreturn nounwind "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #13 = { mustprogress nounwind willreturn allockind("free") memory(argmem: readwrite, inaccessiblemem: readwrite) "alloc-family"="malloc" "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #14 = { mustprogress nounwind willreturn uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #15 = { mustprogress nofree nounwind willreturn memory(inaccessiblemem: readwrite) uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #16 = { mustprogress nounwind willreturn memory(argmem: readwrite, inaccessiblemem: readwrite) uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #17 = { mustprogress noreturn nounwind uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #18 = { mustprogress nofree nounwind willreturn allockind("alloc,zeroed") allocsize(0,1) memory(inaccessiblemem: readwrite) "alloc-family"="malloc" "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #19 = { mustprogress nofree nounwind willreturn memory(argmem: read) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #20 = { mustprogress nounwind willreturn allockind("realloc") allocsize(1) memory(argmem: readwrite, inaccessiblemem: readwrite) "alloc-family"="malloc" "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #21 = { nocallback nofree nosync nounwind speculatable willreturn memory(none) }
-attributes #22 = { nocallback nofree nounwind willreturn memory(argmem: write) }
-attributes #23 = { nounwind }
-attributes #24 = { allocsize(0) }
-attributes #25 = { cold noreturn nounwind }
-attributes #26 = { allocsize(0,1) }
-attributes #27 = { allocsize(1) }
+attributes #11 = { mustprogress noreturn uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #12 = { mustprogress nocallback nofree nounwind willreturn memory(argmem: write) }
+attributes #13 = { mustprogress nofree norecurse nosync nounwind willreturn memory(argmem: read) uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #14 = { cold noreturn nounwind "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #15 = { mustprogress nounwind willreturn allockind("free") memory(argmem: readwrite, inaccessiblemem: readwrite) "alloc-family"="malloc" "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #16 = { mustprogress nounwind willreturn uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #17 = { mustprogress nofree nounwind willreturn memory(inaccessiblemem: readwrite) uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #18 = { mustprogress nounwind willreturn memory(argmem: readwrite, inaccessiblemem: readwrite) uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #19 = { mustprogress noreturn nounwind uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #20 = { mustprogress nofree nounwind willreturn allockind("alloc,zeroed") allocsize(0,1) memory(inaccessiblemem: readwrite) "alloc-family"="malloc" "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #21 = { mustprogress nofree nounwind willreturn memory(argmem: read) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #22 = { mustprogress nounwind willreturn allockind("realloc") allocsize(1) memory(argmem: readwrite, inaccessiblemem: readwrite) "alloc-family"="malloc" "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #23 = { nocallback nofree nosync nounwind speculatable willreturn memory(none) }
+attributes #24 = { nounwind }
+attributes #25 = { allocsize(0) }
+attributes #26 = { noreturn }
+attributes #27 = { cold noreturn nounwind }
+attributes #28 = { allocsize(0,1) }
+attributes #29 = { allocsize(1) }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !llvm.ident = !{!5}
@@ -6829,52 +2629,63 @@ attributes #27 = { allocsize(1) }
 !10 = !{!"llvm.loop.mustprogress"}
 !11 = !{!"llvm.loop.unroll.disable"}
 !12 = distinct !{!12, !10, !11}
-!13 = !{!14, !16, i64 40}
-!14 = !{!"_ZTS14cy_dict_impl_t", !15, i64 0, !15, i64 8, !15, i64 16, !16, i64 24, !16, i64 32, !16, i64 40, !16, i64 48, !16, i64 56, !15, i64 64, !15, i64 72, !15, i64 80}
-!15 = !{!"any pointer", !7, i64 0}
-!16 = !{!"long long", !7, i64 0}
-!17 = !{!14, !16, i64 48}
-!18 = !{!14, !16, i64 56}
-!19 = !{!14, !15, i64 64}
-!20 = !{!14, !15, i64 72}
-!21 = !{!14, !15, i64 80}
-!22 = !{!14, !16, i64 32}
-!23 = !{!14, !15, i64 0}
-!24 = !{!14, !15, i64 8}
-!25 = !{!14, !15, i64 16}
-!26 = distinct !{!26, !10, !11}
-!27 = !{!14, !16, i64 24}
-!28 = distinct !{!28, !10, !11}
-!29 = distinct !{!29, !10, !11}
-!30 = !{!16, !16, i64 0}
-!31 = !{!32, !15, i64 0}
-!32 = !{!"_ZTS12cy_str_key_t", !15, i64 0, !16, i64 8}
-!33 = !{!32, !16, i64 8}
-!34 = distinct !{!34, !10, !11}
-!35 = distinct !{!35, !10, !11}
-!36 = distinct !{!36, !10, !11}
+!13 = !{!14, !15, i64 0}
+!14 = !{!"_ZTS22cy_eh_exception_object", !15, i64 0, !16, i64 8, !17, i64 24}
+!15 = !{!"long long", !7, i64 0}
+!16 = !{!"_ZTSN22cy_eh_exception_objectUt_E", !17, i64 0, !15, i64 8}
+!17 = !{!"any pointer", !7, i64 0}
+!18 = !{!19, !15, i64 0}
+!19 = !{!"_ZTS20cy_runtime_exception", !15, i64 0, !17, i64 8, !15, i64 16, !17, i64 24}
+!20 = !{!14, !17, i64 8}
+!21 = !{!19, !17, i64 8}
+!22 = !{!14, !15, i64 16}
+!23 = !{!19, !15, i64 16}
+!24 = !{!14, !17, i64 24}
+!25 = !{!19, !17, i64 24}
+!26 = !{!27, !15, i64 40}
+!27 = !{!"_ZTS14cy_dict_impl_t", !17, i64 0, !17, i64 8, !17, i64 16, !15, i64 24, !15, i64 32, !15, i64 40, !15, i64 48, !15, i64 56, !17, i64 64, !17, i64 72, !17, i64 80}
+!28 = !{!27, !15, i64 48}
+!29 = !{!27, !15, i64 56}
+!30 = !{!27, !17, i64 64}
+!31 = !{!27, !17, i64 72}
+!32 = !{!27, !17, i64 80}
+!33 = !{!27, !15, i64 32}
+!34 = !{!27, !17, i64 0}
+!35 = !{!27, !17, i64 8}
+!36 = !{!27, !17, i64 16}
 !37 = distinct !{!37, !10, !11}
-!38 = !{!39, !16, i64 32}
-!39 = !{!"_ZTS13cy_set_impl_t", !15, i64 0, !15, i64 8, !16, i64 16, !16, i64 24, !16, i64 32, !16, i64 40, !15, i64 48, !15, i64 56, !15, i64 64}
-!40 = !{!39, !16, i64 40}
-!41 = !{!39, !15, i64 48}
-!42 = !{!39, !15, i64 56}
-!43 = !{!39, !15, i64 64}
-!44 = !{!39, !16, i64 24}
-!45 = !{!39, !15, i64 0}
-!46 = !{!39, !15, i64 8}
+!38 = !{!27, !15, i64 24}
+!39 = distinct !{!39, !10, !11}
+!40 = distinct !{!40, !10, !11}
+!41 = !{!15, !15, i64 0}
+!42 = !{!43, !17, i64 0}
+!43 = !{!"_ZTS12cy_str_key_t", !17, i64 0, !15, i64 8}
+!44 = !{!43, !15, i64 8}
+!45 = distinct !{!45, !10, !11}
+!46 = distinct !{!46, !10, !11}
 !47 = distinct !{!47, !10, !11}
-!48 = !{!39, !16, i64 16}
-!49 = distinct !{!49, !10, !11}
-!50 = distinct !{!50, !10, !11}
-!51 = !{!52, !16, i64 24}
-!52 = !{!"_ZTS14cy_list_impl_t", !15, i64 0, !16, i64 8, !16, i64 16, !16, i64 24}
-!53 = !{!52, !15, i64 0}
-!54 = !{!52, !16, i64 8}
-!55 = !{!52, !16, i64 16}
-!56 = distinct !{!56, !10, !11}
-!57 = distinct !{!57, !10, !11}
+!48 = distinct !{!48, !10, !11}
+!49 = !{!50, !15, i64 32}
+!50 = !{!"_ZTS13cy_set_impl_t", !17, i64 0, !17, i64 8, !15, i64 16, !15, i64 24, !15, i64 32, !15, i64 40, !17, i64 48, !17, i64 56, !17, i64 64}
+!51 = !{!50, !15, i64 40}
+!52 = !{!50, !17, i64 48}
+!53 = !{!50, !17, i64 56}
+!54 = !{!50, !17, i64 64}
+!55 = !{!50, !15, i64 24}
+!56 = !{!50, !17, i64 0}
+!57 = !{!50, !17, i64 8}
 !58 = distinct !{!58, !10, !11}
-!59 = distinct !{!59, !10, !11}
+!59 = !{!50, !15, i64 16}
 !60 = distinct !{!60, !10, !11}
 !61 = distinct !{!61, !10, !11}
+!62 = !{!63, !15, i64 24}
+!63 = !{!"_ZTS14cy_list_impl_t", !17, i64 0, !15, i64 8, !15, i64 16, !15, i64 24}
+!64 = !{!63, !17, i64 0}
+!65 = !{!63, !15, i64 8}
+!66 = !{!63, !15, i64 16}
+!67 = distinct !{!67, !10, !11}
+!68 = distinct !{!68, !10, !11}
+!69 = distinct !{!69, !10, !11}
+!70 = distinct !{!70, !10, !11}
+!71 = distinct !{!71, !10, !11}
+!72 = distinct !{!72, !10, !11}

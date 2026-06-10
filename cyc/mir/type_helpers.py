@@ -361,11 +361,31 @@ class MirTypeHelperMixin:
 
     def _primitive_binop_target(self, expr: HirBinOp):
         method_name = self._get_operator_method(expr.op)
-        if method_name not in {'__add__', '__sub__', '__mul__', '__truncdiv__', '__div__', '__mod__'}:
+        if method_name not in {
+            '__add__',
+            '__sub__',
+            '__mul__',
+            '__truncdiv__',
+            '__div__',
+            '__mod__',
+            '__and__',
+            '__or__',
+            '__xor__',
+            '__lshift__',
+            '__rshift__',
+            '__eq__',
+            '__ne__',
+            '__lt__',
+            '__le__',
+            '__gt__',
+            '__ge__',
+        }:
             return None
         left_type = self._primitive_type_name(expr.left.resolved_type)
         right_type = self._primitive_type_name(expr.right.resolved_type)
         if left_type is None or right_type is None:
+            return None
+        if left_type == "str" or right_type == "str":
             return None
         target = self._grounding.primitive_method_function(left_type, method_name, (right_type,))
         if target is False or target is None:

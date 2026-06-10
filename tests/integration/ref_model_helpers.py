@@ -45,7 +45,7 @@ def ir_function(ir: str, name: str) -> str:
         define_start = ir.index("define ", start)
         line_end = ir.index("\n", define_start)
         header = ir[define_start:line_end]
-        if f'@"{name}"' in header:
+        if f'@"{name}"' in header or f"@{name}" in header:
             next_define = ir.find("\ndefine ", line_end)
             if next_define == -1:
                 return ir[define_start:]

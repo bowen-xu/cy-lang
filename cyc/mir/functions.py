@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from dataclasses import fields, is_dataclass
+
+from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
 from cyc.grounding.grounding_space import grounding_for_module
+from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.class_layout import ordered_class_field_names
 from cyc.hir.nodes import (
     HirAssign,
     HirClass,
+    HirCall,
+    HirExpression,
     HirFor,
     HirFunction,
     HirIf,
@@ -15,6 +21,10 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirParam,
     HirProtocol,
+    HirPrimitiveType,
+    HirRaise,
+    HirType,
+    HirTypeObjectType,
     HirRefType,
     HirTry,
     HirTupleLiteral,
@@ -24,7 +34,10 @@ from cyc.hir.nodes import (
     HirWhile,
 )
 from cyc.hir.protocol_defaults import protocol_default_function
+from cyc.mir.eh import DEFAULT_EH_PERSONALITY
 from cyc.mir.exception_abi import (
+    DEFAULT_EXCEPTION_LOWERING_MODE,
+    ExceptionLoweringMode,
     EXCEPTION_OBJECT_FIELDS,
     EXCEPTION_STATE_FIELDS,
     ExceptionStateSlots,
@@ -36,6 +49,7 @@ from cyc.mir.exception_abi import (
     hidden_exception_param_vars,
     method_uses_exception_abi,
     patch_exception_abi_calls,
+    uses_explicit_exception_state_abi,
 )
 from cyc.mir.ir import MirFunction, MirInstr, MirModule, MirOperand, MirVar, Opcode
 
@@ -81,6 +95,7 @@ class FunctionLoweringMixin:
         self._nested_functions = []
         self._lowered_protocol_default_names = set()
         self._module_global_decls = self._collect_module_global_decls(hir_module)
+        self._zero_cost_exceptions_enabled = self._module_supports_zero_cost_fast_path(hir_module)
         self._exception_abi_function_names = self._collect_exception_abi_function_names(hir_module)
         mir = MirModule(name=hir_module.name)
         mir.global_vars.extend(self._collect_module_globals(hir_module))
@@ -124,6 +139,7 @@ class FunctionLoweringMixin:
 
     def _collect_exception_abi_function_names(self, hir_module: HirModule) -> set[str]:
         names: set[str] = set()
+        functions: list[HirFunction] = []
         for decl in hir_module.declarations:
             if not isinstance(decl, HirFunction):
                 if isinstance(decl, HirClass):
@@ -140,15 +156,29 @@ class FunctionLoweringMixin:
                             continue
                         if self._is_duck_param_template(member):
                             continue
+                        if self._function_exception_lowering_mode(member) == ExceptionLoweringMode.ZERO_COST:
+                            continue
                         if method_uses_exception_abi(member):
                             names.add(f"{decl.name}__{member.name}")
+                            functions.append(member)
                 elif isinstance(decl, HirProtocol):
                     for method in getattr(decl, "_all_methods", decl.methods):
                         default_func = protocol_default_function(decl, method)
-                        if default_func is not None and function_uses_exception_abi(default_func):
+                        if (
+                            default_func is not None
+                            and self._function_exception_lowering_mode(default_func) != ExceptionLoweringMode.ZERO_COST
+                            and function_uses_exception_abi(default_func)
+                        ):
                             names.add(default_func.name)
+                            functions.append(default_func)
+                continue
+            if decl.name == "main" and self._function_exception_lowering_mode(decl) != ExceptionLoweringMode.ZERO_COST:
+                functions.append(decl)
+            if self._function_exception_lowering_mode(decl) == ExceptionLoweringMode.ZERO_COST:
+                functions.append(decl)
                 continue
             if not function_uses_exception_abi(decl):
+                functions.append(decl)
                 continue
             if getattr(decl, '_owner_class_name', None) or self._is_class_member_alias(decl):
                 continue
@@ -163,7 +193,50 @@ class FunctionLoweringMixin:
             if self._is_duck_param_template(decl):
                 continue
             names.add(decl.name)
+            functions.append(decl)
+        roots = set(names)
+        roots.update(
+            self._lowered_function_name(func)
+            for func in functions
+            if func.name == "main" and self._function_exception_lowering_mode(func) != ExceptionLoweringMode.ZERO_COST
+        )
+        self._close_exception_abi_call_graph(names, functions, roots)
         return names
+
+    def _close_exception_abi_call_graph(
+        self,
+        names: set[str],
+        functions: list[HirFunction],
+        roots: set[str],
+    ) -> None:
+        changed = True
+        while changed:
+            changed = False
+            for func in functions:
+                caller_name = self._lowered_function_name(func)
+                if caller_name not in roots:
+                    continue
+                for callee in self._direct_called_functions(func):
+                    callee_name = self._lowered_function_name(callee)
+                    if callee_name in names or not function_uses_exception_abi(callee):
+                        continue
+                    names.add(callee_name)
+                    roots.add(callee_name)
+                    changed = True
+
+    def _direct_called_functions(self, func: HirFunction) -> list[HirFunction]:
+        called: list[HirFunction] = []
+        for stmt in self._walk_statements(func.body):
+            for expr in self._stmt_expressions(stmt):
+                for node in self._walk_expressions(expr):
+                    if not isinstance(node, HirCall):
+                        continue
+                    resolved = getattr(node, "resolved_func", None)
+                    if resolved is None and isinstance(getattr(node, "callee", None), HirNameRef):
+                        resolved = getattr(node.callee, "resolved_def", None)
+                    if isinstance(resolved, HirFunction) and resolved not in called:
+                        called.append(resolved)
+        return called
 
     def _is_varargs_template(self, func: HirFunction) -> bool:
         """Static *args calls are lowered through generated fixed-arity instances."""
@@ -229,6 +302,8 @@ class FunctionLoweringMixin:
         mf.is_method = True
         mf.binds_receiver = self._method_binds_receiver(func)
         mf.uses_exception_abi = method_uses_exception_abi(func)
+        mf.exception_lowering_mode = self._function_exception_lowering_mode(func)
+        self._configure_exception_lowering(mf)
         self._current_func = mf
 
         entry = mf.new_block("entry")
@@ -271,6 +346,8 @@ class FunctionLoweringMixin:
         self._by_ref_capture_names = set()
         mf = MirFunction(name=func.name, return_type=func.return_type)
         mf.uses_exception_abi = function_uses_exception_abi(func)
+        mf.exception_lowering_mode = self._function_exception_lowering_mode(func)
+        self._configure_exception_lowering(mf)
         self._current_func = mf
 
         entry = mf.new_block("entry")
@@ -300,13 +377,249 @@ class FunctionLoweringMixin:
         return mf
 
     def _setup_function_exception_state(self, mf: MirFunction) -> None:
-        if mf.uses_exception_abi:
+        if mf.exception_lowering_mode == ExceptionLoweringMode.ZERO_COST:
+            self._exc_state = None
+            return
+        if uses_explicit_exception_state_abi(mf):
             hidden = hidden_exception_param_vars()
             append_hidden_exception_params(mf.params, hidden)
             self._bind_exception_state_param_slots(hidden)
             return
 
         self._exc_state = self._alloc_exception_state("entry_exc_state")
+
+    def _configure_exception_lowering(self, mf: MirFunction) -> None:
+        if (
+            mf.exception_lowering_mode == ExceptionLoweringMode.ZERO_COST
+            and getattr(mf, "landing_blocks", None)
+        ):
+            mf.personality = DEFAULT_EH_PERSONALITY
+
+    def _function_exception_lowering_mode(self, func: HirFunction) -> ExceptionLoweringMode:
+        if self._lowered_function_name(func) in getattr(self, "_exception_abi_function_names", set()):
+            return DEFAULT_EXCEPTION_LOWERING_MODE
+        if (
+            getattr(self, "_zero_cost_exceptions_enabled", False)
+            and self._function_supports_zero_cost_fast_path(func)
+        ):
+            return ExceptionLoweringMode.ZERO_COST
+        return DEFAULT_EXCEPTION_LOWERING_MODE
+
+    def _module_supports_zero_cost_fast_path(self, hir_module: HirModule) -> bool:
+        for decl in hir_module.declarations:
+            if getattr(decl, "_builtin_module", None):
+                continue
+            if isinstance(decl, HirFunction):
+                continue
+            if isinstance(decl, HirVarDecl):
+                typ = decl.type_annotation or decl.resolved_type
+                if not self._type_supports_zero_cost_fast_path(typ):
+                    return False
+                continue
+            if isinstance(decl, HirClass):
+                if self._is_generic_class_template(decl):
+                    return False
+                if not self._class_supports_zero_cost_fast_path(decl):
+                    return False
+                continue
+            if isinstance(decl, HirProtocol):
+                return False
+        return True
+
+    def _class_supports_zero_cost_fast_path(self, cls: HirClass) -> bool:
+        if not self._exception_class_matches_builtin_base(cls.name):
+            return False
+        for member in getattr(cls, "members", []):
+            if isinstance(member, HirFunction) and not self._function_supports_zero_cost_fast_path(member):
+                return False
+        return True
+
+    def _exception_class_matches_builtin_base(self, cls_name: str) -> bool:
+        seen: set[str] = set()
+        stack = [cls_name]
+        while stack:
+            current_name = stack.pop()
+            if current_name in seen:
+                continue
+            seen.add(current_name)
+            current = self._classes.get(current_name)
+            if current is None:
+                continue
+            for base_name in direct_nominal_base_names(current):
+                if base_name in BUILTIN_EXCEPTIONS:
+                    return exception_matches(base_name, "BaseException")
+                stack.append(base_name)
+        return False
+
+    def _function_supports_zero_cost_fast_path(self, func: HirFunction) -> bool:
+        support_stack = getattr(self, "_zero_cost_support_stack", set())
+        if id(func) in support_stack:
+            return False
+        self._zero_cost_support_stack = support_stack | {id(func)}
+        try:
+            return self._function_supports_zero_cost_fast_path_uncached(func)
+        finally:
+            self._zero_cost_support_stack = support_stack
+
+    def _function_supports_zero_cost_fast_path_uncached(self, func: HirFunction) -> bool:
+        if getattr(func, "_builtin_module", None):
+            return True
+        if func.name == "main" and self._function_contains_try(func):
+            return False
+        if (
+            func.generic_params
+            or getattr(func, "captured_vars", None)
+            or getattr(func, "captured_by_ref", None)
+            or getattr(func, "decorators", None)
+            or getattr(func, "decorator_calls", None)
+        ):
+            return False
+        if any(param.is_args or param.is_kwargs for param in func.params):
+            return False
+        for param in func.params:
+            if not self._type_supports_zero_cost_fast_path(param.type_annotation or getattr(param, "resolved_type", None)):
+                return False
+        if not self._type_supports_zero_cost_fast_path(func.return_type):
+            return False
+        zero_cost_try_raise_ids = self._zero_cost_try_nested_raise_ids(func.body)
+        for stmt in self._walk_statements(func.body):
+            if isinstance(stmt, HirTry) and not self._try_supports_zero_cost_fast_path(stmt):
+                return False
+            if (
+                isinstance(stmt, HirRaise)
+                and id(stmt) not in zero_cost_try_raise_ids
+                and not self._raise_supports_zero_cost_fast_path(stmt)
+            ):
+                return False
+            if isinstance(stmt, HirFunction):
+                return False
+            if isinstance(stmt, HirVarDecl):
+                typ = stmt.type_annotation or stmt.resolved_type
+                if not self._type_supports_zero_cost_fast_path(typ):
+                    return False
+            if self._stmt_calls_explicit_exception_abi_function(stmt, func):
+                return False
+        return True
+
+    def _zero_cost_try_nested_raise_ids(self, body) -> set[int]:
+        raise_ids: set[int] = set()
+        for stmt in self._walk_statements(body):
+            if not isinstance(stmt, HirTry) or not self._try_supports_zero_cost_fast_path(stmt):
+                continue
+            for nested in self._walk_statements(stmt.body):
+                if isinstance(nested, HirRaise):
+                    raise_ids.add(id(nested))
+            for _, _, except_body in stmt.except_clauses:
+                for nested in self._walk_statements(except_body):
+                    if isinstance(nested, HirRaise):
+                        raise_ids.add(id(nested))
+        return raise_ids
+
+    def _stmt_calls_explicit_exception_abi_function(self, stmt, current_func: HirFunction) -> bool:
+        for expr in self._stmt_expressions(stmt):
+            if self._expr_calls_explicit_exception_abi_function(expr, current_func):
+                return True
+        return False
+
+    def _expr_calls_explicit_exception_abi_function(self, expr, current_func: HirFunction) -> bool:
+        for node in self._walk_expressions(expr):
+            if not isinstance(node, HirCall):
+                continue
+            resolved = getattr(node, "resolved_func", None)
+            if resolved is None and isinstance(getattr(node, "callee", None), HirNameRef):
+                resolved = getattr(node.callee, "resolved_def", None)
+            if not isinstance(resolved, HirFunction) or resolved is current_func:
+                continue
+            if not function_uses_exception_abi(resolved):
+                continue
+            if self._function_supports_zero_cost_fast_path(resolved):
+                continue
+            return True
+        return False
+
+    def _stmt_expressions(self, stmt) -> list[HirExpression]:
+        result: list[HirExpression] = []
+        for name in (
+            "initializer",
+            "value",
+            "expr",
+            "target",
+            "cond",
+            "iterable",
+            "subject",
+        ):
+            value = getattr(stmt, name, None)
+            if isinstance(value, HirExpression):
+                result.append(value)
+        if isinstance(stmt, HirIf):
+            for cond, _ in stmt.elif_clauses:
+                result.append(cond)
+        if isinstance(stmt, HirMatch):
+            for case in stmt.cases:
+                if isinstance(case.pattern_expr, HirExpression):
+                    result.append(case.pattern_expr)
+                if isinstance(case.guard, HirExpression):
+                    result.append(case.guard)
+        return result
+
+    def _walk_expressions(self, expr):
+        stack = [expr]
+        seen: set[int] = set()
+        while stack:
+            node = stack.pop()
+            if not isinstance(node, HirExpression) or id(node) in seen:
+                continue
+            seen.add(id(node))
+            yield node
+            if not is_dataclass(node):
+                continue
+            for field in fields(node):
+                if field.name in {"resolved_def", "resolved_func", "resolved_class", "scope"}:
+                    continue
+                value = getattr(node, field.name, None)
+                if isinstance(value, HirExpression):
+                    stack.append(value)
+                elif isinstance(value, list):
+                    stack.extend(item for item in value if isinstance(item, HirExpression))
+                elif isinstance(value, dict):
+                    stack.extend(item for item in value.values() if isinstance(item, HirExpression))
+                elif isinstance(value, tuple):
+                    stack.extend(item for item in value if isinstance(item, HirExpression))
+
+    def _type_supports_zero_cost_fast_path(self, typ: HirType | None) -> bool:
+        if typ is None:
+            return True
+        if isinstance(typ, HirPrimitiveType):
+            return True
+        if isinstance(typ, HirUnresolvedType):
+            if typ.name in getattr(self, "_classes", {}):
+                return self._exception_class_matches_builtin_base(typ.name)
+            return typ.name in {
+                "int8",
+                "int16",
+                "int32",
+                "int64",
+                "uint8",
+                "uint16",
+                "uint32",
+                "uint64",
+                "float32",
+                "float64",
+                "bool",
+                "str",
+                "None",
+                "NoneType",
+                "ExceptionRecord",
+            }
+        if isinstance(typ, HirTypeObjectType):
+            return self._type_supports_zero_cost_fast_path(typ.inner)
+        return False
+
+    def _function_contains_try(self, func: HirFunction) -> bool:
+        return any(isinstance(stmt, HirTry) for stmt in self._walk_statements(func.body))
+
+    def _try_supports_zero_cost_fast_path(self, stmt: HirTry) -> bool:
+        return False
 
     def _bind_exception_state_param_slots(self, hidden: HiddenExceptionStateParam) -> None:
         self._bind_exception_state_field_slots(hidden.param, hidden.slots)
@@ -345,11 +658,15 @@ class FunctionLoweringMixin:
                 lhs=MirOperand(kind="var", value=state_addr),
                 rhs=MirOperand(kind="const", value=field.index),
             ))
+        self._bind_exception_object_field_slots(slots.object, slots)
+
+    def _bind_exception_object_field_slots(self, object_addr: MirVar, slots) -> None:
+        slot_by_name = slots.as_meta()
         for field in EXCEPTION_OBJECT_FIELDS:
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot_by_name[field.name],
-                lhs=MirOperand(kind="var", value=slots.object),
+                lhs=MirOperand(kind="var", value=object_addr),
                 rhs=MirOperand(kind="const", value=field.index),
             ))
 
@@ -428,7 +745,13 @@ class FunctionLoweringMixin:
         self._cleanup_vars = []
         self._by_ref_capture_names = set()
         self._current_function_origin_module = None
-        mf = MirFunction(name=name, return_type=None, uses_exception_abi=False)
+        mf = MirFunction(
+            name=name,
+            return_type=None,
+            uses_exception_abi=False,
+            exception_lowering_mode=DEFAULT_EXCEPTION_LOWERING_MODE,
+        )
+        self._configure_exception_lowering(mf)
         self._current_func = mf
         entry = mf.new_block("entry")
         mf.entry_block = entry

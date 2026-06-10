@@ -837,8 +837,16 @@ class StatementNameResolutionMixin:
         for name in stmt.names:
             target = self._current_scope.parent.lookup(name) if self._current_scope.parent else None
             if target:
+                is_current_function_local = (
+                    isinstance(target, HirVarDecl)
+                    and isinstance(self._current_function, HirFunction)
+                    and self._current_function.scope is not None
+                    and self._current_function.scope.lookup_local(target.name) is target
+                )
                 self._current_scope.define(name, target)
                 if isinstance(target, HirVarDecl) and isinstance(self._current_function, HirFunction):
+                    if is_current_function_local:
+                        continue
                     if target not in self._current_function.captured_vars:
                         self._current_function.captured_vars.append(target)
                     if target not in self._current_function.captured_by_ref:

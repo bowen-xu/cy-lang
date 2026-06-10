@@ -36,7 +36,7 @@
                                                  ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                 Native Support C++ Sources                   │
-│  basic_types.hpp / basic_types.cpp / basic_types_arith.hpp   │
+│  basic_types.hpp / basic_types.cpp                           │
 │  _print.cpp                                                  │
 │                                                             │
 │  clang -S -emit-llvm -> support LLVM IR cache                │
@@ -197,7 +197,6 @@ declare void @"_print"({i8*, i64})
 
 - `support/basic_types.hpp`
 - `support/basic_types.cpp`
-- `support/basic_types_arith.hpp`
 - `support/_print.cpp`
 - `support/support.ll`
 
@@ -279,7 +278,7 @@ support/
 - `generate_basictype_ops.py`
 - `support/basic_types.hpp`
 - `support/basic_types.cpp`
-- `support/basic_types_arith.hpp`
+- `cyc/codegen/inline_builtins.py`
 - `support/_print.cpp`
 
 `GroundedFunction` 描述一个可由编译器引用的 native symbol：

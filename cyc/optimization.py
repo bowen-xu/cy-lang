@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 
@@ -49,6 +50,41 @@ def optimize_ir(ir_str: str, opt_level: str | int | None = 0) -> str:
     module_pass_manager.run(mod, pass_builder)
     mod.verify()
     return str(mod)
+
+
+def inline_primitive_symbols() -> frozenset[str]:
+    """Return grounded primitive symbols that must not survive optimized IR as calls."""
+    from cyc.codegen.inline_builtins import is_supported_inline_primitive
+    from cyc.grounding.grounding_space import all_grounded_functions
+
+    return frozenset(
+        grounded.c_symbol or grounded.name
+        for grounded in all_grounded_functions()
+        if is_supported_inline_primitive(grounded)
+    )
+
+
+def assert_no_inline_primitive_calls(ir_str: str, opt_level: str | int | None = 0) -> None:
+    """Fail if optimized IR still calls a grounded primitive marked always-inline."""
+    level = parse_optimization_level(opt_level)
+    if level == 0:
+        return
+    symbols = inline_primitive_symbols()
+    if not symbols:
+        return
+
+    call_re = re.compile(r"\bcall\b[^@\n]*@\"?([A-Za-z_][A-Za-z0-9_]*)\"?")
+    leaked: list[str] = []
+    seen: set[str] = set()
+    for match in call_re.finditer(ir_str):
+        symbol = match.group(1)
+        if symbol in symbols and symbol not in seen:
+            seen.add(symbol)
+            leaked.append(symbol)
+    if leaked:
+        preview = ", ".join(sorted(leaked)[:8])
+        more = "" if len(leaked) <= 8 else f", ... ({len(leaked)} total)"
+        raise RuntimeError(f"Inline primitive call survived O{level} optimization: {preview}{more}")
 
 
 def _init_llvm() -> None:

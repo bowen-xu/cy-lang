@@ -1,0 +1,19 @@
+"""Shared symbol names for the zero-cost exception runtime ABI."""
+
+from __future__ import annotations
+
+
+EH_PERSONALITY_SYMBOL = "__cy_personality_v0"
+EH_THROW_SYMBOL = "cy_throw"
+EH_RETHROW_SYMBOL = "cy_rethrow"
+EH_BEGIN_CATCH_SYMBOL = "cy_begin_catch"
+EH_END_CATCH_SYMBOL = "cy_end_catch"
+EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL = "cy_caught_exception_type_id"
+EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL = "cy_caught_exception_message_ptr"
+EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL = "cy_caught_exception_message_len"
+EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL = "cy_caught_exception_payload"
+EH_TYPEINFO_PREFIX = "__cy_typeinfo_"
+
+
+def eh_typeinfo_symbol(type_name: str) -> str:
+    return f"{EH_TYPEINFO_PREFIX}{type_name}"

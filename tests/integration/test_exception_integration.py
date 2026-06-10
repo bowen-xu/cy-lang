@@ -3,7 +3,7 @@ import unittest
 from cyc.hir.modules import ModuleLoadError
 from cyc.hir.nodes import HirFunction, HirTry
 from cyc.support import jit_execute, link_support_into_module
-from tests.integration.ref_model_helpers import compile_source, ir_block
+from tests.integration.ref_model_helpers import compile_source, ir_block, ir_function
 
 
 class ExceptionIntegrationTests(unittest.TestCase):
@@ -1026,26 +1026,38 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_uncaught_stop_iteration_outside_for_lowers_to_trap(self):
+    def test_uncaught_stop_iteration_outside_for_lowers_to_zero_cost_throw(self):
         module, ir = compile_source("""
             def main() -> int64:
                 raise StopIteration
                 return 0
         """)
 
-        self.assertIn('call void @"cy_panic_null_ref"()', ir)
-        self.assertIn('unreachable', ir)
+        main_ir = ir_function(ir, "main")
+        self.assertIn('%"throw_exc_obj" = alloca {i64, {i8*, i64}, i8*}', main_ir)
+        self.assertIn('%"throw_exc_obj_type"', main_ir)
+        self.assertIn('%"throw_exc_obj_message"', main_ir)
+        self.assertIn('%"throw_exc_obj_payload"', main_ir)
+        self.assertIn('call void @"cy_throw"(i8* %', main_ir)
+        self.assertNotIn('call void @"cy_throw"(i8* null)', main_ir)
+        self.assertIn('unreachable', main_ir)
         self.assertNotIn('ret i64 0', ir)
 
-    def test_uncaught_builtin_exception_lowers_to_trap(self):
+    def test_uncaught_builtin_exception_lowers_to_zero_cost_throw(self):
         module, ir = compile_source("""
             def main() -> int64:
                 raise ValueError()
                 return 0
         """)
 
-        self.assertIn('call void @"cy_panic_null_ref"()', ir)
-        self.assertIn('unreachable', ir)
+        main_ir = ir_function(ir, "main")
+        self.assertIn('%"throw_exc_obj" = alloca {i64, {i8*, i64}, i8*}', main_ir)
+        self.assertIn('%"throw_exc_obj_type"', main_ir)
+        self.assertIn('%"throw_exc_obj_message"', main_ir)
+        self.assertIn('%"throw_exc_obj_payload"', main_ir)
+        self.assertIn('call void @"cy_throw"(i8* %', main_ir)
+        self.assertNotIn('call void @"cy_throw"(i8* null)', main_ir)
+        self.assertIn('unreachable', main_ir)
         self.assertNotIn('ret i64 0', ir)
 
     def test_try_except_runs_except_and_skips_statements_after_raise(self):
@@ -2572,7 +2584,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cross_function_except"), 7)
 
-    def test_uncaught_cross_function_exception_in_main_lowers_to_trap_after_call(self):
+    def test_uncaught_cross_function_exception_in_main_uses_zero_cost_clean_call_path(self):
         module, ir = compile_source("""
             def fail() -> int64:
                 raise ValueError
@@ -2583,12 +2595,12 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 9
         """)
 
+        self.assertIn('define i64 @"fail"()', ir)
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("call_exc_flag", main_ir)
-        self.assertIn("call_exception_cleanup", main_ir)
-        cleanup_region = main_ir[main_ir.index('call_exception_cleanup:'):]
-        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_region)
-        self.assertIn("unreachable", cleanup_region)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertNotIn("call_exception_cleanup", main_ir)
+        self.assertIn('call i64 @"fail"()', main_ir)
 
     def test_try_except_handles_builtin_exception_through_call_chain(self):
         module, ir = compile_source("""

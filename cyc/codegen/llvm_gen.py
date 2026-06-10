@@ -7,9 +7,11 @@ from cyc.codegen.calls import CallCodegenMixin
 from cyc.codegen.classes import ClassTypeCodegenMixin
 from cyc.codegen.container_cleanup import ContainerCleanupCodegenMixin
 from cyc.codegen.containers import ContainerCodegenMixin
+from cyc.codegen.eh import EHCodegenMixin
 from cyc.codegen.externs import ExternDeclCodegenMixin
 from cyc.codegen.functions import FunctionCodegenMixin
 from cyc.codegen.globals import GlobalCodegenMixin
+from cyc.codegen.inline_builtins import InlineBuiltinCodegenMixin
 from cyc.codegen.memory import MemoryCodegenMixin
 from cyc.codegen.numeric import NumericCodegenMixin
 from cyc.codegen.objects import ObjectLifecycleCodegenMixin
@@ -29,9 +31,11 @@ class LLVMCodeGen(
     ClassTypeCodegenMixin,
     ContainerCodegenMixin,
     ContainerCleanupCodegenMixin,
+    EHCodegenMixin,
     ExternDeclCodegenMixin,
     FunctionCodegenMixin,
     GlobalCodegenMixin,
+    InlineBuiltinCodegenMixin,
     MemoryCodegenMixin,
     NumericCodegenMixin,
     ObjectLifecycleCodegenMixin,
@@ -89,10 +93,16 @@ class LLVMCodeGen(
         # Pass 1: declare all function stubs
         for func in mir.functions:
             self._declare_function(func)
+        self._declare_eh_personalities(mir.functions)
         # Pass 2: generate function bodies
         for func in mir.functions:
             self._generate_function(func)
         return self._llvm_module
+
+    def generate_ir(self, mir: MirModule) -> str:
+        """Generate LLVM IR text, including EH metadata not modeled by llvmlite."""
+        self.generate(mir)
+        return self._llvm_ir_with_personalities(mir.functions)
     
     def set_hir_classes(self, classes: list):
         """Set HIR class definitions for type generation."""
@@ -165,6 +175,16 @@ class LLVMCodeGen(
             panic = self._llvm_module.get_global("cy_panic_null_ref")
             self._builder.call(panic, [])
             self._builder.unreachable()
+
+        elif instr.opcode == Opcode.THROW:
+            exception_object = self._get_operand(instr.lhs) if instr.lhs is not None else None
+            self._emit_throw(exception_object)
+
+        elif instr.opcode == Opcode.BITCAST:
+            value = self._get_operand(instr.lhs)
+            target_type = self._llvm_type(instr.rhs.value)
+            result = self._coerce_value_to_type(value, target_type)
+            self._bind_mir_var(instr.dest, result)
         
         elif instr.opcode == Opcode.STR_LEN:
             self._emit_str_len(instr)

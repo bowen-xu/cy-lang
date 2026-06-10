@@ -1,0 +1,280 @@
+"""LLVM definitions for grounded builtins that must inline away."""
+
+from __future__ import annotations
+
+import re
+
+import llvmlite.ir as ll
+
+from cyc.grounding.grounded import GroundedFunction, GroundedFunctionKind, InlinePolicy, Purity
+
+
+_BINARY_INLINE_PREFIXES = {
+    "_add_": "add",
+    "_sub_": "sub",
+    "_mul_": "mul",
+    "_truncdiv_": "truncdiv",
+    "_div_": "div",
+    "_mod_": "mod",
+    "_and_": "and",
+    "_or_": "or",
+    "_xor_": "xor",
+    "_shl_": "shl",
+    "_shr_": "shr",
+    "_eq_": "eq",
+    "_ne_": "ne",
+    "_lt_": "lt",
+    "_le_": "le",
+    "_gt_": "gt",
+    "_ge_": "ge",
+}
+
+_COMPARE_PREDICATES = {
+    "eq": "==",
+    "ne": "!=",
+    "lt": "<",
+    "le": "<=",
+    "gt": ">",
+    "ge": ">=",
+}
+
+
+def is_supported_inline_primitive(grounded: GroundedFunction) -> bool:
+    if grounded.kind != GroundedFunctionKind.INLINE_PRIMITIVE:
+        return False
+    if grounded.inline_policy != InlinePolicy.ALWAYS:
+        return False
+    symbol = grounded.c_symbol or grounded.name
+    return any(symbol.startswith(prefix) for prefix in _BINARY_INLINE_PREFIXES)
+
+
+class InlineBuiltinCodegenMixin:
+    """Emit internal always-inline LLVM bodies for selected grounded builtins."""
+
+    def _define_inline_builtin(self, grounded: GroundedFunction) -> ll.Function:
+        symbol = grounded.c_symbol or grounded.name
+        existing = self._llvm_module.globals.get(symbol)
+        if isinstance(existing, ll.Function) and not existing.is_declaration:
+            return existing
+        if not is_supported_inline_primitive(grounded):
+            raise NotImplementedError(f"Unsupported inline grounded builtin: {symbol}")
+
+        ret_type = self._llvm_type_name(grounded.return_type)
+        arg_types = [self._llvm_type_name(t) for t in grounded.params]
+        if isinstance(existing, ll.Function):
+            fn = existing
+        else:
+            fn = ll.Function(self._llvm_module, ll.FunctionType(ret_type, arg_types), symbol)
+        fn.linkage = "internal"
+        fn.attributes.add("alwaysinline")
+        fn.attributes.add("nounwind")
+        if grounded.purity == Purity.READNONE:
+            fn.attributes.add("readnone")
+
+        block = fn.append_basic_block("entry")
+        saved_builder = self._builder
+        self._builder = ll.IRBuilder(block)
+        lhs, rhs = fn.args
+        lhs.name = "lhs"
+        rhs.name = "rhs"
+        opcode = self._inline_primitive_opcode(symbol)
+
+        if opcode == "div":
+            lhs, rhs = self._coerce_inline_division_operands(lhs, rhs, ret_type, grounded)
+            if self._is_float(lhs) or self._is_float(rhs):
+                result = self._builder.fdiv(lhs, rhs, name="result")
+            elif self._inline_type_is_unsigned(grounded.return_type):
+                result = self._builder.udiv(lhs, rhs, name="result")
+            else:
+                result = self._builder.sdiv(lhs, rhs, name="result")
+        elif opcode == "truncdiv":
+            lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
+            if self._is_float(lhs) or self._is_float(rhs):
+                quotient = self._builder.fdiv(lhs, rhs, name="quotient")
+                result = self._emit_float_trunc(quotient, name="result")
+            elif self._inline_type_is_unsigned(grounded.return_type):
+                result = self._builder.udiv(lhs, rhs, name="result")
+            else:
+                result = self._builder.sdiv(lhs, rhs, name="result")
+        elif opcode == "add":
+            lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
+            result = self._builder.fadd(lhs, rhs, name="result") if self._is_float(lhs) else self._builder.add(lhs, rhs, name="result")
+        elif opcode == "sub":
+            lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
+            result = self._builder.fsub(lhs, rhs, name="result") if self._is_float(lhs) else self._builder.sub(lhs, rhs, name="result")
+        elif opcode == "mul":
+            lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
+            result = self._builder.fmul(lhs, rhs, name="result") if self._is_float(lhs) else self._builder.mul(lhs, rhs, name="result")
+        elif opcode == "mod":
+            lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
+            if self._inline_type_is_unsigned(grounded.return_type):
+                result = self._builder.urem(lhs, rhs, name="result")
+            else:
+                result = self._builder.srem(lhs, rhs, name="result")
+        elif opcode in {"and", "or", "xor"}:
+            lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
+            if opcode == "and":
+                result = self._builder.and_(lhs, rhs, name="result")
+            elif opcode == "or":
+                result = self._builder.or_(lhs, rhs, name="result")
+            else:
+                result = self._builder.xor(lhs, rhs, name="result")
+        elif opcode in {"shl", "shr"}:
+            lhs = self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0])
+            rhs = self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1])
+            if opcode == "shl":
+                result = self._builder.shl(lhs, rhs, name="result")
+            elif self._inline_type_is_unsigned(grounded.return_type):
+                result = self._builder.lshr(lhs, rhs, name="result")
+            else:
+                result = self._builder.ashr(lhs, rhs, name="result")
+        elif opcode in _COMPARE_PREDICATES:
+            result = self._emit_inline_compare(opcode, lhs, rhs, grounded)
+        else:
+            raise NotImplementedError(f"Unsupported inline opcode: {opcode}")
+        self._builder.ret(result)
+        self._builder = saved_builder
+        return fn
+
+    def _inline_primitive_opcode(self, symbol: str) -> str:
+        for prefix, opcode in _BINARY_INLINE_PREFIXES.items():
+            if symbol.startswith(prefix):
+                return opcode
+        raise NotImplementedError(f"Unsupported inline primitive symbol: {symbol}")
+
+    def _coerce_inline_arithmetic_operands(
+        self,
+        lhs: ll.Value,
+        rhs: ll.Value,
+        ret_type: ll.Type,
+        grounded: GroundedFunction,
+    ) -> tuple[ll.Value, ll.Value]:
+        if isinstance(ret_type, (ll.FloatType, ll.DoubleType)):
+            return (
+                self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0]),
+                self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1]),
+            )
+        return (
+            self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0]),
+            self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1]),
+        )
+
+    def _coerce_inline_division_operands(
+        self,
+        lhs: ll.Value,
+        rhs: ll.Value,
+        ret_type: ll.Type,
+        grounded: GroundedFunction,
+    ) -> tuple[ll.Value, ll.Value]:
+        return (
+            self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0]),
+            self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1]),
+        )
+
+    def _emit_inline_compare(
+        self,
+        opcode: str,
+        lhs: ll.Value,
+        rhs: ll.Value,
+        grounded: GroundedFunction,
+    ) -> ll.Value:
+        compare_type = self._inline_common_numeric_type(grounded.params[0], grounded.params[1])
+        lhs = self._coerce_inline_value_to_type(lhs, compare_type, grounded.params[0])
+        rhs = self._coerce_inline_value_to_type(rhs, compare_type, grounded.params[1])
+        predicate = _COMPARE_PREDICATES[opcode]
+        if isinstance(compare_type, (ll.FloatType, ll.DoubleType)):
+            return self._builder.fcmp_ordered(predicate, lhs, rhs, name="result")
+        if opcode in {"lt", "le", "gt", "ge"} and self._inline_type_is_unsigned(self._inline_common_numeric_type_name(grounded.params[0], grounded.params[1])):
+            return self._builder.icmp_unsigned(predicate, lhs, rhs, name="result")
+        return self._builder.icmp_signed(predicate, lhs, rhs, name="result")
+
+    def _coerce_inline_value_to_type(self, value: ll.Value, target_type: ll.Type, source_type_name: str) -> ll.Value:
+        if value.type == target_type:
+            return value
+        if isinstance(value.type, ll.IntType) and isinstance(target_type, ll.IntType):
+            if value.type.width < target_type.width:
+                if self._inline_type_is_unsigned(source_type_name):
+                    return self._builder.zext(value, target_type)
+                return self._builder.sext(value, target_type)
+            if value.type.width > target_type.width:
+                return self._builder.trunc(value, target_type)
+        if isinstance(value.type, ll.IntType) and isinstance(target_type, (ll.FloatType, ll.DoubleType)):
+            if self._inline_type_is_unsigned(source_type_name):
+                return self._builder.uitofp(value, target_type)
+            return self._builder.sitofp(value, target_type)
+        if isinstance(value.type, (ll.FloatType, ll.DoubleType)) and isinstance(target_type, ll.IntType):
+            if self._inline_type_is_unsigned(source_type_name):
+                return self._builder.fptoui(value, target_type)
+            return self._builder.fptosi(value, target_type)
+        if isinstance(value.type, ll.FloatType) and isinstance(target_type, ll.DoubleType):
+            return self._builder.fpext(value, target_type)
+        if isinstance(value.type, ll.DoubleType) and isinstance(target_type, ll.FloatType):
+            return self._builder.fptrunc(value, target_type)
+        return value
+
+    def _emit_inline_primitive_conversion(
+        self,
+        value: ll.Value,
+        target_type: ll.Type,
+        *,
+        source_unsigned: bool = False,
+    ) -> ll.Value | None:
+        """Emit a primitive scalar conversion, or return None when not applicable."""
+        if value.type == target_type:
+            return value
+        if isinstance(value.type, ll.IntType) and isinstance(target_type, ll.IntType):
+            if value.type.width < target_type.width:
+                return self._builder.zext(value, target_type) if source_unsigned else self._builder.sext(value, target_type)
+            if value.type.width > target_type.width:
+                return self._builder.trunc(value, target_type)
+            return value
+        if isinstance(value.type, ll.IntType) and isinstance(target_type, (ll.FloatType, ll.DoubleType)):
+            return self._builder.uitofp(value, target_type) if source_unsigned else self._builder.sitofp(value, target_type)
+        if isinstance(value.type, (ll.FloatType, ll.DoubleType)) and isinstance(target_type, ll.IntType):
+            return self._builder.fptoui(value, target_type) if source_unsigned else self._builder.fptosi(value, target_type)
+        if isinstance(value.type, ll.FloatType) and isinstance(target_type, ll.DoubleType):
+            return self._builder.fpext(value, target_type)
+        if isinstance(value.type, ll.DoubleType) and isinstance(target_type, ll.FloatType):
+            return self._builder.fptrunc(value, target_type)
+        return None
+
+    def _inline_type_is_unsigned(self, type_name: str) -> bool:
+        return type_name == "bool" or bool(re.match(r"^uint\d+$", type_name))
+
+    def _inline_type_width(self, type_name: str) -> int:
+        if type_name == "bool":
+            return 1
+        match = re.match(r"^(?:u?int|float)(\d+)$", type_name)
+        if not match:
+            return 64
+        return int(match.group(1))
+
+    def _inline_type_is_float_name(self, type_name: str) -> bool:
+        return type_name.startswith("float")
+
+    def _inline_common_numeric_type_name(self, lhs_type: str, rhs_type: str) -> str:
+        if self._inline_type_is_float_name(lhs_type) or self._inline_type_is_float_name(rhs_type):
+            width = max(
+                self._inline_type_width(lhs_type) if self._inline_type_is_float_name(lhs_type) else 0,
+                self._inline_type_width(rhs_type) if self._inline_type_is_float_name(rhs_type) else 0,
+            )
+            return f"float{width or 64}"
+        width = max(self._inline_type_width(lhs_type), self._inline_type_width(rhs_type))
+        if self._inline_type_is_unsigned(lhs_type) and self._inline_type_is_unsigned(rhs_type):
+            return f"uint{width}"
+        return f"int{width}"
+
+    def _inline_common_numeric_type(self, lhs_type: str, rhs_type: str) -> ll.Type:
+        return self._llvm_type_name(self._inline_common_numeric_type_name(lhs_type, rhs_type))
+
+    def _emit_float_trunc(self, value: ll.Value, name: str) -> ll.Value:
+        if isinstance(value.type, ll.DoubleType):
+            intrinsic_name = "llvm.trunc.f64"
+        elif isinstance(value.type, ll.FloatType):
+            intrinsic_name = "llvm.trunc.f32"
+        else:
+            raise TypeError(f"llvm.trunc requires a floating-point value, got {value.type}")
+        fn = self._llvm_module.globals.get(intrinsic_name)
+        if not isinstance(fn, ll.Function):
+            fn = ll.Function(self._llvm_module, ll.FunctionType(value.type, [value.type]), intrinsic_name)
+        return self._builder.call(fn, [value], name=name)

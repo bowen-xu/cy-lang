@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from cyc.hir.nodes import *
 from cyc.mir.exception_abi import append_exception_state_args, function_uses_exception_abi, method_uses_exception_abi
+from cyc.mir.eh import MirInvokeTerminator
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 from cyc.mir.call_attr import AttributeCallLoweringMixin
 from cyc.mir.call_builtins import BuiltinCallLoweringMixin
@@ -127,12 +128,18 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             v._list_owned = True
         elif self._tuple_needs_cleanup(expr.resolved_type):
             v._tuple_env_owned = True
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL, dest=v,
-            lhs=MirOperand(kind='var', value=callee_value, type=callee_func_type) if callee_value is not None else MirOperand(kind='const', value=callee_name),
-            rhs=MirOperand(kind='const', value=lowered_args),
-        ))
-        if uses_exception_abi:
+        call_callee = (
+            MirOperand(kind='var', value=callee_value, type=callee_func_type)
+            if callee_value is not None
+            else MirOperand(kind='const', value=callee_name)
+        )
+        emitted_invoke = self._emit_call_or_invoke(
+            callee=call_callee,
+            args=lowered_args,
+            dest=v,
+            return_type=expr.resolved_type,
+        )
+        if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
 
@@ -185,3 +192,59 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 return method_uses_exception_abi(func)
             return function_uses_exception_abi(func)
         return False
+
+    def _emit_zero_cost_invoke_call(
+        self,
+        *,
+        callee: MirOperand,
+        args: list,
+        dest,
+        return_type,
+        unwind_label: str,
+        normal_label_prefix: str = "invoke_normal",
+    ):
+        """Emit a zero-cost EH invoke and continue lowering in its normal block."""
+
+        if self._current_func is None or self._current_block is None:
+            raise RuntimeError("Cannot emit invoke outside an active MIR function")
+        if self._current_block.terminator is not None:
+            raise RuntimeError("Cannot emit invoke from an already terminated block")
+
+        normal_block = self._current_func.new_block(normal_label_prefix)
+        self._current_block.terminator = MirInvokeTerminator(
+            callee=callee,
+            args=tuple(args),
+            normal_label=normal_block.label,
+            unwind_label=unwind_label,
+            dest=dest,
+            return_type=return_type,
+        )
+        self._current_block = normal_block
+        return normal_block
+
+    def _emit_call_or_invoke(
+        self,
+        *,
+        callee: MirOperand,
+        args: list,
+        dest,
+        return_type,
+    ) -> bool:
+        catch_cleanup_label = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
+        unwind_label = catch_cleanup_label or self._active_zero_cost_unwind_label()
+        if unwind_label is None:
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CALL,
+                dest=dest,
+                lhs=callee,
+                rhs=MirOperand(kind="const", value=args),
+            ))
+            return False
+        self._emit_zero_cost_invoke_call(
+            callee=callee,
+            args=args,
+            dest=dest,
+            return_type=return_type,
+            unwind_label=unwind_label,
+        )
+        return True

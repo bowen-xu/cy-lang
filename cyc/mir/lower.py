@@ -199,6 +199,7 @@ class MirLowerer(
             self._emit_active_finally_bodies()
             if self._current_block.terminator is not None:
                 return
+            self._emit_active_zero_cost_end_catch()
             self._emit_active_caught_exception_payload_cleanup()
             self._emit_function_exit_cleanups()
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
@@ -270,6 +271,7 @@ class MirLowerer(
             self._emit_active_finally_bodies()
             if self._current_block.terminator is not None:
                 return
+            self._emit_active_zero_cost_end_catch()
             self._emit_active_caught_exception_payload_cleanup()
             self._emit_function_exit_cleanups()
             self._current_block.terminator = MirInstr(
@@ -280,6 +282,7 @@ class MirLowerer(
             self._emit_active_finally_bodies()
             if self._current_block.terminator is not None:
                 return
+            self._emit_active_zero_cost_end_catch()
             self._emit_active_caught_exception_payload_cleanup()
             self._emit_function_exit_cleanups()
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)

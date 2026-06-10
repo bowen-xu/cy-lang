@@ -168,7 +168,7 @@ extern "C" void _print(cy_str_t s)
 - `generate_basictype_ops.py`
 - `support/basic_types.hpp`
 - `support/basic_types.cpp`
-- `support/basic_types_arith.hpp`
+- `cyc/codegen/inline_builtins.py`
 
 数据结构：
 
@@ -215,11 +215,11 @@ generate_basictype_ops.py
 它生成：
 
 ```text
-support/basic_types_arith.hpp
 cyc/grounding/primitive_types.py
 ```
 
 目前如果要系统性改 primitive op 规则，应该优先改 `generate_basictype_ops.py`，然后重新生成，而不是手改大量 generated 内容。
+primitive arithmetic / comparison 的 native body 不再由 C++ support header 提供，而是在 LLVM codegen 中通过 `cyc/codegen/inline_builtins.py` 生成 internal `alwaysinline` 函数。
 
 **MIR Lowering**
 - `cyc/mir/ir.py`
@@ -330,7 +330,6 @@ fdiv ...
 - `cyc/support.py`
 - `support/basic_types.hpp`
 - `support/basic_types.cpp`
-- `support/basic_types_arith.hpp`
 - `support/_print.cpp`
 - generated cache: `support/support.ll`
 
@@ -414,7 +413,7 @@ def main() -> int64:
 11. `cyc/codegen/llvm_gen.py`
 12. `support/basic_types.hpp`
 13. `support/basic_types.cpp`
-14. `support/basic_types_arith.hpp`
+14. `cyc/codegen/inline_builtins.py`
 15. `support/_print.cpp`
 16. `generate_basictype_ops.py`
 
@@ -422,7 +421,7 @@ def main() -> int64:
 - 新增语法：改 `Cy.g4`、重新生成 ANTLR、改 `HirBuilder`。
 - 新增 HIR 节点：改 `cyc/hir/nodes.py`。
 - 新增类型规则：改 `TypeInferrer`。
-- 新增 primitive magic function：优先改 `generate_basictype_ops.py`，生成 `primitive_types.py` 和 support header。
+- 新增 primitive magic function：优先改 `generate_basictype_ops.py`，生成 `primitive_types.py`；若属于 inline primitive，同时在 `cyc/codegen/inline_builtins.py` 中补 LLVM body。
 - 新增 grounded support function：改 `grounding_space.py` 或 `primitive_types.py`，再改 `support/*.cpp`。
 - 改 print 行为：优先看 `builtins/print.cy` 和 `monomorphize.py`。
 - 改 operator lowering：看 `MirLowerer._lower_expr()` 和 `_primitive_binop_target()`。

@@ -110,5 +110,3 @@ cy_str_t _bool_to_str(bool val)
 cy_str_t _str_to_str(cy_str_t s) { return s; }
 
 }
-
-#include "basic_types_arith.hpp"

@@ -5,6 +5,7 @@ from __future__ import annotations
 import llvmlite.ir as ll
 
 from cyc.hir.nodes import HirUnresolvedType
+from cyc.mir.eh import MirResumeTerminator
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, Opcode
 
 
@@ -56,6 +57,8 @@ class FunctionCodegenMixin:
         self._builder = ll.IRBuilder(entry)
         self._var_cache = {}
         self._mir_var_cache = {}
+        self._unsigned_values = set()
+        self._current_landing_blocks = getattr(func, "landing_blocks", {})
         self._seed_function_globals()
         self._block_cache = {"entry": entry}
 
@@ -82,7 +85,12 @@ class FunctionCodegenMixin:
             return
 
         self._builder = ll.IRBuilder(llvm_bb)
+        landing_pad = getattr(self, "_current_landing_blocks", {}).get(bb.label)
+        if landing_pad is not None and not llvm_bb.instructions:
+            self._emit_landing_pad(landing_pad)
         for instr in bb.instructions:
+            if self._translate_eh_instr(instr):
+                continue
             self._translate_instr(instr)
 
         if bb.terminator:
@@ -90,6 +98,12 @@ class FunctionCodegenMixin:
 
     def _translate_terminator(self, instr: MirInstr):
         builder = self._builder
+
+        if self._translate_eh_terminator(instr):
+            return
+        if isinstance(instr, MirResumeTerminator):
+            self._translate_eh_resume(instr)
+            return
 
         if instr.opcode == Opcode.RET:
             val = self._get_operand(instr.lhs) if instr.lhs else None
@@ -108,6 +122,10 @@ class FunctionCodegenMixin:
             panic = self._llvm_module.get_global("cy_panic_null_ref")
             builder.call(panic, [])
             builder.unreachable()
+
+        elif instr.opcode == Opcode.THROW:
+            exception_object = self._get_operand(instr.lhs) if instr.lhs is not None else None
+            self._emit_throw(exception_object)
 
         elif instr.opcode == Opcode.BR:
             label = instr.lhs.value if instr.lhs else "entry"

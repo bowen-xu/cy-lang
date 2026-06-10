@@ -200,6 +200,16 @@ class ExpressionInferenceMixin:
                     expr._sequence_getitem_func = getitem
             elif isinstance(self._resolve_type(lt), HirTupleType) or isinstance(self._resolve_type(rt), HirTupleType):
                 self._check_tuple_comparable(self._resolve_type(lt), self._resolve_type(rt))
+            elif (
+                isinstance(lt, HirPrimitiveType)
+                and isinstance(rt, HirPrimitiveType)
+                and lk != "str"
+                and rk != "str"
+            ):
+                method_name = self._operator_method_name(expr.op)
+                target = self._grounding.primitive_method_function(lk, method_name, (rk,))
+                if target is False or target is None:
+                    raise self._type_error_cls(f"Unsupported primitive operator {lk} {expr.op} {rk}")
             return HirPrimitiveType(kind=PrimitiveKind.BOOL)
         
         # Logical operators → bool

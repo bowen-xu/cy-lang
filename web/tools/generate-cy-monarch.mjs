@@ -43,6 +43,7 @@ const controlKeywords = new Set([
 
 const operatorKeywords = new Set(['and', 'not', 'or']);
 const languageLiterals = new Set(['False', 'None', 'True']);
+const identifierLikeKeywords = new Set(['self']);
 const typeConstructorKeywords = new Set([
   'array',
   'callable',
@@ -99,6 +100,7 @@ const builtinKeywords = uniqueSorted(wordLiterals.filter((literal) => {
     && !controlKeywords.has(literal)
     && !operatorKeywords.has(literal)
     && !languageLiterals.has(literal)
+    && !identifierLikeKeywords.has(literal)
     && !typeKeywordSet.has(literal);
 }));
 const operators = uniqueSorted([

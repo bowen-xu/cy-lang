@@ -2,32 +2,54 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from collections.abc import Iterator
+
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
 from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.nodes import (
+    HirBreak,
     HirCall,
+    HirContinue,
     HirNameRef,
     HirPrimitiveType,
     HirRaise,
+    HirReturn,
     HirRefType,
     HirTry,
+    HirVarDecl,
     HirUnresolvedType,
     HirUrefType,
     PrimitiveKind,
 )
 from cyc.mir.exception_abi import (
     ExceptionObjectSlots,
+    ExceptionLoweringMode,
     ExceptionStateSlots,
     ExceptionStateValues,
     builtin_exception_type_id,
     except_binding_object_slots,
     exception_record_field,
     exception_record_value_type,
+    exception_object_slots,
+    exception_object_value_type,
     exception_state_object_slots,
     exception_state_value_field,
     exception_state_value_slot,
     exception_state_values,
     set_except_binding_state,
+)
+from cyc.mir.eh import (
+    build_catch_cleanup_layout,
+    MirBuildStrValueInstr,
+    MirCatchClause,
+    MirCatchCleanupLayout,
+    MirCatchLandingSequence,
+    MirEHRegion,
+    MirEndCatchInstr,
+    MirRethrowTerminator,
+    MirThrowTerminator,
+    build_try_catch_layout,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.scalar_slots import ScalarSlotLoweringMixin
@@ -43,6 +65,9 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         self._except_exception_payload_class_stack: list[str | None] = []
         self._except_exception_decl_stack: list[object | None] = []
         self._finally_pending_exception_stack: list[ExceptionStateSlots | None] = []
+        self._zero_cost_eh_region_stack: list[MirEHRegion] = []
+        self._zero_cost_catch_sequence_stack: list[MirCatchLandingSequence] = []
+        self._zero_cost_catch_cleanup_stack: list[MirCatchCleanupLayout] = []
 
     def _lower_raise(self, stmt: HirRaise):
         self._emit_finally_override_exception_cleanup()
@@ -52,10 +77,23 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if self._is_except_binding_reraise(stmt):
             self._lower_except_binding_reraise(stmt)
             return
+        if self._is_exception_record_raise(stmt) and self._uses_zero_cost_exceptions():
+            self._lower_zero_cost_exception_record_raise(stmt)
+            return
         if not self._exc_state:
-            self._raise_exception_name(stmt)
             self._emit_pending_destructors()
-            self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
+            thrown_object = self._build_zero_cost_raise_object(stmt) if self._uses_zero_cost_exceptions() else None
+            unwind_label = self._active_zero_cost_unwind_label() if thrown_object is not None else None
+            if unwind_label is not None:
+                self._current_block.terminator = MirThrowTerminator(
+                    exception_object=thrown_object.object,
+                    unwind_label=unwind_label,
+                )
+                return
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.THROW if thrown_object is not None else Opcode.TRAP,
+                lhs=MirOperand(kind="var", value=thrown_object.object) if thrown_object is not None else None,
+            )
             return
 
         is_exception_record_raise = self._is_exception_record_raise(stmt)
@@ -90,7 +128,132 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return expr.callee.name
         raise NotImplementedError("raise currently supports only built-in exception names")
 
+    def _uses_zero_cost_exceptions(self) -> bool:
+        current_func = getattr(self, "_current_func", None)
+        return (
+            current_func is not None
+            and getattr(current_func, "exception_lowering_mode", None) == ExceptionLoweringMode.ZERO_COST
+        )
+
+    def _active_zero_cost_unwind_label(self) -> str | None:
+        if not self._uses_zero_cost_exceptions():
+            return None
+        stack = getattr(self, "_zero_cost_eh_region_stack", None)
+        if not stack:
+            return None
+        return self._zero_cost_region_unwind_label(stack[-1])
+
+    def _outer_zero_cost_unwind_label(self) -> str | None:
+        if not self._uses_zero_cost_exceptions():
+            return None
+        stack = getattr(self, "_zero_cost_eh_region_stack", None)
+        if not stack or len(stack) < 2:
+            return None
+        return self._zero_cost_region_unwind_label(stack[-2])
+
+    def _zero_cost_region_unwind_label(self, region) -> str | None:
+        landing_pad = getattr(region, "landing_pad", None)
+        if landing_pad is not None:
+            return getattr(landing_pad, "label", None)
+        if isinstance(region, dict):
+            return region.get("unwind_label") or region.get("landing_label")
+        return None
+
+    def _active_zero_cost_catch_cleanup_label(self) -> str | None:
+        if not self._uses_zero_cost_exceptions():
+            return None
+        stack = getattr(self, "_zero_cost_catch_cleanup_stack", None)
+        if not stack:
+            return None
+        return stack[-1].landing_block.label
+
+    @contextmanager
+    def _zero_cost_eh_region(self, region: MirEHRegion) -> Iterator[MirEHRegion]:
+        self._zero_cost_eh_region_stack.append(region)
+        try:
+            yield region
+        finally:
+            popped = self._zero_cost_eh_region_stack.pop()
+            if popped is not region:
+                raise RuntimeError("zero-cost EH region stack was unbalanced")
+
+    def _build_zero_cost_builtin_exception_object(self, stmt: HirRaise) -> ExceptionObjectSlots:
+        obj = MirVar(name="%throw_exc_obj", type=exception_object_value_type())
+        self._current_func.locals.append(obj)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=obj))
+        slots = exception_object_slots(obj)
+        self._bind_exception_object_field_slots(obj, slots)
+        exception_name = self._raise_exception_name(stmt)
+        self._store_active_exception_object(
+            slots,
+            exception_state_values(
+                type_id=self._exception_type_id(exception_name),
+                message=self._raise_message_value(stmt),
+                payload=None,
+                payload_class_name=None,
+            ),
+        )
+        return slots
+
+    def _build_zero_cost_raise_object(self, stmt: HirRaise) -> ExceptionObjectSlots | None:
+        if self._is_user_exception_raise(stmt):
+            return self._build_zero_cost_user_exception_object(stmt)
+        return self._build_zero_cost_builtin_exception_object(stmt)
+
+    def _build_zero_cost_user_exception_object(self, stmt: HirRaise) -> ExceptionObjectSlots:
+        class_name, ctor, ctor_call = self._zero_cost_user_exception_raise_parts(stmt)
+        args = self._lower_constructor_arg_exprs(ctor, ctor_call)
+        obj_ref = self._current_func.new_var("exception_obj")
+        obj_ref.type = HirRefType(inner=HirUnresolvedType(name=class_name))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.NEW_OBJECT,
+            dest=obj_ref,
+            rhs=MirOperand(kind="const", value={
+                "class_name": class_name,
+                "args": args,
+                "ctor": ctor,
+                "ctor_exception": None,
+            }),
+        ))
+        payload = self._current_func.new_var("exception_payload")
+        payload.type = HirUrefType()
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.BITCAST,
+            dest=payload,
+            lhs=MirOperand(kind="var", value=obj_ref),
+            rhs=MirOperand(kind="type", value=HirUrefType()),
+        ))
+
+        thrown_object = self._build_zero_cost_exception_object_from_values(
+            exception_state_values(
+                type_id=self._type_id(HirUnresolvedType(name=class_name)),
+                message=None,
+                payload=payload,
+                payload_class_name=class_name,
+            ),
+            "throw_user_exc",
+        )
+        return thrown_object
+
+    def _zero_cost_user_exception_raise_parts(self, stmt: HirRaise):
+        expr = stmt.expr
+        if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
+            class_name = expr.callee.name
+            ctor = getattr(expr, "resolved_ctor", None)
+            return class_name, ctor, expr
+        if isinstance(expr, HirNameRef):
+            class_name = expr.name
+            ctor = getattr(expr, "_resolved_exception_ctor", None)
+            return class_name, ctor, HirCall(callee=HirNameRef(name=class_name), args=[], kwargs={})
+        raise NotImplementedError("zero-cost user exception raise requires class constructor call or class name")
+
     def _lower_try(self, stmt: HirTry):
+        if self._try_supports_zero_cost_fast_path(stmt):
+            self._lower_zero_cost_try(stmt)
+            return
+        self._lower_explicit_state_try(stmt)
+
+    def _lower_explicit_state_try(self, stmt: HirTry):
         mf = self._current_func
         prev_exc_state = self._exc_state
         finally_body = getattr(stmt, "finally_body", [])
@@ -140,6 +303,261 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if not stmt.except_clauses:
             self._emit_try_finally_uncaught_propagation(current_exc_state, prev_exc_state)
         self._exc_state = prev_exc_state
+
+    def _try_supports_zero_cost_fast_path(self, stmt: HirTry) -> bool:
+        if getattr(self, "_current_func", None) is not None and not self._uses_zero_cost_exceptions():
+            return False
+        if not stmt.except_clauses:
+            return False
+        if getattr(stmt, "finally_body", None):
+            return False
+        for nested in self._walk_statements(stmt.body):
+            if nested is stmt:
+                continue
+            if isinstance(nested, HirRaise):
+                if not self._raise_supports_zero_cost_fast_path(nested):
+                    return False
+                continue
+            if isinstance(nested, HirReturn):
+                continue
+            if isinstance(nested, (HirTry, HirBreak, HirContinue)):
+                return False
+        for caught_name, as_name, body in stmt.except_clauses:
+            if caught_name not in BUILTIN_EXCEPTIONS and caught_name not in getattr(self, "_class_fields", {}):
+                return False
+            for nested in self._walk_statements(body):
+                if isinstance(nested, HirRaise):
+                    if nested.expr is None:
+                        continue
+                    if self._is_exception_record_raise(nested):
+                        continue
+                    if (
+                        as_name
+                        and isinstance(nested.expr, HirNameRef)
+                        and nested.expr.name == as_name
+                    ):
+                        continue
+                    return False
+                if isinstance(nested, HirReturn):
+                    if self._zero_cost_catch_return_is_supported(caught_name):
+                        continue
+                    return False
+                if isinstance(nested, (HirTry, HirBreak, HirContinue)):
+                    return False
+                if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
+                    nested.type_annotation or nested.resolved_type
+                ):
+                    return False
+        return True
+
+    def _zero_cost_catch_return_is_supported(self, caught_name: str | None) -> bool:
+        if caught_name not in BUILTIN_EXCEPTIONS:
+            return False
+        return not any(
+            self._exception_class_matches(class_name, caught_name)
+            for class_name in getattr(self, "_class_fields", {})
+        )
+
+    def _raise_supports_zero_cost_fast_path(self, stmt: HirRaise) -> bool:
+        if self._is_exception_record_raise(stmt):
+            return True
+        if self._is_except_binding_reraise(stmt):
+            return True
+        if stmt.expr is None:
+            return False
+        expr = stmt.expr
+        if isinstance(expr, HirNameRef):
+            return expr.name in BUILTIN_EXCEPTIONS or self._is_zero_cost_user_exception_name_raise(expr)
+        if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
+            return expr.callee.name in BUILTIN_EXCEPTIONS or self._is_zero_cost_user_exception_constructor_raise(expr)
+        return False
+
+    def _is_zero_cost_user_exception_name_raise(self, expr: HirNameRef) -> bool:
+        if expr.name not in getattr(self, "_class_fields", {}):
+            return False
+        ctor = getattr(expr, "_resolved_exception_ctor", None)
+        return self._zero_cost_user_exception_ctor_is_trivial(ctor)
+
+    def _is_zero_cost_user_exception_constructor_raise(self, expr: HirCall) -> bool:
+        if not isinstance(expr.callee, HirNameRef):
+            return False
+        if expr.callee.name not in getattr(self, "_class_fields", {}):
+            return False
+        if expr.kwargs:
+            return False
+        if not self._zero_cost_user_exception_ctor_is_trivial(getattr(expr, "resolved_ctor", None)):
+            return False
+        return True
+
+    def _zero_cost_user_exception_ctor_is_trivial(self, ctor) -> bool:
+        if ctor is None:
+            return True
+        for stmt in self._walk_statements(getattr(ctor, "body", [])):
+            if isinstance(stmt, (HirRaise, HirTry, HirReturn, HirBreak, HirContinue)):
+                return False
+            for expr in self._stmt_expressions(stmt):
+                if not self._zero_cost_expr_is_call_free(expr):
+                    return False
+        return True
+
+    def _zero_cost_expr_is_call_free(self, expr) -> bool:
+        return not any(isinstance(node, HirCall) for node in self._walk_expressions(expr))
+
+    def _lower_zero_cost_try(self, stmt: HirTry) -> None:
+        mf = self._current_func
+        catch_names = tuple(f"{index}_{caught_name or 'all'}" for index, (caught_name, _, _) in enumerate(stmt.except_clauses))
+        catch_labels = tuple(f"zero_try_catch_{name}" for name in catch_names)
+        catches = self._zero_cost_catch_clauses(stmt.except_clauses, list(catch_labels))
+        layout = build_try_catch_layout(
+            mf,
+            name_prefix="zero_try",
+            catch_names=catch_names,
+            catches=catches,
+        )
+
+        with self._zero_cost_eh_region(layout.region):
+            self._enter_scope()
+            try:
+                for s in stmt.body:
+                    if self._current_block.terminator is not None:
+                        break
+                    self._lower_stmt(s)
+            finally:
+                self._leave_scope()
+
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=layout.after_block.label),
+            )
+
+        except_decls = getattr(stmt, "_except_decls", [])
+        old_bindings: list[tuple[str, MirVar | None]] = []
+        catch_cleanup = build_catch_cleanup_layout(mf, name_prefix="zero_try")
+        for index, (catch_block, (caught_name, as_name, body)) in enumerate(zip(layout.catch_blocks, stmt.except_clauses)):
+            self._current_block = catch_block
+            except_decl = except_decls[index] if index < len(except_decls) else None
+            if as_name:
+                old_bindings.append((as_name, self._var_map.get(as_name)))
+                self._bind_zero_cost_exception_record_as_name(
+                    as_name,
+                    except_decl,
+                    layout.landing_sequence,
+                )
+            self._except_exception_type_stack.append(layout.landing_sequence)
+            self._except_exception_payload_class_stack.append(None)
+            self._except_exception_decl_stack.append(except_decl if as_name else None)
+            self._zero_cost_catch_sequence_stack.append(layout.landing_sequence)
+            self._zero_cost_catch_cleanup_stack.append(catch_cleanup)
+            try:
+                self._enter_scope()
+                for s in body:
+                    if self._current_block.terminator is not None:
+                        break
+                    self._lower_stmt(s)
+                self._leave_scope()
+            finally:
+                self._except_exception_type_stack.pop()
+                self._except_exception_payload_class_stack.pop()
+                self._except_exception_decl_stack.pop()
+                self._zero_cost_catch_sequence_stack.pop()
+                self._zero_cost_catch_cleanup_stack.pop()
+            if self._current_block.terminator is None:
+                self._current_block.instructions.append(MirEndCatchInstr())
+                self._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR,
+                    lhs=MirOperand(kind="const", value=layout.after_block.label),
+                )
+            if as_name:
+                name, old_binding = old_bindings.pop()
+                if old_binding is None:
+                    self._var_map.pop(name, None)
+                else:
+                    self._var_map[name] = old_binding
+
+        self._current_block = layout.after_block
+
+    def _bind_zero_cost_exception_record_as_name(self, as_name: str, except_decl, landing_sequence) -> None:
+        caught_name = getattr(
+            except_decl,
+            "_except_caught_name",
+            getattr(except_decl, "_except_exception_type_name", None),
+        )
+        if caught_name in getattr(self, "_class_fields", {}):
+            self._bind_zero_cost_user_exception_as_name(
+                as_name,
+                except_decl,
+                caught_name,
+                landing_sequence,
+            )
+            return
+        record_type = exception_record_value_type()
+        alloc = MirVar(name=f"%{as_name}_addr", type=record_type)
+        self._current_func.locals.append(alloc)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
+
+        message_value = self._current_func.new_var(f"{as_name}_message")
+        message_value.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        self._current_block.instructions.append(MirBuildStrValueInstr(
+            ptr=landing_sequence.message_ptr,
+            length=landing_sequence.message_len,
+            dest=message_value,
+        ))
+        message_slot = self._exception_record_field_slot(alloc, "message", f"{as_name}_record_message_slot")
+        self._store_var(message_slot, message_value)
+
+        type_slot = self._exception_record_field_slot(alloc, "type_id", f"{as_name}_record_type_slot")
+        self._store_var_int64(type_slot, landing_sequence.type_id)
+
+        payload_slot = self._exception_record_field_slot(alloc, "payload", f"{as_name}_record_payload_slot")
+        self._store_var(payload_slot, landing_sequence.payload)
+
+        self._var_map[as_name] = alloc
+        if except_decl is not None:
+            except_decl.resolved_type = record_type
+            state_object = MirVar(name=f"%{as_name}_exc_obj", type=exception_object_value_type())
+            self._current_func.locals.append(state_object)
+            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=state_object))
+            state_slots = exception_object_slots(state_object)
+            self._bind_exception_object_field_slots(state_object, state_slots)
+            self._store_var_int64(state_slots.type_id, landing_sequence.type_id)
+            self._store_var(state_slots.message, message_value)
+            self._store_var(state_slots.payload, landing_sequence.payload)
+            set_except_binding_state(except_decl, state_slots, payload_class_name=None)
+
+    def _bind_zero_cost_user_exception_as_name(self, as_name: str, except_decl, caught_name: str, landing_sequence) -> None:
+        ref_type = HirRefType(inner=HirUnresolvedType(name=caught_name))
+        alloc = MirVar(name=f"%{as_name}_addr", type=ref_type)
+        self._current_func.locals.append(alloc)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
+        payload = self._current_func.new_var(f"{as_name}_payload_ref")
+        payload.type = ref_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.BITCAST,
+            dest=payload,
+            lhs=MirOperand(kind="var", value=landing_sequence.payload),
+            rhs=MirOperand(kind="type", value=ref_type),
+        ))
+        self._store_var(alloc, payload)
+        self._var_map[as_name] = alloc
+        if except_decl is not None:
+            except_decl.resolved_type = ref_type
+            state_object = MirVar(name=f"%{as_name}_exc_obj", type=exception_object_value_type())
+            self._current_func.locals.append(state_object)
+            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=state_object))
+            state_slots = exception_object_slots(state_object)
+            self._bind_exception_object_field_slots(state_object, state_slots)
+            self._store_var_int64(state_slots.type_id, landing_sequence.type_id)
+            message_value = self._current_func.new_var(f"{as_name}_message")
+            message_value.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+            self._current_block.instructions.append(MirBuildStrValueInstr(
+                ptr=landing_sequence.message_ptr,
+                length=landing_sequence.message_len,
+                dest=message_value,
+            ))
+            self._store_var(state_slots.message, message_value)
+            self._store_var(state_slots.payload, landing_sequence.payload)
+            set_except_binding_state(except_decl, state_slots, payload_class_name=caught_name)
 
     def _emit_except_dispatch(
         self,
@@ -293,6 +711,9 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
     def _lower_bare_raise(self) -> None:
         if not self._except_exception_type_stack:
             raise TypeError("bare raise is only valid inside except")
+        if self._uses_zero_cost_exceptions() and self._zero_cost_catch_sequence_stack:
+            self._emit_zero_cost_current_exception_rethrow()
+            return
         caught_state = self._except_exception_type_stack[-1]
         if self._exc_state is None:
             self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
@@ -313,6 +734,14 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         except_decl = getattr(expr, "resolved_def", None)
         if except_decl is None or not getattr(except_decl, "_except_exception_binding", False):
             raise TypeError("raise except binding requires except exception binding")
+
+        if (
+            self._uses_zero_cost_exceptions()
+            and self._zero_cost_catch_sequence_stack
+            and self._active_except_binding_decl() is except_decl
+        ):
+            self._emit_zero_cost_current_exception_rethrow()
+            return
 
         if self._active_except_binding_decl() is not except_decl:
             self._emit_active_caught_exception_payload_cleanup()
@@ -338,10 +767,21 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         )
         self._emit_exception_transfer(self._exc_state, emit_pending_destructors=True)
 
+    def _emit_zero_cost_current_exception_rethrow(self) -> None:
+        unwind_label = self._outer_zero_cost_unwind_label()
+        caught = self._zero_cost_catch_sequence_stack[-1].caught_exception
+        self._current_block.terminator = MirRethrowTerminator(
+            caught_exception=caught,
+            unwind_label=unwind_label,
+        )
+
     def _is_exception_record_raise(self, stmt: HirRaise) -> bool:
         return bool(getattr(stmt, "_raise_exception_record", False))
 
     def _lower_exception_record_raise(self, stmt: HirRaise) -> None:
+        if self._uses_zero_cost_exceptions():
+            self._lower_zero_cost_exception_record_raise(stmt)
+            return
         if self._exc_state is None:
             self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
             return
@@ -356,6 +796,35 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             record_values,
             flag_name="exc_on",
         )
+
+    def _lower_zero_cost_exception_record_raise(self, stmt: HirRaise) -> None:
+        record_addr = self._lower_lvalue_addr(stmt.expr) if self._is_lowerable_lvalue_expr(stmt.expr) else self._lower_record_temp_addr(stmt.expr)
+        record_values = self._load_exception_record_values(record_addr, "record_raise")
+        thrown_object = self._build_zero_cost_exception_object_from_values(record_values, "record_raise")
+        unwind_label = self._active_zero_cost_unwind_label()
+        if unwind_label is not None:
+            self._current_block.terminator = MirThrowTerminator(
+                exception_object=thrown_object.object,
+                unwind_label=unwind_label,
+            )
+            return
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.THROW,
+            lhs=MirOperand(kind="var", value=thrown_object.object),
+        )
+
+    def _build_zero_cost_exception_object_from_values(
+        self,
+        values: ExceptionStateValues,
+        name: str,
+    ) -> ExceptionObjectSlots:
+        obj = MirVar(name=f"%{name}_exc_obj", type=exception_object_value_type())
+        self._current_func.locals.append(obj)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=obj))
+        slots = exception_object_slots(obj)
+        self._bind_exception_object_field_slots(obj, slots)
+        self._store_active_exception_object(slots, values)
+        return slots
 
     def _lower_record_temp_addr(self, expr) -> MirVar:
         value, _ = self._lower_expr(expr)
@@ -519,6 +988,56 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if index + 1 < len(except_blocks):
                 self._current_block = next_block
 
+    def _zero_cost_catch_clauses(self, except_clauses, catch_labels: list[str]) -> tuple[MirCatchClause, ...]:
+        """Translate source-order ``except`` clauses into exact EH dispatch cases.
+
+        The current zero-cost EH dispatch uses stable runtime type ids. Source
+        ``except`` clauses may name an exception base class, so one source
+        clause can expand to multiple exact ids that all jump to the same catch
+        block. Once ``BaseException`` is reached it becomes a real catch-all and
+        later source clauses are unreachable by language semantics.
+        """
+
+        catches: list[MirCatchClause] = []
+        seen_type_ids: set[int] = set()
+        for (caught_name, as_name, _), target_label in zip(except_clauses, catch_labels):
+            if caught_name == "BaseException":
+                catches.append(MirCatchClause(
+                    type_name=None,
+                    type_id=None,
+                    target_label=target_label,
+                    binding_name=as_name,
+                ))
+                break
+
+            expanded = self._zero_cost_exact_catch_types(caught_name)
+            for type_name, type_id in expanded:
+                if type_id in seen_type_ids:
+                    continue
+                seen_type_ids.add(type_id)
+                catches.append(MirCatchClause(
+                    type_name=type_name,
+                    type_id=type_id,
+                    target_label=target_label,
+                    binding_name=as_name,
+                ))
+        return tuple(catches)
+
+    def _zero_cost_exact_catch_types(self, caught_name: str) -> list[tuple[str, int]]:
+        if caught_name not in BUILTIN_EXCEPTIONS and caught_name not in getattr(self, "_class_fields", {}):
+            raise NotImplementedError(
+                f"except currently supports built-in exceptions or class exception types, got {caught_name}"
+            )
+
+        result: list[tuple[str, int]] = []
+        for name in sorted(BUILTIN_EXCEPTIONS):
+            if exception_matches(name, caught_name):
+                result.append((name, self._exception_type_id(name)))
+        for class_name in sorted(getattr(self, "_class_fields", {})):
+            if self._exception_class_matches(class_name, caught_name):
+                result.append((class_name, self._type_id(HirUnresolvedType(name=class_name))))
+        return result
+
     def _except_match_var(self, exc_type_value: MirVar, caught_name: str) -> MirVar:
         if caught_name == "BaseException":
             match_var = self._current_func.new_var("except_is_base")
@@ -610,12 +1129,23 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         return value
 
     def _emit_active_caught_exception_payload_cleanup(self) -> None:
+        if self._uses_zero_cost_exceptions() and self._zero_cost_catch_sequence_stack:
+            return
         if not self._except_exception_type_stack or not self._except_exception_payload_class_stack:
             return
         self._emit_caught_exception_payload_cleanup(
             self._except_exception_type_stack[-1],
             self._except_exception_payload_class_stack[-1],
         )
+
+    def _emit_active_zero_cost_end_catch(self) -> None:
+        if (
+            not self._uses_zero_cost_exceptions()
+            or not self._zero_cost_catch_sequence_stack
+            or self._current_block.terminator is not None
+        ):
+            return
+        self._current_block.instructions.append(MirEndCatchInstr())
 
     def _emit_active_caught_exception_payload_cleanup_unless_payload(self, payload_value: MirVar) -> None:
         if not self._except_exception_type_stack or not self._except_exception_payload_class_stack:

@@ -14,6 +14,41 @@ types = [
     "bool",
 ]
 
+inline_primitive_prefixes = (
+    "_add_",
+    "_sub_",
+    "_mul_",
+    "_truncdiv_",
+    "_div_",
+    "_mod_",
+    "_and_",
+    "_or_",
+    "_xor_",
+    "_shl_",
+    "_shr_",
+    "_eq_",
+    "_ne_",
+    "_lt_",
+    "_le_",
+    "_gt_",
+    "_ge_",
+)
+
+
+def grounding_call(
+    method: str,
+    params: tuple[str, str],
+    rettyp: str,
+    symbol: str,
+) -> str:
+    extra = ""
+    if symbol.startswith(inline_primitive_prefixes):
+        extra = ", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE"
+    return (
+        f'GroundedFunction("{method}", ("{params[0]}", "{params[1]}"), "{rettyp}", '
+        f'"{symbol}", support_source="support/basic_types.cpp"{extra})'
+    )
+
 
 def is_signed(typ: str) -> bool:
     if typ.startswith("int"):
@@ -45,17 +80,23 @@ def get_num(typ: str) -> int:
         raise ValueError(f"Invalid type: {typ}")
 
 
-add_ops = []
-sub_ops = []
-mul_ops = []
-truncdiv_ops = []
-div_ops = []
-
 add_groundings: dict[str, list] = defaultdict(list)
 sub_groundings: dict[str, list] = defaultdict(list)
 mul_groundings: dict[str, list] = defaultdict(list)
 truncdiv_groundings: dict[str, list] = defaultdict(list)
 div_groundings: dict[str, list] = defaultdict(list)
+mod_groundings: dict[str, list] = defaultdict(list)
+and_groundings: dict[str, list] = defaultdict(list)
+or_groundings: dict[str, list] = defaultdict(list)
+xor_groundings: dict[str, list] = defaultdict(list)
+shl_groundings: dict[str, list] = defaultdict(list)
+shr_groundings: dict[str, list] = defaultdict(list)
+eq_groundings: dict[str, list] = defaultdict(list)
+ne_groundings: dict[str, list] = defaultdict(list)
+lt_groundings: dict[str, list] = defaultdict(list)
+le_groundings: dict[str, list] = defaultdict(list)
+gt_groundings: dict[str, list] = defaultdict(list)
+ge_groundings: dict[str, list] = defaultdict(list)
 indent = "    " * 3
 # Add (+)
 for type1 in types:
@@ -90,19 +131,57 @@ for type1 in types:
         else:
             continue
 
-        funcdef = f'extern "C" cy_{rettyp}_t _add_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a + (cy_{rettyp}_t)b; }}'
-        add_ops.append(funcdef)
-        funcdef = f'extern "C" cy_{rettyp}_t _sub_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a - (cy_{rettyp}_t)b; }}'
-        sub_ops.append(funcdef)
-        funcdef = f'extern "C" cy_{rettyp}_t _mul_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a * (cy_{rettyp}_t)b; }}'
-        mul_ops.append(funcdef)
-
-        grounding = f'GroundedFunction("__add__", ("{type1}", "{type2}"), "{rettyp}", "_add_{type1}_{type2}", support_source="support/basic_types.cpp")'
+        grounding = grounding_call("__add__", (type1, type2), rettyp, f"_add_{type1}_{type2}")
         add_groundings[type1].append(grounding)
-        grounding = f'GroundedFunction("__sub__", ("{type1}", "{type2}"), "{rettyp}", "_sub_{type1}_{type2}", support_source="support/basic_types.cpp")'
+        grounding = grounding_call("__sub__", (type1, type2), rettyp, f"_sub_{type1}_{type2}")
         sub_groundings[type1].append(grounding)
-        grounding = f'GroundedFunction("__mul__", ("{type1}", "{type2}"), "{rettyp}", "_mul_{type1}_{type2}", support_source="support/basic_types.cpp")'
+        grounding = grounding_call("__mul__", (type1, type2), rettyp, f"_mul_{type1}_{type2}")
         mul_groundings[type1].append(grounding)
+
+
+# Bitwise (&, |, ^, <<, >>)
+bitwise_value_types = [typ for typ in types if is_int_or_uint(typ) or is_bool(typ)]
+for type1 in bitwise_value_types:
+    for type2 in bitwise_value_types:
+        if is_bool(type1) and is_bool(type2):
+            rettyp = "bool"
+        elif is_bool(type1):
+            rettyp = type2
+        elif is_bool(type2):
+            rettyp = type1
+        else:
+            sign1 = is_signed(type1)
+            sign2 = is_signed(type2)
+            num1 = get_num(type1)
+            num2 = get_num(type2)
+            prefix = "int" if sign1 or sign2 else "uint"
+            rettyp = f"{prefix}{max(num1, num2)}"
+
+        and_groundings[type1].append(grounding_call("__and__", (type1, type2), rettyp, f"_and_{type1}_{type2}"))
+        or_groundings[type1].append(grounding_call("__or__", (type1, type2), rettyp, f"_or_{type1}_{type2}"))
+        xor_groundings[type1].append(grounding_call("__xor__", (type1, type2), rettyp, f"_xor_{type1}_{type2}"))
+
+for type1 in bitwise_value_types:
+    for type2 in bitwise_value_types:
+        shl_groundings[type1].append(grounding_call("__lshift__", (type1, type2), type1, f"_shl_{type1}_{type2}"))
+        shr_groundings[type1].append(grounding_call("__rshift__", (type1, type2), type1, f"_shr_{type1}_{type2}"))
+
+
+# Comparison (==, !=, <, <=, >, >=)
+comparison_specs = [
+    ("__eq__", "_eq_", eq_groundings),
+    ("__ne__", "_ne_", ne_groundings),
+    ("__lt__", "_lt_", lt_groundings),
+    ("__le__", "_le_", le_groundings),
+    ("__gt__", "_gt_", gt_groundings),
+    ("__ge__", "_ge_", ge_groundings),
+]
+
+for type1 in types:
+    for type2 in types:
+        for method, prefix, groundings in comparison_specs:
+            grounding = grounding_call(method, (type1, type2), "bool", f"{prefix}{type1}_{type2}")
+            groundings[type1].append(grounding)
 
 
 # TruncDiv (//)
@@ -165,14 +244,26 @@ for type1 in types:
             trunc = None
         else:
             continue
-        ret = f"(cy_{typea}_t)a / (cy_{typeb}_t)b"
-        if trunc is not None:
-            ret = f"{trunc}({ret})"
-        funcdef = f'extern "C" cy_{rettyp}_t _truncdiv_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return {ret}; }}'
-        truncdiv_ops.append(funcdef)
-
-        grounding = f'GroundedFunction("__truncdiv__", ("{type1}", "{type2}"), "{rettyp}", "_truncdiv_{type1}_{type2}", support_source="support/basic_types.cpp")'
+        grounding = grounding_call("__truncdiv__", (type1, type2), rettyp, f"_truncdiv_{type1}_{type2}")
         truncdiv_groundings[type1].append(grounding)
+
+
+# Mod (%)
+for type1 in types:
+    for type2 in types:
+        if not is_int_or_uint(type1) or not is_int_or_uint(type2):
+            continue
+        sign1 = is_signed(type1)
+        sign2 = is_signed(type2)
+        if sign1 != sign2:
+            continue
+        num1 = get_num(type1)
+        num2 = get_num(type2)
+        prefix = "int" if sign1 else "uint"
+        rettyp = f"{prefix}{max(num1, num2)}"
+
+        grounding = grounding_call("__mod__", (type1, type2), rettyp, f"_mod_{type1}_{type2}")
+        mod_groundings[type1].append(grounding)
 
 
 # Div (/)
@@ -195,36 +286,8 @@ for type1 in types:
         else:
             continue
 
-        funcdef = f'extern "C" cy_{rettyp}_t _div_{type1}_{type2}(cy_{type1}_t a, cy_{type2}_t b) {{ return (cy_{rettyp}_t)a / (cy_{rettyp}_t)b; }}'
-        div_ops.append(funcdef)
-
-        grounding = f'GroundedFunction("__div__", ("{type1}", "{type2}"), "{rettyp}", "_div_{type1}_{type2}", support_source="support/basic_types.cpp")'
+        grounding = grounding_call("__div__", (type1, type2), rettyp, f"_div_{type1}_{type2}")
         div_groundings[type1].append(grounding)
-
-
-code = f"""#pragma once
-
-#include <math.h>
-#include "basic_types.hpp"
-
-/* Add (+) */
-{"\n".join(add_ops)}
-
-/* Sub (-) */
-{"\n".join(sub_ops)}
-
-/* Mul (*) */
-{"\n".join(mul_ops)}
-
-/* TruncDiv (//) */
-{"\n".join(truncdiv_ops)}
-
-/* Div (/) */
-{"\n".join(div_ops)}
-"""
-
-with open("support/basic_types_arith.hpp", "w") as f:
-    f.write(code)
 
 
 code = f"""# Code generated by generate_basictype_ops.py. Do not edit this file directly.
@@ -262,8 +325,24 @@ def __register_primitive_types():
             {f",\n{indent}".join(sub_groundings["int8"])},
             # mul (*)
             {f",\n{indent}".join(mul_groundings["int8"])},
+            # bitwise / shift
+            {f",\n{indent}".join(and_groundings["int8"] + or_groundings["int8"] + xor_groundings["int8"] + shl_groundings["int8"] + shr_groundings["int8"])},
+            # eq (==)
+            {f",\n{indent}".join(eq_groundings["int8"])},
+            # ne (!=)
+            {f",\n{indent}".join(ne_groundings["int8"])},
+            # lt (<)
+            {f",\n{indent}".join(lt_groundings["int8"])},
+            # le (<=)
+            {f",\n{indent}".join(le_groundings["int8"])},
+            # gt (>)
+            {f",\n{indent}".join(gt_groundings["int8"])},
+            # ge (>=)
+            {f",\n{indent}".join(ge_groundings["int8"])},
             # truncdiv (//)
             {f",\n{indent}".join(truncdiv_groundings["int8"])},
+            # mod (%)
+            {f",\n{indent}".join(mod_groundings["int8"])},
             # div (/)
             {f",\n{indent}".join(div_groundings["int8"])},
         ]
@@ -281,8 +360,24 @@ def __register_primitive_types():
             {f",\n{indent}".join(sub_groundings["int16"])},
             # mul (*)
             {f",\n{indent}".join(mul_groundings["int16"])},
+            # bitwise / shift
+            {f",\n{indent}".join(and_groundings["int16"] + or_groundings["int16"] + xor_groundings["int16"] + shl_groundings["int16"] + shr_groundings["int16"])},
+            # eq (==)
+            {f",\n{indent}".join(eq_groundings["int16"])},
+            # ne (!=)
+            {f",\n{indent}".join(ne_groundings["int16"])},
+            # lt (<)
+            {f",\n{indent}".join(lt_groundings["int16"])},
+            # le (<=)
+            {f",\n{indent}".join(le_groundings["int16"])},
+            # gt (>)
+            {f",\n{indent}".join(gt_groundings["int16"])},
+            # ge (>=)
+            {f",\n{indent}".join(ge_groundings["int16"])},
             # truncdiv (//)
             {f",\n{indent}".join(truncdiv_groundings["int16"])},
+            # mod (%)
+            {f",\n{indent}".join(mod_groundings["int16"])},
             # div (/)
             {f",\n{indent}".join(div_groundings["int16"])},
         ]
@@ -300,8 +395,24 @@ def __register_primitive_types():
             {f",\n{indent}".join(sub_groundings["int32"])},
             # mul (*)
             {f",\n{indent}".join(mul_groundings["int32"])},
+            # bitwise / shift
+            {f",\n{indent}".join(and_groundings["int32"] + or_groundings["int32"] + xor_groundings["int32"] + shl_groundings["int32"] + shr_groundings["int32"])},
+            # eq (==)
+            {f",\n{indent}".join(eq_groundings["int32"])},
+            # ne (!=)
+            {f",\n{indent}".join(ne_groundings["int32"])},
+            # lt (<)
+            {f",\n{indent}".join(lt_groundings["int32"])},
+            # le (<=)
+            {f",\n{indent}".join(le_groundings["int32"])},
+            # gt (>)
+            {f",\n{indent}".join(gt_groundings["int32"])},
+            # ge (>=)
+            {f",\n{indent}".join(ge_groundings["int32"])},
             # truncdiv (//)
             {f",\n{indent}".join(truncdiv_groundings["int32"])},
+            # mod (%)
+            {f",\n{indent}".join(mod_groundings["int32"])},
             # div (/)
             {f",\n{indent}".join(div_groundings["int32"])},
         ]
@@ -319,8 +430,24 @@ def __register_primitive_types():
             {f",\n{indent}".join(sub_groundings["int64"])},
             # mul (*)
             {f",\n{indent}".join(mul_groundings["int64"])},
+            # bitwise / shift
+            {f",\n{indent}".join(and_groundings["int64"] + or_groundings["int64"] + xor_groundings["int64"] + shl_groundings["int64"] + shr_groundings["int64"])},
+            # eq (==)
+            {f",\n{indent}".join(eq_groundings["int64"])},
+            # ne (!=)
+            {f",\n{indent}".join(ne_groundings["int64"])},
+            # lt (<)
+            {f",\n{indent}".join(lt_groundings["int64"])},
+            # le (<=)
+            {f",\n{indent}".join(le_groundings["int64"])},
+            # gt (>)
+            {f",\n{indent}".join(gt_groundings["int64"])},
+            # ge (>=)
+            {f",\n{indent}".join(ge_groundings["int64"])},
             # truncdiv (//)
             {f",\n{indent}".join(truncdiv_groundings["int64"])},
+            # mod (%)
+            {f",\n{indent}".join(mod_groundings["int64"])},
             # div (/)
             {f",\n{indent}".join(div_groundings["int64"])},
         ]
@@ -338,8 +465,24 @@ def __register_primitive_types():
             {f",\n{indent}".join(sub_groundings["uint8"])},
             # mul (*)
             {f",\n{indent}".join(mul_groundings["uint8"])},
+            # bitwise / shift
+            {f",\n{indent}".join(and_groundings["uint8"] + or_groundings["uint8"] + xor_groundings["uint8"] + shl_groundings["uint8"] + shr_groundings["uint8"])},
+            # eq (==)
+            {f",\n{indent}".join(eq_groundings["uint8"])},
+            # ne (!=)
+            {f",\n{indent}".join(ne_groundings["uint8"])},
+            # lt (<)
+            {f",\n{indent}".join(lt_groundings["uint8"])},
+            # le (<=)
+            {f",\n{indent}".join(le_groundings["uint8"])},
+            # gt (>)
+            {f",\n{indent}".join(gt_groundings["uint8"])},
+            # ge (>=)
+            {f",\n{indent}".join(ge_groundings["uint8"])},
             # truncdiv (//)
             {f",\n{indent}".join(truncdiv_groundings["uint8"])},
+            # mod (%)
+            {f",\n{indent}".join(mod_groundings["uint8"])},
             # div (/)
             {f",\n{indent}".join(div_groundings["uint8"])},
         ]
@@ -357,8 +500,24 @@ def __register_primitive_types():
             {f",\n{indent}".join(sub_groundings["uint16"])},
             # mul (*)
             {f",\n{indent}".join(mul_groundings["uint16"])},
+            # bitwise / shift
+            {f",\n{indent}".join(and_groundings["uint16"] + or_groundings["uint16"] + xor_groundings["uint16"] + shl_groundings["uint16"] + shr_groundings["uint16"])},
+            # eq (==)
+            {f",\n{indent}".join(eq_groundings["uint16"])},
+            # ne (!=)
+            {f",\n{indent}".join(ne_groundings["uint16"])},
+            # lt (<)
+            {f",\n{indent}".join(lt_groundings["uint16"])},
+            # le (<=)
+            {f",\n{indent}".join(le_groundings["uint16"])},
+            # gt (>)
+            {f",\n{indent}".join(gt_groundings["uint16"])},
+            # ge (>=)
+            {f",\n{indent}".join(ge_groundings["uint16"])},
             # truncdiv (//)
             {f",\n{indent}".join(truncdiv_groundings["uint16"])},
+            # mod (%)
+            {f",\n{indent}".join(mod_groundings["uint16"])},
             # div (/)
             {f",\n{indent}".join(div_groundings["uint16"])},
         ]
@@ -376,8 +535,24 @@ def __register_primitive_types():
             {f",\n{indent}".join(sub_groundings["uint32"])},
             # mul (*)
             {f",\n{indent}".join(mul_groundings["uint32"])},
+            # bitwise / shift
+            {f",\n{indent}".join(and_groundings["uint32"] + or_groundings["uint32"] + xor_groundings["uint32"] + shl_groundings["uint32"] + shr_groundings["uint32"])},
+            # eq (==)
+            {f",\n{indent}".join(eq_groundings["uint32"])},
+            # ne (!=)
+            {f",\n{indent}".join(ne_groundings["uint32"])},
+            # lt (<)
+            {f",\n{indent}".join(lt_groundings["uint32"])},
+            # le (<=)
+            {f",\n{indent}".join(le_groundings["uint32"])},
+            # gt (>)
+            {f",\n{indent}".join(gt_groundings["uint32"])},
+            # ge (>=)
+            {f",\n{indent}".join(ge_groundings["uint32"])},
             # truncdiv (//)
             {f",\n{indent}".join(truncdiv_groundings["uint32"])},
+            # mod (%)
+            {f",\n{indent}".join(mod_groundings["uint32"])},
             # div (/)
             {f",\n{indent}".join(div_groundings["uint32"])},
         ]
@@ -395,8 +570,24 @@ def __register_primitive_types():
             {f",\n{indent}".join(sub_groundings["uint64"])},
             # mul (*)
             {f",\n{indent}".join(mul_groundings["uint64"])},
+            # bitwise / shift
+            {f",\n{indent}".join(and_groundings["uint64"] + or_groundings["uint64"] + xor_groundings["uint64"] + shl_groundings["uint64"] + shr_groundings["uint64"])},
+            # eq (==)
+            {f",\n{indent}".join(eq_groundings["uint64"])},
+            # ne (!=)
+            {f",\n{indent}".join(ne_groundings["uint64"])},
+            # lt (<)
+            {f",\n{indent}".join(lt_groundings["uint64"])},
+            # le (<=)
+            {f",\n{indent}".join(le_groundings["uint64"])},
+            # gt (>)
+            {f",\n{indent}".join(gt_groundings["uint64"])},
+            # ge (>=)
+            {f",\n{indent}".join(ge_groundings["uint64"])},
             # truncdiv (//)
             {f",\n{indent}".join(truncdiv_groundings["uint64"])},
+            # mod (%)
+            {f",\n{indent}".join(mod_groundings["uint64"])},
             # div (/)
             {f",\n{indent}".join(div_groundings["uint64"])},
         ]
@@ -414,6 +605,18 @@ def __register_primitive_types():
             {f",\n{indent}".join(sub_groundings["float32"])},
             # mul (*)
             {f",\n{indent}".join(mul_groundings["float32"])},
+            # eq (==)
+            {f",\n{indent}".join(eq_groundings["float32"])},
+            # ne (!=)
+            {f",\n{indent}".join(ne_groundings["float32"])},
+            # lt (<)
+            {f",\n{indent}".join(lt_groundings["float32"])},
+            # le (<=)
+            {f",\n{indent}".join(le_groundings["float32"])},
+            # gt (>)
+            {f",\n{indent}".join(gt_groundings["float32"])},
+            # ge (>=)
+            {f",\n{indent}".join(ge_groundings["float32"])},
             # truncdiv (//)
             {f",\n{indent}".join(truncdiv_groundings["float32"])},
             # div (/)
@@ -433,6 +636,18 @@ def __register_primitive_types():
             {f",\n{indent}".join(sub_groundings["float64"])},
             # mul (*)
             {f",\n{indent}".join(mul_groundings["float64"])},
+            # eq (==)
+            {f",\n{indent}".join(eq_groundings["float64"])},
+            # ne (!=)
+            {f",\n{indent}".join(ne_groundings["float64"])},
+            # lt (<)
+            {f",\n{indent}".join(lt_groundings["float64"])},
+            # le (<=)
+            {f",\n{indent}".join(le_groundings["float64"])},
+            # gt (>)
+            {f",\n{indent}".join(gt_groundings["float64"])},
+            # ge (>=)
+            {f",\n{indent}".join(ge_groundings["float64"])},
             # truncdiv (//)
             {f",\n{indent}".join(truncdiv_groundings["float64"])},
             # div (/)
@@ -452,6 +667,20 @@ def __register_primitive_types():
             {f",\n{indent}".join(sub_groundings["bool"])},
             # mul (*)
             {f",\n{indent}".join(mul_groundings["bool"])},
+            # bitwise / shift
+            {f",\n{indent}".join(and_groundings["bool"] + or_groundings["bool"] + xor_groundings["bool"] + shl_groundings["bool"] + shr_groundings["bool"])},
+            # eq (==)
+            {f",\n{indent}".join(eq_groundings["bool"])},
+            # ne (!=)
+            {f",\n{indent}".join(ne_groundings["bool"])},
+            # lt (<)
+            {f",\n{indent}".join(lt_groundings["bool"])},
+            # le (<=)
+            {f",\n{indent}".join(le_groundings["bool"])},
+            # gt (>)
+            {f",\n{indent}".join(gt_groundings["bool"])},
+            # ge (>=)
+            {f",\n{indent}".join(ge_groundings["bool"])},
             # truncdiv (//)
             {f",\n{indent}".join(truncdiv_groundings["bool"])},
             # div (/)
@@ -469,6 +698,7 @@ def __register_primitive_types():
             GroundedFunction("byte_slice", ("str", "int64", "int64"), "str", None, support_source="support/basic_types.cpp"),
             GroundedFunction("codepoint_at", ("str", "int64"), "int64", None, support_source="support/basic_types.cpp"),
             GroundedFunction("codepoint_len", ("str",), "int64", None, support_source="support/basic_types.cpp"),
+            GroundedFunction("grapheme_len", ("str",), "int64", None, support_source="support/basic_types.cpp"),
         ],
     )
 

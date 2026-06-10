@@ -95,25 +95,16 @@ class LLVMValueCodegenMixin:
         if isinstance(value.type, ll.LiteralStructType) and isinstance(target_type, ll.LiteralStructType):
             if str(value.type) == str(target_type):
                 return value
-        if isinstance(value.type, ll.IntType) and isinstance(target_type, ll.IntType):
-            if value.type.width < target_type.width:
-                coerced = self._builder.zext(value, target_type)
-                if self._is_unsigned(value):
-                    self._mark_llvm_unsigned(coerced)
-                return coerced
-            if value.type.width > target_type.width:
-                coerced = self._builder.trunc(value, target_type)
-                if self._is_unsigned(value):
-                    self._mark_llvm_unsigned(coerced)
-                return coerced
-        if isinstance(value.type, ll.IntType) and isinstance(target_type, (ll.FloatType, ll.DoubleType)):
-            return self._builder.uitofp(value, target_type) if self._is_unsigned(value) else self._builder.sitofp(value, target_type)
-        if isinstance(value.type, (ll.FloatType, ll.DoubleType)) and isinstance(target_type, ll.IntType):
-            return self._builder.fptoui(value, target_type) if self._is_unsigned(value) else self._builder.fptosi(value, target_type)
-        if isinstance(value.type, ll.FloatType) and isinstance(target_type, ll.DoubleType):
-            return self._builder.fpext(value, target_type)
-        if isinstance(value.type, ll.DoubleType) and isinstance(target_type, ll.FloatType):
-            return self._builder.fptrunc(value, target_type)
+        source_unsigned = self._is_unsigned(value)
+        primitive_conversion = self._emit_inline_primitive_conversion(
+            value,
+            target_type,
+            source_unsigned=source_unsigned,
+        )
+        if primitive_conversion is not None:
+            if source_unsigned:
+                self._mark_llvm_unsigned(primitive_conversion)
+            return primitive_conversion
         if hasattr(value.type, "pointee") and hasattr(target_type, "pointee"):
             return self._builder.bitcast(value, target_type)
         if isinstance(value.type, ll.IntType) and hasattr(target_type, "pointee"):

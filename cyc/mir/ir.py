@@ -34,11 +34,13 @@ class Opcode(Enum):
     CMP_LE = auto(); CMP_GT = auto(); CMP_GE = auto()
     # Memory
     ALLOCA = auto(); LOAD = auto(); STORE = auto()
+    BITCAST = auto()
     PTR_ADD = auto(); PTR_DIFF = auto(); DEREF = auto()
     RAW_ALLOC = auto(); RAW_DEALLOC = auto()
     # Control flow
     BR = auto(); BR_COND = auto();     RET = auto(); RET_VOID = auto()
     TRAP = auto()
+    THROW = auto()
     # Call
     CALL = auto()
     CALLABLE_COPY = auto()
@@ -145,6 +147,10 @@ class MirFunction:
     params: list[MirVar] = field(default_factory=list)
     return_type: Any = None
     uses_exception_abi: bool = False
+    exception_lowering_mode: Any = None
+    personality: str | None = None
+    eh_regions: list[Any] = field(default_factory=list)
+    landing_blocks: dict[str, Any] = field(default_factory=dict)
     is_method: bool = False
     binds_receiver: bool = False
     entry_block: MirBasicBlock | None = None

@@ -49,7 +49,6 @@ export const cyBuiltinKeywords = [
   "isinstance",
   "overload",
   "property",
-  "self",
   "staticmethod",
   "unsafe_cast"
 ] as const;

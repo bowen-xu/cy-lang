@@ -9,6 +9,7 @@ pairs through lowering code.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import HirFunction, HirPrimitiveType, HirRefType, HirType, HirUnresolvedType, HirUrefType, PrimitiveKind
@@ -20,6 +21,16 @@ EXCEPTION_STATE_TYPE_NAME = "ExceptionState"
 EXCEPTION_OBJECT_TYPE_NAME = "ExceptionObject"
 EXCEPTION_RECORD_TYPE_NAME = "ExceptionRecord"
 EXCLUDED_METHOD_NAMES = {"__del__"}
+
+
+class ExceptionLoweringMode(Enum):
+    """Compiler strategy for lowering Cy exceptions."""
+
+    EXPLICIT_STATE = "explicit_state"
+    ZERO_COST = "zero_cost"
+
+
+DEFAULT_EXCEPTION_LOWERING_MODE = ExceptionLoweringMode.EXPLICIT_STATE
 
 
 @dataclass(frozen=True)
@@ -102,6 +113,14 @@ class ExceptionObjectSlots:
     message: MirVar
     payload: MirVar
     payload_class_name: str | None = None
+
+    def as_meta(self) -> dict[str, MirVar]:
+        return {
+            "object": self.object,
+            "type_id": self.type_id,
+            "message": self.message,
+            "payload": self.payload,
+        }
 
 
 @dataclass(frozen=True)
@@ -303,6 +322,22 @@ def except_binding_state_slot(except_decl, field_name: str) -> MirVar | None:
     return exception_object_slot(slots, field_name)
 
 
+def exception_object_slots(prefix: str | MirVar, *, payload_class_name: str | None = None) -> ExceptionObjectSlots:
+    name = prefix.name.lstrip("%") if isinstance(prefix, MirVar) else prefix
+    object_var = prefix if isinstance(prefix, MirVar) else MirVar(name=f"%{name}", type=exception_object_value_type())
+    slots = {
+        field.name: MirVar(name=f"%{name}_{_exception_state_slot_suffix(field.name)}", type=field.type)
+        for field in EXCEPTION_OBJECT_FIELDS
+    }
+    return ExceptionObjectSlots(
+        object=object_var,
+        type_id=slots["type_id"],
+        message=slots["message"],
+        payload=slots["payload"],
+        payload_class_name=payload_class_name,
+    )
+
+
 def exception_state_slots(prefix: str, *, abi_arg: MirVar | None = None, propagates_to_caller: bool = False) -> ExceptionStateSlots:
     state_slots = {
         field.name: MirVar(name=f"%{prefix}_{_exception_state_slot_suffix(field.name)}", type=field.type)
@@ -376,6 +411,13 @@ def method_uses_exception_abi(func: HirFunction) -> bool:
     return method_public_name(func) not in EXCLUDED_METHOD_NAMES
 
 
+def uses_explicit_exception_state_abi(func) -> bool:
+    mode = getattr(func, "exception_lowering_mode", DEFAULT_EXCEPTION_LOWERING_MODE)
+    if mode is None:
+        mode = DEFAULT_EXCEPTION_LOWERING_MODE
+    return mode == ExceptionLoweringMode.EXPLICIT_STATE and bool(getattr(func, "uses_exception_abi", False))
+
+
 def append_exception_state_args(args: list[MirVar], state: ExceptionStateSlots | None) -> bool:
     if state is None:
         return False
@@ -387,9 +429,9 @@ def append_exception_state_args(args: list[MirVar], state: ExceptionStateSlots |
 
 
 def patch_exception_abi_calls(functions) -> None:
-    abi_names = {func.name for func in functions if func.uses_exception_abi}
+    abi_names = {func.name for func in functions if uses_explicit_exception_state_abi(func)}
     for func in functions:
-        if not func.uses_exception_abi or not is_hidden_exception_param_set(func.params):
+        if not uses_explicit_exception_state_abi(func) or not is_hidden_exception_param_set(func.params):
             continue
         state = exception_state_param_from_hidden_params(func.params).slots
         for block in func.blocks.values():

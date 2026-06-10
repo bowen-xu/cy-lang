@@ -11,7 +11,7 @@ import tempfile
 from contextlib import suppress
 
 from cyc.compiler import compile_file
-from cyc.optimization import optimize_ir, parse_optimization_level
+from cyc.optimization import assert_no_inline_primitive_calls, optimize_ir, parse_optimization_level
 
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -38,7 +38,9 @@ def link_support_into_module(main_ir: str, *, opt_level: str | int | None = 0) -
     target_machine = target.create_target_machine()
     main_mod.data_layout = str(target_machine.target_data)
 
-    return optimize_ir(str(main_mod), normalized_opt_level)
+    linked_ir = optimize_ir(str(main_mod), normalized_opt_level)
+    assert_no_inline_primitive_calls(linked_ir, normalized_opt_level)
+    return linked_ir
 
 
 def ensure_support_ir() -> str:

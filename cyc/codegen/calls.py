@@ -550,6 +550,7 @@ class CallCodegenMixin:
         if fn:
             result = self._builder.call(fn, ll_args, name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, result)
+            self._mark_unsigned(result, instr.dest.type)
 
     def _emit_llvm_function_call(self, instr, fn: ll.Function, args_raw: list) -> None:
         args = []

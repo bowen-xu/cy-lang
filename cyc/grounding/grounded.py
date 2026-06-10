@@ -3,6 +3,22 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from enum import Enum
+
+
+class GroundedFunctionKind(str, Enum):
+    RUNTIME = "runtime"
+    INLINE_PRIMITIVE = "inline_primitive"
+
+
+class InlinePolicy(str, Enum):
+    NORMAL = "normal"
+    ALWAYS = "always"
+
+
+class Purity(str, Enum):
+    UNKNOWN = "unknown"
+    READNONE = "readnone"
 
 
 @dataclass(frozen=True)
@@ -19,6 +35,9 @@ class GroundedFunction:
     c_symbol: str | None = None
     support_source: str = ""
     overloadable: bool = True
+    kind: GroundedFunctionKind = GroundedFunctionKind.RUNTIME
+    inline_policy: InlinePolicy = InlinePolicy.NORMAL
+    purity: Purity = Purity.UNKNOWN
 
     def __post_init__(self):
         if isinstance(self.params, str):

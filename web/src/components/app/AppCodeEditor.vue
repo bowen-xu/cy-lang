@@ -149,6 +149,7 @@ watch(() => props.modelValue, (nextValue) => {
 });
 
 watch(() => props.filename, () => {
+  semanticDecorations?.clear();
   editor?.setPosition({ lineNumber: 1, column: 1 });
   editor?.setScrollTop(0);
   editor?.setScrollLeft(0);
@@ -158,7 +159,6 @@ watch(() => props.filename, () => {
 function scheduleHighlight(source: string, delay = 350): void {
   window.clearTimeout(highlightTimer);
   const requestId = ++highlightRequestId;
-  semanticDecorations?.clear();
   highlightTimer = window.setTimeout(() => {
     void requestHighlight(source, requestId);
   }, delay);
@@ -180,9 +180,8 @@ async function requestHighlight(source: string, requestId: number): Promise<void
     }
     applySemanticHighlight(result);
   } catch {
-    if (requestId === highlightRequestId) {
-      semanticDecorations?.clear();
-    }
+    // Keep the previous semantic layer on transient parser/API failures.
+    // The local Monarch tokenizer still gives immediate lexical feedback while editing.
   }
 }
 

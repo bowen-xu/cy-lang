@@ -2,9 +2,11 @@ import unittest
 
 from cyc.hir.nodes import HirPrimitiveType, HirRefType, HirUrefType, PrimitiveKind
 from cyc.mir.exception_abi import (
+    DEFAULT_EXCEPTION_LOWERING_MODE,
     EXCEPTION_OBJECT_FIELDS,
     EXCEPTION_RECORD_FIELDS,
     EXCEPTION_STATE_FIELDS,
+    ExceptionLoweringMode,
     ExceptionStateSlots,
     append_exception_state_args,
     append_hidden_exception_params,
@@ -13,6 +15,7 @@ from cyc.mir.exception_abi import (
     except_binding_state_slot,
     exception_object_field_index,
     exception_object_field_type,
+    exception_object_slots,
     exception_object_value_type,
     exception_state_object_slots,
     exception_record_field_index,
@@ -28,8 +31,9 @@ from cyc.mir.exception_abi import (
     hidden_exception_param_vars,
     set_except_binding_state,
     is_hidden_exception_param_set,
+    uses_explicit_exception_state_abi,
 )
-from cyc.mir.ir import MirVar
+from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 
 class ExceptionAbiTests(unittest.TestCase):
@@ -62,6 +66,42 @@ class ExceptionAbiTests(unittest.TestCase):
 
         self.assertEqual([arg.name for arg in args], ["%value", "%state"])
         self.assertEqual([slot.name for slot in state.field_slots()], ["%flag", "%object"])
+
+    def test_exception_lowering_mode_defaults_to_explicit_state(self):
+        func = MirFunction(name="leaf", uses_exception_abi=True)
+
+        self.assertEqual(DEFAULT_EXCEPTION_LOWERING_MODE, ExceptionLoweringMode.EXPLICIT_STATE)
+        self.assertTrue(uses_explicit_exception_state_abi(func))
+
+        func.exception_lowering_mode = ExceptionLoweringMode.ZERO_COST
+        self.assertFalse(uses_explicit_exception_state_abi(func))
+
+    def test_patch_exception_abi_calls_ignores_zero_cost_mode_functions(self):
+        state = hidden_exception_param_vars()
+        callee = MirFunction(
+            name="callee",
+            uses_exception_abi=True,
+            exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
+        )
+        caller = MirFunction(
+            name="caller",
+            uses_exception_abi=True,
+            exception_lowering_mode=ExceptionLoweringMode.EXPLICIT_STATE,
+        )
+        append_hidden_exception_params(caller.params, state)
+        entry = caller.new_block("entry")
+        args = [MirVar(name="%value", type=HirPrimitiveType(kind=PrimitiveKind.INT64))]
+        entry.instructions.append(MirInstr(
+            opcode=Opcode.CALL,
+            lhs=MirOperand(kind="const", value="callee"),
+            rhs=MirOperand(kind="const", value=args),
+        ))
+
+        from cyc.mir.exception_abi import patch_exception_abi_calls
+
+        patch_exception_abi_calls([caller, callee])
+
+        self.assertEqual([arg.name for arg in args], ["%value"])
 
     def test_exception_record_descriptor_field_order(self):
         self.assertEqual([field.name for field in EXCEPTION_RECORD_FIELDS], ["message", "type_id", "payload"])
@@ -157,6 +197,21 @@ class ExceptionAbiTests(unittest.TestCase):
         self.assertEqual(object_slots.type_id.name, "%caught_type")
         self.assertEqual(object_slots.message.name, "%caught_message")
         self.assertEqual(object_slots.payload.name, "%caught_payload")
+
+    def test_exception_object_slots_follow_descriptor_order_and_types(self):
+        slots = exception_object_slots("throw_exc")
+
+        self.assertEqual(slots.object.name, "%throw_exc")
+        self.assertEqual(slots.type_id.name, "%throw_exc_type")
+        self.assertEqual(slots.message.name, "%throw_exc_message")
+        self.assertEqual(slots.payload.name, "%throw_exc_payload")
+        self.assertIsInstance(slots.type_id.type, HirPrimitiveType)
+        self.assertEqual(slots.type_id.type.kind, PrimitiveKind.INT64)
+        self.assertIsInstance(slots.message.type, HirPrimitiveType)
+        self.assertEqual(slots.message.type.kind, PrimitiveKind.STR)
+        self.assertIsInstance(slots.payload.type, HirUrefType)
+        self.assertEqual(slots.as_meta()["object"].name, "%throw_exc")
+        self.assertEqual(slots.as_meta()["type_id"].name, "%throw_exc_type")
 
     def test_exception_state_slot_helper_validates_field_name(self):
         slots = {"flag": "flag-slot", "unknown": "ignored"}

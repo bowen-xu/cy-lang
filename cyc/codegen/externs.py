@@ -4,7 +4,18 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.eh_abi import (
+    EH_BEGIN_CATCH_SYMBOL,
+    EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL,
+    EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL,
+    EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL,
+    EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL,
+    EH_END_CATCH_SYMBOL,
+    EH_RETHROW_SYMBOL,
+    EH_THROW_SYMBOL,
+)
 from cyc.grounding.grounding_space import all_grounded_functions
+from cyc.codegen.inline_builtins import is_supported_inline_primitive
 
 
 class ExternDeclCodegenMixin:
@@ -32,6 +43,9 @@ class ExternDeclCodegenMixin:
     def _declare_externs(self) -> None:
         self._str_llvm_type = ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
         for grounded in all_grounded_functions():
+            if is_supported_inline_primitive(grounded):
+                self._define_inline_builtin(grounded)
+                continue
             ll.Function(
                 self._llvm_module,
                 ll.FunctionType(
@@ -44,6 +58,7 @@ class ExternDeclCodegenMixin:
         self._declare_list_externs()
         self._declare_dict_externs()
         self._declare_set_externs()
+        self._declare_eh_externs()
         ll.Function(self._llvm_module, ll.FunctionType(self._void, []), "cy_panic_null_ref")
 
     def _declare_memory_externs(self) -> None:
@@ -124,3 +139,14 @@ class ExternDeclCodegenMixin:
         ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr, i8_ptr]), "cy_set_contains")
         ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr, i8_ptr]), "cy_set_remove")
         ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr]), "cy_set_len")
+
+    def _declare_eh_externs(self) -> None:
+        i8_ptr = ll.PointerType(self._int8)
+        ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr]), EH_THROW_SYMBOL)
+        ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr]), EH_RETHROW_SYMBOL)
+        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr]), EH_BEGIN_CATCH_SYMBOL)
+        ll.Function(self._llvm_module, ll.FunctionType(self._void, []), EH_END_CATCH_SYMBOL)
+        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr]), EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL)
+        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr]), EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL)
+        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr]), EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL)
+        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr]), EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL)
