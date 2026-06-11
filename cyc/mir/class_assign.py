@@ -10,6 +10,14 @@ class ClassAssignLoweringMixin:
     """Emit resolved ``__assign__`` calls for class value slots."""
 
     def _emit_class_assign_for_decl(self, decl: HirVarDecl, target: MirVar) -> bool:
+        if (
+            self._uses_zero_cost_exceptions()
+            and getattr(decl, "is_global", False)
+            and getattr(self, "_global_init_stack", None)
+            and isinstance(getattr(decl, "_assign_func", None), HirFunction)
+        ):
+            with self._module_global_cleanup_eh_region("module_global_assign_cleanup"):
+                return self._emit_class_assign(decl, target)
         return self._emit_class_assign(decl, target)
 
     def _emit_class_assign(self, owner, target: MirVar) -> bool:

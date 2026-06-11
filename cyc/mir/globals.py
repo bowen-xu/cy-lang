@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirModule, HirNameRef, HirVarDecl
 from cyc.hir.traversal import walk_hir
 from cyc.mir.eh import DEFAULT_EH_PERSONALITY, MirEHRegion, MirLandingPad, MirResumeTerminator
@@ -160,10 +162,7 @@ class GlobalVariableLoweringMixin:
             and getattr(self, "_global_init_stack", None)
             and any(isinstance(node, HirCall) for node in walk_hir(list(init.args)))
         ):
-            landing = self._build_zero_cost_module_global_ctor_cleanup_landing()
-            landing_pad = self._current_func.landing_blocks[landing.label]
-            region = MirEHRegion(name="module_global_ctor_arg_cleanup", landing_pad=landing_pad)
-            with self._zero_cost_eh_region(region):
+            with self._module_global_cleanup_eh_region("module_global_ctor_arg_cleanup"):
                 return self._lower_constructor_arg_exprs(ctor, init)
         return self._lower_constructor_arg_exprs(ctor, init)
 
@@ -173,10 +172,7 @@ class GlobalVariableLoweringMixin:
             and getattr(self, "_global_init_stack", None)
             and any(isinstance(node, HirCall) for node in walk_hir([decl.initializer]))
         ):
-            landing = self._build_zero_cost_module_global_ctor_cleanup_landing()
-            landing_pad = self._current_func.landing_blocks[landing.label]
-            region = MirEHRegion(name="module_global_init_cleanup", landing_pad=landing_pad)
-            with self._zero_cost_eh_region(region):
+            with self._module_global_cleanup_eh_region("module_global_init_cleanup"):
                 return self._lower_expr(decl.initializer)
         return self._lower_expr(decl.initializer)
 
@@ -217,6 +213,14 @@ class GlobalVariableLoweringMixin:
         cleanup_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
         self._current_block = previous_block
         return cleanup_block
+
+    @contextmanager
+    def _module_global_cleanup_eh_region(self, name: str):
+        landing = self._build_zero_cost_module_global_ctor_cleanup_landing()
+        landing_pad = self._current_func.landing_blocks[landing.label]
+        region = MirEHRegion(name=name, landing_pad=landing_pad)
+        with self._zero_cost_eh_region(region):
+            yield
 
     def _module_global_for_decl(self, decl: HirVarDecl) -> MirVar | None:
         return self._global_var_map.get(self._global_key(decl))

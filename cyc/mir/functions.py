@@ -1214,6 +1214,11 @@ class FunctionLoweringMixin:
         initializer = getattr(decl, "initializer", None)
         if initializer is None:
             return True
+        assign_func = getattr(decl, "_assign_func", None)
+        if isinstance(assign_func, HirFunction):
+            if not self._function_supports_zero_cost_fast_path(assign_func):
+                return False
+            return self._module_global_initializer_is_zero_cost_safe(initializer)
         if not isinstance(initializer, HirCall) or not isinstance(initializer.callee, HirNameRef):
             return False
         target = initializer.callee.resolved_def

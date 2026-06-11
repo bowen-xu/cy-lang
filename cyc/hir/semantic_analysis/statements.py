@@ -72,18 +72,21 @@ class StatementInferenceMixin:
         if isinstance(stmt.target, HirNameRef):
             self._check_writable_target(stmt.target)
             stmt.value = self._infer_name_assignment(stmt.target, stmt.value)
-            self._resolve_class_name_assignment(stmt)
+            self._resolve_class_assignment(stmt)
         elif isinstance(stmt.target, HirTupleLiteral):
             self._infer_tuple_assignment(stmt.target, stmt.value)
         elif isinstance(stmt.target, HirAttr):
             self._check_writable_target(stmt.target)
             stmt.value = self._infer_attr_assignment(stmt.target, stmt.value)
+            self._resolve_class_assignment(stmt)
         elif isinstance(stmt.target, HirCall):
             self._check_writable_target(stmt.target)
-            self._infer_expr(stmt.target.callee)
+            self._infer_expr(stmt.target)
+            self._resolve_class_assignment(stmt)
         elif isinstance(stmt.target, HirSubscript):
             self._check_writable_target(stmt.target)
             stmt.value = self._infer_subscript_assignment(stmt.target, stmt.value)
+            self._resolve_class_assignment(stmt)
         else:
             self._check_writable_target(stmt.target)
 

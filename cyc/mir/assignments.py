@@ -10,10 +10,16 @@ class AssignmentLoweringMixin:
     """Lower assignment forms and assignment-related helpers."""
     def _lower_assign(self, stmt: HirAssign):
         self._mark_constructor_self_field_initializer(stmt)
+        if (
+            getattr(stmt, "_assign_func", None) is not None
+            and getattr(stmt.target, "resolved_setitem", None) is None
+        ):
+            target_addr = self._assignment_target_addr(stmt.target)
+            if target_addr is not None and self._emit_class_assign(stmt, target_addr):
+                return
+
         if isinstance(stmt.target, HirNameRef):
             alloc = self._assign_target_alloc(stmt.target)
-            if alloc is not None and self._emit_class_assign(stmt, alloc):
-                return
             if alloc is not None and self._variant_needs_cleanup(stmt.target.resolved_type):
                 self._emit_variant_destructor_for_addr(alloc, self._canonical_type(stmt.target.resolved_type))
 

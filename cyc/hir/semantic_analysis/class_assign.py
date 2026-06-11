@@ -39,15 +39,18 @@ class ClassAssignInferenceMixin:
         decl._assign_func = assign_func
         decl._assign_args = fake_call.args
 
-    def _resolve_class_name_assignment(self, stmt: HirAssign) -> None:
-        if not isinstance(stmt.target, HirNameRef):
-            return
-        target = stmt.target.resolved_def
-        if not isinstance(target, HirVarDecl) or target.resolved_type is None:
+    def _resolve_class_assignment(self, stmt: HirAssign) -> None:
+        if getattr(stmt.target, "resolved_setitem", None) is not None:
             return
 
-        cls = self._class_for_assign_target(target.resolved_type)
+        target_type = self._assignment_target_type(stmt.target)
+        if target_type is None:
+            return
+
+        cls = self._class_for_assign_target(target_type)
         if cls is None:
+            return
+        if self._is_constructor_for_class(stmt.value, cls):
             return
 
         overloads = lookup_method_overloads(cls, "__assign__", self._classes)
@@ -68,6 +71,13 @@ class ClassAssignInferenceMixin:
         self._complete_and_coerce_call_args(fake_call, assign_func, skip_self=True)
         stmt._assign_func = assign_func
         stmt._assign_args = fake_call.args
+
+    def _assignment_target_type(self, target: HirExpression) -> HirType | None:
+        if isinstance(target, HirNameRef):
+            resolved = target.resolved_def
+            if isinstance(resolved, HirVarDecl):
+                return resolved.resolved_type
+        return getattr(target, "resolved_type", None)
 
     def _resolve_class_value_param_assign(self, func: HirFunction) -> None:
         for param in func.params:
@@ -94,6 +104,14 @@ class ClassAssignInferenceMixin:
             isinstance(expr, HirCall)
             and isinstance(expr.callee, HirNameRef)
             and isinstance(expr.callee.resolved_def, HirClass)
+        )
+
+    def _is_constructor_for_class(self, expr: HirExpression, cls: HirClass) -> bool:
+        return (
+            isinstance(expr, HirCall)
+            and isinstance(expr.callee, HirNameRef)
+            and isinstance(expr.callee.resolved_def, HirClass)
+            and expr.callee.resolved_def.name == cls.name
         )
 
     def _class_for_assign_target(self, typ: HirType | None) -> HirClass | None:

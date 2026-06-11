@@ -1,8 +1,31 @@
 import re
+import os
+import subprocess
+import tempfile
 import unittest
 
-from cyc.support import jit_execute, link_support_into_module
+from cyc.support import emit_object, jit_execute, link_exe, link_support_into_module
 from tests.integration.ref_model_helpers import compile_source, ir_block, ir_function
+
+
+def execute_linked_main_value(ir: str) -> int:
+    linked = link_support_into_module(ir)
+    linked = re.sub(r'define\s+i64\s+@(?:"main"|main)\(', 'define i64 @"cy_test_main"(', linked, count=1)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        obj_path = os.path.join(tmpdir, "case.o")
+        runner_path = os.path.join(tmpdir, "runner.cpp")
+        exe_path = os.path.join(tmpdir, "case")
+        emit_object(linked, obj_path)
+        with open(runner_path, "w") as f:
+            f.write(
+                '#include <cstdint>\n'
+                '#include <iostream>\n'
+                'extern "C" int64_t cy_test_main();\n'
+                'int main() { std::cout << cy_test_main(); return 0; }\n'
+            )
+        subprocess.run(["clang++", obj_path, runner_path, "-o", exe_path], check=True)
+        result = subprocess.run([exe_path], text=True, capture_output=True, check=True)
+    return int(result.stdout)
 
 
 class ClassAssignIntegrationTests(unittest.TestCase):
@@ -158,6 +181,308 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         self.assertAssignCall(ir, '%"b_addr"', '%"a_addr"')
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_name_assignment"), 21)
+
+    def test_class_value_ref_target_assignment_calls_assign_method(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    self.value = other.value + 40
+
+            def assign_to_ref(source: cref[Box], target: ref[Box]):
+                target() = source
+
+            def main() -> int64:
+                a = Box(2)
+                b = Box(5)
+                assign_to_ref(a, ref(b))
+                return b.value
+        """)
+
+        assign_to_ref_ir = ir_function(ir, "assign_to_ref")
+        self.assertIn('call void @"Box____assign__"', assign_to_ref_ir)
+        self.assertNotIn('store {i64} %"agg_copy"', assign_to_ref_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_assign_ref_target"), 42)
+
+    def test_class_value_attr_assignment_calls_assign_method(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    self.value = other.value + 50
+
+            class Holder:
+                def __init__(self):
+                    self.item = Box(1)
+
+            def main() -> int64:
+                source = Box(2)
+                holder = Holder()
+                holder.item = source
+                return holder.item.value
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertNotIn('store {i64} %"agg_copy"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_assign_attr_target"), 52)
+
+    def test_class_value_ref_getitem_assignment_calls_assign_method(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    self.value = other.value + 60
+
+            class Shelf:
+                item: Box
+
+                def __init__(self):
+                    self.item = Box(1)
+
+                def __getitem__(self, index: int64) -> ref[Box]:
+                    return ref(self.item)
+
+            def main() -> int64:
+                source = Box(2)
+                shelf = Shelf()
+                shelf[0] = source
+                return shelf.item.value
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertNotIn('store {i64} %"agg_copy"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_assign_ref_getitem_target"), 62)
+
+    def test_attr_class_assign_in_try_uses_zero_cost_invoke(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    raise ValueError
+
+            class Holder:
+                def __init__(self):
+                    self.item = Box(1)
+
+            def main() -> int64:
+                source = Box(2)
+                holder = Holder()
+                try:
+                    holder.item = source
+                except ValueError:
+                    return 42
+                return holder.item.value
+        """)
+
+        main_ir = ir_function(ir, "main")
+        assign_ir = ir_function(ir, "Box____assign__")
+        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(execute_linked_main_value(ir), 42)
+
+    def test_ref_getitem_class_assign_in_try_uses_zero_cost_invoke(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    raise ValueError
+
+            class Shelf:
+                item: Box
+
+                def __init__(self):
+                    self.item = Box(1)
+
+                def __getitem__(self, index: int64) -> ref[Box]:
+                    return ref(self.item)
+
+            def main() -> int64:
+                source = Box(2)
+                shelf = Shelf()
+                try:
+                    shelf[0] = source
+                except ValueError:
+                    return 42
+                return shelf.item.value
+        """)
+
+        main_ir = ir_function(ir, "main")
+        assign_ir = ir_function(ir, "Box____assign__")
+        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertIn('invoke {i64}* @"Shelf____getitem__"', main_ir)
+        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(execute_linked_main_value(ir), 42)
+
+    def test_ref_target_class_assign_in_try_uses_zero_cost_invoke(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    raise ValueError
+
+            def main() -> int64:
+                a = Box(2)
+                b = Box(5)
+                p: ref[Box] = ref(b)
+                try:
+                    p() = a
+                except ValueError:
+                    return 42
+                return b.value
+        """)
+
+        main_ir = ir_function(ir, "main")
+        assign_ir = ir_function(ir, "Box____assign__")
+        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(execute_linked_main_value(ir), 42)
+
+    def test_sequence_setitem_class_value_target_takes_precedence_over_assign(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    self.value = other.value + 1000
+
+            class Shelf:
+                item: Box
+
+                def __init__(self):
+                    self.item = Box(1)
+
+                def __setitem__(self, index: int64, value: cref[Box]):
+                    self.item.value = value.value + index
+
+            def main() -> int64:
+                source = Box(30)
+                shelf = Shelf()
+                shelf[12] = source
+                return shelf.item.value
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('invoke void @"Shelf____setitem__"', main_ir)
+        self.assertNotIn('call void @"Box____assign__"({i64}* %"seq_setitem', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_assign_setitem_precedence"), 42)
+
+    def test_local_class_assign_in_try_uses_zero_cost_invoke(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    self.value = other.value + 10
+
+            def main() -> int64:
+                a = Box(5)
+                b = Box(1)
+                try:
+                    b = a
+                    return b.value
+                except ValueError:
+                    return 0
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        assign_ir = ir_function(ir, "Box____assign__")
+        self.assertIn('define void @"Box____assign__"', assign_ir)
+        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "local_class_assign_zero_cost"), 15)
+
+    def test_local_class_assign_exception_is_caught_by_zero_cost_try(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    raise ValueError
+
+            def main() -> int64:
+                a = Box(5)
+                b = Box(1)
+                try:
+                    b = a
+                    return b.value
+                except ValueError:
+                    return 42
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        assign_ir = ir_function(ir, "Box____assign__")
+        self.assertIn('define void @"Box____assign__"', assign_ir)
+        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertIn('landingpad', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(execute_linked_main_value(ir), 42)
+
+    def test_local_class_assign_exception_propagates_to_outer_handler(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    raise ValueError
+
+            def assign_then_fail(a: Box, b: Box):
+                b = a
+
+            def main() -> int64:
+                a = Box(5)
+                b = Box(1)
+                try:
+                    assign_then_fail(a, b)
+                except ValueError:
+                    return 42
+                return 0
+        """)
+
+        make_ir = ir_function(ir, "assign_then_fail")
+        main_ir = ir_function(ir, "main")
+        assign_ir = ir_function(ir, "Box____assign__")
+        self.assertIn('define void @"Box____assign__"', assign_ir)
+        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertIn('define void @"assign_then_fail"', make_ir)
+        self.assertNotIn("__cy_exc_state", make_ir)
+        self.assertIn('call void @"Box____assign__"', make_ir)
+        self.assertIn('invoke void @"assign_then_fail"', main_ir)
+        self.assertEqual(execute_linked_main_value(ir), 42)
 
     def test_class_value_parameter_is_copied_with_assign_method(self):
         module, ir = compile_source("""

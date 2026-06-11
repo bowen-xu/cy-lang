@@ -1,5 +1,6 @@
 import unittest
 import os
+import re
 import tempfile
 import textwrap
 import subprocess
@@ -718,8 +719,14 @@ class CodegenEHTests(unittest.TestCase):
 
             main_ir = ir_function(ir, "main")
             init_ir = ir_function(ir, "__cy_module_init")
-            cleanup_start = init_ir.index("module_global_ctor_cleanup_landing_1:")
-            cleanup_end = init_ir.index("\ninvoke_normal_1:", cleanup_start)
+            fail_invoke = re.search(
+                r'invoke i64 @"fail"\(\)[\s\S]*?unwind label %"([^"]+)"',
+                init_ir,
+            )
+            self.assertIsNotNone(fail_invoke)
+            cleanup_label = fail_invoke.group(1)
+            cleanup_start = init_ir.index(f"{cleanup_label}:")
+            cleanup_end = init_ir.index("\ninvoke_normal", cleanup_start)
             cleanup_ir = init_ir[cleanup_start:cleanup_end]
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
@@ -771,8 +778,14 @@ class CodegenEHTests(unittest.TestCase):
 
             main_ir = ir_function(ir, "main")
             init_ir = ir_function(ir, "__cy_module_init")
-            cleanup_start = init_ir.index("module_global_ctor_cleanup_landing_1:")
-            cleanup_end = init_ir.index("\ninvoke_normal_1:", cleanup_start)
+            fail_invoke = re.search(
+                r'invoke i64 @"fail"\(\)[\s\S]*?unwind label %"([^"]+)"',
+                init_ir,
+            )
+            self.assertIsNotNone(fail_invoke)
+            cleanup_label = fail_invoke.group(1)
+            cleanup_start = init_ir.index(f"{cleanup_label}:")
+            cleanup_end = init_ir.index("\ninvoke_normal", cleanup_start)
             cleanup_ir = init_ir[cleanup_start:cleanup_end]
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
@@ -784,6 +797,157 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             llvm.parse_assembly(ir).verify()
+
+    def test_main_local_try_with_clean_class_global_assign_initializer_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Box:
+                        value: int64
+
+                        def __init__(self, value: int64):
+                            self.value = value
+
+                        def __assign__(self, other: cref[Box]):
+                            self.value = other.value + 10
+
+                    a: Box = Box(1)
+                    b: Box = a
+
+                    def main() -> int64:
+                        try:
+                            raise ValueError
+                        except ValueError:
+                            return b.value
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            main_ir = ir_function(ir, "main")
+            init_ir = ir_function(ir, "__cy_module_init")
+            self.assertIn('define i64 @"main"() personality', main_ir)
+            self.assertIn('invoke void @"__cy_module_init"()', main_ir)
+            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("call_exc_flag", main_ir)
+            self.assertIn('define void @"__cy_module_init"() personality', init_ir)
+            self.assertIn('invoke void @"Box____init__"', init_ir)
+            self.assertIn('invoke void @"Box____assign__"', init_ir)
+            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("call_exc_flag", init_ir)
+            llvm.parse_assembly(ir).verify()
+
+    def test_main_local_try_with_class_global_assign_arg_exception_rolls_back_prior_global(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class First:
+                        def __init__(self):
+                            pass
+
+                        def __del__(self):
+                            pass
+
+                    class Box:
+                        value: int64
+
+                        def __init__(self, value: int64):
+                            self.value = value
+
+                        def __assign__(self, other: cref[Box]):
+                            self.value = other.value + fail()
+
+                        def __del__(self):
+                            pass
+
+                    def fail() -> int64:
+                        raise RuntimeError
+                        return 0
+
+                    first: First = First()
+                    a: Box = Box(1)
+                    b: Box = a
+
+                    def main() -> int64:
+                        try:
+                            return b.value
+                        except RuntimeError:
+                            return 42
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            main_ir = ir_function(ir, "main")
+            init_ir = ir_function(ir, "__cy_module_init")
+            assign_invoke = re.search(
+                r'invoke void @"Box____assign__"[\s\S]*?unwind label %"([^"]+)"',
+                init_ir,
+            )
+            self.assertIsNotNone(assign_invoke)
+            cleanup_label = assign_invoke.group(1)
+            cleanup_start = init_ir.index(f"{cleanup_label}:")
+            cleanup_end = init_ir.index("\ninvoke_normal", cleanup_start)
+            cleanup_ir = init_ir[cleanup_start:cleanup_end]
+            self.assertIn('define i64 @"main"() personality', main_ir)
+            self.assertIn('invoke void @"__cy_module_init"()', main_ir)
+            self.assertIn('define void @"__cy_module_init"() personality', init_ir)
+            self.assertIn('invoke void @"First____init__"', init_ir)
+            self.assertIn('invoke void @"Box____assign__"', init_ir)
+            self.assertIn('call void @"First____del__"', cleanup_ir)
+            self.assertIn('call void @"Box____del__"({i64}* @"case__a")', cleanup_ir)
+            self.assertNotIn('call void @"Box____del__"({i64}* @"case__b")', cleanup_ir)
+            self.assertIn("resume {i8*, i32}", cleanup_ir)
+            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("call_exc_flag", init_ir)
+            llvm.parse_assembly(ir).verify()
+
+    def test_main_local_try_with_explicit_class_global_assign_initializer_stays_explicit(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def normalize(value: int64) -> int64:
+                        values: list[int64] = [value]
+                        return len(values)
+
+                    class Box:
+                        value: int64
+
+                        def __init__(self, value: int64):
+                            self.value = value
+
+                        def __assign__(self, other: cref[Box]):
+                            self.value = other.value + normalize(41)
+
+                    a: Box = Box(1)
+                    b: Box = a
+
+                    def main() -> int64:
+                        try:
+                            raise ValueError
+                        except ValueError:
+                            return b.value
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            main_ir = ir_function(ir, "main")
+            init_ir = ir_function(ir, "__cy_module_init")
+            assign_ir = ir_function(ir, "Box____assign__")
+            self.assertIn('define i64 @"main"()', main_ir)
+            self.assertNotIn('define i64 @"main"() personality', main_ir)
+            self.assertIn('%"entry_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', init_ir)
+            self.assertIn('call void @"Box____assign__"', init_ir)
+            self.assertIn("call_exc_flag", init_ir)
+            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', assign_ir)
+            self.assertNotIn('define void @"__cy_module_init"() personality', init_ir)
 
     def test_try_function_with_runtime_callable_param_stays_explicit(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
