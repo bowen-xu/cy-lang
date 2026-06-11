@@ -31,6 +31,17 @@ from cyc.hir.traversal import walk_hir
 
 
 def append_resolved_import_dependencies(hir_module: HirModule) -> None:
+    """
+    import 一个函数时，当前模块表面上只导入了这个函数，但这个函数体内部可能还依赖：
+    - 它所在模块里的其他函数。
+    - 它使用的类。
+    - 它引用的全局变量 initializer。
+    - 类型注解里出现的类。
+
+    `append_resolved_import_dependencies()` 会从已经解析过的调用和类型引用出发，把这些间接依赖补进当前模块 declarations。
+    这一步对后续 MIR lowering 和 LLVM codegen 很重要：后端通常需要在当前 module 的声明列表里看到所有会被生成代码引用的函数和类。
+    它补进来的声明会带 `_imported_dependency=True`，便于后续阶段区分这些声明不是用户在当前模块里直接写的声明。
+    """
     modules_by_name = _dependency_modules_by_name(hir_module)
     existing = {id(decl) for decl in hir_module.declarations}
     existing_class_names = {

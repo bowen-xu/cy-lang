@@ -116,39 +116,52 @@ def load_semantic_hir(
     if cache_key in compiled:
         return compiled[cache_key]
 
+    # 生成初始 HirModule
     hir_module, builder = _build_hir(filepath, module_name)
+    # HIR 生成后打上来源信息，后续 import 依赖分析、全局初始化、代码生成等都需要这些信息。注意这个时候还没有做 import 解析，所以模块里所有声明的来源都是当前模块。
     _tag_module_origin(hir_module)
     if os.path.abspath(filepath).startswith(os.path.abspath(BUILTINS_DIR) + os.sep):
+        # builtin 模块直接互相注入，避免后续 import 解析时 builtin 模块之间循环依赖导致找不到模块。
         compile_builtins()
     else:
+        # 非 builtin 模块需要注入 builtin 声明。builtin 模块之间不互相注入，避免循环依赖。
         inject_builtins(hir_module)
 
+    # 注入 __name__ 和 lambda 辅助函数等声明。这个时候还没有做 import 解析，所以这些声明的来源都是当前模块。
     runtime_name = "__main__" if include_entry_declarations else module_name
     _inject_entry_declarations(hir_module, module_name, runtime_name, builder)
 
+    # 预声明当前模块的签名级别作用域，供后续 import 解析使用。这个时候还没有做 import 解析，所以作用域里只有当前模块的声明。
     _predeclare_signature_scope(hir_module)
+
+    # 先缓存并标记 `_loading`。这样做有两个目的：1. 如果 import 图里再次请求同一个模块，可以直接拿到当前正在构建的 `HirModule`，而不是无限递归。 2. 后续可以通过 `_loading` 判断某个全局初始化是否依赖正在加载的模块，从而发现初始化循环。
     compiled[cache_key] = hir_module
     hir_module._loading = True
-
+    # import 解析。这个时候才真正开始解析 import 依赖，所以 import 相关的来源、作用域、依赖关系等都会被正确处理。
     _resolve_imports(hir_module, search_paths, compiled)
     try:
+        # NameResolver 运行。这个时候才真正开始做 name resolution，所以各种名字绑定、作用域链接、重载解析等都会被正确处理。
         hir_module = NameResolver().resolve(hir_module)
     except NameResolutionError as e:
         compiled.pop(cache_key, None)
         raise ModuleLoadError(f"Name resolution error in {filepath}: {e}") from e
 
     try:
+        # TypeInferrer 运行。这个时候才真正开始做 type inference，所以各种类型推断、单态化、类型检查等都会被正确处理。
         hir_module = TypeInferrer().infer(hir_module)
     except TypeInferError as e:
         compiled.pop(cache_key, None)
         raise ModuleLoadError(f"Type error in {filepath}: {e}") from e
 
     try:
+        # ConstEvaluator 运行。这个时候才真正开始做 const evaluation，所以各种编译期常量求值、常量传播等都会被正确处理。
         hir_module = ConstEvaluator().evaluate(hir_module)
     except ConstEvalError as e:
         compiled.pop(cache_key, None)
         raise ModuleLoadError(f"Const eval error in {filepath}: {e}") from e
+    # 最后检查全局初始化循环。这个时候所有 import 依赖、名字绑定、类型信息、常量值等都已经准备好了，所以可以准确判断全局初始化是否存在循环依赖。
     _check_global_initialization_cycles(hir_module)
+    # 最后把 import 依赖关系挂回模块，供后续代码生成使用。这个时候所有 import 依赖、名字绑定、类型信息、常量值等都已经准备好了，所以可以准确分析和附加 import 依赖。
     append_resolved_import_dependencies(hir_module)
 
     hir_module._loading = False
@@ -173,6 +186,20 @@ def find_module(name: str, search_paths: list[str]) -> str | None:
 
 
 def _build_hir(filepath: str, module_name: str | None = None):
+    """
+    调用 parse() 得到 ANTLR CST，然后用 HirBuilder 把 CST 转成 HIR。
+
+    这一阶段主要是结构转换，还不是完整语义分析。
+    例如：
+    - 函数、类、变量、类型别名会变成 HIR declaration。
+    - import 会变成 HirImport。
+    - 顶层可执行语句会被 HirBuilder.visitModule() 合成为一个 synthetic main()。
+    - 类型名、变量名、函数调用等很多东西还没有完成最终绑定。
+    如果 parse 或 builder 阶段失败，会被包装成：
+    ```
+    ModuleLoadError("Parse error in ...")
+    ```
+    """
     with open(filepath, "r") as f:
         source = f.read()
     module_name = module_name or os.path.splitext(os.path.basename(filepath))[0]
@@ -190,6 +217,20 @@ def _inject_entry_declarations(
     runtime_name: str,
     builder: HirBuilder,
 ) -> None:
+    """
+    额外注入：
+    - 全局变量 __name__
+    - builder 收集到的 lambda 辅助函数
+    __name__ 的值由 include_entry_declarations 决定：
+    ```
+    runtime_name = "__main__" if include_entry_declarations else module_name
+    ```
+    因此：
+    - 入口文件里的 __name__ 是 "__main__"。
+    - 被 import 的模块里的 __name__ 是它自己的模块名。
+
+    这让 Cy 能表达类似“当前模块是不是入口模块”的语义，同时避免 import 模块被误当作主程序。
+    """
     name_decl = HirVarDecl(
         name="__name__",
         initializer=HirLiteral(value=runtime_name, kind="str"),
@@ -209,6 +250,13 @@ def _inject_entry_declarations(
 
 
 def _tag_module_origin(hir_module: HirModule) -> None:
+    """
+    当前模块的顶层声明打上来源信息：
+    - _origin_module_name
+    - _module_order
+    - 类成员还会有 _class_member_order
+    这些信息后面会用于 import 依赖、全局初始化、代码生成命名等场景。它的核心作用是保留“这个声明原本属于哪个模块、在模块里是什么顺序”。
+    """
     for index, decl in enumerate(hir_module.body):
         decl._origin_module_name = hir_module.name
         decl._module_order = index
@@ -220,6 +268,36 @@ def _tag_module_origin(hir_module: HirModule) -> None:
 
 
 def _predeclare_signature_scope(hir_module: HirModule) -> None:
+    """
+    这是 `load_semantic_hir` 里最容易被忽略、但很关键的一步。
+
+    它会在完整 `NameResolver` 运行前，先给模块创建一个初步作用域：
+
+    ```
+    scope = HirScope(parent=None)
+    hir_module.scope = scope
+    ```
+
+    然后把当前模块的顶层声明预先放进去：
+
+    - 函数进入 `scope.symbols`，并进入 overload 集合。
+    - 类进入 `scope.symbols`，类方法也会在类作用域里预注册。
+    - 类型别名进入 `scope.symbols`。
+    - 全局变量进入 `scope.symbols`。
+
+    它还会先调用：
+
+    ```
+    resolver._prepare_overload_metadata(hir_module)
+    ```
+
+    这一步会处理重复函数名和 `@overload` 函数的内部命名，例如把同一个源码名下的多个候选改成 `name__ov1`、`name__ov2` 之类，同时保留 `source_name` 作为源码层面的名字。
+
+    为什么要在 import 前预声明？
+
+    因为 import 可能形成递归关系。假设 `a.cy` import `b.cy`，`b.cy` 又 import `a.cy`。当 `b` 需要引用 `a` 的导出符号时，`a` 还没有完整解析完，但至少应该已经有一份“签名级别”的作用域可供 import 选择和 overload 绑定使用。
+
+    """
     resolver = NameResolver()
     resolver._skip_decorator_validation = True
     resolver._prepare_overload_metadata(hir_module)
@@ -246,6 +324,30 @@ def _predeclare_signature_scope(hir_module: HirModule) -> None:
 
 
 def _resolve_imports(hir_module: HirModule, search_paths: list[str], compiled: dict) -> None:
+    """
+    import 解析。
+
+    遍历当前模块的 `hir_module.imports`。
+    对每个 `HirImport`：
+    1. 用 `find_module()` 找到实际文件。
+    2. 递归调用 `load_semantic_hir()` 加载被 import 模块。
+    3. 用 `select_imports()` 根据 import 形式和装饰器选择导入内容。
+    4. 把解析结果挂回 import 节点：
+    - `_resolved_modules`
+    - `_resolved_imports`
+    5. 从 `hir_module.imports` 移除这个 import。
+    6. 对 namespace import，把模块对象插入当前模块的 declarations/body。
+
+    递归加载时有两个重要参数：
+    ```
+    include_entry_declarations=False
+    module_name_override=imp.module
+    ```
+
+    这意味着被 import 模块：
+    - 不作为入口模块。
+    - 模块名使用 import 路径，而不是简单文件名。
+    """
     imported_modules = []
     for imp in list(hir_module.imports):
         module_file = find_module(imp.module, search_paths)
@@ -271,6 +373,21 @@ def _resolve_imports(hir_module: HirModule, search_paths: list[str], compiled: d
 
 
 def _check_global_initialization_cycles(hir_module: HirModule) -> None:
+    """
+    这一步检查当前模块的全局变量初始化表达式是否引用了仍处于 `_loading=True` 的模块。
+
+    它会跳过：
+    - builtin 声明。
+    - imported 声明。
+    - imported dependency 声明。
+    - 没有 initializer 的全局变量。
+
+    如果发现类似“全局变量初始化依赖一个还在加载中的模块”，会报：
+    ```
+    Initialization cycle: global variable x depends on module m while it is still loading
+    ```
+    这个检查比普通 import 循环更具体。import 循环本身不一定错误，但“加载阶段需要求值的全局初始化循环”会导致语义不清或运行顺序不可定义，因此要拒绝。
+    """
     for decl in hir_module.declarations:
         if getattr(decl, "_builtin_module", None) is not None:
             continue

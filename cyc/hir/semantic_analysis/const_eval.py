@@ -76,6 +76,10 @@ class ConstEvaluator:
     """Evaluates const[T] initializers at compile time."""
     
     def evaluate(self, module: HirModule):
+        """
+        类型推断之后，`ConstEvaluator().evaluate(hir_module)` 会计算编译期常量。
+        当前 `load_semantic_hir` 在这里先做一次常量求值。后面的 `compile_file()` 里还有 `_run_post_inference_hir_passes()`，会在单态化等 pass 后再跑一轮相关语义处理。
+        """
         for decl in module.declarations:
             self._eval_decl(decl)
         return module

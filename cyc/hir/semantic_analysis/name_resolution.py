@@ -29,6 +29,23 @@ class NameResolver(
     """
     
     def resolve(self, module: HirModule):
+        """
+        import 解析完成后，`load_semantic_hir` 才运行完整的 `NameResolver().resolve(hir_module)`。
+
+        这个阶段会做更完整的绑定工作，包括：
+        - 构建模块、类、函数、块级作用域。
+        - 把 import 解析结果注册到当前模块 scope。
+        - 把 `HirNameRef` 绑定到实际定义。
+        - 处理函数重载/重写的最终可见集合。
+        - 解析类型名、类名、全局变量、函数调用等语义引用。
+
+        import 绑定进入作用域的关键逻辑在 `name_resolution_bindings.py`：
+        - namespace import 会把 `HirModule` 放入当前作用域。
+        - `from module import name` 会根据 `HirResolvedImport.mode` 走 replace 或 append。
+        - 函数 import 会生成延迟 materialize 的 import binding，真正 lookup overload 时再 clone/export overload set。
+
+        这个设计让“普通 import 覆盖当前可见函数集”和“`@overload import` 追加候选”走同一套 binding 机制。
+        """
         self._prepare_overload_metadata(module)
         global_scope = getattr(module, "_global_scope", None)
         if global_scope is None:

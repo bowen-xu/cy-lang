@@ -31,6 +31,24 @@ class ImportSemantics:
 
 
 def select_imports(imported: HirModule, imp) -> tuple[list[HirModule], list[HirResolvedImport]]:
+    """
+    它不负责找文件，而是负责把一个已经加载好的 `HirModule` 按 import 语义选成当前模块可见的绑定。
+
+    它处理三类 import：
+    - `import module`: 生成 namespace import。当前模块得到一个 `HirModule` 形式的 namespace 符号。
+    - `from module import name`: 查找被导入模块的导出声明，生成 `HirResolvedImport`：
+        ```
+        HirResolvedImport(local_name, imported_module, source_name, mode)
+        ```
+    - `from module import *`: 遍历导入模块的所有 public export。
+
+    这里还处理 import 装饰器，例如：
+    ```cy
+    @overload
+    from other import choose
+    ```
+    `@overload` 会让 import 的 binding mode 变成 `"append"`，普通 import 则是 `"replace"`。此外，当前 `@overload import` 要求导入目标是函数，并且不允许 namespace import。
+    """
     semantics = import_decorator_semantics(imp)
 
     modules: list[HirModule] = []

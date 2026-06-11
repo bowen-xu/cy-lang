@@ -99,6 +99,14 @@ class TypeInferrer(
         self._unpack_temp_counter = 0
     
     def infer(self, module: HirModule):
+        """
+        名称解析之后，`TypeInferrer().infer(hir_module)` 进行类型推断。
+        这一步依赖名称解析结果。例如函数调用必须先知道 callee 可能对应哪个函数或 overload set，才能根据参数类型决定具体候选和返回类型。
+        失败时会包装成：
+        ```
+        ModuleLoadError("Type error in ...")
+        ```
+        """
         self._assigned = set()
         self._deleted_refs = set()
         self._mono_instances = []
