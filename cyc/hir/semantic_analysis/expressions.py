@@ -59,7 +59,7 @@ class ExpressionInferenceMixin:
             expr.resolved_type = self._binop_type(expr)
         elif isinstance(expr, HirUnaryOp):
             self._infer_expr(expr.operand)
-            expr.resolved_type = expr.operand.resolved_type
+            expr.resolved_type = self._unary_type(expr)
         elif isinstance(expr, HirCall):
             self._infer_call_expr(expr)
         elif isinstance(expr, HirStarArg):
@@ -142,6 +142,23 @@ class ExpressionInferenceMixin:
         elif lit.kind == 'none':
             return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         return HirPrimitiveType(kind=PrimitiveKind.INT64)
+
+    def _unary_type(self, expr: HirUnaryOp) -> HirType:
+        operand_type = self._resolve_type(expr.operand.resolved_type)
+        if expr.op == "not":
+            return HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        method_name = {
+            "+": "__pos__",
+            "-": "__neg__",
+            "~": "__invert__",
+        }.get(expr.op)
+        if method_name is not None and isinstance(operand_type, HirPrimitiveType):
+            type_name = operand_type.kind.name.lower()
+            target = self._grounding.primitive_method_function(type_name, method_name, ())
+            if target is not False and target is not None:
+                return self._resolve_type(HirUnresolvedType(name=target.return_type))
+            raise self._type_error_cls(f"Unsupported unary operator {expr.op} for {operand_type}")
+        raise self._type_error_cls(f"Unsupported unary operator {expr.op} for {operand_type}")
     
     def _binop_type(self, expr: HirBinOp) -> HirType:
         lt = expr.left.resolved_type

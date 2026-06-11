@@ -311,6 +311,17 @@ class ExpressionLoweringMixin:
 
     def _lower_unary_expr(self, expr: HirUnaryOp) -> tuple[MirVar, Any]:
         ov, _ = self._lower_expr(expr.operand)
+        primitive_target = self._primitive_unary_target(expr)
+        if primitive_target is not None:
+            v = self._current_func.new_var("uopcall")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CALL,
+                dest=v,
+                lhs=MirOperand(kind="const", value=primitive_target.c_symbol or primitive_target.name),
+                rhs=MirOperand(kind="const", value=[ov]),
+            ))
+            return v, expr.resolved_type
         if expr.op == "-":
             v = self._current_func.new_var("neg")
             v.type = expr.resolved_type

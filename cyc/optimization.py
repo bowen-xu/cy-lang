@@ -8,6 +8,8 @@ from typing import Literal
 
 OptimizationLevel = Literal[0, 1, 2, 3]
 
+_LLVM_GLOBAL_NAME = r'(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))'
+
 
 def parse_optimization_level(value: str | int | None) -> OptimizationLevel:
     """Normalize CLI/API optimization level values to 0..3."""
@@ -64,6 +66,14 @@ def inline_primitive_symbols() -> frozenset[str]:
     )
 
 
+def llvm_global_name_reference_pattern(symbols: frozenset[str]) -> re.Pattern[str] | None:
+    """Return a pattern matching LLVM global references for the given symbol set."""
+    if not symbols:
+        return None
+    alternatives = "|".join(re.escape(symbol) for symbol in sorted(symbols, key=len, reverse=True))
+    return re.compile(rf'@(?:"({alternatives})"|({alternatives})(?![A-Za-z0-9_$.-]))')
+
+
 def assert_no_inline_primitive_calls(ir_str: str, opt_level: str | int | None = 0) -> None:
     """Fail if optimized IR still references a grounded primitive marked always-inline."""
     level = parse_optimization_level(opt_level)
@@ -73,10 +83,10 @@ def assert_no_inline_primitive_calls(ir_str: str, opt_level: str | int | None = 
     if not symbols:
         return
 
-    call_re = re.compile(r"\b(?:call|invoke)\b[^@\n]*@\"?([A-Za-z_][A-Za-z0-9_]*)\"?")
-    define_re = re.compile(r"\bdefine\b([^\n]*)@\"?([A-Za-z_][A-Za-z0-9_]*)\"?")
-    declare_re = re.compile(r"\bdeclare\b[^\n]*@\"?([A-Za-z_][A-Za-z0-9_]*)\"?")
-    symbol_ref_re = re.compile(r"@\"?([A-Za-z_][A-Za-z0-9_]*)\"?")
+    call_re = re.compile(rf"\b(?:call|invoke)\b[^@\n]*@{_LLVM_GLOBAL_NAME}")
+    define_re = re.compile(rf"\bdefine\b([^\n]*)@{_LLVM_GLOBAL_NAME}")
+    declare_re = re.compile(rf"\bdeclare\b[^\n]*@{_LLVM_GLOBAL_NAME}")
+    symbol_ref_re = re.compile(rf"@{_LLVM_GLOBAL_NAME}")
     leaked_calls: list[str] = []
     leaked_defs: list[str] = []
     leaked_non_alwaysinline_defs: list[str] = []
@@ -88,14 +98,15 @@ def assert_no_inline_primitive_calls(ir_str: str, opt_level: str | int | None = 
     seen_decls: set[str] = set()
     seen_refs: set[str] = set()
     for match in call_re.finditer(ir_str):
-        symbol = match.group(1)
+        symbol = matched_llvm_global_name(match)
         if symbol in symbols and symbol not in seen_calls:
             seen_calls.add(symbol)
             leaked_calls.append(symbol)
     for line in ir_str.splitlines():
         define_match = define_re.search(line)
         if define_match:
-            attrs, symbol = define_match.groups()
+            attrs = define_match.group(1)
+            symbol = matched_llvm_global_name(define_match, quoted_group=2, unquoted_group=3)
             if symbol in symbols:
                 if re.search(r"\binternal\b", attrs):
                     if not re.search(r"\balwaysinline\b", attrs) and symbol not in seen_non_alwaysinline_defs:
@@ -108,13 +119,13 @@ def assert_no_inline_primitive_calls(ir_str: str, opt_level: str | int | None = 
                 continue
         declare_match = declare_re.search(line)
         if declare_match:
-            symbol = declare_match.group(1)
+            symbol = matched_llvm_global_name(declare_match)
             if symbol in symbols and symbol not in seen_decls:
                 seen_decls.add(symbol)
                 leaked_decls.append(symbol)
             continue
         for match in symbol_ref_re.finditer(line):
-            symbol = match.group(1)
+            symbol = matched_llvm_global_name(match)
             if symbol in symbols and symbol not in seen_refs:
                 seen_refs.add(symbol)
                 leaked_refs.append(symbol)
@@ -138,6 +149,15 @@ def assert_no_inline_primitive_calls(ir_str: str, opt_level: str | int | None = 
         preview = ", ".join(sorted(leaked_refs)[:8])
         more = "" if len(leaked_refs) <= 8 else f", ... ({len(leaked_refs)} total)"
         raise RuntimeError(f"Inline primitive reference survived O{level} optimization: {preview}{more}")
+
+
+def matched_llvm_global_name(
+    match: re.Match[str],
+    *,
+    quoted_group: int = 1,
+    unquoted_group: int = 2,
+) -> str:
+    return match.group(quoted_group) or match.group(unquoted_group)
 
 
 def _init_llvm() -> None:

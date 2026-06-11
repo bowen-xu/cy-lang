@@ -1,14 +1,17 @@
 import os
+import platform
 import re
 import subprocess
 import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 
 import llvmlite.binding as llvm
 
 from cyc.compiler import compile_file
+from cyc.compiler import CompileError
 from cyc.codegen.inline_builtins import is_supported_inline_primitive
 from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.grounding.grounded import GroundedFunctionKind, InlinePolicy
@@ -19,7 +22,7 @@ from cyc.optimization import (
     optimize_ir,
     parse_optimization_level,
 )
-from cyc.support import ensure_support_ir
+from cyc.support import ensure_support_ir, ir_needs_native_eh_execution, rename_main_for_native_runner
 from tests.integration.ref_model_helpers import ir_function
 
 
@@ -111,6 +114,28 @@ class OptimizationCliTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "reference survived.*_add_int64_int64"):
             assert_no_inline_primitive_calls(ir, 3)
+
+    def test_inline_primitive_checker_handles_quoted_global_names(self):
+        ir = textwrap.dedent("""
+            ; ModuleID = "inline-quoted-reference-leak"
+            target triple = "arm64-apple-darwin"
+
+            define internal i64 @"_add.int64.int64"(i64 %lhs, i64 %rhs) {
+            entry:
+              %value = add i64 %lhs, %rhs
+              ret i64 %value
+            }
+
+            define i64 @main() {
+            entry:
+              %value = call i64 @"_add.int64.int64"(i64 1, i64 2)
+              ret i64 %value
+            }
+        """)
+
+        with mock.patch("cyc.optimization.inline_primitive_symbols", return_value=frozenset({"_add.int64.int64"})):
+            with self.assertRaisesRegex(RuntimeError, "call survived.*_add\\.int64\\.int64"):
+                assert_no_inline_primitive_calls(ir, 3)
 
     def test_inline_primitive_call_checker_rejects_external_declaration_leak(self):
         ir = textwrap.dedent("""
@@ -257,6 +282,106 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertNotIn("_add_int64_int64", math_o3)
         self.assertNotIn("_sub_int64_int64", math_o3)
         self.assertNotIn("_mul_int64_int64", math_o3)
+
+    def test_primitive_unary_negation_uses_inline_grounded_builtin(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def plus_int(x: int64) -> int64:
+                        return +x
+
+                    def plus_float(x: float64) -> float64:
+                        return +x
+
+                    def plus_bool(x: bool) -> bool:
+                        return +x
+
+                    def neg_int(x: int64) -> int64:
+                        return -x
+
+                    def neg_float(x: float64) -> float64:
+                        return -x
+
+                    def invert_int(x: int64) -> int64:
+                        return ~x
+
+                    def invert_bool(x: bool) -> bool:
+                        return ~x
+
+                    def main() -> int64:
+                        if plus_int(5) == 5 and plus_float(1.5) > 1.0 and plus_bool(True) and neg_int(5) == -5 and neg_float(1.5) < -1.0 and invert_int(5) == -6 and invert_bool(True) == False:
+                            return 0
+                        return 1
+                """).lstrip())
+
+            ir_o0 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=0)
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        self.assertIn('define internal i64 @"_pos_int64"', ir_o0)
+        self.assertIn('define internal double @"_pos_float64"', ir_o0)
+        self.assertIn('define internal i1 @"_pos_bool"', ir_o0)
+        self.assertIn('define internal i64 @"_neg_int64"', ir_o0)
+        self.assertIn('define internal double @"_neg_float64"', ir_o0)
+        self.assertIn('define internal i64 @"_invert_int64"', ir_o0)
+        self.assertIn('define internal i1 @"_invert_bool"', ir_o0)
+        plus_int_o0 = ir_function(ir_o0, "plus_int")
+        plus_float_o0 = ir_function(ir_o0, "plus_float")
+        plus_bool_o0 = ir_function(ir_o0, "plus_bool")
+        neg_int_o0 = ir_function(ir_o0, "neg_int")
+        neg_float_o0 = ir_function(ir_o0, "neg_float")
+        invert_int_o0 = ir_function(ir_o0, "invert_int")
+        invert_bool_o0 = ir_function(ir_o0, "invert_bool")
+        self.assertIn('call i64 @"_pos_int64"', plus_int_o0)
+        self.assertIn('call double @"_pos_float64"', plus_float_o0)
+        self.assertIn('call i1 @"_pos_bool"', plus_bool_o0)
+        self.assertIn('call i64 @"_neg_int64"', neg_int_o0)
+        self.assertIn('call double @"_neg_float64"', neg_float_o0)
+        self.assertIn('call i64 @"_invert_int64"', invert_int_o0)
+        self.assertIn('call i1 @"_invert_bool"', invert_bool_o0)
+
+        plus_int_o3 = ir_function(ir_o3, "plus_int")
+        plus_float_o3 = ir_function(ir_o3, "plus_float")
+        plus_bool_o3 = ir_function(ir_o3, "plus_bool")
+        neg_int_o3 = ir_function(ir_o3, "neg_int")
+        neg_float_o3 = ir_function(ir_o3, "neg_float")
+        invert_int_o3 = ir_function(ir_o3, "invert_int")
+        invert_bool_o3 = ir_function(ir_o3, "invert_bool")
+        self.assertIn("ret i64 %x", plus_int_o3)
+        self.assertIn("ret double %x", plus_float_o3)
+        self.assertIn("ret i1 %x", plus_bool_o3)
+        self.assertIn("sub i64 0", neg_int_o3)
+        self.assertIn("fsub double 0.000000e+00", neg_float_o3)
+        self.assertIn("xor i64", invert_int_o3)
+        self.assertIn("xor i1", invert_bool_o3)
+        self.assertNotIn("_pos_int64", plus_int_o3)
+        self.assertNotIn("_pos_float64", plus_float_o3)
+        self.assertNotIn("_pos_bool", plus_bool_o3)
+        self.assertNotIn("_neg_int64", neg_int_o3)
+        self.assertNotIn("_neg_float64", neg_float_o3)
+        self.assertNotIn("_invert_int64", invert_int_o3)
+        self.assertNotIn("_invert_bool", invert_bool_o3)
+        assert_no_inline_primitive_calls(ir_o3, 3)
+
+    def test_unsupported_unary_operators_fail_during_semantic_analysis(self):
+        cases = {
+            "plus_str": 'value: str = +"x"',
+            "neg_str": 'value: str = -"x"',
+            "invert_float": "value: float64 = ~1.5",
+            "neg_bool": "value: bool = -True",
+        }
+        for name, statement in cases.items():
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as tmpdir:
+                path = os.path.join(tmpdir, "case.cy")
+                with open(path, "w") as f:
+                    f.write(textwrap.dedent(f"""
+                        def main() -> int64:
+                            {statement}
+                            return 0
+                    """).lstrip())
+
+                with self.assertRaisesRegex(CompileError, "Unsupported unary operator"):
+                    compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=0)
 
     def test_inline_primitive_residual_checker_runs_for_all_optimized_levels(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -603,6 +728,165 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertIn("define", ir_result.stdout)
         self.assertIn("Built:", build_result.stdout)
         self.assertIn("42", exe_result.stdout)
+
+    @unittest.skipUnless(platform.system() == "Darwin", "Mach-O assembly shape is Darwin-specific")
+    def test_build_uses_direct_calls_for_same_module_recursion_on_darwin(self):
+        source = textwrap.dedent("""
+            def fib(n: int64) -> int64:
+                if n == 0:
+                    return 0
+                if n == 1:
+                    return 1
+                return fib(n - 1) + fib(n - 2)
+
+            def main() -> int64:
+                return fib(10)
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+
+            subprocess.run(
+                [CY, "build", "-O3", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            asm_result = subprocess.run(
+                ["otool", "-tvV", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        start = asm_result.stdout.index("_fib:")
+        end = asm_result.stdout.index("_main:", start)
+        fib_asm = asm_result.stdout[start:end]
+        self.assertIn("bl\t_fib", fib_asm)
+        self.assertNotIn("blr", fib_asm)
+
+    def test_native_eh_execution_detection_requires_active_personality(self):
+        support_only = textwrap.dedent("""
+            define i32 @"__cy_personality_v0"() {
+            entry:
+              ret i32 0
+            }
+        """)
+        active_eh = textwrap.dedent("""
+            declare i32 @"__cy_personality_v0"(i32, i32, i64, i8*, i8*)
+
+            define i64 @"main"() personality i32 (i32, i32, i64, i8*, i8*)* @"__cy_personality_v0" {
+            entry:
+              ret i64 0
+            }
+        """)
+
+        self.assertFalse(ir_needs_native_eh_execution(support_only))
+        self.assertTrue(ir_needs_native_eh_execution(active_eh))
+
+    def test_native_runner_main_rename_accepts_o0_and_optimized_ir_shapes(self):
+        o0_ir = 'define i64 @"main"() personality i32 (i32, i32, i64, i8*, i8*)* @"__cy_personality_v0" {\\n}\\n'
+        optimized_ir = "define noundef i64 @main() local_unnamed_addr personality ptr @__cy_personality_v0 {\\n}\\n"
+
+        self.assertIn('define i64 @"__cy_run_main"()', rename_main_for_native_runner(o0_ir))
+        self.assertIn(
+            'define noundef i64 @"__cy_run_main"() local_unnamed_addr personality ptr @__cy_personality_v0',
+            rename_main_for_native_runner(optimized_ir),
+        )
+
+    def test_native_runner_main_rename_reports_missing_main_definition(self):
+        with self.assertRaisesRegex(RuntimeError, "expected exactly one `main` definition"):
+            rename_main_for_native_runner("define i64 @not_main() {\\n}\\n")
+
+    def test_run_uses_native_execution_for_zero_cost_exception_handling(self):
+        source = textwrap.dedent("""
+            def checked_div(a: int64, b: int64) -> int64:
+                if b == 0:
+                    raise ValueError("divide by zero")
+                return a // b
+
+            def main() -> int64:
+                try:
+                    return checked_div(42, 0)
+                except ValueError as err:
+                    print(err.message)
+                    return 0
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            result = subprocess.run(
+                [CY, "run", "-O0", path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertIn("divide by zero", result.stdout)
+        self.assertIn("exit code: 0", result.stderr)
+
+    def test_run_native_eh_path_reports_full_int64_return_value(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                try:
+                    raise ValueError
+                except ValueError:
+                    return 300
+                return 0
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            result = subprocess.run(
+                [CY, "run", "-O0", path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertEqual(result.stdout, "")
+        self.assertIn("exit code: 300", result.stderr)
+
+    def test_run_native_eh_path_keeps_user_stdout_marker_text(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                try:
+                    raise ValueError
+                except ValueError:
+                    print("__CY_EXIT_CODE__999")
+                    return 7
+                return 0
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            result = subprocess.run(
+                [CY, "run", "-O0", path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertIn("__CY_EXIT_CODE__999", result.stdout)
+        self.assertIn("exit code: 7", result.stderr)
+        self.assertNotIn("exit code: 999", result.stderr)
 
 
 if __name__ == "__main__":

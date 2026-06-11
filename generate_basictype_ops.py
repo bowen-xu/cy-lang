@@ -15,6 +15,9 @@ types = [
 ]
 
 inline_primitive_prefixes = (
+    "_pos_",
+    "_neg_",
+    "_invert_",
     "_add_",
     "_sub_",
     "_mul_",
@@ -37,15 +40,16 @@ inline_primitive_prefixes = (
 
 def grounding_call(
     method: str,
-    params: tuple[str, str],
+    params: tuple[str, ...],
     rettyp: str,
     symbol: str,
 ) -> str:
     extra = ""
     if symbol.startswith(inline_primitive_prefixes):
         extra = ", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE"
+    params_repr = f'("{params[0]}")' if len(params) == 1 else f'("{params[0]}", "{params[1]}")'
     return (
-        f'GroundedFunction("{method}", ("{params[0]}", "{params[1]}"), "{rettyp}", '
+        f'GroundedFunction("{method}", {params_repr}, "{rettyp}", '
         f'"{symbol}", support_source="support/basic_types.cpp"{extra})'
     )
 
@@ -81,6 +85,9 @@ def get_num(typ: str) -> int:
 
 
 add_groundings: dict[str, list] = defaultdict(list)
+pos_groundings: dict[str, list] = defaultdict(list)
+neg_groundings: dict[str, list] = defaultdict(list)
+invert_groundings: dict[str, list] = defaultdict(list)
 sub_groundings: dict[str, list] = defaultdict(list)
 mul_groundings: dict[str, list] = defaultdict(list)
 truncdiv_groundings: dict[str, list] = defaultdict(list)
@@ -98,6 +105,25 @@ le_groundings: dict[str, list] = defaultdict(list)
 gt_groundings: dict[str, list] = defaultdict(list)
 ge_groundings: dict[str, list] = defaultdict(list)
 indent = "    " * 3
+# Unary plus (+)
+for typ in types:
+    if is_int_or_uint(typ) or is_float(typ) or is_bool(typ):
+        pos_groundings[typ].append(grounding_call("__pos__", (typ,), typ, f"_pos_{typ}"))
+
+
+# Unary negation (-)
+for typ in types:
+    if is_bool(typ):
+        continue
+    neg_groundings[typ].append(grounding_call("__neg__", (typ,), typ, f"_neg_{typ}"))
+
+
+# Bitwise invert (~)
+for typ in types:
+    if is_int_or_uint(typ) or is_bool(typ):
+        invert_groundings[typ].append(grounding_call("__invert__", (typ,), typ, f"_invert_{typ}"))
+
+
 # Add (+)
 for type1 in types:
     for type2 in types:
@@ -319,6 +345,12 @@ def __register_primitive_types():
         "i8",
         [
             GroundedFunction("__str__", ("int8"), "str", "_int8_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            {f",\n{indent}".join(pos_groundings["int8"])},
+            # neg (-x)
+            {f",\n{indent}".join(neg_groundings["int8"])},
+            # invert (~x)
+            {f",\n{indent}".join(invert_groundings["int8"])},
             # add (+)
             {f",\n{indent}".join(add_groundings["int8"])},
             # sub (-)
@@ -354,6 +386,12 @@ def __register_primitive_types():
         "i16",
         [
             GroundedFunction("__str__", ("int16"), "str", "_int16_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            {f",\n{indent}".join(pos_groundings["int16"])},
+            # neg (-x)
+            {f",\n{indent}".join(neg_groundings["int16"])},
+            # invert (~x)
+            {f",\n{indent}".join(invert_groundings["int16"])},
             # add (+)
             {f",\n{indent}".join(add_groundings["int16"])},
             # sub (-)
@@ -389,6 +427,12 @@ def __register_primitive_types():
         "i32",
         [
             GroundedFunction("__str__", ("int32"), "str", "_int32_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            {f",\n{indent}".join(pos_groundings["int32"])},
+            # neg (-x)
+            {f",\n{indent}".join(neg_groundings["int32"])},
+            # invert (~x)
+            {f",\n{indent}".join(invert_groundings["int32"])},
             # add (+)
             {f",\n{indent}".join(add_groundings["int32"])},
             # sub (-)
@@ -424,6 +468,12 @@ def __register_primitive_types():
         "i64",
         [
             GroundedFunction("__str__", ("int64"), "str", "_int64_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            {f",\n{indent}".join(pos_groundings["int64"])},
+            # neg (-x)
+            {f",\n{indent}".join(neg_groundings["int64"])},
+            # invert (~x)
+            {f",\n{indent}".join(invert_groundings["int64"])},
             # add (+)
             {f",\n{indent}".join(add_groundings["int64"])},
             # sub (-)
@@ -459,6 +509,12 @@ def __register_primitive_types():
         "i8",
         [
             GroundedFunction("__str__", ("uint8"), "str", "_uint8_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            {f",\n{indent}".join(pos_groundings["uint8"])},
+            # neg (-x)
+            {f",\n{indent}".join(neg_groundings["uint8"])},
+            # invert (~x)
+            {f",\n{indent}".join(invert_groundings["uint8"])},
             # add (+)
             {f",\n{indent}".join(add_groundings["uint8"])},
             # sub (-)
@@ -494,6 +550,12 @@ def __register_primitive_types():
         "i16",
         [
             GroundedFunction("__str__", ("uint16"), "str", "_uint16_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            {f",\n{indent}".join(pos_groundings["uint16"])},
+            # neg (-x)
+            {f",\n{indent}".join(neg_groundings["uint16"])},
+            # invert (~x)
+            {f",\n{indent}".join(invert_groundings["uint16"])},
             # add (+)
             {f",\n{indent}".join(add_groundings["uint16"])},
             # sub (-)
@@ -529,6 +591,12 @@ def __register_primitive_types():
         "i32",
         [
             GroundedFunction("__str__", ("uint32"), "str", "_uint32_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            {f",\n{indent}".join(pos_groundings["uint32"])},
+            # neg (-x)
+            {f",\n{indent}".join(neg_groundings["uint32"])},
+            # invert (~x)
+            {f",\n{indent}".join(invert_groundings["uint32"])},
             # add (+)
             {f",\n{indent}".join(add_groundings["uint32"])},
             # sub (-)
@@ -564,6 +632,12 @@ def __register_primitive_types():
         "i64",
         [
             GroundedFunction("__str__", ("uint64"), "str", "_uint64_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            {f",\n{indent}".join(pos_groundings["uint64"])},
+            # neg (-x)
+            {f",\n{indent}".join(neg_groundings["uint64"])},
+            # invert (~x)
+            {f",\n{indent}".join(invert_groundings["uint64"])},
             # add (+)
             {f",\n{indent}".join(add_groundings["uint64"])},
             # sub (-)
@@ -599,6 +673,10 @@ def __register_primitive_types():
         "float",
         [
             GroundedFunction("__str__", ("float32"), "str", "_float32_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            {f",\n{indent}".join(pos_groundings["float32"])},
+            # neg (-x)
+            {f",\n{indent}".join(neg_groundings["float32"])},
             # add (+)
             {f",\n{indent}".join(add_groundings["float32"])},
             # sub (-)
@@ -630,6 +708,10 @@ def __register_primitive_types():
         "double",
         [
             GroundedFunction("__str__", ("float64"), "str", "_float64_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            {f",\n{indent}".join(pos_groundings["float64"])},
+            # neg (-x)
+            {f",\n{indent}".join(neg_groundings["float64"])},
             # add (+)
             {f",\n{indent}".join(add_groundings["float64"])},
             # sub (-)
@@ -661,6 +743,10 @@ def __register_primitive_types():
         "i1",
         [
             GroundedFunction("__str__", ("bool"), "str", "_bool_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            {f",\n{indent}".join(pos_groundings["bool"])},
+            # invert (~x)
+            {f",\n{indent}".join(invert_groundings["bool"])},
             # add (+)
             {f",\n{indent}".join(add_groundings["bool"])},
             # sub (-)

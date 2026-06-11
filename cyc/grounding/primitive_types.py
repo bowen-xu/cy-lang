@@ -27,6 +27,12 @@ def __register_primitive_types():
         "i8",
         [
             GroundedFunction("__str__", ("int8"), "str", "_int8_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            GroundedFunction("__pos__", ("int8"), "int8", "_pos_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # neg (-x)
+            GroundedFunction("__neg__", ("int8"), "int8", "_neg_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # invert (~x)
+            GroundedFunction("__invert__", ("int8"), "int8", "_invert_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             # add (+)
             GroundedFunction("__add__", ("int8", "int8"), "int8", "_add_int8_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             GroundedFunction("__add__", ("int8", "int16"), "int16", "_add_int8_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
@@ -219,6 +225,12 @@ def __register_primitive_types():
         "i16",
         [
             GroundedFunction("__str__", ("int16"), "str", "_int16_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            GroundedFunction("__pos__", ("int16"), "int16", "_pos_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # neg (-x)
+            GroundedFunction("__neg__", ("int16"), "int16", "_neg_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # invert (~x)
+            GroundedFunction("__invert__", ("int16"), "int16", "_invert_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             # add (+)
             GroundedFunction("__add__", ("int16", "int8"), "int16", "_add_int16_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             GroundedFunction("__add__", ("int16", "int16"), "int16", "_add_int16_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
@@ -411,6 +423,12 @@ def __register_primitive_types():
         "i32",
         [
             GroundedFunction("__str__", ("int32"), "str", "_int32_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            GroundedFunction("__pos__", ("int32"), "int32", "_pos_int32", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # neg (-x)
+            GroundedFunction("__neg__", ("int32"), "int32", "_neg_int32", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # invert (~x)
+            GroundedFunction("__invert__", ("int32"), "int32", "_invert_int32", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             # add (+)
             GroundedFunction("__add__", ("int32", "int8"), "int32", "_add_int32_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             GroundedFunction("__add__", ("int32", "int16"), "int32", "_add_int32_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
@@ -603,6 +621,12 @@ def __register_primitive_types():
         "i64",
         [
             GroundedFunction("__str__", ("int64"), "str", "_int64_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            GroundedFunction("__pos__", ("int64"), "int64", "_pos_int64", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # neg (-x)
+            GroundedFunction("__neg__", ("int64"), "int64", "_neg_int64", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # invert (~x)
+            GroundedFunction("__invert__", ("int64"), "int64", "_invert_int64", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             # add (+)
             GroundedFunction("__add__", ("int64", "int8"), "int64", "_add_int64_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             GroundedFunction("__add__", ("int64", "int16"), "int64", "_add_int64_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
@@ -795,6 +819,12 @@ def __register_primitive_types():
         "i8",
         [
             GroundedFunction("__str__", ("uint8"), "str", "_uint8_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            GroundedFunction("__pos__", ("uint8"), "uint8", "_pos_uint8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # neg (-x)
+            GroundedFunction("__neg__", ("uint8"), "uint8", "_neg_uint8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # invert (~x)
+            GroundedFunction("__invert__", ("uint8"), "uint8", "_invert_uint8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             # add (+)
             GroundedFunction("__add__", ("uint8", "int8"), "int8", "_add_uint8_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             GroundedFunction("__add__", ("uint8", "int16"), "int16", "_add_uint8_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
@@ -987,6 +1017,12 @@ def __register_primitive_types():
         "i16",
         [
             GroundedFunction("__str__", ("uint16"), "str", "_uint16_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            GroundedFunction("__pos__", ("uint16"), "uint16", "_pos_uint16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # neg (-x)
+            GroundedFunction("__neg__", ("uint16"), "uint16", "_neg_uint16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # invert (~x)
+            GroundedFunction("__invert__", ("uint16"), "uint16", "_invert_uint16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             # add (+)
             GroundedFunction("__add__", ("uint16", "int8"), "int16", "_add_uint16_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             GroundedFunction("__add__", ("uint16", "int16"), "int16", "_add_uint16_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
@@ -1179,6 +1215,12 @@ def __register_primitive_types():
         "i32",
         [
             GroundedFunction("__str__", ("uint32"), "str", "_uint32_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            GroundedFunction("__pos__", ("uint32"), "uint32", "_pos_uint32", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # neg (-x)
+            GroundedFunction("__neg__", ("uint32"), "uint32", "_neg_uint32", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # invert (~x)
+            GroundedFunction("__invert__", ("uint32"), "uint32", "_invert_uint32", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             # add (+)
             GroundedFunction("__add__", ("uint32", "int8"), "int32", "_add_uint32_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             GroundedFunction("__add__", ("uint32", "int16"), "int32", "_add_uint32_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
@@ -1371,6 +1413,12 @@ def __register_primitive_types():
         "i64",
         [
             GroundedFunction("__str__", ("uint64"), "str", "_uint64_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            GroundedFunction("__pos__", ("uint64"), "uint64", "_pos_uint64", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # neg (-x)
+            GroundedFunction("__neg__", ("uint64"), "uint64", "_neg_uint64", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # invert (~x)
+            GroundedFunction("__invert__", ("uint64"), "uint64", "_invert_uint64", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             # add (+)
             GroundedFunction("__add__", ("uint64", "int8"), "int64", "_add_uint64_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             GroundedFunction("__add__", ("uint64", "int16"), "int64", "_add_uint64_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
@@ -1563,6 +1611,10 @@ def __register_primitive_types():
         "float",
         [
             GroundedFunction("__str__", ("float32"), "str", "_float32_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            GroundedFunction("__pos__", ("float32"), "float32", "_pos_float32", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # neg (-x)
+            GroundedFunction("__neg__", ("float32"), "float32", "_neg_float32", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             # add (+)
             GroundedFunction("__add__", ("float32", "int8"), "float32", "_add_float32_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             GroundedFunction("__add__", ("float32", "int16"), "float32", "_add_float32_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
@@ -1704,6 +1756,10 @@ def __register_primitive_types():
         "double",
         [
             GroundedFunction("__str__", ("float64"), "str", "_float64_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            GroundedFunction("__pos__", ("float64"), "float64", "_pos_float64", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # neg (-x)
+            GroundedFunction("__neg__", ("float64"), "float64", "_neg_float64", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             # add (+)
             GroundedFunction("__add__", ("float64", "int8"), "float64", "_add_float64_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             GroundedFunction("__add__", ("float64", "int16"), "float64", "_add_float64_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
@@ -1845,6 +1901,10 @@ def __register_primitive_types():
         "i1",
         [
             GroundedFunction("__str__", ("bool"), "str", "_bool_to_str", support_source="support/basic_types.cpp"),
+            # pos (+x)
+            GroundedFunction("__pos__", ("bool"), "bool", "_pos_bool", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
+            # invert (~x)
+            GroundedFunction("__invert__", ("bool"), "bool", "_invert_bool", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             # add (+)
             GroundedFunction("__add__", ("bool", "int8"), "int8", "_add_bool_int8", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),
             GroundedFunction("__add__", ("bool", "int16"), "int16", "_add_bool_int16", support_source="support/basic_types.cpp", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE),

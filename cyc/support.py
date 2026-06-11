@@ -7,6 +7,7 @@ import os
 import platform
 import re
 import subprocess
+import sys
 import tempfile
 from contextlib import suppress
 
@@ -16,6 +17,12 @@ from cyc.optimization import assert_no_inline_primitive_calls, optimize_ir, pars
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _JIT_ENGINES = []
+ZERO_COST_EH_PERSONALITY_SYMBOL = "__cy_personality_v0"
+ZERO_COST_EH_PERSONALITY_RE = re.compile(
+    rf"\bpersonality\b[^\n@]*@\"?{re.escape(ZERO_COST_EH_PERSONALITY_SYMBOL)}\"?"
+)
+CY_RUN_MAIN_SYMBOL = "__cy_run_main"
+CY_MAIN_DEFINE_RE = re.compile(r'define\s+([^@\n]*\bi64\s+)@(?:"main"|main)\(')
 
 
 def link_support_into_module(main_ir: str, *, opt_level: str | int | None = 0) -> str:
@@ -154,6 +161,73 @@ def jit_execute(ir_str: str, module_name: str, *, opt_level: str | int | None = 
             _JIT_ENGINES.remove(engine)
 
 
+def _native_object_target_machine(target, *, opt_level: int):
+    kwargs = {"opt": opt_level}
+    if platform.system() == "Darwin":
+        kwargs.update({"reloc": "pic", "codemodel": "small"})
+    return target.create_target_machine(**kwargs)
+
+
+def ir_needs_native_eh_execution(ir_str: str) -> bool:
+    return bool(ZERO_COST_EH_PERSONALITY_RE.search(ir_str))
+
+
+def rename_main_for_native_runner(ir_str: str) -> str:
+    rewritten, count = CY_MAIN_DEFINE_RE.subn(
+        rf'define \1@"{CY_RUN_MAIN_SYMBOL}"(',
+        ir_str,
+        count=1,
+    )
+    if count != 1:
+        raise RuntimeError("native EH execution expected exactly one `main` definition")
+    return rewritten
+
+
+def execute_linked_ir(ir_str: str, module_name: str, *, opt_level: str | int | None = 0) -> int:
+    if not ir_needs_native_eh_execution(ir_str):
+        return jit_execute(ir_str, module_name, opt_level=opt_level)
+
+    normalized_opt_level = parse_optimization_level(opt_level)
+    executable_ir = rename_main_for_native_runner(ir_str)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        obj_path = os.path.join(tmpdir, f"{module_name}.o")
+        runner_path = os.path.join(tmpdir, "runner.cpp")
+        exe_path = os.path.join(tmpdir, module_name)
+        with open(runner_path, "w") as f:
+            f.write(
+                '#include <iostream>\n'
+                f'extern "C" long long {CY_RUN_MAIN_SYMBOL}();\n'
+                'int main() {\n'
+                f'  long long result = {CY_RUN_MAIN_SYMBOL}();\n'
+                '  std::cerr << "__CY_EXIT_CODE__" << result << "\\n";\n'
+                '  return 0;\n'
+                '}\n'
+            )
+        emit_object(executable_ir, obj_path, opt_level=normalized_opt_level)
+        link_exe(obj_path, exe_path, extra_sources=[runner_path])
+        result = subprocess.run([exe_path], text=True, capture_output=True)
+    if result.returncode < 0:
+        raise RuntimeError(f"{module_name} terminated by signal {-result.returncode}")
+    if result.returncode != 0:
+        raise RuntimeError(f"{module_name} exited with status {result.returncode}")
+    stdout = result.stdout or ""
+    marker = "__CY_EXIT_CODE__"
+    stderr = result.stderr or ""
+    marker_index = stderr.rfind(marker)
+    if marker_index == -1:
+        print(stdout, end="")
+        if stderr:
+            print(stderr, end="", file=sys.stderr)
+        raise RuntimeError(f"{module_name} did not report a Cy exit code")
+    print(stdout, end="", flush=True)
+    print(stderr[:marker_index], end="", file=sys.stderr)
+    tail = stderr[marker_index + len(marker):]
+    line, _, rest = tail.partition("\n")
+    if rest:
+        print(rest, end="", file=sys.stderr)
+    return int(line.strip())
+
+
 def compile_to_exe(filepath: str, output: str | None = None, *, opt_level: str | int | None = 0) -> str:
     normalized_opt_level = parse_optimization_level(opt_level)
     ir_str = compile_file(filepath, opt_level=normalized_opt_level)
@@ -179,13 +253,14 @@ def emit_object(ir_str: str, output_path: str, *, opt_level: str | int | None = 
     mod = llvm.parse_assembly(ir_str)
     mod.verify()
     target = llvm.Target.from_default_triple()
-    target_machine = target.create_target_machine(opt=normalized_opt_level)
+    target_machine = _native_object_target_machine(target, opt_level=normalized_opt_level)
     with open(output_path, "wb") as f:
         f.write(target_machine.emit_object(mod))
 
 
-def link_exe(obj_path: str, exe_path: str) -> None:
+def link_exe(obj_path: str, exe_path: str, *, extra_sources: list[str] | None = None) -> None:
+    inputs = [obj_path] + list(extra_sources or [])
     if platform.system() == "Darwin":
-        subprocess.run(["clang++", obj_path, "-o", exe_path], check=True)
+        subprocess.run(["clang++", *inputs, "-o", exe_path], check=True)
     else:
-        subprocess.run(["c++", obj_path, "-o", exe_path], check=True)
+        subprocess.run(["c++", *inputs, "-o", exe_path], check=True)

@@ -264,6 +264,100 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_ref_getitem_target"), 62)
 
+    def test_class_value_array_element_assignment_calls_assign_method(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    self.value = other.value + 70
+
+            def main() -> int64:
+                source = Box(2)
+                values: array[Box, 1] = array[Box, 1]([Box(1)])
+                values[0] = source
+                return values[0].value
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_assign_array_elem_target"), 72)
+
+    def test_class_value_list_element_assignment_calls_assign_method(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    self.value = other.value + 80
+
+            def main() -> int64:
+                source = Box(2)
+                values: list[Box] = [Box(1)]
+                values[0] = source
+                return values[0].value
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_assign_list_elem_target"), 82)
+
+    def test_class_value_dict_value_assignment_calls_assign_method(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    self.value = other.value + 90
+
+            def main() -> int64:
+                source = Box(2)
+                values: dict[int64, Box] = {1: Box(1)}
+                values[1] = source
+                return values[1].value
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_assign_dict_value_target"), 92)
+
+    def test_array_element_class_assign_in_try_uses_zero_cost_invoke(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __assign__(self, other: cref[Box]):
+                    raise ValueError
+
+            def main() -> int64:
+                source = Box(2)
+                values: array[Box, 1] = array[Box, 1]([Box(1)])
+                try:
+                    values[0] = source
+                except ValueError:
+                    return 42
+                return values[0].value
+        """)
+
+        main_ir = ir_function(ir, "main")
+        assign_ir = ir_function(ir, "Box____assign__")
+        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(execute_linked_main_value(ir), 42)
+
     def test_attr_class_assign_in_try_uses_zero_cost_invoke(self):
         module, ir = compile_source("""
             class Box:

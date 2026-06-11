@@ -392,6 +392,26 @@ class MirTypeHelperMixin:
             return None
         return target
 
+    def _primitive_unary_target(self, expr: HirUnaryOp):
+        method_name = {
+            "+": "__pos__",
+            "-": "__neg__",
+            "~": "__invert__",
+        }.get(expr.op)
+        if method_name is None:
+            return None
+        operand_type = self._primitive_type_name(expr.operand.resolved_type)
+        if operand_type is None or operand_type == "str":
+            return None
+        if method_name == "__neg__" and operand_type == "bool":
+            return None
+        if method_name == "__invert__" and operand_type.startswith("float"):
+            return None
+        target = self._grounding.primitive_method_function(operand_type, method_name, ())
+        if target is False or target is None:
+            return None
+        return target
+
     def _primitive_type_name(self, typ) -> str | None:
         if isinstance(typ, HirPrimitiveType):
             return typ.kind.name.lower()

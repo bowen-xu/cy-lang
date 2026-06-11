@@ -11,6 +11,20 @@ from cyc.support import emit_object, jit_execute, link_exe, link_support_into_mo
 from tests.integration.ref_model_helpers import compile_source, function
 
 
+def ir_function(ir: str, name: str) -> str:
+    start = ir.index("define ")
+    while True:
+        define_start = ir.index("define ", start)
+        line_end = ir.index("\n", define_start)
+        header = ir[define_start:line_end]
+        if f'@"{name}"' in header or f"@{name}" in header:
+            next_define = ir.find("\ndefine ", line_end)
+            if next_define == -1:
+                return ir[define_start:]
+            return ir[define_start:next_define]
+        start = line_end + 1
+
+
 def compile_source_to_executable_result(source: str):
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -165,7 +179,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return values.value
         """)
 
-        self.assertIn('call void @"Window____setitem__"', ir)
+        self.assertIn('invoke void @"Window____setitem__"', ir)
+        self.assertNotIn('__cy_exc_state', ir_function(ir, "Window____setitem__"))
         self.assertIn('{i64, i64, i64, i1, i1, i1}', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_setitem_slice"), 37)
@@ -274,7 +289,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return values[1:4:2]
         """)
 
-        self.assertIn('call i64 @"Window____getitem__"', ir)
+        self.assertIn('invoke i64 @"Window____getitem__"', ir)
+        self.assertNotIn('__cy_exc_state', ir_function(ir, "Window____getitem__"))
         self.assertIn('{i64, i64, i64, i1, i1, i1}', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_getitem_slice"), 42)
@@ -325,7 +341,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return values[slice(1, 5)] + values[slice(1, 5, 2)] + values[slice(None, 6)]
         """)
 
-        self.assertIn('call i64 @"Window____getitem__"', ir)
+        self.assertIn('invoke i64 @"Window____getitem__"', ir)
+        self.assertNotIn('__cy_exc_state', ir_function(ir, "Window____getitem__"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_getitem_explicit_slice"), 253)
 
@@ -351,7 +368,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return view[1:5] + view[slice(1, 5, 2)]
         """)
 
-        self.assertIn('call i64 @"Window____getitem__"', ir)
+        self.assertIn('invoke i64 @"Window____getitem__"', ir)
+        self.assertNotIn('__cy_exc_state', ir_function(ir, "Window____getitem__"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "ref_getitem_slice"), 236)
 

@@ -29,6 +29,12 @@ _BINARY_INLINE_PREFIXES = {
     "_ge_": "ge",
 }
 
+_UNARY_INLINE_PREFIXES = {
+    "_pos_": "pos",
+    "_neg_": "neg",
+    "_invert_": "invert",
+}
+
 _COMPARE_PREDICATES = {
     "eq": "==",
     "ne": "!=",
@@ -45,7 +51,9 @@ def is_supported_inline_primitive(grounded: GroundedFunction) -> bool:
     if grounded.inline_policy != InlinePolicy.ALWAYS:
         return False
     symbol = grounded.c_symbol or grounded.name
-    return any(symbol.startswith(prefix) for prefix in _BINARY_INLINE_PREFIXES)
+    return any(symbol.startswith(prefix) for prefix in _BINARY_INLINE_PREFIXES) or any(
+        symbol.startswith(prefix) for prefix in _UNARY_INLINE_PREFIXES
+    )
 
 
 class InlineBuiltinCodegenMixin:
@@ -74,12 +82,24 @@ class InlineBuiltinCodegenMixin:
         block = fn.append_basic_block("entry")
         saved_builder = self._builder
         self._builder = ll.IRBuilder(block)
-        lhs, rhs = fn.args
-        lhs.name = "lhs"
-        rhs.name = "rhs"
         opcode = self._inline_primitive_opcode(symbol)
 
-        if opcode == "div":
+        if opcode == "pos":
+            (operand,) = fn.args
+            operand.name = "operand"
+            result = operand
+        elif opcode == "neg":
+            (operand,) = fn.args
+            operand.name = "operand"
+            result = self._emit_inline_neg(operand, grounded)
+        elif opcode == "invert":
+            (operand,) = fn.args
+            operand.name = "operand"
+            result = self._emit_inline_invert(operand)
+        elif opcode == "div":
+            lhs, rhs = fn.args
+            lhs.name = "lhs"
+            rhs.name = "rhs"
             lhs, rhs = self._coerce_inline_division_operands(lhs, rhs, ret_type, grounded)
             if self._is_float(lhs) or self._is_float(rhs):
                 result = self._builder.fdiv(lhs, rhs, name="result")
@@ -88,6 +108,9 @@ class InlineBuiltinCodegenMixin:
             else:
                 result = self._builder.sdiv(lhs, rhs, name="result")
         elif opcode == "truncdiv":
+            lhs, rhs = fn.args
+            lhs.name = "lhs"
+            rhs.name = "rhs"
             lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
             if self._is_float(lhs) or self._is_float(rhs):
                 quotient = self._builder.fdiv(lhs, rhs, name="quotient")
@@ -97,21 +120,36 @@ class InlineBuiltinCodegenMixin:
             else:
                 result = self._builder.sdiv(lhs, rhs, name="result")
         elif opcode == "add":
+            lhs, rhs = fn.args
+            lhs.name = "lhs"
+            rhs.name = "rhs"
             lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
             result = self._builder.fadd(lhs, rhs, name="result") if self._is_float(lhs) else self._emit_inline_integer_arithmetic("add", lhs, rhs, grounded)
         elif opcode == "sub":
+            lhs, rhs = fn.args
+            lhs.name = "lhs"
+            rhs.name = "rhs"
             lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
             result = self._builder.fsub(lhs, rhs, name="result") if self._is_float(lhs) else self._emit_inline_integer_arithmetic("sub", lhs, rhs, grounded)
         elif opcode == "mul":
+            lhs, rhs = fn.args
+            lhs.name = "lhs"
+            rhs.name = "rhs"
             lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
             result = self._builder.fmul(lhs, rhs, name="result") if self._is_float(lhs) else self._emit_inline_integer_arithmetic("mul", lhs, rhs, grounded)
         elif opcode == "mod":
+            lhs, rhs = fn.args
+            lhs.name = "lhs"
+            rhs.name = "rhs"
             lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
             if self._inline_type_is_unsigned(grounded.return_type):
                 result = self._builder.urem(lhs, rhs, name="result")
             else:
                 result = self._builder.srem(lhs, rhs, name="result")
         elif opcode in {"and", "or", "xor"}:
+            lhs, rhs = fn.args
+            lhs.name = "lhs"
+            rhs.name = "rhs"
             lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
             if opcode == "and":
                 result = self._builder.and_(lhs, rhs, name="result")
@@ -120,6 +158,9 @@ class InlineBuiltinCodegenMixin:
             else:
                 result = self._builder.xor(lhs, rhs, name="result")
         elif opcode in {"shl", "shr"}:
+            lhs, rhs = fn.args
+            lhs.name = "lhs"
+            rhs.name = "rhs"
             lhs = self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0], grounded.return_type)
             rhs = self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1], grounded.return_type)
             if opcode == "shl":
@@ -129,6 +170,9 @@ class InlineBuiltinCodegenMixin:
             else:
                 result = self._builder.ashr(lhs, rhs, name="result")
         elif opcode in _COMPARE_PREDICATES:
+            lhs, rhs = fn.args
+            lhs.name = "lhs"
+            rhs.name = "rhs"
             result = self._emit_inline_compare(opcode, lhs, rhs, grounded)
         else:
             raise NotImplementedError(f"Unsupported inline opcode: {opcode}")
@@ -137,10 +181,21 @@ class InlineBuiltinCodegenMixin:
         return fn
 
     def _inline_primitive_opcode(self, symbol: str) -> str:
+        for prefix, opcode in _UNARY_INLINE_PREFIXES.items():
+            if symbol.startswith(prefix):
+                return opcode
         for prefix, opcode in _BINARY_INLINE_PREFIXES.items():
             if symbol.startswith(prefix):
                 return opcode
         raise NotImplementedError(f"Unsupported inline primitive symbol: {symbol}")
+
+    def _emit_inline_neg(self, operand: ll.Value, grounded: GroundedFunction) -> ll.Value:
+        if self._is_float(operand):
+            return self._builder.fsub(ll.Constant(operand.type, 0.0), operand, name="result")
+        return self._builder.sub(ll.Constant(operand.type, 0), operand, name="result")
+
+    def _emit_inline_invert(self, operand: ll.Value) -> ll.Value:
+        return self._builder.xor(operand, ll.Constant(operand.type, -1), name="result")
 
     def _emit_inline_integer_arithmetic(
         self,

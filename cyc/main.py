@@ -41,13 +41,13 @@ def _usage_error(message: str) -> None:
 
 def run_file(filepath: str, *, opt_level: int = 0) -> None:
     from cyc.compiler import CompileError, compile_file
-    from cyc.support import jit_execute, link_support_into_module
+    from cyc.support import execute_linked_ir, link_support_into_module
 
     print(f"Compiling {filepath}...", file=sys.stderr)
     try:
         ir_str = compile_file(filepath, opt_level=opt_level)
         linked_ir = link_support_into_module(ir_str, opt_level=opt_level)
-        result = jit_execute(linked_ir, os.path.basename(filepath), opt_level=opt_level)
+        result = execute_linked_ir(linked_ir, os.path.basename(filepath), opt_level=opt_level)
     except (CompileError, RuntimeError) as e:
         print(str(e), file=sys.stderr)
         sys.exit(1)

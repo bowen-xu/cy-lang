@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirArrayType,
     HirAttr,
     HirClass,
+    HirConstType,
     HirCall,
     HirExpression,
     HirFor,
@@ -41,6 +42,7 @@ from cyc.hir.nodes import (
     HirTry,
     HirTupleLiteral,
     HirTupleType,
+    HirUnionType,
     HirUnresolvedType,
     HirUrefType,
     HirVariantType,
@@ -876,7 +878,7 @@ class FunctionLoweringMixin:
         if (
             owner_class_name is not None
             and self._method_binds_receiver(func)
-            and not self._class_methods_support_zero_cost_fast_path(owner_class_name)
+            and not self._method_owner_supports_zero_cost_fast_path(func, owner_class_name)
         ):
             return False
         if (
@@ -918,8 +920,7 @@ class FunctionLoweringMixin:
             if isinstance(stmt, HirFunction):
                 return False
             if isinstance(stmt, HirVarDecl):
-                typ = stmt.type_annotation or stmt.resolved_type
-                if not self._type_supports_zero_cost_fast_path(typ):
+                if not self._local_var_decl_supports_zero_cost_fast_path(stmt, func):
                     return False
             if self._stmt_uses_vref_dynamic_method_call(stmt):
                 return False
@@ -960,6 +961,18 @@ class FunctionLoweringMixin:
             return False
         return True
 
+    def _method_owner_supports_zero_cost_fast_path(self, func: HirFunction, class_name: str) -> bool:
+        if self._class_methods_support_zero_cost_fast_path(class_name):
+            return True
+        cls = getattr(self, "_classes", {}).get(class_name)
+        if cls is None:
+            return False
+        if self._exception_class_matches_builtin_base(class_name):
+            return True
+        if func.name == "__del__":
+            return False
+        return True
+
     def _zero_cost_try_nested_raise_ids(self, body) -> set[int]:
         raise_ids: set[int] = set()
         for stmt in self._walk_statements(body):
@@ -991,6 +1004,104 @@ class FunctionLoweringMixin:
         if not self._function_supports_zero_cost_fast_path(next_method):
             return False
         return True
+
+    def _local_var_decl_supports_zero_cost_fast_path(self, stmt: HirVarDecl, current_func: HirFunction) -> bool:
+        typ = stmt.type_annotation or stmt.resolved_type
+        if self._type_supports_zero_cost_fast_path(typ):
+            return True
+        typ = self._canonical_type(typ)
+        if not isinstance(typ, (HirListType, HirDictType, HirSetType)):
+            return False
+        if self._type_contains_explicit_dynamic_exception_abi(typ):
+            return False
+        return self._function_allows_owned_runtime_container_fast_path(current_func)
+
+    def _function_allows_owned_runtime_container_fast_path(self, func: HirFunction) -> bool:
+        return self._function_allows_owned_runtime_container_fast_path_closure(func, set())
+
+    def _function_allows_owned_runtime_container_fast_path_closure(
+        self,
+        func: HirFunction,
+        visiting: set[int],
+    ) -> bool:
+        if id(func) in visiting:
+            return True
+        visiting.add(id(func))
+        try:
+            return self._function_allows_owned_runtime_container_fast_path_body(func, visiting)
+        finally:
+            visiting.remove(id(func))
+
+    def _function_allows_owned_runtime_container_fast_path_body(
+        self,
+        func: HirFunction,
+        visiting: set[int],
+    ) -> bool:
+        if not self._function_signature_supports_no_unwind_container_fast_path(func):
+            return False
+        for stmt in self._walk_statements(func.body):
+            if isinstance(stmt, (HirTry, HirRaise)):
+                return False
+            if isinstance(stmt, HirVarDecl):
+                typ = stmt.type_annotation or stmt.resolved_type
+                canonical_type = self._canonical_type(typ)
+                if (
+                    isinstance(canonical_type, (HirListType, HirDictType, HirSetType))
+                    and self._type_contains_explicit_dynamic_exception_abi(canonical_type)
+                ):
+                    return False
+                if (
+                    not isinstance(canonical_type, (HirListType, HirDictType, HirSetType))
+                    and not self._type_supports_zero_cost_fast_path(typ)
+                ):
+                    return False
+            for expr in self._stmt_expressions(stmt):
+                if self._expr_uses_vref_dynamic_method_call(expr):
+                    return False
+                for node in self._walk_expressions(expr):
+                    if isinstance(node, HirNewExpr):
+                        elem_ctor = getattr(node, "resolved_elem_ctor", None)
+                        if (
+                            isinstance(elem_ctor, HirFunction)
+                            and elem_ctor is not func
+                            and not self._function_allows_owned_runtime_container_fast_path_closure(elem_ctor, visiting)
+                        ):
+                            return False
+                    if isinstance(node, HirCall):
+                        resolved = self._call_target_function(node)
+                        if (
+                            isinstance(resolved, HirFunction)
+                            and resolved is not func
+                            and not self._function_allows_owned_runtime_container_fast_path_closure(resolved, visiting)
+                        ):
+                            return False
+        return True
+
+    def _function_signature_supports_no_unwind_container_fast_path(self, func: HirFunction) -> bool:
+        if getattr(func, "_builtin_module", None):
+            return True
+        if self._lowered_function_name(func) in getattr(self, "_runtime_vref_method_names", set()):
+            return False
+        owner_class_name = getattr(func, "_owner_class_name", None)
+        if (
+            owner_class_name is not None
+            and self._method_binds_receiver(func)
+            and not self._method_owner_supports_zero_cost_fast_path(func, owner_class_name)
+        ):
+            return False
+        if (
+            func.generic_params
+            or getattr(func, "captured_vars", None)
+            or getattr(func, "captured_by_ref", None)
+            or not self._function_decorators_support_zero_cost_fast_path(func)
+        ):
+            return False
+        if any(param.is_args or param.is_kwargs for param in func.params):
+            return False
+        for param in func.params:
+            if not self._type_supports_zero_cost_fast_path(param.type_annotation or getattr(param, "resolved_type", None)):
+                return False
+        return self._type_supports_zero_cost_fast_path(func.return_type)
 
     def _stmt_calls_explicit_exception_abi_function(self, stmt, current_func: HirFunction) -> bool:
         for expr in self._stmt_expressions(stmt):
@@ -1088,9 +1199,12 @@ class FunctionLoweringMixin:
                     stack.extend(item for item in value if isinstance(item, HirExpression))
 
     def _type_supports_zero_cost_fast_path(self, typ: HirType | None) -> bool:
+        typ = self._canonical_type(typ)
         if typ is None:
             return True
         if isinstance(typ, HirPrimitiveType):
+            return True
+        if isinstance(typ, HirUrefType):
             return True
         if isinstance(typ, (HirFuncType, HirVrefType)):
             # Runtime callable and vref values still encode exception propagation
@@ -1098,6 +1212,12 @@ class FunctionLoweringMixin:
             # zero-cost fast path until those dynamic-dispatch ABIs are migrated.
             return False
         if isinstance(typ, HirUnresolvedType):
+            if typ.name == "slice":
+                return True
+            if self._is_array_iterator_type(typ):
+                return self._type_supports_zero_cost_fast_path(self._array_iterator_value_type(typ))
+            if self._is_tuple_iterator_type(typ):
+                return self._type_supports_zero_cost_fast_path(self._tuple_iterator_value_type(typ))
             if typ.name in getattr(self, "_classes", {}):
                 return self._class_supports_zero_cost_fast_path(self._classes[typ.name])
             return typ.name in {
@@ -1118,11 +1238,24 @@ class FunctionLoweringMixin:
                 "ExceptionRecord",
             }
         if isinstance(typ, HirTypeObjectType):
+            # Runtime type objects are lowered as stable type ids (i64). They do
+            # not own class storage and should not inherit class-value cleanup or
+            # dynamic-dispatch ABI restrictions from their inner type.
+            return True
+        if isinstance(typ, HirConstType):
             return self._type_supports_zero_cost_fast_path(typ.inner)
         if isinstance(typ, (HirRefType, HirCrefType)):
+            inner = self._canonical_type(typ.inner)
+            if isinstance(inner, HirUnresolvedType) and inner.name in getattr(self, "_classes", {}):
+                return self._class_ref_supports_zero_cost_fast_path(self._classes[inner.name])
             return not self._type_contains_explicit_dynamic_exception_abi(typ.inner)
         if isinstance(typ, HirArrayType):
             return self._type_supports_zero_cost_fast_path(typ.inner)
+        if isinstance(typ, (HirListType, HirDictType, HirSetType)):
+            # Runtime containers own heap-backed handles and still rely on
+            # explicit-state cleanup paths while their unwind cleanup model is
+            # being migrated.
+            return False
         if isinstance(typ, HirTupleType):
             return all(self._type_supports_zero_cost_fast_path(element) for element in typ.elements)
         if isinstance(typ, HirVariantType):
@@ -1135,22 +1268,45 @@ class FunctionLoweringMixin:
             return self._class_supports_zero_cost_fast_path(self._classes[typ.name])
         return self._type_supports_zero_cost_fast_path(typ)
 
+    def _class_ref_supports_zero_cost_fast_path(self, cls: HirClass) -> bool:
+        if self._exception_class_matches_builtin_base(cls.name):
+            return True
+        return True
+
     def _type_contains_explicit_dynamic_exception_abi(self, typ: HirType | None) -> bool:
         typ = self._canonical_type(typ)
         if typ is None:
             return False
         if isinstance(typ, (HirFuncType, HirVrefType)):
             return True
+        if isinstance(typ, HirUrefType):
+            return False
         if isinstance(typ, HirTypeObjectType):
+            return False
+        if isinstance(typ, HirConstType):
             return self._type_contains_explicit_dynamic_exception_abi(typ.inner)
         if isinstance(typ, (HirRefType, HirCrefType)):
             return self._type_contains_explicit_dynamic_exception_abi(typ.inner)
         if isinstance(typ, HirArrayType):
             return self._type_contains_explicit_dynamic_exception_abi(typ.inner)
+        if isinstance(typ, HirListType):
+            return self._type_contains_explicit_dynamic_exception_abi(typ.inner)
+        if isinstance(typ, HirDictType):
+            return (
+                self._type_contains_explicit_dynamic_exception_abi(typ.key)
+                or self._type_contains_explicit_dynamic_exception_abi(typ.value)
+            )
+        if isinstance(typ, HirSetType):
+            return self._type_contains_explicit_dynamic_exception_abi(typ.inner)
         if isinstance(typ, HirTupleType):
             return any(self._type_contains_explicit_dynamic_exception_abi(element) for element in typ.elements)
-        if isinstance(typ, HirVariantType):
+        if isinstance(typ, (HirVariantType, HirUnionType)):
             return any(self._type_contains_explicit_dynamic_exception_abi(member) for member in typ.members)
+        if isinstance(typ, HirUnresolvedType):
+            if self._is_array_iterator_type(typ):
+                return self._type_contains_explicit_dynamic_exception_abi(self._array_iterator_value_type(typ))
+            if self._is_tuple_iterator_type(typ):
+                return self._type_contains_explicit_dynamic_exception_abi(self._tuple_iterator_value_type(typ))
         if isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_classes", {}):
             fields = (
                 getattr(self._classes[typ.name], "_field_types", {})
@@ -1176,6 +1332,8 @@ class FunctionLoweringMixin:
         class_name = self._class_name_from_type(typ)
         if class_name is not None:
             return self._module_global_class_initializer_is_zero_cost_safe(decl, class_name)
+        if self._type_needs_cleanup(typ):
+            return False
         initializer = getattr(decl, "initializer", None)
         if initializer is None:
             return True

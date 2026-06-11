@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirFunction,
     HirIf,
     HirLiteral,
+    HirMatch,
     HirNameRef,
     HirPrimitiveType,
     HirRaise,
@@ -571,9 +572,14 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
     def _stmt_can_throw_in_zero_cost_ctor(self, stmt) -> bool:
         if isinstance(stmt, HirRaise):
             return True
-        if self._stmt_contains_call_expr(stmt):
+        if (
+            self._stmt_contains_call_expr(stmt)
+            and not self._stmt_calls_only_zero_cost_no_unwind_functions(stmt)
+        ):
             return True
-        if isinstance(stmt, (HirIf, HirWhile, HirFor, HirTry)):
+        if isinstance(stmt, HirTry):
+            return not self._try_finally_supports_zero_cost_normal_only(stmt)
+        if isinstance(stmt, (HirIf, HirWhile, HirFor)):
             return True
         return False
 
@@ -581,46 +587,330 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         for node in self._walk_expressions(expr):
             if not isinstance(node, HirCall):
                 continue
-            target = self._zero_cost_expr_call_target(node)
+            target = self._call_target_function(node)
             if not isinstance(target, HirFunction):
                 return True
             if self._function_may_unwind_in_zero_cost_context(target):
                 return True
         return False
 
-    def _function_may_unwind_in_zero_cost_context(self, func: HirFunction) -> bool:
+    def _function_may_unwind_in_zero_cost_context(self, func: HirFunction, visiting: set[int] | None = None) -> bool:
+        if visiting is None:
+            visiting = set()
+        if id(func) in visiting:
+            return False
+        visiting.add(id(func))
         if function_uses_exception_abi(func) and not self._function_supports_zero_cost_fast_path(func):
             return True
-        for stmt in self._walk_statements(getattr(func, "body", [])):
-            if isinstance(stmt, HirRaise):
+        try:
+            return self._body_may_unwind_in_zero_cost_context(getattr(func, "body", []), func, visiting)
+        finally:
+            visiting.remove(id(func))
+
+    def _body_may_unwind_in_zero_cost_context(
+        self,
+        body,
+        current_func: HirFunction,
+        visiting: set[int],
+    ) -> bool:
+        for stmt in body:
+            if self._stmt_may_unwind_in_zero_cost_context(stmt, current_func, visiting):
                 return True
-            if isinstance(stmt, HirTry):
+        return False
+
+    def _stmt_may_unwind_in_zero_cost_context(
+        self,
+        stmt,
+        current_func: HirFunction,
+        visiting: set[int],
+    ) -> bool:
+        if isinstance(stmt, HirRaise):
+            return True
+        if isinstance(stmt, HirTry):
+            if self._try_finally_supports_zero_cost_normal_only(stmt):
+                return False
+            return self._try_except_may_unwind_in_zero_cost_context(stmt, current_func, visiting)
+        if self._stmt_uses_vref_dynamic_method_call(stmt):
+            return True
+        if self._stmt_calls_explicit_exception_abi_function(stmt, current_func):
+            return True
+        for expr in self._stmt_expressions(stmt):
+            for node in self._walk_expressions(expr):
+                if not isinstance(node, HirCall):
+                    continue
+                target = self._call_target_function(node)
+                if not isinstance(target, HirFunction):
+                    return True
+                if self._function_may_unwind_in_zero_cost_context(target, visiting):
+                    return True
+        if isinstance(stmt, HirIf):
+            if self._body_may_unwind_in_zero_cost_context(stmt.then_body, current_func, visiting):
                 return True
-            if self._stmt_calls_explicit_exception_abi_function(stmt, func):
+            for _, elif_body in stmt.elif_clauses:
+                if self._body_may_unwind_in_zero_cost_context(elif_body, current_func, visiting):
+                    return True
+            return bool(stmt.else_body) and self._body_may_unwind_in_zero_cost_context(
+                stmt.else_body,
+                current_func,
+                visiting,
+            )
+        if isinstance(stmt, HirMatch):
+            return any(
+                self._body_may_unwind_in_zero_cost_context(case.body, current_func, visiting)
+                for case in stmt.cases
+            )
+        if isinstance(stmt, HirWhile):
+            return self._body_may_unwind_in_zero_cost_context(stmt.body, current_func, visiting)
+        if isinstance(stmt, HirFor):
+            return self._body_may_unwind_in_zero_cost_context(stmt.body, current_func, visiting)
+        return False
+
+    def _try_except_may_unwind_in_zero_cost_context(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction,
+        visiting: set[int],
+    ) -> bool:
+        if getattr(stmt, "finally_body", None):
+            return True
+        if not stmt.except_clauses or not self._try_supports_zero_cost_fast_path(stmt):
+            return True
+        for nested in self._walk_statements(stmt.body):
+            if nested is stmt:
+                continue
+            if isinstance(nested, HirRaise):
+                if (
+                    not self._raise_supports_zero_cost_fast_path(nested)
+                    or not self._raise_is_caught_by_except_clauses(nested, stmt.except_clauses)
+                ):
+                    return True
+                continue
+            if isinstance(nested, HirReturn):
+                continue
+            if isinstance(nested, (HirTry, HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
                 return True
+            if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
+                nested.type_annotation or nested.resolved_type
+            ):
+                return True
+            if self._stmt_uses_vref_dynamic_method_call(nested):
+                return True
+            if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
+                return True
+            if (
+                self._stmt_contains_call_expr(nested)
+                and not self._stmt_calls_only_zero_cost_no_unwind_functions(nested)
+                and not self._stmt_call_unwinds_are_caught_by_except_clauses(nested, stmt.except_clauses, visiting)
+            ):
+                return True
+        for _, _, except_body in stmt.except_clauses:
+            for nested in self._walk_statements(except_body):
+                if isinstance(nested, HirReturn):
+                    continue
+                if isinstance(nested, HirRaise):
+                    return True
+                if isinstance(nested, (HirTry, HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
+                    return True
+                if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
+                    nested.type_annotation or nested.resolved_type
+                ):
+                    return True
+                if self._stmt_uses_vref_dynamic_method_call(nested):
+                    return True
+                if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
+                    return True
+                if self._stmt_contains_call_expr(nested) and not self._stmt_calls_only_zero_cost_no_unwind_functions(nested):
+                    return True
+        return False
+
+    def _stmt_call_unwinds_are_caught_by_except_clauses(self, stmt, except_clauses, visiting: set[int]) -> bool:
+        saw_call = False
+        for expr in self._stmt_expressions(stmt):
+            for node in self._walk_expressions(expr):
+                if not isinstance(node, HirCall):
+                    continue
+                saw_call = True
+                target = self._call_target_function(node)
+                if not isinstance(target, HirFunction):
+                    return False
+                thrown_names = self._function_unwind_exception_names_in_zero_cost_context(target, visiting)
+                if thrown_names is None:
+                    return False
+                if not all(
+                    self._exception_type_name_matches_any_catch(exact_name, except_clauses)
+                    for exact_name in thrown_names
+                ):
+                    return False
+        return saw_call
+
+    def _function_unwind_exception_names_in_zero_cost_context(
+        self,
+        func: HirFunction,
+        visiting: set[int],
+    ) -> set[str] | None:
+        if id(func) in visiting:
+            return None
+        if function_uses_exception_abi(func) and not self._function_supports_zero_cost_fast_path(func):
+            return None
+        visiting.add(id(func))
+        try:
+            return self._body_unwind_exception_names_in_zero_cost_context(getattr(func, "body", []), func, visiting)
+        finally:
+            visiting.remove(id(func))
+
+    def _body_unwind_exception_names_in_zero_cost_context(
+        self,
+        body,
+        current_func: HirFunction,
+        visiting: set[int],
+    ) -> set[str] | None:
+        names: set[str] = set()
+        for stmt in body:
+            stmt_names = self._stmt_unwind_exception_names_in_zero_cost_context(stmt, current_func, visiting)
+            if stmt_names is None:
+                return None
+            names.update(stmt_names)
+        return names
+
+    def _stmt_unwind_exception_names_in_zero_cost_context(
+        self,
+        stmt,
+        current_func: HirFunction,
+        visiting: set[int],
+    ) -> set[str] | None:
+        if isinstance(stmt, HirRaise):
+            if not self._raise_supports_zero_cost_fast_path(stmt):
+                return None
+            exact_name = self._zero_cost_raise_exact_exception_name(stmt)
+            return {exact_name} if exact_name is not None else None
+        if isinstance(stmt, HirTry):
+            if self._try_finally_supports_zero_cost_normal_only(stmt):
+                return set()
+            return self._try_unwind_exception_names_in_zero_cost_context(stmt, current_func, visiting)
+        if self._stmt_uses_vref_dynamic_method_call(stmt):
+            return None
+        if self._stmt_calls_explicit_exception_abi_function(stmt, current_func):
+            return None
+        expr_names = self._stmt_call_unwind_exception_names(stmt, visiting)
+        if expr_names is None:
+            return None
+        names = set(expr_names)
+        if isinstance(stmt, HirIf):
+            branch_names = self._body_unwind_exception_names_in_zero_cost_context(stmt.then_body, current_func, visiting)
+            if branch_names is None:
+                return None
+            names.update(branch_names)
+            for _, elif_body in stmt.elif_clauses:
+                branch_names = self._body_unwind_exception_names_in_zero_cost_context(elif_body, current_func, visiting)
+                if branch_names is None:
+                    return None
+                names.update(branch_names)
+            if stmt.else_body:
+                branch_names = self._body_unwind_exception_names_in_zero_cost_context(
+                    stmt.else_body,
+                    current_func,
+                    visiting,
+                )
+                if branch_names is None:
+                    return None
+                names.update(branch_names)
+        elif isinstance(stmt, HirMatch):
+            for case in stmt.cases:
+                branch_names = self._body_unwind_exception_names_in_zero_cost_context(case.body, current_func, visiting)
+                if branch_names is None:
+                    return None
+                names.update(branch_names)
+        elif isinstance(stmt, HirWhile):
+            body_names = self._body_unwind_exception_names_in_zero_cost_context(stmt.body, current_func, visiting)
+            if body_names is None:
+                return None
+            names.update(body_names)
+        elif isinstance(stmt, HirFor):
+            body_names = self._body_unwind_exception_names_in_zero_cost_context(stmt.body, current_func, visiting)
+            if body_names is None:
+                return None
+            names.update(body_names)
+        return names
+
+    def _try_unwind_exception_names_in_zero_cost_context(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction,
+        visiting: set[int],
+    ) -> set[str] | None:
+        if getattr(stmt, "finally_body", None):
+            return None
+        if not stmt.except_clauses or not self._try_supports_zero_cost_fast_path(stmt):
+            return None
+        body_names = self._body_unwind_exception_names_in_zero_cost_context(stmt.body, current_func, visiting)
+        if body_names is None:
+            return None
+        uncaught = {
+            exact_name
+            for exact_name in body_names
+            if not self._exception_type_name_matches_any_catch(exact_name, stmt.except_clauses)
+        }
+        except_names: set[str] = set()
+        for _, _, except_body in stmt.except_clauses:
+            body_names = self._body_unwind_exception_names_in_zero_cost_context(except_body, current_func, visiting)
+            if body_names is None:
+                return None
+            except_names.update(body_names)
+        return uncaught | except_names
+
+    def _stmt_call_unwind_exception_names(self, stmt, visiting: set[int]) -> set[str] | None:
+        names: set[str] = set()
+        for expr in self._stmt_expressions(stmt):
+            for node in self._walk_expressions(expr):
+                if not isinstance(node, HirCall):
+                    continue
+                target = self._call_target_function(node)
+                if not isinstance(target, HirFunction):
+                    return None
+                thrown_names = self._function_unwind_exception_names_in_zero_cost_context(target, visiting)
+                if thrown_names is None:
+                    return None
+                names.update(thrown_names)
+        return names
+
+    def _raise_is_caught_by_except_clauses(self, stmt: HirRaise, except_clauses) -> bool:
+        exact_name = self._zero_cost_raise_exact_exception_name(stmt)
+        if exact_name is None:
+            return False
+        return self._exception_type_name_matches_any_catch(exact_name, except_clauses)
+
+    def _exception_type_name_matches_any_catch(self, exact_name: str, except_clauses) -> bool:
+        return any(self._exception_type_name_matches_catch(exact_name, caught_name) for caught_name, _, _ in except_clauses)
+
+    def _zero_cost_raise_exact_exception_name(self, stmt: HirRaise) -> str | None:
+        expr = stmt.expr
+        if isinstance(expr, HirNameRef):
+            return expr.name
+        if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
+            return expr.callee.name
+        return None
+
+    def _exception_type_name_matches_catch(self, exact_name: str, caught_name: str | None) -> bool:
+        if caught_name == "BaseException":
+            return True
+        if caught_name is None:
+            return False
+        if exact_name in BUILTIN_EXCEPTIONS:
+            return exception_matches(exact_name, caught_name)
+        if exact_name in getattr(self, "_class_fields", {}):
+            return self._exception_class_matches(exact_name, caught_name)
         return False
 
     def _expr_calls_only_zero_cost_functions(self, expr) -> bool:
         for node in self._walk_expressions(expr):
             if not isinstance(node, HirCall):
                 continue
-            resolved = self._zero_cost_expr_call_target(node)
+            resolved = self._call_target_function(node)
             if not isinstance(resolved, HirFunction):
                 return False
             if function_uses_exception_abi(resolved) and not self._function_supports_zero_cost_fast_path(resolved):
                 return False
         return True
-
-    def _zero_cost_expr_call_target(self, expr: HirCall):
-        resolved = getattr(expr, "resolved_func", None)
-        if resolved is not None:
-            return resolved
-        resolved = getattr(expr, "resolved_ctor", None)
-        if resolved is not None:
-            return resolved
-        if isinstance(getattr(expr, "callee", None), HirNameRef):
-            return getattr(expr.callee, "resolved_def", None)
-        return None
 
     def _zero_cost_user_exception_raise_parts(self, stmt: HirRaise):
         expr = stmt.expr
@@ -822,7 +1112,11 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if ctor is None:
             return True
         for stmt in self._walk_statements(getattr(ctor, "body", [])):
-            if isinstance(stmt, (HirRaise, HirTry, HirReturn, HirBreak, HirContinue)):
+            if isinstance(stmt, HirTry):
+                if self._try_finally_supports_zero_cost_normal_only(stmt):
+                    continue
+                return False
+            if isinstance(stmt, (HirRaise, HirReturn, HirBreak, HirContinue)):
                 return False
             if self._stmt_calls_explicit_exception_abi_function(stmt, ctor):
                 return False
@@ -846,7 +1140,11 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 nested.type_annotation or nested.resolved_type
             ):
                 return False
-            if id(nested) in try_body_ids and self._stmt_contains_call_expr(nested):
+            if (
+                id(nested) in try_body_ids
+                and self._stmt_contains_call_expr(nested)
+                and not self._stmt_calls_only_zero_cost_no_unwind_functions(nested)
+            ):
                 return False
         return True
 
@@ -872,6 +1170,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if (
             self._finally_body_contains_call(stmt.finally_body)
             and not self._finally_body_calls_are_in_zero_cost_exit_statements(stmt.finally_body)
+            and not self._finally_body_calls_only_zero_cost_no_unwind_functions(stmt.finally_body)
         ):
             return False
         if (
@@ -1017,6 +1316,16 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 return False
         return saw_call
 
+    def _finally_body_calls_only_zero_cost_no_unwind_functions(self, body) -> bool:
+        saw_call = False
+        for nested in self._walk_statements(body):
+            if not self._stmt_contains_call_expr(nested):
+                continue
+            saw_call = True
+            if not self._stmt_calls_only_zero_cost_no_unwind_functions(nested):
+                return False
+        return saw_call
+
     def _stmt_calls_only_zero_cost_direct_functions(self, stmt) -> bool:
         saw_call = False
         for expr in self._stmt_expressions(stmt):
@@ -1026,10 +1335,28 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 saw_call = True
                 if self._expr_uses_vref_dynamic_method_call(node):
                     return False
-                resolved = self._zero_cost_expr_call_target(node)
+                resolved = self._call_target_function(node)
                 if not isinstance(resolved, HirFunction):
                     return False
                 if function_uses_exception_abi(resolved) and not self._function_supports_zero_cost_fast_path(resolved):
+                    return False
+        return saw_call
+
+    def _stmt_calls_only_zero_cost_no_unwind_functions(self, stmt) -> bool:
+        saw_call = False
+        for expr in self._stmt_expressions(stmt):
+            for node in self._walk_expressions(expr):
+                if not isinstance(node, HirCall):
+                    continue
+                saw_call = True
+                if self._expr_uses_vref_dynamic_method_call(node):
+                    return False
+                resolved = self._call_target_function(node)
+                if not isinstance(resolved, HirFunction):
+                    return False
+                if function_uses_exception_abi(resolved) and not self._function_supports_zero_cost_fast_path(resolved):
+                    return False
+                if self._function_may_unwind_in_zero_cost_context(resolved):
                     return False
         return saw_call
 
