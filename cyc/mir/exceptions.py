@@ -19,6 +19,7 @@ from cyc.hir.nodes import (
     HirFor,
     HirFunction,
     HirIf,
+    HirIsinstance,
     HirLiteral,
     HirMatch,
     HirNameRef,
@@ -27,6 +28,7 @@ from cyc.hir.nodes import (
     HirReturn,
     HirRefType,
     HirTry,
+    HirTypeExpr,
     HirVarDecl,
     HirWhile,
     HirUnresolvedType,
@@ -93,6 +95,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         self._except_exception_type_stack: list[MirVar] = []
         self._except_exception_payload_class_stack: list[str | None] = []
         self._except_exception_decl_stack: list[object | None] = []
+        self._except_record_view_alias_stack: list[set[str]] = []
         self._finally_pending_exception_stack: list[ExceptionStateSlots | None] = []
         self._zero_cost_finally_pending_exception_stack: list[MirCatchLandingSequence | None] = []
         self._zero_cost_eh_region_stack: list[MirEHRegion] = []
@@ -107,6 +110,9 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return
         if self._is_except_binding_reraise(stmt):
             self._lower_except_binding_reraise(stmt)
+            return
+        if self._is_current_except_record_view_alias_reraise(stmt):
+            self._emit_zero_cost_current_exception_rethrow()
             return
         if self._is_exception_record_raise(stmt) and self._uses_zero_cost_exceptions():
             self._lower_zero_cost_exception_record_raise(stmt)
@@ -1052,6 +1058,11 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 return False
             if self._zero_cost_catch_binding_needs_dynamic_payload(caught_name, as_name, body, thrown_names):
                 return False
+            record_view_aliases = (
+                self._except_binding_record_view_alias_info(as_name, body)[0]
+                if as_name
+                else set()
+            )
             for nested in self._walk_statements(body):
                 if isinstance(nested, HirRaise):
                     if nested.expr is None:
@@ -1062,6 +1073,11 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                         as_name
                         and isinstance(nested.expr, HirNameRef)
                         and nested.expr.name == as_name
+                    ):
+                        continue
+                    if (
+                        isinstance(nested.expr, HirNameRef)
+                        and nested.expr.name in record_view_aliases
                     ):
                         continue
                     if self._is_user_exception_object_raise(nested):
@@ -1127,20 +1143,166 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         return len(matching_user_exceptions) <= 1
 
     def _except_binding_use_kind(self, name: str, body) -> _ExceptBindingUseKind:
+        record_view_aliases, ignored_invalid_aliases = self._except_binding_record_view_alias_info(name, body)
         use_kind = _ExceptBindingUseKind.UNUSED
         for stmt in self._walk_statements(body):
-            if self._stmt_is_except_binding_current_reraise(stmt, name):
+            if self._stmt_is_except_binding_current_reraise(stmt, name, record_view_aliases):
                 use_kind = self._merge_except_binding_use_kinds(
                     use_kind,
                     _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
                 )
                 continue
+            if self._stmt_is_except_binding_record_view_alias_binding(stmt, name, record_view_aliases):
+                use_kind = self._merge_except_binding_use_kinds(
+                    use_kind,
+                    _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+                )
+                continue
+            if self._stmt_is_ignored_invalid_record_view_alias_binding(
+                stmt,
+                {name, *record_view_aliases},
+                ignored_invalid_aliases,
+            ):
+                continue
             for expr in self._stmt_expressions(stmt):
-                expr_use_kind = self._expr_except_binding_use_kind(name, expr)
+                if self._expr_references_names(expr, ignored_invalid_aliases):
+                    return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                expr_use_kind = self._expr_except_binding_use_kind(name, expr, record_view_aliases)
                 if expr_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
                     return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
                 use_kind = self._merge_except_binding_use_kinds(use_kind, expr_use_kind)
         return use_kind
+
+    def _except_binding_record_view_alias_info(self, name: str, body) -> tuple[set[str], set[str]]:
+        alias_sources, invalid_aliases = self._except_binding_record_view_alias_sources(name, body)
+        aliases: set[str] = set()
+        while True:
+            changed = False
+            for alias, source in alias_sources.items():
+                if alias == name or alias in aliases:
+                    continue
+                if source != name and source not in aliases:
+                    continue
+                aliases.add(alias)
+                changed = True
+            if not changed:
+                return (
+                    (aliases, invalid_aliases)
+                    if self._except_binding_aliases_are_record_view_only(name, aliases, invalid_aliases, body)
+                    else (set(), set())
+                )
+
+    def _except_binding_record_view_alias_sources(self, name: str, body) -> tuple[dict[str, str], set[str]]:
+        sources: dict[str, str] = {}
+        invalid: set[str] = set()
+        known_names = {name}
+        for stmt in self._walk_statements(body):
+            alias_name, source_name = self._except_binding_alias_pair(stmt)
+            if alias_name is None or source_name is None:
+                continue
+            if source_name not in known_names:
+                continue
+            if alias_name in sources:
+                invalid.add(alias_name)
+                continue
+            sources[alias_name] = source_name
+            known_names.add(alias_name)
+        for alias_name in invalid:
+            sources.pop(alias_name, None)
+        return sources, invalid
+
+    def _except_binding_aliases_are_record_view_only(
+        self,
+        name: str,
+        aliases: set[str],
+        invalid_aliases: set[str],
+        body,
+    ) -> bool:
+        record_view_names = {name, *aliases}
+        for stmt in self._walk_statements(body):
+            if self._stmt_is_except_binding_current_reraise(stmt, name, aliases):
+                continue
+            if self._stmt_is_record_view_alias_binding(stmt, record_view_names):
+                continue
+            if self._stmt_is_ignored_invalid_record_view_alias_binding(stmt, record_view_names, invalid_aliases):
+                continue
+            for alias in aliases:
+                if self._stmt_redefines_name(stmt, alias):
+                    return False
+            for expr in self._stmt_expressions(stmt):
+                if self._expr_references_names(expr, invalid_aliases):
+                    return False
+                use_kind = self._expr_except_binding_use_kind(name, expr, aliases)
+                if use_kind not in {
+                    _ExceptBindingUseKind.UNUSED,
+                    _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+                    _ExceptBindingUseKind.PAYLOAD_FIELD,
+                }:
+                    return False
+        return True
+
+    def _stmt_is_except_binding_record_view_alias_binding(
+        self,
+        stmt,
+        name: str,
+        aliases: set[str],
+    ) -> bool:
+        alias_name = self._except_binding_alias_name_from(stmt, {name, *aliases})
+        return alias_name in aliases
+
+    def _except_binding_alias_name_from(self, stmt, names: set[str]) -> str | None:
+        alias_name, source_name = self._except_binding_alias_pair(stmt)
+        if source_name in names:
+            return alias_name
+        return None
+
+    def _stmt_is_record_view_alias_binding(self, stmt, names: set[str]) -> bool:
+        alias_name, source_name = self._except_binding_alias_pair(stmt)
+        return alias_name in names and source_name in names
+
+    def _stmt_is_ignored_invalid_record_view_alias_binding(
+        self,
+        stmt,
+        record_view_names: set[str],
+        invalid_aliases: set[str],
+    ) -> bool:
+        alias_name, source_name = self._except_binding_alias_pair(stmt)
+        return alias_name in invalid_aliases and source_name in record_view_names
+
+    def _except_binding_alias_pair(self, stmt) -> tuple[str | None, str | None]:
+        if (
+            isinstance(stmt, HirVarDecl)
+            and not stmt.is_global
+            and not stmt.is_nonlocal
+            and isinstance(stmt.initializer, HirNameRef)
+        ):
+            return stmt.name, stmt.initializer.name
+        if (
+            isinstance(stmt, HirAssign)
+            and isinstance(stmt.target, HirNameRef)
+            and isinstance(stmt.value, HirNameRef)
+        ):
+            return stmt.target.name, stmt.value.name
+        return None, None
+
+    def _stmt_redefines_name(self, stmt, name: str) -> bool:
+        if isinstance(stmt, HirVarDecl) and stmt.name == name:
+            return True
+        if isinstance(stmt, HirAssign):
+            target = stmt.target
+            if isinstance(target, HirNameRef) and target.name == name:
+                return True
+            if self._expr_except_binding_use_kind(name, target) is not _ExceptBindingUseKind.UNUSED:
+                return True
+        return False
+
+    def _expr_references_names(self, expr, names: set[str]) -> bool:
+        if not names or not isinstance(expr, HirExpression):
+            return False
+        return any(
+            isinstance(node, HirNameRef) and node.name in names
+            for node in self._walk_expressions(expr)
+        )
 
     def _merge_except_binding_use_kinds(
         self,
@@ -1155,19 +1317,37 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         }
         return lhs if precedence[lhs] >= precedence[rhs] else rhs
 
-    def _stmt_is_except_binding_current_reraise(self, stmt, name: str) -> bool:
+    def _stmt_is_except_binding_current_reraise(
+        self,
+        stmt,
+        name: str,
+        aliases: set[str] | None = None,
+    ) -> bool:
         if not isinstance(stmt, HirRaise):
             return False
         expr = stmt.expr
+        names = {name}
+        if aliases:
+            names.update(aliases)
         return (
             isinstance(expr, HirNameRef)
-            and expr.name == name
-            and self._is_except_binding_reraise(stmt)
+            and expr.name in names
+            and (expr.name != name or self._is_except_binding_reraise(stmt))
         )
 
-    def _expr_except_binding_use_kind(self, name: str, expr) -> _ExceptBindingUseKind:
+    def _expr_except_binding_use_kind(
+        self,
+        name: str,
+        expr,
+        record_view_aliases: set[str] | None = None,
+    ) -> _ExceptBindingUseKind:
         if not isinstance(expr, HirExpression):
             return _ExceptBindingUseKind.UNUSED
+        record_view_names = {name}
+        if record_view_aliases:
+            record_view_names.update(record_view_aliases)
+        if self._expr_is_except_binding_type_id_view(record_view_names, expr):
+            return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
         if (
             isinstance(expr, HirAttr)
             and isinstance(expr.obj, HirNameRef)
@@ -1178,11 +1358,19 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if (
             isinstance(expr, HirAttr)
             and isinstance(expr.obj, HirNameRef)
-            and expr.obj.name == name
+            and record_view_aliases
+            and expr.obj.name in record_view_aliases
+            and expr.name == "payload"
+        ):
+            return _ExceptBindingUseKind.PAYLOAD_FIELD
+        if (
+            isinstance(expr, HirAttr)
+            and isinstance(expr.obj, HirNameRef)
+            and expr.obj.name in record_view_names
             and expr.name in _ZERO_COST_RECORD_ONLY_BINDING_FIELDS
         ):
             return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
-        if isinstance(expr, HirNameRef) and expr.name == name:
+        if isinstance(expr, HirNameRef) and expr.name in record_view_names:
             return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
         if not is_dataclass(expr):
             return _ExceptBindingUseKind.UNUSED
@@ -1202,11 +1390,18 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             elif isinstance(value, tuple):
                 children.extend(item for item in value if isinstance(item, HirExpression))
             for child in children:
-                child_use_kind = self._expr_except_binding_use_kind(name, child)
+                child_use_kind = self._expr_except_binding_use_kind(name, child, record_view_aliases)
                 if child_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
                     return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
                 use_kind = self._merge_except_binding_use_kinds(use_kind, child_use_kind)
         return use_kind
+
+    def _expr_is_except_binding_type_id_view(self, names: set[str], expr) -> bool:
+        if isinstance(expr, HirTypeExpr):
+            return isinstance(expr.expr, HirNameRef) and expr.expr.name in names
+        if isinstance(expr, HirIsinstance):
+            return isinstance(expr.expr, HirNameRef) and expr.expr.name in names
+        return False
 
     def _zero_cost_catch_return_is_supported(
         self,
@@ -1837,6 +2032,11 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 self._zero_cost_catch_cleanup_class_name(caught_name, thrown_names)
             )
             self._except_exception_decl_stack.append(except_decl if as_name else None)
+            self._except_record_view_alias_stack.append(
+                self._except_binding_record_view_alias_info(as_name, body)[0]
+                if as_name
+                else set()
+            )
             self._zero_cost_catch_sequence_stack.append(layout.landing_sequence)
             self._zero_cost_catch_cleanup_stack.append(catch_cleanup)
             try:
@@ -1850,6 +2050,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 self._except_exception_type_stack.pop()
                 self._except_exception_payload_class_stack.pop()
                 self._except_exception_decl_stack.pop()
+                self._except_record_view_alias_stack.pop()
                 self._zero_cost_catch_sequence_stack.pop()
                 self._zero_cost_catch_cleanup_stack.pop()
             if self._current_block.terminator is None:
@@ -2121,6 +2322,14 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             isinstance(expr, HirNameRef)
             and getattr(getattr(expr, "resolved_def", None), "_except_exception_binding", False)
         )
+
+    def _is_current_except_record_view_alias_reraise(self, stmt: HirRaise) -> bool:
+        if not self._uses_zero_cost_exceptions() or not self._zero_cost_catch_sequence_stack:
+            return False
+        if not self._except_record_view_alias_stack:
+            return False
+        expr = stmt.expr
+        return isinstance(expr, HirNameRef) and expr.name in self._except_record_view_alias_stack[-1]
 
     def _lower_except_binding_reraise(self, stmt: HirRaise) -> None:
         expr = stmt.expr
