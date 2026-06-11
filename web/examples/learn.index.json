@@ -134,6 +134,18 @@
           ]
         },
         {
+          "markdown": "language/type-inference.md",
+          "title": "类型推断",
+          "summary": "理解 Cy 如何从初始化表达式和调用点推断类型，以及什么时候需要显式标注。",
+          "guideSection": "类型推断",
+          "code": "language/type-inference.cy",
+          "concepts": [
+            "类型推断发生在编译期，推断结果会参与后续静态检查。",
+            "不写参数类型的函数是模板函数，会按调用点实参类型特化。",
+            "A | B 在函数参数中是静态约束，在存储位置中是 tagged variant。"
+          ]
+        },
+        {
           "markdown": "language/default-arguments.md",
           "title": "默认参数和关键字参数",
           "summary": "使用默认参数简化调用，并通过关键字参数调整函数行为。",
