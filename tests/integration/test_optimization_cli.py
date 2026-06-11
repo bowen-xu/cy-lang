@@ -22,7 +22,7 @@ from cyc.optimization import (
     optimize_ir,
     parse_optimization_level,
 )
-from cyc.support import ensure_support_ir, ir_needs_native_eh_execution, rename_main_for_native_runner
+from cyc.support import ensure_support_ir, ir_needs_native_eh_execution, link_support_into_module, rename_main_for_native_runner
 from tests.integration.ref_model_helpers import ir_function
 
 
@@ -216,7 +216,13 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertGreater(len(supported), 0)
         for symbol in supported:
-            self.assertRegex(ir, rf'define internal .* @"{re.escape(symbol)}"\(')
+            signature = re.search(rf'^define [^\n]+ @"{re.escape(symbol)}"\([^\n]*$', ir, re.MULTILINE)
+            self.assertIsNotNone(signature, symbol)
+            signature_line = signature.group(0) if signature else ""
+            self.assertIn("internal", signature_line, symbol)
+            self.assertIn("alwaysinline", signature_line, symbol)
+            self.assertIn("nounwind", signature_line, symbol)
+            self.assertIn("readnone", signature_line, symbol)
         self.assertNotIn("declare internal", ir)
         llvm.parse_assembly(ir).verify()
 
@@ -232,6 +238,48 @@ class OptimizationCliTests(unittest.TestCase):
         ]
 
         self.assertEqual([], leaked)
+
+    def test_compile_file_rejects_optimized_inline_primitive_residuals(self):
+        leaked_ir = textwrap.dedent("""
+            ; ModuleID = "compile-inline-residual"
+            target triple = "arm64-apple-darwin"
+
+            define i64 @main() {
+            entry:
+              %value = call i64 @"_add_int64_int64"(i64 1, i64 2)
+              ret i64 %value
+            }
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def main() -> int64:
+                        return 0
+                """).lstrip())
+
+            with mock.patch("cyc.compiler.optimize_ir", return_value=leaked_ir):
+                with self.assertRaisesRegex(RuntimeError, "Inline primitive call survived O3 optimization"):
+                    compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+    def test_support_link_rejects_optimized_inline_primitive_residuals(self):
+        triple = llvm.get_default_triple()
+        leaked_ir = textwrap.dedent(f"""
+            ; ModuleID = "linked-inline-residual"
+            target triple = "{triple}"
+
+            declare i64 @"_add_int64_int64"(i64, i64)
+
+            define i64 @main() {{
+            entry:
+              %value = call i64 @"_add_int64_int64"(i64 1, i64 2)
+              ret i64 %value
+            }}
+        """)
+
+        with self.assertRaisesRegex(RuntimeError, "Inline primitive call survived O3 optimization"):
+            link_support_into_module(leaked_ir, opt_level=3)
 
     def test_compile_file_optimization_level_changes_ir(self):
         with tempfile.TemporaryDirectory() as tmpdir:

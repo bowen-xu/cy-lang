@@ -94,7 +94,17 @@ def load_semantic_hir(
     include_entry_declarations: bool = True,
     module_name_override: str | None = None,
 ) -> HirModule:
-    """Build HIR, inject builtins/imports, then run resolver and type inference."""
+    """Build HIR, inject builtins/imports, then run resolver and type inference.
+    Args:
+        filepath: 要加载的 .cy 文件路径。函数内部会转成绝对路径参与缓存 key。
+        search_paths: import 搜索路径。默认是当前文件所在目录和当前工作目录。后续 find_module() 会在这些路径以及 builtins/ 目录里查找模块。
+        compiled: 编译过程共享缓存。这个 dict 同时缓存 HIR 和 LLVM IR 等结果。load_semantic_hir 使用的 key 形如：hir:{abs_path}:{include_entry_declarations}:{module_name}。这里把 include_entry_declarations 和 module_name 放进 key 是必要的，因为同一个文件作为入口模块和作为 import 模块时，语义上不完全一样。
+        include_entry_declarations: 表示当前模块是否按“程序入口模块”处理。
+            - True：入口模块，注入 __name__ = "__main__"。
+            - False：被 import 的模块，注入 __name__ = module_name。
+        import 递归加载时会传 False，避免被 import 模块表现得像主程序。
+        module_name_override: 覆盖模块名。普通入口文件默认用文件名去掉 .cy；import 模块则使用 import 语句里的模块名，例如 pkg.math。
+    """
     if compiled is None:
         compiled = {}
     if search_paths is None:

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from collections.abc import Iterator
+from dataclasses import fields, is_dataclass
+from enum import Enum
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
 from cyc.hir.class_layout import direct_nominal_base_names
@@ -13,6 +15,7 @@ from cyc.hir.nodes import (
     HirBreak,
     HirCall,
     HirContinue,
+    HirExpression,
     HirFor,
     HirFunction,
     HirIf,
@@ -68,6 +71,17 @@ from cyc.mir.eh import (
 )
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.scalar_slots import ScalarSlotLoweringMixin
+
+
+_ZERO_COST_DYNAMIC_PAYLOAD_CLEANUP = "__cy_dynamic_payload_cleanup__"
+_ZERO_COST_RECORD_ONLY_BINDING_FIELDS = frozenset({"message", "type_id"})
+
+
+class _ExceptBindingUseKind(Enum):
+    UNUSED = "unused"
+    ZERO_COST_RECORD_VIEW = "zero_cost_record_view"
+    PAYLOAD_FIELD = "payload_field"
+    DYNAMIC_PAYLOAD = "dynamic_payload"
 
 
 class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
@@ -772,6 +786,13 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             names.update(stmt_names)
         return names
 
+    def _zero_cost_try_body_thrown_names(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction | None,
+    ) -> set[str] | None:
+        return self._body_unwind_exception_names_in_zero_cost_context(stmt.body, current_func, set())
+
     def _stmt_unwind_exception_names_in_zero_cost_context(
         self,
         stmt,
@@ -1014,6 +1035,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return False
         if getattr(stmt, "finally_body", None):
             return False
+        thrown_names = self._zero_cost_try_body_thrown_names(stmt, self._current_func)
         for nested in self._walk_statements(stmt.body):
             if nested is stmt:
                 continue
@@ -1028,10 +1050,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         for caught_name, as_name, body in stmt.except_clauses:
             if caught_name not in BUILTIN_EXCEPTIONS and caught_name not in getattr(self, "_class_fields", {}):
                 return False
-            if as_name and self._zero_cost_catch_payload_class_name(caught_name) is None and any(
-                self._exception_class_matches(class_name, caught_name)
-                for class_name in getattr(self, "_class_fields", {})
-            ):
+            if self._zero_cost_catch_binding_needs_dynamic_payload(caught_name, as_name, body, thrown_names):
                 return False
             for nested in self._walk_statements(body):
                 if isinstance(nested, HirRaise):
@@ -1049,7 +1068,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                         continue
                     return False
                 if isinstance(nested, HirReturn):
-                    if self._zero_cost_catch_return_is_supported(caught_name, as_name):
+                    if self._zero_cost_catch_return_is_supported(caught_name, as_name, body, thrown_names):
                         continue
                     return False
                 if isinstance(nested, (HirTry, HirBreak, HirContinue)):
@@ -1060,21 +1079,176 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     return False
         return True
 
-    def _zero_cost_catch_return_is_supported(self, caught_name: str | None, as_name: str | None) -> bool:
+    def _zero_cost_catch_binding_needs_dynamic_payload(
+        self,
+        caught_name: str | None,
+        as_name: str | None,
+        body,
+        thrown_names: set[str] | None = None,
+    ) -> bool:
+        if not as_name:
+            return False
+        use_kind = self._except_binding_use_kind(as_name, body)
+        if use_kind is _ExceptBindingUseKind.UNUSED:
+            return False
+        if self._zero_cost_catch_payload_class_name(caught_name) is not None:
+            return False
+        if thrown_names is not None and not any(
+            self._exception_class_matches(exact_name, caught_name)
+            for exact_name in thrown_names
+            if exact_name in getattr(self, "_class_fields", {})
+        ):
+            return False
+        if use_kind is _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW:
+            return False
+        if (
+            use_kind is _ExceptBindingUseKind.PAYLOAD_FIELD
+            and self._zero_cost_payload_field_has_unique_user_exception(caught_name, thrown_names)
+        ):
+            return False
+        return any(
+            self._exception_class_matches(class_name, caught_name)
+            for class_name in getattr(self, "_class_fields", {})
+        )
+
+    def _zero_cost_payload_field_has_unique_user_exception(
+        self,
+        caught_name: str | None,
+        thrown_names: set[str] | None,
+    ) -> bool:
+        if thrown_names is None:
+            return False
+        matching_user_exceptions = [
+            exact_name
+            for exact_name in thrown_names
+            if exact_name in getattr(self, "_class_fields", {})
+            and self._exception_class_matches(exact_name, caught_name)
+        ]
+        return len(matching_user_exceptions) <= 1
+
+    def _except_binding_use_kind(self, name: str, body) -> _ExceptBindingUseKind:
+        use_kind = _ExceptBindingUseKind.UNUSED
+        for stmt in self._walk_statements(body):
+            if self._stmt_is_except_binding_current_reraise(stmt, name):
+                use_kind = self._merge_except_binding_use_kinds(
+                    use_kind,
+                    _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+                )
+                continue
+            for expr in self._stmt_expressions(stmt):
+                expr_use_kind = self._expr_except_binding_use_kind(name, expr)
+                if expr_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                    return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                use_kind = self._merge_except_binding_use_kinds(use_kind, expr_use_kind)
+        return use_kind
+
+    def _merge_except_binding_use_kinds(
+        self,
+        lhs: _ExceptBindingUseKind,
+        rhs: _ExceptBindingUseKind,
+    ) -> _ExceptBindingUseKind:
+        precedence = {
+            _ExceptBindingUseKind.UNUSED: 0,
+            _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW: 1,
+            _ExceptBindingUseKind.PAYLOAD_FIELD: 2,
+            _ExceptBindingUseKind.DYNAMIC_PAYLOAD: 3,
+        }
+        return lhs if precedence[lhs] >= precedence[rhs] else rhs
+
+    def _stmt_is_except_binding_current_reraise(self, stmt, name: str) -> bool:
+        if not isinstance(stmt, HirRaise):
+            return False
+        expr = stmt.expr
+        return (
+            isinstance(expr, HirNameRef)
+            and expr.name == name
+            and self._is_except_binding_reraise(stmt)
+        )
+
+    def _expr_except_binding_use_kind(self, name: str, expr) -> _ExceptBindingUseKind:
+        if not isinstance(expr, HirExpression):
+            return _ExceptBindingUseKind.UNUSED
+        if (
+            isinstance(expr, HirAttr)
+            and isinstance(expr.obj, HirNameRef)
+            and expr.obj.name == name
+            and expr.name == "payload"
+        ):
+            return _ExceptBindingUseKind.PAYLOAD_FIELD
+        if (
+            isinstance(expr, HirAttr)
+            and isinstance(expr.obj, HirNameRef)
+            and expr.obj.name == name
+            and expr.name in _ZERO_COST_RECORD_ONLY_BINDING_FIELDS
+        ):
+            return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+        if isinstance(expr, HirNameRef) and expr.name == name:
+            return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+        if not is_dataclass(expr):
+            return _ExceptBindingUseKind.UNUSED
+
+        use_kind = _ExceptBindingUseKind.UNUSED
+        for field in fields(expr):
+            if field.name in {"resolved_def", "resolved_func", "resolved_class", "scope"}:
+                continue
+            value = getattr(expr, field.name, None)
+            children: list[HirExpression] = []
+            if isinstance(value, HirExpression):
+                children.append(value)
+            elif isinstance(value, list):
+                children.extend(item for item in value if isinstance(item, HirExpression))
+            elif isinstance(value, dict):
+                children.extend(item for item in value.values() if isinstance(item, HirExpression))
+            elif isinstance(value, tuple):
+                children.extend(item for item in value if isinstance(item, HirExpression))
+            for child in children:
+                child_use_kind = self._expr_except_binding_use_kind(name, child)
+                if child_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                    return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                use_kind = self._merge_except_binding_use_kinds(use_kind, child_use_kind)
+        return use_kind
+
+    def _zero_cost_catch_return_is_supported(
+        self,
+        caught_name: str | None,
+        as_name: str | None,
+        body=None,
+        thrown_names: set[str] | None = None,
+    ) -> bool:
         if self._zero_cost_catch_payload_class_name(caught_name) is not None:
             return True
         if caught_name not in BUILTIN_EXCEPTIONS:
             return False
         if not as_name:
             return True
-        return not any(
-            self._exception_class_matches(class_name, caught_name)
-            for class_name in getattr(self, "_class_fields", {})
+        return body is not None and not self._zero_cost_catch_binding_needs_dynamic_payload(
+            caught_name,
+            as_name,
+            body,
+            thrown_names,
         )
 
     def _zero_cost_catch_payload_class_name(self, caught_name: str | None) -> str | None:
         if caught_name in getattr(self, "_class_fields", {}):
             return caught_name
+        return None
+
+    def _zero_cost_catch_cleanup_class_name(
+        self,
+        caught_name: str | None,
+        thrown_names: set[str] | None,
+    ) -> str | None:
+        payload_class_name = self._zero_cost_catch_payload_class_name(caught_name)
+        if payload_class_name is not None:
+            return payload_class_name
+        if thrown_names is None:
+            return _ZERO_COST_DYNAMIC_PAYLOAD_CLEANUP
+        if any(
+            self._exception_class_matches(exact_name, caught_name)
+            for exact_name in thrown_names
+            if exact_name in getattr(self, "_class_fields", {})
+        ):
+            return _ZERO_COST_DYNAMIC_PAYLOAD_CLEANUP
         return None
 
     def _raise_supports_zero_cost_fast_path(self, stmt: HirRaise) -> bool:
@@ -1621,6 +1795,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         catch_names = tuple(f"{index}_{caught_name or 'all'}" for index, (caught_name, _, _) in enumerate(stmt.except_clauses))
         catch_labels = tuple(f"zero_try_catch_{name}" for name in catch_names)
         catches = self._zero_cost_catch_clauses(stmt.except_clauses, list(catch_labels))
+        thrown_names = self._zero_cost_try_body_thrown_names(stmt, self._current_func)
         layout = build_try_catch_layout(
             mf,
             name_prefix="zero_try",
@@ -1659,7 +1834,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 )
             self._except_exception_type_stack.append(layout.landing_sequence)
             self._except_exception_payload_class_stack.append(
-                self._zero_cost_catch_payload_class_name(caught_name)
+                self._zero_cost_catch_cleanup_class_name(caught_name, thrown_names)
             )
             self._except_exception_decl_stack.append(except_decl if as_name else None)
             self._zero_cost_catch_sequence_stack.append(layout.landing_sequence)
@@ -1679,7 +1854,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 self._zero_cost_catch_cleanup_stack.pop()
             if self._current_block.terminator is None:
                 self._emit_zero_cost_catch_consumed_cleanup(
-                    self._zero_cost_catch_payload_class_name(caught_name),
+                    self._zero_cost_catch_cleanup_class_name(caught_name, thrown_names),
                     layout.landing_sequence,
                 )
                 self._current_block.terminator = MirInstr(
@@ -2433,13 +2608,13 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         class_name: str | None,
         landing_sequence,
     ) -> None:
-        if class_name is not None:
-            self._emit_exception_payload_value_cleanup(landing_sequence.payload, class_name)
-        else:
+        if class_name == _ZERO_COST_DYNAMIC_PAYLOAD_CLEANUP:
             self._emit_exception_payload_dynamic_value_cleanup(
                 landing_sequence.payload,
                 landing_sequence.type_id,
             )
+        elif class_name is not None:
+            self._emit_exception_payload_value_cleanup(landing_sequence.payload, class_name)
         self._current_block.instructions.append(MirEndCatchInstr())
 
     def _emit_active_caught_exception_payload_cleanup_unless_payload(self, payload_value: MirVar) -> None:

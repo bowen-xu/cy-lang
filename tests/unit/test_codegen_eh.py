@@ -2281,6 +2281,756 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 5)
 
+    def test_zero_cost_finally_cleanup_can_call_helper_that_catches_user_exception_callee(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def swallow() -> int64:
+                        try:
+                            fail_my()
+                        except MyError:
+                            return 5
+                        return 0
+
+                    def outer() -> int64:
+                        global flag
+                        try:
+                            raise RuntimeError
+                        finally:
+                            flag = swallow()
+                        return 0
+
+                    def main() -> int64:
+                        try:
+                            outer()
+                        except RuntimeError:
+                            return flag
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail_my")
+            swallow_ir = ir_function(ir, "swallow")
+            outer_ir = ir_function(ir, "outer")
+            main_ir = ir_function(ir, "main")
+            self.assertIn('define i64 @"fail_my"()', fail_ir)
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
+            self.assertIn('call i64 @"swallow"()', outer_ir)
+            self.assertIn('resume {i8*, i32}', outer_ir)
+            self.assertIn('invoke i64 @"outer"()', main_ir)
+            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            self.assertNotIn("call_exc_flag", outer_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 5)
+
+    def test_zero_cost_finally_cleanup_no_unwind_proof_through_if_branches(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def fail_value() -> int64:
+                        raise ValueError
+                        return 0
+
+                    def swallow(flag_arg: bool) -> int64:
+                        try:
+                            if flag_arg:
+                                fail_value()
+                            else:
+                                raise ValueError
+                        except ValueError:
+                            return 7
+                        return 0
+
+                    def outer() -> int64:
+                        global flag
+                        try:
+                            raise RuntimeError
+                        finally:
+                            flag = swallow(True)
+                        return 0
+
+                    def main() -> int64:
+                        try:
+                            outer()
+                        except RuntimeError:
+                            return flag
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail_value")
+            swallow_ir = ir_function(ir, "swallow")
+            outer_ir = ir_function(ir, "outer")
+            main_ir = ir_function(ir, "main")
+            self.assertIn('define i64 @"fail_value"()', fail_ir)
+            self.assertIn('define i64 @"swallow"(i1 %"flag_arg") personality', swallow_ir)
+            self.assertIn('invoke i64 @"fail_value"()', swallow_ir)
+            self.assertIn('call i64 @"swallow"(i1 1)', outer_ir)
+            self.assertIn('resume {i8*, i32}', outer_ir)
+            self.assertIn('invoke i64 @"outer"()', main_ir)
+            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            self.assertNotIn("call_exc_flag", outer_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 7)
+
+    def test_base_exception_binding_multi_user_payload_field_stays_explicit(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    class MyError(Exception):
+                        pass
+
+                    class OtherError(Exception):
+                        pass
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError
+                        raise OtherError
+                        return 0
+
+                    def swallow() -> int64:
+                        try:
+                            fail_any(True)
+                        except Exception as e:
+                            if e.payload == None:
+                                return 1
+                            return 2
+                        return 0
+
+                    def outer() -> int64:
+                        global flag
+                        try:
+                            raise RuntimeError
+                        finally:
+                            flag = swallow()
+                        return 0
+
+                    def main() -> int64:
+                        try:
+                            outer()
+                        except RuntimeError:
+                            return flag
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            swallow_ir = ir_function(ir, "swallow")
+            outer_ir = ir_function(ir, "outer")
+            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', swallow_ir)
+            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', outer_ir)
+            self.assertIn("call_exc_flag", swallow_ir)
+            self.assertIn("call_exc_flag", outer_ir)
+            self.assertNotIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertNotIn('define i64 @"outer"() personality', outer_ir)
+            llvm.parse_assembly(ir).verify()
+
+    def test_base_exception_binding_user_payload_message_only_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def swallow() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            return len(e.message) + 5
+                        return 0
+
+                    def main() -> int64:
+                        return swallow()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail_my")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"fail_my"()', fail_ir)
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
+            self.assertIn("payload_cleanup_MyError", swallow_ir)
+            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 5)
+
+    def test_base_exception_binding_reraise_uses_zero_cost_current_exception(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def inner() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            raise e
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            return inner()
+                        except MyError:
+                            return 17
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            inner_ir = ir_function(ir, "inner")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('invoke i64 @"fail_my"()', inner_ir)
+            self.assertIn('call void @"cy_rethrow"', inner_ir)
+            self.assertIn('invoke i64 @"inner"()', handled_ir)
+            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 17)
+
+    def test_base_exception_binding_unique_user_payload_field_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_my() -> int64:
+                        raise MyError(31)
+                        return 0
+
+                    def swallow() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            p = ref[MyError].unsafe_cast(e.payload)
+                            return p().code
+                        return 0
+
+                    def main() -> int64:
+                        return swallow()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail_my")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"fail_my"()', fail_ir)
+            self.assertIn('call void @"cy_throw"', fail_ir)
+            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
+            self.assertIn("payload_cleanup_MyError", swallow_ir)
+            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 31)
+
+    def test_base_exception_catch_all_unique_user_payload_with_builtin_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(37)
+                        raise ValueError("bad")
+                        return 0
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except BaseException as e:
+                            if e.payload == None:
+                                return len(e.message)
+                            p = ref[MyError].unsafe_cast(e.payload)
+                            return p().code
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail_any")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"fail_any"(i1 %"flag")', fail_ir)
+            self.assertIn('call void @"cy_throw"', fail_ir)
+            self.assertIn('call void @"__cy_throw_ValueError_0"', fail_ir)
+            self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            self.assertIn('catch i8* null', swallow_ir)
+            self.assertIn('invoke i64 @"fail_any"', swallow_ir)
+            self.assertIn("payload_cleanup_MyError", swallow_ir)
+            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 37)
+
+    def test_base_exception_binding_user_payload_message_local_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def swallow() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            message: str = e.message
+                            return len(message) + 13
+                        return 0
+
+                    def main() -> int64:
+                        return swallow()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
+            self.assertIn("payload_cleanup_MyError", swallow_ir)
+            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 13)
+
+    def test_base_exception_catch_all_binding_user_payload_type_id_only_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def swallow() -> int64:
+                        try:
+                            fail_my()
+                        except BaseException as e:
+                            if e.type_id != 0:
+                                return 11
+                            return 1
+                        return 0
+
+                    def main() -> int64:
+                        return swallow()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail_my")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"fail_my"()', fail_ir)
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
+            self.assertIn('catch i8* null', swallow_ir)
+            self.assertIn("payload_cleanup_MyError", swallow_ir)
+            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 11)
+
+    def test_base_exception_binding_builtin_only_throw_uses_zero_cost_despite_user_exception_class(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def swallow() -> int64:
+                        try:
+                            raise ValueError("bad")
+                        except Exception as e:
+                            return len(e.message)
+                        return 0
+
+                    def main() -> int64:
+                        return swallow()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('invoke void @"cy_throw"', swallow_ir)
+            self.assertIn('%"list_len', swallow_ir)
+            self.assertNotIn("payload_cleanup_MyError", swallow_ir)
+            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 3)
+
+    def test_base_exception_binding_builtin_only_payload_field_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def swallow() -> int64:
+                        try:
+                            raise ValueError("bad")
+                        except Exception as e:
+                            if e.payload == None:
+                                return 19
+                            return 1
+                        return 0
+
+                    def main() -> int64:
+                        return swallow()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('invoke void @"cy_throw"', swallow_ir)
+            self.assertNotIn("payload_cleanup_MyError", swallow_ir)
+            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 19)
+
+    def test_base_exception_catch_all_binding_builtin_only_payload_field_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def swallow() -> int64:
+                        try:
+                            raise RuntimeError("bad")
+                        except BaseException as e:
+                            if e.payload == None:
+                                return 23
+                            return 1
+                        return 0
+
+                    def main() -> int64:
+                        return swallow()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('catch i8* null', swallow_ir)
+            self.assertIn('invoke void @"cy_throw"', swallow_ir)
+            self.assertNotIn("payload_cleanup_MyError", swallow_ir)
+            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 23)
+
+    def test_base_exception_catch_all_binding_builtin_only_throw_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def swallow() -> int64:
+                        try:
+                            raise ValueError("bad")
+                        except BaseException as e:
+                            return len(e.message)
+                        return 0
+
+                    def main() -> int64:
+                        return swallow()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('catch i8* null', swallow_ir)
+            self.assertIn('%"list_len', swallow_ir)
+            self.assertNotIn("payload_cleanup_MyError", swallow_ir)
+            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 3)
+
+    def test_unused_base_exception_binding_user_payload_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def swallow() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            return 5
+                        return 0
+
+                    def outer() -> int64:
+                        global flag
+                        try:
+                            raise RuntimeError
+                        finally:
+                            flag = swallow()
+                        return 0
+
+                    def main() -> int64:
+                        try:
+                            outer()
+                        except RuntimeError:
+                            return flag
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            swallow_ir = ir_function(ir, "swallow")
+            outer_ir = ir_function(ir, "outer")
+            main_ir = ir_function(ir, "main")
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
+            self.assertIn('call i64 @"swallow"()', outer_ir)
+            self.assertIn('invoke i64 @"outer"()', main_ir)
+            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            self.assertNotIn("call_exc_flag", outer_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 5)
+
+    def test_base_exception_binding_record_copy_payload_field_stays_explicit(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            copy = e
+                            if flag:
+                                if copy.payload == None:
+                                    return 1
+                                return 2
+                            return 5
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(False)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', swallow_ir)
+            self.assertIn("call_exc_flag", swallow_ir)
+            self.assertNotIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
     def test_try_finally_cleanup_throwing_call_during_unwind_stays_explicit(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
