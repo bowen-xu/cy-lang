@@ -43,6 +43,7 @@ class Opcode(Enum):
     THROW = auto()
     # Call
     CALL = auto()
+    CALL_NORETURN = auto()
     CALLABLE_COPY = auto()
     CALLABLE_FREE = auto()
     ITERATOR_FREE = auto()
@@ -55,6 +56,7 @@ class Opcode(Enum):
     NEW_OBJECT = auto()
     NEW_ARRAY = auto()
     PLACEMENT_ARRAY = auto()
+    ARRAY_CTOR_CLEANUP = auto()
     DELETE_OBJECT = auto()
     DELETE_ARRAY = auto()
     CONTAINER_FREE = auto()
@@ -156,6 +158,7 @@ class MirFunction:
     entry_block: MirBasicBlock | None = None
     blocks: dict[str, MirBasicBlock] = field(default_factory=dict)
     locals: list[MirVar] = field(default_factory=list)
+    attributes: set[str] = field(default_factory=set)
     
     def new_block(self, label: str) -> MirBasicBlock:
         if label in self.blocks:

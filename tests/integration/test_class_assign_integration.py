@@ -10,19 +10,23 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         assign_lines = [
             line.strip()
             for line in ir.splitlines()
-            if line.strip().startswith('call void @"Box____assign__"')
+            if (
+                line.strip().startswith('call void @"Box____assign__"')
+                or line.strip().startswith('invoke void @"Box____assign__"')
+            )
         ]
         for line in assign_lines:
             if f'{{i64}}* {target}, ' not in line:
                 continue
             if f'{{i64}}* {source}' in line:
                 return
-            temp_match = re.search(r', \{i64\}\* (%"[^"]+"),', line)
+            temp_match = re.search(r', \{i64\}\* (%"[^"]+")\)', line)
             if temp_match is None:
                 continue
             temp = temp_match.group(1)
-            source_gep = f'{temp} = getelementptr {{i64}}, {{i64}}* {source}, i64 0'
-            if source_gep in ir:
+            source_gep_i64 = f'{temp} = getelementptr {{i64}}, {{i64}}* {source}, i64 0'
+            source_gep_i32 = f'{temp} = getelementptr {{i64}}, {{i64}}* {source}, i32 0'
+            if source_gep_i64 in ir or source_gep_i32 in ir:
                 return
         self.fail(f"missing Box.__assign__ call from {source} to {target}")
 
@@ -195,10 +199,12 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         init_ir = ir_function(ir, "__cy_module_init")
         self.assertIn('define void @"__cy_module_init"()', init_ir)
-        self.assertIn('call void @"__cy_module_init"()', main_ir)
-        self.assertIn('call void @"__cy_module_fini"()', main_ir)
-        self.assertIn('call void @"Box____init__"({i64}* @"case__g", i64 7', init_ir)
-        self.assertNotIn('call void @"Box____init__"({i64}* @"case__g", i64 7', main_ir)
+        self.assertIn('invoke void @"__cy_module_init"()', main_ir)
+        self.assertIn('invoke void @"__cy_module_fini"()', main_ir)
+        self.assertIn('invoke void @"Box____init__"({i64}* @"case__g", i64 7', init_ir)
+        self.assertNotIn('invoke void @"Box____init__"({i64}* @"case__g", i64 7', main_ir)
+        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "global_class_ctor"), 7)
 
@@ -242,13 +248,20 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         fini_ir = ir_function(ir, "__cy_module_fini")
         self.assertIn('define void @"__cy_module_fini"()', fini_ir)
-        self.assertIn('call void @"__cy_module_fini"()', main_ir)
+        self.assertIn('invoke void @"__cy_module_fini"()', main_ir)
         self.assertNotIn('call void @"Box____del__"({i64}* @"case__g")', main_ir)
         self.assertIn('call void @"Box____del__"({i64}* @"case__g")', fini_ir)
-        self.assertLess(
-            main_ir.index('call void @"__cy_module_fini"()'),
-            main_ir.index('ret i64'),
+        self.assertNotIn("__cy_exc_state", fini_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        fini_match = re.search(
+            r'invoke void @"__cy_module_fini"\(\)\n\s+to label %"([^"]+)" unwind',
+            main_ir,
         )
+        self.assertIsNotNone(fini_match)
+        ret_label = f"{fini_match.group(1)}:"
+        self.assertIn(ret_label, main_ir)
+        ret_region = main_ir[main_ir.index(ret_label):]
+        self.assertIn("ret i64", ret_region)
 
     def test_module_global_class_value_rolls_back_on_later_initializer_exception(self):
         module, ir = compile_source("""
@@ -269,10 +282,15 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         """)
 
         init_ir = ir_function(ir, "__cy_module_init")
-        cleanup_ir = ir_block(init_ir, "call_exception_cleanup_1")
+        cleanup_ir = ir_block(init_ir, "module_global_ctor_cleanup_landing_1")
+        self.assertIn('define void @"__cy_module_init"() personality', init_ir)
+        self.assertIn('invoke void @"Box____init__"({i64}* @"case__first", i64 1)', init_ir)
+        self.assertIn('invoke void @"Box____init__"({i64}* @"case__second", i64 2)', init_ir)
         self.assertIn('call void @"Box____del__"({i64}* @"case__first")', cleanup_ir)
         self.assertNotIn('call void @"Box____del__"({i64}* @"case__second")', cleanup_ir)
-        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_ir)
+        self.assertIn("resume {i8*, i32}", cleanup_ir)
+        self.assertNotIn('call void @"cy_panic_null_ref"()', cleanup_ir)
+        self.assertNotIn("__cy_exc_state", init_ir)
 
 
 if __name__ == "__main__":

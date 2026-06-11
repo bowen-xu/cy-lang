@@ -68,9 +68,8 @@ class EHCodegenMixin:
             return True
         if not isinstance(terminator, MirInvokeTerminator):
             return False
-        callee = self._resolve_invoke_callee(terminator)
+        callee, fn_type = self._resolve_invoke_callee(terminator)
         args = [self._get_invoke_arg(arg) for arg in terminator.args]
-        fn_type = callee.function_type
         coerced_args = [
             self._coerce_value_to_type(arg, fn_type.args[idx])
             for idx, arg in enumerate(args)
@@ -249,18 +248,21 @@ class EHCodegenMixin:
             existing.linkage = "external"
         return existing
 
-    def _resolve_invoke_callee(self, terminator: MirInvokeTerminator) -> ll.Function:
+    def _resolve_invoke_callee(self, terminator: MirInvokeTerminator) -> tuple[ll.Value, ll.FunctionType]:
         if terminator.callee.kind == "var":
             callee = self._get_operand(terminator.callee)
-            if not isinstance(callee, ll.Function):
-                raise TypeError(f"Invoke callee must resolve to a function, got {callee!r}")
-            return callee
+            if isinstance(callee, ll.Function):
+                return callee, callee.function_type
+            pointee = getattr(callee.type, "pointee", None)
+            if not isinstance(pointee, ll.FunctionType):
+                raise TypeError(f"Invoke callee must resolve to a function or function pointer, got {callee!r}")
+            return callee, pointee
         if terminator.callee.kind == "const":
             callee_name = terminator.callee.value
             callee = self._llvm_module.globals.get(callee_name)
             if not isinstance(callee, ll.Function):
                 raise KeyError(f"Unknown invoke callee: {callee_name}")
-            return callee
+            return callee, callee.function_type
         raise TypeError(f"Unsupported invoke callee operand kind: {terminator.callee.kind}")
 
     def _get_invoke_arg(self, arg) -> ll.Value:
@@ -283,21 +285,49 @@ class EHCodegenMixin:
         return ir
 
     def _inject_function_personality(self, ir: str, function_name: str, personality: str) -> str:
-        escaped = re.escape(function_name)
-        pattern = re.compile(rf'^(define\s+[^@\n]+@"{escaped}"\([^)]*\))$', re.MULTILINE)
+        quoted_symbol = f'@"{function_name}"('
+        bare_symbol = f"@{function_name}("
+        personality_attr = f'personality i32 (i32, i32, i64, i8*, i8*)* @"{personality}"'
+        updated_lines: list[str] = []
+        injected = False
+        pending_header = False
 
-        def repl(match: re.Match[str]) -> str:
-            line = match.group(1)
-            if " personality " in line:
-                return line
-            return f'{line} personality i32 (i32, i32, i64, i8*, i8*)* @"{personality}"'
+        for line in ir.splitlines():
+            if pending_header:
+                if " personality " in line:
+                    pending_header = False
+                elif line.strip() == "{":
+                    if not updated_lines:
+                        raise KeyError(f"Could not inject personality for function: {function_name}")
+                    updated_lines[-1] = f"{updated_lines[-1].rstrip()} {personality_attr} {{"
+                    injected = True
+                    pending_header = False
+                    continue
+                elif line.rstrip().endswith("{"):
+                    brace_index = line.rfind("{")
+                    prefix = line[:brace_index].rstrip()
+                    suffix = line[brace_index:]
+                    line = f"{prefix} {personality_attr} {suffix}"
+                    injected = True
+                    pending_header = False
+                updated_lines.append(line)
+                continue
+            if (
+                not injected
+                and line.startswith("define ")
+                and " personality " not in line
+                and (quoted_symbol in line or bare_symbol in line)
+            ):
+                if line.rstrip().endswith("{"):
+                    brace_index = line.rfind("{")
+                    prefix = line[:brace_index].rstrip()
+                    suffix = line[brace_index:]
+                    line = f"{prefix} {personality_attr} {suffix}"
+                    injected = True
+                else:
+                    pending_header = True
+            updated_lines.append(line)
 
-        updated, count = pattern.subn(repl, ir, count=1)
-        if count:
-            return updated
-
-        bare_pattern = re.compile(rf'^(define\s+[^@\n]+@{escaped}\([^)]*\))$', re.MULTILINE)
-        updated, count = bare_pattern.subn(repl, ir, count=1)
-        if not count:
+        if not injected:
             raise KeyError(f"Could not inject personality for function: {function_name}")
-        return updated
+        return "\n".join(updated_lines) + ("\n" if ir.endswith("\n") else "")

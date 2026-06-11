@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirModule, HirNameRef, HirVarDecl
 from cyc.hir.traversal import walk_hir
+from cyc.mir.eh import DEFAULT_EH_PERSONALITY, MirEHRegion, MirLandingPad, MirResumeTerminator
 from cyc.mir.ir import MirGlobalVar, MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -123,7 +124,7 @@ class GlobalVariableLoweringMixin:
             if self._emit_class_assign_for_decl(decl, target):
                 self._mark_module_global_initialized(decl, target)
                 continue
-            value, _ = self._lower_expr(decl.initializer)
+            value, _ = self._lower_module_global_initializer_expr(decl)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=value),
@@ -146,9 +147,38 @@ class GlobalVariableLoweringMixin:
             class_name=class_name,
             self_var=target,
             ctor=ctor,
-            args=self._lower_constructor_arg_exprs(ctor, init),
+            args=self._lower_module_global_constructor_arg_exprs(ctor, init),
+            unwind_label=self._build_zero_cost_module_global_ctor_cleanup_landing().label
+            if ctor is not None and self._uses_zero_cost_exceptions()
+            else None,
         )
         return True
+
+    def _lower_module_global_constructor_arg_exprs(self, ctor: HirFunction | None, init: HirCall) -> list[MirVar]:
+        if (
+            self._uses_zero_cost_exceptions()
+            and getattr(self, "_global_init_stack", None)
+            and any(isinstance(node, HirCall) for node in walk_hir(list(init.args)))
+        ):
+            landing = self._build_zero_cost_module_global_ctor_cleanup_landing()
+            landing_pad = self._current_func.landing_blocks[landing.label]
+            region = MirEHRegion(name="module_global_ctor_arg_cleanup", landing_pad=landing_pad)
+            with self._zero_cost_eh_region(region):
+                return self._lower_constructor_arg_exprs(ctor, init)
+        return self._lower_constructor_arg_exprs(ctor, init)
+
+    def _lower_module_global_initializer_expr(self, decl: HirVarDecl):
+        if (
+            self._uses_zero_cost_exceptions()
+            and getattr(self, "_global_init_stack", None)
+            and any(isinstance(node, HirCall) for node in walk_hir([decl.initializer]))
+        ):
+            landing = self._build_zero_cost_module_global_ctor_cleanup_landing()
+            landing_pad = self._current_func.landing_blocks[landing.label]
+            region = MirEHRegion(name="module_global_init_cleanup", landing_pad=landing_pad)
+            with self._zero_cost_eh_region(region):
+                return self._lower_expr(decl.initializer)
+        return self._lower_expr(decl.initializer)
 
     def _emit_module_global_finalizers(self) -> None:
         for decl in reversed(getattr(self, "_module_global_decls", [])):
@@ -171,7 +201,22 @@ class GlobalVariableLoweringMixin:
             return
         for target, class_name in reversed(self._global_init_stack):
             self._emit_class_destructor_for_addr(target, class_name)
-        self._global_init_stack = []
+
+    def _build_zero_cost_module_global_ctor_cleanup_landing(self):
+        cleanup_block = self._current_func.new_block("module_global_ctor_cleanup_landing")
+        landing_pad = MirLandingPad(label=cleanup_block.label, cleanup=True)
+        landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
+        self._current_func.locals.append(landing_pad.result)
+        self._current_func.landing_blocks[cleanup_block.label] = landing_pad
+        if self._current_func.personality is None:
+            self._current_func.personality = DEFAULT_EH_PERSONALITY
+
+        previous_block = self._current_block
+        self._current_block = cleanup_block
+        self._emit_module_global_init_rollback()
+        cleanup_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
+        self._current_block = previous_block
+        return cleanup_block
 
     def _module_global_for_decl(self, decl: HirVarDecl) -> MirVar | None:
         return self._global_var_map.get(self._global_key(decl))

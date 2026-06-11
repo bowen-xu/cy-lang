@@ -9,6 +9,7 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 class AssignmentLoweringMixin:
     """Lower assignment forms and assignment-related helpers."""
     def _lower_assign(self, stmt: HirAssign):
+        self._mark_constructor_self_field_initializer(stmt)
         if isinstance(stmt.target, HirNameRef):
             alloc = self._assign_target_alloc(stmt.target)
             if alloc is not None and self._emit_class_assign(stmt, alloc):
@@ -83,6 +84,36 @@ class AssignmentLoweringMixin:
                     lhs=MirOperand(kind='var', value=val),
                     rhs=MirOperand(kind='var', value=alloc),
                 ))
+
+    def _mark_constructor_self_field_initializer(self, stmt: HirAssign) -> None:
+        if getattr(stmt, "_class_field_initializer", False):
+            self._remember_constructor_initialized_field(stmt)
+            return
+        initialized_stack = getattr(self, "_constructor_initialized_fields_stack", None)
+        if not initialized_stack:
+            return
+        if not self._is_constructor_self_field_assign(stmt):
+            return
+        initialized = initialized_stack[-1]
+        field_name = stmt.target.name
+        if field_name in initialized:
+            return
+        stmt._class_field_initializer = True
+        initialized.add(field_name)
+
+    def _remember_constructor_initialized_field(self, stmt: HirAssign) -> None:
+        initialized_stack = getattr(self, "_constructor_initialized_fields_stack", None)
+        if not initialized_stack or not self._is_constructor_self_field_assign(stmt):
+            return
+        initialized_stack[-1].add(stmt.target.name)
+
+    def _is_constructor_self_field_assign(self, stmt: HirAssign) -> bool:
+        target = stmt.target
+        return (
+            isinstance(target, HirAttr)
+            and isinstance(target.obj, HirNameRef)
+            and target.obj.name == "self"
+        )
 
     def _emit_constructor_assignment_to_target(self, stmt: HirAssign) -> bool:
         if not isinstance(stmt.value, HirCall):

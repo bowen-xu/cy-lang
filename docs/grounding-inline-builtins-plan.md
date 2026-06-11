@@ -1,18 +1,101 @@
 # Cy Grounding To Always-Inline Builtins Plan
 
-## Related TODO
+## 对应 TODO
 
-对应 `todos.md`：
+`todos.md` 中的待办：
 
 > 重构 grounding 路径：不要把内建操作直接 ground 到 MIR `Opcode`，而是 ground 到对应的内建 inline 函数，并标记为必须 inline。
 
-本计划描述这个 TODO 的前因后果、目标 lowering 模型、需要修改的模块、阶段性实现顺序和验收方式。
+本文档记录这个 TODO 的前因后果、目标 lowering 模型、需要修改的模块、分阶段实施计划和验收标准。
 
-## Executive Summary
+## 执行摘要
 
-这个计划要解决的是 primitive operator 的语义模型和性能模型分裂问题。Cy 需要让 `+`、`-`、`*`、`/`、比较、位运算、转换等 primitive 操作和用户 overload 一样走 grounding / overload resolution；但最终生成机器码时，这些 primitive 操作又必须退化为 LLVM 原生指令，不能留下 `_add_int64_int64`、`_sub_int64_int64` 之类 runtime call。
+这个计划要解决的是 primitive operator 的语义和性能分裂问题。直接把 `+`、`-`、`*`、`/` 等操作 lower 到 MIR numeric opcode 可以得到好机器码，但会绕开 overload resolution / grounding；把它们当普通 runtime function 又能统一语义，却容易在热路径留下 `_add_int64_int64`、`_sub_int64_int64` 等调用。
 
-目标模型是：**语义上是函数，优化后不是调用**。
+目标模型是“语义上是函数，优化后不是调用”：用户表面的 primitive operator 先经过 HIR overload resolution；没有用户 overload 时解析到 `GroundedFunction(kind=INLINE_PRIMITIVE, inline_policy=ALWAYS)`；MIR 仍以 `Opcode.CALL` 表达这个 grounded builtin；LLVM codegen 为它生成 internal `alwaysinline` body；O1/O2/O3 后 residual call 必须完全消失。
+
+实现上应先建立 inline primitive 覆盖矩阵，稳定 `GroundedFunction` metadata，然后让用户 operator 统一走 grounding。LLVM body 必须集中在 `cyc/codegen/inline_builtins.py`，runtime support 不能作为 arithmetic fallback 掩盖 body 缺失；优化后 residual call checker 应从 registry 枚举所有 always-inline symbol，而不是手写少数函数名。
+
+验收重点是同时守住两条边界：新增 primitive 的语义入口可维护，热路径 IR 不退化。用户 overload 优先级不能变；`Opcode.ADD/SUB/...` 只保留给 compiler-internal 低级构造或明确 legacy fallback；`fibonacci` 和代表性 arithmetic/comparison/conversion 样例在优化后不能残留 inline primitive call 或 invoke。
+
+## 计划产物
+
+这个 TODO 的计划产物分为六类，后续实现时应按这些产物拆分提交或阶段性验收：
+
+1. **inline primitive 覆盖矩阵**：能从 registry 枚举所有 `INLINE_PRIMITIVE + ALWAYS` symbol，并确认每个 symbol 都有 metadata、MIR 表达、LLVM body、O1+ residual-call 检查。
+2. **grounding metadata 模型**：`GroundedFunction` 稳定表达 kind、inline policy、purity / side effect 等信息，generator、registry、HIR resolution、MIR lowering、codegen 全链路不丢 metadata。
+3. **operator resolution 主路径**：用户 overload 优先；无用户 overload 时，primitive fallback 解析到 grounded inline builtin，而不是表达式 lowering 直接生成 numeric opcode。
+4. **LLVM inline body 集中入口**：`cyc/codegen/inline_builtins.py` 是 inline primitive body 的唯一实现位置；inline primitive 生成 internal `alwaysinline` definition，不声明为 external runtime symbol。
+5. **runtime arithmetic 双路径清理**：support runtime 不再提供 primitive arithmetic 的主要 fallback，缺 inline body 应编译失败，而不是被链接期 support symbol 掩盖。
+6. **优化后残留检查与文档固化**：O1/O2/O3 后扫描所有 always-inline primitive symbol；新增 primitive 的流程写入流水线 / MIR 文档，防止未来重新走 ad-hoc opcode 或 runtime call。
+
+最终交付不是“把几个 `_add/_sub` inline 掉”，而是一套稳定扩展路径：新增 primitive 先进入 metadata 和 grounding，再由统一 inline body 退化为 LLVM 原生指令，并由 residual checker 守住性能边界。
+
+## 快速实施索引
+
+这项工作应按“先固定 metadata 和覆盖矩阵，再统一语义入口，最后强制机器码结果”的顺序推进。下面的表用于真正修改代码时快速定位模块和退出条件。
+
+| 阶段 | 核心问题 | 主要修改位置 | 阶段退出条件 |
+| --- | --- | --- | --- |
+| B0 覆盖矩阵 | 不知道哪些 primitive 必须 inline，就无法系统防止 runtime call 回归 | `cyc/grounding/primitive_types.py`、`cyc/grounding/grounding_space.py`、`cyc/codegen/inline_builtins.py`、`cyc/optimization.py` | 所有 `INLINE_PRIMITIVE + ALWAYS` symbol 可枚举；每个 symbol 都有 metadata、body、O0 body 断言和 O1+ residual check |
+| B1 Metadata 稳定 | 后端不能靠 symbol 名称猜这是 runtime helper 还是 inline primitive | `generate_basictype_ops.py`、`cyc/grounding/grounded.py`、`cyc/grounding/primitive_types.py` | `GroundedFunctionKind`、`InlinePolicy`、purity/side-effect metadata 从 generator 到 codegen 不丢失 |
+| B2 Operator 主路径 | 直接 lower 到 `Opcode.ADD/SUB/...` 会绕过 overload / grounding | `cyc/hir/semantic_analysis/operator_calls.py`、`cyc/hir/semantic_analysis/call_resolution.py`、`cyc/mir/expressions.py` | 用户 overload 优先；无 overload 时 primitive fallback 解析为 grounded inline builtin；用户可见 operator 不新增直落 numeric opcode 分支 |
+| B3 Conversion 收口 | conversion 最容易散落成 ad-hoc lowering，并引入 signedness/UB 问题 | `cyc/mir/type_helpers.py`、HIR conversion 模块、`cyc/codegen/inline_builtins.py` | integer/float/sign/width conversion 的语义和 LLVM instruction 对应关系有测试；未稳定语义保守回退 |
+| B4 Inline body 集中 | inline primitive 不能同时有 codegen body 和 runtime fallback 两套实现 | `cyc/codegen/inline_builtins.py`、`cyc/codegen/externs.py`、`cyc/codegen/calls.py`、`cyc/codegen/llvm_gen.py` | O0 IR 可见 internal `alwaysinline` definition；inline primitive 不声明为 external runtime symbol |
+| B5 Runtime 双路径清理 | support symbol 不能掩盖缺失的 inline body | `support/basic_types.*`、`support/support.ll`、`cyc/support.py`、`cyc/codegen/externs.py` | 删除或遗漏 inline body 会失败；`_add_*` / `_sub_*` / `_mul_*` 等不作为 runtime arithmetic fallback |
+| B6 Residual checker | 只靠人工 grep 会漏掉未来新增 primitive | `cyc/optimization.py`、`tests/integration/test_optimization_cli.py` | O1/O2/O3 后扫描 registry 中所有 always-inline symbol；残留 `call` / `invoke` 直接失败并报告 symbol 和 opt level |
+| B7 文档固化 | 后续新增 primitive 不能重新走 ad-hoc 分支 | `docs/compiler-pipeline.md`、`docs/mir.md`、`docs/architecture.md`、`records.md` | 新增 primitive 的流程固定为 generator metadata -> registry -> MIR grounded call -> inline body -> residual test |
+
+优先级上，B0-B2 是语义和元数据主线，B3-B5 是 LLVM/codegen 主线，B6-B7 是回归防线。任何阶段都必须同时满足两点：用户可见 primitive operator 仍走 overload / grounding，优化后热路径不残留 runtime call。
+
+## 文档边界与使用方式
+
+本文档是 grounding 到 always-inline builtin 的专题计划。`todos.md` 只保留待办摘要和本文链接；`docs/compiler-runtime-optimization-plan.md` 只保留 compiler/runtime 性能优化总览；本文件负责记录 primitive lowering 的技术原因、目标流水线、修改路径、风险和验收标准。
+
+后续实施时按以下规则维护：
+
+- 新增或修改 primitive operation 时，优先修改 generator metadata、grounding registry、inline body 和 IR 测试这条主路径。
+- 若某个用户可见 primitive operator 暂时不能走 grounding -> inline builtin，必须在本文档或相关代码注释中说明原因和迁移目标。
+- 每次扩大 inline primitive 覆盖面，需要同步更新本文档的当前状态、`records.md` 的验证记录，以及必要时更新 `docs/compiler-runtime-optimization-plan.md` 的总览。
+- O1/O2/O3 优化后 residual inline primitive call 应作为失败信号处理，不作为可接受 fallback。
+
+## 参考文档与代码入口
+
+- `todos.md`：待办事项来源。
+- `docs/grammar.md`：operator overload、primitive type、conversion 的用户语义。
+- `docs/compiler-pipeline.md`：HIR、MIR、grounding、LLVM codegen 流水线。
+- `docs/mir.md`：`Opcode.CALL` 与 numeric opcode 的职责边界。
+- `docs/architecture.md`：grounding、support/runtime、codegen 的整体结构。
+- `docs/compiler-runtime-optimization-plan.md`：两个性能 TODO 的总览。
+- `generate_basictype_ops.py`：primitive operation metadata 的生成入口。
+- `cyc/grounding/grounded.py`：`GroundedFunction` 元数据模型。
+- `cyc/grounding/primitive_types.py`：primitive function/method registry。
+- `cyc/grounding/grounding_space.py`：grounding 查询和枚举入口。
+- `cyc/hir/semantic_analysis/operator_calls.py`：operator overload 和 primitive fallback 的语义解析。
+- `cyc/mir/expressions.py`、`cyc/mir/expr_utils.py`、`cyc/mir/type_helpers.py`：表达式与 conversion 的 MIR lowering。
+- `cyc/codegen/inline_builtins.py`：inline primitive LLVM body 的集中生成入口。
+- `cyc/codegen/externs.py`、`cyc/codegen/calls.py`、`cyc/codegen/llvm_gen.py`：inline builtin 与 runtime external 的 codegen 分界。
+- `cyc/optimization.py`：优化后 inline primitive residual call 检查。
+- `tests/integration/test_optimization_cli.py`：IR 优化和 residual call 回归测试。
+
+## 前因
+
+Cy primitive operator 需要同时满足两个要求：
+
+- **语义统一**：`+`、`-`、`*`、`/`、比较、位运算、转换等 primitive 操作应和用户 overload 一样经过 overload resolution / grounding。
+- **机器码干净**：这些操作最终必须退化为 LLVM 原生指令，不能在热路径留下 `_add_int64_int64`、`_sub_int64_int64`、`_truncdiv_*` 之类 runtime call。
+
+如果用户 primitive operator 直接 lower 到 MIR `Opcode.ADD/SUB/...`，性能容易保证，但语义层会绕开 grounding 和 overload resolution。后续泛型、用户重载、conversion、错误诊断都会有分裂。
+
+如果 primitive operator ground 到普通 runtime function，语义统一，但热路径会被 call overhead 拖住。Fibonacci 这类递归样例会放大 `n - 1`、`left + right` 的调用成本。
+
+正确方向是：
+
+```text
+语义上是函数，优化后不是调用
+```
+
+也就是：
 
 ```text
 source operator
@@ -24,222 +107,282 @@ source operator
 -> final IR contains primitive instruction
 ```
 
-这不是要删除 MIR numeric opcode。`Opcode.ADD/SUB/...` 仍可服务编译器内部地址、索引、offset 或 legacy helper；但用户可见 primitive operator 的默认入口应是 grounded inline builtin，避免语义特判散落在 HIR/MIR/codegen。
+## 后果
 
-优先级最高的修改顺序是：
+如果不建立统一模型：
 
-1. 在 `GroundedFunction` metadata 中正式区分 runtime support function 与 inline primitive。
-2. 让用户 primitive operator 和 conversion 统一通过 grounding 产生 `Opcode.CALL`。
-3. 在 `cyc/codegen/inline_builtins.py` 集中生成 internal `alwaysinline` LLVM body。
-4. 从 support runtime 中清理 arithmetic helper，避免 runtime 路径和 inline 路径双重维护。
-5. 在 O1+ 后扫描 IR，任何 inline primitive call 残留都应失败。
-6. 在 `docs/compiler-pipeline.md` / `docs/mir.md` 明确 opcode 与 grounded builtin 的边界。
+- primitive operator 与用户 overload 会继续走两套语义入口。
+- 新增 primitive 类型、conversion 或泛型实例时需要修改多个 ad-hoc 分支。
+- runtime arithmetic helper 可能重新进入热路径。
+- support runtime 和 inline codegen 会维护两套算术实现。
+- 性能回归只能靠人工 grep 发现，无法系统锁住。
+- `Opcode.ADD/SUB/...` 的职责会越来越模糊。
 
-完成后，新增 primitive operation 的扩展路径应稳定为：修改 generator metadata、补 inline LLVM body、补 IR 测试，而不是到多个 lowering 层写 ad-hoc 特判。
+这个 TODO 的目标不是“把某几个 `_add/_sub` inline 掉”，而是建立一个长期可维护的 primitive builtin lowering 模型。
 
-## How To Use This Plan
+## 目标
 
-本文档是 `todos.md` 中 `Grounding / primitive lowering` TODO 的执行计划。后续修改时建议按以下原则推进：
+- 用户可见 primitive operator 默认经过 HIR overload / grounding resolution。
+- grounding 结果指向 `INLINE_PRIMITIVE + ALWAYS` 的 `GroundedFunction`。
+- MIR 层以 `Opcode.CALL` 表达 grounded inline builtin，而不是用户表达式直接落到 numeric opcode。
+- LLVM codegen 为该 symbol 生成 internal `alwaysinline` function body。
+- O1/O2/O3 优化后，inline primitive call 必须完全消失。
+- 如果 inline body 缺失或优化后仍有残留 call，应报错或测试失败。
+- `Opcode.ADD/SUB/...` 保留给编译器内部地址、索引、offset、inline body 构造或迁移期 legacy helper。
+- 新增 primitive operation 的扩展路径固定为：generator metadata、grounding registry、inline LLVM body、IR 测试、residual call 检查。
 
-- 所有用户可见 primitive operator 都应先经过语义解析和 grounding，再进入 MIR。
-- 新增 primitive operation 时，优先修改 generator 和 registry，不长期手写 patch generated file。
-- `Opcode.ADD/SUB/...` 可以保留，但新增用户语义时需要先证明不能用 grounding 表达。
-- O1+ 优化后 inline primitive call 残留应视为错误或性能回归，而不是可接受 fallback。
-- 每完成一批 primitive，应更新本文档、`docs/compiler-pipeline.md` 和对应 IR 测试。
+## 非目标
 
-## References
-
-实施时需要同时参考：
-
-- `todos.md`：待办事项来源。
-- `docs/architecture.md`：compiler pipeline、grounding、support/runtime 的整体结构。
-- `docs/compiler-pipeline.md`：HIR、MIR、grounding、LLVM codegen 的实际流水线。
-- `docs/mir.md`：MIR `Opcode.CALL` 和 primitive opcode 的职责边界。
-- `docs/grammar.md`：operator overload、primitive 类型、conversion 的用户语义。
-- `generate_basictype_ops.py`：primitive operation metadata 的生成入口。
-- `cyc/grounding/grounded.py`：`GroundedFunction` 元数据模型。
-- `cyc/grounding/primitive_types.py`：primitive function/method registry。
-- `cyc/grounding/grounding_space.py`：grounding 查询入口。
-- `cyc/hir/semantic_analysis/operator_calls.py`：operator overload 和 primitive operator 的语义解析。
-- `cyc/mir/expressions.py`、`cyc/mir/expr_utils.py`：用户表达式到 MIR 的 lowering。
-- `cyc/codegen/inline_builtins.py`：inline primitive LLVM body 的集中生成入口。
-- `cyc/codegen/externs.py`、`cyc/codegen/calls.py`、`cyc/codegen/llvm_gen.py`：inline builtin 与 runtime external 的 codegen 分界。
-- `cyc/optimization.py`：优化后 inline primitive call 残留检查。
-
-## Current Repository State
-
-截至本文档更新时，仓库已经开始向这个模型迁移：
-
-- `GroundedFunction` 已经具备承载 kind、inline policy、purity 等 metadata 的方向。
-- `cyc/codegen/inline_builtins.py` 是 inline primitive LLVM body 的目标集中入口。
-- O1+ 后扫描 inline primitive residual call 是必要防线，应继续保留并扩展。
-- `support/basic_types_arith.hpp` 不应重新成为 primitive arithmetic 的主要实现位置。
-- `Opcode.ADD/SUB/...` 仍存在，但应被视为低级 MIR/codegen 工具，而不是用户 primitive operator 的默认语义入口。
-
-当前最重要的约束是：**不能为了短期性能直接把用户 primitive operator 重新 lower 到 opcode，也不能为了语义统一把 primitive 留成普通 runtime call。**
-
-## Source Of Truth And Document Boundary
-
-本文档是 grounding / inline primitive TODO 的实施 source of truth。相关文档分工如下：
-
-- `todos.md` 只保留待办事项摘要和本文档链接。
-- `docs/compiler-runtime-optimization-plan.md` 只保留 compiler/runtime 优化总览和跨 TODO 状态。
-- 本文档记录 primitive grounding 的背景、后果、目标 lowering 模型、分阶段修改计划、风险和验收标准。
-- `docs/compiler-pipeline.md` 和 `docs/mir.md` 负责记录已经落地后的编译流水线和 MIR 边界，不替代本文档的实施计划。
-- 每完成一批 primitive 覆盖，需要同步更新本文档的 `Current Repository State`、`Implementation Tracking Checklist`，并在 `records.md` 记录验证命令和 IR/perf 结果。
-
-不要把新增 primitive 的规则只写进 generated file 或某个 lowering 分支。长期可维护入口应是 generator metadata、grounding registry、inline LLVM body 和 IR 测试四件套。
-
-## Background
-
-Cy 的 primitive operator 曾经在两种实现方向之间摇摆：
-
-- 直接 lower 到 MIR `Opcode.ADD/SUB/MUL/...`。
-- 通过 grounding 解析到 `_add_int64_int64`、`_sub_int64_int64` 等函数。
-
-直接 opcode 的优点是性能直接，但问题是它绕开了语义层的 grounding / overload resolution。随着 Cy 支持用户 operator overload、primitive conversion、泛型和更多内建类型，如果 primitive operator 单独走 opcode 特判，语义模型会分裂。
-
-grounded function 的优点是语义统一：primitive operator 和用户 overload 都可以看成函数解析的结果。但如果 `_add_*`、`_sub_*` 这类函数以普通 runtime call 留在 IR 或机器码里，热路径会出现额外调用成本。递归 Fibonacci 中的 `n - 1` 和 `left + right` 会把这种开销放大。
-
-目标模型应当是：
-
-```text
-operator syntax
--> overload / grounding resolution
--> grounded inline builtin function
--> MIR CALL
--> LLVM internal alwaysinline function
--> optimizer inline
--> primitive LLVM instruction
-```
-
-也就是说，**语义层是函数，机器码层是 primitive instruction**。
-
-## Consequence If Not Fixed
-
-如果 primitive operator 继续混用 opcode 特判和 runtime support call：
-
-- primitive operator 与用户 overload 的语义入口会继续分裂。
-- 新增 primitive 类型或 conversion 时容易漏改多个路径。
-- runtime arithmetic helper 容易重新进入热路径。
-- 测试只能覆盖局部行为，难以保证最终 IR 没有残留 call。
-- 后续性能问题会被迫靠 peephole 修补，而不是靠稳定模型解决。
-
-因此，这个 TODO 的核心不是“把某几个 `_add/_sub` inline 掉”，而是建立一个可维护的 primitive builtin lowering 模型。
-
-## Goals
-
-- primitive operator 统一进入 grounding / overload resolution。
-- primitive arithmetic、comparison、bitwise、shift、conversion 等由 `GroundedFunction` 表达。
-- inline primitive 明确标记为 `INLINE_PRIMITIVE` 和 `ALWAYS` inline。
-- LLVM IR 中生成 internal `alwaysinline` builtin body。
-- O1+ 优化后不残留 `_add_*`、`_sub_*`、`_div_*` 等 primitive inline call。
-- inline 失败应成为编译器错误或性能回归测试失败。
-- MIR `Opcode.ADD/SUB/...` 保留给编译器内部 helper，但不作为用户 primitive operator 的主要语义入口。
-- 新增 primitive operation 时有清晰扩展步骤：改 metadata generator、补 inline body、补 IR 测试。
-
-## Non-Goals
-
-- 不删除全部 MIR numeric opcode。内部 lowering、地址计算、常量处理、legacy fallback 仍可使用。
-- 不把 IO、容器、分配、hash table、字符串复杂处理等 runtime support 改成 inline。
-- 不通过后端 peephole 偷偷替换 call。语义入口仍必须是 grounding。
+- 不删除所有 MIR numeric opcode。
+- 不把 IO、分配、容器、hash table、字符串复杂处理、Unicode 处理等 runtime helper 改成 inline primitive。
+- 不通过后端 peephole 偷偷替换普通 call；语义入口仍必须是 grounding。
+- 不把 runtime support function 误标为 inline primitive。
 - 不随意使用 `nsw`、`nuw`、`fast-math` 等可能改变语言语义的 LLVM flag。
-- 不把所有 builtin 都标记为 `nounwind`；只有语义确定不会抛异常的 primitive inline body 才能使用。
+- 不把所有 builtin 都标记为 `nounwind`；只有语义确定不会抛异常的 inline primitive 才能加。
 
-## Cause And Effect Chain
+## 当前状态
 
-这个 TODO 的直接起因是性能和语义模型之间的矛盾：
+仓库已经有部分基础：
 
-- 如果 primitive operator 直接 lower 到 `Opcode.ADD/SUB/MUL/...`，性能很好，但语义上绕过 grounding、overload resolution 和函数调用模型。
-- 如果 primitive operator ground 到 `_add_int64_int64` 这类普通 runtime function，语义统一，但热路径可能保留函数调用。
-- 如果后续新增用户 operator overload、primitive conversion、泛型实例化和更多内建类型，前两种路径并存会不断扩大维护成本。
+- `GroundedFunction` 已能承载 kind、inline policy、purity 等 metadata。
+- `cyc/codegen/inline_builtins.py` 是 inline primitive body 的集中入口。
+- primitive arithmetic、comparison、bitwise、shift 已有代表性 IR 测试。
+- scalar conversion 已有部分集中 codegen 和测试。
+- 旧 C++ arithmetic support header 已不应重新成为 primitive arithmetic 的主要实现。
+- `cyc/optimization.py` 已有 inline primitive residual call 检查方向。
+- Fibonacci IR 哨兵已经用于确认 `_add/_sub/_mul/_div/_mod` 等 helper 不残留在热路径。
 
-当前希望建立的链路是：
+当前关键约束：
 
-```text
-Cy source operator / builtin conversion
--> HIR semantic analysis
--> overload resolution / grounding
--> GroundedFunction(kind=INLINE_PRIMITIVE, inline_policy=ALWAYS)
--> MIR Opcode.CALL
--> LLVM internal alwaysinline builtin body
--> O1+ optimizer fully inlines it
--> final IR contains primitive LLVM instruction, not runtime call
-```
+- 不要为了短期性能把用户 primitive operator 重新 lower 到 numeric opcode。
+- 不要为了语义统一把 primitive 留成普通 runtime call。
+- registry、inline body、extern declaration、优化后检查必须保持一致。
 
-也就是说：
+## 本次性能试验确认的结论
 
-- 对语义层来说，primitive operator 是普通函数解析结果。
-- 对 codegen 来说，primitive operator 是可内联 builtin。
-- 对最终机器码来说，primitive operator 应退化为 LLVM 原生指令。
+这个 TODO 与异常 ABI TODO 是同一个性能问题的另一半。
 
-这个模型可以同时避免两个问题：
+Fibonacci 热路径中，`n - 1`、`n - 2`、`left + right` 这类 primitive 操作非常密集。如果它们最终是 runtime call，即使异常 ABI 完全干净，也会有明显开销。因此 primitive 操作必须在机器码层退化为 LLVM 原生指令。
 
-- 避免把 primitive operator 特判散落到 HIR/MIR/codegen。
-- 避免 `_add_*`、`_sub_*`、`_div_*` 等 helper 留在热路径里。
+但用户明确要求不要回到“直接 ground 到 MIR `Opcode.ADD/SUB/...`”的路径。原因是这会把 primitive 操作和用户 overload resolution 分裂成两套语义模型：用户自定义 `__add__`、后续泛型、conversion、错误诊断都会更难统一。
 
-## Implementation Principles
+本次结论是：
 
-- 用户可见 primitive operator 先走语义层。HIR/type inference/overload resolution 应先决定它对应哪个 `GroundedFunction`。
-- 性能不能靠绕过语义层获得。不要为了让 `+` 更快而重新把用户表达式直接 lower 成 `Opcode.ADD`。
-- 语义统一不能以 runtime call 为代价。`INLINE_PRIMITIVE + ALWAYS` 的 grounded function 在 O1+ 后必须完全 inline。
-- 不允许 silent fallback。如果 inline body 缺失或优化后 call 残留，应报明确错误或让测试失败。
-- generated registry 是长期入口。新增 primitive operation 应优先改 `generate_basictype_ops.py`，再生成 `cyc/grounding/primitive_types.py`。
-- `Opcode.ADD/SUB/...` 可以保留，但只用于编译器内部 helper、地址/offset/索引等低级构造，不能重新成为用户 primitive operator 的默认语义入口。
-- LLVM attribute 必须保守。只有语义确定的 primitive 才能加 `nounwind`、`readnone`、`willreturn`；不要使用可能改变溢出、NaN 或除法语义的 flag。
+- 性能目标要求 primitive arithmetic / comparison / conversion 不能保留 runtime call。
+- 维护性目标要求用户表面 operator 仍走 overload / grounding 模型。
+- 最终设计应是“语义上是 grounded function，优化后不是 call”。
+- `Opcode.ADD/SUB/MUL/...` 仍可存在，但只作为 compiler-internal low-level instruction，不作为用户 primitive operator 的默认 lowering 入口。
 
-## Boundary Rules
+因此这项工作不是简单把 `_add_int64_int64` 标成 inline，而是建立一套长期可扩展的 builtin lowering 规范：metadata、registry、HIR resolution、MIR call、LLVM internal `alwaysinline` body、优化后 residual call checker 必须连成一条链。
 
-### Should Be Inline Primitive
+## 实际修改路线图
 
-适合做 `INLINE_PRIMITIVE + ALWAYS` 的操作：
+下面是后续实现时建议采用的工程路线。它偏向具体改动顺序，用于拆分后续提交。
 
-- 纯 scalar arithmetic：
-  - integer `+`、`-`、`*`
-  - integer `/`、`//`、`%`，但必须明确除零语义和 signed overflow 语义。
-  - float `+`、`-`、`*`、`/`。
-- scalar comparison：
-  - `==`、`!=`、`<`、`<=`、`>`、`>=`。
-- bitwise / shift：
-  - `&`、`|`、`^`、`<<`、`>>`。
+### Step 1. 建立 inline primitive 清单和覆盖矩阵
+
+修改目标：
+
+- 能枚举所有 `INLINE_PRIMITIVE + ALWAYS` symbol。
+- 每个 symbol 都有明确的 registry metadata、MIR 表达、LLVM inline body 和 residual checker 覆盖。
+- 不再靠手写几个 `_add/_sub` symbol 做性能检查。
+
+重点文件：
+
+- `cyc/grounding/grounded.py`
+- `cyc/grounding/primitive_types.py`
+- `cyc/grounding/grounding_space.py`
+- `cyc/codegen/inline_builtins.py`
+- `cyc/optimization.py`
+- `tests/integration/test_optimization_cli.py`
+
+验收标准：
+
+- arithmetic、comparison、bitwise、shift、基础 conversion 都可从 registry 枚举。
+- `print`、`range`、容器、字符串复杂操作、异常 runtime 不进入 inline primitive 集合。
+- 某个 symbol 标记为 `INLINE_PRIMITIVE + ALWAYS` 但缺 body 时，编译或测试失败。
+
+### Step 2. 稳定 grounding metadata
+
+修改目标：
+
+- `GroundedFunction` 能稳定表达 function kind、inline policy、purity / side effect 信息。
+- generator 输出 metadata，不让后端靠 symbol 名称猜测。
+- `GroundingSpace` 查询、枚举、序列化测试不丢 metadata。
+
+重点文件：
+
+- `generate_basictype_ops.py`
+- `cyc/grounding/grounded.py`
+- `cyc/grounding/primitive_types.py`
+- `cyc/grounding/grounding_space.py`
+
+验收标准：
+
+- inline primitive 与 runtime support function 在数据模型上可区分。
+- `print`、容器、字符串、异常 helper 不能被误标成 inline primitive。
+- 新增 primitive operation 的 metadata 来源清晰。
+
+### Step 3. 用户 operator 统一走 overload / grounding
+
+修改目标：
+
+- 用户自定义 overload 优先。
+- 无用户 overload 时，primitive fallback 解析为 grounded inline builtin。
+- HIR / typed expression 保留 resolved grounded function，MIR 根据该结果生成 `Opcode.CALL`。
+- 错误信息仍围绕源码 operator，不暴露内部 `_add_int64_int64` 名称。
+
+重点文件：
+
+- `cyc/hir/semantic_analysis/operator_calls.py`
+- `cyc/hir/semantic_analysis/call_resolution.py`
+- `cyc/hir/semantic_analysis/expressions.py`
+- `cyc/mir/expressions.py`
+- `cyc/mir/expr_utils.py`
+
+验收标准：
+
+- 用户 `__add__`、`__lt__` 等 overload 优先级不变。
+- primitive fallback 在 MIR/IR 中可追踪为 grounded call。
+- 用户表面 primitive operator 不再新增直接 numeric opcode path。
+
+### Step 4. 集中生成 LLVM inline builtin body
+
+修改目标：
+
+- `cyc/codegen/inline_builtins.py` 成为 inline primitive body 的唯一生成入口。
+- inline primitive 生成 internal function definition，而不是 external runtime declaration。
+- LLVM attribute 保守且可解释：`alwaysinline` 是必须项，`readnone` / `willreturn` / `nounwind` 只在语义确定时添加。
+- O0 可以保留 call 形态，但目标必须是 internal `alwaysinline` body；O1+ 后 call 必须消失。
+
+重点文件：
+
+- `cyc/codegen/inline_builtins.py`
+- `cyc/codegen/llvm_gen.py`
+- `cyc/codegen/externs.py`
+- `cyc/codegen/calls.py`
+- `tests/unit/test_codegen_values.py`
+- `tests/integration/test_optimization_cli.py`
+
+验收标准：
+
+- O0 IR 可见 internal `alwaysinline` definition。
+- external declarations 中不出现 inline primitive。
+- 优化后 IR 不残留 inline primitive call 或 invoke。
+
+### Step 5. 收口 conversion、除法和溢出语义
+
+修改目标：
+
+- conversion 不继续散落在 ad-hoc lowering 中。
+- `/`、`//`、`%` 的除零、signed overflow、trunc/floor 语义在文档和测试中固定。
+- 不因 inline 化引入 LLVM UB。
+
+重点文件：
+
+- `docs/grammar.md`
+- `cyc/mir/type_helpers.py`
+- conversion 相关 HIR / MIR lowering 模块
+- `cyc/codegen/inline_builtins.py`
+- `tests/integration/test_optimization_cli.py`
+
+验收标准：
+
+- signed / unsigned integer conversion 使用正确的 `sext`、`zext`、`trunc`。
+- int / float conversion 使用正确的 `sitofp`、`uitofp`、`fptosi`、`fptoui`。
+- float widen / narrow 使用 `fpext` / `fptrunc`。
+- 除法、取模和 conversion 的边界行为有测试或明确保守 fallback。
+
+### Step 6. 清理 runtime arithmetic 双路径
+
+修改目标：
+
+- support runtime 不再承担 primitive arithmetic 的主要实现。
+- 链接阶段不能因为 support symbol 存在而掩盖 inline body 缺失。
+- runtime 只保留真正需要 runtime state、ownership、外部系统或复杂错误处理的 helper。
+
+重点文件：
+
+- `support/basic_types.cpp`
+- `support/basic_types.hpp`
+- `support/support.ll`
+- `cyc/support.py`
+- `cyc/codegen/externs.py`
+
+验收标准：
+
+- `_add_*`、`_sub_*`、`_mul_*` 等 arithmetic helper 不作为 runtime fallback 被链接进热路径。
+- 删除 inline body 会触发明确错误。
+- support 侧保留 IO、容器、分配、字符串复杂处理、异常 runtime 等真正 runtime 功能。
+
+### Step 7. 强制 residual call 检查和文档固化
+
+修改目标：
+
+- O1/O2/O3 后扫描所有 inline primitive symbol。
+- 发现 residual call / invoke 时直接失败，报错包含 opt level 和 symbol。
+- 更新 pipeline / MIR 文档，明确 numeric opcode 边界和新增 primitive 的流程。
+
+重点文件：
+
+- `cyc/optimization.py`
+- `cyc/compiler.py`
+- `docs/compiler-pipeline.md`
+- `docs/mir.md`
+- `docs/architecture.md`
+- `records.md`
+
+验收标准：
+
+- `./cy ir -O3 fibonacci.cy` 不残留 `_add_*`、`_sub_*`、`_mul_*`、`_div_*`、`_truncdiv_*`、`_mod_*` call。
+- 新增 primitive 的开发流程可复制：改 generator metadata、生成 registry、补 inline body、补 IR 测试、补 residual check。
+- `Opcode.ADD/SUB/...` 的允许用途在文档中有窄边界。
+
+## 边界规则
+
+### 适合 inline primitive
+
+- integer arithmetic：`+`、`-`、`*`。
+- integer division/modulo：`/`、`//`、`%`，但需要明确除零和 signed overflow 语义。
+- float arithmetic：`+`、`-`、`*`、`/`。
+- scalar comparison：`==`、`!=`、`<`、`<=`、`>`、`>=`。
+- bitwise / shift：`&`、`|`、`^`、`<<`、`>>`。
 - scalar conversion：
-  - sign/zero extension。
+  - sign extension / zero extension。
   - truncation。
-  - int/float conversion。
-  - float widening/narrowing。
-- 语义稳定且没有 runtime state 的小型 primitive helper。
+  - integer / float conversion。
+  - float widening / narrowing。
+- 语义稳定、无 runtime state、无 ownership 副作用的小型 primitive helper。
 
-### Should Stay Runtime Support
-
-不应进入 inline primitive 的操作：
+### 应保持 runtime support
 
 - `print`、文件、时间、环境、随机数等 IO 或外部状态相关函数。
-- 内存分配、容器扩容、hash table 操作。
-- 字符串复杂处理、Unicode 处理。
-- 需要 runtime ownership、引用计数、析构或异常对象状态的操作。
-- 可能依赖平台库或需要复杂错误处理的 helper。
+- 内存分配、释放、容器扩容、hash table 操作。
+- 字符串复杂处理、Unicode grapheme/codepoint 处理。
+- 需要 runtime ownership、析构、异常对象状态的 helper。
+- 依赖平台库或复杂错误处理的 helper。
 
-### MIR Opcode Boundary
+### MIR opcode 边界
 
-`Opcode.ADD/SUB/MUL/...` 不应作为用户 primitive operator 的默认语义入口。
+`Opcode.ADD/SUB/MUL/...` 可以保留，但不能作为用户 primitive operator 的默认语义入口。
 
-允许保留的用途：
+允许用途：
 
-- 编译器内部生成的地址、索引、offset 计算。
+- 编译器内部地址、索引、offset 计算。
 - lowering 内部临时值处理。
-- 已有 legacy fallback，且必须标出后续迁移 TODO。
-- codegen 内部构造 inline builtin body 时使用的低级 instruction helper。
+- inline builtin body 生成时的低级 instruction helper。
+- 明确标注的 legacy fallback。
 
-新增用户可见 operator 时，默认路径必须是 grounding -> inline builtin。只有明确证明无法通过 grounding 表达时，才允许新增直接 opcode lowering，并在文档和测试中说明原因。
+新增用户可见 operator 时，默认路径应是 grounding -> inline builtin。只有明确证明无法通过 grounding 表达时，才允许新增直接 opcode lowering，并在文档和测试中说明。
 
-## Target Pipeline
+## 目标流水线
 
 以 `a + b` 为例：
 
 ```text
 HIR: HirBinOp("+", a, b)
-  -> semantic analysis 查询 primitive __add__
-  -> GroundingSpace.primitive_method_function(...)
+  -> semantic analysis 查询用户 overload
+  -> 无用户 overload 时查询 primitive grounding
   -> GroundedFunction(
        c_symbol="_add_int64_int64",
        kind=INLINE_PRIMITIVE,
@@ -254,633 +397,452 @@ HIR: HirBinOp("+", a, b)
 
 这个模型保留函数调用和 overload resolution 的统一语义，同时保证热路径不会退化为 runtime call。
 
-## Detailed Modification Map
+## 实施原则
 
-### Grounding Layer
+- 用户可见 primitive operator 先走语义层。
+- 用户 overload 优先，primitive inline builtin 作为 fallback。
+- 性能不能靠绕过语义层获得。
+- 语义统一不能以 runtime call 为代价。
+- inline body 缺失或优化后 residual call 残留必须失败，不允许 silent fallback。
+- generated registry 是长期入口；新增 primitive operation 优先改 `generate_basictype_ops.py`。
+- LLVM attribute 保守添加，不改变 Cy 语言语义。
+- 每完成一批 primitive 覆盖，需要更新本文档、相关流水线文档、IR 测试和 `records.md`。
 
-需要修改或维护：
+## 阶段依赖与落地顺序
 
-- `cyc/grounding/grounded.py`
-  - `GroundedFunctionKind`
-  - `InlinePolicy`
-  - `Purity`
-  - `GroundedFunction` 的 metadata 字段。
-- `cyc/grounding/grounding_space.py`
-  - 保证查询 primitive function 时保留 inline metadata。
-  - 提供枚举所有 inline primitive symbol 的入口。
-- `generate_basictype_ops.py`
-  - 由 generator 生成 primitive operation registry。
-  - generator 是新增 primitive operation 的主要入口。
+这个 TODO 的关键不是“把某个 helper inline 掉”，而是让 primitive 操作从语义层到机器码都只有一条可维护路径。推荐按下面顺序推进：
+
+1. **B0 固定覆盖面**：先枚举当前所有 `INLINE_PRIMITIVE + ALWAYS` symbol，建立 registry、inline body、O0 IR、O1+ residual check 的覆盖矩阵。
+2. **B1 稳定 metadata**：先让 `GroundedFunctionKind`、`InlinePolicy`、`Purity` 等信息从 generator 到 grounding 再到 codegen 全程不丢失。
+3. **B2 保证用户 operator 走 grounding**：用户 overload 仍然优先；无 overload 时才落到 primitive inline builtin。此阶段重点是消除用户表达式直落 numeric opcode 的语义分裂。
+4. **B3 补齐 conversion 路径**：conversion 的 signedness、float/int、truncation 规则容易出错，应在 operator 主路径稳定后统一纳入 inline builtin 模型。
+5. **B4 集中生成 inline body**：`cyc/codegen/inline_builtins.py` 成为唯一 body 入口；inline primitive 不再声明成 external runtime function。
+6. **B5 清理 runtime arithmetic 双路径**：support 只保留真正 runtime 功能；primitive arithmetic body 缺失必须编译失败，而不是链接时被 support 悄悄补上。
+7. **B6 强制 residual call 检查**：O1/O2/O3 后扫描所有 inline primitive symbol，发现残留 call 或 invoke 就失败。
+8. **B7 固化文档和扩展流程**：把 numeric opcode 的允许用途和新增 primitive 的流程写入流水线文档，避免后续回到 ad-hoc 分支。
+
+跨阶段必须维护的不变量：
+
+- 用户可见 primitive operator 的语义入口是 overload resolution / grounding，不是 MIR numeric opcode。
+- 优化后的热路径不能残留 `_add_*`、`_sub_*`、`_mul_*`、`_div_*`、`_truncdiv_*`、`_mod_*` 等 inline primitive call 或 invoke。
+- `Opcode.ADD/SUB/...` 仍可用于编译器内部低级 IR 构造，但新增用户语义路径时必须说明为什么不能走 grounding。
+- runtime support function 不能因为名字像 builtin 就被标成 inline primitive；IO、容器、分配、字符串复杂处理和异常 runtime 必须保持 runtime 边界。
+- 每次新增或修改 primitive metadata、inline body、residual checker，都要补测试并更新 `records.md`。
+
+## 详细修改计划
+
+### B0. 固定当前覆盖面
+
+前因后果：当前已有 arithmetic/comparison/bitwise/shift 的迁移基础。如果没有覆盖清单，后续容易出现某个 primitive 回到 runtime call。
+
+主要修改文件：
+
 - `cyc/grounding/primitive_types.py`
-  - 作为 generated registry，避免长期手写维护。
-
-### HIR Semantic Layer
-
-需要修改或维护：
-
-- `cyc/hir/semantic_analysis/operator_calls.py`
-  - primitive operator 和用户 overload 走同一套解析框架。
-  - 用户 overload 优先；无用户 overload 时选择 primitive inline builtin。
-- `cyc/hir/semantic_analysis/expressions.py`
-  - 将表达式类型推导结果绑定到 grounded function。
-- `cyc/hir/semantic_analysis/call_resolution.py`
-  - 确保 primitive builtin 与普通函数调用解析之间的边界明确。
-
-### MIR Lowering Layer
-
-需要修改或维护：
-
-- `cyc/mir/expressions.py`
-  - 用户 primitive operator 生成 `Opcode.CALL` 到 grounded inline builtin。
-- `cyc/mir/expr_utils.py`
-  - 避免新增用户 operator 直落 numeric opcode。
-- `cyc/mir/type_helpers.py`
-  - conversion lowering 需要通过 grounded inline builtin 表达。
-- `cyc/mir/call_builtins.py`
-  - 内建函数、primitive helper、runtime helper 的分界要显式。
-
-### LLVM Codegen Layer
-
-需要修改或维护：
-
 - `cyc/codegen/inline_builtins.py`
-  - 所有 inline primitive body 的唯一生成入口。
-  - 根据 symbol/type/op metadata 选择 LLVM 指令。
-- `cyc/codegen/externs.py`
-  - inline primitive 不声明为 external runtime function。
-- `cyc/codegen/calls.py`
-  - 普通 CALL 到 inline primitive 在 O0 可保留 call，但必须指向 internal alwaysinline body。
-- `cyc/codegen/values.py`
-  - conversion、scalar value materialization 不绕过 inline builtin 边界。
 - `cyc/optimization.py`
-  - O1+ 后检查 inline primitive call 残留。
-
-### Runtime Support Layer
-
-需要修改或维护：
-
-- `support/basic_types.cpp`
-  - 不再承载 arithmetic runtime helper。
-- `support/basic_types.hpp`
-  - 只保留 runtime 需要的类型和 helper 声明。
-- `support/basic_types_arith.hpp`
-  - 迁移完成后删除或保持不存在。
-- `support/support.ll`
-  - 不应要求 `_add_*`、`_sub_*` 等 arithmetic helper。
-- `cyc/support.py`
-  - support 链接链路不再依赖 primitive arithmetic C++ body。
-
-## First Implementation Slice
-
-为了让这项重构可控，建议下一轮实施按下面的最小闭环推进：
-
-1. **锁定 metadata 模型**
-   - 审计 `GroundedFunction` 是否完整记录 `kind`、`inline_policy`、`purity`、`c_symbol`。
-   - 确认 `GroundingSpace` 查询和枚举不会丢失这些 metadata。
-   - 给 runtime support function 与 inline primitive 的区分增加单元测试。
-
-2. **覆盖最热 primitive**
-   - 优先覆盖 Fibonacci 和常见 tight loop 中的 `+`、`-`、`*`、比较、`//`、`%`。
-   - 其次覆盖 bitwise、shift 和 scalar conversion。
-   - 每个 symbol 都要有 inline body、O0 IR 形状测试和 O1+ residual call 测试。
-
-3. **清理 runtime arithmetic 双路径**
-   - 确认 `support/` 不再提供 arithmetic helper 的主要实现。
-   - `externs` 不应把 inline primitive 声明成 external runtime function。
-   - support 链接失败不能靠重新加 C++ arithmetic helper 解决；应修 inline body 或 symbol registration。
-
-4. **建立优化后强制检查**
-   - 从 grounding registry 收集所有 `INLINE_PRIMITIVE + ALWAYS` symbol。
-   - O1/O2/O3 后扫描 IR，若仍有 call 直接失败。
-   - 错误信息必须包含 opt level 和残留 symbol，便于定位。
-
-5. **用 Fibonacci 和 IR grep 作为哨兵**
-   - `./cy ir -O3 fibonacci.cy` 的热路径不应出现 `_add_int64_int64`、`_sub_int64_int64`、`_mul_*`、`_div_*` 残留 call。
-   - 若性能回退，先查是否 residual call 或异常 ABI 又进入热路径。
-
-这个 slice 完成后，新增 primitive 的扩展方式应固定为：更新 generator metadata，补 `inline_builtins.py` body，补 IR 测试，补 residual call 检查。
-
-## File-Level Implementation Order
-
-这一节把 grounding / inline builtin 的修改拆成可执行顺序。核心原则是：先让语义 metadata 稳定，再移动 lowering，最后用 IR 检查锁住优化结果。
-
-### Step 1: Stabilize Grounding Metadata
-
-先让 registry 可以准确表达“这是 runtime support function”还是“这是必须 inline 的 primitive builtin”。
-
-- `cyc/grounding/grounded.py`
-  - 固定 `GroundedFunctionKind`、`InlinePolicy`、`Purity`。
-  - `GroundedFunction` 必须携带 `kind`、`inline_policy`、`purity`、`c_symbol`。
-  - runtime support function 默认不能被误标为 inline primitive。
-- `generate_basictype_ops.py`
-  - primitive operation 的 inline metadata 从 generator 产生。
-  - 新增 primitive 时优先改 generator，而不是长期手写 generated file。
-- `cyc/grounding/primitive_types.py`
-  - 作为 generated registry 保存 metadata。
-  - 如果短期手动补丁不可避免，需要在 `records.md` 标出后续回归 generator 的 TODO。
-- `cyc/grounding/grounding_space.py`
-  - 查询 primitive function 时保留完整 metadata。
-  - 提供枚举所有 `INLINE_PRIMITIVE + ALWAYS` symbol 的入口，供 codegen 和优化检查使用。
-
-阶段验收：
-
-- `print`、分配、字符串复杂 helper、容器 helper 保持 runtime kind。
-- `+`、`-`、`*`、比较、位运算、shift、基础 conversion 可被标记为 inline primitive。
-- 单元测试能断言 metadata 不丢失。
-
-### Step 2: Keep HIR Semantics Unified
-
-这一阶段处理“语义层为什么是函数”的问题。
-
-- `cyc/hir/semantic_analysis/operator_calls.py`
-  - 用户 overload 继续优先。
-  - 无用户 overload 时，primitive operator 解析到对应 grounded inline builtin。
-  - 不在 HIR 层为 primitive operator 引入新的 opcode 特判。
-- `cyc/hir/semantic_analysis/expressions.py`
-  - 表达式类型推导使用 grounded function 的 return type。
-  - conversion 语义如果需要走 inline builtin，也应在这里保留可追踪 metadata。
-- `cyc/hir/semantic_analysis/call_resolution.py`
-  - 明确普通函数调用、runtime builtin、inline primitive builtin 的边界。
-
-阶段验收：
-
-- 用户重载 `__add__` 等仍然优先于 primitive fallback。
-- primitive fallback 的目标能在 HIR/typed expression 中追踪到 `GroundedFunction`。
-- 错误信息仍以用户源码 operator 为中心，而不是泄漏内部 symbol。
-
-### Step 3: Lower User Primitive Operators To MIR Calls
-
-这一阶段处理“不要直接 ground 到 opcode”的要求。
-
-- `cyc/mir/expressions.py`
-  - 用户可见 primitive operator lower 为 `Opcode.CALL` 到 grounded inline builtin。
-  - 保留 source span / debug 信息，便于后续诊断 residual call。
-- `cyc/mir/expr_utils.py`
-  - 删除或限制用户 primitive operator 直落 `Opcode.ADD/SUB/...` 的分支。
-  - 内部地址、索引、offset 计算仍可使用 numeric opcode，但要和用户表达式路径分开。
-- `cyc/mir/type_helpers.py`
-  - scalar conversion 尽量通过 inline primitive metadata 表达。
-  - 如果某类 conversion 暂不能迁移，需要明确留 TODO 和测试保护。
-
-阶段验收：
-
-- 代表性 arithmetic/comparison/bitwise/shift 表达式在 MIR 中是 grounded call。
-- 用户可见 primitive operator 不新增直接 numeric opcode path。
-- 内部 helper 仍可生成 numeric opcode，不影响编译器自身构造 IR。
-
-### Step 4: Emit Internal Always-Inline LLVM Bodies
-
-这一阶段处理“语义上是调用，机器码上不是调用”的关键。
-
-- `cyc/codegen/inline_builtins.py`
-  - 所有 inline primitive body 的唯一入口。
-  - 按 symbol/type/op 生成 internal function definition。
-  - 使用保守 LLVM attribute：`alwaysinline`、`readnone`、`willreturn`、必要时 `nounwind`。
-- `cyc/codegen/externs.py`
-  - inline primitive 不声明成 external runtime function。
-  - runtime support function 继续走 external declaration。
-- `cyc/codegen/calls.py`
-  - MIR `Opcode.CALL` 到 inline primitive 时，目标必须是 internal body。
-  - O0 可保留 call 形状，但 call target 必须是 internal alwaysinline definition。
-- `cyc/codegen/llvm_gen.py`
-  - 编译单元生成前收集所需 inline primitive definitions。
-  - 缺失 inline body 时直接报编译错误，不 silent fallback。
-
-阶段验收：
-
-- O0 IR 中能看到 `_add_int64_int64` 等 internal `alwaysinline` body。
-- `extern` 声明中不出现这些 inline primitive。
-- 缺失 body 的 primitive 会产生明确错误。
-
-### Step 5: Remove Runtime Arithmetic Double Path
-
-这一阶段清理旧实现，避免未来维护两套来源。
-
-- `support/basic_types.cpp`
-  - 不再维护 primitive arithmetic 的主要实现。
-- `support/basic_types_arith.hpp`
-  - 迁移完成后保持删除状态，或只作为历史文件不再被 include。
-- `support/support.ll`
-  - 不要求链接 `_add_*`、`_sub_*`、`_div_*` 等 arithmetic runtime helper。
-- `cyc/support.py`
-  - support build/link path 不再依赖 arithmetic helper object。
-
-阶段验收：
-
-- support 重新构建后不需要旧 arithmetic helper。
-- 如果移除 inline body，编译失败发生在 inline builtin 检查，而不是链接期找不到 runtime symbol。
-- 文档说明 `support/` 只承载真正 runtime state 相关功能。
-
-### Step 6: Enforce Optimized IR Cleanliness
-
-最后用优化后检查防止性能回归。
-
-- `cyc/optimization.py`
-  - 从 `GroundingSpace` 或 registry 收集所有 `INLINE_PRIMITIVE + ALWAYS` symbol。
-  - O1/O2/O3 后扫描 IR 中是否仍存在对这些 symbol 的 call。
-  - 发现残留时抛出明确错误，包含 opt level、symbol、可能的 function name。
-- `cyc/compiler.py`
-  - 把 residual call 检查接入 CLI 编译路径。
 - `tests/integration/test_optimization_cli.py`
-  - 增加正向测试：Fibonacci / arithmetic tight loop 不残留 primitive call。
-  - 增加负向测试：模拟 inline 失败时能报错。
-
-阶段验收：
-
-- `./cy ir -O3 fibonacci.cy` 中不出现 `_add_int64_int64`、`_sub_int64_int64`、`_mul_*`、`_div_*`、`_mod_*` call。
-- O1/O2/O3 都执行 residual call 检查。
-- O0 保持可调试，但不作为性能验收目标。
-
-### Step 7: Document The Permanent Extension Path
-
-完成第一批迁移后，文档要让后续新增 primitive 有固定路径。
-
-- 新增 primitive operation 的顺序：
-  - 修改 `generate_basictype_ops.py` metadata。
-  - 重新生成或同步 `cyc/grounding/primitive_types.py`。
-  - 在 `cyc/codegen/inline_builtins.py` 添加 LLVM body。
-  - 添加 MIR/IR 测试。
-  - 添加 O1+ residual call 检查覆盖。
-- 不适合 inline 的 builtin 必须说明原因：
-  - 依赖 IO。
-  - 依赖 allocator/runtime state。
-  - 可能需要复杂异常语义。
-  - 语义不稳定。
-
-阶段验收：
-
-- `docs/compiler-pipeline.md` 记录 grounding -> inline builtin -> optimizer 的新流水线。
-- `docs/mir.md` 记录 `Opcode.ADD/SUB/...` 的内部用途边界。
-- `records.md` 记录最终 Fibonacci IR/perf 验证结果。
-
-## Implementation Plan
-
-### Phase 1: Formalize `GroundedFunction` Metadata
-
-目的：让 grounding 层明确区分 runtime support function、inline primitive、未来 intrinsic。
 
 修改计划：
 
-- `cyc/grounding/grounded.py`
-  - 定义或完善：
-
-```python
-class GroundedFunctionKind(Enum):
-    RUNTIME = "runtime"
-    INLINE_PRIMITIVE = "inline_primitive"
-
-class InlinePolicy(Enum):
-    DEFAULT = "default"
-    ALWAYS = "always"
-    NEVER = "never"
-
-class Purity(Enum):
-    UNKNOWN = "unknown"
-    READNONE = "readnone"
-    READONLY = "readonly"
-```
-
-- `GroundedFunction` 字段应明确包含：
-  - `c_symbol`
-  - `kind`
-  - `inline_policy`
-  - `purity`
-  - `support_source` 或等价 runtime 来源信息。
-- `cyc/grounding/grounding_space.py`
-  - `all_grounded_functions()` 能枚举 inline primitive。
-  - 查询结果不丢失 inline metadata。
-- `generate_basictype_ops.py`
-  - 由 generator 决定哪些 primitive op 是 inline primitive。
-  - 禁止手写修改 generated `primitive_types.py` 作为长期方案。
+- 枚举所有 `INLINE_PRIMITIVE + ALWAYS` symbol。
+- 建立覆盖矩阵：
+  - registry metadata。
+  - MIR grounded call。
+  - O0 internal `alwaysinline` body。
+  - O1+ no residual call。
+- 对当前未覆盖但已标记 inline 的 symbol 选择补 body 或取消 inline 标记。
 
 验收：
 
-- inline primitive 和 runtime function 在 registry 中可区分。
-- generated file 可重复生成，diff 稳定。
-- `print`、容器、字符串复杂 helper、内存分配等 runtime function 不会被误标记。
+- 每个已登记 inline primitive 都能对应到 inline body。
+- 每个已登记 inline primitive 至少有一类 IR 测试覆盖。
+- residual checker 使用 registry 枚举，而不是只写死几个 symbol。
 
-交付物：
+### B1. 稳定 grounding metadata
 
-- `GroundedFunctionKind`、`InlinePolicy`、`Purity` 的稳定定义。
-- primitive registry 中 runtime function 与 inline primitive 的可测试区分。
-- generator 输出稳定性测试或最小 diff 检查。
+前因后果：如果 `GroundedFunction` 不能稳定区分 runtime support 和 inline primitive，后端只能靠 symbol 名称猜，维护性会变差。
 
-### Phase 2: Route User Primitive Operators Through Grounding
+主要修改文件：
 
-目的：用户写出的 primitive operator 不再绕过 grounding。
+- `cyc/grounding/grounded.py`
+- `cyc/grounding/grounding_space.py`
+- `generate_basictype_ops.py`
+- `cyc/grounding/primitive_types.py`
 
-修改入口：
+修改计划：
+
+- 固定 `GroundedFunctionKind`：
+  - runtime support。
+  - inline primitive。
+  - 其它必要类别。
+- 固定 `InlinePolicy`：
+  - none/default。
+  - always。
+  - 后续可扩展 hint。
+- 固定 `Purity` 或等价 metadata，用于 LLVM attribute。
+- generator 负责输出 primitive operation metadata。
+- `GroundingSpace` 查询和枚举必须保留 metadata。
+- 增加测试，防止 `print`、容器、字符串复杂 helper 被误标 inline。
+
+验收：
+
+- primitive scalar ops 可枚举为 `INLINE_PRIMITIVE + ALWAYS`。
+- runtime support function 不会进入 inline primitive 集合。
+- metadata 从 generator 到 codegen 不丢失。
+
+### B2. 保证用户 operator 走 grounding
+
+前因后果：直接 lower 到 `Opcode.ADD/SUB/...` 性能好但绕开 overload/grounding；这是这个 TODO 要避免的核心问题。
+
+主要修改文件：
 
 - `cyc/hir/semantic_analysis/operator_calls.py`
 - `cyc/hir/semantic_analysis/expressions.py`
+- `cyc/hir/semantic_analysis/call_resolution.py`
 - `cyc/mir/expressions.py`
 - `cyc/mir/expr_utils.py`
 
-覆盖范围：
+修改计划：
 
-- arithmetic：
-  - `+`
-  - `-`
-  - `*`
-  - `/`
-  - `//`
-  - `%`
-- comparison：
-  - `==`
-  - `!=`
-  - `<`
-  - `<=`
-  - `>`
-  - `>=`
-- bitwise / shift：
-  - `&`
-  - `|`
-  - `^`
-  - `<<`
-  - `>>`
-- conversion：
-  - integer widening/narrowing。
-  - signed/unsigned conversion。
-  - int/float conversion。
-  - float widening/narrowing。
-
-实现要求：
-
-- 类型推导阶段使用 `GroundedFunction.return_type`。
-- MIR lowering 对用户 primitive operator 生成 `Opcode.CALL` 到 grounded inline builtin。
-- 用户 operator overload 继续优先走 overload resolution。
-- 只有编译器内部 helper 可在必要时直接使用 numeric opcode。
+- 用户 overload 继续优先。
+- 无用户 overload 时选择 primitive grounded inline builtin。
+- HIR/typed expression 保留 resolved grounded function 信息。
+- MIR 对用户 primitive operator 生成 `Opcode.CALL` 到 grounded symbol。
+- 限制用户 primitive operator 直落 numeric opcode 的旧分支。
+- 错误信息仍以源码 operator 为中心，不泄漏内部 symbol。
 
 验收：
 
-- primitive operator 的类型推导和用户 overload 的路径一致。
-- 代表表达式在 MIR 中表现为 grounded call。
-- 不再新增用户 primitive operator 到 opcode 的直接分支。
+- 用户 `__add__`、`__lt__` 等 overload 优先级不变。
+- 代表性 arithmetic/comparison/bitwise/shift 在 MIR 中可追踪为 grounded call。
+- 新增用户 primitive operator 不新增直接 numeric opcode path。
 
-交付物：
+### B3. 补齐 conversion inline 路径
 
-- arithmetic/comparison/bitwise/shift/conversion 的 grounded call 覆盖。
-- 用户 overload 优先级测试。
-- MIR 层确认用户 primitive operator 不直接生成 numeric opcode 的回归测试。
+前因后果：conversion 的 signedness、float、truncation 规则最容易出现 ad-hoc lowering，应和 operator 一样纳入统一 metadata 和测试。
 
-### Phase 3: Generate Inline LLVM Builtin Bodies Centrally
+主要修改文件：
 
-目的：所有 inline primitive 的 LLVM body 都由一个模块生成，避免散落实现。
+- `cyc/mir/type_helpers.py`
+- HIR conversion 相关模块
+- `cyc/codegen/inline_builtins.py`
+- `tests/integration/test_optimization_cli.py`
 
-修改入口：
+修改计划：
+
+- 明确哪些 conversion 是 inline primitive：
+  - integer widening/narrowing。
+  - signed/unsigned conversion。
+  - int/float conversion。
+  - float widen/narrow。
+- conversion lowering 尽量通过 grounded inline builtin 表达。
+- 对暂不迁移的 conversion 明确原因和 TODO。
+- 在 inline body 中选择正确 LLVM instruction：
+  - `sext`、`zext`、`trunc`。
+  - `sitofp`、`uitofp`。
+  - `fptosi`、`fptoui`。
+  - `fpext`、`fptrunc`。
+
+验收：
+
+- IR 测试覆盖上述 conversion。
+- conversion 不留下 runtime call。
+- signedness 语义与 `docs/grammar.md` 一致。
+
+### B4. 集中生成 LLVM inline body
+
+前因后果：如果 inline body 分散在 codegen 多处，新增 primitive 时很难保证 body、extern、优化检查一致。
+
+主要修改文件：
 
 - `cyc/codegen/inline_builtins.py`
 - `cyc/codegen/llvm_gen.py`
 - `cyc/codegen/externs.py`
 - `cyc/codegen/calls.py`
-- `cyc/codegen/values.py`
 
-实现计划：
+修改计划：
 
-- `inline_builtins.py` 根据 `GroundedFunction` 生成 internal function。
-- inline builtin 的 function name 与 grounding `c_symbol` 一一对应。
-- function attributes 依据语义添加：
-  - `alwaysinline`
-  - `readnone` 或等价 attribute。
-  - `willreturn`。
-  - `nounwind`，仅限确定不会抛异常的 primitive。
-- arithmetic lowering：
-  - 根据 Cy 类型规则选择 signed/unsigned 指令。
-  - `/`、`//`、`%` 区分 float div、signed div、unsigned div。
-- comparison lowering：
-  - int signedness 决定 `icmp` predicate。
-  - float 使用符合 Cy 语义的 `fcmp` predicate。
-- conversion lowering：
-  - `sext`
-  - `zext`
-  - `trunc`
-  - `sitofp`
-  - `uitofp`
-  - `fptosi`
-  - `fptoui`
-  - `fpext`
-  - `fptrunc`
-
-错误处理：
-
-- inline primitive 不走 external runtime declaration。
-- 如果 inline body 不支持某个 `GroundedFunction`，编译器应明确报错。
-- 不允许静默 fallback 到 external call。
+- `inline_builtins.py` 作为唯一 body 生成入口。
+- inline primitive 生成 internal function definition。
+- 添加保守 LLVM attribute：
+  - `alwaysinline`。
+  - `readnone` / `willreturn`。
+  - 语义确定时才加 `nounwind`。
+- inline primitive 不声明为 external runtime function。
+- body 缺失时报明确编译错误。
+- O0 可保留 call 形态，但 target 必须是 internal `alwaysinline` definition。
 
 验收：
 
-- O0 IR 中可看到 internal `alwaysinline` definition。
-- support 链接后不依赖旧 arithmetic C++ support。
-- conversion 的 signedness 有 IR 测试覆盖。
+- O0 IR 可见 internal `alwaysinline` body。
+- external declarations 中不出现 inline primitive。
+- 缺 body 不会 silent fallback 到 runtime declaration。
 
-交付物：
+### B5. 清理 runtime arithmetic 双路径
 
-- `cyc/codegen/inline_builtins.py` 中的集中 body generator。
-- 每一类 primitive 的最小 IR 测试。
-- 不支持 inline body 时的明确编译错误。
+前因后果：如果 support 仍提供 arithmetic helper，后续链接问题可能被“补回 runtime call”掩盖，破坏性能目标。
 
-### Phase 4: Split Runtime Support From Inline Primitive Support
-
-目的：清理旧 runtime arithmetic support，减少双路径维护成本。
-
-修改入口：
+主要修改文件：
 
 - `support/basic_types.cpp`
 - `support/basic_types.hpp`
-- `support/basic_types_arith.hpp`
 - `support/support.ll`
 - `cyc/support.py`
-- `cyc/codegen/externs.py`
 
-实现计划：
+修改计划：
 
-- 移除 arithmetic runtime helper 的 C++ 实现和 include。
-- runtime support 只保留无法 inline 或不应 inline 的功能：
-  - `print`
-  - 内存分配。
+- support 只保留真正 runtime 功能：
+  - IO。
+  - 分配/释放。
   - 容器。
   - 字符串复杂处理。
-  - 文件、时间、环境相关函数。
-- inline primitive body 只由 Python/LLVM codegen 生成。
-- 文档明确 `support/` 是 runtime support，不再承担 primitive arithmetic body。
+  - Unicode。
+  - runtime exception。
+- primitive arithmetic 不再由 C++ support body 承担。
+- 如果某 inline primitive body 缺失，应在编译期失败，而不是链接期靠 support 补上。
 
 验收：
 
-- support rebuild 后无旧 arithmetic helper。
-- 旧 `_add_int64_int64` 不再作为 external runtime function 声明。
-- 全量测试通过。
+- support rebuild 不依赖 `_add_*`、`_sub_*`、`_mul_*` 等 arithmetic runtime body。
+- 删除 inline body 会触发明确错误。
+- 热路径不会因为 support symbol 存在而悄悄退回 runtime call。
 
-交付物：
+### B6. 强制优化后无 residual call
 
-- support runtime 中只保留真正需要 runtime state 的 helper。
-- arithmetic helper 不再由 C++ header/body 提供。
-- `cyc/support.py` 和 support link path 不依赖旧 arithmetic object。
+前因后果：`alwaysinline` 是意图，不是回归防线。必须用 optimized IR 检查锁住结果。
 
-### Phase 5: Enforce Inline Result After Optimization
-
-目的：inline primitive 一旦残留为 call，要被立即发现。
-
-修改入口：
+主要修改文件：
 
 - `cyc/optimization.py`
 - `cyc/compiler.py`
 - `tests/integration/test_optimization_cli.py`
 
-实现计划：
+修改计划：
 
-- 从 grounding registry 收集所有 `INLINE_PRIMITIVE + ALWAYS` 的 symbol。
-- O1/O2/O3 优化后扫描 LLVM IR。
-- 如果仍存在对这些 symbol 的普通 call，抛出编译器错误或测试失败。
-- O0 允许残留 call，便于 debug；但文档中明确 O0 不作为性能验收目标。
-- error message 输出残留 symbol 和 opt level。
+- 从 `GroundingSpace` 或 registry 收集所有 `INLINE_PRIMITIVE + ALWAYS` symbol。
+- O1/O2/O3 后扫描 IR。
+- 如果残留 call，报错信息包含：
+  - opt level。
+  - symbol。
+  - 可能的 source/debug 信息。
+- 测试覆盖 arithmetic、comparison、division/modulo、bitwise、shift、conversion。
 
 验收：
 
-- O1+ 编译代表程序不残留 inline primitive call。
-- 故意移除 `alwaysinline` 或跳过优化时测试能失败。
-- 失败信息可定位到具体 symbol。
+- `./cy ir -O3 fibonacci.cy` 无 `_add_*`、`_sub_*`、`_mul_*`、`_div_*`、`_truncdiv_*`、`_mod_*` residual call。
+- 人为制造 inline body 缺失或禁用 inline 时，测试失败。
 
-交付物：
+建议命令：
 
-- 从 grounding registry 收集 inline primitive symbol 的扫描逻辑。
-- O1/O2/O3 的 residual call 测试。
-- 面向用户或开发者的清晰错误信息。
+```bash
+./cy ir -O3 fibonacci.cy | rg '_add_int64_int64|_sub_int64_int64|_mul_int64_int64|_div_|_truncdiv_|_mod_'
+python -m unittest tests.integration.test_optimization_cli
+```
 
-### Phase 6: Keep Opcode Boundary Explicit
+### B7. 固化 opcode 边界和扩展流程
 
-目的：保留 MIR numeric opcode 的内部用途，但防止它再次成为用户 primitive operator 的默认路径。
+前因后果：`Opcode.ADD/SUB/...` 仍有内部用途。需要文档和测试防止它重新变成用户 primitive 默认路径。
 
-修改入口：
+主要修改文件：
 
-- `cyc/mir/expressions.py`
-- `cyc/mir/expr_utils.py`
-- `cyc/codegen/numeric.py`
 - `docs/compiler-pipeline.md`
 - `docs/mir.md`
+- `docs/architecture.md`
+- `cyc/mir/*`
+- `tests/integration/test_optimization_cli.py`
 
-实现计划：
+修改计划：
 
-- 文档列出 `Opcode.ADD/SUB/...` 的允许用途：
-  - 编译器内部地址/索引计算。
-  - lowering 生成的临时 arithmetic。
-  - 尚未迁移的 legacy fallback，需标 TODO。
-- 用户可见 primitive operator 必须优先走 grounded inline builtin。
-- 新增直接 opcode lowering 时需要说明为什么不能走 grounding。
+- 文档列出 numeric opcode 的允许用途。
+- 文档明确用户 primitive operator 默认路径是 grounding -> inline builtin。
+- 新增 primitive 的开发流程写入文档：
+  1. 改 generator metadata。
+  2. 重新生成 registry。
+  3. 补 inline body。
+  4. 补 MIR/IR 测试。
+  5. 补 residual check。
+- 对 legacy fallback 标注 TODO 和迁移目标。
 
 验收：
 
-- 搜索用户表达式 lowering 路径，不存在新的 primitive operator opcode 特判。
-- 文档说明清楚 opcode 与 grounded builtin 的边界。
+- 新增 primitive 的路径清晰且测试可复制。
+- 文档不再描述 primitive arithmetic 由 support C++ helper 承担。
+- code review 时能直接判断某个 numeric opcode 用途是否越界。
 
-交付物：
+## 首轮落地切片
 
-- `docs/compiler-pipeline.md` 和 `docs/mir.md` 中的边界说明。
-- 新增 opcode 使用点必须能在注释或测试中说明用途。
-- 对用户 primitive operator lowering 的结构性测试。
+首轮目标不是一次性重写所有 primitive lowering，而是先建立一条可验证的主路径：metadata 能枚举，用户 operator 能 ground 到 inline builtin，LLVM 能生成 internal `alwaysinline` body，O1+ 后 residual call 检查能兜住回归。
 
-### Phase 7: Expand Coverage Conservatively
+### Slice 1. Inline primitive 覆盖矩阵
 
-目的：第一批 arithmetic/comparison 稳定后，再纳入更多可内联 builtin。
+目标：
 
-候选：
+- 所有 `INLINE_PRIMITIVE + ALWAYS` symbol 都能从 registry 枚举。
+- 每个 symbol 都有明确的 LLVM inline body 或明确不应标记 inline。
+- residual checker 不依赖手写少数 symbol 列表。
 
-- bool operator。
-- 部分 pointer/ref 辅助操作。
-- 小型 primitive helper。
-- 语义稳定后的部分 intrinsic。
+修改重点：
 
-不建议纳入：
+- `cyc/grounding/grounded.py`：固定 kind、inline policy、purity 等字段。
+- `cyc/grounding/primitive_types.py`：确保 primitive registry 带完整 metadata。
+- `cyc/grounding/grounding_space.py`：提供稳定枚举接口。
+- `cyc/codegen/inline_builtins.py`：以 registry symbol 为准生成 body。
+- `cyc/optimization.py`：从 registry 获取需要检查的 always-inline symbol。
 
-- `print`。
-- 文件、时间、随机数等 IO 或环境相关函数。
-- 容器分配、hash table 操作、字符串复杂处理。
-- 可能抛异常且需要 runtime 状态的复杂 helper。
+完成条件：
 
-每新增一类 inline primitive，都必须同时添加：
+- arithmetic、comparison、bitwise、shift、基础 conversion 都出现在覆盖矩阵中。
+- `print`、`range`、容器、字符串复杂操作、异常 runtime 不进入 inline primitive 集合。
+- 增加一个 inline primitive 时，缺 body 或 residual call 会被测试发现。
 
-- grounding metadata。
-- inline LLVM body。
-- IR 级测试。
-- O1+ 后无残留 call 检查。
-- 文档说明。
+### Slice 2. 用户 operator 统一走 grounding
 
-交付物：
+目标：
 
-- 新增 primitive 的 metadata、body、IR test 三件套。
-- 对不适合 inline 的 builtin 保留 runtime support 的理由说明。
-- 维护一个已覆盖/未覆盖 primitive operation 列表。
+- 用户可见 `+`、`-`、`*`、`/`、`//`、`%`、比较、位运算、shift 的默认 primitive fallback 走 grounding。
+- 用户 overload 仍然优先。
+- MIR 中用户 primitive operator 表达为 grounded call，而不是直接由表达式 lowering 生成 numeric opcode。
 
-## Implementation Tracking Checklist
+修改重点：
 
-- [ ] `GroundedFunction` metadata 能区分 runtime support、inline primitive 和未来 intrinsic。
-- [ ] generator 能稳定产出 primitive inline metadata。
-- [ ] arithmetic operator 通过 grounding 进入 MIR call。
-- [ ] comparison operator 通过 grounding 进入 MIR call。
-- [ ] bitwise / shift operator 通过 grounding 进入 MIR call。
-- [ ] scalar conversion 通过 grounding 或等价 inline primitive metadata 表达。
-- [ ] 用户 overload 优先级不被 primitive inline builtin 破坏。
-- [ ] `cyc/codegen/inline_builtins.py` 覆盖所有已登记 inline primitive。
-- [ ] inline primitive 不被声明为 external runtime function。
-- [ ] `support/` 中不再维护 primitive arithmetic runtime body。
-- [ ] O1/O2/O3 后扫描残留 inline primitive call。
-- [ ] IR 测试覆盖 signed/unsigned integer、float、conversion、comparison。
-- [ ] MIR opcode 边界写入 `docs/compiler-pipeline.md` 和 `docs/mir.md`。
-- [ ] Fibonacci 和 arithmetic tight loop 无 `_add_*`、`_sub_*`、`_div_*` 残留 call。
+- `cyc/hir/semantic_analysis/operator_calls.py`：operator resolution 先查用户 overload，再查 primitive grounding。
+- `cyc/hir/semantic_analysis/call_resolution.py`：保持错误诊断和 overload 候选解释以源码 operator 为中心。
+- `cyc/mir/expressions.py`：消费 HIR 上的 resolved grounded function，发出 `Opcode.CALL`。
+- `tests/integration/test_optimization_cli.py`：既检查 O0 可见 inline builtin call/body，也检查 O1+ 无 residual call。
 
-## Testing Plan
+完成条件：
 
-单元测试：
+- 用户自定义 `__add__` 等 overload 不被 primitive fallback 抢走。
+- primitive fallback 的 MIR/IR 可追踪到 `_add_int64_int64` 等 inline builtin symbol。
+- 优化后 IR 中不残留这些 symbol 的普通 call 或 invoke。
 
-- `GroundedFunction` metadata。
-- inline primitive symbol 枚举。
-- inline builtin LLVM body 生成。
-- conversion signedness。
+### Slice 3. Inline body 与 LLVM attribute
 
-集成测试：
+目标：
 
-- arithmetic。
-- comparison。
-- bitwise / shift。
-- integer conversion。
-- float conversion。
-- operator overload 与 primitive operator 共存。
+- inline primitive body 由 `cyc/codegen/inline_builtins.py` 集中生成。
+- inline primitive 不声明为 external runtime symbol。
+- LLVM attribute 保守、可解释，不改变语言语义。
 
-IR 回归测试：
+修改重点：
 
-- O0 中可见 internal `alwaysinline` definition。
-- O1+ 后不残留：
-  - `_add_*`
-  - `_sub_*`
-  - `_mul_*`
-  - `_div_*`
-  - `_truncdiv_*`
-  - `_mod_*`
-- final IR 中出现预期 primitive LLVM instruction。
-- support IR 中不再要求 arithmetic runtime helper。
+- `cyc/codegen/inline_builtins.py`：集中生成 arithmetic、comparison、bitwise、shift、conversion body。
+- `cyc/codegen/externs.py`：避免 inline primitive 被注册为 external。
+- `cyc/codegen/calls.py` / `cyc/codegen/llvm_gen.py`：调用点引用 internal definition。
+- `tests/unit/test_codegen_values.py` 或 `tests/integration/test_optimization_cli.py`：检查 `alwaysinline`、body instruction 和无 external declaration。
 
-性能测试：
+完成条件：
 
-- Fibonacci。
-- arithmetic tight loop。
-- conversion-heavy loop。
-- 小函数递归。
+- O0 IR 中 internal builtin definition 可见。
+- O1+ IR 中对应 call 消失。
+- body 缺失时报编译器错误，而不是链接到 support runtime。
 
-## Risks
+### Slice 4. Conversion 和除法语义收口
 
-- signed/unsigned 规则如果分散定义，comparison 和 conversion 容易出错。
-- LLVM attributes 使用过强可能改变语言语义。
-- O0 与 O1+ 行为不同，需要文档明确，避免误判。
-- inline body 和 grounding metadata 如果分散维护，后续新增 primitive 时容易漏测试。
-- 如果允许 silent fallback 到 external runtime call，性能回归会很难发现。
+目标：
 
-## Completion Criteria
+- conversion 不继续散落在 ad-hoc lowering 中。
+- `/`、`//`、`%` 的除零、signed overflow、trunc/floor 语义在文档和测试中固定。
+- 不因为 inline 化引入 LLVM UB。
 
-- 用户 primitive operator 默认走 grounded inline builtin。
-- O1+ 优化后不残留 primitive inline call。
-- 旧 arithmetic runtime support 从 support 链路清理。
-- IR 测试覆盖 arithmetic、comparison、conversion、bitwise、shift。
-- `docs/compiler-pipeline.md` 和 `docs/mir.md` 明确记录新流水线。
-- 后续新增 primitive operation 有清晰扩展入口：
-  - 修改 generator。
-  - 添加 inline body。
-  - 添加 IR 测试。
+修改重点：
+
+- `docs/grammar.md`：确认整数除法、取模、conversion 的用户语义。
+- `cyc/mir/type_helpers.py`：把可 inline 的 conversion 接入统一路径。
+- `cyc/codegen/inline_builtins.py`：使用正确 LLVM instruction，不随意添加 `nsw`、`nuw`、fast-math。
+- `tests/integration/test_optimization_cli.py`：覆盖 signed/unsigned、float/int、truncation 和除法/取模。
+
+完成条件：
+
+- conversion 热路径没有 runtime call。
+- 语言语义未定义或暂未稳定的 conversion 明确保守处理。
+- residual checker 覆盖 conversion inline primitive。
+
+## 修改边界
+
+以下内容不应被纳入 always-inline primitive 首轮范围：
+
+- `print`、`time`、文件、随机数、环境变量等 IO 或外部状态相关函数。
+- `range`、容器扩容、hash table、iterator object、字符串复杂处理等需要 runtime state 的功能。
+- 内存分配、释放、异常对象、catch context、module lifecycle helper。
+- 可能涉及 ownership、析构、payload cleanup 的 helper。
+- 需要平台库、locale、Unicode 复杂规则或动态错误对象的 helper。
+
+`Opcode.ADD/SUB/MUL/...` 的允许用途应保持窄边界：
+
+- 编译器内部地址、index、offset 计算。
+- inline primitive body 内部构造 LLVM 原生指令。
+- 迁移期明确标注的 legacy fallback。
+
+用户表面的 primitive operator 默认不应直接 lower 到这些 numeric opcode。若确实需要例外，必须在代码注释、本文档和测试中说明原因。
+
+## 风险与决策点
+
+- **除法语义**：`/`、`//`、`%` 必须明确整数除零、signed overflow、trunc/floor 语义后再给 inline body。
+- **溢出语义**：不要随意加 `nsw` / `nuw`，除非语言明确规定 UB 或 checked overflow。
+- **浮点语义**：不要默认加 fast-math，除非语言明确接受 NaN/Inf/rounding 行为变化。
+- **conversion 语义**：float 到 int 的越界、NaN 行为需要文档和测试。
+- **generated file 维护**：短期手改 `primitive_types.py` 可以作为过渡，但长期入口应回到 generator。
+- **runtime helper 误标**：IO、容器、字符串、分配、异常 helper 不能因为名字像 builtin 就进入 inline primitive 集合。
+
+## 验证矩阵
+
+- 优化测试：
+
+```bash
+python -m unittest tests.integration.test_optimization_cli
+```
+
+- Fibonacci IR 哨兵：
+
+```bash
+./cy ir -O3 fibonacci.cy | rg 'define i64 @fibonacci|tail call i64 @fibonacci|_add_int64_int64|_sub_int64_int64|_mul_int64_int64|_div_|_truncdiv_|_mod_'
+```
+
+- 编译器语法检查：
+
+```bash
+python -m py_compile cyc/codegen/inline_builtins.py cyc/optimization.py cyc/grounding/grounded.py cyc/grounding/grounding_space.py
+```
+
+## 完成定义
+
+这个 TODO 完成时，需要同时满足语义入口统一、LLVM body 集中、优化后无残留和扩展流程可复制四个条件。仅仅让 `_add_int64_int64` 在某个 benchmark 中消失，不等于完成。
+
+必须满足：
+
+- 用户可见 primitive operator 的默认路径是 HIR overload resolution / grounding，而不是表达式 lowering 直接生成 MIR numeric opcode。
+- 用户 overload 优先级不变；primitive inline builtin 只作为无用户 overload 时的 fallback。
+- 所有 `INLINE_PRIMITIVE + ALWAYS` symbol 都能从 registry 枚举，并且有明确 metadata、LLVM inline body、O0 body 断言和 O1/O2/O3 residual-call 检查。
+- `cyc/codegen/inline_builtins.py` 是 inline primitive body 的集中实现入口；inline primitive 不声明为 external runtime symbol。
+- support runtime 不再作为 primitive arithmetic 的主要 fallback；缺 body 或 residual call 应失败，而不是静默链接到 support。
+- conversion、division、modulo、signedness、overflow 和 float 行为在文档或测试中有明确边界，不因 inline 化引入 LLVM UB。
+- `Opcode.ADD/SUB/MUL/...` 的用途收窄到 compiler-internal 低级构造、inline body 内部或明确 legacy fallback；新增用户语义不能默认直接落 opcode。
+
+最终允许保留的 legacy direct-opcode lowering 必须有注释或文档说明：它服务哪个 compiler-internal 场景、为什么不能走 grounding、后续是否计划迁移。
+
+## 阶段记录模板
+
+每次新增或迁移一批 inline primitive，应在 `records.md` 追加记录，格式建议包含：
+
+```text
+- YYYY-MM-DD: 推进 grounding inline builtin <切片名称>：
+  - 修改范围：<generator / registry / HIR / MIR / inline_builtins / optimization>
+  - 覆盖 primitive：<arithmetic / comparison / bitwise / shift / conversion 等>
+  - IR 形态：<O0 internal alwaysinline body、O1+ no residual call>
+  - 验证命令：<optimization tests / py_compile / cy ir grep>
+  - 剩余边界：<仍为 runtime support 或 legacy opcode 的路径和原因>
+```
+
+记录重点是“metadata、语义入口、inline body、residual checker 是否形成闭环”。如果某个 symbol 因语义未稳定暂不 inline，应记录为保守边界，而不是让它混在 runtime fallback 中。
+
+## 实施检查清单
+
+- [ ] B0：列出所有 `INLINE_PRIMITIVE + ALWAYS` symbol 并建立覆盖矩阵。
+- [ ] B1：稳定 `GroundedFunction` metadata 和 generator 输出。
+- [ ] B2：用户 primitive operator 默认走 grounding，不直落 numeric opcode。
+- [ ] B3：conversion inline path 纳入统一 metadata/body/test。
+- [ ] B4：inline primitive LLVM body 集中到 `inline_builtins.py`。
+- [ ] B5：清理 runtime arithmetic 双路径。
+- [ ] B6：O1/O2/O3 residual call 检查覆盖所有 inline primitive。
+- [ ] B7：文档固化 MIR opcode 边界和新增 primitive 扩展流程。

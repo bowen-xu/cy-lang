@@ -2,11 +2,17 @@ import unittest
 
 from cyc.hir.modules import ModuleLoadError
 from cyc.hir.nodes import HirCall, HirReturn, HirVrefType
-from cyc.support import jit_execute, link_support_into_module
+from cyc.support import jit_execute, link_support_into_module, reset_jit_state
 from tests.integration.ref_model_helpers import compile_source, function, ir_block
 
 
 class VrefIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        reset_jit_state()
+
+    def tearDown(self):
+        reset_jit_state()
+
     def test_vref_annotation_controls_method_surface(self):
         module, ir = compile_source("""
             class Animal:

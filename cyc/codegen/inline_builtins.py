@@ -98,13 +98,13 @@ class InlineBuiltinCodegenMixin:
                 result = self._builder.sdiv(lhs, rhs, name="result")
         elif opcode == "add":
             lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
-            result = self._builder.fadd(lhs, rhs, name="result") if self._is_float(lhs) else self._builder.add(lhs, rhs, name="result")
+            result = self._builder.fadd(lhs, rhs, name="result") if self._is_float(lhs) else self._emit_inline_integer_arithmetic("add", lhs, rhs, grounded)
         elif opcode == "sub":
             lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
-            result = self._builder.fsub(lhs, rhs, name="result") if self._is_float(lhs) else self._builder.sub(lhs, rhs, name="result")
+            result = self._builder.fsub(lhs, rhs, name="result") if self._is_float(lhs) else self._emit_inline_integer_arithmetic("sub", lhs, rhs, grounded)
         elif opcode == "mul":
             lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
-            result = self._builder.fmul(lhs, rhs, name="result") if self._is_float(lhs) else self._builder.mul(lhs, rhs, name="result")
+            result = self._builder.fmul(lhs, rhs, name="result") if self._is_float(lhs) else self._emit_inline_integer_arithmetic("mul", lhs, rhs, grounded)
         elif opcode == "mod":
             lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
             if self._inline_type_is_unsigned(grounded.return_type):
@@ -120,8 +120,8 @@ class InlineBuiltinCodegenMixin:
             else:
                 result = self._builder.xor(lhs, rhs, name="result")
         elif opcode in {"shl", "shr"}:
-            lhs = self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0])
-            rhs = self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1])
+            lhs = self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0], grounded.return_type)
+            rhs = self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1], grounded.return_type)
             if opcode == "shl":
                 result = self._builder.shl(lhs, rhs, name="result")
             elif self._inline_type_is_unsigned(grounded.return_type):
@@ -142,6 +142,23 @@ class InlineBuiltinCodegenMixin:
                 return opcode
         raise NotImplementedError(f"Unsupported inline primitive symbol: {symbol}")
 
+    def _emit_inline_integer_arithmetic(
+        self,
+        opcode: str,
+        lhs: ll.Value,
+        rhs: ll.Value,
+        grounded: GroundedFunction,
+    ) -> ll.Value:
+        if opcode == "add":
+            result = self._builder.add(lhs, rhs, name="result")
+        elif opcode == "sub":
+            result = self._builder.sub(lhs, rhs, name="result")
+        elif opcode == "mul":
+            result = self._builder.mul(lhs, rhs, name="result")
+        else:
+            raise NotImplementedError(f"Unsupported integer arithmetic opcode: {opcode}")
+        return result
+
     def _coerce_inline_arithmetic_operands(
         self,
         lhs: ll.Value,
@@ -151,12 +168,12 @@ class InlineBuiltinCodegenMixin:
     ) -> tuple[ll.Value, ll.Value]:
         if isinstance(ret_type, (ll.FloatType, ll.DoubleType)):
             return (
-                self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0]),
-                self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1]),
+                self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0], grounded.return_type),
+                self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1], grounded.return_type),
             )
         return (
-            self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0]),
-            self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1]),
+            self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0], grounded.return_type),
+            self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1], grounded.return_type),
         )
 
     def _coerce_inline_division_operands(
@@ -167,8 +184,8 @@ class InlineBuiltinCodegenMixin:
         grounded: GroundedFunction,
     ) -> tuple[ll.Value, ll.Value]:
         return (
-            self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0]),
-            self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1]),
+            self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0], grounded.return_type),
+            self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1], grounded.return_type),
         )
 
     def _emit_inline_compare(
@@ -179,8 +196,9 @@ class InlineBuiltinCodegenMixin:
         grounded: GroundedFunction,
     ) -> ll.Value:
         compare_type = self._inline_common_numeric_type(grounded.params[0], grounded.params[1])
-        lhs = self._coerce_inline_value_to_type(lhs, compare_type, grounded.params[0])
-        rhs = self._coerce_inline_value_to_type(rhs, compare_type, grounded.params[1])
+        compare_type_name = self._inline_common_numeric_type_name(grounded.params[0], grounded.params[1])
+        lhs = self._coerce_inline_value_to_type(lhs, compare_type, grounded.params[0], compare_type_name)
+        rhs = self._coerce_inline_value_to_type(rhs, compare_type, grounded.params[1], compare_type_name)
         predicate = _COMPARE_PREDICATES[opcode]
         if isinstance(compare_type, (ll.FloatType, ll.DoubleType)):
             return self._builder.fcmp_ordered(predicate, lhs, rhs, name="result")
@@ -188,7 +206,13 @@ class InlineBuiltinCodegenMixin:
             return self._builder.icmp_unsigned(predicate, lhs, rhs, name="result")
         return self._builder.icmp_signed(predicate, lhs, rhs, name="result")
 
-    def _coerce_inline_value_to_type(self, value: ll.Value, target_type: ll.Type, source_type_name: str) -> ll.Value:
+    def _coerce_inline_value_to_type(
+        self,
+        value: ll.Value,
+        target_type: ll.Type,
+        source_type_name: str,
+        target_type_name: str | None = None,
+    ) -> ll.Value:
         if value.type == target_type:
             return value
         if isinstance(value.type, ll.IntType) and isinstance(target_type, ll.IntType):
@@ -203,7 +227,7 @@ class InlineBuiltinCodegenMixin:
                 return self._builder.uitofp(value, target_type)
             return self._builder.sitofp(value, target_type)
         if isinstance(value.type, (ll.FloatType, ll.DoubleType)) and isinstance(target_type, ll.IntType):
-            if self._inline_type_is_unsigned(source_type_name):
+            if self._inline_type_is_unsigned(target_type_name or ""):
                 return self._builder.fptoui(value, target_type)
             return self._builder.fptosi(value, target_type)
         if isinstance(value.type, ll.FloatType) and isinstance(target_type, ll.DoubleType):
@@ -218,6 +242,7 @@ class InlineBuiltinCodegenMixin:
         target_type: ll.Type,
         *,
         source_unsigned: bool = False,
+        target_unsigned: bool = False,
     ) -> ll.Value | None:
         """Emit a primitive scalar conversion, or return None when not applicable."""
         if value.type == target_type:
@@ -231,7 +256,7 @@ class InlineBuiltinCodegenMixin:
         if isinstance(value.type, ll.IntType) and isinstance(target_type, (ll.FloatType, ll.DoubleType)):
             return self._builder.uitofp(value, target_type) if source_unsigned else self._builder.sitofp(value, target_type)
         if isinstance(value.type, (ll.FloatType, ll.DoubleType)) and isinstance(target_type, ll.IntType):
-            return self._builder.fptoui(value, target_type) if source_unsigned else self._builder.fptosi(value, target_type)
+            return self._builder.fptoui(value, target_type) if target_unsigned else self._builder.fptosi(value, target_type)
         if isinstance(value.type, ll.FloatType) and isinstance(target_type, ll.DoubleType):
             return self._builder.fpext(value, target_type)
         if isinstance(value.type, ll.DoubleType) and isinstance(target_type, ll.FloatType):

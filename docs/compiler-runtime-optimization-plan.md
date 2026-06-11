@@ -16,6 +16,26 @@
 
 本文保留两个专题的总览和状态同步；实际实施时应优先更新对应专题文档，再把关键状态同步回本文和 `records.md`。
 
+## Plan Deliverables
+
+这两个 TODO 对应三个层级的文档：
+
+- `todos.md`：只记录待办摘要、背景一句话和专题计划链接，不承载详细设计。
+- `docs/zero-cost-exception-abi-plan.md`：异常 ABI 专题计划，回答“为什么显式 `ExceptionState*` 会拖慢热路径、目标 zero-cost EH 长什么样、需要改哪些模块、按什么顺序迁移、如何验收”。
+- `docs/grounding-inline-builtins-plan.md`：grounding / inline builtin 专题计划，回答“为什么 primitive operator 不能直接落 MIR opcode、为什么也不能保留 runtime call、如何通过 `GroundedFunction + alwaysinline LLVM body` 同时保证语义统一和机器码干净”。
+
+后续实际开发时，以两个专题计划作为修改清单；本文只作为总览和状态同步入口。若实现过程中发现阶段顺序、风险边界或验收方式需要调整，应先更新对应专题计划，再同步本文的 `Current Status` 和 `records.md`。
+
+## Cross-TODO Dependency
+
+这两个 TODO 相互独立，但会在同一条热路径上同时显现：
+
+- `grounding -> always-inline builtin` 解决 primitive 操作是否会退化为 runtime call 的问题。它应该先保持稳定，因为 Fibonacci、循环和数值计算样例会大量触发 `+`、`-`、比较和 conversion；如果这些操作残留 call，就会干扰 exception ABI 的性能判断。
+- `zero-cost exception ABI` 解决普通函数调用是否携带 hidden exception state 和调用后 flag check 的问题。它是更大的 ABI / runtime / control-flow 改造，实施时必须保证 primitive inline 结果不回退。
+- 最终性能验收必须同时检查两类残留：一类是 `__cy_exc_state`、`call_exc_flag`、`invoke` 等异常正常路径噪音；另一类是 `_add_*`、`_sub_*`、`_truncdiv_*`、`_mod_*` 等 inline primitive residual call。
+
+推荐实施顺序是先守住 Plan B 的 inline builtin 回归线，再继续扩大 Plan A 的 zero-cost EH 覆盖面。若某个 zero-cost EH 切片需要临时调整 primitive lowering，必须同步运行 Plan B 的 residual-call 检查，避免把性能问题从异常 ABI 转移回 primitive runtime call。
+
 ## References
 
 实施前应同时参考以下文档和代码入口：
@@ -39,16 +59,19 @@
 - 完整 zero-cost exception 尚未实现。
 - 当前已经有一个保守的 staged fast path：对无复杂 ABI 需求的简单 primitive/direct-call 函数，MIR lowering 可以选择 `ZERO_COST` mode，使函数签名不再携带 hidden `ExceptionState*`，调用点也不再追加显式异常状态参数。
 - 这个 fast path 只用于验证和保留正常路径性能收益，不是最终异常机制：
-  - 已支持一个受限的 zero-cost `try/except` 纵切：zero-cost 函数内、无 `finally`、try body 无嵌套 `try` / `break` / `continue` 时，`try` 内普通函数调用可 lower 为 `invoke`；try body 内直接 `raise BuiltinException` 可 lower 为 `MirThrowTerminator`，通过 `invoke cy_throw(...)` 进入同一 landingpad；内建异常 catch body 可正常落出，也可直接 `return`，return 前会发出 `cy_end_catch()` 关闭当前 catch context；受限用户异常 class name / constructor raise（如 `raise MyError`、`raise MyError(41)`、`raise MyError(seed())`）也可构造 heap payload 并通过 `MirThrowTerminator` 抛出；当前允许无构造器、字段默认 initializer 生成的 synthetic 无参 `__init__`，以及只做字段赋值/纯表达式的显式平凡 `__init__` 进入同一 zero-cost 路径；构造实参中的普通调用会在 active EH region 中通过 `invoke` 接入同一 landingpad。landingpad catch-all 捕获 runtime carrier exception，再通过 caught `type_id` 做 Cy-level dispatch。
-  - 该纵切已支持内建异常的 `except BuiltinException as e` 兼容 record 绑定，可从 caught exception 中读取 `message`、`type_id` 和 `payload`；受限用户异常的 `except MyError as e` 已可把 caught payload 绑定为 `ref[MyError]`，并已有 IR/executable 回归锁住读取默认字段、平凡构造器字段和构造实参调用结果（如 `e.code`）的路径；构造器体内函数调用/异常控制流、用户异常 payload record reraise 和完整 payload ownership 仍待迁移。
-  - 其它 `try/except/finally` 仍走旧显式 state ABI。
-  - 复杂对象、callable、container、vref 等路径继续保守使用旧 ABI。
+  - 已支持一个受限的 zero-cost `try/except` 纵切：zero-cost 函数内、无 `finally`、try body 无嵌套 `try` / `break` / `continue` 时，`try` 内普通函数调用可 lower 为 `invoke`；try body 内直接 `raise BuiltinException` 可 lower 为 `MirThrowTerminator`，通过 `invoke cy_throw(...)` 进入同一 landingpad；内建异常 catch body 可正常落出，也可直接 `return`，return 前会发出 `cy_end_catch()` 关闭当前 catch context；受限用户异常 class name / constructor raise（如 `raise MyError`、`raise MyError(41)`、`raise MyError(seed())`）也可构造 heap payload 并通过 `MirThrowTerminator` 抛出；当前允许无构造器、字段默认 initializer 生成的 synthetic 无参 `__init__`，只做字段赋值/纯表达式的显式平凡 `__init__`，以及构造器体内调用 zero-cost helper 的受限 `__init__` 进入同一 zero-cost 路径；构造实参中的普通调用和用户异常 payload 的 `__init__` 调用都会在 active EH region 中通过 `invoke` 接入同一 landingpad。landingpad catch-all 捕获 runtime carrier exception，再通过 caught `type_id` 做 Cy-level dispatch。
+  - 该纵切已支持内建异常的 `except BuiltinException as e` 兼容 record 绑定，可从 caught exception 中读取 `message`、`type_id` 和 `payload`；受限用户异常的 `except MyError as e` 已可把 caught payload 绑定为 `ref[MyError]`，并已有 IR/executable 回归锁住读取默认字段、平凡构造器字段、构造实参调用结果和构造器体内 zero-cost helper 调用结果（如 `e.code`）的路径；同一 catch 内 `copy = e; raise copy` 这类 payload ref alias reraise 会通过 payload 指针比较复用当前 caught exception context；构造器体内调用 explicit ABI helper 或包含复杂/未迁移 `finally` 等异常控制流时仍会保守回退旧 ABI；heap `new Class(...)` 构造器和 `new array[Class, N]()` / placement array 的元素默认构造器已从 codegen 内部普通 call 迁到 MIR EH-aware constructor call，在 zero-cost 函数中生成 `invoke`；若当前函数有本地 handler，构造失败 cleanup landing 会释放 heap object / owned array storage 或清理 placement array 前缀后重新 `cy_throw` 到原 handler；若没有本地 handler，则 cleanup-only landing 只执行本函数资源清理并用 LLVM `resume` 继续传播给调用方 handler。构造器失败时已初始化字段或已构造数组元素的精细析构、完整用户异常对象 ownership 和更一般的 payload record 传播仍待迁移。
+  - 已支持一个非常受限的 normal-only `try/finally` fast path：无 `except`、无 `raise` / `return` / `break` / `continue` / 嵌套 `try` / 循环 / 函数调用时，`try` body 和 `finally` body 会按普通顺序控制流 lower，函数签名保持干净，不生成 personality、landingpad 或旧 `ExceptionState*`。这只用于移除无需异常机制的旧 ABI。
+  - 已支持一个受限的 return-through-finally 切片：无 `except`，`finally` body 只有简单顺序语句且不调用/提前控制流时，`try` body 中的 `return` 会复用 active finally stack，在真正返回前执行 `finally`，函数仍保持 clean signature；同一受限条件下，`finally` 自己的 `return` 可覆盖 try return，`finally` 中的内建异常 `raise` 可覆盖 try return 并由调用方 zero-cost handler 捕获。带调用、用户异常 payload cleanup、复杂对象 cleanup 或嵌套控制流的 override 仍未迁移。
+  - 已支持受限 loop-exit-through-finally：无 `except`，`finally` body 只有简单顺序语句且不调用/抛异常/提前控制流时，`try` body 中的 `break` / `continue` 会在跳出或继续循环前执行 `finally`，函数仍保持 clean signature。
+  - 已支持一个受限的 unwind cleanup `try/finally` 切片：无 `except`，`finally` body 只有简单顺序语句且不调用/提前控制流时，`try` body 中的 zero-cost `raise` 或 zero-cost call unwind 会先进入 cleanup landing 执行 `finally`，再用 LLVM `resume` 继续传播到调用者或外层 handler。若 `finally` body 明确无条件 `return`、`break` / `continue` 或抛出新的 zero-cost 异常，则 cleanup landing 使用 cleanup+catch-all 形态，先进入当前 caught exception、清理旧用户异常 payload、调用 `cy_end_catch()`，再让 `finally` 的控制流覆盖旧异常。`finally` 内调用、嵌套 `try/finally`、条件式 return/break/continue/raise、复杂对象 cleanup 仍走旧显式 state ABI。
+  - 复杂对象、callable、container、vref 等路径仍是重点边界。runtime `callable[...]` 和 `vref[...]` 已被明确标记为 zero-cost fast path 的类型边界：当前 callable function type 与 vref wrapper type 都把 exception state 作为 ABI 参数，wrapper/间接调用内部仍按显式状态传播；后续必须先设计 clean dynamic-dispatch ABI，再利用已有间接 `invoke` 基础迁移。非 vref iterator protocol 已有受限 zero-cost `StopIteration` 分流：`__next__` unwind 到 iterator 专用 landingpad，`StopIteration` 进入 loop merge，其它异常进入外层 handler 或 `resume`，并由测试锁住无旧 `iter_exc_state`。受限 `variant[...]` 值可在所有成员类型都支持 zero-cost fast path 时进入 clean ABI；class value variant 的 method dispatch 已复用 EH-aware call builder，active zero-cost `try` 中会生成 caller-side `invoke`。module lifecycle 已支持受限 class module global：plain/destructible class global 的 `__cy_module_init` / `__cy_module_fini` 可保持 clean signature，constructor 在 init helper 中使用 `invoke`，constructor unwind 进入 cleanup-only landing 回滚已初始化全局并 `resume`；initializer 中调用 explicit ABI helper、复杂 class 继承/协议/vref/callable 字段等仍保守回退。
 - Plan A1 的隔离工作已启动：
   - `ExceptionLoweringMode` 已加入，当前默认仍为 `EXPLICIT_STATE`。
   - `MirFunction` 已记录 exception lowering mode。
   - 显式 state ABI 判断已集中到 helper，避免后续迁移时继续依赖裸 `uses_exception_abi` bool。
   - 迁移期已增加保守的混合 ABI 防线：zero-cost fast path 遇到显式异常 ABI callee 会回退；显式 ABI caller 的调用闭包会把可能被显式调用链触达的 throwing callee 保守纳入 explicit mode，避免 C++ carrier exception 越过旧 flag-based handler。
-  - `main` 中带本地 `try` 的场景当前仍保守使用显式 ABI，以等待 module lifecycle / entry exception-state 与 zero-cost landingpad 的完整整合。
+  - `main` 中带本地 `try` 且 module lifecycle 只包含自动 `__name__`、简单 primitive 全局初始化或受限 plain/destructible class module global 的场景已可使用 zero-cost lowering；module lifecycle call 在顶层 uncaught EH region 中会生成 `invoke`。initializer 调用 explicit ABI helper、复杂 class 继承/协议/vref/callable 字段等仍保守使用显式 ABI。
 - Plan A3 的 MIR EH model 已启动：
   - llvmlite 已确认支持 `invoke`、`landingpad`、`resume`。
   - `cyc/mir/eh.py` 已新增 EH region、landing pad、catch clause、cleanup action、invoke terminator 的数据模型。
@@ -65,7 +88,7 @@
   - `cyc/mir/expression_calls.py` 已新增 `_emit_call_or_invoke()` / `_emit_zero_cost_invoke_call()`，普通函数调用点已有统一入口，可在 active zero-cost EH region 内切换为 `MirInvokeTerminator`，无 active region 时保持普通 `Opcode.CALL`。
   - `ExceptionLoweringMixin` 已初始化 `_zero_cost_eh_region_stack`，并提供 `_zero_cost_eh_region(...)` context manager，后续 `_lower_try()` 可用受控 push/pop 管理 active EH region。
   - `compile_file()` 已改为使用 `LLVMCodeGen.generate_ir()`，避免后续 personality 注入被普通编译入口绕过。
-  - `_lower_try()` 已接入第一条真实 zero-cost `try/except` 路径：使用 `build_try_catch_layout()` 创建 landing/catch/unmatched/after CFG，用 `_zero_cost_eh_region(...)` 包住 try body，使其中函数调用自动生成 `invoke`；catch body 正常落出时发出 `cy_end_catch()` 并跳转 after block；内建异常 catch body 直接 `return` 时也会在 return 前发出 `cy_end_catch()`；unmatched block 使用 `resume` 继续传播。
+  - `_lower_try()` 已接入第一条真实 zero-cost `try/except` 路径：使用 `build_try_catch_layout()` 创建 landing/catch/unmatched/after CFG，用 `_zero_cost_eh_region(...)` 包住 try body，使其中函数调用自动生成 `invoke`；catch body 正常落出时会先清理当前 caught payload（用户异常精确 catch 走静态 cleanup，基类 catch 走动态 type-id cleanup），再发出 `cy_end_catch()` 并跳转 after block；内建异常 catch body 直接 `return` 时也会在 return 前发出 `cy_end_catch()`；unmatched block 使用 `resume` 继续传播。
   - MIR 已新增 `MirThrowTerminator`，用于表达 active EH region 内的 throw edge；codegen 会将其发射为 `invoke cy_throw(exception_object) ... unwind landing`，normal edge 进入 unreachable block，避免 direct `raise` 在本函数内绕过 landingpad。
   - 当前 runtime 仍只抛一个 C++ carrier exception，因此自动 `try` layout 的物理 landingpad 采用 catch-all clause，Cy-level 类型匹配由 caught `type_id` 的 `switch` 完成；手工 EH MIR 仍可测试 typed landingpad clause 的 IR 形状。
 - Plan A2/A4 的 runtime ABI 边界已启动：
@@ -77,7 +100,7 @@
   - 当前 `ExceptionObject` 已携带 `type_id`、`message`、`payload`。
   - runtime 侧已新增 captured exception field reader：`cy_caught_exception_type_id`、`cy_caught_exception_message_ptr`、`cy_caught_exception_message_len`、`cy_caught_exception_payload`。
   - object emission + executable link 测试已验证 `cy_begin_catch` 返回的 caught exception 可读回 throw 端写入的 `type_id`、`message` 和 `payload` 字段。
-  - 受限 zero-cost `try/except` lowering 已把这些 reader 接入 except dispatch/type matching；内建异常 `except as` 已可构造兼容 `ExceptionRecord`，内建异常 catch body 的裸 `raise`、当前 except binding `raise e`、本地 copy `ExceptionRecord` raise、built-in/null-payload `ExceptionRecord` 参数跨函数 raise 和内建 catch body 直接 `return` 已可走 zero-cost 路径；受限用户异常 class name / constructor raise 已可通过 heap payload 进入同一 `cy_throw` / catch dispatch 路径，字段默认 initializer 生成的 synthetic 无参 `__init__`、显式平凡 `__init__` 和构造实参中的普通调用可在受限条件下执行；同一受限场景下 `except MyError as e` 会把 caught payload bitcast 并绑定为 `ref[MyError]` 而不是 `ExceptionRecord`；完整用户异常对象 ownership、带调用/带异常控制流的用户构造函数 throw、用户异常 catch body return 的 payload cleanup、用户异常 payload record reraise 和 `finally` 仍待迁移。
+  - 受限 zero-cost `try/except` lowering 已把这些 reader 接入 except dispatch/type matching；内建异常 `except as` 已可构造兼容 `ExceptionRecord`，内建异常 catch body 的裸 `raise`、当前 except binding `raise e`、本地 copy `ExceptionRecord` raise、built-in/null-payload `ExceptionRecord` 参数跨函数 raise 和内建 catch body直接 `return` 已可走 zero-cost 路径；受限用户异常 class name / constructor raise 已可通过 heap payload 进入同一 `cy_throw` / catch dispatch 路径，字段默认 initializer 生成的 synthetic 无参 `__init__`、显式平凡 `__init__`、构造实参中的普通调用和构造器体内 zero-cost helper 调用可在受限条件下执行；用户异常 payload 的 `__init__` 调用、heap `new Class(...)` 构造器调用，以及 `new array[Class, N]()` / placement array 的默认元素构造器调用，已在 MIR lowering 层通过 `_emit_call_or_invoke()` 接入 zero-cost EH；构造器失败时会进入 payload/object/array cleanup landing，若本函数有本地 handler 则复制 caught exception 字段并重新 throw 到原 handler，若没有本地 handler 则纯 cleanup 后 `resume` 到调用方；placement array 构造失败不会释放外部 storage；构造器体内调用 explicit ABI helper 时会让对应构造器和 caller 回退旧 ABI；同一受限场景下 `except MyError as e` 会把 caught payload bitcast 并绑定为 `ref[MyError]` 而不是 `ExceptionRecord`；`except Exception:` / `except BaseException:` 这类无绑定基类 handler 可通过动态 payload cleanup 捕获用户异常并直接 return 或正常落出，`except Exception as e` 在 payload class 不唯一时仍保守回退；用户异常 catch body直接 `return` 和正常落出时都会在关闭 catch 前清理 caught payload；用户异常 catch body 中当前 payload ref alias 的 `raise copy` 会比较 payload 指针，若指向当前 caught payload 则生成 `MirRethrowTerminator` / `cy_rethrow`，若指向另一个用户异常对象，则先清理旧 caught payload、关闭当前 catch，再把新对象作为 payload 抛出；normal-only `try/finally`、return-through-finally、finally-return/raise override 和 loop-exit-through-finally 可在受限条件下保持 clean signature；简单 unwind `try/finally` 可通过 cleanup landing 执行 `finally` 后 `resume`，并已支持 finally 无条件 return/break/continue/raise 时清理旧用户异常 payload 后覆盖传播；完整用户异常对象 ownership、构造器失败时已初始化字段的精细析构、更一般的用户异常 payload record 传播和完整 `finally` 仍待迁移。
 - Grounding to always-inline builtin 已经启动：
   - `GroundedFunction` 已增加 inline/purity 类元数据。
   - primitive arithmetic、comparison、bitwise、shift 已通过 internal `alwaysinline` LLVM 函数表达。
@@ -86,8 +109,10 @@
   - 旧的 C++ arithmetic support header 已从 support 链接链路移除。
   - O1+ 编译和 support 链接后会检查 inline primitive call 是否残留，发现即失败。
 - 当前验证样本：
-  - `python -m unittest tests.unit.test_mir_eh tests.unit.test_codegen_eh tests.unit.test_exception_abi tests.integration.test_optimization_cli`：80 tests OK。
-  - `python -m py_compile cyc/mir/functions.py cyc/mir/exceptions.py cyc/mir/ir.py cyc/codegen/llvm_gen.py tests/unit/test_codegen_eh.py`：OK。
+  - `python -m unittest tests.unit.test_mir_eh tests.unit.test_codegen_eh tests.unit.test_exception_abi tests.integration.test_optimization_cli`：103 tests OK。
+  - `python -m unittest tests.integration.test_heap_lifecycle_integration`：43 tests OK。
+  - `python -m unittest -v tests.integration.test_exception_integration.ExceptionIntegrationTests.test_new_constructor_exception_cleanup_resumes_to_outer_handler tests.integration.test_exception_integration.ExceptionIntegrationTests.test_new_array_constructor_exception_cleanup_resumes_to_outer_handler tests.integration.test_exception_integration.ExceptionIntegrationTests.test_try_except_handles_builtin_exception_from_new_constructor tests.integration.test_exception_integration.ExceptionIntegrationTests.test_try_except_handles_builtin_exception_from_new_array_constructor`：4 tests OK。
+  - `python -m py_compile cyc/mir/lifetimes.py cyc/mir/functions.py cyc/mir/ir.py cyc/codegen/objects.py cyc/codegen/llvm_gen.py tests/integration/test_exception_integration.py tests/integration/test_heap_lifecycle_integration.py`：OK。
   - `./cy ir -O3 fibonacci.cy | rg 'define i64 @fibonacci|tail call i64 @fibonacci|invoke|__cy_exc_state|call_exc_flag|_add_int64_int64|_sub_int64_int64|_mul_int64_int64|_div_|_truncdiv_|_mod_'`：只看到干净 `define i64 @fibonacci(i64 %n)` 和递归 `tail call`，未发现异常 state、`invoke` 或 primitive runtime call 残留。
   - `python tools/compare_fibonacci_perf.py --runs 5 --cy-opt=-O3`：当前机器负载下 C++ `-O2` best `0.329000s`，Cy `-O3` best `0.427590s`，Cy/C++ best ratio `1.300x`；绝对值受负载影响，应和同批次 C++ 对比使用。
   - `python -m unittest -v tests.integration.test_exception_integration.ExceptionIntegrationTests.test_str_grapheme_len_counts_ascii_clusters`：OK。
@@ -490,9 +515,9 @@ cy_caught_exception_payload(caught_exception) -> ptr
 - 本地 copy `ExceptionRecord` 的 `raise copy` 已支持 zero-cost throw：lowering 从 record 字段构造三字段 `ExceptionObject` 并走 `MirThrowTerminator`；跨函数 inner `copy = e; raise copy`、outer try 捕获并读取 message 的 executable-link 回归已覆盖。
 - built-in/null-payload `ExceptionRecord` 参数跨函数 raise 已支持 zero-cost throw：`def bounce(e: ExceptionRecord): raise e` 可保持干净函数签名，catch body 中调用 `bounce(e)` 会生成 `invoke` 并传播到外层 zero-cost handler。
 - catch body 中可能抛异常的调用现在使用专门的 catch-cleanup landing：unwind 时先发出 `cy_end_catch()`，再 `resume` 新异常，避免在当前 catch context 未关闭的情况下直接传播。
-- 内建异常 catch body 直接 `return` 已支持 zero-cost 路径：return 前会发出 `cy_end_catch()`，再执行函数退出清理并返回；该切片覆盖 built-in/null-payload catch，不覆盖用户异常 payload 的 return cleanup。
-- 受限用户异常 class name / constructor raise 已支持 zero-cost throw：`raise MyError` / `raise MyError(41)` / `raise MyError(seed())` 会分配用户异常 heap payload，将 payload 擦除为 `uref` 写入三字段 `ExceptionObject`，再通过 `MirThrowTerminator` / `cy_throw` 进入同一 landingpad dispatch；`except MyError` 可按 class type id 捕获。当前允许无构造器、字段默认 initializer 生成的 synthetic 无参 `__init__`、显式平凡 `__init__` 和构造实参中的普通调用进入 zero-cost 路径；构造实参调用处在 active EH region 内时会生成 `invoke`，并可在 `except MyError as e` 中读取对应字段。
-- 受限用户异常对象的 `except MyError as e` 已在 zero-cost 路径下绑定为 payload ref，并通过 IR/executable 测试确认不退回 `ExceptionRecord` 兼容 record；构造器体内函数调用/异常控制流、用户异常 payload record ownership、用户异常对象 `except as` 的完整对象生命周期语义、用户异常 catch body return cleanup、`finally` 和更完整的异常路径 cleanup 仍未完成。
+- 内建异常 catch body 直接 `return` 已支持 zero-cost 路径：return 前会发出 `cy_end_catch()`，再执行函数退出清理并返回。
+- 受限用户异常 class name / constructor raise 已支持 zero-cost throw：`raise MyError` / `raise MyError(41)` / `raise MyError(seed())` 会分配用户异常 heap payload，将 payload 擦除为 `uref` 写入三字段 `ExceptionObject`，再通过 `MirThrowTerminator` / `cy_throw` 进入同一 landingpad dispatch；`except MyError` 可按 class type id 捕获。当前允许无构造器、字段默认 initializer 生成的 synthetic 无参 `__init__`、显式平凡 `__init__`、构造实参中的普通调用和构造器体内 zero-cost helper 调用进入 zero-cost 路径；构造实参调用和 payload `__init__` 调用处在 active EH region 内时会生成 `invoke`，并可在 `except MyError as e` 中读取对应字段。
+- 受限用户异常对象的 `except MyError as e` 已在 zero-cost 路径下绑定为 payload ref，并通过 IR/executable 测试确认不退回 `ExceptionRecord` 兼容 record；用户异常 catch body 直接 `return` 时已可清理 caught payload 并关闭 catch context；同一 catch 内 payload ref alias 的 `raise copy` 已可保持 clean ABI 并重抛给外层 handler；同一 catch 内抛出另一个用户异常对象时，已通过 executable-link 回归确认会清理当前 payload、`cy_end_catch()` 并传播新 payload 给外层 handler；normal-only `try/finally`、return-through-finally、finally-return/raise override 和 loop-exit-through-finally 在受限条件下可顺序 lower 且不引入 personality、landingpad 或 `__cy_exc_state`；构造器体内调用 explicit ABI helper、构造器体内未迁移异常控制流、构造器失败时已初始化字段的精细析构、完整用户异常对象 ownership、用户异常对象 `except as` 的完整对象生命周期语义、完整 unwind `finally` 和更完整的异常路径 cleanup 仍未完成。
 - 当前自动 `try` layout 的 physical landingpad 使用 catch-all carrier，Cy-level type matching 使用 `cy_caught_exception_type_id()` 后的 `switch`。这与 `support/eh.cpp` 当前 C++ carrier exception runtime 一致。
 
 ### Phase A6: Calls, Iterators, Vrefs, Containers
@@ -511,11 +536,12 @@ cy_caught_exception_payload(caught_exception) -> ptr
 
 实现计划：
 
-- 普通 call / indirect call / vref call 根据当前 EH region 选择 `call` 或 `invoke`。
+- 普通 call 根据当前 EH region 选择 `call` 或 `invoke`。
   - 普通函数调用已先收口到 `_emit_call_or_invoke()`。
-  - 后续 `_lower_try()` 通过 `_zero_cost_eh_region(region)` 建立 active EH region 后，可让该入口自动发 `MirInvokeTerminator`。
-  - indirect call、vref call、iterator/container/runtime helper 仍需继续迁入同一策略。
-- iterator next、container access、runtime allocation 这类可能抛异常的路径统一走 EH-aware call builder。
+  - `_lower_try()` 通过 `_zero_cost_eh_region(region)` 建立 active EH region 后，可让该入口自动发 `MirInvokeTerminator`。
+  - indirect call、vref call、callable wrapper、container/runtime helper 仍需继续迁入同一策略或明确保留兼容 shim。
+- 非 vref iterator next 继续走 iterator 专用 EH layout：`StopIteration` 分流到 loop merge，其它异常传播到外层 handler 或 `resume`；该路径不能退回旧 `iter_exc_state`，也不能当普通异常调用迁移。
+- container access、runtime allocation 这类可能抛异常的路径逐步统一走 EH-aware call builder 或专用 cleanup landing。
 - 析构函数策略先收紧：
   - 第一阶段建议析构函数禁止抛异常，或抛出时 abort。
   - 后续再设计 destructor during unwinding。

@@ -101,6 +101,7 @@ class MirLowerer(
         self._grounding: GroundingSpace = grounding_for_module(None)
         self._match_narrowing_stack: list[dict[str, MirVar]] = []
         self._finally_stack: list[dict] = []
+        self._constructor_initialized_fields_stack: list[set[str]] = []
     
     def _lower_stmt(self, stmt: HirStatement):
         if isinstance(stmt, HirVarDecl):
@@ -191,6 +192,7 @@ class MirLowerer(
 
     def _lower_return(self, stmt: HirReturn):
         self._emit_finally_override_exception_cleanup()
+        self._emit_zero_cost_finally_override_exception_cleanup()
         if self._current_block.terminator is not None:
             return
         mf = self._current_func

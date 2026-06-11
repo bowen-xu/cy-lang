@@ -1,9 +1,32 @@
+import os
+import subprocess
+import tempfile
+import textwrap
 import unittest
 
+from cyc.compiler import compile_file
 from cyc.compiler import CompileError
 from cyc.hir.modules import ModuleLoadError
-from cyc.support import jit_execute, link_support_into_module
+from cyc.support import emit_object, jit_execute, link_exe, link_support_into_module
 from tests.integration.ref_model_helpers import compile_source, function
+
+
+def compile_source_to_executable_result(source: str):
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    with tempfile.TemporaryDirectory() as tmpdir:
+        path = os.path.join(tmpdir, "case.cy")
+        with open(path, "w") as f:
+            f.write(textwrap.dedent(source).lstrip())
+
+        ir = compile_file(path, search_paths=[tmpdir, root], compiled={})
+        linked = link_support_into_module(ir)
+        obj_path = os.path.join(tmpdir, "case.o")
+        exe_path = os.path.join(tmpdir, "case")
+        emit_object(linked, obj_path)
+        link_exe(obj_path, exe_path)
+        result = subprocess.run([exe_path], text=True, capture_output=True)
+
+    return ir, result
 
 
 class SequenceIteratorIntegrationTests(unittest.TestCase):
@@ -24,8 +47,12 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return len(values) + values[0] + values[2]
         """)
 
-        self.assertIn('call i64 @"Seq____len__"({i64}* %"values_addr", {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
-        self.assertIn('call i64 @"Seq____getitem__"({i64}* %"values_addr", i64 0, {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
+        self.assertIn('define i64 @"Seq____len__"({i64}* %"self")', ir)
+        self.assertIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index")', ir)
+        self.assertIn('invoke i64 @"Seq____len__"({i64}* %"values_addr")', ir)
+        self.assertIn('invoke i64 @"Seq____getitem__"({i64}* %"values_addr", i64 0)', ir)
+        self.assertNotIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_methods"), 25)
 
@@ -51,7 +78,9 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn('call i64* @"Seq____getitem__"', ir)
+        self.assertIn('define i64* @"Seq____getitem__"({i64}* %"self", i64 %"index")', ir)
+        self.assertIn('invoke i64* @"Seq____getitem__"', ir)
+        self.assertNotIn('define i64* @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "sequence_cref_getitem_value"), 25)
 
@@ -75,7 +104,9 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return values.value
         """)
 
-        self.assertIn('call i64* @"Seq____getitem__"', ir)
+        self.assertIn('define i64* @"Seq____getitem__"({i64}* %"self", i64 %"index")', ir)
+        self.assertIn('invoke i64* @"Seq____getitem__"', ir)
+        self.assertNotIn('define i64* @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "sequence_ref_getitem_lvalue"), 22)
 
@@ -94,7 +125,9 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return values.value
         """)
 
-        self.assertIn('call void @"Seq____setitem__"({i64}* %"values_addr", i64 3, i64 9', ir)
+        self.assertIn('define void @"Seq____setitem__"({i64}* %"self", i64 %"index", i64 %"value")', ir)
+        self.assertIn('invoke void @"Seq____setitem__"({i64}* %"values_addr", i64 3, i64 9)', ir)
+        self.assertNotIn('define void @"Seq____setitem__"({i64}* %"self", i64 %"index", i64 %"value", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_setitem_int_index"), 12)
 
@@ -153,7 +186,9 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return values.value
         """)
 
-        self.assertIn('call void @"Seq____setitem__"', ir)
+        self.assertIn('define void @"Seq____setitem__"({i64}* %"self", i64 %"index", i64 %"value")', ir)
+        self.assertIn('invoke void @"Seq____setitem__"', ir)
+        self.assertNotIn('define void @"Seq____setitem__"({i64}* %"self", i64 %"index", i64 %"value", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "ref_sequence_setitem"), 9)
 
@@ -185,7 +220,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "vref_sequence_setitem"), 10)
 
     def test_sequence_setitem_exception_can_be_caught(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Seq:
                 def __init__(self):
                     pass
@@ -202,9 +237,9 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('call void @"Seq____setitem__"', ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "sequence_setitem_exception"), 3)
+        self.assertIn('invoke void @"Seq____setitem__"', ir)
+        self.assertNotIn('call void @"Seq____setitem__"', ir)
+        self.assertEqual(result.returncode, 3)
 
     def test_sequence_getitem_returning_cref_rejects_ref_binding(self):
         with self.assertRaises(ModuleLoadError):
@@ -347,7 +382,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "vref_getitem_slice"), 134)
 
     def test_class_sequence_len_exception_can_be_caught(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Seq:
                 def __init__(self):
                     pass
@@ -368,12 +403,13 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "class_sequence_len_exception"), 7)
+        self.assertIn('define i64 @"Seq____len__"({i64}* %"self")', ir)
+        self.assertIn('invoke i64 @"Seq____len__"', ir)
+        self.assertNotIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertEqual(result.returncode, 7)
 
     def test_class_sequence_getitem_exception_can_be_caught(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Seq:
                 def __init__(self):
                     pass
@@ -394,9 +430,10 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "class_sequence_getitem_exception"), 11)
+        self.assertIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index")', ir)
+        self.assertIn('invoke i64 @"Seq____getitem__"', ir)
+        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertEqual(result.returncode, 11)
 
     def test_for_loop_can_iterate_class_sequence_protocol(self):
         module, ir = compile_source("""
@@ -419,8 +456,9 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("for_seq_cond", ir)
-        self.assertIn('call i64 @"Seq____len__"({i64}* %"', ir)
-        self.assertIn('call i64 @"Seq____getitem__"({i64}* %"', ir)
+        self.assertIn('invoke i64 @"Seq____len__"({i64}* %"', ir)
+        self.assertIn('invoke i64 @"Seq____getitem__"({i64}* %"', ir)
+        self.assertNotIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_for"), 15)
 
@@ -476,7 +514,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "class_sequence_membership"), 11)
 
     def test_membership_sequence_protocol_propagates_getitem_exception(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Seq:
                 def __init__(self):
                     pass
@@ -499,8 +537,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                     return len(e.message)
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "sequence_membership_getitem_exception"), 4)
+        self.assertIn('invoke i64 @"Seq____getitem__"', ir)
+        self.assertEqual(result.returncode, 4)
 
     def test_membership_scans_ref_and_cref_sequence_protocol(self):
         module, ir = compile_source("""
@@ -610,7 +648,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "vref_sequence_membership_exception"), 7)
 
     def test_class_sequence_for_handles_getitem_exception(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Seq:
                 def __init__(self):
                     pass
@@ -634,8 +672,9 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "class_sequence_for_getitem_exception"), 20)
+        self.assertIn('invoke i64 @"Seq____getitem__"', ir)
+        self.assertNotIn('call i64 @"Seq____getitem__"({i64}* %"values_addr"', ir)
+        self.assertEqual(result.returncode, 20)
 
     def test_for_loop_can_enumerate_class_sequence_protocol(self):
         module, ir = compile_source("""
@@ -658,8 +697,9 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("for_seq_cond", ir)
-        self.assertIn('call i64 @"Seq____len__"({i64}* %"', ir)
-        self.assertIn('call i64 @"Seq____getitem__"({i64}* %"', ir)
+        self.assertIn('invoke i64 @"Seq____len__"({i64}* %"', ir)
+        self.assertIn('invoke i64 @"Seq____getitem__"({i64}* %"', ir)
+        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_enumerate"), 18)
 
@@ -710,8 +750,10 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn('call i64 @"Seq____len__"({i64}* %"', ir)
-        self.assertIn('call i64 @"Seq____getitem__"({i64}* %"', ir)
+        self.assertIn('invoke i64 @"Seq____len__"({i64}* %"', ir)
+        self.assertIn('invoke i64 @"Seq____getitem__"({i64}* %"', ir)
+        self.assertNotIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cref_sequence_len_for_enumerate"), 192)
 
@@ -750,7 +792,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "vref_sequence_enumerate"), 42)
 
     def test_for_loop_can_iterate_iterator_protocol(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Iter:
                 def __init__(self):
                     self.value = 0
@@ -773,13 +815,93 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("for_iter_next", ir)
-        self.assertIn('call {i64}* @"Iter____iter__"', ir)
-        self.assertIn('call i64 @"Iter____next__"', ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "iterator_protocol_for"), 6)
+        self.assertIn('invoke {i64}* @"Iter____iter__"', ir)
+        self.assertIn('define i64 @"Iter____next__"({i64}* %"self")', ir)
+        self.assertIn('invoke i64 @"Iter____next__"', ir)
+        self.assertIn("for_iter_next_eh_stop", ir)
+        self.assertNotIn('%"iter_exc_state"', ir)
+        self.assertEqual(result.returncode, 6)
+
+    def test_iterator_protocol_zero_cost_stop_iteration_reaches_loop_merge(self):
+        ir, result = compile_source_to_executable_result("""
+            class EmptyIter:
+                def __iter__(self) -> ref[EmptyIter]:
+                    return ref(self)
+
+                def __next__(self) -> int64:
+                    raise StopIteration
+
+            def main() -> int64:
+                values = EmptyIter()
+                total = 0
+                for item in values:
+                    total = total + item
+                return total
+        """)
+
+        self.assertIn('define i64 @"EmptyIter____next__"({i64}* %"self")', ir)
+        self.assertIn('invoke i64 @"EmptyIter____next__"', ir)
+        self.assertIn("for_iter_next_eh_landing", ir)
+        self.assertIn("for_iter_next_eh_stop", ir)
+        self.assertIn("for_iter_merge", ir)
+        self.assertNotIn('define i64 @"EmptyIter____next__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('%"iter_exc_state"', ir)
+        self.assertEqual(result.returncode, 0)
+
+    def test_iterator_protocol_zero_cost_propagates_non_stop_exception(self):
+        ir, result = compile_source_to_executable_result("""
+            class Iter:
+                def __iter__(self) -> ref[Iter]:
+                    return ref(self)
+
+                def __next__(self) -> int64:
+                    raise ValueError("done")
+
+            def main() -> int64:
+                values = Iter()
+                try:
+                    for item in values:
+                        pass
+                except ValueError as e:
+                    return len(e.message)
+                return 0
+        """)
+
+        self.assertIn('define i64 @"Iter____next__"({i64}* %"self")', ir)
+        self.assertIn('invoke i64 @"Iter____next__"', ir)
+        self.assertIn("for_iter_next_eh_unmatched", ir)
+        self.assertIn('invoke void @"cy_rethrow"', ir)
+        self.assertNotIn('%"iter_exc_state"', ir)
+        self.assertEqual(result.returncode, 4)
+
+    def test_iterator_protocol_zero_cost_propagates_iter_exception(self):
+        ir, result = compile_source_to_executable_result("""
+            class Iter:
+                def __iter__(self) -> ref[Iter]:
+                    raise ValueError("bad")
+
+                def __next__(self) -> int64:
+                    raise StopIteration
+
+            def main() -> int64:
+                values = Iter()
+                try:
+                    for item in values:
+                        pass
+                except ValueError as e:
+                    return len(e.message)
+                return 0
+        """)
+
+        self.assertIn('define {i64}* @"Iter____iter__"({i64}* %"self")', ir)
+        self.assertIn('invoke {i64}* @"Iter____iter__"', ir)
+        self.assertIn('unwind label %"zero_try_landing"', ir)
+        self.assertNotIn('%"iter_exc_state"', ir)
+        self.assertNotIn('define {i64}* @"Iter____iter__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertEqual(result.returncode, 3)
 
     def test_raise_stop_iteration_breaks_iterator_protocol_for_loop_body(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Iter:
                 def __init__(self):
                     self.value = 0
@@ -830,7 +952,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "sequence_protocol_tuple_unpack"), 66)
 
     def test_iterator_protocol_can_unpack_tuple_items(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Iter:
                 def __init__(self):
                     self.value = 0
@@ -852,11 +974,14 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "iterator_protocol_tuple_unpack"), 66)
+        self.assertIn('define {i64, i64} @"Iter____next__"({i64}* %"self")', ir)
+        self.assertIn('invoke {i64, i64} @"Iter____next__"', ir)
+        self.assertIn("for_iter_next_eh_stop", ir)
+        self.assertNotIn('%"iter_exc_state"', ir)
+        self.assertEqual(result.returncode, 66)
 
     def test_iter_builtin_returns_iterator_protocol_object(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Iter:
                 def __init__(self):
                     self.value = 0
@@ -879,9 +1004,11 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn('call {i64}* @"Iter____iter__"', ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "iter_builtin_protocol"), 6)
+        self.assertIn('invoke {i64}* @"Iter____iter__"', ir)
+        self.assertIn('invoke i64 @"Iter____next__"', ir)
+        self.assertIn("for_iter_next_eh_stop", ir)
+        self.assertNotIn('%"iter_exc_state"', ir)
+        self.assertEqual(result.returncode, 6)
 
     def test_iter_builtin_returns_saved_list_iterator_object(self):
         module, ir = compile_source("""
@@ -1016,7 +1143,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "array_iterator_resume_after_break"), 6)
 
     def test_for_loop_can_enumerate_iterator_protocol(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Iter:
                 def __init__(self):
                     self.value = 4
@@ -1038,11 +1165,14 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "iterator_protocol_enumerate"), 21)
+        self.assertIn('invoke {i64}* @"Iter____iter__"', ir)
+        self.assertIn('invoke i64 @"Iter____next__"', ir)
+        self.assertIn("for_iter_next_eh_stop", ir)
+        self.assertNotIn('%"iter_exc_state"', ir)
+        self.assertEqual(result.returncode, 21)
 
     def test_saved_iterator_protocol_object_can_be_enumerated(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Iter:
                 def __init__(self):
                     self.value = 1
@@ -1065,12 +1195,14 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn('call {i64}* @"Iter____iter__"', ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "saved_iterator_protocol_enumerate"), 12)
+        self.assertIn('invoke {i64}* @"Iter____iter__"', ir)
+        self.assertIn('invoke i64 @"Iter____next__"', ir)
+        self.assertIn("for_iter_next_eh_stop", ir)
+        self.assertNotIn('%"iter_exc_state"', ir)
+        self.assertEqual(result.returncode, 12)
 
     def test_iterator_protocol_propagates_non_stop_iteration_exception(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Iter:
                 def __init__(self):
                     self.value = 0
@@ -1097,8 +1229,10 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "iterator_protocol_runtime_error"), 21)
+        self.assertIn('invoke i64 @"Iter____next__"', ir)
+        self.assertIn("for_iter_next_eh_unmatched", ir)
+        self.assertNotIn('%"iter_exc_state"', ir)
+        self.assertEqual(result.returncode, 21)
 
     def test_for_loop_can_iterate_vref_iterator_protocol(self):
         module, ir = compile_source("""
@@ -1219,7 +1353,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "saved_vref_iterator_protocol_enumerate"), 12)
 
     def test_for_loop_can_iterate_cref_iterator_protocol(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Iter:
                 def __init__(self):
                     self.value = 0
@@ -1242,11 +1376,14 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "cref_iterator_protocol"), 6)
+        self.assertIn('invoke {i64}* @"Iter____iter__"', ir)
+        self.assertIn('invoke i64 @"Iter____next__"', ir)
+        self.assertIn("for_iter_next_eh_stop", ir)
+        self.assertNotIn('%"iter_exc_state"', ir)
+        self.assertEqual(result.returncode, 6)
 
     def test_iter_builtin_can_save_cref_iterator_protocol_object(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class Iter:
                 def __init__(self):
                     self.value = 0
@@ -1270,9 +1407,11 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn('call {i64}* @"Iter____iter__"', ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "iter_builtin_cref_iterator_protocol"), 6)
+        self.assertIn('invoke {i64}* @"Iter____iter__"', ir)
+        self.assertIn('invoke i64 @"Iter____next__"', ir)
+        self.assertIn("for_iter_next_eh_stop", ir)
+        self.assertNotIn('%"iter_exc_state"', ir)
+        self.assertEqual(result.returncode, 6)
 
     def test_vref_sequence_getitem_exception_can_be_caught(self):
         module, ir = compile_source("""

@@ -215,13 +215,13 @@ class SequenceLoopLoweringMixin:
         lowered_args = [obj_var, *args]
         mangled = self._mangle_method_name(method)
         uses_exception_abi = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL,
+        emitted_invoke = self._emit_call_or_invoke(
+            callee=MirOperand(kind='const', value=mangled),
+            args=lowered_args,
             dest=result,
-            lhs=MirOperand(kind='const', value=mangled),
-            rhs=MirOperand(kind='const', value=lowered_args),
-        ))
-        if uses_exception_abi:
+            return_type=result.type,
+        )
+        if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
 
     def _mangle_method_name(self, method) -> str:

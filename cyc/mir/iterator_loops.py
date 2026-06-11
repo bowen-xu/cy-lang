@@ -10,6 +10,7 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
+from cyc.mir.eh import MirEndCatchInstr, MirRethrowTerminator, build_iterator_next_eh_layout
 from cyc.mir.exception_abi import ExceptionStateSlots, append_exception_state_args
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -100,17 +101,20 @@ class IteratorLoopLoweringMixin:
         )
 
         self._current_block = loop_block
-        next_state = self._alloc_iterator_exception_state()
         value_var = self._current_func.new_var("iter_next")
         value_var.type = self._iterator_next_value_type(next_method)
-        self._store_inactive_exception_state(
-            next_state,
-            flag_name="iter_exc_off",
-            type_name="iter_exc_type_none",
-            message_name="iter_exc_message_empty",
-        )
-        self._emit_iterator_method_call(iter_obj, next_method, [], value_var, next_state, check_after=False)
-        self._emit_iterator_exception_dispatch(next_state, body_block, merge_block)
+        if self._iterator_next_uses_zero_cost(iter_obj, next_method):
+            self._emit_zero_cost_iterator_next(iter_obj, next_method, value_var, body_block, merge_block)
+        else:
+            next_state = self._alloc_iterator_exception_state()
+            self._store_inactive_exception_state(
+                next_state,
+                flag_name="iter_exc_off",
+                type_name="iter_exc_type_none",
+                message_name="iter_exc_message_empty",
+            )
+            self._emit_iterator_method_call(iter_obj, next_method, [], value_var, next_state, check_after=False)
+            self._emit_iterator_exception_dispatch(next_state, body_block, merge_block)
 
         self._current_block = body_block
         if idx_alloc is not None:
@@ -172,6 +176,73 @@ class IteratorLoopLoweringMixin:
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)
 
+    def _iterator_next_uses_zero_cost(self, iter_obj: MirVar, next_method) -> bool:
+        if not self._uses_zero_cost_exceptions():
+            return False
+        if self._is_vref_type(iter_obj.type):
+            return False
+        mangled = self._mangle_method_name(next_method)
+        return not self._should_use_exception_abi_for_call(next_method, mangled)
+
+    def _emit_zero_cost_iterator_next(
+        self,
+        iter_obj: MirVar,
+        next_method,
+        value_var: MirVar,
+        body_block,
+        merge_block,
+    ) -> None:
+        mf = self._current_func
+        layout = build_iterator_next_eh_layout(
+            mf,
+            name_prefix="for_iter_next_eh",
+            stop_type_id=self._exception_type_id("StopIteration"),
+        )
+        unmatched_unwind = self._active_zero_cost_unwind_label()
+        with self._zero_cost_eh_region(layout.region):
+            self._emit_zero_cost_iterator_next_call(
+                iter_obj,
+                next_method,
+                value_var,
+                unwind_label=layout.region.landing_label,
+            )
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=body_block.label),
+            )
+
+        self._current_block = layout.stop_block
+        self._current_block.instructions.append(MirEndCatchInstr())
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=merge_block.label),
+        )
+
+        self._current_block = layout.unmatched_block
+        self._current_block.terminator = MirRethrowTerminator(
+            caught_exception=layout.landing_sequence.caught_exception,
+            unwind_label=unmatched_unwind,
+        )
+
+    def _emit_zero_cost_iterator_next_call(
+        self,
+        iter_obj: MirVar,
+        next_method,
+        value_var: MirVar,
+        *,
+        unwind_label: str,
+    ) -> None:
+        lowered_args = [iter_obj]
+        mangled = self._mangle_method_name(next_method)
+        self._emit_call_or_invoke(
+            callee=MirOperand(kind="const", value=mangled),
+            args=lowered_args,
+            dest=value_var,
+            return_type=value_var.type,
+            unwind_label=unwind_label,
+        )
+
     def _emit_iterator_method_call(
         self,
         obj_var: MirVar,
@@ -201,13 +272,13 @@ class IteratorLoopLoweringMixin:
         uses_exception_abi = self._should_use_exception_abi_for_call(method, mangled)
         if uses_exception_abi:
             append_exception_state_args(lowered_args, exc_state)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL,
+        emitted_invoke = self._emit_call_or_invoke(
+            callee=MirOperand(kind="const", value=mangled),
+            args=lowered_args,
             dest=result,
-            lhs=MirOperand(kind="const", value=mangled),
-            rhs=MirOperand(kind="const", value=lowered_args),
-        ))
-        if check_after and uses_exception_abi:
+            return_type=result.type,
+        )
+        if check_after and uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
 
     def _iterator_next_value_type(self, next_method):

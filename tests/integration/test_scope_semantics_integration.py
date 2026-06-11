@@ -1,4 +1,6 @@
 import os
+import re
+import subprocess
 import tempfile
 import textwrap
 import unittest
@@ -14,6 +16,28 @@ def load_source(source: str):
         with open(path, "w") as f:
             f.write(textwrap.dedent(source).lstrip())
         return load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={}, include_entry_declarations=True)
+
+
+def linked_main_value(ir: str) -> int:
+    linked = link_support_into_module(ir)
+    linked = re.sub(r'define\s+i64\s+@(?:"main"|main)\(', 'define i64 @"cy_test_main"(', linked, count=1)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        obj_path = os.path.join(tmpdir, "case.o")
+        runner_path = os.path.join(tmpdir, "runner.cpp")
+        exe_path = os.path.join(tmpdir, "case")
+        from cyc.support import emit_object, link_exe
+
+        emit_object(linked, obj_path)
+        with open(runner_path, "w") as f:
+            f.write(
+                '#include <cstdint>\n'
+                '#include <iostream>\n'
+                'extern "C" int64_t cy_test_main();\n'
+                'int main() { std::cout << cy_test_main(); return 0; }\n'
+            )
+        subprocess.run(["clang++", obj_path, runner_path, "-o", exe_path], check=True)
+        result = subprocess.run([exe_path], text=True, capture_output=True, check=True)
+    return int(result.stdout)
 
 
 class ScopeSemanticsIntegrationTests(unittest.TestCase):
@@ -692,6 +716,32 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_body_field_initializer_overwrite_cleanup"), 42)
+
+    def test_user_init_first_field_assignment_does_not_cleanup_uninitialized_slot(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Item:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.value
+
+            class Holder:
+                item: Item
+
+                def __init__(self):
+                    self.item = Item(10)
+
+            def main() -> int64:
+                holder = Holder()
+                return destroyed + holder.item.value
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "user_init_first_field_assignment_no_cleanup"), 10)
 
     def test_class_body_field_initializer_uses_variant_storage(self):
         module, ir = compile_source("""
@@ -3235,7 +3285,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 return result
         """)
 
-        self.assertEqual(ir.count('call i64 @"next_value"'), 1)
+        self.assertEqual(len(re.findall(r'(?:call|invoke) i64 @"next_value"\(', ir)), 1)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_subject_once"), 20)
 
@@ -3252,7 +3302,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                         return 0
         """)
 
-        self.assertEqual(ir.count('call {i64, [16 x i8]} @"choose"'), 1)
+        self.assertEqual(len(re.findall(r'(?:call|invoke) \{i64, \[16 x i8\]\} @"choose"\(', ir)), 1)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_repeated_call_subject_narrows"), 42)
 
@@ -4236,8 +4286,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 return value
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "all_try_except_return_unreachable_assignment"), 6)
+        self.assertEqual(linked_main_value(ir), 6)
 
     def test_unreachable_after_try_return_with_fallthrough_finally_does_not_require_assignment(self):
         module, ir = compile_source("""

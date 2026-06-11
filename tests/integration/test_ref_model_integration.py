@@ -6,6 +6,7 @@ import unittest
 from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirFuncType, HirFunction, HirIf, HirMatch, HirReturn, HirTypeAlias, HirUnionType, HirVariantConsExpr, HirVariantType, HirVarDecl
+from cyc.optimization import inline_primitive_symbols
 from cyc.support import ensure_support_ir, jit_execute, link_support_into_module, reset_jit_state
 from tests.integration.ref_model_helpers import REF_MODEL, ROOT, compile_source, function, ir_block, ir_function
 
@@ -2814,7 +2815,12 @@ class RefModelIntegrationTests(unittest.TestCase):
         with open(support_ll) as f:
             support_ir = f.read()
 
-        self.assertNotIn("_add_int64_int64", support_ir)
+        leaked_defs = [
+            symbol
+            for symbol in sorted(inline_primitive_symbols())
+            if f"@{symbol}(" in support_ir or f'@"{symbol}"(' in support_ir
+        ]
+        self.assertEqual([], leaked_defs)
 
         _, ir_o0 = compile_source("""
             def math(x: int64, y: int64) -> int64:
@@ -3967,6 +3973,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return len(e.message)
         """)
 
+        self.assertIn('__cy_exc_state', ir_function(ir, "fail"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "function_value_exception"), 3)
 
@@ -4063,6 +4070,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return len(e.message)
         """)
 
+        self.assertIn('__cy_exc_state', ir_function(ir, "fail"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "function_value_list_exception"), 3)
 
@@ -4880,8 +4888,10 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return score(3) * 10 + score(2.5)
         """)
 
-        self.assertRegex(ir, r'define i64 @"score[^"]*"\(i64 %"value", \{i64, \{i64, \{i8\*, i64\}, i8\*\}\}\* %"__cy_exc_state"\)')
-        self.assertRegex(ir, r'define i64 @"score[^"]*"\(double %"value", \{i64, \{i64, \{i8\*, i64\}, i8\*\}\}\* %"__cy_exc_state"\)')
+        self.assertRegex(ir, r'define i64 @"score[^"]*"\(i64 %"value"\)')
+        self.assertRegex(ir, r'define i64 @"score[^"]*"\(double %"value"\)')
+        self.assertNotIn("__cy_exc_state", ir_function(ir, "score__union_value_int64"))
+        self.assertNotIn("__cy_exc_state", ir_function(ir, "score__union_value_float64"))
         self.assertNotIn('define i64 @"score"({i64, [8 x i8]}', ir)
 
         linked = link_support_into_module(ir)

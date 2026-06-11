@@ -1,12 +1,25 @@
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import textwrap
 import unittest
 
+import llvmlite.binding as llvm
+
 from cyc.compiler import compile_file
-from cyc.optimization import assert_no_inline_primitive_calls, optimize_ir, parse_optimization_level
+from cyc.codegen.inline_builtins import is_supported_inline_primitive
+from cyc.codegen.llvm_gen import LLVMCodeGen
+from cyc.grounding.grounded import GroundedFunctionKind, InlinePolicy
+from cyc.grounding.grounding_space import all_grounded_functions
+from cyc.optimization import (
+    assert_no_inline_primitive_calls,
+    inline_primitive_symbols,
+    optimize_ir,
+    parse_optimization_level,
+)
+from cyc.support import ensure_support_ir
 from tests.integration.ref_model_helpers import ir_function
 
 
@@ -58,6 +71,143 @@ class OptimizationCliTests(unittest.TestCase):
 
         assert_no_inline_primitive_calls(ir, 0)
 
+    def test_inline_primitive_call_checker_rejects_invoke_leak(self):
+        ir = textwrap.dedent("""
+            ; ModuleID = "inline-invoke-leak"
+            target triple = "arm64-apple-darwin"
+
+            declare i32 @__gxx_personality_v0(...)
+
+            define i64 @main() personality i8* bitcast (i32 (...)* @__gxx_personality_v0 to i8*) {
+            entry:
+              %value = invoke i64 @"_add_int64_int64"(i64 1, i64 2)
+                  to label %normal unwind label %landing
+
+            normal:
+              ret i64 %value
+
+            landing:
+              %lp = landingpad { i8*, i32 }
+                  cleanup
+              resume { i8*, i32 } %lp
+            }
+        """)
+
+        with self.assertRaisesRegex(RuntimeError, "_add_int64_int64"):
+            assert_no_inline_primitive_calls(ir, 3)
+
+    def test_inline_primitive_call_checker_rejects_symbol_reference_leak(self):
+        ir = textwrap.dedent("""
+            ; ModuleID = "inline-reference-leak"
+            target triple = "arm64-apple-darwin"
+
+            @"leaked_fn" = private global i64 (i64, i64)* @"_add_int64_int64"
+
+            define i64 @main() {
+            entry:
+              ret i64 0
+            }
+        """)
+
+        with self.assertRaisesRegex(RuntimeError, "reference survived.*_add_int64_int64"):
+            assert_no_inline_primitive_calls(ir, 3)
+
+    def test_inline_primitive_call_checker_rejects_external_declaration_leak(self):
+        ir = textwrap.dedent("""
+            ; ModuleID = "inline-declaration-leak"
+            target triple = "arm64-apple-darwin"
+
+            declare i64 @"_add_int64_int64"(i64, i64)
+
+            define i64 @main() {
+            entry:
+              ret i64 0
+            }
+        """)
+
+        with self.assertRaisesRegex(RuntimeError, "declaration survived.*_add_int64_int64"):
+            assert_no_inline_primitive_calls(ir, 3)
+
+    def test_inline_primitive_call_checker_rejects_external_definition_leak(self):
+        ir = textwrap.dedent("""
+            ; ModuleID = "inline-definition-leak"
+            target triple = "arm64-apple-darwin"
+
+            define i64 @"_add_int64_int64"(i64 %lhs, i64 %rhs) {
+            entry:
+              %value = add i64 %lhs, %rhs
+              ret i64 %value
+            }
+
+            define i64 @main() {
+            entry:
+              ret i64 0
+            }
+        """)
+
+        with self.assertRaisesRegex(RuntimeError, "non-internal definition survived.*_add_int64_int64"):
+            assert_no_inline_primitive_calls(ir, 3)
+
+    def test_inline_primitive_call_checker_rejects_internal_definition_without_alwaysinline(self):
+        ir = textwrap.dedent("""
+            ; ModuleID = "inline-definition-without-alwaysinline"
+            target triple = "arm64-apple-darwin"
+
+            define internal i64 @"_add_int64_int64"(i64 %lhs, i64 %rhs) {
+            entry:
+              %value = add i64 %lhs, %rhs
+              ret i64 %value
+            }
+
+            define i64 @main() {
+            entry:
+              ret i64 0
+            }
+        """)
+
+        with self.assertRaisesRegex(RuntimeError, "without alwaysinline.*_add_int64_int64"):
+            assert_no_inline_primitive_calls(ir, 3)
+
+    def test_all_always_inline_primitives_have_supported_codegen(self):
+        unsupported = [
+            grounded.c_symbol or grounded.name
+            for grounded in all_grounded_functions()
+            if grounded.kind == GroundedFunctionKind.INLINE_PRIMITIVE
+            and grounded.inline_policy == InlinePolicy.ALWAYS
+            and not is_supported_inline_primitive(grounded)
+        ]
+
+        self.assertEqual([], unsupported)
+
+    def test_all_supported_inline_primitives_emit_verifiable_internal_bodies(self):
+        codegen = LLVMCodeGen("inline_primitives_probe")
+        ir = str(codegen.module)
+
+        supported = [
+            grounded.c_symbol or grounded.name
+            for grounded in all_grounded_functions()
+            if is_supported_inline_primitive(grounded)
+        ]
+
+        self.assertGreater(len(supported), 0)
+        for symbol in supported:
+            self.assertRegex(ir, rf'define internal .* @"{re.escape(symbol)}"\(')
+        self.assertNotIn("declare internal", ir)
+        llvm.parse_assembly(ir).verify()
+
+    def test_support_ir_does_not_define_inline_primitive_fallbacks(self):
+        support_path = ensure_support_ir()
+        with open(support_path) as f:
+            support_ir = f.read()
+
+        leaked = [
+            symbol
+            for symbol in inline_primitive_symbols()
+            if re.search(rf'\bdefine\b[^@\n]*@"?{re.escape(symbol)}"?\(', support_ir)
+        ]
+
+        self.assertEqual([], leaked)
+
     def test_compile_file_optimization_level_changes_ir(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -102,9 +252,42 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertIn(" add i64 ", math_o3)
         self.assertIn(" sub i64 ", math_o3)
         self.assertIn(" mul i64 ", math_o3)
+        self.assertNotIn(" nsw ", math_o3)
+        self.assertNotIn(" nuw ", math_o3)
         self.assertNotIn("_add_int64_int64", math_o3)
         self.assertNotIn("_sub_int64_int64", math_o3)
         self.assertNotIn("_mul_int64_int64", math_o3)
+
+    def test_inline_primitive_residual_checker_runs_for_all_optimized_levels(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def math(x: int64, y: int64) -> int64:
+                        if x < y:
+                            return (x + y) * (y - x)
+                        return (x & y) | (x ^ y)
+
+                    def main() -> int64:
+                        return math(3, 5)
+                """).lstrip())
+
+            optimized_by_level = {
+                level: compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=level)
+                for level in (1, 2, 3)
+            }
+
+        for level, ir in optimized_by_level.items():
+            with self.subTest(opt_level=level):
+                assert_no_inline_primitive_calls(ir, level)
+                math_ir = ir_function(ir, "math")
+                self.assertNotIn("_add_int64_int64", math_ir)
+                self.assertNotIn("_sub_int64_int64", math_ir)
+                self.assertNotIn("_mul_int64_int64", math_ir)
+                self.assertNotIn("_lt_int64_int64", math_ir)
+                self.assertNotIn("_and_int64_int64", math_ir)
+                self.assertNotIn("_or_int64_int64", math_ir)
+                self.assertNotIn("_xor_int64_int64", math_ir)
 
     def test_primitive_integer_division_uses_inline_grounded_builtin(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -318,6 +501,61 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertNotIn("uitofp i32", signed_to_float_o0)
         self.assertIn("fpext float", widen_float_o0)
         assert_no_inline_primitive_calls(ir_o3, 3)
+
+    def test_no_handler_builtin_raise_uses_cold_noreturn_helper(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def checked(n: int64) -> int64:
+                        if n < 0:
+                            raise ValueError("negative")
+                        return n + 1
+
+                    def main() -> int64:
+                        return checked(41)
+                """).lstrip())
+
+            ir_o0 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=0)
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        checked_o0 = ir_function(ir_o0, "checked")
+        self.assertIn('call void @"__cy_throw_ValueError_0"', checked_o0)
+        self.assertNotIn('call void @"cy_throw"', checked_o0)
+        self.assertNotIn("%throw_exc_obj", checked_o0)
+
+        helper_o0 = ir_function(ir_o0, "__cy_throw_ValueError_0")
+        self.assertIn("cold", helper_o0)
+        self.assertIn("noreturn", helper_o0)
+        self.assertIn('call void @"cy_throw"', helper_o0)
+        self.assertIn("throw_exc_obj", helper_o0)
+
+        checked_o3 = ir_function(ir_o3, "checked")
+        self.assertIn("tail call void @__cy_throw_ValueError_0", checked_o3)
+        self.assertNotIn("%throw_exc_obj", checked_o3)
+        self.assertNotIn('call void @"cy_throw"', checked_o3)
+
+    def test_dynamic_builtin_raise_message_stays_on_direct_throw_path(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def message() -> str:
+                        return "dynamic"
+
+                    def fail():
+                        raise ValueError(message())
+
+                    def main() -> int64:
+                        return 0
+                """).lstrip())
+
+            ir_o0 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=0)
+
+        fail_o0 = ir_function(ir_o0, "fail")
+        self.assertIn('call {i8*, i64} @"message"', fail_o0)
+        self.assertIn('call void @"cy_throw"', fail_o0)
+        self.assertNotIn("__cy_throw_ValueError_", fail_o0)
 
     def test_cli_accepts_optimization_for_run_ir_and_build(self):
         source = textwrap.dedent("""

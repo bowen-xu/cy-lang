@@ -58,13 +58,13 @@ class AttributeCallLoweringMixin:
         )
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL,
+        emitted_invoke = self._emit_call_or_invoke(
+            callee=MirOperand(kind='const', value=callee_name),
+            args=lowered_args,
             dest=v,
-            lhs=MirOperand(kind='const', value=callee_name),
-            rhs=MirOperand(kind='const', value=lowered_args),
-        ))
-        if uses_exception_abi:
+            return_type=expr.resolved_type,
+        )
+        if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
 
@@ -92,13 +92,13 @@ class AttributeCallLoweringMixin:
         )
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL,
+        emitted_invoke = self._emit_call_or_invoke(
+            callee=MirOperand(kind="const", value=mangled),
+            args=lowered_args,
             dest=v,
-            lhs=MirOperand(kind="const", value=mangled),
-            rhs=MirOperand(kind="const", value=lowered_args),
-        ))
-        if uses_exception_abi:
+            return_type=expr.resolved_type,
+        )
+        if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
 
@@ -296,13 +296,13 @@ class AttributeCallLoweringMixin:
         )
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL,
+        emitted_invoke = self._emit_call_or_invoke(
+            callee=MirOperand(kind='const', value=mangled),
+            args=lowered_args,
             dest=v,
-            lhs=MirOperand(kind='const', value=mangled),
-            rhs=MirOperand(kind='const', value=lowered_args),
-        ))
-        if uses_exception_abi:
+            return_type=expr.resolved_type,
+        )
+        if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
 

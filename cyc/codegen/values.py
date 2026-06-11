@@ -87,7 +87,7 @@ class LLVMValueCodegenMixin:
             return ll.Constant(llvm_type, float(value))
         return ll.Constant(llvm_type or self._int64, value)
 
-    def _coerce_value_to_type(self, value: ll.Value, target_type: ll.Type) -> ll.Value:
+    def _coerce_value_to_type(self, value: ll.Value, target_type: ll.Type, *, target_unsigned: bool = False) -> ll.Value:
         if value.type == target_type:
             return value
         if isinstance(value.type, ll.VoidType) and not isinstance(target_type, ll.VoidType):
@@ -100,9 +100,14 @@ class LLVMValueCodegenMixin:
             value,
             target_type,
             source_unsigned=source_unsigned,
+            target_unsigned=target_unsigned,
         )
         if primitive_conversion is not None:
-            if source_unsigned:
+            if target_unsigned or (
+                source_unsigned
+                and isinstance(value.type, ll.IntType)
+                and isinstance(target_type, ll.IntType)
+            ):
                 self._mark_llvm_unsigned(primitive_conversion)
             return primitive_conversion
         if hasattr(value.type, "pointee") and hasattr(target_type, "pointee"):

@@ -1,190 +1,340 @@
 # Cy Zero-Cost Exception ABI Plan
 
-## Related TODO
+## 对应 TODO
 
-对应 `todos.md`：
+`todos.md` 中的待办：
 
 > 将 Cy 异常底层机制从当前显式 `ExceptionState*` 传播模型，迁移到类似 C++ zero-cost exception 的表驱动栈展开机制。
 
-本计划描述这个 TODO 的前因后果、目标 ABI、需要修改的模块、阶段性实现顺序和验收方式。
+本文档记录这个 TODO 的前因后果、目标、边界、需要修改的模块、分阶段实施计划和验收标准。
 
-## Executive Summary
+## 执行摘要
 
-这个计划要解决的是 Cy 当前异常 ABI 对普通热路径的系统性污染：只要函数“可能抛异常”，当前实现就会把 hidden `ExceptionState*` 放进函数签名，并在每个调用点之后检查异常 flag。Fibonacci 这类递归样例已经证明，即使实际没有异常发生，这个机制也会让优化后的代码明显慢于同等 C++。
+这个计划要解决的是 Cy 当前异常 ABI 对正常执行路径的持续污染问题。现有实现通过 hidden `ExceptionState*` 参数和调用后的异常 flag 检查传播异常；它让 `try/except/finally`、用户异常和 cleanup 较早跑通，但 Fibonacci 等递归热路径证明：即使实际不抛异常，普通函数调用仍在为异常传播付费。
 
-目标不是做 no-throw 分析，也不是在少数样例上临时关掉异常参数，而是把异常底层机制迁移到类似 C++ 的 zero-cost exception：正常路径使用干净的函数 ABI；只有真正抛异常时才通过 unwinder、landing pad、catch dispatch 和 cleanup 处理异常。
+目标不是做 no-throw 分析，也不是为个别 benchmark 特判，而是把异常底层机制迁移到类似 C++ 的 zero-cost exception：普通调用保持干净 ABI；只有需要本地处理异常或 cleanup 的调用点使用 `invoke`；真正抛异常时由平台 unwinder 展开栈，并在 landingpad 中执行 catch dispatch、payload cleanup、`finally` 和 `resume`。
 
-优先级最高的修改顺序是：
+实现上应先收敛旧 explicit ABI 的入口，再固定 runtime unwinder ABI，随后让 MIR 一等表达 EH region / landingpad / catch / cleanup / resume。之后逐步把 function、method、constructor、sequence、variant、module lifecycle 等调用路径接入 EH-aware call builder，最后删除默认 `ExceptionState*` 签名注入和调用后 flag dispatch。
 
-1. 收紧旧显式 ABI 的边界，让所有 hidden exception state 逻辑只通过集中 helper 出入。
-2. 固定 Cy exception object / typeinfo / ownership 规则。
-3. 在 MIR 中完整表达 `invoke`、landing pad、catch、cleanup、resume。
-4. 让 call lowering 在 EH region 内自动生成 `invoke`，普通区域继续生成干净 `call`。
-5. 迁移 `raise`、`try/except/finally`、iterator/container/vref/callable 等边缘路径。
-6. 删除旧 `ExceptionState*` ABI，并用 IR 回归测试禁止它重新进入普通热路径。
+验收重点是两条线同时成立：异常语义不回退，正常路径 IR 干净。`fibonacci`、小函数递归和无 handler 普通调用在 O1/O2/O3 下不应出现 `__cy_exc_state`、`ExceptionState`、`call_exc_flag`；真实 throw/catch/rethrow、用户异常 payload、`try/finally` cleanup 需要通过 object/executable link 测试验证。
 
-完成后，普通递归、小函数调用、无异常发生的 `try` 正常路径都不应再出现 `__cy_exc_state`、`ExceptionState*` 或调用后 flag check。
+## 计划产物
 
-## How To Use This Plan
+这个 TODO 的计划产物分为六类，后续实现时应按这些产物拆分提交或阶段性验收：
 
-本文档是 `todos.md` 中 `Exception runtime / ABI` TODO 的执行计划。后续修改时建议按阶段推进：
+1. **性能与 IR 基线**：固定 Fibonacci、小函数递归和无 handler 普通调用的 clean ABI 形态，记录同批次 C++ 对比结果，作为之后判断回归的哨兵。
+2. **runtime EH ABI**：集中定义 `cy_throw`、`cy_rethrow`、`cy_begin_catch`、`cy_end_catch`、caught field reader、type id / typeinfo 和 payload ownership，不让 MIR 或 codegen 直接猜 runtime 布局。
+3. **MIR EH model**：让 `invoke`、landingpad、catch dispatch、cleanup、throw、rethrow、resume 成为 MIR 一等结构，codegen 只消费这些结构生成 LLVM EH IR。
+4. **EH-aware call lowering**：所有可能抛异常的 direct call、method call、constructor call、protocol call 都经过统一 helper；active EH region 内生成 `invoke`，普通热路径保持干净 `call`。
+5. **语言语义迁移**：逐步迁移 `raise`、`except ... as e`、bare rethrow、`raise e`、用户异常 payload、`try/finally`、constructor failure cleanup、iterator / sequence / variant / vref / callable 等边界。
+6. **旧 ABI 删除**：当前显式 `ExceptionState*` ABI 只能作为迁移期兼容边界；当语言语义和高级边界迁移完成后，删除默认 hidden 参数注入和调用后 flag dispatch。
 
-- 每个阶段只引入一种新的 ABI 能力，避免同时修改 exception object、MIR EH、call lowering 和 runtime unwinder。
-- 每个阶段都需要保留或新增 IR 级断言，确认普通热路径没有重新引入显式异常状态。
-- 每个阶段完成后更新本文档的状态说明，并把关键验证命令记录到 `records.md`。
-- 如果实现中发现 llvmlite 无法表达某类 EH IR，应先把绕行方案封装在 `cyc/codegen/eh.py`，不要让 LLVM 文本拼接散落到普通 codegen。
+最终交付不是“某些函数刚好没有异常参数”，而是一套可维护的异常底层机制：正常路径不为异常付费，异常路径仍保持 Cy 的用户语义、对象生命周期和 cleanup 规则。
 
-## References
+## 快速实施索引
 
-实施时需要同时参考：
+这项工作应按“先收口旧机制，再建立新 ABI，再扩大语义覆盖”的顺序推进。下面的表用于真正修改代码时快速定位模块和退出条件。
+
+| 阶段 | 核心问题 | 主要修改位置 | 阶段退出条件 |
+| --- | --- | --- | --- |
+| A0 基线 | 先确认性能瓶颈来自异常 ABI，而不是 primitive call | `tests/integration/test_optimization_cli.py`、`records.md`、`fibonacci.cy` | Fibonacci 热函数 IR 为 `define i64 @fibonacci(i64 %n)`，函数体无 `__cy_exc_state` / `call_exc_flag` / primitive residual call |
+| A1 旧 ABI 收口 | 当前 `ExceptionState*` 注入和 flag check 分散，迁移风险高 | `cyc/mir/exception_abi.py`、`cyc/mir/functions.py`、`cyc/mir/expression_calls.py`、`cyc/mir/call_attr.py` | `rg "__cy_exc_state|call_exc_flag|ExceptionState" cyc` 的结果都能归类为集中入口、兼容边界或待迁移点 |
+| A2 Runtime EH ABI | MIR/codegen 不能直接猜 C++ carrier 和 payload 布局 | `cyc/eh_abi.py`、`cyc/codegen/eh.py`、`support/eh.cpp` | `cy_throw` / `cy_rethrow` / `cy_begin_catch` / `cy_end_catch` / caught field reader ABI 固定，并有 object/executable link 测试 |
+| A3 MIR EH 模型 | 异常控制流不能继续藏在普通 call 和 flag check 中 | `cyc/mir/eh.py`、`cyc/mir/ir.py`、`cyc/mir/exceptions.py`、`cyc/codegen/functions.py` | MIR 可一等表达 `invoke`、landingpad、catch dispatch、cleanup、throw、rethrow、resume；无 EH 函数不生成 EH 噪音 |
+| A4 调用点统一 | 任何手写 `Opcode.CALL` 都可能绕过 handler / cleanup | `cyc/mir/expression_calls.py`、`cyc/mir/constructors.py`、`cyc/mir/class_assign.py`、`cyc/mir/sequence_loops.py`、`cyc/mir/variants.py` | active EH region 内可抛调用生成 `invoke`；普通热路径保持干净 `call` |
+| A5 核心异常语义 | `raise`、catch binding、rethrow 必须走同一 runtime unwinder ABI | `cyc/mir/exceptions.py`、`cyc/mir/control_flow.py`、`cyc/mir/lifetimes.py` | 内建异常、用户异常 payload、`except ... as e`、bare `raise`、`raise e` 通过真实 unwinder 测试 |
+| A6 `finally` / cleanup | `finally` 同时参与 normal、return、break/continue、unwind、override | `cyc/mir/exceptions.py`、`cyc/mir/control_flow.py`、`cyc/mir/cleanup.py` | `finally` 五类离开路径符合 `docs/grammar.md`，payload 和 owned object 不泄漏 |
+| A7 高级边界 | iterator、callable、vref、variant、module lifecycle 涉及动态 ABI / ownership | `cyc/mir/iterator_loops.py`、`cyc/mir/sequence_loops.py`、`cyc/mir/variants.py`、callable/vref/module lifecycle 相关模块 | 每个边界要么完成 zero-cost 迁移，要么有窄 shim 和删除条件 |
+| A8 删除旧默认路径 | 长期双 ABI 会制造维护债 | `cyc/mir/exception_abi.py`、函数签名和 call lowering 入口、相关文档 | 普通 function / method / constructor 默认不再注入 hidden `ExceptionState*`，旧 ABI 只作为明确兼容 shim |
+
+优先级上，A0-A3 是基础设施，A4-A6 是用户语义主线，A7-A8 是收尾。任何阶段都不能只看 benchmark；必须同时看异常语义、IR 形态、资源清理和混合 ABI 边界。
+
+## 文档边界与使用方式
+
+本文档是 zero-cost exception ABI 迁移的专题计划。`todos.md` 只保留待办摘要和本文链接；`docs/compiler-runtime-optimization-plan.md` 只保留 compiler/runtime 性能优化总览；本文件负责记录异常 ABI 迁移的技术原因、目标模型、修改路径、风险和验收标准。
+
+后续实施时按以下规则维护：
+
+- 每次扩大 zero-cost EH 覆盖面，先确认对应阶段和边界，再修改代码。
+- 若某个路径暂时回退到旧显式 ABI，必须在本文档或相关代码注释中写明回退原因。
+- 每次落地新的异常 ABI 切片，需要同步更新本文档的当前状态、`records.md` 的验证记录，以及必要时更新 `docs/compiler-runtime-optimization-plan.md` 的总览。
+- 能触发真实 unwinder 的行为优先用 object/executable link 测试验证；JIT 只作为辅助，不作为最终验收。
+
+## 参考文档与代码入口
 
 - `todos.md`：待办事项来源。
-- `docs/architecture.md`：compiler、MIR、LLVM codegen、support/runtime 的整体结构。
-- `docs/compiler-pipeline.md`：HIR 到 MIR、MIR 到 LLVM IR 的实际流水线。
-- `docs/mir.md`：MIR opcode、控制流和 EH 表达的位置。
-- `docs/grammar.md`：异常、`try/except/finally`、函数调用、class value cleanup 的用户语义。
+- `docs/grammar.md`：异常、`try/except/finally`、`raise`、函数调用、对象生命周期、class value cleanup 的用户语义。
+- `docs/compiler-pipeline.md`：HIR、MIR、LLVM codegen 的流水线。
+- `docs/mir.md`：MIR 指令、terminator、block 和异常控制流的设计位置。
+- `docs/architecture.md`：compiler/runtime/support 的整体边界。
+- `docs/compiler-runtime-optimization-plan.md`：两个性能 TODO 的总览。
 - `cyc/mir/exception_abi.py`：当前异常 ABI 判断入口。
-- `cyc/mir/functions.py`：函数 lowering、hidden 参数注入、函数签名生成。
-- `cyc/mir/expression_calls.py`：普通调用、method call、callable call 的 MIR lowering。
-- `cyc/mir/exceptions.py`：当前 `raise`、`try/except/finally` lowering。
-- `cyc/mir/cleanup.py`、`cyc/mir/iterator_exceptions.py`：异常传播时的资源清理。
-- `cyc/codegen/eh.py`、`cyc/eh_abi.py`、`support/eh.cpp`：后续 zero-cost EH 的 codegen/runtime 边界。
+- `cyc/mir/functions.py`：函数签名、hidden 参数、函数 lowering。
+- `cyc/mir/expression_calls.py`：普通 call、method call、callable call lowering。
+- `cyc/mir/exceptions.py`：`raise`、`try/except/finally` lowering。
+- `cyc/mir/cleanup.py`、`cyc/mir/lifetimes.py`：异常路径和作用域退出时的资源清理。
+- `cyc/mir/iterator_loops.py`、`cyc/mir/sequence_loops.py`、`cyc/mir/variants.py`：容易残留旧 ABI 的高级路径。
+- `cyc/codegen/eh.py`、`cyc/eh_abi.py`、`support/eh.cpp`：zero-cost EH 的 codegen/runtime 边界。
+- `tests/unit/test_codegen_eh.py`、`tests/unit/test_mir_eh.py`、`tests/unit/test_exception_abi.py`：EH 单元测试。
+- `tests/integration/test_exception_integration.py`：异常语义集成测试。
 
-## Current Repository State
+## 前因
 
-截至本文档更新时，仓库已经有部分迁移基础，后续实现应在这些入口上继续收敛，而不是另起一套临时机制：
+Cy 当前异常机制的核心是显式状态传播：可能抛异常的函数会额外接收 hidden `ExceptionState*` 参数；调用者在调用后读取异常 flag，再决定继续执行、进入 handler，或继续向上传播。
 
-- `cyc/mir/exception_abi.py` 已经承担显式异常 ABI 的集中判断职责。
-- `MirFunction` 已具备记录 exception lowering mode 的方向。
-- `cyc/mir/eh.py`、`cyc/codegen/eh.py`、`cyc/eh_abi.py`、`support/eh.cpp` 是 zero-cost EH 的目标承载位置。
-- 迁移期可以保留 `EXPLICIT_STATE` 与 `ZERO_COST` 两种 mode，但所有新代码必须能说明属于哪一种 mode。
-- Fibonacci 对比实验已经确认：关闭显式异常状态后，递归热路径性能明显改善，因此本 TODO 是性能关键路径，不是单纯重构。
+这个模型早期实现成本低，也方便先把 `try/except/finally`、内建异常、用户异常和 cleanup 跑通。但它有一个根本性能问题：**正常路径也在为异常付费**。只要函数理论上可能抛异常，即使实际没有异常发生，每次调用也要传递异常状态并检查 flag。
 
-## Source Of Truth And Document Boundary
+Fibonacci 递归基准暴露了这个问题：
 
-本文档是异常 ABI TODO 的实施 source of truth。相关文档分工如下：
+```text
+Cy -O3 with explicit exception ABI:        about 0.106s
+Cy -O3 with exception ABI temporarily off: about 0.073s
+C++ -O2 reference:                         about 0.086s
+```
 
-- `todos.md` 只保留待办事项摘要和本文档链接。
-- `docs/compiler-runtime-optimization-plan.md` 只保留 compiler/runtime 优化总览和跨 TODO 状态。
-- 本文档记录异常 ABI 的背景、后果、设计目标、分阶段修改计划、风险和验收标准。
-- 每完成一个阶段，需要同步更新本文档的 `Current Repository State`、`Implementation Tracking Checklist`，并在 `records.md` 记录实际命令和结果。
+这个实验说明：
 
-不要把新的异常迁移细节只写进 issue、提交说明或临时代码注释；这些内容最终都应落到本文档或更底层的 `docs/mir.md` / `docs/compiler-pipeline.md` / `docs/grammar.md`。
+- `_add_int64_int64` / `_sub_int64_int64` 这类 primitive call 已经不是主要瓶颈。
+- 真正拖慢热路径的是函数 ABI 被异常传播污染。
+- 当前每次递归调用都要携带 hidden exception state，并在调用后检查 flag。
+- 这种成本和实际是否抛异常无关。
 
-## Background
+因此，继续靠局部 peephole 或 no-throw 特判绕不开问题。要解决热路径性能，需要迁移异常底层机制。
 
-Cy 当前异常机制采用显式状态传播模型。可能抛异常的函数会额外接收 hidden `ExceptionState*` 参数；调用者在调用之后读取异常状态，判断是否继续执行、跳转到 `except/finally`，或继续向上传播异常。
+## 后果
 
-这种模型在早期实现中很实用：
+如果继续保留显式 `ExceptionState*` ABI：
 
-- lowering 直观，不依赖平台 unwinder。
-- MIR 中可以用普通 block 和 flag dispatch 表达异常。
-- `try/except/finally`、cleanup、构造失败等语义更容易先跑通。
+- 递归、小函数调用、method dispatch、constructor、container access、iterator 等路径都会持续付费。
+- 任何“可能抛异常”的函数签名都会长期携带 hidden 参数。
+- 调用后 flag check 会扩大控制流，削弱 LLVM 优化效果。
+- primitive builtin 即使全部 inline，函数调用密集代码仍会被异常 ABI 拖住。
+- `try/except/finally`、cleanup、vref、callable、variant、iterator 会继续围绕旧 ABI 扩散实现细节。
+- 后续想清理旧机制时，迁移面会越来越大。
 
-但它有一个根本性能问题：**正常路径也要持续支付异常成本**。即使程序没有抛异常，每一次可能抛异常的函数调用都要传递异常状态，并在调用后检查 flag。递归、小函数调用、迭代器、容器访问、构造函数调用都会被这个 ABI 污染。
+## 目标
 
-Fibonacci 实验已经暴露了这个问题：
+迁移到类似 C++ 的 zero-cost exception 模型：
 
-- 保留显式异常 ABI 时，Cy `-O3` 仍明显慢于 C++。
-- 临时禁用异常 ABI 后，递归热路径性能大幅接近 C++。
-- 这说明主要瓶颈不是 primitive `_add/_sub` 这类调用，而是函数签名和调用点上的异常状态传播。
-
-C++ 的异常机制采用 zero-cost normal path：普通调用不传异常状态，也不在调用后检查异常 flag。编译器生成 unwind table；真正抛异常时，runtime unwinder 根据表信息展开栈、执行 cleanup、进入匹配的 handler。正常路径干净，异常路径更贵。
-
-Cy 后续应迁移到同类模型：**正常路径不承担异常传播成本，只有真正抛异常时进入 unwinder 路径**。
-
-## Consequence If Not Fixed
-
-如果继续保留当前显式状态传播模型：
-
-- 所有可能抛异常的函数签名都会长期携带 hidden `ExceptionState*`。
-- 小函数和递归函数无法生成接近 C++ 的干净 call ABI。
-- 每个调用点都要插入异常 flag 检查，优化器很难完全消除。
-- `try/except/finally`、iterator、vref、callable、container callback 等路径会继续围绕旧 ABI 扩散。
-- 后续即使 primitive builtin 已经 inline，函数调用密集场景仍会被异常 ABI 拖住。
-
-因此，这不是局部 peephole 能解决的问题，需要迁移底层异常 ABI。
-
-## Goals
-
-- 普通 Cy 函数签名不再携带 hidden `ExceptionState*`。
-- 普通调用后不再生成异常 flag 检查。
+- 普通函数和 method 的默认 ABI 不再包含 hidden `ExceptionState*`。
+- 普通调用点不再生成调用后异常 flag check。
+- 正常路径使用干净 `call`。
+- 当前函数需要处理异常或 cleanup 时，可能 unwind 的调用使用 LLVM `invoke`。
 - `raise` 通过 runtime throw 进入平台 unwinder。
-- `try/except/finally` 通过 LLVM EH 控制流表达。
+- `try/except/finally` 在 MIR 中显式表达为 EH region、landingpad、catch dispatch、cleanup 和 `resume`。
 - cleanup、析构、`finally` 能在异常展开路径上执行。
-- `except T as err` 能拿到类型正确的异常对象。
+- `except T as err` 能拿到类型正确的异常对象或 payload。
 - bare `raise` 能重新抛出当前 active exception。
 - macOS/Linux 优先采用 Itanium-style ABI；Windows SEH 后续单独规划。
-- 迁移完成后，普通热路径 IR 中不再出现 `__cy_exc_state`、`ExceptionState*`、调用后 flag check。
+- O1+ 热路径 IR 中不应出现 `__cy_exc_state`、`ExceptionState`、`call_exc_flag`。
 
-## Non-Goals
+## 非目标
 
-- 不做 no-throw 静态分析来绕过问题。目标是底层机制迁移，而不是只优化“当前看起来不会抛异常”的函数。
+- 不用 no-throw 静态分析作为主要方案。no-throw 以后可以是优化，但不能是异常正确性的前提。
+- 不用 Fibonacci 特判或临时禁用异常 ABI 作为最终机制。
 - 不为了性能牺牲 `try/except/finally` 语义。
 - 不在第一阶段实现完整 traceback。
 - 不在第一阶段覆盖 Windows SEH。
-- 不一次性解决析构函数抛异常的全部复杂语义；可以先限制析构期间抛异常为 abort 或编译错误。
-- 不让临时 fast path 成为最终机制。若存在“无 try 的简单模块禁用异常状态”的实验，只能作为验证性能瓶颈的过渡手段。
+- 不一次性解决析构函数抛异常的全部语义；可以先限制析构期间抛异常为 abort 或编译错误。
+- 不让旧显式 ABI、新 zero-cost ABI、临时 fast path 三套机制长期并存。
 
-## Cause And Effect Chain
+## 当前状态
 
-这个 TODO 的直接起因是 Fibonacci 对比实验：
+仓库已经有部分迁移基础，后续实现应在这些入口上继续收敛：
 
-```text
-Cy -O3 with explicit exception ABI:       ~0.106s
-Cy -O3 with exception ABI temporarily off: ~0.073s
-C++ -O2 reference:                         ~0.086s
-```
+- `ExceptionLoweringMode` 已存在，迁移期可区分 `EXPLICIT_STATE` 与 `ZERO_COST`。
+- `MirFunction` 已能记录 exception lowering mode。
+- `cyc/mir/eh.py`、`cyc/codegen/eh.py`、`cyc/eh_abi.py`、`support/eh.cpp` 已成为 zero-cost EH 的承载位置。
+- MIR 已有 `MirInvokeTerminator`、`MirThrowTerminator`、`MirResumeTerminator`、`MirLandingPad` 等基础结构。
+- 受限 `try/except`、内建异常、部分用户异常、bare rethrow、catch cleanup、constructor failure cleanup 已有实现基础。
+- heap `new Class(...)`、array default constructor、部分 sequence protocol call 已接入 EH-aware call builder。
+- 当所有成员类型都支持 zero-cost fast path 时，受限 `variant[...]` 值可进入 clean ABI；class value variant 的 method dispatch 已接入 EH-aware call builder，active zero-cost `try` 中可生成 caller-side `invoke`。
+- module lifecycle 已有受限 zero-cost 覆盖：simple primitive global 与 plain/destructible class module global 可让 `main`、`__cy_module_init`、`__cy_module_fini` 保持 clean signature；class global constructor 在 init helper 中使用 `invoke`，constructor unwind 进入 cleanup-only landing，回滚已初始化 global 后 `resume` 原异常。
+- 非 vref iterator protocol 已有受限 zero-cost 覆盖：`__next__` 调用不走旧 `iter_exc_state`，而是通过 iterator 专用 landingpad 将 `StopIteration` 分流到 loop merge，其它异常继续进入外层 handler 或 `resume`。这个路径仍应保持独立设计，不能退化成普通 `CALL -> invoke` 替换。
+- runtime `callable[...]`、`vref[...]` 当前仍是显式 ABI 边界；vref dynamic dispatch 可触达的方法实现也必须保守保持 explicit ABI，直到 wrapper / vtable / indirect call ABI 重新设计。
+- 变体、析构、复杂 cleanup、完整 `finally` 仍是高风险迁移区。
 
-这个结果说明：
+## 本次性能试验确认的结论
 
-- `_add_int64_int64` / `_sub_int64_int64` 这类 primitive call 已经不是主要瓶颈。
-- 真正拖慢递归热路径的是函数 ABI 被异常传播污染。
-- 当前每次递归调用都要传 hidden exception state，并在调用后检查异常 flag。
-- 这种成本和实际是否抛异常无关，所以正常路径也持续付费。
+本 TODO 的直接触发点不是抽象的“异常机制应该更现代”，而是明确的热路径性能证据。
 
-当前显式 ABI 的问题链路是：
+在 Fibonacci 对比中，primitive arithmetic inline 后仍与 C++ 有差距；当临时禁用当前异常传播 ABI，生成干净函数签名、移除 hidden `ExceptionState*` 参数和调用后 flag check 后，性能明显接近甚至超过同机 C++ baseline 的部分结果。这说明：
 
-```text
-函数可能抛异常
--> 函数签名追加 ExceptionState*
--> 所有调用点追加 hidden 参数
--> 调用后读取 flag
--> 若 flag 表示异常则跳转到传播/handler block
--> 即使没有异常，热路径也多出参数传递、内存读写和控制流
-```
+- `_add_int64_int64` / `_sub_int64_int64` 之类 primitive helper 不再是主要矛盾。
+- 当前显式异常状态传播会污染每一个可能抛异常的普通调用。
+- 即使源码中的异常分支处于冷路径，当前 ABI 仍会让正常递归路径为异常付费。
+- LLVM 难以把这种手写 flag propagation 优化成 C++ 异常那种表驱动 unwind 模型。
 
-目标 zero-cost ABI 的问题链路应变为：
+因此后续不能只靠 no-throw 分析、Fibonacci 特判或继续扩大 fast path。最终目标必须是把 Cy 的异常底层机制改成 zero-cost exception：正常路径不携带异常状态，不检查异常 flag；只有真正发生异常时才通过 unwinder 离开当前栈帧，并在 landingpad 上执行 catch / cleanup / finally。
 
-```text
-函数可能抛异常
--> 普通调用仍保持普通 ABI
--> 只有处在 handler/cleanup region 的调用点使用 invoke
--> 运行时抛异常时才进入 unwinder
--> unwinder 根据 table 跳转到 landingpad / cleanup / catch
--> 正常路径没有显式异常状态传递和调用后 flag check
-```
+## 实际修改路线图
 
-因此，这个 TODO 的核心收益不是让异常本身更快，而是让“没有异常发生”的普通路径变干净。
+下面是后续实现时建议采用的工程路线。它比阶段列表更偏向“改哪些代码、每步交付什么”，用于真正动手时拆 PR / commit。
 
-## Implementation Principles
+### Step 1. 锁住热路径回归哨兵
 
-- 先收敛边界，再替换机制。旧 `ExceptionState*` ABI 必须先集中到少数 helper，避免迁移过程中旧逻辑继续扩散。
-- 不用 no-throw 分析掩盖 ABI 问题。即使函数理论上可能抛异常，正常路径也应保持干净 ABI。
-- MIR 必须显式表达 EH 控制流。`invoke`、landing pad、catch dispatch、cleanup、resume、throw 都应能在 MIR 中检查，不应隐藏在普通 call 的临时 flag 中。
-- 旧显式 ABI 和新 zero-cost ABI 可以短期共存，但每个函数和调用点必须能明确说明使用哪种 mode。
-- `main`、module init/fini、constructor、iterator、vref、callable、container 等边界路径不能靠样例特判；这些路径要逐步接入同一套 EH-aware call builder。
-- 新 runtime 边界必须稳定封装在 `cyc/eh_abi.py`、`cyc/codegen/eh.py`、`support/eh.cpp`，避免 LLVM EH 细节散落到普通 codegen。
+修改目标：
 
-## Target Model
+- 固定 `fibonacci.cy`、小函数递归、无 handler 普通函数调用的 O1/O2/O3 IR 形态。
+- 测试只检查目标函数体，避免 `main` 的顶层 uncaught handler 造成误判。
+- 将性能对比命令和代表性结果写入 `records.md`。
 
-普通调用应生成干净 call：
+重点文件：
+
+- `tests/integration/test_optimization_cli.py`
+- `tools/compare_fibonacci_perf.py`
+- `records.md`
+
+验收标准：
+
+- `define i64 @fibonacci(i64 %n)` 这类热函数签名无 hidden exception state。
+- 热函数体内无 `__cy_exc_state`、`call_exc_flag`、异常 flag load/store。
+- 如果存在 `raise` 冷分支，异常对象构造不应阻止 LLVM 优化递归热路径。
+
+### Step 2. 收敛显式 ABI 入口
+
+修改目标：
+
+- 所有旧 `ExceptionState*` 的使用必须经过集中 helper。
+- 禁止新增手写 hidden 参数 patch、手写 flag check、手写 exception state slot。
+- mixed ABI 的回退规则必须显式，不能让 C++ carrier exception 越过旧 flag-based handler。
+
+重点文件：
+
+- `cyc/mir/exception_abi.py`
+- `cyc/mir/functions.py`
+- `cyc/mir/expression_calls.py`
+- `cyc/mir/call_attr.py`
+
+验收标准：
+
+- `rg "__cy_exc_state|call_exc_flag|ExceptionState" cyc` 的每个结果都可归类为旧 ABI 集中入口、兼容边界或待迁移 TODO。
+- zero-cost 函数不会被旧 ABI helper 误 patch。
+
+### Step 3. 固定 runtime unwinder ABI
+
+修改目标：
+
+- 把 Cy 异常对象、C++ carrier exception、personality、throw/rethrow、begin/end catch、caught field reader 集中到 runtime EH ABI。
+- MIR 和 codegen 不直接猜 runtime 布局，只调用 ABI helper。
+- 内建异常和用户异常 payload 的 ownership 规则写成可测试行为。
+
+重点文件：
+
+- `cyc/eh_abi.py`
+- `cyc/codegen/eh.py`
+- `support/eh.cpp`
+- `tests/unit/test_codegen_eh.py`
+- `tests/integration/test_exception_integration.py`
+
+验收标准：
+
+- object/executable link 测试可真实 throw/catch/rethrow。
+- caught exception 可读回 `type_id`、`message`、`payload`。
+- uncaught exception 进入统一 diagnostic/trap，不暴露 C++ carrier 文案。
+
+### Step 4. 让 MIR 一等表达 EH
+
+修改目标：
+
+- `invoke`、landingpad、catch dispatch、cleanup、resume、throw、rethrow 都必须是 MIR 概念。
+- codegen 只负责把 MIR EH 结构翻译成 LLVM EH IR。
+- 普通 call lowering 中不再临时拼异常边。
+
+重点文件：
+
+- `cyc/mir/eh.py`
+- `cyc/mir/ir.py`
+- `cyc/mir/exceptions.py`
+- `cyc/codegen/functions.py`
+- `cyc/codegen/eh.py`
+
+验收标准：
+
+- MIR unit test 能断言 EH region / landing / catch / cleanup 结构。
+- LLVM verifier 通过。
+- 无 EH 普通函数不生成 personality / landingpad。
+
+### Step 5. 全面接入 EH-aware call builder
+
+修改目标：
+
+- function、method、constructor、sequence protocol、非 vref iterator protocol、variant method dispatch 等调用路径统一经过 call/invoke builder 或专用 EH-aware helper。
+- active EH region 内生成 `invoke`，普通热路径生成干净 `call`。
+- 暂不迁移路径必须写明边界，例如 callable、vref、destructor cleanup；iterator `StopIteration` 必须继续走专用 landingpad 分流，不能按普通异常调用迁移。
+
+重点文件：
+
+- `cyc/mir/expression_calls.py`
+- `cyc/mir/constructors.py`
+- `cyc/mir/class_assign.py`
+- `cyc/mir/sequence_loops.py`
+- `cyc/mir/variants.py`
+- `cyc/mir/lifetimes.py`
+
+验收标准：
+
+- `try` 内可抛 direct call / method call / constructor call / protocol call 都能 unwind 到本地 handler。
+- `try` 外热路径没有多余 `invoke` 或 EH metadata。
+
+### Step 6. 补齐语言语义核心
+
+修改目标：
+
+- `raise BuiltinException(...)`、`raise UserException(...)`、bare `raise`、`raise e` 统一走 zero-cost EH。
+- `except BuiltinException as e` 绑定兼容 record。
+- `except MyError as e` 绑定 typed payload ref。
+- `try/finally` 覆盖 normal、return、break/continue、unwind、override 路径。
+
+重点文件：
+
+- `cyc/mir/exceptions.py`
+- `cyc/mir/control_flow.py`
+- `cyc/mir/cleanup.py`
+- `cyc/mir/lifetimes.py`
+- `tests/integration/test_exception_integration.py`
+- `tests/integration/test_heap_lifecycle_integration.py`
+
+验收标准：
+
+- catch body 正常落出、return、重抛、新异常覆盖旧异常都不泄漏 payload。
+- finally 的控制流行为与 `docs/grammar.md` 一致。
+- 简单 finally 不再强制回退旧 explicit ABI。
+
+### Step 7. 迁移高级边界并删除旧默认路径
+
+修改目标：
+
+- iterator、container、variant、vref、callable、module lifecycle 分别完成 ABI 设计和迁移。
+- 删除普通函数默认 hidden `ExceptionState*` 注入。
+- 旧 explicit ABI 只保留为必要兼容 shim，最终尽量移除。
+
+重点文件：
+
+- `cyc/mir/iterator_loops.py`
+- `cyc/mir/sequence_loops.py`
+- `cyc/mir/variants.py`
+- callable / vref lowering 相关模块
+- module init/fini lowering 相关模块
+- `docs/compiler-pipeline.md`
+- `docs/mir.md`
+- `docs/grammar.md`
+
+验收标准：
+
+- 全量异常、生命周期、iterator、sequence、variant 测试通过。
+- 普通 O1+ IR 不出现旧异常状态传播符号。
+- Fibonacci 和小函数递归性能保持接近 clean ABI baseline。
+
+## 目标模型
+
+普通热路径：
 
 ```llvm
 %value = call i64 @fibonacci(i64 %n)
 ```
 
-当前函数需要处理异常或 cleanup 时，可能抛异常的调用使用 `invoke`：
+需要本函数处理异常或 cleanup 的调用点：
 
 ```llvm
 %value = invoke i64 @may_throw(i64 %x)
@@ -192,631 +342,467 @@ C++ -O2 reference:                         ~0.086s
     unwind label %landing
 ```
 
-landing pad 进入 catch / cleanup dispatch：
+landingpad 进入 catch/cleanup：
 
 ```llvm
-landing:
-  %lp = landingpad { ptr, i32 }
-      cleanup
-      catch ptr @__cy_typeinfo_ValueError
+%lp = landingpad { ptr, i32 }
+    cleanup
+    catch ptr @__cy_typeinfo_ValueError
 ```
 
-未捕获异常继续传播：
+未匹配异常继续传播：
 
 ```llvm
 resume { ptr, i32 } %lp
 ```
 
-第一阶段可沿 LLVM Itanium-style `invoke` / `landingpad` / `resume` 验证。若 llvmlite 表达能力不足，再局部引入 LLVM IR 文本生成或更底层 LLVM binding，但 EH codegen 必须封装在独立模块中，不能污染普通 codegen。
-
-## Design Decisions
-
-- 默认方向采用 C++/Itanium 风格的 zero-cost exception，而不是继续扩展显式 `ExceptionState*`。
-- 不依赖 no-throw 分析消除异常 ABI。no-throw 分析可以作为未来优化，但不能成为异常机制正确性的前提。
-- MIR 必须显式表达 EH region、landingpad、catch、cleanup、resume，避免把异常控制流藏在普通 `Opcode.CALL` 的 metadata 中。
-- runtime ABI 负责和平台 unwinder 交互；MIR/codegen 只通过稳定 symbol 调用 runtime 边界。
-- 迁移期允许旧显式 ABI 与新 EH ABI 并存，但必须有清晰边界，不能让第三套临时机制扩散。
-- macOS/Linux 优先；Windows SEH 不混入第一阶段设计。
-
-## Detailed Modification Map
-
-### MIR Layer
-
-需要修改或新增：
-
-- `cyc/mir/exception_abi.py`
-  - 定义异常 lowering mode。
-  - 集中判断函数、方法、调用点是否仍使用旧显式 ABI。
-  - 提供旧 ABI 迁移期的唯一入口。
-- `cyc/mir/ir.py`
-  - 在 `MirFunction` 上记录 personality、EH regions、landing blocks。
-  - 增加可表达 `throw` / `resume` / `invoke` 的结构或 opcode。
-- `cyc/mir/eh.py`
-  - 定义 EH region、landing pad、catch clause、cleanup action。
-  - 定义 active EH context 的数据结构。
-- `cyc/mir/functions.py`
-  - 普通函数默认不再注入 `ExceptionState*`。
-  - 旧 ABI 只在明确处于 `EXPLICIT_STATE` mode 时注入。
-  - zero-cost mode 下函数签名必须保持用户可见参数形状。
-- `cyc/mir/expression_calls.py`
-  - 建立 EH-aware call builder。
-  - 在普通 region 生成普通 call。
-  - 在需要 handler/cleanup 的 region 生成 invoke 形态。
-  - 旧 ABI 的 hidden arg patch 只保留在 explicit mode。
-- `cyc/mir/exceptions.py`
-  - `raise` 改为构造异常对象并进入 `throw`。
-  - `try/except/finally` 改为建立 EH region、landing block 和 dispatch block。
-  - bare `raise` 改为使用 active exception context。
-- `cyc/mir/cleanup.py`
-  - cleanup action 可同时服务正常路径、return 路径、异常 unwind 路径。
-
-### LLVM Codegen Layer
-
-需要修改或新增：
-
-- `cyc/codegen/eh.py`
-  - 作为 LLVM EH 指令发射的唯一入口。
-  - 发射 personality、`invoke`、`landingpad`、`resume`、`unreachable`。
-  - 发射 begin/end catch、type match、rethrow runtime call。
-- `cyc/codegen/functions.py`
-  - 根据 `MirFunction.personality` 设置 LLVM function personality。
-  - 为 EH blocks 生成正确 basic block 顺序。
-- `cyc/codegen/calls.py`
-  - 区分普通 call、invoke、nothrow helper call。
-  - 不在 zero-cost mode 下追加 hidden exception state。
-- `cyc/codegen/llvm_gen.py`
-  - 确保所有 EH runtime symbols 被声明并链接。
-  - 对 verifier / optimization pass 的异常 IR 兼容性加测试。
-
-### Runtime Support Layer
-
-需要修改或新增：
-
-- `cyc/eh_abi.py`
-  - 集中定义 runtime symbol 名称、typeinfo symbol、exception object layout。
-- `support/eh.cpp`
-  - 实现 `cy_throw`、`cy_rethrow`、`cy_begin_catch`、`cy_end_catch`。
-  - 提供 personality function 边界。
-  - 将 Cy exception object 转为平台 unwinder 可识别的对象。
-  - 支持 uncaught exception 的基础诊断。
-- support build/link path
-  - 确保 `eh.cpp` 被纳入 runtime support。
-  - object emission、executable link、CLI run 路径都能链接 EH runtime。
-
-## First Implementation Slice
-
-为了避免一次性重写整个异常系统，建议下一轮实施按下面的最小闭环推进：
-
-1. **稳定模式边界**
-   - 审计 `cyc/mir/exception_abi.py`、`cyc/mir/functions.py`、`cyc/mir/expression_calls.py`。
-   - 确保 hidden `ExceptionState*` 注入、调用点 hidden 参数追加、调用后 flag check 只有集中 helper 能触发。
-   - 给 zero-cost mode 增加负向测试：函数签名和调用点不得被旧 ABI patch。
-
-2. **完成内建异常 zero-cost 纵切**
-   - 覆盖 `raise ValueError("message")`、跨函数 catch、`except ValueError as err`、多 except dispatch、catch-all。
-   - IR 断言 `try` 内调用使用 `invoke`，landing block 使用 runtime caught-field reader，未匹配路径使用 `resume`。
-   - runtime 测试验证 message、type id、payload 能从 caught exception 中读回。
-
-3. **处理 ABI 混用边界**
-   - 对 explicit caller 调 zero-cost callee、zero-cost caller 调 explicit callee 建立明确规则。
-   - 在迁移期宁可保守回退到 explicit mode，也不能生成会绕过 handler 或崩溃的 IR。
-   - 把保守规则写进 `Current Repository State`，后续再逐步解除。
-
-4. **把 Fibonacci 作为性能哨兵**
-   - `./cy ir -O3 fibonacci.cy` 中 `fibonacci` 函数签名必须干净。
-   - 热递归路径不得出现 `__cy_exc_state`、`call_exc_flag`、`_add_int64_int64`、`_sub_int64_int64`。
-   - `tools/compare_fibonacci_perf.py` 记录 Cy/C++ best 和 median，写入 `records.md`。
-
-这个 slice 完成后，不代表异常迁移结束；它只证明目标 ABI、runtime、MIR/codegen 和性能收益能形成稳定闭环。
-
-## File-Level Implementation Order
-
-这一节把上面的设计拆成更具体的修改顺序。后续实现时应尽量按这个顺序推进；如果某一步需要临时绕行，需要在 `records.md` 写清楚原因。
-
-### Step 1: Lock The Old ABI Boundary
-
-先改这些入口，不改变用户可见行为：
-
-- `cyc/mir/exception_abi.py`
-  - 把“是否使用显式异常状态 ABI”的判断收敛为唯一来源。
-  - 明确区分 `EXPLICIT_STATE`、`ZERO_COST`、迁移期 fallback。
-  - 暴露给函数 lowering、method lowering、call lowering 的 helper 必须命名清楚，避免后续代码继续读写裸 bool。
-- `cyc/mir/functions.py`
-  - 只允许通过 exception mode 决定是否注入 hidden `ExceptionState*`。
-  - 函数签名生成处增加负向断言：zero-cost function 不得出现 hidden exception state 参数。
-- `cyc/mir/expression_calls.py`
-  - 调用点追加 hidden exception state 和调用后 flag check 的逻辑必须集中。
-  - 新增调用路径不能绕过统一 helper。
-
-阶段验收：
-
-- 原异常语义测试不回退。
-- `rg "__cy_exc_state|call_exc_flag|ExceptionState" cyc` 的结果能解释清楚归属。
-- 对一个 zero-cost 样例 dump IR，函数签名和调用点都没有 hidden state。
-
-### Step 2: Introduce The Runtime EH Boundary
-
-这一阶段只建立 runtime 边界和最小可执行闭环，不急着迁移全部语法。
-
-- `cyc/eh_abi.py`
-  - 集中定义 personality、throw、rethrow、begin/end catch、caught field reader 的 symbol。
-  - 集中定义 exception object layout/type id/typeinfo 命名规则。
-- `support/eh.cpp`
-  - 用 C++ carrier exception 接入 Itanium-style unwinder。
-  - 提供 `cy_throw`、`cy_rethrow`、`cy_begin_catch`、`cy_end_catch`。
-  - 提供 uncaught exception 的基础诊断路径。
-- `cyc/support.py`
-  - 确保 object emission、executable link、CLI run 都链接 EH support。
-
-阶段验收：
-
-- 手工构造的 EH IR 可以链接并运行。
-- `cy_throw` 能被 landingpad 捕获。
-- caught exception 的 type id/message/payload 能通过 runtime helper 读回。
-
-### Step 3: Make MIR EH First-Class
-
-这一阶段把异常控制流放进 MIR，而不是让 codegen 临时拼。
-
-- `cyc/mir/eh.py`
-  - 定义 EH region、catch clause、landing sequence、cleanup landing、catch dispatch。
-  - 提供构造 landingpad/catch dispatch 的 helper，避免 `cyc/mir/exceptions.py` 内部拼散乱 block。
-- `cyc/mir/ir.py`
-  - 增加 `invoke`、`throw`、`resume`、caught field read 等结构。
-  - `MirFunction` 记录 personality 和 exception lowering mode。
-- `cyc/codegen/eh.py`
-  - 统一发射 `invoke`、`landingpad`、`resume`、`cy_throw`、`cy_rethrow`。
-
-阶段验收：
-
-- MIR unit test 能直接检查 EH region/catch dispatch 结构。
-- LLVM codegen test 能检查 personality、landingpad、resume。
-- 普通无 EH 函数不携带 personality 或 landingpad。
-
-### Step 4: Replace Flag-Based `raise` / `try`
-
-这一阶段开始替换用户语法 lowering。
-
-- `cyc/mir/exceptions.py`
-  - `raise BuiltinException(...)` 构造 exception object 后进入 `cy_throw`。
-  - `raise UserException` / `raise UserException(...)` 按 payload ownership 构造 heap payload。
-  - bare `raise` 和 `raise e` 通过 active catch context 进入 rethrow。
-  - `try/except` 建立 EH region，普通调用在 region 内通过 call builder 变成 `invoke`。
-- `cyc/mir/expression_calls.py`
-  - 所有普通函数、method、vref、callable 调用逐步接入 EH-aware call builder。
-- `cyc/mir/cleanup.py`
-  - cleanup action 可同时用于 normal exit、return exit 和 unwind exit。
-
-阶段验收：
-
-- `raise ValueError("x")`、跨函数 catch、`except ValueError as err`、bare `raise` 都可运行。
-- 用户异常 no-ctor 场景可通过 zero-cost path 抛出并捕获。
-- `try` 内可能抛异常的调用使用 `invoke`；`try` 外普通调用保持普通 `call`。
-
-### Step 5: Migrate Hard Edges
-
-最后处理容易遗漏的高级路径：
-
-- constructor / `__init__`
-  - 构造函数调用失败时，已初始化字段和临时对象必须 cleanup。
-- iterator / sequence protocol
-  - `__next__`、`__len__`、`__getitem__`、`__setitem__` 走 EH-aware call builder。
-  - `StopIteration` 的特殊语义不能被 runtime carrier exception 破坏。
-- vref / virtual dispatch
-  - wrapper 与实际 method 之间不能重新引入 hidden `ExceptionState*`。
-- `finally`
-  - 覆盖 normal、return、break/continue、unwind 四类离开路径。
-
-阶段验收：
-
-- 全部异常集成测试迁移到 zero-cost 机制后仍通过。
-- 普通热路径 IR 不再出现旧显式异常状态。
-- Fibonacci、小函数递归、try-normal-path benchmark 保留性能收益。
-
-### Tests And Diagnostics
-
-需要新增或改造：
-
-- MIR unit tests：验证 EH region、invoke、landingpad、resume 结构。
-- Codegen unit tests：验证 LLVM IR 包含正确 personality 和 EH 指令。
-- Runtime integration tests：验证真实 throw/catch/rethrow。
-- Existing exception tests：逐步从 explicit flag 断言迁移到 zero-cost EH 断言。
-- IR regression tests：普通热路径不得出现 `ExceptionState*`、`__cy_exc_state`、调用后 flag check。
-- Perf tests：Fibonacci、小函数递归、try-normal-path。
-
-## Implementation Plan
-
-### Phase 0: Freeze Baseline And Diagnostics
-
-目的：在改 ABI 前固定性能和语义基线。
-
-修改计划：
-
-- 增加或保留独立 benchmark 脚本，例如 `tools/compare_fibonacci_perf.py`。
-- benchmark 产物写入临时目录，避免污染 tracked binary。
-- 固定至少三组基准：
-  - Fibonacci 递归。
-  - 小函数密集调用。
-  - `try` 存在但异常未发生的正常路径。
-- 增加 IR dump / check 工具，能搜索：
-  - `__cy_exc_state`
-  - `ExceptionState`
-  - 调用后 flag check block。
-
-验收：
-
-- 当前显式 ABI 的性能数据可重复记录。
-- 临时禁用异常 ABI 的实验数据可作为目标上界参考。
-- 后续每个阶段能比较 IR 和运行时间。
-
-### Phase 1: Isolate Current Explicit ABI
-
-目的：迁移前先把旧机制边界收紧，避免旧 ABI 判断散落在多个模块中。
-
-修改计划：
-
-- 在 `cyc/mir/exception_abi.py` 中保留集中入口：
-  - `ExceptionLoweringMode`
-  - `uses_explicit_exception_state_abi(...)`
-  - `function_uses_exception_abi(...)`
-  - `method_uses_exception_abi(...)`
-- 在 `MirFunction` 上记录 `exception_lowering_mode`。
-- 将 hidden `ExceptionState*` 参数注入集中到 `cyc/mir/functions.py`。
-- 将调用点追加异常参数、调用后 flag check 集中到 `cyc/mir/expression_calls.py` 的 helper。
-- 禁止新增裸字符串式的 `__cy_exc_state` 判断；新增代码必须通过 helper。
-
-验收：
-
-- 现有异常测试全部通过。
-- `rg "__cy_exc_state|ExceptionState|call_exc_flag" cyc tests` 的结果集中在旧 ABI 文件和测试中。
-- zero-cost mode 的 MIR/function 不会被旧 ABI patch 逻辑误处理。
-
-交付物：
-
-- 一组集中 helper，成为旧 ABI 的唯一入口。
-- 一组负向测试，证明 zero-cost function 不会被 hidden state patch。
-- 文档说明哪些路径仍然依赖旧 ABI。
-
-### Phase 2: Define Cy Exception Object ABI
-
-目的：在替换 lowering 前，先确定异常对象、类型匹配和 ownership。
-
-建议第一阶段对象模型：
+目标链路：
 
 ```text
-CyExceptionObject
-  typeinfo: ptr
-  payload: ptr
-  message: cy_str_t 或 ptr
+source raise / throwing call
+-> MIR throw/invoke
+-> LLVM invoke/landingpad/resume
+-> runtime unwinder
+-> catch dispatch / cleanup
+-> normal handler or resume
 ```
 
-需要明确：
+## 实施原则
 
-- 内建异常类型如何导出 typeinfo。
-- 用户异常 class 如何生成 typeinfo。
-- `except ValueError` 是按 typeinfo identity、type id，还是继承关系匹配。
-- `except ValueError as err` 绑定的是异常对象、payload，还是语言层异常实例。
-- bare `raise` 如何读取当前 active exception。
-- message 和 payload 的内存 ownership。
-- uncaught exception 如何打印诊断信息。
+- 先收敛旧 ABI 边界，再替换机制。
+- 所有 hidden state 注入、调用参数 patch、调用后 flag check 必须集中在少数 helper。
+- MIR 必须一等表达 EH 控制流，不把异常边藏在普通 `Opcode.CALL` 的 metadata 中。
+- 每个函数和调用点必须能说明自己属于 explicit ABI、zero-cost ABI，还是保守回退。
+- runtime ABI 细节集中在 `cyc/eh_abi.py`、`cyc/codegen/eh.py`、`support/eh.cpp`。
+- zero-cost EH 行为优先用 object/executable link 测试验证，不依赖 JIT 对 C++ unwinder 的不稳定支持。
+- 每个阶段完成后更新 `records.md`，记录关键命令、IR 形态和性能数据。
+
+## 阶段依赖与落地顺序
+
+这个 TODO 不适合一次性大替换。推荐按下面顺序推进，每一步都要求保留旧语义测试，通过后再扩大覆盖面。
+
+1. **A0 固定基线**：先把 Fibonacci、小函数调用、简单 `try/except` 的 IR 形态和性能记录下来。没有基线就无法判断后续是优化还是误伤。
+2. **A1 收紧旧 ABI 边界**：先把 hidden state、调用参数追加、调用后 flag check 收敛到集中入口。此阶段应尽量不改变语义，只减少后续迁移的搜索面。
+3. **A2 固定 runtime EH ABI**：先把 `cy_throw`、`cy_rethrow`、`cy_begin_catch`、`cy_end_catch`、caught field reader、typeinfo 和 payload ownership 定住，避免 MIR/codegen 各自猜 runtime layout。
+4. **A3 完整 MIR EH 表达**：用 MIR 一等结构表达 `invoke`、landingpad、catch dispatch、cleanup、resume。codegen 只消费这些结构，不在普通 call lowering 中临时拼 EH。
+5. **A4 统一 call/invoke builder**：所有 function/method/constructor/protocol call 都必须经过 EH-aware helper。active EH region 内生成 `invoke`，普通热路径保持干净 `call`。
+6. **A5 迁移 `raise` / catch binding / rethrow**：把语言核心异常操作切到 runtime unwinder，并把 payload ownership、catch binding 生命周期、bare rethrow 和 `raise e` 规则锁住。
+7. **A6 补齐 `finally`**：把 normal、return、break/continue、unwind、override 五类离开路径统一到 cleanup action，不再靠局部特判维持语义。
+8. **A7 迁移高级边界**：iterator、container、variant、vref、callable、module lifecycle 单独推进，因为它们涉及动态分派、ownership 和特殊控制流。
+9. **A8 删除旧显式 ABI 默认路径**：只有当前面边界都完成后，才删除默认 `ExceptionState*` 注入和 flag dispatch，避免长期双机制维护。
+
+跨阶段必须维护的不变量：
+
+- 普通无 EH 热路径不应因为迁移工作重新出现 `__cy_exc_state`、`ExceptionState` 或 `call_exc_flag`。
+- 当前尚未迁移的边界必须显式标注回退原因，不能静默混用两种 ABI。
+- 能真实触发 unwinder 的行为优先用 object/executable link 测试验证。
+- 每次扩大 zero-cost 覆盖面，都要同步更新 `records.md` 中的 IR 形态、测试命令和性能数据。
+
+## 详细修改计划
+
+### A0. 固定基线与回归哨兵
+
+前因后果：当前已经证明 `ExceptionState*` 是 Fibonacci 热路径的核心成本。后续每次改 ABI 都需要知道是否性能或 IR 形态回退。
+
+主要修改：
+
+- 在 `tests/integration/test_optimization_cli.py` 固定 IR 断言。
+- 保留 Fibonacci、小函数递归、try-normal-path 三类样本。
+- 在 `records.md` 记录基线命令和典型输出。
+
+验收：
+
+- `./cy ir -O3 fibonacci.cy` 中只出现干净 `define i64 @fibonacci(i64 %n)` 和递归 `call/tail call`。
+- 不出现 `__cy_exc_state`、`call_exc_flag`、`ExceptionState`、primitive runtime call。
+- 性能对比始终与同批次 C++ baseline 一起记录。
+
+建议命令：
+
+```bash
+./cy ir -O3 fibonacci.cy | rg 'define i64 @fibonacci|tail call i64 @fibonacci|invoke|__cy_exc_state|call_exc_flag|_add_int64_int64|_sub_int64_int64|_mul_int64_int64|_div_|_truncdiv_|_mod_'
+python tools/compare_fibonacci_perf.py --runs 5 --cy-opt=-O3
+```
+
+### A1. 收紧旧显式 ABI 边界
+
+前因后果：旧 ABI 当前会从函数签名、call patch、flag check 多处扩散。如果不先集中，后续迁移时会不断出现漏网路径。
+
+主要修改文件：
+
+- `cyc/mir/exception_abi.py`
+- `cyc/mir/functions.py`
+- `cyc/mir/expression_calls.py`
+- `tests/unit/test_exception_abi.py`
 
 修改计划：
+
+- 让是否使用 explicit exception state 的判断只通过 `exception_abi.py`。
+- 函数签名 hidden 参数注入只保留一个集中入口。
+- 调用点 hidden arg patch 和 call 后 flag check 只通过 EH-aware call helper。
+- 为 zero-cost function 增加负向断言：不得被旧 ABI patch。
+- 对混合 ABI 增加保守规则：zero-cost caller 遇到 explicit callee 必须明确回退或通过桥接层处理。
+
+验收：
+
+- `rg "__cy_exc_state|call_exc_flag|ExceptionState" cyc tests` 的结果可解释。
+- zero-cost 函数签名保持干净。
+- explicit ABI 仍能通过现有异常语义测试。
+
+### A2. 固定 runtime EH ABI
+
+前因后果：zero-cost EH 依赖 runtime object 与 unwinder 边界。如果 MIR/codegen 直接猜 runtime layout，后续维护成本会很高。
+
+主要修改文件：
 
 - `cyc/eh_abi.py`
-  - 集中维护 runtime symbol：
-    - `__cy_personality_v0`
-    - `cy_throw`
-    - `cy_rethrow`
-    - `cy_begin_catch`
-    - `cy_end_catch`
-    - `__cy_typeinfo_<TypeName>`
 - `support/eh.cpp`
-  - 实现或完善 exception object runtime 边界。
-  - 先支持内建异常 typeinfo。
-  - 提供 begin/end catch 与 rethrow API。
-- codegen
-  - 为用户异常类型生成 typeinfo 或注册信息。
-
-验收：
-
-- `raise ValueError("x")` 能构造完整 runtime exception object。
-- `except ValueError as err` 能取得可用对象。
-- 内建异常、用户异常、继承匹配有测试覆盖。
-
-交付物：
-
-- `cyc/eh_abi.py` 中的 symbol、layout、type id/typeinfo 规则。
-- `support/eh.cpp` 中最小可运行 throw/catch runtime。
-- 内建异常对象字段读取测试。
-
-### Phase 3: Complete MIR EH Model
-
-目的：让 MIR 显式表达异常控制流，而不是用 flag 模拟。
+- support link / object emission 相关测试 helper
+- `tests/unit/test_codegen_eh.py`
+- `tests/integration/test_exception_integration.py`
 
 修改计划：
 
-- `cyc/mir/eh.py`
-  - `MirEHRegion`
-  - `MirLandingPad`
-  - `MirCatchClause`
-  - `MirCleanupAction`
-  - `MirInvokeTerminator`
-  - `MirResumeTerminator`
-  - `MirBeginCatchInstr`
-  - `MirEndCatchInstr`
-- `cyc/mir/ir.py`
-  - `MirFunction.personality`
-  - `MirFunction.eh_regions`
-  - `MirFunction.landing_blocks`
-- `cyc/codegen/eh.py`
-  - MIR EH 到 LLVM EH 指令的唯一 codegen 入口。
-
-设计要求：
-
-- EH 是控制流结构，应在 MIR 上显式可见。
-- 不把 EH 目标塞进普通 `Opcode.CALL` 的临时字段里。
-- cleanup action 要能被正常路径、return 路径、异常路径复用。
-- 普通无异常函数不应携带 EH 噪音。
+- 固定 `cy_throw`、`cy_rethrow`、`cy_begin_catch`、`cy_end_catch` ABI。
+- 固定 caught exception field reader：type id、message ptr、message len、payload。
+- 固定内建异常 typeinfo/type id 命名规则。
+- 明确用户异常 payload ownership：谁分配、谁释放、catch binding 何时清理。
+- 明确 uncaught exception 诊断路径。
+- 在 runtime 边界封装 C++ carrier exception，不把 C++ 类型泄漏到 MIR lowering。
 
 验收：
 
-- 手工 EH MIR 能生成合法 LLVM IR。
+- object/executable 测试能真实 throw/catch/rethrow。
+- caught exception 可读回 type id、message、payload。
+- uncaught exception 能走统一 trap/diagnostic。
+
+### A3. 补齐 MIR EH 表达
+
+前因后果：只要异常控制流仍用普通 block 和 flag 模拟，后续就难以统一 `try/except/finally`、cleanup 和 constructor failure。
+
+主要修改文件：
+
+- `cyc/mir/eh.py`
+- `cyc/mir/ir.py`
+- `cyc/mir/exceptions.py`
+- `cyc/codegen/eh.py`
+- `cyc/codegen/functions.py`
+- `tests/unit/test_mir_eh.py`
+- `tests/unit/test_codegen_eh.py`
+
+修改计划：
+
+- 确保 EH region、landingpad、catch dispatch、cleanup、invoke、throw、resume 都是一等 MIR 结构。
+- `MirFunction` 记录 personality、EH region、landing block。
+- `build_try_catch_layout()` 统一创建 try/except CFG。
+- `build_catch_landing_sequence()` 统一组装 landingpad、begin catch、field reader、catch dispatch。
+- codegen 只从 MIR EH 结构生成 LLVM EH IR，避免在普通 codegen 中散落文本拼接。
+
+验收：
+
+- MIR unit test 能直接断言 EH 结构。
 - LLVM verifier 通过。
-- object emission + executable link 路径能验证真实 unwind。
-- 普通函数 IR 不出现 personality / landingpad。
+- 普通无 EH 函数不生成 personality、landingpad 或 EH 噪音。
 
-交付物：
+### A4. 统一 call/invoke builder
 
-- MIR EH 数据结构和终结指令。
-- codegen EH 单元测试。
-- 至少一个手工 MIR EH executable 测试。
+前因后果：当前最大风险是某些路径仍手写 `Opcode.CALL`。这些调用如果发生在 active EH region 内，异常可能绕过 handler 或 cleanup。
 
-### Phase 4: Introduce EH-Aware Call Builder
-
-目的：统一决定一个调用点生成 `call` 还是 `invoke`。
-
-修改入口：
+主要修改文件：
 
 - `cyc/mir/expression_calls.py`
+- `cyc/mir/call_attr.py`
 - `cyc/mir/constructors.py`
 - `cyc/mir/class_assign.py`
-- `cyc/mir/iterator_loops.py`
-- `cyc/mir/iterator_exceptions.py`
-- `cyc/codegen/calls.py`
-- `cyc/codegen/functions.py`
-
-实现计划：
-
-- 在 MIR lowering 层提供 call builder：
-  - 不在 EH region 内：生成普通 `CALL`。
-  - 在 EH region 内，且 callee 可能抛异常或需要 cleanup：生成 `invoke` terminator。
-  - 对 known-nothrow runtime helper 可继续生成普通 `call`。
-- 维护当前 active EH region stack。
-- 为 normal continuation 和 unwind target 建 block。
-- 对返回值、temporary、cleanup scope 做统一处理。
-
-验收：
-
-- `try` body 内调用可能抛异常的函数时生成 `invoke`。
-- `try` 外普通调用生成干净 `call`。
-- 不需要 handler 的函数签名仍无 hidden exception state。
-
-交付物：
-
-- 一个统一的 call/invoke lowering 入口。
-- active EH region stack 的生命周期测试。
-- 普通 call 与 EH call 的 IR 对比测试。
-
-### Phase 5: Migrate `raise`
-
-目的：`raise` 不再写 `ExceptionState`，而是构造异常对象并调用 runtime throw。
-
-修改入口：
-
-- `cyc/mir/exceptions.py`
-  - `_lower_raise()`
-  - `_lower_user_exception_raise()`
-  - `_lower_exception_record_raise()`
-  - `_lower_bare_raise()`
-- `cyc/codegen/eh.py`
-- `support/eh.cpp`
-
-实现计划：
-
-- `raise ValueError("x")`
-  - 构造 `CyExceptionObject`。
-  - 调用 `cy_throw(exception_object)`。
-  - 当前 block 结束为 `unreachable`。
-- bare `raise`
-  - 从当前 catch context 读取 active exception。
-  - 调用 `cy_rethrow(...)`。
-- 无本地 handler 的函数
-  - 不生成 hidden exception param。
-  - 由 unwinder 自动传播。
-
-验收：
-
-- 无 `try` 的 `raise` 进入 uncaught exception 路径。
-- `raise ValueError("x")` IR 中不出现 `ExceptionState*` 写入。
-- `cy_throw` 标记为 `noreturn`。
-- bare `raise` 在 catch 内可重新抛出。
-
-交付物：
-
-- 内建异常 direct raise 的 zero-cost lowering。
-- 用户异常对象 raise 的 ownership 测试。
-- `raise record_value` 与 bare `raise` 的行为测试。
-
-### Phase 6: Migrate `try/except/finally`
-
-目的：用 landing pad、catch dispatch、cleanup 替换旧 flag dispatch。
-
-修改入口：
-
-- `cyc/mir/exceptions.py`
-  - `_lower_try()`
-  - `_emit_except_dispatch()`
-  - `_emit_try_finally_uncaught_propagation()`
-  - `_emit_finally_body()`
+- `cyc/mir/sequence_loops.py`
+- `cyc/mir/variants.py`
 - `cyc/mir/cleanup.py`
-- `cyc/codegen/eh.py`
+- `cyc/mir/assignments.py`
 
-实现计划：
+修改计划：
 
-- 为 `try` 建立 EH region。
-- `try` 内可能抛异常的调用生成 `invoke`。
-- landing pad 中调用 `cy_begin_catch`。
-- 根据 typeinfo 做 `except` dispatch。
-- catch block 结束后调用 `cy_end_catch`。
-- 未匹配异常使用 `resume` 继续传播。
-- `finally` 覆盖：
-  - 正常 fallthrough。
-  - `return`。
-  - `break` / `continue`。
-  - 异常传播。
+- 所有普通 function/method/constructor/protocol 调用统一经过 `_emit_call_or_invoke()` 或同类 helper。
+- active zero-cost EH region 内生成 `MirInvokeTerminator`。
+- 普通区域生成干净 `Opcode.CALL`。
+- 对不能迁移的路径显式标注原因和边界。
+- iterator `__next__` 只能通过 iterator 专用 EH layout 迁移：`StopIteration` 分流到 loop merge，其它异常传播到外层 handler 或 `resume`；不能重新落回旧 `iter_exc_state`，也不能当普通 call 简单替换。
+- 不轻率迁移 destructor cleanup，直到析构抛异常策略明确。
+- 不轻率迁移 variant/vref/callable，直到其 ABI 和 ownership 边界设计完成。
 
 验收：
 
-- 单个 `except`。
-- 多个 `except`。
-- `except ValueError as err`。
-- bare `raise`。
-- `try/finally`。
-- 嵌套 `try`。
-- `return` 与 `finally` 同时存在。
-- 异常路径 cleanup 被执行。
+- `try` 内可抛 direct call、method call、constructor call、sequence protocol call 生成 `invoke`。
+- `try` 外热路径仍是普通干净 `call`。
+- executable-link 测试验证异常能真实 unwind 到 handler。
 
-交付物：
+### A5. 迁移 `raise`、catch binding 和 rethrow
 
-- `try/except` 的 zero-cost lowering 默认路径。
-- `except ... as e` 的绑定规则测试。
-- `finally` 在正常、return、break/continue、异常传播四类路径上的测试。
+前因后果：`raise` 如果继续写 `ExceptionState`，旧 ABI 就留在语言核心。`except ... as e` 又涉及 payload ownership，必须和 runtime ABI 一起定清楚。
 
-### Phase 7: Migrate Edge Call Paths
+主要修改文件：
 
-目的：清除旧异常 ABI 在高级语言特性中的残留。
+- `cyc/mir/exceptions.py`
+- `cyc/mir/cleanup.py`
+- `cyc/mir/lifetimes.py`
+- `support/eh.cpp`
+- `tests/integration/test_exception_integration.py`
 
-修改入口：
+修改计划：
+
+- `raise BuiltinException(...)` 构造 exception object 并调用 `cy_throw`。
+- `raise UserException(...)` 构造 payload，失败时正确 cleanup。
+- `except BuiltinException as e` 绑定兼容 record。
+- `except MyError as e` 绑定 typed payload ref。
+- bare `raise` 使用当前 active exception context 调 `cy_rethrow`。
+- `raise e` 区分当前 caught alias、其它 payload、新异常对象。
+- catch body normal exit、return exit、override exit 时正确 `cy_end_catch()` 并清理 payload。
+
+验收：
+
+- 内建异常、用户异常、`except ... as e`、bare rethrow、binding rethrow、payload alias rethrow 均有 executable 测试。
+- catch body 正常落出和 return 都不会泄漏 payload。
+
+### A6. 补齐 `try/finally`
+
+前因后果：`finally` 同时参与正常落出、return、break/continue、异常传播和覆盖传播，是最容易产生语义漏洞的部分。
+
+主要修改文件：
+
+- `cyc/mir/exceptions.py`
+- `cyc/mir/control_flow.py`
+- `cyc/mir/cleanup.py`
+- `cyc/mir/lifetimes.py`
+- `tests/integration/test_exception_integration.py`
+
+修改计划：
+
+- 将 finally body 抽象成可复用 cleanup action。
+- normal fallthrough 执行 finally。
+- return-through-finally 在真实 return 前执行 finally。
+- break/continue-through-finally 在跳转前执行 finally。
+- unwind-through-finally 在 cleanup landing 中执行 finally，再 `resume`。
+- finally 中 `return` / `break` / `continue` / `raise` 覆盖旧控制流时，先清理旧异常 payload 并关闭 catch context。
+- 对复杂对象 cleanup、嵌套 try/finally、finally 内调用逐步扩大支持。
+
+验收：
+
+- `finally` 的 normal、return、break/continue、unwind、override 路径都有测试。
+- cleanup 顺序与 `docs/grammar.md` 一致。
+- 不再因为简单 `finally` 回退旧 explicit ABI。
+
+### A7. 迁移高级边界
+
+前因后果：iterator、container、variant、vref、callable、module lifecycle 是旧 ABI 最容易残留的位置。它们涉及动态 dispatch、ownership 或特殊控制流，不能靠简单替换 `CALL -> invoke` 解决。当前非 vref iterator 已经有受限 StopIteration 分流模型；vref/callable 仍是更大的动态 ABI 设计问题。
+
+主要修改文件：
 
 - `cyc/mir/iterator_loops.py`
 - `cyc/mir/iterator_exceptions.py`
-- `cyc/codegen/vref_wrappers.py`
-- `cyc/codegen/objects.py`
-- `cyc/codegen/container_utils.py`
-- callable / closure 相关 lowering。
+- `cyc/mir/sequence_loops.py`
+- `cyc/mir/variants.py`
+- `cyc/mir/cleanup.py`
+- `cyc/codegen/vref*.py`
+- callable lowering 相关模块
+- module init/fini lowering 相关模块
 
-实现计划：
+修改计划：
 
-- iterator next、container access、allocation、constructor、vref method call、callable indirect call 都通过 EH-aware call builder。
-- 构造失败时执行已构造对象的 cleanup。
-- class value / variant / optional / container 元素析构在异常路径上执行。
-- 第一阶段限制析构函数抛异常：
-  - 编译期拒绝，或
-  - runtime abort，并给出明确诊断。
+- sequence protocol 的直接 call 继续接入 EH-aware call builder。
+- 非 vref iterator protocol 继续维护专用 EH layout：
+  - `StopIteration` landingpad 分流到 loop merge。
+  - 其它异常进入外层 handler 或 `resume`。
+  - 测试继续断言 `for_iter_next_eh_stop` 和无旧 `iter_exc_state`，防止回退。
+- callable/vref 先设计 clean dynamic-dispatch ABI，再接入 indirect `invoke`。
+- variant 继续分阶段迁移：受限 class value member method dispatch 已接入 EH-aware call builder；variant 成员析构、复杂 ownership 和动态 cleanup 仍需单独收敛。
+- module init/fini 需要保证 global constructor/destructor 和 uncaught exception 路径一致。
+- 析构函数抛异常策略必须先定，再迁移 destructor cleanup。
 
 验收：
 
-- iterator、container、vref、callable 的异常传播测试通过。
-- 构造失败不会泄漏已初始化对象。
-- 异常路径 cleanup 顺序正确。
+- iterator 正常结束不变成 uncaught exception。
+- callable/vref/variant 异常传播不会绕过 handler。
+- module init/fini 异常下已初始化资源能正确清理。
+- 高级路径 IR 不再追加 hidden `ExceptionState*`，除非文档明确仍处于兼容边界。
 
-交付物：
+### A8. 删除旧显式 ABI
 
-- iterator/container/vref/callable 的 EH-aware call lowering。
-- 构造失败 cleanup 回归测试。
-- 析构函数异常策略文档和诊断测试。
+前因后果：迁移完成后如果继续保留默认显式 ABI，会形成双机制维护成本和性能回归入口。
 
-### Phase 8: Remove Explicit Exception ABI
+主要修改文件：
 
-目的：新机制稳定后删除旧实现，避免双机制长期并存。
+- `cyc/mir/exception_abi.py`
+- `cyc/mir/functions.py`
+- `cyc/mir/expression_calls.py`
+- `cyc/mir/exceptions.py`
+- 旧 ABI 相关 tests/docs
 
-删除或改造：
+修改计划：
 
-- hidden `ExceptionState*` 参数。
-- `patch_exception_abi_calls()`。
-- 调用后 flag check。
-- 旧的 `ExceptionState` slot codegen。
-- 只服务于旧 ABI 的 MIR meta 字段。
+- 删除默认 hidden `ExceptionState*` 函数签名注入。
+- 删除调用点 hidden arg patch。
+- 删除调用后 flag dispatch。
+- 删除旧 `ExceptionState` runtime 边界或收缩为兼容 shim。
+- 更新 `docs/compiler-pipeline.md`、`docs/mir.md`、`docs/grammar.md`。
 
 验收：
 
 - 全量测试通过。
-- 普通 IR 中不再出现：
-  - `__cy_exc_state`
-  - `ExceptionState`
-  - `call_exc_flag`
-- Fibonacci、小函数递归、try-normal-path benchmark 进入性能回归测试。
+- 普通 O1+ IR 不出现 `__cy_exc_state`、`ExceptionState`、`call_exc_flag`。
+- Fibonacci、小函数递归、try-normal-path 性能保持接近 clean ABI baseline。
 
-交付物：
+## 首轮落地切片
 
-- 删除旧 hidden state patch path。
-- 删除旧 exception flag dispatch lowering。
-- 更新 `docs/compiler-pipeline.md`、`docs/mir.md`、`docs/grammar.md`。
+首轮不追求一次性删除旧 ABI，而是先把最影响热路径、最容易验证的路径推进到 clean ABI。建议以 Fibonacci 和简单 `try/except` 为主线，做一个可回归、可扩展的纵切。
 
-## Implementation Tracking Checklist
+### Slice 1. 函数签名与普通调用热路径
 
-- [ ] 固定 Fibonacci、小函数递归、try-normal-path 的性能和 IR baseline。
-- [ ] 旧显式 ABI 入口集中到 `cyc/mir/exception_abi.py` 和少数 call helper。
-- [ ] 确定 Cy exception object layout、typeinfo/type id、message/payload ownership。
-- [ ] MIR 可表达 `invoke`、landing pad、catch dispatch、cleanup、resume、throw。
-- [ ] LLVM codegen 可生成 verifier 通过的 EH IR。
-- [ ] `cy_throw`、`cy_rethrow`、`cy_begin_catch`、`cy_end_catch` runtime 可运行。
-- [ ] `raise BuiltinException` 和 `raise UserException` 走 zero-cost throw。
-- [ ] `try/except` 默认使用 landing pad dispatch。
-- [ ] `except ... as e`、bare `raise`、`raise e` 行为与 `docs/grammar.md` 一致。
-- [ ] `finally` 覆盖正常路径、return、break/continue、异常传播。
-- [ ] iterator/container/vref/callable/constructor 路径接入 EH-aware call builder。
-- [ ] 删除旧 `ExceptionState*` 默认 ABI。
-- [ ] O1+ IR 回归测试禁止普通热路径出现 `__cy_exc_state`、`ExceptionState`、`call_exc_flag`。
-- [ ] 更新相关文档并记录最终 benchmark。
+目标：
 
-## Testing Plan
+- `fibonacci(n: int64) -> int64` 这类普通函数在 O1+ 下保持干净签名。
+- 普通递归调用不携带 hidden `ExceptionState*`。
+- 函数体没有本地 handler 时，正常路径不生成 `invoke`、landingpad 或 flag check。
 
-单元测试：
+修改重点：
 
-- exception object ABI。
-- typeinfo matching。
-- MIR EH region / invoke / landing pad / resume。
-- EH codegen。
+- `cyc/mir/exception_abi.py`：保守判断哪些函数可以进入 zero-cost mode。
+- `cyc/mir/functions.py`：确保 zero-cost 函数不注入 hidden exception state 参数。
+- `cyc/mir/expression_calls.py`：普通调用在无 active EH region 时保持 `Opcode.CALL`。
+- `tests/integration/test_optimization_cli.py`：锁住 Fibonacci IR 中的函数签名、递归 call 和无旧 ABI 残留。
 
-集成测试：
+完成条件：
 
-- `raise`。
-- `try/except`。
-- `try/finally`。
-- nested try。
-- bare `raise`。
-- iterator/container/vref/callable 异常传播。
-- 构造失败 cleanup。
+- `define i64 @fibonacci(i64 %n)` 是默认形态。
+- `fibonacci` 函数体内不出现 `__cy_exc_state`、`call_exc_flag`、`invoke`。
+- 如果 `main` 为了处理 uncaught exception 生成 `invoke`，测试必须只检查 Fibonacci 热函数体，不用全局 grep 误判。
 
-IR 回归测试：
+### Slice 2. 顶层 uncaught exception 边界
 
-- 普通函数签名无 hidden exception state。
-- 普通 call 后无 flag check。
-- EH 函数包含 expected personality。
-- handler 函数使用 `invoke` / `landingpad` / `resume`。
+目标：
 
-性能测试：
+- zero-cost `main` 不让 C++ carrier exception 直接逃出进程。
+- 未捕获 Cy 异常进入统一 runtime diagnostic / trap 路径。
+- user exception payload 在 trap 前有明确 cleanup。
 
-- `fibonacci.cy` vs `fibonacci.cpp`。
-- 小函数递归。
-- 异常未发生的 tight loop。
-- 异常实际发生的 cold path。
+修改重点：
 
-## Risks
+- `cyc/mir/functions.py`：给 zero-cost `main` 构造顶层 catch-all EH region。
+- `cyc/codegen/eh.py`：确保 landingpad、`cy_begin_catch()`、field reader、`cy_end_catch()` 的 IR 形态稳定。
+- `support/eh.cpp`：保持 uncaught carrier exception 的 runtime 边界集中。
+- `tests/integration/test_exception_integration.py`：用 executable-link 测试验证真实 unwinder 行为。
 
-- llvmlite EH API 可能不足，需要局部 LLVM IR 文本或更底层 binding。
-- Itanium ABI 与 Windows SEH 差异较大，不能假设一次实现跨平台。
-- `finally`、bare `raise`、嵌套异常、cleanup 顺序容易产生边缘 bug。
-- JIT 和 object/executable 两条执行路径可能行为不同。
-- 异常对象 ownership 若设计不清，会引入泄漏或 double free。
-- 临时 fast path 若保留太久，会形成第三套异常机制，必须明确过渡期限。
+完成条件：
 
-## Completion Criteria
+- 真实可执行文件中的 uncaught exception 不表现为 C++ abort 文案。
+- trap 前关闭 catch context。
+- 用户异常 payload 不泄漏或重复释放。
 
-- 默认 Cy 异常机制切换到 zero-cost ABI。
-- 普通热路径不再携带显式异常状态。
-- 现有异常语义测试迁移并通过。
-- 新增 EH IR 测试和 runtime exception tests。
-- Fibonacci 和小函数递归性能稳定保留去除显式 ABI 后的收益。
-- `docs/compiler-pipeline.md`、`docs/mir.md`、`docs/grammar.md` 更新为新异常机制说明。
+### Slice 3. 受限 `try/except` 纵切
+
+目标：
+
+- active zero-cost EH region 内的普通 function/method/constructor call 生成 `invoke`。
+- `raise BuiltinException(...)` 和受限用户异常进入同一 landingpad。
+- catch dispatch 由 Cy-level `type_id` 完成，不把 C++ carrier 类型暴露给 MIR。
+
+修改重点：
+
+- `cyc/mir/eh.py`：继续完善 EH region、landing block、catch clause、cleanup action。
+- `cyc/mir/exceptions.py`：`try/except` lowering 只组装 MIR EH，不直接拼 codegen 细节。
+- `cyc/mir/expression_calls.py`：active region 中统一走 `_emit_call_or_invoke()`。
+- `cyc/mir/constructors.py`：用户异常 payload 构造和 constructor failure cleanup 接入 EH-aware call。
+- `tests/unit/test_mir_eh.py`、`tests/unit/test_codegen_eh.py`、`tests/integration/test_exception_integration.py`：分别覆盖 MIR 形态、LLVM 形态和真实执行。
+
+完成条件：
+
+- `try` 内可抛调用生成 `invoke ... unwind landing`。
+- catch body 正常落出和 `return` 都会清理 payload 并 `cy_end_catch()`。
+- unmatched exception 使用 `resume` 继续传播。
+
+## 修改边界
+
+为避免迁移期间扩大不确定性，以下边界首轮应保持保守：
+
+- 不迁移 runtime `callable[...]` 和 `vref[...]` 的异常 ABI，先设计 clean dynamic-dispatch ABI。
+- 不把 iterator `StopIteration` 当普通异常简单迁移；已有非 vref loop 分流必须继续作为专用模型维护。
+- 不扩大析构函数抛异常语义；若析构期抛异常，先保持当前限制或显式 trap。
+- 不把 no-throw 静态分析作为正确性基础。即使后续加入 no-throw，它也只能作为额外优化。
+- 不让 JIT 作为真实 unwinder 验收依据；能触发 C++ unwinder 的路径使用 object/executable link 测试。
+
+## 风险与决策点
+
+- **平台 ABI**：macOS/Linux 先走 Itanium-style；Windows SEH 后续单独设计。
+- **llvmlite 表达能力**：若某些 EH IR 无法直接表达，应封装在 `cyc/codegen/eh.py`，不要散落文本拼接。
+- **析构抛异常**：第一阶段建议限制为 abort 或编译错误，避免 double exception 语义扩散。
+- **iterator `StopIteration`**：非 vref 路径已有专用分流；后续扩展时必须保持 `StopIteration -> loop merge`、其它异常传播的区分，不应简单当普通异常传播。
+- **callable/vref ABI**：当前 wrapper ABI 包含 explicit exception state，需要先设计 clean ABI。
+- **混合 ABI**：迁移期必须有明确回退或桥接规则，否则 C++ carrier exception 可能越过旧 flag-based handler。
+
+## 验证矩阵
+
+- 单元测试：
+
+```bash
+python -m unittest tests.unit.test_codegen_eh tests.unit.test_mir_eh tests.unit.test_exception_abi
+```
+
+- 异常语义集成测试：
+
+```bash
+python -m unittest tests.integration.test_exception_integration
+```
+
+- 相关高级路径：
+
+```bash
+python -m unittest tests.integration.test_heap_lifecycle_integration
+python -m unittest tests.integration.test_sequence_iterator_integration
+```
+
+- Fibonacci IR 哨兵：
+
+```bash
+./cy ir -O3 fibonacci.cy | rg 'define i64 @fibonacci|tail call i64 @fibonacci|invoke|__cy_exc_state|call_exc_flag|_add_int64_int64|_sub_int64_int64|_mul_int64_int64|_div_|_truncdiv_|_mod_'
+```
+
+## 完成定义
+
+这个 TODO 完成时，需要同时满足语义、ABI、IR 和维护性四个层面的条件。只让 Fibonacci 热函数签名变干净，不等于完成；只让某个 `try/except` executable 测试通过，也不等于完成。
+
+必须满足：
+
+- 普通 Cy function / method / constructor 默认不再注入 hidden `ExceptionState*`。
+- 普通 call 默认不追加 hidden exception argument，也不生成调用后 flag check。
+- 需要本函数处理异常或 cleanup 的调用点，通过 MIR EH region 生成 `invoke` / landingpad / cleanup / resume。
+- `raise`、`except ... as e`、bare `raise`、`raise e`、用户异常 payload、uncaught exception trap 都走统一 runtime unwinder ABI。
+- `try/finally` 的 normal、return、break/continue、unwind、override 路径与 `docs/grammar.md` 一致。
+- iterator、sequence、variant、vref、callable、module init/fini 等高级边界要么完成 zero-cost 迁移，要么有明确且局部的兼容 shim；不能再让旧 explicit ABI 成为普通默认路径。
+- O1/O2/O3 的热路径 IR 不含 `__cy_exc_state`、`ExceptionState`、`call_exc_flag` 或无意义的 `invoke`。
+- 全量异常、生命周期、高级调用和优化测试通过；真实 unwind 行为使用 object/executable link 测试覆盖。
+
+最终允许保留的旧 ABI 代码必须非常窄，并满足两个条件：一是只作为兼容 shim 或未迁移平台边界存在；二是有文档说明为什么不能删除，以及后续删除条件。
+
+## 阶段记录模板
+
+每次完成一个 zero-cost EH 切片，应在 `records.md` 追加记录，格式建议包含：
+
+```text
+- YYYY-MM-DD: 推进 zero-cost EH <切片名称>：
+  - 修改范围：<主要文件 / 模块>
+  - 语义覆盖：<raise / catch / finally / cleanup / constructor / iterator 等>
+  - IR 形态：<是否有 clean signature、invoke、landingpad、resume、无 __cy_exc_state>
+  - 验证命令：<实际运行的 unittest / py_compile / cy ir / perf 命令>
+  - 剩余边界：<仍回退旧 ABI 的路径和原因>
+```
+
+记录重点是“本切片扩大了什么覆盖面、锁住了什么不变量、还没有覆盖什么”。不要只写测试通过，也不要把临时性能数字脱离同批次 C++ baseline 单独使用。
+
+## 实施检查清单
+
+- [ ] A0：固定 IR/perf 基线和 records 记录格式。
+- [ ] A1：旧 ABI 入口集中且 zero-cost negative test 覆盖。
+- [ ] A2：runtime EH ABI、typeinfo、caught field reader、payload ownership 固定。
+- [ ] A3：MIR EH 结构完整，codegen 只消费 MIR EH。
+- [ ] A4：普通 direct call/method/constructor/protocol call 接入 EH-aware builder。
+- [ ] A5：`raise`、catch binding、bare rethrow、binding rethrow 迁移完成。
+- [ ] A6：完整 `try/finally` cleanup/override 迁移完成。
+- [ ] A7：iterator/container/variant/vref/callable/module lifecycle 高级边界迁移完成。
+- [ ] A8：旧显式 `ExceptionState*` ABI 默认路径删除。

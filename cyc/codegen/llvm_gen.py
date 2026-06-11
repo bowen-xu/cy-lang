@@ -129,6 +129,9 @@ class LLVMCodeGen(
         elif instr.opcode == Opcode.PLACEMENT_ARRAY:
             self._emit_placement_array(instr)
 
+        elif instr.opcode == Opcode.ARRAY_CTOR_CLEANUP:
+            self._emit_array_ctor_cleanup(instr)
+
         elif instr.opcode == Opcode.DELETE_OBJECT:
             self._emit_delete_object(instr)
 
@@ -183,7 +186,11 @@ class LLVMCodeGen(
         elif instr.opcode == Opcode.BITCAST:
             value = self._get_operand(instr.lhs)
             target_type = self._llvm_type(instr.rhs.value)
-            result = self._coerce_value_to_type(value, target_type)
+            result = self._coerce_value_to_type(
+                value,
+                target_type,
+                target_unsigned=self._is_unsigned_type(instr.rhs.value),
+            )
             self._bind_mir_var(instr.dest, result)
         
         elif instr.opcode == Opcode.STR_LEN:

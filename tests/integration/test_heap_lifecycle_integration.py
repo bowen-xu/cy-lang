@@ -1,8 +1,22 @@
+import os
+import subprocess
+import tempfile
 import unittest
 
 from cyc.hir.modules import ModuleLoadError
-from cyc.support import jit_execute, link_support_into_module
+from cyc.support import emit_object, jit_execute, link_exe, link_support_into_module
 from tests.integration.ref_model_helpers import compile_source, ir_block
+
+
+def execute_linked_main(ir: str) -> int:
+    linked = link_support_into_module(ir)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        obj_path = os.path.join(tmpdir, "case.o")
+        exe_path = os.path.join(tmpdir, "case")
+        emit_object(linked, obj_path)
+        link_exe(obj_path, exe_path)
+        result = subprocess.run([exe_path], text=True, capture_output=True)
+    return result.returncode
 
 
 class HeapLifecycleIntegrationTests(unittest.TestCase):
@@ -42,9 +56,10 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('@"cy_alloc"', ir)
-        self.assertIn('call void @"Box____init__"', ir)
+        self.assertIn('invoke void @"Box____init__"', ir)
         self.assertIn('call void @"Box____del__"', ir)
-        self.assertIn('call i64 @"Box__get"', ir)
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn('invoke i64 @"Box__get"', main_ir)
         self.assertIn('call void @"cy_dealloc"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "new_del"), 14)
@@ -65,7 +80,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
-        self.assertEqual(main_ir.count('call void @"Box____init__"'), 2)
+        self.assertEqual(main_ir.count('invoke void @"Box____init__"'), 2)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "placement_new_reuses_ref"), 14)
 
@@ -83,7 +98,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertNotIn('call i8* @"cy_alloc"', main_ir)
-        self.assertEqual(main_ir.count('call void @"Box____init__"'), 2)
+        self.assertEqual(main_ir.count('invoke void @"Box____init__"'), 2)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "placement_new_class_lvalue"), 18)
 
@@ -155,8 +170,9 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "placement_new_exception"), 4)
+        self.assertIn('invoke void @"Box____init__"', main_ir)
+        self.assertIn('unwind label %"zero_try_landing"', main_ir)
+        self.assertEqual(execute_linked_main(ir), 4)
 
     def test_class_value_placement_new_constructor_exception_is_exceptable_without_extra_dealloc(self):
         module, ir = compile_source("""
@@ -180,8 +196,9 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertNotIn('call i8* @"cy_alloc"', main_ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "class_value_placement_new_exception"), 6)
+        self.assertIn('invoke void @"Box____init__"', main_ir)
+        self.assertIn('unwind label %"zero_try_landing"', main_ir)
+        self.assertEqual(execute_linked_main(ir), 6)
 
     def test_array_placement_new_reinitializes_existing_ref_without_allocating(self):
         module, ir = compile_source("""
@@ -227,9 +244,8 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
-        self.assertGreaterEqual(main_ir.count('call void @"Box____init__"'), 4)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "array_placement_new_class_elems"), 18)
+        self.assertGreaterEqual(main_ir.count('invoke void @"Box____init__"'), 4)
+        self.assertEqual(execute_linked_main(ir), 18)
 
     def test_array_value_placement_new_default_constructs_class_elements(self):
         module, ir = compile_source("""
@@ -245,9 +261,8 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertNotIn('call i8* @"cy_alloc"', main_ir)
-        self.assertGreaterEqual(main_ir.count('call void @"Box____init__"'), 4)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "array_value_placement_new_class_elems"), 18)
+        self.assertGreaterEqual(main_ir.count('invoke void @"Box____init__"'), 4)
+        self.assertEqual(execute_linked_main(ir), 18)
 
     def test_array_placement_new_requires_matching_array_type(self):
         with self.assertRaises(ModuleLoadError):
@@ -301,10 +316,18 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
-        placement_cleanup = ir_block(main_ir, "new_array_ctor_cleanup.1")
-        self.assertNotIn('call void @"cy_dealloc"', placement_cleanup)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "array_placement_new_exception"), 7)
+        self.assertIn('define i64 @"main"() personality', main_ir)
+        self.assertIn('invoke void @"Box____init__"', main_ir)
+        self.assertIn('unwind label %"array_ctor_cleanup_landing"', main_ir)
+        self.assertIn('array_ctor_cleanup_landing:', main_ir)
+        self.assertIn('invoke void @"cy_throw"', main_ir)
+        placement_cleanup = main_ir[
+            main_ir.index('array_ctor_cleanup_landing_1:'):main_ir.index('invoke_normal_1:')
+        ]
+        self.assertNotIn("new_array_ctor_failed_ptr", placement_cleanup)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
 
     def test_del_name_clears_ref_slot_after_deallocation(self):
         module, ir = compile_source("""
@@ -623,7 +646,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertEqual(main_ir.count('call void @"Counter____init__"'), 2)
+        self.assertEqual(main_ir.count('invoke void @"Counter____init__"'), 2)
         del_ir = main_ir[main_ir.index('null_del_array_ok:'):main_ir.index('null_del_array_trap:')]
         self.assertEqual(del_ir.count('call void @"Counter____del__"'), 2)
         self.assertLess(del_ir.index('call void @"Counter____del__"'), del_ir.index('call void @"cy_dealloc"'))
@@ -661,13 +684,12 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("new_array_ctor_cleanup", main_ir)
+        self.assertIn("array_ctor_cleanup_landing", main_ir)
         self.assertIn('call void @"Counter____del__"', main_ir)
         self.assertIn('call void @"cy_dealloc"', main_ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "class_array_ctor_exception_cleanup"), 21)
+        self.assertEqual(execute_linked_main(ir), 21)
 
-    def test_uncaught_new_array_constructor_exception_in_main_lowers_to_trap(self):
+    def test_uncaught_new_array_constructor_exception_in_main_cleans_storage_before_resume(self):
         module, ir = compile_source("""
             class Counter:
                 def __init__(self):
@@ -678,12 +700,25 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                 return 9
         """)
 
+        ctor_ir = ir[ir.index('define void @"Counter____init__"'):ir.index('define i64 @"main"')]
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("new_array_ctor_cleanup", main_ir)
-        self.assertIn("call_exception_cleanup", main_ir)
-        cleanup_region = main_ir[main_ir.index('call_exception_cleanup:'):]
-        self.assertIn('call void @"cy_panic_null_ref"()', cleanup_region)
-        self.assertIn("unreachable", cleanup_region)
+        self.assertIn('define void @"Counter____init__"({i64}* %"self")', ctor_ir)
+        cleanup_ir = main_ir[main_ir.index("array_ctor_cleanup_landing:"):]
+        self.assertIn('define i64 @"main"() personality', main_ir)
+        self.assertIn('invoke void @"Counter____init__"', main_ir)
+        self.assertIn('unwind label %"array_ctor_cleanup_landing"', main_ir)
+        self.assertIn('landingpad {i8*, i32} cleanup', cleanup_ir)
+        self.assertIn('catch i8* null', cleanup_ir)
+        self.assertIn("new_array_ctor_failed_ptr", cleanup_ir)
+        self.assertIn('call void @"cy_dealloc"', cleanup_ir)
+        self.assertIn('call i8* @"cy_begin_catch"', cleanup_ir)
+        self.assertIn('call void @"cy_end_catch"', cleanup_ir)
+        self.assertIn('invoke void @"cy_throw"', cleanup_ir)
+        self.assertIn('unwind label %"main_uncaught_landing"', cleanup_ir)
+        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertNotIn("call_exception_cleanup", main_ir)
 
     def test_new_array_of_class_accepts_initializer_list_and_destructs_elements(self):
         module, ir = compile_source("""

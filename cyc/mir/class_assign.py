@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirFunction, HirVarDecl
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirOperand, MirVar
 
 
 class ClassAssignLoweringMixin:
@@ -33,13 +33,13 @@ class ClassAssignLoweringMixin:
         callee = self._class_assign_callee(assign_func)
         uses_exception_abi = self._append_exception_abi_args_for_call(assign_func, callee, args)
         call_var = self._current_func.new_var("assign")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL,
+        emitted_invoke = self._emit_call_or_invoke(
+            callee=MirOperand(kind="const", value=callee),
+            args=args,
             dest=call_var,
-            lhs=MirOperand(kind="const", value=callee),
-            rhs=MirOperand(kind="const", value=args),
-        ))
-        if uses_exception_abi:
+            return_type=None,
+        )
+        if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
         return True
 

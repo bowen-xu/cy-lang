@@ -390,6 +390,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         if self._loop_stack:
             info = self._loop_stack[-1]
             self._emit_finally_override_exception_cleanup()
+            self._emit_zero_cost_finally_override_exception_cleanup()
             if self._current_block.terminator is not None:
                 return
             self._emit_active_finally_bodies()
@@ -403,6 +404,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         if self._loop_stack:
             info = self._loop_stack[-1]
             self._emit_finally_override_exception_cleanup()
+            self._emit_zero_cost_finally_override_exception_cleanup()
             if self._current_block.terminator is not None:
                 return
             self._emit_active_finally_bodies()

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirNameRef, HirTypeObjectType, HirUnresolvedType, HirVarDecl
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirOperand, MirVar
 
 
 class ConstructorCallLoweringMixin:
@@ -67,6 +67,7 @@ class ConstructorCallLoweringMixin:
         self_var: MirVar,
         ctor: HirFunction | None,
         args: list[MirVar],
+        unwind_label: str | None = None,
     ) -> None:
         if ctor is None:
             if args:
@@ -75,14 +76,14 @@ class ConstructorCallLoweringMixin:
         lowered_args = [self_var, *args]
         callee = self._constructor_name(class_name, ctor)
         uses_exception_abi = self._append_exception_abi_args_for_call(ctor, callee, lowered_args)
-        call_var = self._current_func.new_var("ctorcall")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL,
-            dest=call_var,
-            lhs=MirOperand(kind="const", value=callee),
-            rhs=MirOperand(kind="const", value=lowered_args),
-        ))
-        if uses_exception_abi:
+        emitted_invoke = self._emit_call_or_invoke(
+            callee=MirOperand(kind="const", value=callee),
+            args=lowered_args,
+            dest=None,
+            return_type=None,
+            unwind_label=unwind_label,
+        )
+        if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
 
     def _constructor_exception_meta(self, ctor: HirFunction | None, callee_name: str) -> dict | None:

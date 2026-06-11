@@ -229,9 +229,11 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         args: list,
         dest,
         return_type,
+        unwind_label: str | None = None,
     ) -> bool:
-        catch_cleanup_label = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
-        unwind_label = catch_cleanup_label or self._active_zero_cost_unwind_label()
+        if unwind_label is None:
+            catch_cleanup_label = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
+            unwind_label = catch_cleanup_label or self._active_zero_cost_unwind_label()
         if unwind_label is None:
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.CALL,

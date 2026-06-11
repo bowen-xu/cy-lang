@@ -36,13 +36,18 @@ class FunctionCodegenMixin:
                 param_types.append(ll.PointerType(struct_type))
             elif param.type_hint and param.type_hint in self._class_types:
                 param_types.append(ll.PointerType(self._class_types[param.type_hint]))
+            elif isinstance(param.type, ll.Type):
+                param_types.append(param.type)
             elif param.type is not None:
                 param_types.append(self._llvm_param_type(param.type))
             else:
                 param_types.append(self._int64)
 
         llvm_func_type = ll.FunctionType(ret_type, param_types)
-        self._func_cache[func.name] = ll.Function(self._llvm_module, llvm_func_type, func.name)
+        llvm_func = ll.Function(self._llvm_module, llvm_func_type, func.name)
+        for attr in sorted(getattr(func, "attributes", ())):
+            llvm_func.attributes.add(attr)
+        self._func_cache[func.name] = llvm_func
 
     def _generate_function(self, func: MirFunction):
         """Translate a MIR function body to LLVM IR."""
@@ -59,6 +64,7 @@ class FunctionCodegenMixin:
         self._mir_var_cache = {}
         self._unsigned_values = set()
         self._current_landing_blocks = getattr(func, "landing_blocks", {})
+        self._current_mir_function = func
         self._seed_function_globals()
         self._block_cache = {"entry": entry}
 
@@ -110,7 +116,11 @@ class FunctionCodegenMixin:
             if val:
                 ret_type = self._builder.function.function_type.return_type
                 if val.type != ret_type:
-                    val = self._coerce_value_to_type(val, ret_type)
+                    val = self._coerce_value_to_type(
+                        val,
+                        ret_type,
+                        target_unsigned=self._is_unsigned_type(getattr(self._current_mir_function, "return_type", None)),
+                    )
                 builder.ret(val)
             else:
                 builder.ret_void()
@@ -121,6 +131,19 @@ class FunctionCodegenMixin:
         elif instr.opcode == Opcode.TRAP:
             panic = self._llvm_module.get_global("cy_panic_null_ref")
             builder.call(panic, [])
+            builder.unreachable()
+
+        elif instr.opcode == Opcode.CALL_NORETURN:
+            callee_name = instr.lhs.value if instr.lhs is not None else None
+            callee = self._func_cache.get(callee_name) if isinstance(callee_name, str) else None
+            if callee is None:
+                callee = self._llvm_module.globals.get(callee_name) if isinstance(callee_name, str) else None
+            if not isinstance(callee, ll.Function):
+                raise NameError(f"Unknown noreturn callee during LLVM codegen: {callee_name}")
+            args_raw = instr.rhs.value if instr.rhs is not None and isinstance(instr.rhs.value, list) else []
+            if args_raw:
+                raise NotImplementedError("CALL_NORETURN currently supports only no-argument helpers")
+            builder.call(callee, [])
             builder.unreachable()
 
         elif instr.opcode == Opcode.THROW:

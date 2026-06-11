@@ -226,6 +226,17 @@ class MirCatchCleanupLayout:
     landing_pad: MirLandingPad
 
 
+@dataclass(frozen=True)
+class MirIteratorNextEHLayout:
+    """EH layout for iterator protocol ``__next__`` calls."""
+
+    region: MirEHRegion
+    landing_block: MirBasicBlock
+    stop_block: MirBasicBlock
+    unmatched_block: MirBasicBlock
+    landing_sequence: MirCatchLandingSequence
+
+
 def _append_local_once(func: MirFunction, var: MirVar) -> None:
     if var not in func.locals:
         func.locals.append(var)
@@ -406,4 +417,52 @@ def build_catch_cleanup_layout(
         region=region,
         landing_block=landing_block,
         landing_pad=landing_pad,
+    )
+
+
+def build_iterator_next_eh_layout(
+    func: MirFunction,
+    *,
+    name_prefix: str,
+    stop_type_id: int,
+) -> MirIteratorNextEHLayout:
+    """Create a catch-all landingpad that routes StopIteration to loop merge.
+
+    The runtime uses one carrier exception type, so this catches all carrier
+    exceptions and dispatches by Cy type id. The StopIteration block is filled by
+    iterator lowering; unmatched exceptions are rethrown or resumed there.
+    """
+
+    landing_block = func.new_block(f"{name_prefix}_landing")
+    stop_block = func.new_block(f"{name_prefix}_stop")
+    unmatched_block = func.new_block(f"{name_prefix}_unmatched")
+    catches = (
+        MirCatchClause(
+            type_name="StopIteration",
+            type_id=stop_type_id,
+            target_label=stop_block.label,
+        ),
+    )
+    landing_pad = MirLandingPad(
+        label=landing_block.label,
+        cleanup=False,
+        catches=[MirCatchClause(type_name=None, type_id=None, target_label=unmatched_block.label)],
+        resume_label=unmatched_block.label,
+    )
+    region = MirEHRegion(name=name_prefix, landing_pad=landing_pad)
+    func.eh_regions.append(region)
+    sequence = build_catch_landing_sequence(
+        func,
+        landing_block,
+        landing_pad=landing_pad,
+        catches=catches,
+        unmatched_label=unmatched_block.label,
+        name_prefix=name_prefix,
+    )
+    return MirIteratorNextEHLayout(
+        region=region,
+        landing_block=landing_block,
+        stop_block=stop_block,
+        unmatched_block=unmatched_block,
+        landing_sequence=sequence,
     )

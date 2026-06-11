@@ -94,7 +94,8 @@ class MemoryCodegenMixin:
 
         if isinstance(src, ll.Value) and isinstance(dst, ll.Value):
             if hasattr(dst, "type") and hasattr(dst.type, "pointee"):
-                src = self._coerce_store_value(src, dst.type.pointee)
+                target_var = instr.rhs.value if instr.rhs.kind == "var" else None
+                src = self._coerce_store_value(src, dst.type.pointee, getattr(target_var, "type", None))
                 lhs_var = instr.lhs.value if instr.lhs.kind == "var" else None
                 if isinstance(getattr(lhs_var, "type", None), HirFuncType):
                     if bool(getattr(lhs_var, "_callable_env_owned", False)):
@@ -150,7 +151,7 @@ class MemoryCodegenMixin:
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
         return tuple_value
 
-    def _coerce_store_value(self, src: ll.Value, dst_pointee: ll.Type) -> ll.Value:
+    def _coerce_store_value(self, src: ll.Value, dst_pointee: ll.Type, dst_hir_type=None) -> ll.Value:
         if hasattr(src.type, "pointee") and str(src.type.pointee) == str(dst_pointee):
             src = self._builder.load(src, name="agg_copy")
         if isinstance(src.type, ll.IntType) and isinstance(dst_pointee, ll.LiteralStructType) and str(dst_pointee) == str(self._vref_type):
@@ -164,7 +165,11 @@ class MemoryCodegenMixin:
         if hasattr(src.type, "elements") and hasattr(dst_pointee, "elements") and str(src.type) == str(dst_pointee):
             return src
         if src.type != dst_pointee:
-            return self._coerce_value_to_type(src, dst_pointee)
+            return self._coerce_value_to_type(
+                src,
+                dst_pointee,
+                target_unsigned=self._is_unsigned_type(dst_hir_type),
+            )
         return src
 
     def _emit_load(self, instr) -> None:

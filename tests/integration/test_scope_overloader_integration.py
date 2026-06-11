@@ -11,6 +11,7 @@ from cyc.hir.module_imports import select_imports
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirCall, HirExprStmt, HirFunction, HirLiteral, HirNameRef, HirPrimitiveType, HirReturn
 from cyc.support import jit_execute, link_support_into_module
+from tests.integration.ref_model_helpers import ir_function
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -670,8 +671,11 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
                 f.write(source)
 
             ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
-        self.assertIn('call i64 @"Box__score"(i64 41', ir)
+        self.assertIn('invoke i64 @"Box__score"(i64 41', ir)
         self.assertNotIn('call i64 @"Box__score"({i64}* %"box_addr"', ir)
+        self.assertIn('define i64 @"Box__score"(i64 %"x")', ir)
+        score_ir = ir[ir.index('define i64 @"Box__score"'):ir.index('define i64 @"main"')]
+        self.assertNotIn("__cy_exc_state", score_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 42)
 
@@ -2472,8 +2476,9 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
             ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
             self.assertIn('@"dep__g" = internal global {i64} zeroinitializer', ir)
-            self.assertIn('call void @"Box____init__"({i64}* @"dep__g", i64 7', ir)
+            self.assertIn('invoke void @"Box____init__"({i64}* @"dep__g", i64 7', ir)
             self.assertIn('call void @"Box____del__"({i64}* @"dep__g")', ir)
+            self.assertNotIn("__cy_exc_state", ir_function(ir, "__cy_module_init"))
             self.assertEqual(jit_execute(link_support_into_module(ir), "main"), 7)
 
     def test_imported_class_value_global_type_annotation_provides_class_metadata(self):
@@ -2572,12 +2577,17 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             init_start = ir.index('define void @"__cy_module_init"()')
             init_end = ir.index('\ndefine void @"__cy_module_fini"()', init_start)
             init_ir = ir[init_start:init_end]
-            cleanup_start = init_ir.index("call_exception_cleanup_1:")
-            cleanup_end = init_ir.index("\nnull_ref_store_ok:", cleanup_start)
+            cleanup_start = init_ir.index("module_global_ctor_cleanup_landing_1:")
+            cleanup_end = init_ir.index("\ninvoke_normal_1:", cleanup_start)
             cleanup_ir = init_ir[cleanup_start:cleanup_end]
+            self.assertIn('define void @"__cy_module_init"() personality', init_ir)
+            self.assertIn('invoke void @"Box____init__"({i64}* @"dep__first", i64 1)', init_ir)
+            self.assertIn('invoke void @"Box____init__"({i64}* @"dep__second", i64 2)', init_ir)
             self.assertIn('call void @"Box____del__"({i64}* @"dep__first")', cleanup_ir)
             self.assertNotIn('call void @"Box____del__"({i64}* @"dep__second")', cleanup_ir)
-            self.assertIn('call void @"cy_panic_null_ref"()', cleanup_ir)
+            self.assertIn("resume {i8*, i32}", cleanup_ir)
+            self.assertNotIn('call void @"cy_panic_null_ref"()', cleanup_ir)
+            self.assertNotIn("__cy_exc_state", init_ir)
 
     def test_const_type_annotation_marks_const_and_is_evaluated(self):
         source = textwrap.dedent("""

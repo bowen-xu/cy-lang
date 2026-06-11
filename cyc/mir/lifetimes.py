@@ -2,8 +2,21 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirArrayType, HirDel, HirNameRef, HirNewExpr, HirPrimitiveType, HirRefType, PrimitiveKind
-from cyc.mir.ir import MirInstr, MirOperand, Opcode
+from cyc.hir.nodes import HirArrayType, HirDel, HirNameRef, HirNewExpr, HirPrimitiveType, HirRefType, HirUrefType, PrimitiveKind
+from cyc.mir.eh import (
+    DEFAULT_EH_PERSONALITY,
+    MirBeginCatchInstr,
+    MirCatchClause,
+    MirCaughtExceptionField,
+    MirCaughtExceptionFieldInstr,
+    MirEndCatchInstr,
+    MirBuildStrValueInstr,
+    MirLandingPad,
+    MirResumeTerminator,
+    MirThrowTerminator,
+)
+from cyc.mir.exception_abi import exception_state_values
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
 class LifetimeLoweringMixin:
@@ -73,6 +86,19 @@ class LifetimeLoweringMixin:
         meta = self._new_array_meta(expr, target_type, owns_storage=True)
         var = self._current_func.new_var("newarray")
         var.type = expr.resolved_type
+        if self._array_default_ctors_use_zero_cost(meta):
+            allocation_meta = dict(meta)
+            allocation_meta["elem_ctor"] = None
+            allocation_meta["elem_ctor_args"] = []
+            allocation_meta["elem_ctor_exception"] = None
+            allocation_meta["skip_elem_ctor"] = True
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.NEW_ARRAY,
+                dest=var,
+                rhs=MirOperand(kind="const", value=allocation_meta),
+            ))
+            self._emit_zero_cost_array_default_ctors(var, meta, owns_storage=True)
+            return var, expr.resolved_type
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.NEW_ARRAY,
             dest=var,
@@ -89,6 +115,29 @@ class LifetimeLoweringMixin:
         else:
             place_var = self._lower_lvalue_addr(expr.placement)
         meta = self._new_array_meta(expr, target_type, owns_storage=False)
+        if self._array_default_ctors_use_zero_cost(meta):
+            allocation_meta = dict(meta)
+            allocation_meta["elem_ctor"] = None
+            allocation_meta["elem_ctor_args"] = []
+            allocation_meta["elem_ctor_exception"] = None
+            allocation_meta["skip_elem_ctor"] = True
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.PLACEMENT_ARRAY,
+                lhs=MirOperand(kind="var", value=place_var),
+                rhs=MirOperand(kind="const", value=allocation_meta),
+            ))
+            self._emit_zero_cost_array_default_ctors(place_var, meta, owns_storage=False)
+            if isinstance(placement_type, HirRefType):
+                return place_var, expr.resolved_type
+            result = self._current_func.new_var("placement_array")
+            result.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.PTR_ADD,
+                dest=result,
+                lhs=MirOperand(kind="var", value=place_var),
+                rhs=MirOperand(kind="const", value=0, type=HirPrimitiveType(kind=PrimitiveKind.INT64)),
+            ))
+            return result, expr.resolved_type
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.PLACEMENT_ARRAY,
             lhs=MirOperand(kind="var", value=place_var),
@@ -138,6 +187,161 @@ class LifetimeLoweringMixin:
             "elem_ctor_args": ctor_args,
             "elem_ctor_exception": ctor_exception,
         }
+
+    def _array_default_ctors_use_zero_cost(self, meta: dict) -> bool:
+        ctor = meta.get("elem_ctor")
+        return (
+            ctor is not None
+            and not meta.get("values")
+            and self._uses_zero_cost_exceptions()
+        )
+
+    def _array_static_size_value(self, array_type: HirArrayType) -> int:
+        size = getattr(array_type, "size", None)
+        if hasattr(size, "value"):
+            size = size.value
+        if size == "..." or size is None:
+            raise TypeError(f"Cannot lower array lifetime without concrete size: {array_type}")
+        return int(size)
+
+    def _emit_array_element_addr(self, array_var: MirVar, array_type: HirArrayType, index: int):
+        elem_addr = self._current_func.new_var("array_ctor_elem")
+        elem_addr.type = array_type.inner
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=elem_addr,
+            lhs=MirOperand(kind="var", value=array_var),
+            rhs=MirOperand(kind="const", value=index),
+        ))
+        return elem_addr
+
+    def _emit_zero_cost_array_default_ctors(self, array_var: MirVar, meta: dict, *, owns_storage: bool) -> None:
+        ctor = meta.get("elem_ctor")
+        class_name = meta.get("elem_class_name")
+        array_type = meta.get("array_type")
+        if ctor is None or class_name is None or not isinstance(array_type, HirArrayType):
+            return
+        count = self._array_static_size_value(array_type)
+        for index in range(count):
+            elem_addr = self._emit_array_element_addr(array_var, array_type, index)
+            cleanup_landing = self._build_zero_cost_array_ctor_cleanup_landing(
+                array_var,
+                array_type,
+                class_name,
+                constructed_count=index,
+                owns_storage=owns_storage,
+            )
+            self._emit_constructor_call(
+                class_name=class_name,
+                self_var=elem_addr,
+                ctor=ctor,
+                args=meta.get("elem_ctor_args", []),
+                unwind_label=cleanup_landing.label if cleanup_landing is not None else None,
+            )
+
+    def _build_zero_cost_array_ctor_cleanup_landing(
+        self,
+        array_var: MirVar,
+        array_type: HirArrayType,
+        elem_class_name: str,
+        *,
+        constructed_count: int,
+        owns_storage: bool,
+    ):
+        original_unwind_label = self._active_zero_cost_unwind_label()
+        cleanup_block = self._current_func.new_block("array_ctor_cleanup_landing")
+        landing_pad = MirLandingPad(
+            label=cleanup_block.label,
+            cleanup=True,
+            catches=[] if original_unwind_label is None else [
+                MirCatchClause(type_name=None, type_id=None, target_label=cleanup_block.label)
+            ],
+        )
+        landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
+        self._current_func.locals.append(landing_pad.result)
+        self._current_func.landing_blocks[cleanup_block.label] = landing_pad
+        if self._current_func.personality is None:
+            self._current_func.personality = DEFAULT_EH_PERSONALITY
+
+        previous_block = self._current_block
+        self._current_block = cleanup_block
+        if original_unwind_label is None:
+            cleanup_block.instructions.append(MirInstr(
+                opcode=Opcode.ARRAY_CTOR_CLEANUP,
+                lhs=MirOperand(kind="var", value=array_var),
+                rhs=MirOperand(kind="const", value={
+                    "array_type": array_type,
+                    "elem_class_name": elem_class_name,
+                    "constructed_count": constructed_count,
+                    "owns_storage": owns_storage,
+                }),
+            ))
+            cleanup_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
+            self._current_block = previous_block
+            return cleanup_block
+
+        caught_exception = MirVar(name=f"%{cleanup_block.label}_exception", type=HirUrefType())
+        type_id = MirVar(name=f"%{cleanup_block.label}_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        message_ptr = MirVar(name=f"%{cleanup_block.label}_message_ptr", type=HirUrefType())
+        message_len = MirVar(name=f"%{cleanup_block.label}_message_len", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        payload = MirVar(name=f"%{cleanup_block.label}_payload", type=HirUrefType())
+        self._current_func.locals.extend([caught_exception, type_id, message_ptr, message_len, payload])
+        cleanup_block.instructions.extend([
+            MirBeginCatchInstr(landing_pad=landing_pad.result, dest=caught_exception),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.TYPE_ID,
+                dest=type_id,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.MESSAGE_PTR,
+                dest=message_ptr,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.MESSAGE_LEN,
+                dest=message_len,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.PAYLOAD,
+                dest=payload,
+            ),
+            MirInstr(
+                opcode=Opcode.ARRAY_CTOR_CLEANUP,
+                lhs=MirOperand(kind="var", value=array_var),
+                rhs=MirOperand(kind="const", value={
+                    "array_type": array_type,
+                    "elem_class_name": elem_class_name,
+                    "constructed_count": constructed_count,
+                    "owns_storage": owns_storage,
+                }),
+            ),
+        ])
+        message = self._current_func.new_var(f"{cleanup_block.label}_message")
+        message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        cleanup_block.instructions.append(MirBuildStrValueInstr(
+            ptr=message_ptr,
+            length=message_len,
+            dest=message,
+        ))
+        thrown_object = self._build_zero_cost_exception_object_from_values(
+            exception_state_values(
+                type_id=type_id,
+                message=message,
+                payload=payload,
+                payload_class_name=None,
+            ),
+            f"{cleanup_block.label}_rethrow",
+        )
+        cleanup_block.instructions.append(MirEndCatchInstr())
+        cleanup_block.terminator = MirThrowTerminator(
+            exception_object=thrown_object.object,
+            unwind_label=original_unwind_label,
+        )
+        self._current_block = previous_block
+        return cleanup_block
 
     def _lower_placement_new_object_expr(self, expr: HirNewExpr):
         class_name = self._class_name_from_type(expr.target_type)
@@ -194,6 +398,25 @@ class LifetimeLoweringMixin:
 
         var = self._current_func.new_var("newobj")
         var.type = expr.resolved_type
+        if ctor is not None and self._uses_zero_cost_exceptions():
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.NEW_OBJECT,
+                dest=var,
+                rhs=MirOperand(kind="const", value={
+                    "class_name": class_name,
+                    "skip_ctor": True,
+                }),
+            ))
+            cleanup_landing = self._build_zero_cost_payload_ctor_cleanup_landing(var, class_name)
+            self._emit_constructor_call(
+                class_name=class_name,
+                self_var=var,
+                ctor=ctor,
+                args=lowered_args,
+                unwind_label=cleanup_landing.label if cleanup_landing is not None else None,
+            )
+            return var, expr.resolved_type
+
         ctor_exception = self._constructor_exception_meta(
             ctor,
             self._constructor_name(class_name, ctor),

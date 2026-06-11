@@ -33,7 +33,7 @@ class ObjectLifecycleCodegenMixin:
             self._builder.store(source, obj_ptr)
             self._bind_mir_var(instr.dest, obj_ptr)
             return
-        ctor = self._func_cache.get(f"{class_name}____init__")
+        ctor = None if meta.get("skip_ctor") else self._func_cache.get(f"{class_name}____init__")
         if ctor is not None:
             args = [obj_ptr]
             for idx, arg_var in enumerate(meta.get("args", [])):
@@ -106,8 +106,21 @@ class ObjectLifecycleCodegenMixin:
         self._emit_array_element_dtors(array_ptr, meta.get("array_type"), meta)
         self._emit_dealloc(array_ptr, "del_array_ptr")
 
+    def _emit_array_ctor_cleanup(self, instr) -> None:
+        array_ptr = self._get_operand(instr.lhs)
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        llvm_array_type = self._llvm_type(meta.get("array_type"))
+        array_ptr = self._coerce_value_to_type(array_ptr, ll.PointerType(llvm_array_type))
+        self._emit_array_element_dtors_prefix(
+            array_ptr,
+            meta.get("elem_class_name"),
+            int(meta.get("constructed_count", 0)),
+        )
+        if meta.get("owns_storage", True):
+            self._emit_dealloc(array_ptr, "new_array_ctor_failed_ptr")
+
     def _emit_default_array_element_ctors(self, array_ptr, array_type, meta: dict) -> None:
-        if meta.get("values"):
+        if meta.get("values") or meta.get("skip_elem_ctor"):
             return
         class_name = meta.get("elem_class_name")
         ctor = self._func_cache.get(f"{class_name}____init__") if class_name else None
