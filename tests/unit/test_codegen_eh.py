@@ -2056,6 +2056,256 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
+    def test_zero_cost_return_through_finally_helper_is_no_unwind_for_outer_finally(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def helper() -> int64:
+                        global flag
+                        try:
+                            return 7
+                        finally:
+                            flag = 35
+                        return 0
+
+                    def outer() -> int64:
+                        global flag
+                        try:
+                            raise RuntimeError
+                        finally:
+                            flag = helper()
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            outer()
+                        except RuntimeError:
+                            return flag
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            helper_ir = ir_function(ir, "helper")
+            outer_ir = ir_function(ir, "outer")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"helper"()', helper_ir)
+            self.assertIn('define i64 @"outer"() personality', outer_ir)
+            self.assertIn('zero_finally_cleanup:', outer_ir)
+            self.assertIn('call i64 @"helper"()', outer_ir)
+            self.assertIn('invoke i64 @"outer"()', handled_ir)
+            self.assertNotIn("__cy_exc_state", helper_ir)
+            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("call_exc_flag", outer_ir)
+            self.assertNotIn("__cy_exc_state", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 7)
+
+    def test_zero_cost_loop_exit_through_finally_helper_is_no_unwind_for_outer_finally(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def helper() -> int64:
+                        global flag
+                        while True:
+                            try:
+                                break
+                            finally:
+                                flag = 31
+                        return 11
+
+                    def outer() -> int64:
+                        global flag
+                        try:
+                            raise RuntimeError
+                        finally:
+                            flag = helper()
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            outer()
+                        except RuntimeError:
+                            return flag
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            helper_ir = ir_function(ir, "helper")
+            outer_ir = ir_function(ir, "outer")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"helper"()', helper_ir)
+            self.assertIn('define i64 @"outer"() personality', outer_ir)
+            self.assertIn('zero_finally_cleanup:', outer_ir)
+            self.assertIn('call i64 @"helper"()', outer_ir)
+            self.assertIn('invoke i64 @"outer"()', handled_ir)
+            self.assertNotIn("__cy_exc_state", helper_ir)
+            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("call_exc_flag", outer_ir)
+            self.assertNotIn("__cy_exc_state", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 11)
+
+    def test_zero_cost_continue_through_finally_helper_is_no_unwind_for_outer_finally(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def helper() -> int64:
+                        global flag
+                        i: int64 = 0
+                        while i < 2:
+                            try:
+                                i = i + 1
+                                if i == 1:
+                                    continue
+                                break
+                            finally:
+                                flag = flag + 5
+                        return flag + 3
+
+                    def outer() -> int64:
+                        global flag
+                        try:
+                            raise RuntimeError
+                        finally:
+                            flag = helper()
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            outer()
+                        except RuntimeError:
+                            return flag
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            helper_ir = ir_function(ir, "helper")
+            outer_ir = ir_function(ir, "outer")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"helper"()', helper_ir)
+            self.assertIn('define i64 @"outer"() personality', outer_ir)
+            self.assertIn('zero_finally_cleanup:', outer_ir)
+            self.assertIn('call i64 @"helper"()', outer_ir)
+            self.assertIn('invoke i64 @"outer"()', handled_ir)
+            self.assertNotIn("__cy_exc_state", helper_ir)
+            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("call_exc_flag", outer_ir)
+            self.assertNotIn("__cy_exc_state", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 13)
+
+    def test_zero_cost_try_except_sees_loop_exit_finally_helper_as_no_unwind(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def helper() -> int64:
+                        global flag
+                        i: int64 = 0
+                        while i < 2:
+                            try:
+                                i = i + 1
+                                if i == 1:
+                                    continue
+                                break
+                            finally:
+                                flag = flag + 5
+                        return flag
+
+                    def wrapper() -> int64:
+                        global flag
+                        flag = helper()
+                        raise ValueError
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            wrapper()
+                        except ValueError:
+                            return flag
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            helper_ir = ir_function(ir, "helper")
+            wrapper_ir = ir_function(ir, "wrapper")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"helper"()', helper_ir)
+            self.assertIn('define i64 @"wrapper"()', wrapper_ir)
+            self.assertIn('call i64 @"helper"()', wrapper_ir)
+            self.assertIn('call void @"__cy_throw_ValueError_0"()', wrapper_ir)
+            self.assertIn('invoke i64 @"wrapper"()', handled_ir)
+            self.assertNotIn("__cy_exc_state", helper_ir)
+            self.assertNotIn("__cy_exc_state", wrapper_ir)
+            self.assertNotIn("personality", wrapper_ir)
+            self.assertNotIn("call_exc_flag", wrapper_ir)
+            self.assertNotIn("__cy_exc_state", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 10)
+
     def test_zero_cost_try_finally_cleanup_runs_before_unwind_to_caller(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -2097,6 +2347,360 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[inner_end:ir.index('define i64 @"main"')]
             self.assertIn('invoke i64 @"inner"', handled_ir)
             self.assertNotIn("__cy_exc_state", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_try_except_sees_unwind_finally_cleanup_thrown_names(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def inner() -> int64:
+                        global flag
+                        try:
+                            raise ValueError
+                        finally:
+                            flag = 23
+                        return 0
+
+                    def wrapper() -> int64:
+                        inner()
+                        raise RuntimeError
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            wrapper()
+                        except ValueError:
+                            return flag
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            inner_ir = ir_function(ir, "inner")
+            wrapper_ir = ir_function(ir, "wrapper")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('zero_finally_cleanup:', inner_ir)
+            self.assertIn('resume {i8*, i32}', inner_ir)
+            self.assertIn('define i64 @"wrapper"()', wrapper_ir)
+            self.assertIn('call i64 @"inner"()', wrapper_ir)
+            self.assertIn('call void @"__cy_throw_RuntimeError_0"()', wrapper_ir)
+            self.assertIn('invoke i64 @"wrapper"()', handled_ir)
+            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_exc_state", wrapper_ir)
+            self.assertNotIn("call_exc_flag", wrapper_ir)
+            self.assertNotIn("__cy_exc_state", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 23)
+
+    def test_zero_cost_try_except_thrown_names_use_callee_try_context(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def inner() -> int64:
+                        global flag
+                        try:
+                            raise RuntimeError
+                        except RuntimeError:
+                            flag = 11
+                        raise ValueError
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            inner()
+                        except ValueError:
+                            return flag + 31
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            inner_ir = ir_function(ir, "inner")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('zero_try_catch_0_RuntimeError', inner_ir)
+            self.assertIn('call void @"__cy_throw_ValueError_0"()', inner_ir)
+            self.assertIn('invoke i64 @"inner"()', handled_ir)
+            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            self.assertNotIn("__cy_exc_state", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_try_except_thrown_names_reuse_callee_visiting_context(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def marker() -> int64:
+                        global flag
+                        flag = flag + 3
+                        return flag
+
+                    def inner() -> int64:
+                        global flag
+                        try:
+                            marker()
+                            raise RuntimeError
+                        except RuntimeError:
+                            flag = flag + 5
+                        raise ValueError
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            inner()
+                        except ValueError:
+                            return flag + 34
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            marker_ir = ir_function(ir, "marker")
+            inner_ir = ir_function(ir, "inner")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"marker"()', marker_ir)
+            self.assertIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('@"marker"()', inner_ir)
+            self.assertIn('call void @"__cy_throw_ValueError_0"()', inner_ir)
+            self.assertIn('invoke i64 @"inner"()', handled_ir)
+            self.assertNotIn("__cy_exc_state", marker_ir)
+            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            self.assertNotIn("__cy_exc_state", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_try_except_nested_try_uncaught_names_use_outer_catches(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def handled() -> int64:
+                        global flag
+                        try:
+                            try:
+                                raise RuntimeError
+                            except RuntimeError:
+                                flag = 5
+                            raise ValueError
+                        except ValueError:
+                            return flag + 37
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"handled"() personality', handled_ir)
+            self.assertIn('zero_try_catch_0_RuntimeError', handled_ir)
+            self.assertIn('zero_try_catch_0_ValueError', handled_ir)
+            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_nested_try_uncaught_name_not_caught_by_outer_stays_explicit(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def handled() -> int64:
+                        global flag
+                        try:
+                            try:
+                                raise RuntimeError
+                            except ValueError:
+                                flag = 5
+                        except ValueError:
+                            return flag + 37
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', handled_ir)
+            self.assertNotIn('define i64 @"handled"() personality', handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+    def test_zero_cost_try_except_catch_body_nested_try_must_not_unwind(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def handled() -> int64:
+                        global flag
+                        try:
+                            raise ValueError
+                        except ValueError:
+                            try:
+                                raise RuntimeError
+                            except RuntimeError:
+                                flag = 9
+                            return flag + 33
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"handled"() personality', handled_ir)
+            self.assertIn('zero_try_catch_0_ValueError', handled_ir)
+            self.assertIn('zero_try_catch_0_RuntimeError', handled_ir)
+            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_catch_body_nested_try_unwinding_stays_explicit(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def handled() -> int64:
+                        try:
+                            raise ValueError
+                        except ValueError:
+                            try:
+                                raise RuntimeError
+                            except TypeError:
+                                return 1
+                            return 2
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', handled_ir)
+            self.assertNotIn('define i64 @"handled"() personality', handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+    def test_zero_cost_function_support_uses_callee_try_context(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def helper() -> int64:
+                        global flag
+                        try:
+                            raise RuntimeError
+                        except RuntimeError:
+                            flag = 5
+                        return flag + 37
+
+                    def main() -> int64:
+                        return helper()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            helper_ir = ir_function(ir, "helper")
+            main_ir = ir_function(ir, "main")
+            self.assertIn('define i64 @"helper"() personality', helper_ir)
+            self.assertIn('zero_try_catch_0_RuntimeError', helper_ir)
+            self.assertIn('invoke void @"cy_throw"', helper_ir)
+            self.assertIn('invoke i64 @"helper"()', main_ir)
+            self.assertNotIn("__cy_exc_state", helper_ir)
+            self.assertNotIn("call_exc_flag", helper_ir)
+            self.assertNotIn("__cy_exc_state", main_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -2623,6 +3227,62 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True)
 
         self.assertEqual(result.returncode, 19)
+
+    def test_base_exception_binding_record_copy_chain_reraise_uses_zero_cost_current_exception(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def inner() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            copy = e
+                            copy2 = copy
+                            raise copy2
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            return inner()
+                        except MyError:
+                            return 21
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            inner_ir = ir_function(ir, "inner")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('invoke i64 @"fail_my"()', inner_ir)
+            self.assertIn('call void @"cy_rethrow"', inner_ir)
+            self.assertIn('invoke i64 @"inner"()', handled_ir)
+            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 21)
 
     def test_base_exception_binding_unique_user_payload_field_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -3908,7 +4568,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('define i64 @"swallow"() personality', swallow_ir)
             llvm.parse_assembly(ir).verify()
 
-    def test_try_finally_cleanup_throwing_call_during_unwind_stays_explicit(self):
+    def test_zero_cost_try_finally_cleanup_throwing_call_overrides_builtin_exception(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -3942,13 +4602,16 @@ class CodegenEHTests(unittest.TestCase):
             mark_ir = ir_function(ir, "mark")
             inner_ir = ir_function(ir, "inner")
             handled_ir = ir_function(ir, "handled")
-            self.assertIn('define i64 @"mark"(', mark_ir)
-            self.assertIn('__cy_exc_state', mark_ir)
-            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', inner_ir)
-            self.assertIn("call_exc_flag", inner_ir)
-            self.assertIn('call i64 @"mark"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', inner_ir)
-            self.assertNotIn('define i64 @"inner"() personality', inner_ir)
-            self.assertIn('call i64 @"inner"', handled_ir)
+            self.assertIn('define i64 @"mark"()', mark_ir)
+            self.assertIn('call void @"__cy_throw_RuntimeError_0"()', mark_ir)
+            self.assertIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('zero_finally_cleanup:', inner_ir)
+            self.assertIn('invoke i64 @"mark"()', inner_ir)
+            self.assertIn('resume {i8*, i32}', inner_ir)
+            self.assertIn('invoke i64 @"inner"()', handled_ir)
+            self.assertNotIn("__cy_exc_state", mark_ir)
+            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3959,6 +4622,49 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True)
 
         self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_finally_calls_clean_helper_then_throwing_helper_over_builtin_exception(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def helper() -> int64:
+                        return 40
+
+                    def fail() -> int64:
+                        raise RuntimeError
+                        return 0
+
+                    def inner() -> int64:
+                        result: int64 = 0
+                        try:
+                            raise ValueError
+                        finally:
+                            result = helper()
+                            fail()
+                        return result
+
+                    def main() -> int64:
+                        return inner()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            helper_ir = ir_function(ir, "helper")
+            fail_ir = ir_function(ir, "fail")
+            inner_ir = ir_function(ir, "inner")
+            self.assertIn('define i64 @"helper"()', helper_ir)
+            self.assertNotIn("__cy_exc_state", helper_ir)
+            self.assertIn('define i64 @"fail"()', fail_ir)
+            self.assertIn('call void @"__cy_throw_RuntimeError_0"()', fail_ir)
+            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('invoke i64 @"helper"()', inner_ir)
+            self.assertIn('invoke i64 @"fail"()', inner_ir)
+            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            llvm.parse_assembly(ir).verify()
 
     def test_zero_cost_try_finally_runs_before_return(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -5455,6 +6161,65 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
+    def test_zero_cost_user_exception_constructor_normal_finally_helper_keeps_clean_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    flag: int64 = 0
+
+                    def mark(value: int64) -> int64:
+                        global flag
+                        flag = flag + 1
+                        return value + 1
+
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            global flag
+                            temp: int64 = 0
+                            try:
+                                temp = mark(code)
+                            finally:
+                                flag = flag + 1
+                            self.code = temp
+
+                    def handled() -> int64:
+                        try:
+                            raise MyError(40)
+                        except MyError as e:
+                            return e.code + flag
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            ctor_ir = ir_function(ir, "MyError____init__")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define void @"MyError____init__"({i64}* %"self", i64 %"code")', ctor_ir)
+            self.assertIn('call i64 @"mark"', ctor_ir)
+            self.assertNotIn("__cy_exc_state", ctor_ir)
+            self.assertNotIn("call_exc_flag", ctor_ir)
+            self.assertIn('define i64 @"handled"() personality', handled_ir)
+            self.assertIn('invoke void @"MyError____init__"', handled_ir)
+            self.assertIn('zero_try_catch_0_MyError', handled_ir)
+            self.assertNotIn("__cy_exc_state", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 43)
+
     def test_zero_cost_finally_raise_overrides_user_exception_and_cleans_payload(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -5632,6 +6397,62 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
 
+    def test_zero_cost_conditional_finally_return_can_override_or_rethrow_user_exception(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    destroyed: int64 = 0
+
+                    class MyError(Exception):
+                        def __del__(self):
+                            global destroyed
+                            destroyed = destroyed + 1
+
+                    def inner(override: bool) -> int64:
+                        try:
+                            raise MyError
+                        finally:
+                            if override:
+                                return destroyed + 41
+                        return 0
+
+                    def handled(override: bool) -> int64:
+                        try:
+                            return inner(override)
+                        except MyError:
+                            return 5
+                        return 0
+
+                    def main() -> int64:
+                        return handled(True) + handled(False)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            inner_ir = ir_function(ir, "inner")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"inner"(i1 %"override") personality', inner_ir)
+            self.assertIn('zero_finally_cleanup:', inner_ir)
+            self.assertIn('call void @"MyError____del__"', inner_ir)
+            self.assertIn('call void @"cy_dealloc"', inner_ir)
+            self.assertIn('call void @"cy_end_catch"()', inner_ir)
+            self.assertIn('call void @"cy_rethrow"', inner_ir)
+            self.assertIn('invoke i64 @"inner"(i1 %"override")', handled_ir)
+            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 47)
+
     def test_zero_cost_finally_return_helper_overrides_user_exception_after_cleanup(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -5683,7 +6504,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_zero_cost_finally_call_over_user_exception_stays_explicit(self):
+    def test_zero_cost_finally_call_over_user_exception_cleans_old_payload(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -5721,12 +6542,78 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             inner_ir = ir[ir.index('define i64 @"inner"('):ir.index('define i64 @"handled"')]
-            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', inner_ir)
-            self.assertIn("call_exc_flag", inner_ir)
-            self.assertIn('call i64 @"fail"', inner_ir)
+            self.assertIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('zero_finally_cleanup:', inner_ir)
+            self.assertIn('zero_finally_call_cleanup_landing:', inner_ir)
+            self.assertIn('invoke i64 @"fail"()', inner_ir)
             self.assertIn('call void @"MyError____del__"', inner_ir)
             self.assertIn('call void @"cy_dealloc"', inner_ir)
-            self.assertNotIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('call void @"cy_end_catch"()', inner_ir)
+            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 1)
+
+    def test_zero_cost_finally_call_over_user_exception_from_callee_cleans_old_payload(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    destroyed: int64 = 0
+
+                    class MyError(Exception):
+                        def __del__(self):
+                            global destroyed
+                            destroyed = destroyed + 1
+
+                    def raise_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def fail() -> int64:
+                        raise RuntimeError
+                        return 0
+
+                    def inner() -> int64:
+                        try:
+                            raise_my()
+                        finally:
+                            fail()
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            return inner()
+                        except RuntimeError:
+                            return destroyed
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            inner_ir = ir[ir.index('define i64 @"inner"('):ir.index('define i64 @"handled"')]
+            self.assertIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('zero_finally_cleanup:', inner_ir)
+            self.assertIn('zero_finally_call_cleanup_landing:', inner_ir)
+            self.assertIn('invoke i64 @"raise_my"()', inner_ir)
+            self.assertIn('invoke i64 @"fail"()', inner_ir)
+            self.assertIn('call void @"MyError____del__"', inner_ir)
+            self.assertIn('call void @"cy_dealloc"', inner_ir)
+            self.assertIn('call void @"cy_end_catch"()', inner_ir)
+            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)

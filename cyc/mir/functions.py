@@ -563,11 +563,44 @@ class FunctionLoweringMixin:
                     continue
                 for callee in self._direct_called_functions(func):
                     callee_name = self._lowered_function_name(callee)
-                    if callee_name in names or not function_uses_exception_abi(callee):
+                    if callee_name in names or not self._explicit_caller_should_absorb_callee_abi(callee):
                         continue
                     names.add(callee_name)
                     roots.add(callee_name)
                     changed = True
+
+    def _explicit_caller_should_absorb_callee_abi(self, func: HirFunction | None) -> bool:
+        if func is None:
+            return False
+        if func.name == "main":
+            return False
+        if not function_uses_exception_abi(func):
+            return False
+        if (
+            self._function_exception_lowering_mode(func) == ExceptionLoweringMode.ZERO_COST
+            and not self._function_may_unwind_in_zero_cost_context(func)
+        ):
+            return False
+        return True
+
+    def _call_site_should_use_explicit_exception_abi(
+        self,
+        func: HirFunction | None,
+        lowered_name: str,
+    ) -> bool:
+        if lowered_name in getattr(self, "_exception_abi_function_names", set()):
+            return True
+        if func is None:
+            return False
+        if func.name == "main":
+            return False
+        if self._function_exception_lowering_mode(func) == ExceptionLoweringMode.ZERO_COST:
+            return False
+        if getattr(func, "_owner_class_name", None):
+            return method_uses_exception_abi(func)
+        if func.params and func.params[0].name == "self":
+            return method_uses_exception_abi(func)
+        return function_uses_exception_abi(func)
 
     def _direct_called_functions(self, func: HirFunction) -> list[HirFunction]:
         called: list[HirFunction] = []
@@ -902,19 +935,24 @@ class FunctionLoweringMixin:
                 return False
         if not self._type_supports_zero_cost_fast_path(func.return_type):
             return False
-        zero_cost_try_raise_ids = self._zero_cost_try_nested_raise_ids(func.body)
+        visiting: set[int] = set()
+        zero_cost_try_raise_ids = self._zero_cost_try_nested_raise_ids(func.body, func, visiting)
         for stmt in self._walk_statements(func.body):
             if (
                 self._stmt_uses_iterator_protocol_lowering(stmt)
                 and not self._iterator_protocol_stmt_supports_zero_cost_fast_path(stmt)
             ):
                 return False
-            if isinstance(stmt, HirTry) and not self._try_supports_zero_cost_fast_path(stmt):
+            if isinstance(stmt, HirTry) and not self._try_supports_zero_cost_fast_path(
+                stmt,
+                current_func=func,
+                visiting=visiting,
+            ):
                 return False
             if (
                 isinstance(stmt, HirRaise)
                 and id(stmt) not in zero_cost_try_raise_ids
-                and not self._raise_supports_zero_cost_fast_path(stmt)
+                and not self._raise_supports_zero_cost_fast_path(stmt, visiting=visiting)
             ):
                 return False
             if isinstance(stmt, HirFunction):
@@ -973,10 +1011,19 @@ class FunctionLoweringMixin:
             return False
         return True
 
-    def _zero_cost_try_nested_raise_ids(self, body) -> set[int]:
+    def _zero_cost_try_nested_raise_ids(
+        self,
+        body,
+        current_func: HirFunction,
+        visiting: set[int],
+    ) -> set[int]:
         raise_ids: set[int] = set()
         for stmt in self._walk_statements(body):
-            if not isinstance(stmt, HirTry) or not self._try_supports_zero_cost_fast_path(stmt):
+            if not isinstance(stmt, HirTry) or not self._try_supports_zero_cost_fast_path(
+                stmt,
+                current_func=current_func,
+                visiting=visiting,
+            ):
                 continue
             for nested in self._walk_statements(stmt.body):
                 if isinstance(nested, HirRaise):
@@ -1647,6 +1694,9 @@ class FunctionLoweringMixin:
                 for _, _, except_body in stmt.except_clauses:
                     yield from self._walk_statements(except_body)
                 yield from self._walk_statements(stmt.finally_body)
+
+    def _walk_top_level_statements(self, body):
+        yield from body
 
     def _lowered_function_name(self, func: HirFunction) -> str:
         if getattr(func, "_local_function", False):

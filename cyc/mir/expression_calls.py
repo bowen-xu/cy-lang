@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import *
-from cyc.mir.exception_abi import append_exception_state_args, function_uses_exception_abi, method_uses_exception_abi
+from cyc.mir.exception_abi import append_exception_state_args
 from cyc.mir.eh import MirInvokeTerminator
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 from cyc.mir.call_attr import AttributeCallLoweringMixin
@@ -178,20 +178,8 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
     def _should_use_exception_abi_for_call(self, func: HirFunction | None, callee_name: str) -> bool:
         if self._exc_state is None:
             return False
-        if callee_name in getattr(self, "_exception_abi_function_names", set()):
-            return True
-        if func is not None:
-            if func.name == "main":
-                return False
-            lowered_name = self._lowered_function_name(func)
-            if lowered_name in getattr(self, "_exception_abi_function_names", set()):
-                return True
-            if getattr(func, "_owner_class_name", None):
-                return method_uses_exception_abi(func)
-            if func.params and func.params[0].name == "self":
-                return method_uses_exception_abi(func)
-            return function_uses_exception_abi(func)
-        return False
+        lowered_name = self._lowered_function_name(func) if func is not None else callee_name
+        return self._call_site_should_use_explicit_exception_abi(func, lowered_name)
 
     def _emit_zero_cost_invoke_call(
         self,

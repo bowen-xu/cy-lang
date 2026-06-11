@@ -147,6 +147,9 @@ C++ -O2 reference:                         about 0.086s
 - `cyc/mir/eh.py`、`cyc/codegen/eh.py`、`cyc/eh_abi.py`、`support/eh.cpp` 已成为 zero-cost EH 的承载位置。
 - MIR 已有 `MirInvokeTerminator`、`MirThrowTerminator`、`MirResumeTerminator`、`MirLandingPad` 等基础结构。
 - 受限 `try/except`、内建异常、部分用户异常、bare rethrow、catch cleanup、constructor failure cleanup 已有实现基础。
+- 同函数内受限 nested `try/except` 已可进入 zero-cost fast path：try body 中 nested try 的未捕获 thrown names 必须能被外层 except 覆盖；catch body 中 nested try 只有在自身不向外 unwind 时才放行。其它 nested try 仍保守回退旧显式 ABI，避免异常越过尚未迁移的 cleanup / handler 边界。
+- 受限 `try/finally` unwind cleanup 已支持 throwing helper 覆盖旧异常：`finally` 中可能 unwind 的 zero-cost direct call 会通过嵌套 cleanup landing 清理旧用户异常 payload、调用 `cy_end_catch()`，再 `resume` 新异常；已证明 no-unwind 的 helper 仍保持普通 `call`，避免在 cleanup 路径引入不必要 EH 噪音。
+- 受限条件式 `finally return` 已支持：覆盖分支会按 zero-cost cleanup 规则清理旧用户异常 payload 并返回；非覆盖分支会在 active catch context 中 `cy_rethrow` 旧异常，避免 `begin_catch/end_catch` 后错误 `resume`。
 - heap `new Class(...)`、array default constructor、部分 sequence protocol call 已接入 EH-aware call builder。
 - 当所有成员类型都支持 zero-cost fast path 时，受限 `variant[...]` 值可进入 clean ABI；class value variant 的 method dispatch 已接入 EH-aware call builder，active zero-cost `try` 中可生成 caller-side `invoke`。
 - module lifecycle 已有受限 zero-cost 覆盖：simple primitive global 与 plain/destructible class module global 可让 `main`、`__cy_module_init`、`__cy_module_fini` 保持 clean signature；class global constructor 在 init helper 中使用 `invoke`，constructor unwind 进入 cleanup-only landing，回滚已初始化 global 后 `resume` 原异常。
