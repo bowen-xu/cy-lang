@@ -140,6 +140,7 @@ class MirBasicBlock:
     instructions: list[MirInstr] = field(default_factory=list)
     terminator: MirInstr | None = None  # BR, BR_COND, RET, RET_VOID
     predecessors: list[str] = field(default_factory=list)
+    zero_cost_finally_exception_consumed: bool = False
 
 
 @dataclass

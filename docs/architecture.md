@@ -6,47 +6,47 @@
 
 ```text
 ┌─────────────────────────────────────────────────────────────┐
-│                         cyc (Python)                         │
+│                         Cy Compiler                         │
 │                                                             │
 │  ┌────────────┐   ┌────────────┐   ┌────────────────────┐   │
-│  │   Lexer    │──▶│   Parser   │──▶│    HIR Builder      │   │
-│  │  (ANTLR)   │   │  (ANTLR)   │   │    (CST -> HIR)     │   │
-│  └────────────┘   └────────────┘   └──────────┬─────────┘   │
-│                                                │             │
-│  ┌─────────────────────────────────────────────▼──────────┐  │
-│  │                  HIR Semantic Analysis                    │  │
-│  │  Builtins/Imports -> NameResolver -> TypeInferrer       │  │
-│  │  -> ConstEvaluator -> Monomorphizer                     │  │
-│  │  -> NameResolver -> TypeInferrer                        │  │
-│  └─────────────────────────────────────────────┬──────────┘  │
-│                                                │             │
-│  ┌─────────────────────────────────────────────▼──────────┐  │
-│  │                     MIR Lowering                       │  │
-│  │  HIR expressions/statements -> CFG + three-address MIR  │  │
-│  │  primitive ops and grounded calls become MIR CALLs      │  │
-│  └─────────────────────────────────────────────┬──────────┘  │
-│                                                │             │
-│  ┌─────────────────────────────────────────────▼──────────┐  │
-│  │                    LLVM Codegen                        │  │
-│  │  MIR -> llvmlite IR module                             │  │
-│  │  declares grounded/native support functions             │  │
-│  └─────────────────────────────────────────────┬──────────┘  │
-└────────────────────────────────────────────────┼─────────────┘
+│  │   Lexer    │──▶│   Parser   │──▶│    HIR Builder     │   │
+│  │  (ANTLR)   │   │  (ANTLR)   │   │    (CST -> HIR)    │   │
+│  └────────────┘   └────────────┘   └───────────┬────────┘   │
+│                                                │            │
+│  ┌─────────────────────────────────────────────▼──────────┐ │
+│  │                  HIR Semantic Analysis                 │ │
+│  │  Builtins/Imports -> NameResolver -> TypeInferrer      │ │
+│  │  -> ConstEvaluator -> Monomorphizer                    │ │
+│  │  -> NameResolver -> TypeInferrer                       │ │
+│  └─────────────────────────────────────────────┬──────────┘ │
+│                                                │            │
+│  ┌─────────────────────────────────────────────▼──────────┐ │
+│  │                     MIR Lowering                       │ │
+│  │  HIR expressions/statements -> CFG + three-address MIR │ │
+│  │  primitive ops and grounded calls become MIR CALLs     │ │
+│  └─────────────────────────────────────────────┬──────────┘ │
+│                                                │            │
+│  ┌─────────────────────────────────────────────▼──────────┐ │
+│  │                    LLVM Codegen                        │ │
+│  │  MIR -> llvmlite IR module                             │ │
+│  │  declares grounded/native support functions            │ │
+│  └─────────────────────────────────────────────┬──────────┘ │
+└────────────────────────────────────────────────┼────────────┘
                                                  │
                                                  ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                 Native Support C++ Sources                   │
-│  basic_types.hpp / basic_types.cpp                           │
-│  _print.cpp                                                  │
+│                 Native Support C++ Sources                  │
+│  basic_types.hpp / basic_types.cpp                          │
+│  _print.cpp                                                 │
 │                                                             │
-│  clang -S -emit-llvm -> support LLVM IR cache                │
-└────────────────────────────────────────────────┬─────────────┘
+│  clang -S -emit-llvm -> support LLVM IR cache               │
+└────────────────────────────────────────────────┬────────────┘
                                                  │
                                                  ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                    LLVM Module Linking                       │
-│  main LLVM IR + support LLVM IR -> linked LLVM IR            │
-└────────────────────────────────────────────────┬─────────────┘
+│                    LLVM Module Linking                      │
+│  main LLVM IR + support LLVM IR -> linked LLVM IR           │
+└────────────────────────────────────────────────┬────────────┘
                                                  │
                        ┌─────────────────────────┴─────────────────────────┐
                        ▼                                                   ▼

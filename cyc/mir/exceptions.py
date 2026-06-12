@@ -193,6 +193,10 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         stack = getattr(self, "_zero_cost_eh_region_stack", None)
         if not stack:
             return None
+        if self._current_block.zero_cost_finally_exception_consumed:
+            if len(stack) < 2:
+                return None
+            return self._zero_cost_region_unwind_label(stack[-2])
         return self._zero_cost_region_unwind_label(stack[-1])
 
     def _outer_zero_cost_unwind_label(self) -> str | None:
@@ -1710,19 +1714,43 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             stmt.finally_body,
             allow_calls=True,
             visiting=visiting,
+            current_func=current_func,
+            allow_nested_non_unwinding_try=True,
         ):
             return False
-        try_body_ids = {id(nested) for nested in self._walk_statements(stmt.body)}
-        for nested in self._walk_statements([*stmt.body, *stmt.finally_body]):
-            if isinstance(nested, (HirRaise, HirReturn, HirTry, HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
+        return self._try_finally_normal_only_try_body_supports_zero_cost(
+            stmt.body,
+            current_func,
+            visiting,
+        )
+
+    def _try_finally_normal_only_try_body_supports_zero_cost(
+        self,
+        body,
+        current_func: HirFunction | None,
+        visiting: set[int] | None,
+    ) -> bool:
+        for nested in self._walk_statements_skipping_supported_nested_try(
+            body,
+            current_func=current_func,
+            visiting=visiting,
+        ):
+            if isinstance(nested, HirTry):
+                if self._nested_try_can_be_skipped_in_zero_cost_finally_scan(
+                    nested,
+                    current_func,
+                    visiting,
+                ):
+                    continue
+                return False
+            if isinstance(nested, (HirRaise, HirReturn, HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
                 return False
             if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
                 nested.type_annotation or nested.resolved_type
             ):
                 return False
             if (
-                id(nested) in try_body_ids
-                and self._stmt_contains_call_expr(nested)
+                self._stmt_contains_call_expr(nested)
                 and not self._stmt_calls_only_zero_cost_no_unwind_functions(nested, visiting)
             ):
                 return False
@@ -1762,13 +1790,6 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             and not self._finally_body_calls_only_zero_cost_no_unwind_functions(stmt.finally_body, visiting)
         ):
             return False
-        if (
-            finally_body_raises
-            or finally_body_returns
-            or finally_body_loop_exits
-        ) and not self._finally_body_always_exits(stmt.finally_body):
-            if finally_body_loop_exits:
-                return False
         saw_unwind_source = False
         for nested in self._walk_statements(stmt.body):
             if nested is stmt:
@@ -1780,7 +1801,21 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 continue
             if isinstance(nested, HirReturn):
                 return False
-            if isinstance(nested, (HirTry, HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
+            if isinstance(nested, HirTry):
+                if self._try_finally_supports_zero_cost_normal_only(
+                    nested,
+                    current_func=current_func,
+                    visiting=visiting,
+                ):
+                    continue
+                if self._nested_try_can_be_skipped_in_zero_cost_finally_scan(
+                    nested,
+                    current_func,
+                    visiting,
+                ):
+                    continue
+                return False
+            if isinstance(nested, (HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
                 return False
             if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
                 nested.type_annotation or nested.resolved_type
@@ -1833,10 +1868,16 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             allow_raise=True,
             allow_calls=True,
             visiting=visiting,
+            current_func=current_func,
+            allow_nested_non_unwinding_try=True,
         ):
             return False
         saw_return = False
-        for nested in self._walk_statements(stmt.body):
+        for nested in self._walk_statements_skipping_supported_nested_try(
+            stmt.body,
+            current_func=current_func,
+            visiting=visiting,
+        ):
             if nested is stmt:
                 continue
             if isinstance(nested, HirReturn):
@@ -1844,7 +1885,15 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     return False
                 saw_return = True
                 continue
-            if isinstance(nested, (HirRaise, HirTry, HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
+            if isinstance(nested, HirTry):
+                if self._nested_try_can_be_skipped_in_zero_cost_finally_scan(
+                    nested,
+                    current_func,
+                    visiting,
+                ):
+                    continue
+                return False
+            if isinstance(nested, (HirRaise, HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
                 return False
             if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
                 nested.type_annotation or nested.resolved_type
@@ -1899,10 +1948,22 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         allow_loop_exit: bool = False,
         allow_calls: bool = False,
         visiting: set[int] | None = None,
+        current_func: HirFunction | None = None,
+        allow_nested_non_unwinding_try: bool = False,
     ) -> bool:
         if visiting is None:
             visiting = set()
-        for nested in self._walk_statements(body):
+        current_func = current_func or getattr(self, "_current_func", None)
+        walker = (
+            self._walk_statements_skipping_supported_nested_try(
+                body,
+                current_func=current_func,
+                visiting=visiting,
+            )
+            if allow_nested_non_unwinding_try
+            else self._walk_statements(body)
+        )
+        for nested in walker:
             if isinstance(nested, HirReturn):
                 if not allow_return:
                     return False
@@ -1919,7 +1980,18 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if not allow_raise or not self._raise_supports_zero_cost_fast_path(nested, visiting=visiting):
                     return False
                 continue
-            if isinstance(nested, (HirTry, HirFor, HirWhile, HirFunction)):
+            if isinstance(nested, HirTry):
+                if (
+                    allow_nested_non_unwinding_try
+                    and self._nested_try_can_be_skipped_in_zero_cost_finally_scan(
+                        nested,
+                        current_func,
+                        visiting,
+                    )
+                ):
+                    continue
+                return False
+            if isinstance(nested, (HirFor, HirWhile, HirFunction)):
                 return False
             if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
                 nested.type_annotation or nested.resolved_type
@@ -1930,6 +2002,74 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     continue
                 return False
         return True
+
+    def _walk_statements_skipping_supported_nested_try(
+        self,
+        body,
+        *,
+        current_func: HirFunction | None,
+        visiting: set[int] | None,
+    ):
+        for stmt in body:
+            yield stmt
+            if isinstance(stmt, HirTry):
+                if self._nested_try_can_be_skipped_in_zero_cost_finally_scan(
+                    stmt,
+                    current_func,
+                    visiting,
+                ):
+                    continue
+                yield from self._walk_statements(stmt.body)
+                for _, _, except_body in stmt.except_clauses:
+                    yield from self._walk_statements(except_body)
+                yield from self._walk_statements(stmt.finally_body)
+            elif isinstance(stmt, HirIf):
+                yield from self._walk_statements_skipping_supported_nested_try(
+                    stmt.then_body,
+                    current_func=current_func,
+                    visiting=visiting,
+                )
+                for _, elif_body in stmt.elif_clauses:
+                    yield from self._walk_statements_skipping_supported_nested_try(
+                        elif_body,
+                        current_func=current_func,
+                        visiting=visiting,
+                    )
+                if stmt.else_body:
+                    yield from self._walk_statements_skipping_supported_nested_try(
+                        stmt.else_body,
+                        current_func=current_func,
+                        visiting=visiting,
+                    )
+            elif isinstance(stmt, HirMatch):
+                for case in stmt.cases:
+                    yield from self._walk_statements_skipping_supported_nested_try(
+                        case.body,
+                        current_func=current_func,
+                        visiting=visiting,
+                    )
+            elif isinstance(stmt, HirWhile):
+                yield from self._walk_statements(stmt.body)
+            elif isinstance(stmt, HirFor):
+                yield from self._walk_statements(stmt.body)
+
+    def _nested_try_can_be_skipped_in_zero_cost_finally_scan(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction | None,
+        visiting: set[int] | None,
+    ) -> bool:
+        if any(
+            isinstance(nested, (HirReturn, HirBreak, HirContinue))
+            for nested in self._walk_statements([stmt])
+            if nested is not stmt
+        ):
+            return False
+        return self._nested_try_does_not_unwind_in_zero_cost_context(
+            stmt,
+            current_func,
+            visiting or set(),
+        )
 
     def _finally_body_contains_call(self, body) -> bool:
         return any(
@@ -3532,6 +3672,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             pending_exception.type_id,
         )
         self._current_block.instructions.append(MirEndCatchInstr())
+        self._current_block.zero_cost_finally_exception_consumed = True
 
     def _raise_message_value(self, stmt: HirRaise) -> MirVar | None:
         expr = stmt.expr

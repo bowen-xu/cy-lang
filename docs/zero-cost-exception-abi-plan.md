@@ -148,8 +148,11 @@ C++ -O2 reference:                         about 0.086s
 - MIR 已有 `MirInvokeTerminator`、`MirThrowTerminator`、`MirResumeTerminator`、`MirLandingPad` 等基础结构。
 - 受限 `try/except`、内建异常、部分用户异常、bare rethrow、catch cleanup、constructor failure cleanup 已有实现基础。
 - 同函数内受限 nested `try/except` 已可进入 zero-cost fast path：try body 中 nested try 的未捕获 thrown names 必须能被外层 except 覆盖；catch body 中 nested try 只有在自身不向外 unwind 时才放行。其它 nested try 仍保守回退旧显式 ABI，避免异常越过尚未迁移的 cleanup / handler 边界。
+- 受限 normal-only `try/finally` 已允许 try body 或 finally body 中出现可证明不向外 unwind 的 nested `try/except`：内层 handler 自行完成后，外层 finally 继续按普通控制流执行；函数可因内层 handler 生成 personality/landingpad，但保持 clean signature。
+- 受限 return-through-finally 已允许 try body 或 finally body 中出现可证明不向外 unwind、且不包含 `return` / `break` / `continue` 的 nested `try/except`：内层 handler 自行完成后，外层 return/finally 顺序保持不变；带提前控制流的 nested try 仍回退 explicit ABI。
 - 受限 `try/finally` unwind cleanup 已支持 throwing helper 覆盖旧异常：`finally` 中可能 unwind 的 zero-cost direct call 会通过嵌套 cleanup landing 清理旧用户异常 payload、调用 `cy_end_catch()`，再 `resume` 新异常；已证明 no-unwind 的 helper 仍保持普通 `call`，避免在 cleanup 路径引入不必要 EH 噪音。
-- 受限条件式 `finally return` 已支持：覆盖分支会按 zero-cost cleanup 规则清理旧用户异常 payload 并返回；非覆盖分支会在 active catch context 中 `cy_rethrow` 旧异常，避免 `begin_catch/end_catch` 后错误 `resume`。
+- 受限条件式 `finally return` / `finally raise` / `finally break` / `finally continue` 已支持：覆盖分支会按 zero-cost cleanup 规则清理旧用户异常 payload，并执行新的控制流；非覆盖分支会在 active catch context 中 `cy_rethrow` 旧异常，避免 `begin_catch/end_catch` 后错误 `resume`。覆盖分支清理旧异常后，如果 return 表达式或 raise 构造实参中的 helper 再抛新异常，该新异常会直接传播到外层 handler，不再重复关闭旧 catch。
+- 外层 unwind-finally 的 try body 中已允许嵌套 normal-only `try/finally` 和可证明不向外 unwind 的 nested `try/except`：内层控制流先自行完成，随后外层异常展开 cleanup 继续执行并 `resume`；其它嵌套 `try/finally`、仍会向外传播异常的 nested `try/except` 仍保守回退。
 - heap `new Class(...)`、array default constructor、部分 sequence protocol call 已接入 EH-aware call builder。
 - 当所有成员类型都支持 zero-cost fast path 时，受限 `variant[...]` 值可进入 clean ABI；class value variant 的 method dispatch 已接入 EH-aware call builder，active zero-cost `try` 中可生成 caller-side `invoke`。
 - module lifecycle 已有受限 zero-cost 覆盖：simple primitive global 与 plain/destructible class module global 可让 `main`、`__cy_module_init`、`__cy_module_fini` 保持 clean signature；class global constructor 在 init helper 中使用 `invoke`，constructor unwind 进入 cleanup-only landing，回滚已初始化 global 后 `resume` 原异常。
