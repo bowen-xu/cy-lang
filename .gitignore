@@ -6,6 +6,9 @@
 node_modules/
 web/dist/
 web/.tmp-run/
+web/.profiler/
+web/.tmp-profiler/
+web/.tmp-profiler-build/
 *.log
 *.tmp
 *.bak

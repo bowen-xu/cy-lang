@@ -4,6 +4,7 @@ import DocsView from '@/views/DocsView.vue';
 import ExamplesView from '@/views/ExamplesView.vue';
 import HomeView from '@/views/HomeView.vue';
 import LearnView from '@/views/LearnView.vue';
+import ProfilerView from '@/views/ProfilerView.vue';
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -27,6 +28,11 @@ export const router = createRouter({
       path: '/docs',
       name: 'docs',
       component: DocsView
+    },
+    {
+      path: '/profiler/:runId?',
+      name: 'profiler',
+      component: ProfilerView
     }
   ],
   scrollBehavior(to, from) {
