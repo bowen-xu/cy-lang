@@ -12,6 +12,7 @@ from cyc.hir.semantic_analysis.const_eval import ConstEvaluator
 from cyc.hir.semantic_analysis.monomorphize import Monomorphizer
 from cyc.mir.lower import MirLowerer
 from cyc.optimization import assert_no_inline_primitive_calls, optimize_ir, parse_optimization_level
+from cyc.profiler import NULL_COMPILER_PROFILER
 
 
 class CompileError(Exception):
@@ -24,8 +25,10 @@ def compile_file(
     search_paths: list[str] | None = None,
     compiled: dict | None = None,
     opt_level: str | int | None = 0,
+    profiler=None,
 ) -> str:
     """Compile a .cy file and return LLVM IR as a string."""
+    profiler = profiler or NULL_COMPILER_PROFILER
     if compiled is None:
         compiled = {}
     if search_paths is None:
@@ -35,48 +38,68 @@ def compile_file(
     source_hash = _source_hash(filepath)
     normalized_opt_level = parse_optimization_level(opt_level)
     cache_key = f"llvm:{abs_path}:{source_hash}:O{normalized_opt_level}"
-    if cache_key in compiled:
-        return compiled[cache_key]
+    with profiler.stage("compile.cache.lookup", cache_key=cache_key):
+        if cache_key in compiled:
+            profiler.event("compile.cache_hit", cache_key=cache_key)
+            return compiled[cache_key]
+        profiler.event("compile.cache_miss", cache_key=cache_key)
 
     module_name = os.path.splitext(os.path.basename(filepath))[0]
     try:
-        hir_module = load_semantic_hir(
-            filepath,
-            search_paths=search_paths,
-            compiled=compiled,
-            include_entry_declarations=True,
-        )
+        with profiler.stage("hir.load_semantic", module=module_name):
+            hir_module = load_semantic_hir(
+                filepath,
+                search_paths=search_paths,
+                compiled=compiled,
+                include_entry_declarations=True,
+                profiler=profiler,
+            )
+        profiler.snapshot("hir.after_load_semantic", hir_module, kind="hir")
     except ModuleLoadError as e:
         raise CompileError(str(e)) from e
 
-    hir_module = _run_post_inference_hir_passes(hir_module)
+    hir_module = _run_post_inference_hir_passes(hir_module, profiler=profiler)
+    profiler.snapshot("hir.after_post_inference", hir_module, kind="hir")
 
     try:
-        mir_module = MirLowerer().lower_module(hir_module)
+        with profiler.stage("mir.lower", module=module_name):
+            mir_module = MirLowerer().lower_module(hir_module)
+        profiler.snapshot("mir.after_lowering", mir_module, kind="mir")
     except (TypeError, NotImplementedError, ValueError) as e:
         raise CompileError(str(e)) from e
     codegen = LLVMCodeGen(module_name)
     codegen.set_hir_classes([d for d in hir_module.declarations if hasattr(d, "members")])
     codegen.set_hir_protocols([d for d in hir_module.declarations if hasattr(d, "methods")])
-    result_ir = optimize_ir(codegen.generate_ir(mir_module), normalized_opt_level)
-    assert_no_inline_primitive_calls(result_ir, normalized_opt_level)
+    with profiler.stage("llvm.codegen", module=module_name):
+        raw_ir = codegen.generate_ir(mir_module)
+    profiler.snapshot("llvm.before_opt", raw_ir, kind="llvm-ir")
+    with profiler.stage("llvm.optimize", opt_level=normalized_opt_level):
+        result_ir = optimize_ir(raw_ir, normalized_opt_level)
+    profiler.snapshot("llvm.after_opt", result_ir, kind="llvm-ir")
+    with profiler.stage("llvm.inline_primitive_check", opt_level=normalized_opt_level):
+        assert_no_inline_primitive_calls(result_ir, normalized_opt_level)
     compiled[cache_key] = result_ir
     return result_ir
 
 
-def _run_post_inference_hir_passes(hir_module):
+def _run_post_inference_hir_passes(hir_module, *, profiler=None):
+    profiler = profiler or NULL_COMPILER_PROFILER
     try:
-        hir_module = ConstEvaluator().evaluate(hir_module)
+        with profiler.stage("hir.post_inference.const_eval"):
+            hir_module = ConstEvaluator().evaluate(hir_module)
     except Exception as e:
         raise CompileError(f"Const eval error: {e}") from e
 
-    hir_module = Monomorphizer().process(hir_module)
+    with profiler.stage("hir.post_inference.monomorphize"):
+        hir_module = Monomorphizer().process(hir_module)
     try:
-        hir_module = NameResolver().resolve(hir_module)
+        with profiler.stage("hir.post_inference.name_resolution"):
+            hir_module = NameResolver().resolve(hir_module)
     except NameResolutionError as e:
         raise CompileError(str(e)) from e
     try:
-        hir_module = TypeInferrer().infer(hir_module)
+        with profiler.stage("hir.post_inference.type_inference"):
+            hir_module = TypeInferrer().infer(hir_module)
     except TypeInferError as e:
         raise CompileError(f"Type error: {e}") from e
     return hir_module

@@ -328,7 +328,7 @@ def build_try_catch_layout(
     """Create the standard CFG shell for a zero-cost ``try`` / ``except``.
 
     Statement lowering owns filling the try body and catch bodies. This helper
-    owns the reusable EH shape: landing block, catch blocks, unmatched/resume
+    owns the reusable EH shape: landing block, catch blocks, unmatched/rethrow
     block, after block, EH region metadata, and the standard landing sequence.
     """
 
@@ -371,7 +371,7 @@ def build_try_catch_layout(
         unmatched_label=unmatched_block.label,
         name_prefix=name_prefix,
     )
-    unmatched_block.terminator = MirResumeTerminator(landing_pad=sequence.landing_pad.result)
+    unmatched_block.terminator = MirRethrowTerminator(caught_exception=sequence.caught_exception)
     return MirTryCatchLayout(
         region=region,
         landing_block=landing_block,

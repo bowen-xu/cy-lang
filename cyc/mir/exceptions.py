@@ -122,7 +122,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return
         if not self._exc_state:
             self._emit_pending_destructors()
-            if self._should_use_zero_cost_builtin_cold_throw_helper(stmt):
+            active_unwind_label = self._active_zero_cost_unwind_label()
+            if active_unwind_label is None and self._should_use_zero_cost_builtin_cold_throw_helper(stmt):
                 helper = self._zero_cost_builtin_cold_throw_helper(stmt)
                 self._current_block.terminator = MirInstr(
                     opcode=Opcode.CALL_NORETURN,
@@ -131,7 +132,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 )
                 return
             thrown_object = self._build_zero_cost_raise_object(stmt) if self._uses_zero_cost_exceptions() else None
-            unwind_label = self._active_zero_cost_unwind_label() if thrown_object is not None else None
+            unwind_label = active_unwind_label if thrown_object is not None else None
             if unwind_label is not None:
                 self._current_block.terminator = MirThrowTerminator(
                     exception_object=thrown_object.object,
@@ -670,7 +671,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if self._try_finally_supports_zero_cost_no_unwind_control_flow(stmt, current_func, visiting):
                 return False
             return self._try_except_may_unwind_in_zero_cost_context(stmt, current_func, visiting)
-        if self._stmt_uses_vref_dynamic_method_call(stmt):
+        if self._stmt_uses_dynamic_exception_abi_call(stmt):
             return True
         if self._stmt_calls_explicit_exception_abi_function(stmt, current_func):
             return True
@@ -724,18 +725,32 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             )
         ):
             return False
-        for nested in self._walk_statements([*stmt.body, *stmt.finally_body]):
+        for nested in self._walk_statements_skipping_supported_nested_try(
+            [*stmt.body, *stmt.finally_body],
+            current_func=current_func,
+            visiting=visiting,
+        ):
             if nested is stmt:
                 continue
             if isinstance(nested, HirRaise):
                 return False
             if isinstance(nested, HirTry):
-                if not self._try_finally_supports_zero_cost_normal_only(nested, current_func=current_func, visiting=visiting):
+                if self._nested_try_can_be_skipped_in_zero_cost_finally_scan(
+                    nested,
+                    current_func,
+                    visiting,
+                ):
+                    continue
+                if not self._try_finally_supports_zero_cost_normal_only(
+                    nested,
+                    current_func=current_func,
+                    visiting=visiting,
+                ):
                     return False
                 continue
             if isinstance(nested, (HirFor, HirWhile, HirFunction)):
                 return False
-            if self._stmt_uses_vref_dynamic_method_call(nested):
+            if self._stmt_uses_dynamic_exception_abi_call(nested):
                 return False
             if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
                 return False
@@ -764,7 +779,12 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             visiting=visiting,
         ):
             return True
-        for nested in self._walk_top_level_statements(stmt.body):
+        for nested in self._walk_try_body_statements_skipping_caught_nested_try(
+            stmt.body,
+            stmt.except_clauses,
+            current_func,
+            visiting,
+        ):
             if nested is stmt:
                 continue
             if isinstance(nested, HirRaise):
@@ -791,7 +811,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 nested.type_annotation or nested.resolved_type
             ):
                 return True
-            if self._stmt_uses_vref_dynamic_method_call(nested):
+            if self._stmt_uses_dynamic_exception_abi_call(nested):
                 return True
             if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
                 return True
@@ -802,7 +822,11 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             ):
                 return True
         for _, _, except_body in stmt.except_clauses:
-            for nested in self._walk_statements(except_body):
+            for nested in self._walk_statements_skipping_supported_nested_try(
+                except_body,
+                current_func=current_func,
+                visiting=visiting,
+            ):
                 if isinstance(nested, HirReturn):
                     continue
                 if isinstance(nested, HirRaise):
@@ -821,13 +845,64 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     nested.type_annotation or nested.resolved_type
                 ):
                     return True
-                if self._stmt_uses_vref_dynamic_method_call(nested):
+                if self._stmt_uses_dynamic_exception_abi_call(nested):
                     return True
                 if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
                     return True
                 if self._stmt_contains_call_expr(nested) and not self._stmt_calls_only_zero_cost_no_unwind_functions(nested, visiting):
                     return True
         return False
+
+    def _walk_try_body_statements_skipping_caught_nested_try(
+        self,
+        body,
+        except_clauses,
+        current_func: HirFunction,
+        visiting: set[int],
+    ):
+        for stmt in body:
+            yield stmt
+            if isinstance(stmt, HirTry):
+                if self._nested_try_unwinds_are_caught_by_except_clauses(
+                    stmt,
+                    except_clauses,
+                    current_func,
+                    visiting,
+                ):
+                    continue
+                yield from self._walk_statements(stmt.body)
+                for _, _, except_body in stmt.except_clauses:
+                    yield from self._walk_statements(except_body)
+                yield from self._walk_statements(stmt.finally_body)
+            elif isinstance(stmt, HirIf):
+                yield from self._walk_try_body_statements_skipping_caught_nested_try(
+                    stmt.then_body,
+                    except_clauses,
+                    current_func,
+                    visiting,
+                )
+                for _, elif_body in stmt.elif_clauses:
+                    yield from self._walk_try_body_statements_skipping_caught_nested_try(
+                        elif_body,
+                        except_clauses,
+                        current_func,
+                        visiting,
+                    )
+                if stmt.else_body:
+                    yield from self._walk_try_body_statements_skipping_caught_nested_try(
+                        stmt.else_body,
+                        except_clauses,
+                        current_func,
+                        visiting,
+                    )
+            elif isinstance(stmt, HirMatch):
+                for case in stmt.cases:
+                    yield from self._walk_try_body_statements_skipping_caught_nested_try(
+                        case.body,
+                        except_clauses,
+                        current_func,
+                        visiting,
+                    )
 
     def _nested_try_unwinds_are_caught_by_except_clauses(
         self,
@@ -939,7 +1014,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if self._try_finally_supports_zero_cost_no_unwind_control_flow(stmt, current_func, visiting):
                 return set()
             return self._try_unwind_exception_names_in_zero_cost_context(stmt, current_func, visiting)
-        if self._stmt_uses_vref_dynamic_method_call(stmt):
+        if self._stmt_uses_dynamic_exception_abi_call(stmt):
             return None
         if self._stmt_calls_explicit_exception_abi_function(stmt, current_func):
             return None
@@ -1030,16 +1105,19 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             visiting=visiting,
         ):
             return None
-        if self._finally_body_always_exits(stmt.finally_body):
-            return None
         finally_names = self._body_unwind_exception_names_in_zero_cost_context(
             stmt.finally_body,
             current_func,
             visiting,
         )
-        if finally_names is None or finally_names:
+        if finally_names is None:
             return None
-        return self._body_unwind_exception_names_in_zero_cost_context(stmt.body, current_func, visiting)
+        if self._finally_body_always_exits(stmt.finally_body):
+            return finally_names
+        body_names = self._body_unwind_exception_names_in_zero_cost_context(stmt.body, current_func, visiting)
+        if body_names is None:
+            return None
+        return body_names | finally_names
 
     def _stmt_call_unwind_exception_names(self, stmt, visiting: set[int]) -> set[str] | None:
         names: set[str] = set()
@@ -1248,7 +1326,11 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if as_name
                 else set()
             )
-            for nested in self._walk_top_level_statements(body):
+            for nested in self._walk_statements_skipping_supported_nested_try(
+                body,
+                current_func=current_func,
+                visiting=visiting,
+            ):
                 if isinstance(nested, HirRaise):
                     if nested.expr is None:
                         continue
@@ -1285,6 +1367,10 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
                     nested.type_annotation or nested.resolved_type
                 ):
+                    return False
+                if self._stmt_uses_dynamic_exception_abi_call(nested):
+                    return False
+                if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
                     return False
         return True
 
@@ -1918,16 +2004,30 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             stmt.finally_body,
             allow_calls=True,
             visiting=visiting,
+            current_func=current_func,
+            allow_nested_non_unwinding_try=True,
         ):
             return False
         saw_loop_exit = False
-        for nested in self._walk_statements(stmt.body):
+        for nested in self._walk_statements_skipping_supported_nested_try(
+            stmt.body,
+            current_func=current_func,
+            visiting=visiting,
+        ):
             if nested is stmt:
                 continue
             if isinstance(nested, (HirBreak, HirContinue)):
                 saw_loop_exit = True
                 continue
-            if isinstance(nested, (HirRaise, HirReturn, HirTry, HirFor, HirWhile, HirFunction)):
+            if isinstance(nested, HirTry):
+                if self._nested_try_can_be_skipped_in_zero_cost_finally_scan(
+                    nested,
+                    current_func,
+                    visiting,
+                ):
+                    continue
+                return False
+            if isinstance(nested, (HirRaise, HirReturn, HirFor, HirWhile, HirFunction)):
                 return False
             if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
                 nested.type_annotation or nested.resolved_type
@@ -2107,7 +2207,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if not isinstance(node, HirCall):
                     continue
                 saw_call = True
-                if self._expr_uses_vref_dynamic_method_call(node):
+                if self._expr_uses_dynamic_exception_abi_call(node):
                     return False
                 resolved = self._call_target_function(node)
                 if not isinstance(resolved, HirFunction):
@@ -2125,7 +2225,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if not isinstance(node, HirCall):
                     continue
                 saw_call = True
-                if self._expr_uses_vref_dynamic_method_call(node):
+                if self._expr_uses_dynamic_exception_abi_call(node):
                     return False
                 resolved = self._call_target_function(node)
                 if not isinstance(resolved, HirFunction):
@@ -2135,6 +2235,16 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if self._function_may_unwind_in_zero_cost_context(resolved, visiting):
                     return False
         return saw_call
+
+    def _finally_body_needs_active_eh_region_after_pending_exception(self, body) -> bool:
+        if any(isinstance(nested, HirRaise) for nested in self._walk_statements(body)):
+            return True
+        if self._finally_body_contains_call(body):
+            return not self._finally_body_calls_only_zero_cost_no_unwind_functions(body)
+        current_func = getattr(self, "_current_func", None)
+        if not isinstance(current_func, HirFunction):
+            return True
+        return self._body_may_unwind_in_zero_cost_context(body, current_func, set())
 
     def _stmt_contains_call_expr(self, stmt) -> bool:
         return any(
@@ -2186,7 +2296,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         *,
         region_name: str,
     ) -> None:
-        after_block, cleanup_block, landing_pad, region, handles_override = (
+        after_block, cleanup_block, landing_pad, region, handles_override, parent_unwind_label = (
             self._build_zero_cost_finally_cleanup_region(stmt.finally_body, region_name=region_name)
         )
 
@@ -2216,11 +2326,18 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         self._current_block = cleanup_block
         pending_exception = (
             self._emit_zero_cost_finally_pending_exception_sequence(landing_pad)
-            if handles_override
+            if handles_override or parent_unwind_label is not None
             else None
         )
         self._zero_cost_finally_pending_exception_stack.append(pending_exception)
-        self._emit_finally_body(stmt.finally_body)
+        if (
+            isinstance(pending_exception, MirCatchLandingSequence)
+            and self._finally_body_needs_active_eh_region_after_pending_exception(stmt.finally_body)
+        ):
+            with self._zero_cost_eh_region(region):
+                self._emit_finally_body(stmt.finally_body)
+        else:
+            self._emit_finally_body(stmt.finally_body)
         popped_pending = self._zero_cost_finally_pending_exception_stack.pop()
         if popped_pending is not pending_exception:
             raise RuntimeError("zero-cost finally pending exception stack was unbalanced")
@@ -2228,7 +2345,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if isinstance(pending_exception, MirCatchLandingSequence):
                 self._current_block.terminator = MirRethrowTerminator(
                     caught_exception=pending_exception.caught_exception,
-                    unwind_label=self._active_zero_cost_unwind_label(),
+                    unwind_label=parent_unwind_label,
                 )
             else:
                 self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
@@ -2252,7 +2369,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             self._emit_finally_body(stmt.finally_body)
 
     def _lower_zero_cost_finally_unwind_cleanup(self, stmt: HirTry) -> None:
-        after_block, cleanup_block, landing_pad, region, handles_override = (
+        after_block, cleanup_block, landing_pad, region, handles_override, parent_unwind_label = (
             self._build_zero_cost_finally_cleanup_region(stmt.finally_body, region_name="zero_finally")
         )
 
@@ -2277,13 +2394,14 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         self._current_block = cleanup_block
         pending_exception = (
             self._emit_zero_cost_finally_pending_exception_sequence(landing_pad)
-            if handles_override
+            if handles_override or parent_unwind_label is not None
             else None
         )
         call_override_region = (
             self._build_zero_cost_finally_call_override_region(
                 landing_pad,
                 region_name="zero_finally_call",
+                parent_unwind_label=parent_unwind_label,
                 old_exception=(
                     pending_exception
                     if isinstance(pending_exception, MirCatchLandingSequence)
@@ -2300,6 +2418,12 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if call_override_region is not None:
             with self._zero_cost_eh_region(call_override_region):
                 self._emit_finally_body(stmt.finally_body)
+        elif (
+            isinstance(pending_exception, MirCatchLandingSequence)
+            and self._finally_body_needs_active_eh_region_after_pending_exception(stmt.finally_body)
+        ):
+            with self._zero_cost_eh_region(region):
+                self._emit_finally_body(stmt.finally_body)
         else:
             self._emit_finally_body(stmt.finally_body)
         popped_pending = self._zero_cost_finally_pending_exception_stack.pop()
@@ -2309,7 +2433,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if isinstance(pending_exception, MirCatchLandingSequence):
                 self._current_block.terminator = MirRethrowTerminator(
                     caught_exception=pending_exception.caught_exception,
-                    unwind_label=self._active_zero_cost_unwind_label(),
+                    unwind_label=parent_unwind_label,
                 )
             else:
                 self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
@@ -2320,12 +2444,19 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         old_landing_pad: MirLandingPad,
         *,
         region_name: str,
+        parent_unwind_label: str | None = None,
         old_exception: MirCatchLandingSequence | None = None,
     ) -> MirEHRegion:
         mf = self._current_func
         saved_block = self._current_block
         landing_block = mf.new_block(f"{region_name}_cleanup_landing")
-        landing_pad = MirLandingPad(label=landing_block.label, cleanup=True)
+        landing_pad = MirLandingPad(
+            label=landing_block.label,
+            cleanup=True,
+            catches=[
+                MirCatchClause(type_name=None, type_id=None, target_label=landing_block.label),
+            ] if parent_unwind_label is not None else [],
+        )
         landing_pad.result = MirVar(name=f"%{landing_block.label}_lp")
         mf.locals.append(landing_pad.result)
         mf.landing_blocks[landing_block.label] = landing_pad
@@ -2340,7 +2471,14 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             old_exception.type_id,
         )
         self._current_block.instructions.append(MirEndCatchInstr())
-        self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
+        if parent_unwind_label is None:
+            self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
+        else:
+            new_exception = self._emit_zero_cost_finally_pending_exception_sequence(landing_pad)
+            self._current_block.terminator = MirRethrowTerminator(
+                caught_exception=new_exception.caught_exception,
+                unwind_label=parent_unwind_label,
+            )
         self._current_block = saved_block
 
         region = MirEHRegion(name=region_name, landing_pad=landing_pad)
@@ -2354,6 +2492,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         region_name: str,
     ):
         mf = self._current_func
+        parent_unwind_label = self._active_zero_cost_unwind_label()
         after_block = mf.new_block("zero_finally_after")
         cleanup_block = mf.new_block("zero_finally_cleanup")
         handles_override = self._finally_body_always_exits(finally_body) or self._finally_body_may_override(finally_body)
@@ -2362,7 +2501,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             cleanup=True,
             catches=[
                 MirCatchClause(type_name=None, type_id=None, target_label=cleanup_block.label),
-            ] if handles_override else [],
+            ] if handles_override or parent_unwind_label is not None else [],
         )
         landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
         mf.locals.append(landing_pad.result)
@@ -2371,7 +2510,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             mf.personality = DEFAULT_EH_PERSONALITY
         region = MirEHRegion(name=region_name, landing_pad=landing_pad)
         mf.eh_regions.append(region)
-        return after_block, cleanup_block, landing_pad, region, handles_override
+        return after_block, cleanup_block, landing_pad, region, handles_override, parent_unwind_label
 
     def _finally_body_may_override(self, body) -> bool:
         return any(
