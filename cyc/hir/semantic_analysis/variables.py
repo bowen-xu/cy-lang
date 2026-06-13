@@ -44,6 +44,14 @@ class VariableInferenceMixin:
             decl.resolved_type = decl.initializer.resolved_type
         self._assigned.add(decl.name)
         self._mark_ref_reassigned(decl.name)
+        self._invalidate_match_narrowing_for_var_redefinition(decl)
+
+    def _invalidate_match_narrowing_for_var_redefinition(self, decl: HirVarDecl) -> None:
+        target = getattr(decl, "_redefined_target", None)
+        target_type = getattr(target, "resolved_type", None)
+        if not isinstance(target, HirVarDecl) or target_type is None:
+            return
+        self._match_narrowing_stack.append({f"name:{decl.name}": self._resolve_type(target_type)})
 
     def _infer_initialized_var_decl(self, decl: HirVarDecl) -> None:
         type_alias_target = None if decl.type_annotation else self._type_alias_target(decl.initializer)
@@ -148,9 +156,12 @@ class VariableInferenceMixin:
         target = self._class_alias_target(expr)
         if target is not None:
             if self._type_object_expected_inner_is_generic_instance_of(expected_type, target):
+                expr._type_object_actual_type = copy.deepcopy(expected_type)
                 expr.resolved_type = copy.deepcopy(expected_type)
             else:
-                expr.resolved_type = HirTypeObjectType(inner=HirUnresolvedType(name=target.name))
+                actual_type = HirTypeObjectType(inner=HirUnresolvedType(name=target.name))
+                expr._type_object_actual_type = actual_type
+                expr.resolved_type = actual_type
         return expr
 
     def _type_object_expected_inner_is_generic_instance_of(self, expected_type: HirTypeObjectType, template: HirClass) -> bool:

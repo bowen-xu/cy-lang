@@ -49,6 +49,12 @@ class FunctionParamLoweringMixin:
                 param_var.dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(
                     param.type_annotation
                 )
+                param_var.list_elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.dict_value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
                 param_var.set_elem_callable_abi = self._set_elem_callable_abi_for_clean_signature(
                     param.type_annotation
                 )
@@ -73,6 +79,8 @@ class FunctionParamLoweringMixin:
         if getattr(param_var, "set_elem_callable_abi", None) == "clean":
             alloc_var.set_elem_callable_abi = "clean"
         alloc_var.dict_value_callable_abi = getattr(param_var, "dict_value_callable_abi", None)
+        alloc_var.list_elem_tuple_elem_callable_abis = getattr(param_var, "list_elem_tuple_elem_callable_abis", None)
+        alloc_var.dict_value_tuple_elem_callable_abis = getattr(param_var, "dict_value_tuple_elem_callable_abis", None)
         alloc_var.tuple_elem_callable_abis = getattr(param_var, "tuple_elem_callable_abis", None)
         self._current_func.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))

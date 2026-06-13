@@ -6,6 +6,7 @@ import copy
 import itertools
 
 from cyc.hir.class_layout import direct_nominal_base_names
+from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.nodes import *
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
@@ -71,6 +72,10 @@ class TypeCheckSupportMixin:
                 t.inner = normalize_class_target(t.inner)
             if self._is_protocol_type(t.inner):
                 self._ensure_protocol_can_be_runtime_vref(t.inner)
+            elif self._is_class_interface_type(t.inner):
+                ensure_class_target = getattr(self, "_ensure_class_interface_can_be_runtime_vref", None)
+                if ensure_class_target is not None:
+                    ensure_class_target(t.inner)
             return t
         if isinstance(t, HirUrefType):
             return t
@@ -182,6 +187,10 @@ class TypeCheckSupportMixin:
             return
         if isinstance(declared, HirTypeObjectType):
             if isinstance(inferred, HirTypeObjectType):
+                if repr(self._resolve_type(declared.inner)) == repr(self._resolve_type(inferred.inner)):
+                    return
+                if self._type_object_static_interface_assignable(declared.inner, inferred.inner):
+                    return
                 self._check_assignable(declared.inner, inferred.inner)
                 return
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
@@ -299,11 +308,85 @@ class TypeCheckSupportMixin:
             return
         raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
 
+    def _type_object_static_interface_assignable(self, declared_inner: HirType, inferred_inner: HirType) -> bool:
+        declared_inner = self._resolve_type(declared_inner)
+        inferred_inner = self._resolve_type(inferred_inner)
+        if not isinstance(inferred_inner, HirUnresolvedType):
+            return False
+        if not self._is_class_interface_type(declared_inner):
+            return False
+        target_name = self._class_interface_type_name(declared_inner)
+        target_cls = getattr(self, "_classes", {}).get(target_name)
+        actual_cls = getattr(self, "_classes", {}).get(inferred_inner.name)
+        if target_cls is None or actual_cls is None:
+            return False
+        self._infer_class(target_cls)
+        self._infer_class(actual_cls)
+        if getattr(target_cls, "_is_hard_protocol", False):
+            requirements = self._class_hard_requirement_methods_for_type(declared_inner)
+        else:
+            static_methods_for_type = getattr(self, "_class_static_interface_methods_for_type", None)
+            requirements = static_methods_for_type(declared_inner) if static_methods_for_type is not None else []
+            requirements = [
+                method for method in requirements
+                if getattr(method, "is_ellipsis_body", False)
+            ]
+        static_requirements = [
+            method for method in requirements
+            if decorators_mark_staticmethod(getattr(method, "decorator_calls", []))
+        ]
+        if not static_requirements:
+            return False
+        return all(
+            self._class_concrete_method_for_requirement(actual_cls, method) is not None
+            for method in static_requirements
+        )
+
     def _check_function_value_runtime_escape(self, declared: HirType, value, *, context: str = "assignment") -> None:
         target = self._function_value_target(value)
         if target is not None:
+            self._check_interface_function_value_runtime_abi(declared, target)
             self._prepare_callable_union_dispatch(declared, target)
         return
+
+    def _check_interface_function_value_runtime_abi(self, declared: HirType, target: HirFunction) -> None:
+        if not getattr(target, "is_interface_abi", False):
+            return
+        declared = self._resolve_type(declared)
+        if not isinstance(declared, HirFuncType):
+            return
+        for param_type in declared.params:
+            reason = self._interface_callable_runtime_abi_mismatch(param_type, role="parameter")
+            if reason is not None:
+                raise self._type_error_cls(
+                    f"Cannot store interface function {target.source_name or target.name} as {declared}: {reason}"
+                )
+        reason = self._interface_callable_runtime_abi_mismatch(declared.return_type, role="return")
+        if reason is not None:
+            raise self._type_error_cls(
+                f"Cannot store interface function {target.source_name or target.name} as {declared}: {reason}"
+            )
+
+    def _interface_callable_runtime_abi_mismatch(self, typ: HirType | None, *, role: str) -> str | None:
+        typ = self._resolve_type(typ)
+        if typ is None:
+            return None
+        if isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_classes", {}):
+            return f"by-value class callable {role} {typ} has no stable interface function value ABI; use vref or variant"
+        if isinstance(typ, (HirRefType, HirCrefType)):
+            inner = self._resolve_type(typ.inner)
+            if isinstance(inner, HirUnresolvedType) and inner.name in getattr(self, "_classes", {}):
+                return f"{typ} callable {role} has no stable interface function value ABI"
+            return self._interface_callable_runtime_abi_mismatch(typ.inner, role=role)
+        if isinstance(typ, HirFuncType):
+            for param in typ.params:
+                reason = self._interface_callable_runtime_abi_mismatch(param, role=role)
+                if reason is not None:
+                    return reason
+            return self._interface_callable_runtime_abi_mismatch(typ.return_type, role=role)
+        if isinstance(typ, HirConstType):
+            return self._interface_callable_runtime_abi_mismatch(typ.inner, role=role)
+        return None
 
     def _check_callable_param_compatible(self, declared: HirType, inferred: HirType) -> None:
         declared = self._resolve_type(declared)

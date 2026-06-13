@@ -107,7 +107,7 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         clean_abi = meta.get("vref_abi") == "clean"
         if not isinstance(method, HirFunction):
             raise TypeError("vref method pointer extraction requires resolved method metadata")
-        method_index = self._vref_method_index(method)
+        method_index = self._vref_method_index(method, meta.get("target_type"))
         vtable_ptr = self._builder.extract_value(vref_value, 1, name="vref_fn_table")
         self._trap_if_null(vtable_ptr, "null_vref_table")
         slots_ptr = self._vref_table_slots(
@@ -193,7 +193,7 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         clean_abi = meta.get("vref_abi") == "clean"
         if not isinstance(method, HirFunction):
             raise TypeError("vref call requires resolved method metadata")
-        method_index = self._vref_method_index(method)
+        method_index = self._vref_method_index(method, meta.get("target_type"))
         obj_ptr = self._builder.extract_value(vref_value, 0, name="vref_obj")
         vtable_ptr = self._builder.extract_value(vref_value, 1, name="vref_vtable")
         self._trap_if_null(obj_ptr, "null_vref_obj")

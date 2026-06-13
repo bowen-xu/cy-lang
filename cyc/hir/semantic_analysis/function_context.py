@@ -2,7 +2,7 @@
 
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.decorators import decorators_mark_const_method
-from cyc.hir.nodes import HirFunction, HirIListType, HirListType
+from cyc.hir.nodes import HirClass, HirFunction, HirIListType, HirListType, HirModule, HirProtocol, HirTypeAlias
 
 
 class FunctionInferenceMixin:
@@ -77,6 +77,11 @@ class FunctionInferenceMixin:
         prev_except_depth = self._except_depth
         prev_match_narrowing_stack = self._match_narrowing_stack
         prev_current_function = getattr(self, "_current_function", None)
+        prev_classes = self._classes
+        prev_protocols = self._protocols
+        prev_type_aliases = self._type_aliases
+
+        self._merge_origin_module_type_bindings(func)
 
         declared_return_type = None
         if func.return_type:
@@ -115,60 +120,67 @@ class FunctionInferenceMixin:
         elif func.name.startswith("print__va_"):
             self._grounding = grounding_for_module(func.name)
 
-        self._resolve_class_value_param_assign(func)
+        success = False
+        try:
+            self._resolve_class_value_param_assign(func)
 
-        for param in func.params:
-            if param.type_annotation:
-                original_param_type = self._resolve_type(param.type_annotation)
-                param._surface_type_annotation = original_param_type
-                if isinstance(original_param_type, HirIListType):
-                    original_param_type = HirListType(inner=original_param_type.inner)
-                param._protocol_annotation = original_param_type if self._is_protocol_type(original_param_type) else None
-                param.type_annotation = self._protocol_storage_type(original_param_type)
-                param_decl = getattr(param, "_var_decl", None)
-                if param_decl is not None:
-                    if getattr(param, "_protocol_annotation", None) is not None:
-                        param_decl._protocol_annotation = param._protocol_annotation
-                    param_decl.type_annotation = param.type_annotation
-                    param_decl.resolved_type = param.type_annotation
-            if param.default is not None:
-                self._infer_expr(param.default)
+            for param in func.params:
                 if param.type_annotation:
-                    protocol_type = getattr(param, "_protocol_annotation", None)
-                    param.default = self._coerce_protocol_value(protocol_type, param.default) if protocol_type else param.default
-                    param_type = self._resolve_type(param.type_annotation)
-                    param.default = self._coerce_argument_expr(param.default, param_type)
-                    self._check_assignable(param_type, param.default.resolved_type)
-            self._assigned.add(param.name)
+                    original_param_type = self._resolve_type(param.type_annotation)
+                    param._surface_type_annotation = original_param_type
+                    if isinstance(original_param_type, HirIListType):
+                        original_param_type = HirListType(inner=original_param_type.inner)
+                    param._protocol_annotation = original_param_type if self._is_protocol_type(original_param_type) else None
+                    param.type_annotation = self._protocol_storage_type(original_param_type)
+                    param_decl = getattr(param, "_var_decl", None)
+                    if param_decl is not None:
+                        if getattr(param, "_protocol_annotation", None) is not None:
+                            param_decl._protocol_annotation = param._protocol_annotation
+                        param_decl.type_annotation = param.type_annotation
+                        param_decl.resolved_type = param.type_annotation
+                if param.default is not None:
+                    self._infer_expr(param.default)
+                    if param.type_annotation:
+                        protocol_type = getattr(param, "_protocol_annotation", None)
+                        param.default = self._coerce_protocol_value(protocol_type, param.default) if protocol_type else param.default
+                        param_type = self._resolve_type(param.type_annotation)
+                        param.default = self._coerce_argument_expr(param.default, param_type)
+                        self._check_assignable(param_type, param.default.resolved_type)
+                self._assigned.add(param.name)
 
-        for captured in getattr(func, "captured_vars", []):
-            self._assigned.add(captured.name)
+            for captured in getattr(func, "captured_vars", []):
+                self._assigned.add(captured.name)
 
-        for stmt in func.body:
-            self._infer_stmt(stmt)
-            if self._stmt_stops_current_flow(stmt):
-                break
+            for stmt in func.body:
+                self._infer_stmt(stmt)
+                if self._stmt_stops_current_flow(stmt):
+                    break
 
-        if self._infer_current_return_type and self._current_return_type is not None:
-            func.return_type = self._current_return_type
-        elif self._infer_current_return_type and self._current_return_constraint_type is not None:
-            func.return_type = self._current_return_constraint_type
-
-        self._current_return_type = prev_return_type
-        self._current_return_constraint_type = prev_return_constraint_type
-        self._current_return_closed_abi = prev_return_closed_abi
-        self._infer_current_return_type = prev_infer_current_return_type
-        self._infer_current_return_none_seen = prev_infer_current_return_none_seen
-        self._assigned = prev_assigned
-        self._deleted_refs = prev_deleted_refs
-        self._grounding = prev_grounding
-        self._current_generic_params = prev_generic_params
-        self._const_method_self = prev_const_method_self
-        self._except_depth = prev_except_depth
-        self._match_narrowing_stack = prev_match_narrowing_stack
-        self._current_function = prev_current_function
-        self._inferring_functions.discard(id(func))
-        self._inferred_functions.add(id(func))
+            if self._infer_current_return_type and self._current_return_type is not None:
+                func.return_type = self._current_return_type
+            elif self._infer_current_return_type and self._current_return_constraint_type is not None:
+                func.return_type = self._current_return_constraint_type
+            success = True
+        finally:
+            self._current_return_type = prev_return_type
+            self._current_return_constraint_type = prev_return_constraint_type
+            self._current_return_closed_abi = prev_return_closed_abi
+            self._infer_current_return_type = prev_infer_current_return_type
+            self._infer_current_return_none_seen = prev_infer_current_return_none_seen
+            self._assigned = prev_assigned
+            self._deleted_refs = prev_deleted_refs
+            self._grounding = prev_grounding
+            self._current_generic_params = prev_generic_params
+            self._const_method_self = prev_const_method_self
+            self._except_depth = prev_except_depth
+            self._match_narrowing_stack = prev_match_narrowing_stack
+            self._current_function = prev_current_function
+            self._classes = prev_classes
+            self._protocols = prev_protocols
+            self._type_aliases = prev_type_aliases
+            self._inferring_functions.discard(id(func))
+            if success:
+                self._inferred_functions.add(id(func))
 
     def _ensure_function_inferred(self, func: HirFunction) -> None:
         if func.return_type is None or id(func) not in self._inferred_functions:
@@ -187,6 +199,54 @@ class FunctionInferenceMixin:
             or getattr(func, "_interface_slot_instance", False)
             or getattr(func, "_protocol_default_method", False)
         )
+
+    def _merge_origin_module_type_bindings(self, func: HirFunction) -> None:
+        origin_module = self._function_origin_module(func)
+        if origin_module is None or origin_module is getattr(self, "_module", None):
+            return
+        self._classes = dict(self._classes)
+        self._protocols = dict(self._protocols)
+        self._type_aliases = dict(self._type_aliases)
+        for decl in getattr(origin_module, "declarations", []) or []:
+            if isinstance(decl, HirClass):
+                self._classes.setdefault(decl.name, decl)
+            elif isinstance(decl, HirProtocol):
+                self._protocols.setdefault(decl.name, decl)
+            elif isinstance(decl, HirTypeAlias):
+                self._type_aliases.setdefault(decl.name, decl.target_type)
+
+    def _function_origin_module(self, func: HirFunction) -> HirModule | None:
+        origin_name = getattr(func, "_origin_module_name", None)
+        root = getattr(self, "_module", None)
+        if origin_name is None or root is None:
+            return None
+        for module in self._reachable_hir_modules(root):
+            if module.name == origin_name:
+                return module
+        return None
+
+    def _reachable_hir_modules(self, root: HirModule) -> list[HirModule]:
+        modules: list[HirModule] = []
+        seen: set[int] = set()
+
+        def add(module: HirModule) -> None:
+            if id(module) in seen:
+                return
+            seen.add(id(module))
+            modules.append(module)
+
+        add(root)
+        for decl in list(getattr(root, "body", []) or []) + list(getattr(root, "declarations", []) or []):
+            if isinstance(decl, HirModule):
+                add(decl)
+            for namespace in getattr(decl, "_resolved_modules", []) or []:
+                if isinstance(namespace, HirModule):
+                    add(namespace)
+            for import_info in getattr(decl, "_resolved_imports", []) or []:
+                imported = getattr(import_info, "imported_module", None)
+                if isinstance(imported, HirModule):
+                    add(imported)
+        return modules
 
     def _should_skip_self_for_template_detection(self, func: HirFunction) -> bool:
         if not (func.params and func.params[0].name == "self"):

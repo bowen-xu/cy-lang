@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
     HirVrefType,
 )
 from cyc.hir.protocol_defaults import protocol_default_function
+from cyc.vref_abi import is_vref_protocol_method_name, vref_unimplemented_symbol, vref_wrapper_symbol
 
 
 class VrefWrapperCodegenMixin:
@@ -44,8 +45,11 @@ class VrefWrapperCodegenMixin:
             return method.name
         return f"{owner_name}__{method.name}"
 
-    def _vref_method_index(self, method: HirFunction) -> int:
+    def _vref_method_index(self, method: HirFunction, target_type=None) -> int:
         owner_name = self._method_owner_name(method)
+        target_name = self._type_name(target_type)
+        if target_name is not None and target_name != owner_name:
+            owner_name = target_name
         methods = self._vref_protocol_interface_methods(owner_name)
         for idx, candidate in enumerate(methods):
             if candidate is method:
@@ -105,11 +109,12 @@ class VrefWrapperCodegenMixin:
         return methods
 
     def _is_vref_interface_method(self, member: HirFunction) -> bool:
-        if (member.source_name or member.name) in {"__init__", "__del__"}:
+        name = member.source_name or member.name
+        if name in {"__init__", "__del__"}:
             return False
         if decorators_mark_staticmethod(getattr(member, "decorator_calls", [])):
             return False
-        return bool(getattr(member, "is_interface_abi", False))
+        return bool(getattr(member, "is_interface_abi", False) or is_vref_protocol_method_name(name))
 
     def _vref_protocol_interface_methods(self, protocol_name: str) -> list[HirFunction]:
         protocol = self._protocol_for_vref_key(protocol_name)
@@ -140,7 +145,10 @@ class VrefWrapperCodegenMixin:
     def _vref_wrapper_for_abi(self, actual_name: str, interface_method: HirFunction, *, clean: bool) -> ll.Value:
         impls_by_actual = getattr(interface_method, "_vref_impls_by_actual", {})
         actual_method = impls_by_actual.get(actual_name)
-        if actual_method is None and not self._is_class_interface_method(interface_method):
+        if actual_method is None and (
+            not self._is_class_interface_method(interface_method)
+            or self._is_vref_protocol_method(interface_method)
+        ):
             actual_method = self._find_vref_actual_method(self._hir_class_map.get(actual_name), interface_method)
         if (
             actual_method is None
@@ -160,8 +168,12 @@ class VrefWrapperCodegenMixin:
         if real_fn is None:
             raise TypeError(f"Cannot build vref wrapper for missing method {real_name}")
 
-        prefix = "__cy_vref_clean_wrap" if clean else "__cy_vref_wrap"
-        wrapper_name = f"{prefix}_{actual_name}_as_{self._method_owner_name(interface_method)}_{interface_method.name}"
+        wrapper_name = vref_wrapper_symbol(
+            actual_name=actual_name,
+            owner_name=self._method_owner_name(interface_method),
+            method_name=interface_method.name,
+            clean=clean,
+        )
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
             return existing.bitcast(ll.PointerType(self._int8))
@@ -229,6 +241,16 @@ class VrefWrapperCodegenMixin:
             return wrapper.bitcast(ll.PointerType(self._int8))
         if len(real_fn.function_type.args) != len(args):
             raise TypeError(f"Cannot build vref wrapper for {real_name}: incompatible method ABI")
+        if clean and bridge_exception_slots is None:
+            self._emit_vref_clean_wrapper_clean_target_call(
+                wrapper,
+                wrapper_name,
+                real_fn,
+                args,
+                fn_type,
+            )
+            self._builder = saved_builder
+            return wrapper.bitcast(ll.PointerType(self._int8))
         if isinstance(real_fn.function_type.return_type, ll.VoidType):
             self._builder.call(real_fn, args)
             if bridge_exception_slots is not None:
@@ -242,6 +264,34 @@ class VrefWrapperCodegenMixin:
             self._builder.ret(result)
         self._builder = saved_builder
         return wrapper.bitcast(ll.PointerType(self._int8))
+
+    def _emit_vref_clean_wrapper_clean_target_call(
+        self,
+        wrapper: ll.Function,
+        wrapper_name: str,
+        real_fn: ll.Function,
+        args: list[ll.Value],
+        wrapper_type: ll.FunctionType,
+    ) -> None:
+        self._register_extra_personality_function(wrapper_name, EH_PERSONALITY_SYMBOL)
+        normal_block = wrapper.append_basic_block("vref_clean_ok")
+        unwind_block = wrapper.append_basic_block("vref_clean_resume")
+        result_name = "" if isinstance(real_fn.function_type.return_type, ll.VoidType) else "vref_clean_result"
+        result = self._builder.invoke(real_fn, args, normal_block, unwind_block, name=result_name)
+
+        self._builder = ll.IRBuilder(normal_block)
+        if isinstance(wrapper_type.return_type, ll.VoidType):
+            self._builder.ret_void()
+        else:
+            self._builder.ret(self._coerce_value_to_type(result, wrapper_type.return_type))
+
+        self._builder = ll.IRBuilder(unwind_block)
+        landing = self._builder.landingpad(
+            self._landingpad_type,
+            name="vref_clean_lp",
+            cleanup=True,
+        )
+        self._builder.resume(landing)
 
     def _coerce_vref_wrapper_arg(self, arg: ll.Value, hir_type, target_type: ll.Type, name: str) -> ll.Value:
         if arg.type == target_type:
@@ -470,8 +520,13 @@ class VrefWrapperCodegenMixin:
     def _vref_unimplemented_stub(self, actual_name: str, interface_method: HirFunction, *, clean: bool = False) -> ll.Value:
         owner = self._method_owner_name(interface_method)
         source = interface_method.source_name or interface_method.name
-        safe = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in f"{actual_name}_as_{owner}_{source}_{interface_method.name}")
-        name = f"__cy_clean_unimplemented_{safe}" if clean else f"__cy_unimplemented_{safe}"
+        name = vref_unimplemented_symbol(
+            actual_name=actual_name,
+            owner_name=owner,
+            source_name=source,
+            method_name=interface_method.name,
+            clean=clean,
+        )
         existing = self._func_cache.get(name)
         if existing is not None:
             return existing.bitcast(ll.PointerType(self._int8))
@@ -591,6 +646,9 @@ class VrefWrapperCodegenMixin:
 
     def _is_class_interface_method(self, method: HirFunction) -> bool:
         return getattr(method, "_owner_class_name", None) is not None or getattr(method, "_owner_class_base_name", None) is not None
+
+    def _is_vref_protocol_method(self, method: HirFunction) -> bool:
+        return is_vref_protocol_method_name(method.source_name or method.name)
 
     def _vref_actual_inherits_interface_method_owner(self, actual_name: str, method: HirFunction) -> bool:
         actual_cls = self._hir_class_map.get(actual_name)

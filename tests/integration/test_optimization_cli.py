@@ -264,6 +264,24 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertEqual([], unsupported)
 
+    def test_generated_primitive_registry_is_in_sync_with_generator(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_dir = os.path.join(tmpdir, "cyc", "grounding")
+            os.makedirs(output_dir)
+            subprocess.run(
+                [sys.executable, os.path.join(ROOT, "generate_basictype_ops.py")],
+                cwd=tmpdir,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            with open(os.path.join(output_dir, "primitive_types.py")) as f:
+                generated = f.read()
+        with open(os.path.join(ROOT, "cyc", "grounding", "primitive_types.py")) as f:
+            checked_in = f.read()
+
+        self.assertEqual(checked_in, generated)
+
     def test_inline_primitive_residual_symbols_are_registry_derived(self):
         supported = frozenset(
             grounded.c_symbol or grounded.name
@@ -715,6 +733,109 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertNotIn("__cy_exc_state", hot_ir)
         self.assertNotIn("call_exc_flag", hot_ir)
 
+    def test_static_template_instances_stay_clean_abi(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def identity[T: int64 | float64](x: T) -> T:
+                        return x
+
+                    def sum_all(*xs: int64) -> int64:
+                        total = 0
+                        for x in xs:
+                            total = total + x
+                        return total
+
+                    def score(**kw: int64) -> int64:
+                        return kw["left"] * 10 + kw["right"]
+
+                    def main() -> int64:
+                        return identity(5) + sum_all(1, 2, 3) + score(left=4, right=2)
+                """).lstrip())
+
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        for name in (
+            "identity_int64",
+            "sum_all__va_3_int64_int64_int64",
+            "score__kw_left_int64_right_int64",
+            "main",
+        ):
+            with self.subTest(function=name):
+                fn_ir = ir_function(ir_o3, name)
+                self.assertNotIn("__cy_exc_state", fn_ir)
+                self.assertNotIn("call_exc_flag", fn_ir)
+
+    def test_plain_helper_constructor_and_method_calls_stay_clean_abi(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def normalize(x: int64) -> int64:
+                        return x + 1
+
+                    class Box:
+                        value: int64
+
+                        def __init__(self, value: int64):
+                            self.value = normalize(value)
+
+                        def get(self) -> int64:
+                            return self.value
+
+                    def make(value: int64) -> Box:
+                        return Box(value)
+
+                    def main() -> int64:
+                        box = make(40)
+                        return box.get()
+                """).lstrip())
+
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        for name in ("normalize", "Box____init__", "Box__get", "make", "main"):
+            with self.subTest(function=name):
+                fn_ir = ir_function(ir_o3, name)
+                self.assertNotIn("__cy_exc_state", fn_ir)
+                self.assertNotIn("call_exc_flag", fn_ir)
+
+    def test_interface_only_base_does_not_disable_clean_class_value_return(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Named:
+                        @interface
+                        def name(self) -> int64:
+                            return 0
+
+                    class User(Named):
+                        value: int64
+
+                        def __init__(self, value: int64):
+                            self.value = value
+
+                        @interface
+                        def name(self) -> int64:
+                            return self.value
+
+                    def make_user(value: int64) -> User:
+                        return User(value)
+
+                    def main() -> int64:
+                        user = make_user(7)
+                        return user.name()
+                """).lstrip())
+
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        for name in ("Named__name", "User____init__", "User__name", "make_user", "main"):
+            with self.subTest(function=name):
+                fn_ir = ir_function(ir_o3, name)
+                self.assertNotIn("__cy_exc_state", fn_ir)
+                self.assertNotIn("call_exc_flag", fn_ir)
+
     def test_unrelated_generic_class_does_not_disable_clean_callable_target(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -1061,6 +1182,34 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertNotIn("uitofp i32", signed_to_float_o0)
         self.assertIn("fpext float", widen_float_o0)
         self.assertIn("fptrunc double", narrow_float_o0)
+        assert_no_inline_primitive_calls(ir_o3, 3)
+
+    def test_conversion_unsigned_tracking_is_function_local(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def widen_unsigned(x: uint8) -> uint64:
+                        y: uint64 = x
+                        return y
+
+                    def widen_signed(x: int8) -> int64:
+                        y: int64 = x
+                        return y
+
+                    def main() -> int64:
+                        return widen_signed(-1)
+                """).lstrip())
+
+            ir_o0 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=0)
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        unsigned_ir = ir_function(ir_o0, "widen_unsigned")
+        signed_ir = ir_function(ir_o0, "widen_signed")
+        self.assertIn("zext i8", unsigned_ir)
+        self.assertNotIn("sext i8", unsigned_ir)
+        self.assertIn("sext i8", signed_ir)
+        self.assertNotIn("zext i8", signed_ir)
         assert_no_inline_primitive_calls(ir_o3, 3)
 
     def test_unsupported_primitive_conversions_remain_type_errors(self):

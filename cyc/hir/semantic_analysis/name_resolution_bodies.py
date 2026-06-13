@@ -150,6 +150,7 @@ class BodyNameResolutionMixin:
                 returns_by_call,
                 owner_name=cls.name,
                 inherited=True,
+                seen={cls.name},
             )
         return signatures, returns_by_call
 
@@ -161,7 +162,12 @@ class BodyNameResolutionMixin:
         *,
         owner_name: str,
         inherited: bool,
+        seen: set[str] | None = None,
     ) -> None:
+        seen = seen or set()
+        if cls.name in seen:
+            return
+        seen.add(cls.name)
         for base_type in getattr(cls, "base_types", []) or []:
             base_name = getattr(base_type, "name", None)
             base_cls = getattr(self, "_classes", {}).get(base_name)
@@ -172,6 +178,7 @@ class BodyNameResolutionMixin:
                     returns_by_call,
                     owner_name=owner_name,
                     inherited=inherited,
+                    seen=seen,
                 )
         for member in getattr(cls, "members", []):
             if not isinstance(member, HirFunction):
@@ -311,47 +318,53 @@ class BodyNameResolutionMixin:
 
     def _validate_interface_function_signature(self, func: HirFunction, *, context: str) -> None:
         source_name = func.source_name or func.name
-        if context != "class method":
+        if context not in {"module function", "class method"}:
             raise self._name_error(f"@interface decorator is not supported on {context} {source_name}")
-        if source_name in {"__init__", "__del__"}:
+        if context == "module function" and getattr(func, "is_ellipsis_body", False):
+            raise self._name_error(f"Interface function {source_name} is signature-only and has no implementation")
+        if context == "class method" and source_name in {"__init__", "__del__"}:
             raise self._name_error(f"@interface cannot decorate lifecycle method {source_name}")
         if (
-            not decorators_mark_staticmethod(getattr(func, "decorator_calls", []))
+            context == "class method"
+            and not decorators_mark_staticmethod(getattr(func, "decorator_calls", []))
             and (not func.params or func.params[0].name != "self")
         ):
             raise self._name_error(f"Interface method {source_name} must declare self or be marked @staticmethod")
         if func.generic_params:
             raise self._name_error(f"@interface cannot decorate generic function {source_name}")
         skip_self = (
-            not decorators_mark_staticmethod(getattr(func, "decorator_calls", []))
+            context == "class method"
+            and not decorators_mark_staticmethod(getattr(func, "decorator_calls", []))
             and bool(func.params)
             and func.params[0].name == "self"
         )
         value_params = func.params[1:] if skip_self else func.params
+        label = "Interface method" if context == "class method" else "Interface function"
+        closed_member_text = "vtable/static interface members" if context == "class method" else "interface ABI functions"
         for param in value_params:
             if param.is_args or param.is_kwargs:
                 raise self._name_error(
-                    f"Interface method {source_name} cannot use *args or **kwargs; "
-                    "vtable/static interface members require closed ABI signatures"
+                    f"{label} {source_name} cannot use *args or **kwargs; "
+                    f"{closed_member_text} require closed ABI signatures"
                 )
             if param.type_annotation is None:
                 raise self._name_error(
-                    f"Interface method {source_name} has open parameter {param.name}; "
-                    "vtable/static interface members require closed ABI signatures"
+                    f"{label} {source_name} has open parameter {param.name}; "
+                    f"{closed_member_text} require closed ABI signatures"
                 )
             param.type_annotation = self._close_interface_default_generic_type(param.type_annotation)
             reason = self._interface_open_type_reason(param.type_annotation)
             if reason is not None:
                 raise self._name_error(
-                    f"Interface method {source_name} has open parameter {param.name}: {reason}; "
-                    "vtable/static interface members require closed ABI signatures"
+                    f"{label} {source_name} has open parameter {param.name}: {reason}; "
+                    f"{closed_member_text} require closed ABI signatures"
                 )
         func.return_type = self._close_interface_default_generic_type(func.return_type)
         reason = self._interface_open_type_reason(func.return_type)
         if reason is not None:
             raise self._name_error(
-                f"Interface method {source_name} has open return type: {reason}; "
-                "vtable/static interface members require closed ABI signatures"
+                f"{label} {source_name} has open return type: {reason}; "
+                f"{closed_member_text} require closed ABI signatures"
             )
 
     def _close_interface_default_generic_type(self, typ: HirType | None) -> HirType | None:

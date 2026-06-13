@@ -4289,8 +4289,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
     def test_destructor_cannot_call_exception_propagating_protocol_vref_method(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
-                protocol Failable:
-                    def fail(self)
+                class Failable(Protocol):
+                    @interface
+                    def fail(self): ...
 
                 class Box:
                     def fail(self):

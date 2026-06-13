@@ -8,6 +8,7 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirType,
     HirUnresolvedType,
+    HirUrefType,
     PrimitiveKind,
 )
 from cyc.mir.eh import MirEndCatchInstr, MirRethrowTerminator, build_iterator_next_eh_layout
@@ -179,9 +180,9 @@ class IteratorLoopLoweringMixin:
     def _iterator_next_uses_zero_cost(self, iter_obj: MirVar, next_method) -> bool:
         if not self._uses_zero_cost_exceptions():
             return False
-        if self._is_vref_type(iter_obj.type):
-            return False
         mangled = self._mangle_method_name(next_method)
+        if self._is_vref_type(iter_obj.type):
+            return not self._should_use_exception_abi_for_call(next_method, mangled)
         return not self._should_use_exception_abi_for_call(next_method, mangled)
 
     def _emit_zero_cost_iterator_next(
@@ -233,11 +234,56 @@ class IteratorLoopLoweringMixin:
         *,
         unwind_label: str,
     ) -> None:
+        if self._is_vref_type(iter_obj.type):
+            self._emit_zero_cost_vref_iterator_next_call(
+                iter_obj,
+                next_method,
+                value_var,
+                unwind_label=unwind_label,
+            )
+            return
         lowered_args = [iter_obj]
         mangled = self._mangle_method_name(next_method)
         self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
+            dest=value_var,
+            return_type=value_var.type,
+            unwind_label=unwind_label,
+        )
+
+    def _emit_zero_cost_vref_iterator_next_call(
+        self,
+        iter_obj: MirVar,
+        next_method,
+        value_var: MirVar,
+        *,
+        unwind_label: str,
+    ) -> None:
+        target_type = self._canonical_type(iter_obj.type).inner
+        raw_obj = self._current_func.new_var("vref_obj")
+        raw_obj.type = HirUrefType()
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.VREF_CALL,
+            dest=raw_obj,
+            lhs=MirOperand(kind="var", value=iter_obj),
+            rhs=MirOperand(kind="const", value={"extract_raw_object": True}),
+        ))
+        fn_var = self._current_func.new_var("vref_fn")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.VREF_CALL,
+            dest=fn_var,
+            lhs=MirOperand(kind="var", value=iter_obj),
+            rhs=MirOperand(kind="const", value={
+                "extract_method_ptr": True,
+                "method": next_method,
+                "target_type": target_type,
+                "vref_abi": "clean",
+            }),
+        ))
+        self._emit_zero_cost_invoke_call(
+            callee=MirOperand(kind="var", value=fn_var),
+            args=[raw_obj],
             dest=value_var,
             return_type=value_var.type,
             unwind_label=unwind_label,

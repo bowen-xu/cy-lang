@@ -1,0 +1,118 @@
+"""Shared vref ABI symbol naming helpers."""
+
+from __future__ import annotations
+
+import hashlib
+
+
+VREF_PROTOCOL_METHOD_NAMES = frozenset({
+    "__len__",
+    "__getitem__",
+    "__setitem__",
+    "__iter__",
+    "__next__",
+})
+
+VREF_WITNESS_DESCRIPTOR_ABI_VERSION = 1
+VREF_WITNESS_DESCRIPTOR_INDEX_SYMBOL = "__cy_vref_witness_descriptors"
+VREF_WITNESS_DESCRIPTOR_COUNT_SYMBOL = "__cy_vref_witness_descriptor_count"
+TYPE_OBJECT_STATIC_WITNESS_TABLE_ABI_VERSION = 1
+TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION = 1
+TYPE_OBJECT_STATIC_WITNESS_TABLE_INDEX_SYMBOL = "__cy_type_object_static_witness_tables"
+TYPE_OBJECT_STATIC_WITNESS_TABLE_COUNT_SYMBOL = "__cy_type_object_static_witness_table_count"
+TYPE_OBJECT_CONSTRUCTOR_TABLE_INDEX_SYMBOL = "__cy_type_object_constructor_tables"
+TYPE_OBJECT_CONSTRUCTOR_TABLE_COUNT_SYMBOL = "__cy_type_object_constructor_table_count"
+
+
+def is_vref_protocol_method_name(name: str | None) -> bool:
+    return bool(name in VREF_PROTOCOL_METHOD_NAMES)
+
+
+def vref_symbol_component(text: str) -> str:
+    return "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in text)
+
+
+def module_abi_symbol_component(module_name: str) -> str:
+    return vref_symbol_component(module_name or "module")
+
+
+def abi_identity_hash(text: str) -> int:
+    digest = hashlib.blake2b(text.encode("utf-8"), digest_size=8).digest()
+    return int.from_bytes(digest, "little") & 0x7fff_ffff_ffff_ffff
+
+
+def vtable_symbol(actual_name: str, target_name: str) -> str:
+    actual = vref_symbol_component(actual_name)
+    target = vref_symbol_component(target_name)
+    return f"__cy_vtable_{actual}_as_{target}"
+
+
+def vtable_slots_symbol(vtable_name: str) -> str:
+    return f"{vtable_name}_slots"
+
+
+def vtable_clean_slots_symbol(vtable_name: str) -> str:
+    return f"{vtable_name}_clean_slots"
+
+
+def vtable_descriptor_symbol(vtable_name: str) -> str:
+    return f"{vtable_name}_descriptor"
+
+
+def type_object_static_witness_table_symbol(*, target_name: str, method_name: str, ordinal: int) -> str:
+    target = vref_symbol_component(target_name)
+    method = vref_symbol_component(method_name)
+    return f"__cy_type_object_static_witness_{target}_{method}_{ordinal}"
+
+
+def type_object_constructor_table_symbol(*, target_name: str, ordinal: int) -> str:
+    target = vref_symbol_component(target_name)
+    return f"__cy_type_object_constructor_witness_{target}_{ordinal}"
+
+
+def module_vref_witness_descriptor_index_symbol(module_name: str) -> str:
+    return f"__cy_module_{module_abi_symbol_component(module_name)}_vref_witness_descriptors"
+
+
+def module_vref_witness_descriptor_count_symbol(module_name: str) -> str:
+    return f"__cy_module_{module_abi_symbol_component(module_name)}_vref_witness_descriptor_count"
+
+
+def module_type_object_static_witness_table_index_symbol(module_name: str) -> str:
+    return f"__cy_module_{module_abi_symbol_component(module_name)}_type_object_static_witness_tables"
+
+
+def module_type_object_static_witness_table_count_symbol(module_name: str) -> str:
+    return f"__cy_module_{module_abi_symbol_component(module_name)}_type_object_static_witness_table_count"
+
+
+def module_type_object_constructor_table_index_symbol(module_name: str) -> str:
+    return f"__cy_module_{module_abi_symbol_component(module_name)}_type_object_constructor_tables"
+
+
+def module_type_object_constructor_table_count_symbol(module_name: str) -> str:
+    return f"__cy_module_{module_abi_symbol_component(module_name)}_type_object_constructor_table_count"
+
+
+def vref_wrapper_symbol(*, actual_name: str, owner_name: str, method_name: str, clean: bool) -> str:
+    prefix = "__cy_vref_clean_wrap" if clean else "__cy_vref_wrap"
+    actual = vref_symbol_component(actual_name)
+    owner = vref_symbol_component(owner_name)
+    method = vref_symbol_component(method_name)
+    return f"{prefix}_{actual}_as_{owner}_{method}"
+
+
+def vref_unimplemented_symbol(
+    *,
+    actual_name: str,
+    owner_name: str,
+    source_name: str,
+    method_name: str,
+    clean: bool,
+) -> str:
+    prefix = "__cy_clean_unimplemented" if clean else "__cy_unimplemented"
+    actual = vref_symbol_component(actual_name)
+    owner = vref_symbol_component(owner_name)
+    source = vref_symbol_component(source_name)
+    method = vref_symbol_component(method_name)
+    return f"{prefix}_{actual}_as_{owner}_{source}_{method}"

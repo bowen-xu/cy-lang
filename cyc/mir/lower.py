@@ -253,6 +253,7 @@ class MirLowerer(
                     copy_v = mf.new_var("list_ret")
                     copy_v.type = mf.return_type
                     copy_v.list_elem_callable_abi = getattr(val, "list_elem_callable_abi", None)
+                    copy_v.list_elem_tuple_elem_callable_abis = getattr(val, "list_elem_tuple_elem_callable_abis", None)
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.LIST_COPY,
                         dest=copy_v,
@@ -260,6 +261,7 @@ class MirLowerer(
                         rhs=MirOperand(kind='const', value={
                             "type": mf.return_type,
                             "elem_callable_abi": getattr(val, "list_elem_callable_abi", None),
+                            "elem_tuple_elem_callable_abis": getattr(val, "list_elem_tuple_elem_callable_abis", None),
                         }),
                     ))
                     val = copy_v
@@ -270,6 +272,7 @@ class MirLowerer(
                     copy_v = mf.new_var("dict_ret")
                     copy_v.type = mf.return_type
                     copy_v.dict_value_callable_abi = getattr(val, "dict_value_callable_abi", None)
+                    copy_v.dict_value_tuple_elem_callable_abis = getattr(val, "dict_value_tuple_elem_callable_abis", None)
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.DICT_COPY,
                         dest=copy_v,
@@ -277,6 +280,7 @@ class MirLowerer(
                         rhs=MirOperand(kind='const', value={
                             "type": mf.return_type,
                             "value_callable_abi": getattr(val, "dict_value_callable_abi", None),
+                            "value_tuple_elem_callable_abis": getattr(val, "dict_value_tuple_elem_callable_abis", None),
                         }),
                     ))
                     val = copy_v

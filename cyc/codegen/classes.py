@@ -5,7 +5,7 @@ from __future__ import annotations
 import llvmlite.ir as ll
 
 from cyc.hir.class_layout import ordered_class_field_names, ordered_class_field_types
-from cyc.hir.nodes import HirFuncType
+from cyc.hir.nodes import HirFuncType, HirTupleType
 
 
 class ClassTypeCodegenMixin:
@@ -16,11 +16,19 @@ class ClassTypeCodegenMixin:
         field_names = self._ordered_class_field_names(cls)
         field_types_by_name = ordered_class_field_types(cls, self._hir_class_map)
         clean_callable_fields = getattr(cls, "_clean_callable_field_names", set())
+        clean_tuple_fields = getattr(cls, "_clean_callable_tuple_field_abis", {})
         field_types = []
         for field_name in field_names:
             field_type = field_types_by_name.get(field_name)
             if isinstance(field_type, HirFuncType) and field_name in clean_callable_fields:
                 field_types.append(self._llvm_callable_type_for_abi(field_type, clean=True))
+            elif isinstance(field_type, HirTupleType) and field_name in clean_tuple_fields:
+                field_types.append(
+                    self._llvm_tuple_type_for_abi(
+                        field_type,
+                        elem_callable_abis=clean_tuple_fields[field_name],
+                    )
+                )
             else:
                 field_types.append(self._llvm_type(field_type))
 

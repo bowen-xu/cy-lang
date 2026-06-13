@@ -57,28 +57,38 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
 
         branch_specs = [(stmt.cond, stmt.then_body), *stmt.elif_clauses]
         static_branch_selected = False
+        failed_conditions = []
         for i, (cond, body) in enumerate(branch_specs):
             if self._current_block.terminator is not None:
                 break
 
+            narrowing_len = len(self._match_narrowing_stack)
+            self._push_if_condition_narrowings(failed_conditions, truthy=False)
             cond_value = self._static_condition_bool(cond)
+            self._match_narrowing_stack = self._match_narrowing_stack[:narrowing_len]
             if cond_value is not None:
                 self._lower_static_condition_effects(cond)
                 if self._current_block.terminator is not None:
                     break
                 if cond_value is False:
+                    failed_conditions.append(cond)
                     continue
-                self._push_if_isinstance_narrowing(cond)
+                narrowing_len = len(self._match_narrowing_stack)
+                self._push_if_condition_narrowings(failed_conditions, truthy=False)
+                self._push_if_isinstance_narrowing(cond, truthy=True)
                 try:
                     self._lower_if_body(body)
                 finally:
-                    self._match_narrowing_stack.pop()
+                    self._match_narrowing_stack = self._match_narrowing_stack[:narrowing_len]
                 if merge_block is not None:
                     branch_to_merge()
                 static_branch_selected = True
                 break
 
+            narrowing_len = len(self._match_narrowing_stack)
+            self._push_if_condition_narrowings(failed_conditions, truthy=False)
             cond_val, _ = self._lower_expr(cond)
+            self._match_narrowing_stack = self._match_narrowing_stack[:narrowing_len]
             cond_i1 = self._ensure_i1(cond_val)
             then_block = mf.new_block("then" if i == 0 else f"elif{i - 1}_body")
             if i + 1 < len(branch_specs):
@@ -94,17 +104,25 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             )
 
             self._current_block = then_block
-            self._push_if_isinstance_narrowing(cond)
+            narrowing_len = len(self._match_narrowing_stack)
+            self._push_if_condition_narrowings(failed_conditions, truthy=False)
+            self._push_if_isinstance_narrowing(cond, truthy=True)
             try:
                 self._lower_if_body(body)
             finally:
-                self._match_narrowing_stack.pop()
+                self._match_narrowing_stack = self._match_narrowing_stack[:narrowing_len]
             branch_to_merge()
             self._current_block = next_block
+            failed_conditions.append(cond)
 
         if self._current_block.terminator is None and not static_branch_selected:
             if stmt.else_body:
-                self._lower_if_body(stmt.else_body)
+                narrowing_len = len(self._match_narrowing_stack)
+                self._push_if_condition_narrowings(failed_conditions, truthy=False)
+                try:
+                    self._lower_if_body(stmt.else_body)
+                finally:
+                    self._match_narrowing_stack = self._match_narrowing_stack[:narrowing_len]
             if merge_block is not None and self._current_block is not merge_block:
                 branch_to_merge()
         if merge_block is not None:
@@ -118,32 +136,67 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 break
         self._leave_scope()
 
-    def _push_if_isinstance_narrowing(self, cond) -> None:
-        self._match_narrowing_stack.append(self._if_isinstance_narrowing(cond) or {})
+    def _push_if_condition_narrowings(self, conditions, *, truthy: bool) -> None:
+        for cond in conditions:
+            self._push_if_isinstance_narrowing(cond, truthy=truthy)
 
-    def _if_isinstance_narrowing(self, cond) -> dict[str, MirVar] | None:
+    def _push_if_isinstance_narrowing(self, cond, *, truthy: bool) -> None:
+        self._match_narrowing_stack.append(self._if_isinstance_narrowing(cond, truthy=truthy) or {})
+
+    def _if_isinstance_narrowing(self, cond, *, truthy: bool) -> dict[str, MirVar] | None:
         if not isinstance(cond, HirIsinstance):
             return None
         key = match_narrowing_key(cond.expr)
         if key is None:
             return None
-        narrowed_var = self._lower_if_isinstance_narrowed_var(cond)
+        narrowed_var = self._lower_if_isinstance_narrowed_var(cond, truthy=truthy)
         if narrowed_var is None:
             return None
         return {key: narrowed_var}
 
-    def _lower_if_isinstance_narrowed_var(self, cond: HirIsinstance) -> MirVar | None:
-        subject_type = self._canonical_type(getattr(cond.expr, "resolved_type", None))
+    def _lower_if_isinstance_narrowed_var(self, cond: HirIsinstance, *, truthy: bool) -> MirVar | None:
+        source_slot = self._match_narrowed_expr_var(cond.expr)
+        subject_type = self._canonical_type(getattr(source_slot, "type", None) or getattr(cond.expr, "resolved_type", None))
         target_type = self._canonical_type(cond.type)
         if not isinstance(subject_type, HirVariantType):
             return None
-        member_indexes = self._variant_member_indexes(subject_type, target_type)
-        if len(member_indexes) != 1:
+        matching_indexes = set(self._variant_member_indexes(subject_type, target_type))
+        if not matching_indexes or len(matching_indexes) == len(subject_type.members):
             return None
-        member_index = member_indexes[0]
-        if not self._is_lowerable_lvalue_expr(cond.expr):
+        selected_indexes = [
+            index
+            for index in range(len(subject_type.members))
+            if (index in matching_indexes) is truthy
+        ]
+        if not selected_indexes or len(selected_indexes) == len(subject_type.members):
             return None
-        source_slot = self._lower_lvalue_addr(cond.expr)
+        if source_slot is None:
+            if not self._is_lowerable_lvalue_expr(cond.expr):
+                return None
+            source_slot = self._lower_lvalue_addr(cond.expr)
+        if len(selected_indexes) > 1:
+            subject_value = self._current_func.new_var("if_isinstance_subject")
+            subject_value.type = subject_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=subject_value,
+                lhs=MirOperand(kind="var", value=source_slot),
+            ))
+            narrowed_type = HirVariantType(members=[
+                self._canonical_type(subject_type.members[index])
+                for index in selected_indexes
+            ])
+            narrowed_value = self._lower_variant_subset_binding_value(subject_type, subject_value, narrowed_type)
+            narrowed_slot = self._current_func.new_var("if_isinstance_bind_addr")
+            narrowed_slot.type = narrowed_type
+            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=narrowed_slot))
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=narrowed_value),
+                rhs=MirOperand(kind="var", value=narrowed_slot),
+            ))
+            return narrowed_slot
+        member_index = selected_indexes[0]
         member_type = self._canonical_type(subject_type.members[member_index])
         if self._is_none_type(member_type):
             return None
@@ -268,6 +321,9 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         target_type = self._canonical_type(target_type)
         if isinstance(subject_type, HirPrimitiveType) and isinstance(target_type, HirPrimitiveType):
             return subject_type.kind == target_type.kind
+        if isinstance(subject_type, HirUnresolvedType) and self._is_runtime_protocol_type(target_type):
+            if subject_type.name in self._classes:
+                return self._type_satisfies_runtime_protocol(subject_type, target_type)
         if isinstance(subject_type, HirUnresolvedType) and isinstance(target_type, HirUnresolvedType):
             if subject_type.name in self._classes and target_type.name in self._classes:
                 if self._is_subclass_name(subject_type.name, target_type.name):
@@ -279,9 +335,6 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         if isinstance(subject_type, HirUnresolvedType) and self._is_runtime_class_interface_type(target_type):
             if subject_type.name in self._classes:
                 return self._type_satisfies_runtime_class_interface(subject_type, target_type)
-        if isinstance(subject_type, HirUnresolvedType) and self._is_runtime_protocol_type(target_type):
-            if subject_type.name in self._classes:
-                return self._type_satisfies_runtime_protocol(subject_type, target_type)
         return None
 
     def _is_dynamic_isinstance_subject_type(self, typ) -> bool:

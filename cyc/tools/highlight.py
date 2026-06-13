@@ -209,9 +209,6 @@ class SymbolDeclarationListener(CyListener):
     def enterClass_def(self, ctx: CyParser.Class_defContext) -> None:  # noqa: N802
         self._add_declaration(ctx, "class", "class")
 
-    def enterProtocol_def(self, ctx: CyParser.Protocol_defContext) -> None:  # noqa: N802
-        self._add_declaration(ctx, "protocol", "interface")
-
     def enterFunc_def(self, ctx: CyParser.Func_defContext) -> None:  # noqa: N802
         self._add_declaration(ctx, "function", "function")
 

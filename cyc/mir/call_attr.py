@@ -14,6 +14,8 @@ class AttributeCallLoweringMixin:
     def _lower_attr_call_expr(self, expr: HirCall):
         if getattr(expr, "_class_staticmethod_call", False):
             return self._lower_class_staticmethod_call(expr)
+        if getattr(expr, "_type_object_static_method_cases", None):
+            return self._lower_type_object_static_method_call(expr)
         if getattr(expr, "_variant_method_cases", None):
             return self._lower_variant_method_call(expr)
         dict_view = self._lower_dict_view_expr(expr)
@@ -132,6 +134,7 @@ class AttributeCallLoweringMixin:
         meta = {
             "method": resolved_method,
             "args": lowered_args,
+            "target_type": obj.resolved_type.inner,
         }
         if clean_vref_call:
             meta["vref_abi"] = "clean"
@@ -142,7 +145,7 @@ class AttributeCallLoweringMixin:
         active_unwind_label = self._active_zero_cost_unwind_label() if clean_vref_call else None
         cleanup_unwind_label = None
         if active_unwind_label is None and self._clean_vref_call_may_unwind_for_function_cleanup(clean_vref_call):
-            cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label()
+            cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)
         clean_invoke_unwind_label = active_unwind_label or cleanup_unwind_label
         if clean_invoke_unwind_label is not None:
             raw_obj = self._current_func.new_var("vref_obj")
@@ -161,6 +164,7 @@ class AttributeCallLoweringMixin:
                 rhs=MirOperand(kind='const', value={
                     "extract_method_ptr": True,
                     "method": resolved_method,
+                    "target_type": obj.resolved_type.inner,
                     "vref_abi": "clean",
                 }),
             ))
@@ -189,9 +193,7 @@ class AttributeCallLoweringMixin:
             return False
         if getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)() is not None:
             return False
-        return bool(getattr(self, "_cleanup_vars", None)) or bool(
-            getattr(self, "_constructor_cleanup_has_initialized_fields", lambda: False)()
-        )
+        return True
 
     def _lower_primitive_method_call(self, expr: HirCall, obj, method_name: str):
         primitive_target = self._primitive_method_target(obj.resolved_type, method_name)
@@ -271,10 +273,11 @@ class AttributeCallLoweringMixin:
         if isinstance(obj_type, HirListType) and method_name == 'append':
             obj_var, _ = self._lower_expr(obj)
             elem_callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
+            elem_tuple_elem_callable_abis = getattr(obj_var, "list_elem_tuple_elem_callable_abis", None)
             value_var, _ = self._lower_expr_with_callable_abi_context(
                 expr.args[0],
                 expected_type=obj_type.inner,
-                allow_clean_callable=elem_callable_abi == "clean",
+                allow_clean_callable=elem_callable_abi == "clean" or elem_tuple_elem_callable_abis is not None,
             )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_APPEND,
@@ -283,6 +286,7 @@ class AttributeCallLoweringMixin:
                     "elem_type": obj_type.inner,
                     "value": value_var,
                     "elem_callable_abi": elem_callable_abi,
+                    "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
                 }),
             ))
             v = self._current_func.new_var("list_append")

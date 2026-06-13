@@ -1,8 +1,12 @@
+import os
+import tempfile
+import textwrap
 import unittest
 
+from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError
 from cyc.support import jit_execute, link_support_into_module
-from tests.integration.ref_model_helpers import compile_source
+from tests.integration.ref_model_helpers import ROOT, compile_source
 
 
 class ReflectionIntegrationTests(unittest.TestCase):
@@ -125,6 +129,893 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_alias_type_object_value"), 1)
+
+    def test_soft_interface_type_object_preserves_actual_class_identity(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 3
+
+            def identity(t: type[Speaker]) -> type[Speaker]:
+                return t
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                total = 0
+                if t == type(Speaker):
+                    total = total + 1
+                if t == type(Dog):
+                    total = total + 10
+                if identity(t) == type(Dog):
+                    total = total + 100
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "soft_interface_type_object_identity"), 110)
+
+    def test_hard_protocol_type_object_preserves_actual_class_identity(self):
+        module, ir = compile_source("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog(Speaker):
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 3
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                if t == type(Dog):
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "hard_protocol_type_object_identity"), 1)
+
+    def test_hard_protocol_type_object_static_requirement_dispatches_by_actual_class(self):
+        module, ir = compile_source("""
+            class Versioned(Protocol):
+                @staticmethod
+                @interface
+                def version() -> int64: ...
+
+            class Dog(Versioned):
+                @staticmethod
+                def version() -> int64:
+                    return 3
+
+            class Cat(Versioned):
+                @staticmethod
+                def version() -> int64:
+                    return 4
+
+            def call(t: type[Versioned]) -> int64:
+                return t.version()
+
+            def main() -> int64:
+                t: type[Versioned] = Dog
+                first = call(t)
+                t = Cat
+                return first + call(t)
+        """)
+
+        self.assertIn("type_object_static_case", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "hard_protocol_type_object_static_dispatch"), 7)
+
+    def test_soft_interface_type_object_static_requirement_dispatches_by_actual_class(self):
+        module, ir = compile_source("""
+            class Versioned:
+                @staticmethod
+                @interface
+                def version() -> int64: ...
+
+            class Dog:
+                @staticmethod
+                def version() -> int64:
+                    return 3
+
+            class Cat:
+                @staticmethod
+                def version() -> int64:
+                    return 4
+
+            def call(t: type[Versioned]) -> int64:
+                return t.version()
+
+            def main() -> int64:
+                t: type[Versioned] = Dog
+                first = call(t)
+                t = Cat
+                return first + call(t)
+        """)
+
+        self.assertIn("__cy_type_object_static_witness_Versioned_version_0", ir)
+        self.assertIn("type_object_dispatch_entries_raw", ir)
+        self.assertIn("type_object_dispatch_entry0_type", ir)
+        self.assertRegex(ir, r'bitcast i8\* %"type_object_dispatch_entries_raw" to \{i64, i8\*\}\*')
+        self.assertRegex(
+            ir,
+            r'@"__cy_type_object_static_witness_Versioned_version_0_entries" = internal constant '
+            r'\[2 x \{i64, i8\*\}\] \['
+            r'\{i64, i8\*\} \{i64 -?\d+, i8\* bitcast \(i64 \(\)\* @"Cat__version[^"]*" to i8\*\)\}, '
+            r'\{i64, i8\*\} \{i64 -?\d+, i8\* bitcast \(i64 \(\)\* @"Dog__version[^"]*" to i8\*\)\}\]',
+        )
+        self.assertRegex(
+            ir,
+            r'@"__cy_type_object_static_witness_Versioned_version_0" = internal constant '
+            r'\{i64, i64, i64, i64, i8\*\} \{i64 1, i64 \d+, i64 \d+, i64 2, i8\* bitcast '
+            r'\(\[2 x \{i64, i8\*\}\]\* @"__cy_type_object_static_witness_Versioned_version_0_entries" to i8\*\)\}',
+        )
+        self.assertIn('@"__cy_type_object_static_witness_table_count" = internal constant i64 1', ir)
+        self.assertRegex(
+            ir,
+            r'@"__cy_type_object_static_witness_tables" = internal constant '
+            r'\[1 x \{i64, i64, i64, i64, i8\*\}\*\] \['
+            r'\{i64, i64, i64, i64, i8\*\}\* @"__cy_type_object_static_witness_Versioned_version_0"\]',
+        )
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "soft_interface_type_object_static_dispatch"), 7)
+
+    def test_imported_type_object_static_dispatch_sees_hidden_actual_class(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = {
+                "iface.cy": """
+                    class Versioned:
+                        @staticmethod
+                        @interface
+                        def version() -> int64: ...
+                """,
+                "impls.cy": """
+                    from iface import Versioned
+
+                    class Tool:
+                        @staticmethod
+                        def version() -> int64:
+                            return 13
+
+                    def choose() -> type[Versioned]:
+                        t: type[Versioned] = Tool
+                        return t
+                """,
+                "main.cy": """
+                    from iface import Versioned
+                    from impls import choose
+
+                    def call(t: type[Versioned]) -> int64:
+                        return t.version()
+
+                    def main() -> int64:
+                        return call(choose())
+                """,
+            }
+            for name, source in files.items():
+                with open(os.path.join(tmpdir, name), "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("type_object_static_case", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_type_object_static_dispatch"), 13)
+
+    def test_imported_type_object_dynamic_construction_sees_hidden_actual_class(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = {
+                "iface.cy": """
+                    class Speaker:
+                        @interface
+                        def speak(self) -> int64: ...
+                """,
+                "impls.cy": """
+                    from iface import Speaker
+
+                    class Dog:
+                        def __init__(self):
+                            self.value = 19
+
+                        def speak(self) -> int64:
+                            return self.value
+
+                    def choose() -> type[Speaker]:
+                        t: type[Speaker] = Dog
+                        return t
+                """,
+                "main.cy": """
+                    from iface import Speaker
+                    from impls import choose
+
+                    def call(t: type[Speaker]) -> int64:
+                        item = t()
+                        if type(item) == t:
+                            return 19
+                        return 0
+
+                    def main() -> int64:
+                        return call(choose())
+                """,
+            }
+            for name, source in files.items():
+                with open(os.path.join(tmpdir, name), "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("interface_type_ctor_case", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_type_object_dynamic_construction"), 19)
+
+    def test_transitive_imported_type_object_dynamic_construction_sees_hidden_actual_class(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = {
+                "iface.cy": """
+                    class Speaker:
+                        @interface
+                        def speak(self) -> int64: ...
+                """,
+                "impls.cy": """
+                    from iface import Speaker
+
+                    class Dog:
+                        def __init__(self):
+                            self.value = 41
+
+                        def speak(self) -> int64:
+                            return self.value
+
+                    def choose_impl() -> type[Speaker]:
+                        t: type[Speaker] = Dog
+                        return t
+                """,
+                "factory.cy": """
+                    from iface import Speaker
+                    from impls import choose_impl
+
+                    def choose() -> type[Speaker]:
+                        return choose_impl()
+                """,
+                "main.cy": """
+                    from iface import Speaker
+                    from factory import choose
+
+                    def call(t: type[Speaker]) -> int64:
+                        item = t()
+                        if type(item) == t:
+                            return 41
+                        return 0
+
+                    def main() -> int64:
+                        return call(choose())
+                """,
+            }
+            for name, source in files.items():
+                with open(os.path.join(tmpdir, name), "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("interface_type_ctor_case", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "transitive_imported_type_object_dynamic_construction"), 41)
+
+    def test_namespace_imported_type_object_dynamic_construction_sees_hidden_actual_class(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = {
+                "iface.cy": """
+                    class Speaker:
+                        @interface
+                        def speak(self) -> int64: ...
+                """,
+                "impls.cy": """
+                    from iface import Speaker
+
+                    class Dog:
+                        def __init__(self):
+                            self.value = 43
+
+                        def speak(self) -> int64:
+                            return self.value
+
+                    def choose_impl() -> type[Speaker]:
+                        t: type[Speaker] = Dog
+                        return t
+                """,
+                "factory.cy": """
+                    from iface import Speaker
+                    from impls import choose_impl
+
+                    def choose() -> type[Speaker]:
+                        return choose_impl()
+                """,
+                "main.cy": """
+                    from iface import Speaker
+                    import factory
+
+                    def call(t: type[Speaker]) -> int64:
+                        item = t()
+                        if type(item) == t:
+                            return 43
+                        return 0
+
+                    def main() -> int64:
+                        return call(factory.choose())
+                """,
+            }
+            for name, source in files.items():
+                with open(os.path.join(tmpdir, name), "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("interface_type_ctor_case", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "namespace_imported_type_object_dynamic_construction"), 43)
+
+    def test_imported_hard_protocol_type_object_static_dispatch_sees_hidden_actual_class(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = {
+                "iface.cy": """
+                    class Versioned(Protocol):
+                        @staticmethod
+                        @interface
+                        def version() -> int64: ...
+                """,
+                "impls.cy": """
+                    from iface import Versioned
+
+                    class Tool(Versioned):
+                        @staticmethod
+                        def version() -> int64:
+                            return 17
+
+                    def choose() -> type[Versioned]:
+                        t: type[Versioned] = Tool
+                        return t
+                """,
+                "main.cy": """
+                    from iface import Versioned
+                    from impls import choose
+
+                    def call(t: type[Versioned]) -> int64:
+                        return t.version()
+
+                    def main() -> int64:
+                        return call(choose())
+                """,
+            }
+            for name, source in files.items():
+                with open(os.path.join(tmpdir, name), "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("type_object_static_case", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_hard_protocol_type_object_static_dispatch"), 17)
+
+    def test_imported_hard_protocol_type_object_dynamic_construction_sees_hidden_actual_class(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = {
+                "iface.cy": """
+                    class Speaker(Protocol):
+                        @interface
+                        def speak(self) -> int64: ...
+                """,
+                "impls.cy": """
+                    from iface import Speaker
+
+                    class Dog(Speaker):
+                        def __init__(self):
+                            self.value = 29
+
+                        def speak(self) -> int64:
+                            return self.value
+
+                    def choose() -> type[Speaker]:
+                        t: type[Speaker] = Dog
+                        return t
+                """,
+                "main.cy": """
+                    from iface import Speaker
+                    from impls import choose
+
+                    def call(t: type[Speaker]) -> int64:
+                        item = t()
+                        return item.speak()
+
+                    def main() -> int64:
+                        return call(choose())
+                """,
+            }
+            for name, source in files.items():
+                with open(os.path.join(tmpdir, name), "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("interface_type_ctor_case", ir)
+        self.assertNotIn("Speaker_ctor", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_hard_protocol_type_object_dynamic_construction"), 29)
+
+    def test_imported_constrained_type_object_static_dispatch_sees_hidden_actual_class(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = {
+                "iface.cy": """
+                    class Provider:
+                        type Item
+
+                        @staticmethod
+                        @interface
+                        def zero() -> Item: ...
+                """,
+                "impls.cy": """
+                    from iface import Provider
+
+                    class IntProvider:
+                        type Item = int64
+
+                        @staticmethod
+                        def zero() -> int64:
+                            return 21
+
+                    class StrProvider:
+                        type Item = str
+
+                        @staticmethod
+                        def zero() -> str:
+                            return "bad"
+
+                    def choose() -> type[Provider[Item = int64]]:
+                        t: type[Provider[Item = int64]] = IntProvider
+                        return t
+                """,
+                "main.cy": """
+                    from iface import Provider
+                    from impls import choose
+
+                    def call(t: type[Provider[Item = int64]]) -> int64:
+                        return t.zero()
+
+                    def main() -> int64:
+                        return call(choose())
+                """,
+            }
+            for name, source in files.items():
+                with open(os.path.join(tmpdir, name), "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("type_object_static_case", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_constrained_type_object_static_dispatch"), 21)
+
+    def test_imported_constrained_type_object_dynamic_construction_sees_hidden_actual_class(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = {
+                "iface.cy": """
+                    class Readable:
+                        type Item
+
+                        @interface
+                        def get(self) -> Item: ...
+                """,
+                "impls.cy": """
+                    from iface import Readable
+
+                    class IntBox(Readable[Item = int64]):
+                        def __init__(self):
+                            self.value = 33
+
+                        def get(self) -> int64:
+                            return self.value
+
+                    class StrBox(Readable[Item = str]):
+                        def __init__(self):
+                            self.value = "bad"
+
+                        def get(self) -> str:
+                            return self.value
+
+                    def choose() -> type[Readable[Item = int64]]:
+                        t: type[Readable[Item = int64]] = IntBox
+                        return t
+                """,
+                "main.cy": """
+                    from iface import Readable
+                    from impls import choose
+
+                    def call(t: type[Readable[Item = int64]]) -> int64:
+                        item = t()
+                        return item.get()
+
+                    def main() -> int64:
+                        return call(choose())
+                """,
+            }
+            for name, source in files.items():
+                with open(os.path.join(tmpdir, name), "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("interface_type_ctor_case", ir)
+        self.assertNotIn("StrBox_ctor", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_constrained_type_object_dynamic_construction"), 33)
+
+    def test_imported_constrained_hard_protocol_type_object_static_dispatch_sees_hidden_actual_class(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = {
+                "iface.cy": """
+                    class Provider(Protocol):
+                        type Item
+
+                        @staticmethod
+                        @interface
+                        def zero() -> Item: ...
+                """,
+                "impls.cy": """
+                    from iface import Provider
+
+                    class IntProvider(Provider):
+                        type Item = int64
+
+                        @staticmethod
+                        def zero() -> int64:
+                            return 23
+
+                    class StrProvider(Provider):
+                        type Item = str
+
+                        @staticmethod
+                        def zero() -> str:
+                            return "bad"
+
+                    def choose() -> type[Provider[Item = int64]]:
+                        t: type[Provider[Item = int64]] = IntProvider
+                        return t
+                """,
+                "main.cy": """
+                    from iface import Provider
+                    from impls import choose
+
+                    def call(t: type[Provider[Item = int64]]) -> int64:
+                        return t.zero()
+
+                    def main() -> int64:
+                        return call(choose())
+                """,
+            }
+            for name, source in files.items():
+                with open(os.path.join(tmpdir, name), "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("type_object_static_case", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_constrained_hard_protocol_type_object_static_dispatch"), 23)
+
+    def test_transitive_imported_type_object_static_dispatch_sees_hidden_actual_class(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = {
+                "iface.cy": """
+                    class Versioned:
+                        @staticmethod
+                        @interface
+                        def version() -> int64: ...
+                """,
+                "impls.cy": """
+                    from iface import Versioned
+
+                    class Tool:
+                        @staticmethod
+                        def version() -> int64:
+                            return 31
+
+                    def choose_impl() -> type[Versioned]:
+                        t: type[Versioned] = Tool
+                        return t
+                """,
+                "factory.cy": """
+                    from iface import Versioned
+                    from impls import choose_impl
+
+                    def choose() -> type[Versioned]:
+                        return choose_impl()
+                """,
+                "main.cy": """
+                    from iface import Versioned
+                    from factory import choose
+
+                    def call(t: type[Versioned]) -> int64:
+                        return t.version()
+
+                    def main() -> int64:
+                        return call(choose())
+                """,
+            }
+            for name, source in files.items():
+                with open(os.path.join(tmpdir, name), "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("type_object_static_case", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "transitive_imported_type_object_static_dispatch"), 31)
+
+    def test_namespace_imported_type_object_static_dispatch_sees_hidden_actual_class(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = {
+                "iface.cy": """
+                    class Versioned:
+                        @staticmethod
+                        @interface
+                        def version() -> int64: ...
+                """,
+                "impls.cy": """
+                    from iface import Versioned
+
+                    class Tool:
+                        @staticmethod
+                        def version() -> int64:
+                            return 37
+
+                    def choose_impl() -> type[Versioned]:
+                        t: type[Versioned] = Tool
+                        return t
+                """,
+                "factory.cy": """
+                    from iface import Versioned
+                    from impls import choose_impl
+
+                    def choose() -> type[Versioned]:
+                        return choose_impl()
+                """,
+                "main.cy": """
+                    from iface import Versioned
+                    import factory
+
+                    def call(t: type[Versioned]) -> int64:
+                        return t.version()
+
+                    def main() -> int64:
+                        return call(factory.choose())
+                """,
+            }
+            for name, source in files.items():
+                with open(os.path.join(tmpdir, name), "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("type_object_static_case", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "namespace_imported_type_object_static_dispatch"), 37)
+
+    def test_soft_interface_type_object_static_requirement_rejects_missing_actual(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign .*Silent.* to interface Versioned"):
+            compile_source("""
+                class Versioned:
+                    @staticmethod
+                    @interface
+                    def version() -> int64: ...
+
+                class Silent:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    t: type[Versioned] = Silent
+                    return t.version()
+            """)
+
+    def test_hard_protocol_type_object_static_dispatch_uses_closed_abi(self):
+        with self.assertRaisesRegex(ModuleLoadError, "by-value class interface parameters require exact class storage"):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        pass
+
+                class Derived(Base):
+                    def __init__(self):
+                        pass
+
+                class Tool(Protocol):
+                    @staticmethod
+                    @interface
+                    def use(x: Base) -> int64: ...
+
+                class Impl(Tool):
+                    @staticmethod
+                    def use(x: Base) -> int64:
+                        return 1
+
+                def call(t: type[Tool], d: Derived) -> int64:
+                    return t.use(d)
+
+                def main() -> int64:
+                    t: type[Tool] = Impl
+                    return call(t, Derived())
+            """)
+
+    def test_constrained_hard_protocol_type_object_static_dispatch_uses_binding(self):
+        module, ir = compile_source("""
+            class Provider(Protocol):
+                type Item
+
+                @staticmethod
+                @interface
+                def zero() -> Item: ...
+
+            class IntProvider(Provider):
+                type Item = int64
+
+                @staticmethod
+                def zero() -> int64:
+                    return 5
+
+            class StrProvider(Provider):
+                type Item = str
+
+                @staticmethod
+                def zero() -> str:
+                    return "bad"
+
+            def main() -> int64:
+                t: type[Provider[Item = int64]] = IntProvider
+                return t.zero()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "constrained_type_object_static_dispatch"), 5)
+
+    def test_constrained_soft_interface_type_object_static_dispatch_uses_binding(self):
+        module, ir = compile_source("""
+            class Provider:
+                type Item
+
+                @staticmethod
+                @interface
+                def zero() -> Item: ...
+
+            class IntProvider:
+                type Item = int64
+
+                @staticmethod
+                def zero() -> int64:
+                    return 5
+
+            class StrProvider:
+                type Item = str
+
+                @staticmethod
+                def zero() -> str:
+                    return "bad"
+
+            def main() -> int64:
+                t: type[Provider[Item = int64]] = IntProvider
+                return t.zero()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "constrained_soft_type_object_static_dispatch"), 5)
+
+    def test_constrained_interface_type_object_filters_actual_class(self):
+        module, ir = compile_source("""
+            class Readable:
+                type Item
+
+                @interface
+                def get(self) -> Item: ...
+
+            class IntBox:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            class StrBox:
+                type Item = str
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> str:
+                    return "ok"
+
+            def main() -> int64:
+                t: type[Readable[Item = int64]] = IntBox
+                if t == type(IntBox):
+                    return 1
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "constrained_interface_type_object"), 1)
+
+    def test_constrained_interface_type_object_rejects_wrong_associated_binding(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign .*StrBox.* to interface Readable"):
+            compile_source("""
+            class Readable:
+                type Item
+
+                @interface
+                def get(self) -> Item: ...
+
+            class StrBox:
+                type Item = str
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> str:
+                    return "ok"
+
+            def main() -> int64:
+                t: type[Readable[Item = int64]] = StrBox
+                return 0
+        """)
+
+    def test_interface_type_object_variable_can_construct_dynamic_actual(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 3
+
+            def make(t: type[Speaker]) -> variant[Dog, Speaker]:
+                return t()
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                value = make(t)
+                if isinstance(value, Dog):
+                    return value.speak()
+                return 0
+        """)
+
+        self.assertIn("interface_type_ctor_case", ir)
+        self.assertIn("__cy_type_object_constructor_witness_Speaker_0", ir)
+        self.assertIn("type_object_dispatch_entries_raw", ir)
+        self.assertIn("type_object_dispatch_entry0_type", ir)
+        self.assertRegex(ir, r'bitcast i8\* %"type_object_dispatch_entries_raw" to \{i64, i64, i8\*\}\*')
+        self.assertRegex(
+            ir,
+            r'@"__cy_type_object_constructor_witness_Speaker_0_entries" = internal constant '
+            r'\[2 x \{i64, i64, i8\*\}\] \['
+            r'\{i64, i64, i8\*\} \{i64 -?\d+, i64 0, i8\* bitcast '
+            r'\(void \(\{i64\}\*\)\* @"Dog____init__" to i8\*\)\}, '
+            r'\{i64, i64, i8\*\} \{i64 -?\d+, i64 1, i8\* null\}\]',
+        )
+        self.assertRegex(
+            ir,
+            r'@"__cy_type_object_constructor_witness_Speaker_0" = internal constant '
+            r'\{i64, i64, i64, i64, i8\*\} \{i64 1, i64 \d+, i64 0, i64 2, i8\* bitcast '
+            r'\(\[2 x \{i64, i64, i8\*\}\]\* @"__cy_type_object_constructor_witness_Speaker_0_entries" to i8\*\)\}',
+        )
+        self.assertIn('@"__cy_type_object_constructor_table_count" = internal constant i64 1', ir)
+        self.assertRegex(
+            ir,
+            r'@"__cy_type_object_constructor_tables" = internal constant '
+            r'\[1 x \{i64, i64, i64, i64, i8\*\}\*\] \['
+            r'\{i64, i64, i64, i64, i8\*\}\* @"__cy_type_object_constructor_witness_Speaker_0"\]',
+        )
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "interface_type_object_dynamic_construct"), 3)
 
     def test_static_class_type_object_value_can_construct_objects(self):
         module, ir = compile_source("""
@@ -918,8 +1809,9 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
     def test_hasattr_uses_protocol_vref_interface_surface(self):
         module, ir = compile_source("""
-            protocol Speaker:
-                def speak(self) -> int64
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
 
             class Dog:
                 def __init__(self):
@@ -930,7 +1822,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
             def main() -> int64:
                 dog = Dog()
-                s: Speaker = dog
+                s: vref[Speaker] = vref[Speaker](dog)
                 v: vref[Speaker] = vref[Speaker](dog)
                 total = 0
                 if hasattr(s, "speak"):
@@ -947,10 +1839,11 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
     def test_hasattr_uses_constrained_protocol_vref_interface_surface(self):
         module, ir = compile_source("""
-            protocol Readable:
+            class Readable:
                 type Item
 
-                def get(self) -> Self.Item
+                @interface
+                def get(self) -> Item: ...
 
             class Box:
                 type Item = int64
@@ -963,7 +1856,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
             def main() -> int64:
                 box = Box()
-                view: Readable[Item = int64] = box
+                view: vref[Readable[Item = int64]] = vref[Readable[Item = int64]](box)
                 total = 0
                 if hasattr(view, "get"):
                     total = total + 1
@@ -1083,10 +1976,11 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "type_vref_annotation"), 1011)
 
-    def test_protocol_annotation_reflection_uses_vref_runtime_object_type(self):
+    def test_class_interface_vref_reflection_uses_runtime_object_type(self):
         module, ir = compile_source("""
-            protocol Speaker:
-                def speak(self) -> int64
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
 
             class Dog:
                 def __init__(self):
@@ -1105,7 +1999,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 dog = Dog()
                 cat = Cat()
-                speaker: Speaker = dog
+                speaker = vref[Speaker](dog)
                 total = 0
                 if isinstance(speaker, Dog):
                     total = total + 1
@@ -1121,10 +2015,11 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "protocol_vref_runtime_reflection"), 101)
 
-    def test_isinstance_accepts_protocol_target_for_static_and_vref_values(self):
+    def test_isinstance_accepts_class_interface_target_for_static_and_vref_values(self):
         module, ir = compile_source("""
-            protocol Speaker:
-                def speak(self) -> int64
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
 
             class Dog:
                 def __init__(self):
@@ -1140,7 +2035,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 dog = Dog()
                 rock = Rock()
-                speaker: Speaker = dog
+                speaker = vref[Speaker](dog)
                 total = 0
                 if isinstance(dog, Speaker):
                     total = total + 1
@@ -1154,13 +2049,15 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "protocol_target_isinstance"), 101)
 
-    def test_isinstance_protocol_target_uses_inherited_requirements(self):
+    def test_isinstance_class_interface_target_uses_inherited_requirements(self):
         module, ir = compile_source("""
-            protocol Speaker:
-                def speak(self) -> int64
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
 
-            protocol LoudSpeaker(Speaker):
-                def volume(self) -> int64
+            class LoudSpeaker(Speaker):
+                @interface
+                def volume(self) -> int64: ...
 
             class Dog:
                 def __init__(self):
@@ -1193,10 +2090,11 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "protocol_inherited_target_isinstance"), 1)
 
-    def test_variant_isinstance_accepts_protocol_target(self):
+    def test_variant_isinstance_accepts_class_interface_target(self):
         module, ir = compile_source("""
-            protocol Speaker:
-                def speak(self) -> int64
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
 
             class Dog:
                 def __init__(self):
@@ -1375,10 +2273,83 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_interface_associated_flow"), 12)
 
-    def test_type_expr_accepts_protocol_type_object(self):
+    def test_constrained_class_interface_isinstance_narrows_variant_member(self):
         module, ir = compile_source("""
-            protocol Speaker:
-                def speak(self) -> int64
+            class Readable:
+                type Item
+
+                @interface
+                def get(self) -> Item: ...
+
+            class IntBox:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            class StrBox:
+                type Item = str
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> str:
+                    return "ok"
+
+            def main() -> int64:
+                value: variant[IntBox, StrBox] = IntBox()
+                if isinstance(value, Readable[Item = int64]):
+                    return value.get()
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_interface_associated_narrow"), 7)
+
+    def test_hard_protocol_associated_isinstance_narrows_variant_member(self):
+        module, ir = compile_source("""
+            class Readable(Protocol):
+                type Item
+
+                @interface
+                def get(self) -> Item: ...
+
+            class IntBox(Readable):
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            class StrBox(Readable):
+                type Item = str
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> str:
+                    return "ok"
+
+            def main() -> int64:
+                value: variant[IntBox, StrBox] = IntBox()
+                if isinstance(value, Readable[Item = int64]):
+                    return value.get()
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "hard_protocol_associated_narrow"), 7)
+
+    def test_type_expr_accepts_class_interface_type_object(self):
+        module, ir = compile_source("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
 
             class Dog:
                 def __init__(self):

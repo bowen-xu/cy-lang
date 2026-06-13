@@ -290,7 +290,21 @@ class TupleLoweringMixin:
         narrowed = self._match_narrowed_expr_var(expr.obj)
         if narrowed is not None:
             return narrowed
-        return self._lower_lvalue_addr(expr.obj)
+        if self._is_lowerable_lvalue_expr(expr.obj):
+            return self._lower_lvalue_addr(expr.obj)
+        value, value_type = self._lower_expr(expr.obj)
+        if getattr(value, "_address_value", False):
+            return value
+        slot = self._current_func.new_var("tuple_subscript_tmp")
+        slot.type = value_type or getattr(expr.obj, "resolved_type", None)
+        slot.tuple_elem_callable_abis = getattr(value, "tuple_elem_callable_abis", None)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=slot))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=value),
+            rhs=MirOperand(kind="var", value=slot),
+        ))
+        return slot
 
     def _lower_dynamic_tuple_subscript_addr(self, expr: HirSubscript, tuple_type: HirTupleType) -> MirVar:
         elem_type = self._homogeneous_tuple_lvalue_type(tuple_type)

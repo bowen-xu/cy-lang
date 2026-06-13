@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.class_layout import direct_nominal_base_names
+from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.nodes import *
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
 
@@ -172,6 +173,12 @@ class FlowNameResolutionMixin:
                 return protocol_result
             classes = getattr(self, "_classes", {})
             if subject_type.name in classes and target_type.name in classes:
+                interface_result = self._static_class_satisfies_class_interface(
+                    subject_type.name,
+                    target_type.name,
+                )
+                if interface_result is not None:
+                    return interface_result
                 if self._static_class_has_interface_surface(classes[target_type.name], seen=set()):
                     return None
                 return False
@@ -227,6 +234,22 @@ class FlowNameResolutionMixin:
                 return True
         return False
 
+    def _static_class_satisfies_class_interface(self, cls_name: str, interface_name: str) -> bool | None:
+        classes = getattr(self, "_classes", {})
+        cls = classes.get(cls_name)
+        interface = classes.get(interface_name)
+        if cls is None or interface is None:
+            return None
+        if not self._is_static_class_interface_simple(interface, seen=set()):
+            return None
+        methods = self._static_class_interface_methods(interface, seen=set())
+        if not methods:
+            return None
+        for method in methods:
+            if not self._static_class_has_method(cls, method.source_name or method.name, seen=set()):
+                return False
+        return True
+
     def _static_class_has_interface_surface(self, cls: HirClass, seen: set[str]) -> bool:
         if cls.name in seen:
             return False
@@ -240,6 +263,57 @@ class FlowNameResolutionMixin:
             if base is not None and self._static_class_has_interface_surface(base, seen):
                 return True
         return False
+
+    def _is_static_class_interface_simple(self, cls: HirClass, seen: set[str]) -> bool:
+        if cls.name in seen:
+            return False
+        seen.add(cls.name)
+        if getattr(cls, "generic_params", None):
+            return False
+        for member in getattr(cls, "members", []):
+            if isinstance(member, HirAssociatedTypeDecl):
+                return False
+            if isinstance(member, HirFunction) and getattr(member, "is_interface_abi", False):
+                if getattr(member, "generic_params", None):
+                    return False
+        classes = getattr(self, "_classes", {})
+        for base_name in direct_nominal_base_names(cls):
+            base = classes.get(base_name)
+            if base is None:
+                return False
+            if not self._is_static_class_interface_simple(base, seen):
+                return False
+        return True
+
+    def _static_class_interface_methods(self, cls: HirClass, seen: set[str]) -> list[HirFunction]:
+        if cls.name in seen:
+            return []
+        seen.add(cls.name)
+        classes = getattr(self, "_classes", {})
+        methods: list[HirFunction] = []
+        seen_methods: set[str] = set()
+        for base_name in direct_nominal_base_names(cls):
+            base = classes.get(base_name)
+            if base is None:
+                continue
+            for method in self._static_class_interface_methods(base, seen):
+                method_name = method.source_name or method.name
+                if method_name not in seen_methods:
+                    seen_methods.add(method_name)
+                    methods.append(method)
+        for member in getattr(cls, "members", []):
+            if not isinstance(member, HirFunction):
+                continue
+            if not getattr(member, "is_interface_abi", False):
+                continue
+            if decorators_mark_staticmethod(getattr(member, "decorator_calls", [])):
+                continue
+            method_name = member.source_name or member.name
+            if method_name in seen_methods:
+                continue
+            seen_methods.add(method_name)
+            methods.append(member)
+        return methods
 
     def _is_static_protocol_simple(self, protocol: HirProtocol, seen: set[str]) -> bool:
         if protocol.name in seen:

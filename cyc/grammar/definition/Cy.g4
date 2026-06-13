@@ -53,7 +53,6 @@ top_level_stmt
     : decorated_top_level_stmt
     | import_stmt
     | func_def
-    | protocol_def
     | class_def
     | top_level_type_alias_decl
     | top_level_var_decl
@@ -174,19 +173,6 @@ return_type
     ;
 
 // --- Classes (minimal) ---
-
-protocol_def
-    : 'protocol' NAME generic_params? (LPAREN type_expr (',' type_expr)* RPAREN)? ':' NEWLINE protocol_block
-    ;
-
-protocol_block
-    : INDENT (NEWLINE* protocol_member)* NEWLINE* DEDENT
-    ;
-
-protocol_member
-    : associated_type_decl
-    | 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? (':' (NEWLINE block | '...' NEWLINE) | NEWLINE)
-    ;
 
 associated_type_decl
     : 'type' NAME ('=' type_expr)? NEWLINE

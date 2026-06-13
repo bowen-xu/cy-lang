@@ -21,6 +21,118 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 class VariantLoweringMixin:
     """Lower variant operations that require tag-based control flow."""
 
+    def _lower_interface_type_object_constructor_call(self, expr: HirCall):
+        cases = getattr(expr, "_interface_type_object_constructor_cases", None) or []
+        if not cases:
+            return None
+
+        type_object_value, _ = self._lower_expr(expr.callee)
+        result_type = expr.resolved_type
+        result_slot = self._current_func.new_var("interface_type_ctor_result_addr")
+        result_slot.type = result_type
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
+
+        merge_block = self._current_func.new_block("interface_type_ctor_merge")
+        case_blocks = [self._current_func.new_block(f"interface_type_ctor_case{index}") for index, _ in enumerate(cases)]
+        trap_block = self._current_func.new_block("interface_type_ctor_bad_type")
+        target_name = getattr(expr, "_interface_type_object_constructor_target_name", None)
+        table_symbol = None
+        if target_name is not None:
+            table_symbol = self._register_type_object_constructor_table(target_name=target_name, cases=cases)
+            expr._interface_type_object_constructor_table_symbol = table_symbol
+        self._emit_interface_type_object_constructor_dispatch(type_object_value, cases, case_blocks, trap_block, table_symbol)
+
+        for case_block, case in zip(case_blocks, cases):
+            self._current_block = case_block
+            class_obj = case["class"]
+            class_name = class_obj.name if isinstance(class_obj, HirClass) else str(class_obj)
+            class_type = HirUnresolvedType(name=class_name)
+            struct_var = self._current_func.new_var(f"{class_name}_ctor")
+            struct_var.type = class_type
+            struct_var.type_hint = class_name
+            self._cleanup_vars.append(("class", struct_var.name, class_name))
+            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=struct_var))
+
+            ctor = case.get("ctor")
+            case_call = HirCall(
+                callee=HirNameRef(name=class_name, resolved_def=class_obj),
+                args=list(case.get("args") or []),
+                kwargs=dict(case.get("kwargs") or {}),
+            )
+            self._emit_constructor_call(
+                class_name=class_name,
+                self_var=struct_var,
+                ctor=ctor,
+                args=self._lower_constructor_arg_exprs(ctor, case_call),
+            )
+            boxed = self._current_func.new_var("interface_type_ctor_boxed")
+            boxed.type = result_type
+            self._discard_class_cleanup_for_var(struct_var)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VARIANT_NEW,
+                dest=boxed,
+                lhs=MirOperand(kind="var", value=struct_var),
+                rhs=MirOperand(kind="const", value={
+                    "variant_type": result_type,
+                    "selected_index": case["result_index"],
+                    "value_type": class_type,
+                }),
+            ))
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=boxed),
+                rhs=MirOperand(kind="var", value=result_slot),
+            ))
+            if self._current_block.terminator is None:
+                self._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR,
+                    lhs=MirOperand(kind="const", value=merge_block.label),
+                )
+
+        self._current_block = trap_block
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.TRAP))
+
+        self._current_block = merge_block
+        result_var = self._current_func.new_var("interface_type_ctor_result")
+        result_var.type = result_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=result_var,
+            lhs=MirOperand(kind="var", value=result_slot),
+        ))
+        return result_var, result_type
+
+    def _emit_interface_type_object_constructor_dispatch(self, type_object_value: MirVar, cases, case_blocks, trap_block, table_symbol: str | None = None) -> None:
+        if table_symbol is not None:
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.TYPE_OBJECT_TABLE_DISPATCH,
+                lhs=MirOperand(kind="var", value=type_object_value),
+                rhs=MirOperand(kind="const", value={
+                    "table_symbol": table_symbol,
+                    "entry_kind": "constructor",
+                    "case_labels": [case_block.label for case_block in case_blocks],
+                    "trap_label": trap_block.label,
+                }),
+            ))
+            return
+        for idx, (case, case_block) in enumerate(zip(cases, case_blocks)):
+            next_block = self._current_func.new_block(f"interface_type_ctor_check{idx + 1}") if idx + 1 < len(cases) else trap_block
+            is_match = self._current_func.new_var("interface_type_ctor_is_type")
+            is_match.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CMP_EQ,
+                dest=is_match,
+                lhs=MirOperand(kind="var", value=type_object_value),
+                rhs=MirOperand(kind="const", value=self._runtime_type_id(case["actual_type"])),
+            ))
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR_COND,
+                lhs=MirOperand(kind="var", value=is_match),
+                rhs=MirOperand(kind="const", value=(case_block.label, next_block.label)),
+            )
+            if idx + 1 < len(cases):
+                self._current_block = next_block
+
     def _lower_variant_type_object_constructor_call(self, expr: HirCall):
         cases = getattr(expr, "_variant_type_object_constructor_cases", None) or []
         if not cases:
@@ -182,7 +294,7 @@ class VariantLoweringMixin:
                     member_index,
                     member_type,
                 )
-                call_result = self._emit_variant_member_method_call(expr, receiver, method, result_type)
+                call_result = self._emit_variant_member_method_call(expr, receiver, method, result_type, member_type)
             if self._current_block.terminator is not None:
                 continue
             if needs_result_slot:
@@ -214,6 +326,100 @@ class VariantLoweringMixin:
         ))
         return result_var, result_type
 
+    def _lower_type_object_static_method_call(self, expr: HirCall):
+        cases = getattr(expr, "_type_object_static_method_cases", None) or []
+        if not cases:
+            raise NotImplementedError("type object static method call has no resolved cases")
+        type_object_value, _ = self._lower_expr(expr.callee.obj)
+        result_type = expr.resolved_type
+        needs_result_slot = result_type is not None and not self._is_none_type(result_type)
+        result_slot = None
+        if needs_result_slot:
+            result_slot = self._current_func.new_var("type_object_static_result_addr")
+            result_slot.type = result_type
+            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
+
+        merge_block = self._current_func.new_block("type_object_static_merge")
+        case_blocks = [self._current_func.new_block(f"type_object_static_case{index}") for index, _ in cases]
+        trap_block = self._current_func.new_block("type_object_static_bad_type")
+        target_name = getattr(expr, "_type_object_static_target_name", None)
+        requirement = getattr(expr, "_type_object_static_requirement", None)
+        method_name = getattr(requirement, "source_name", None) or getattr(requirement, "name", None)
+        table_symbol = None
+        if target_name is not None and method_name is not None:
+            table_symbol = self._register_type_object_static_witness_table(
+                target_name=target_name,
+                method_name=method_name,
+                cases=cases,
+            )
+            expr._type_object_static_witness_table_symbol = table_symbol
+        self._emit_type_object_static_dispatch(type_object_value, cases, case_blocks, trap_block, table_symbol)
+
+        for case_block, (_actual_type, method) in zip(case_blocks, cases):
+            self._current_block = case_block
+            call_result = self._emit_variant_member_staticmethod_call(expr, method, result_type)
+            if self._current_block.terminator is not None:
+                continue
+            if needs_result_slot:
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=call_result),
+                    rhs=MirOperand(kind="var", value=result_slot),
+                ))
+            if self._current_block.terminator is None:
+                self._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR,
+                    lhs=MirOperand(kind="const", value=merge_block.label),
+                )
+
+        self._current_block = trap_block
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.TRAP))
+
+        self._current_block = merge_block
+        if not needs_result_slot:
+            result_var = self._current_func.new_var("type_object_static_void")
+            result_var.type = result_type
+            return result_var, result_type
+        result_var = self._current_func.new_var("type_object_static_result")
+        result_var.type = result_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=result_var,
+            lhs=MirOperand(kind="var", value=result_slot),
+        ))
+        return result_var, result_type
+
+    def _emit_type_object_static_dispatch(self, type_object_value: MirVar, cases, case_blocks, trap_block, table_symbol: str | None = None) -> None:
+        if table_symbol is not None:
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.TYPE_OBJECT_TABLE_DISPATCH,
+                lhs=MirOperand(kind="var", value=type_object_value),
+                rhs=MirOperand(kind="const", value={
+                    "table_symbol": table_symbol,
+                    "entry_kind": "static",
+                    "case_labels": [case_block.label for case_block in case_blocks],
+                    "trap_label": trap_block.label,
+                }),
+            ))
+            return
+        for idx, ((actual_type, _), case_block) in enumerate(zip(cases, case_blocks)):
+            next_block = self._current_func.new_block(f"type_object_static_check{idx + 1}") if idx + 1 < len(cases) else trap_block
+            is_match = self._current_func.new_var("type_object_static_is_type")
+            is_match.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CMP_EQ,
+                dest=is_match,
+                lhs=MirOperand(kind="var", value=type_object_value),
+                rhs=MirOperand(kind="const", value=self._runtime_type_id(actual_type)),
+            ))
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR_COND,
+                lhs=MirOperand(kind="var", value=is_match),
+                rhs=MirOperand(kind="const", value=(case_block.label, next_block.label)),
+            )
+            if idx + 1 < len(cases):
+                self._current_block = next_block
+
     def _emit_variant_method_dispatch(self, tag_var: MirVar, cases, case_blocks, trap_block) -> None:
         for idx, ((member_index, _, _), case_block) in enumerate(zip(cases, case_blocks)):
             next_block = self._current_func.new_block(f"variant_method_check{idx + 1}") if idx + 1 < len(cases) else trap_block
@@ -233,7 +439,14 @@ class VariantLoweringMixin:
             if idx + 1 < len(cases):
                 self._current_block = next_block
 
-    def _emit_variant_member_method_call(self, expr: HirCall, receiver: MirVar, method: HirFunction, result_type) -> MirVar:
+    def _emit_variant_member_method_call(
+        self,
+        expr: HirCall,
+        receiver: MirVar,
+        method: HirFunction,
+        result_type,
+        member_type: HirType | None = None,
+    ) -> MirVar:
         lowered_args = [receiver]
         method_args = self._complete_call_args(method, list(expr.args), expr.kwargs, skip_self=True)
         for arg in method_args:
@@ -241,7 +454,7 @@ class VariantLoweringMixin:
             lowered_args.append(av)
         result = self._current_func.new_var("variant_method_call")
         result.type = result_type
-        owner_cls_name = getattr(method, "_owner_class_name", None)
+        owner_cls_name = getattr(method, "_owner_class_name", None) or self._variant_method_receiver_class(member_type)
         mangled = method.name if owner_cls_name is None or method.name.startswith(f"{owner_cls_name}__") else f"{owner_cls_name}__{method.name}"
         uses_exception_abi = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
         emitted_invoke = self._emit_call_or_invoke(

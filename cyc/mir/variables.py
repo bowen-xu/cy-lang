@@ -19,6 +19,7 @@ class VariableLoweringMixin:
                         alloc = self._module_global_for_decl(target)
                 if alloc:
                     if self._emit_class_assign_for_decl(decl, alloc):
+                        self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
                         return
                     if (
                         self._variant_needs_cleanup(decl.resolved_type)
@@ -33,6 +34,7 @@ class VariableLoweringMixin:
                         lhs=MirOperand(kind='var', value=val),
                         rhs=MirOperand(kind='var', value=alloc),
                     ))
+                    self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
             return
         
         # Check if constructor call
@@ -65,6 +67,11 @@ class VariableLoweringMixin:
                 decl.initializer,
                 self._canonical_type(decl_type),
             )
+        if isinstance(self._canonical_type(decl_type), HirTupleType):
+            alloc_var.tuple_elem_callable_abis = (
+                alloc_var.tuple_elem_callable_abis
+                or self._tuple_initializer_source_callable_abis(decl.initializer)
+            )
         tuple_iter_callable_abis = self._tuple_iterator_decl_callable_abis(decl, decl_type)
         if tuple_iter_callable_abis is not None:
             alloc_var.tuple_elem_callable_abis = tuple_iter_callable_abis
@@ -95,8 +102,20 @@ class VariableLoweringMixin:
                 else:
                     val, val_type = self._lower_expr(decl.initializer)
             else:
-                val, val_type = self._lower_expr(decl.initializer)
-            if hasattr(val, 'type_hint') and val.type_hint and not self._is_ref_like_type(decl_type):
+                if getattr(alloc_var, "tuple_elem_callable_abis", None) is not None:
+                    val, val_type = self._lower_expr_with_callable_abi_context(
+                        decl.initializer,
+                        expected_type=decl_type,
+                        allow_clean_callable=True,
+                    )
+                else:
+                    val, val_type = self._lower_expr(decl.initializer)
+            if (
+                hasattr(val, 'type_hint')
+                and val.type_hint
+                and not self._is_ref_like_type(decl_type)
+                and self._class_name_from_type(decl_type) is not None
+            ):
                 alloc_var.type_hint = val.type_hint
             if alloc_var.type is None:
                 alloc_var.type = val_type
@@ -106,9 +125,14 @@ class VariableLoweringMixin:
             ):
                 alloc_var.callable_abi = "clean"
             alloc_var.list_elem_callable_abi = getattr(val, "list_elem_callable_abi", None)
+            alloc_var.list_elem_tuple_elem_callable_abis = getattr(val, "list_elem_tuple_elem_callable_abis", None)
             alloc_var.set_elem_callable_abi = getattr(val, "set_elem_callable_abi", None)
             alloc_var.dict_value_callable_abi = getattr(val, "dict_value_callable_abi", None)
-            alloc_var.tuple_elem_callable_abis = getattr(val, "tuple_elem_callable_abis", alloc_var.tuple_elem_callable_abis)
+            alloc_var.dict_value_tuple_elem_callable_abis = getattr(val, "dict_value_tuple_elem_callable_abis", None)
+            alloc_var.tuple_elem_callable_abis = (
+                getattr(val, "tuple_elem_callable_abis", None)
+                or alloc_var.tuple_elem_callable_abis
+            )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind='var', value=val),
@@ -143,6 +167,26 @@ class VariableLoweringMixin:
                 source,
                 self._tuple_iterator_tuple_type(iterator_type),
             )
+        return None
+
+    def _tuple_initializer_source_callable_abis(
+        self,
+        initializer: HirExpression | None,
+    ) -> tuple[str | None, ...] | None:
+        if isinstance(initializer, HirNameRef):
+            source_alloc = self._var_map.get(initializer.name)
+            return getattr(source_alloc, "tuple_elem_callable_abis", None)
+        if isinstance(initializer, HirSubscript):
+            obj = initializer.obj
+            if isinstance(obj, HirNameRef):
+                source_alloc = self._var_map.get(obj.name)
+                if source_alloc is not None:
+                    list_abis = getattr(source_alloc, "list_elem_tuple_elem_callable_abis", None)
+                    if list_abis is not None:
+                        return list_abis
+                    dict_abis = getattr(source_alloc, "dict_value_tuple_elem_callable_abis", None)
+                    if dict_abis is not None:
+                        return dict_abis
         return None
 
     def _function_alias_is_runtime_value(self, decl: HirVarDecl) -> bool:
@@ -206,6 +250,9 @@ class VariableLoweringMixin:
 
     def _is_ref_like_type(self, typ) -> bool:
         return isinstance(typ, (HirRefType, HirCrefType, HirUrefType, HirVrefType))
+
+    def _invalidate_match_narrowing_for_var_redefinition(self, decl: HirVarDecl, alloc: MirVar) -> None:
+        self._match_narrowing_stack.append({f"name:{decl.name}": alloc})
 
     def _lower_ctor_var_decl(self, decl: HirVarDecl):
         """Lower a constructor call: p = Point(args)."""

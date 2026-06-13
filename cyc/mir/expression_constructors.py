@@ -22,6 +22,9 @@ class ConstructorExpressionLoweringMixin:
                 if isinstance(tuple_type, HirTupleType)
                 else None
             )
+            expected_tuple_stack = getattr(self, "_expected_tuple_elem_callable_abis_stack", [])
+            if expected_tuple_stack:
+                tuple_elem_callable_abis = expected_tuple_stack[-1]
             tmp_var = mf.new_var("tuple")
             tmp_var.type = expr.resolved_type
             tmp_var.tuple_elem_callable_abis = tuple_elem_callable_abis
@@ -67,11 +70,12 @@ class ConstructorExpressionLoweringMixin:
                 raise TypeError(f"Expected list type, got {list_type}")
             values = []
             allow_clean_elements = isinstance(self._canonical_type(list_type.inner), HirFuncType)
+            elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(list_type)
             for element in expr.elements:
                 elem_val, _ = self._lower_expr_with_callable_abi_context(
                     element,
                     expected_type=list_type.inner,
-                    allow_clean_callable=allow_clean_elements,
+                    allow_clean_callable=allow_clean_elements or elem_tuple_elem_callable_abis is not None,
                 )
                 values.append(elem_val)
             elem_callable_abi = None
@@ -80,9 +84,17 @@ class ConstructorExpressionLoweringMixin:
                 or all(getattr(value, "callable_abi", None) == "clean" for value in values)
             ):
                 elem_callable_abi = "clean"
+            if elem_tuple_elem_callable_abis is None and values:
+                first_tuple_abis = getattr(values[0], "tuple_elem_callable_abis", None)
+                if first_tuple_abis is not None and all(
+                    getattr(value, "tuple_elem_callable_abis", None) == first_tuple_abis
+                    for value in values
+                ):
+                    elem_tuple_elem_callable_abis = first_tuple_abis
             v = self._current_func.new_var("list")
             v.type = expr.resolved_type
             v.list_elem_callable_abi = elem_callable_abi
+            v.list_elem_tuple_elem_callable_abis = elem_tuple_elem_callable_abis
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_NEW,
                 dest=v,
@@ -90,6 +102,7 @@ class ConstructorExpressionLoweringMixin:
                     "elem_type": list_type.inner,
                     "values": values,
                     "elem_callable_abi": elem_callable_abi,
+                    "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
                 }),
             ))
             v._list_owned = True
@@ -101,6 +114,7 @@ class ConstructorExpressionLoweringMixin:
                 raise TypeError(f"Expected dict type, got {dict_type}")
             entries = []
             allow_clean_values = isinstance(self._canonical_type(dict_type.value), HirFuncType)
+            value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(dict_type)
             for key, value in expr.entries:
                 key_val, _ = self._lower_expr_with_callable_abi_context(
                     key,
@@ -110,7 +124,7 @@ class ConstructorExpressionLoweringMixin:
                 value_val, _ = self._lower_expr_with_callable_abi_context(
                     value,
                     expected_type=dict_type.value,
-                    allow_clean_callable=allow_clean_values,
+                    allow_clean_callable=allow_clean_values or value_tuple_elem_callable_abis is not None,
                 )
                 entries.append((key_val, value_val))
             value_callable_abi = None
@@ -119,9 +133,17 @@ class ConstructorExpressionLoweringMixin:
                 or all(getattr(value, "callable_abi", None) == "clean" for _, value in entries)
             ):
                 value_callable_abi = "clean"
+            if value_tuple_elem_callable_abis is None and entries:
+                first_tuple_abis = getattr(entries[0][1], "tuple_elem_callable_abis", None)
+                if first_tuple_abis is not None and all(
+                    getattr(value, "tuple_elem_callable_abis", None) == first_tuple_abis
+                    for _, value in entries
+                ):
+                    value_tuple_elem_callable_abis = first_tuple_abis
             v = self._current_func.new_var("dict")
             v.type = expr.resolved_type
             v.dict_value_callable_abi = value_callable_abi
+            v.dict_value_tuple_elem_callable_abis = value_tuple_elem_callable_abis
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.DICT_NEW,
                 dest=v,
@@ -130,6 +152,7 @@ class ConstructorExpressionLoweringMixin:
                     "value_type": dict_type.value,
                     "entries": entries,
                     "value_callable_abi": value_callable_abi,
+                    "value_tuple_elem_callable_abis": value_tuple_elem_callable_abis,
                 }),
             ))
             v._dict_owned = True

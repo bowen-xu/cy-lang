@@ -127,7 +127,9 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             kind,
             container_type,
             elem_callable_abi=meta.get("elem_callable_abi"),
+            elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
             value_callable_abi=meta.get("value_callable_abi"),
+            value_tuple_elem_callable_abis=meta.get("value_tuple_elem_callable_abis"),
         )
 
     def _emit_container_free_value(
@@ -137,13 +139,25 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         container_type,
         *,
         elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         value_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         if kind == "list":
-            self._emit_list_element_dtors(ptr, container_type, elem_callable_abi=elem_callable_abi)
+            self._emit_list_element_dtors(
+                ptr,
+                container_type,
+                elem_callable_abi=elem_callable_abi,
+                elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+            )
             fn_name = "cy_list_free"
         elif kind == "dict":
-            self._emit_dict_value_dtors(ptr, container_type, value_callable_abi=value_callable_abi)
+            self._emit_dict_value_dtors(
+                ptr,
+                container_type,
+                value_callable_abi=value_callable_abi,
+                value_tuple_elem_callable_abis=value_tuple_elem_callable_abis,
+            )
             fn_name = "cy_dict_free"
         elif kind == "set":
             fn_name = "cy_set_free"
@@ -152,10 +166,21 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         fn = self._llvm_module.get_global(fn_name)
         self._builder.call(fn, [self._coerce_value_to_type(ptr, ll.PointerType(self._int8))])
 
-    def _emit_list_element_dtors(self, list_ptr: ll.Value, list_type, *, elem_callable_abi: str | None = None) -> None:
+    def _emit_list_element_dtors(
+        self,
+        list_ptr: ll.Value,
+        list_type,
+        *,
+        elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> None:
         if not isinstance(list_type, HirListType):
             return
-        dtor = self._cleanup_fn_for_type(list_type.inner, callable_abi=elem_callable_abi)
+        dtor = self._cleanup_fn_for_type(
+            list_type.inner,
+            callable_abi=elem_callable_abi,
+            tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+        )
         if dtor is None:
             return
         len_fn = self._llvm_module.get_global("cy_list_len")
@@ -165,14 +190,29 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             length,
             lambda index: self._builder.call(get_fn, [list_ptr, index], name="list_cleanup_elem"),
             dtor,
-            self._llvm_list_elem_type(list_type.inner, clean_callable=elem_callable_abi == "clean"),
+            self._llvm_list_elem_type(
+                list_type.inner,
+                clean_callable=elem_callable_abi == "clean",
+                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+            ),
             "list_cleanup",
         )
 
-    def _emit_dict_value_dtors(self, dict_ptr: ll.Value, dict_type, *, value_callable_abi: str | None = None) -> None:
+    def _emit_dict_value_dtors(
+        self,
+        dict_ptr: ll.Value,
+        dict_type,
+        *,
+        value_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> None:
         if not isinstance(dict_type, HirDictType):
             return
-        dtor = self._cleanup_fn_for_type(dict_type.value, callable_abi=value_callable_abi)
+        dtor = self._cleanup_fn_for_type(
+            dict_type.value,
+            callable_abi=value_callable_abi,
+            tuple_elem_callable_abis=value_tuple_elem_callable_abis,
+        )
         if dtor is None:
             return
         len_fn = self._llvm_module.get_global("cy_dict_len")
@@ -182,7 +222,11 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             length,
             lambda index: self._builder.call(value_fn, [dict_ptr, index], name="dict_cleanup_value"),
             dtor,
-            self._llvm_dict_value_type(dict_type.value, clean_callable=value_callable_abi == "clean"),
+            self._llvm_dict_value_type(
+                dict_type.value,
+                clean_callable=value_callable_abi == "clean",
+                tuple_elem_callable_abis=value_tuple_elem_callable_abis,
+            ),
             "dict_cleanup",
         )
 
@@ -220,11 +264,17 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             return None
         return self._func_cache.get(f"{class_name}____del__")
 
-    def _cleanup_fn_for_type(self, hir_type, *, callable_abi: str | None = None):
+    def _cleanup_fn_for_type(
+        self,
+        hir_type,
+        *,
+        callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+    ):
         if isinstance(hir_type, HirFuncType):
             return self._callable_dtor_for_type(hir_type, clean=callable_abi == "clean")
         if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_callable_cleanup(hir_type):
-            return self._tuple_callable_dtor_for_type(hir_type)
+            return self._tuple_callable_dtor_for_type(hir_type, tuple_elem_callable_abis=tuple_elem_callable_abis)
         return self._class_dtor_for_type(hir_type)
 
     def _callable_dtor_for_type(self, hir_type: HirFuncType, *, clean: bool = False):
@@ -256,8 +306,15 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         self._builder = saved_builder
         return wrapper
 
-    def _tuple_callable_dtor_for_type(self, hir_type: HirTupleType):
-        name = f"__cy_tuple_callable_dtor_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
+    def _tuple_callable_dtor_for_type(
+        self,
+        hir_type: HirTupleType,
+        *,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+    ):
+        abi_key = "_".join(abi or "legacy" for abi in tuple_elem_callable_abis or ())
+        suffix = f"_{abi_key}" if abi_key else ""
+        name = f"__cy_tuple_callable_dtor_{abs(hash(repr(hir_type) + suffix)) & 0xffffffff:x}"
         existing = self._func_cache.get(name)
         if existing is not None:
             return existing
@@ -272,8 +329,17 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         self._builder = ll.IRBuilder(block)
         raw = wrapper.args[0]
         raw.name = "raw"
-        tuple_ptr = self._builder.bitcast(raw, ll.PointerType(self._llvm_type(hir_type)), name="tuple_ptr")
-        self._emit_tuple_destroy_for_ptr(tuple_ptr, hir_type, callable_only=True)
+        tuple_ptr = self._builder.bitcast(
+            raw,
+            ll.PointerType(self._llvm_tuple_type_for_abi(hir_type, elem_callable_abis=tuple_elem_callable_abis)),
+            name="tuple_ptr",
+        )
+        self._emit_tuple_destroy_for_ptr(
+            tuple_ptr,
+            hir_type,
+            callable_only=True,
+            tuple_elem_callable_abis=tuple_elem_callable_abis,
+        )
         if not self._builder.block.is_terminated:
             self._builder.ret_void()
         self._builder = saved_builder
@@ -287,8 +353,13 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         name: str,
         *,
         value_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
-        dtor = self._cleanup_fn_for_type(value_hir_type, callable_abi=value_callable_abi)
+        dtor = self._cleanup_fn_for_type(
+            value_hir_type,
+            callable_abi=value_callable_abi,
+            tuple_elem_callable_abis=value_tuple_elem_callable_abis,
+        )
         if dtor is None:
             return
         contains = self._llvm_module.get_global("cy_dict_contains")
@@ -304,7 +375,13 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         raw = self._builder.call(get_ref, [dict_ptr, key_ptr], name=f"{name}_value_raw")
         value_ptr = self._builder.bitcast(
             raw,
-            ll.PointerType(self._llvm_dict_value_type(value_hir_type, clean_callable=value_callable_abi == "clean")),
+            ll.PointerType(
+                self._llvm_dict_value_type(
+                    value_hir_type,
+                    clean_callable=value_callable_abi == "clean",
+                    tuple_elem_callable_abis=value_tuple_elem_callable_abis,
+                )
+            ),
             name=f"{name}_value",
         )
         dtor_arg_type = dtor.function_type.args[0]

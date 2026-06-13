@@ -210,7 +210,8 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
         if case.kind == "class":
             self._bind_match_class_case_value(subject_slot, subject_type, case)
             return
-        bind_type = (
+        bind_decl = getattr(case, "bind_decl", None)
+        bind_type = getattr(bind_decl, "resolved_type", None) or (
             subject_type
             if case.kind in ("wildcard", "literal") or isinstance(case.pattern_type, HirUnionType)
             else case.pattern_type
@@ -275,9 +276,11 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
         narrowing_key = match_expr_key(stmt.subject) if case.kind == "type" else None
         if not narrowed_name and not narrowing_key:
             return None
-        narrowed_var = self._lower_match_binding_subject_addr(subject_slot, case.pattern_type, case)
+        narrowed_decl = getattr(case, "narrowed_subject_decl", None)
+        narrowed_type = getattr(narrowed_decl, "resolved_type", None) or case.pattern_type
+        narrowed_var = self._lower_match_binding_subject_addr(subject_slot, narrowed_type, case)
         if narrowed_var is None:
-            narrowed_var = self._lower_match_binding_addr(stmt, subject_slot, case.pattern_type, case)
+            narrowed_var = self._lower_match_binding_addr(stmt, subject_slot, narrowed_type, case)
         if narrowed_var is None:
             subject_value = self._current_func.new_var("match_narrow_subject")
             subject_value.type = subject_type
@@ -286,9 +289,9 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
                 dest=subject_value,
                 lhs=MirOperand(kind="var", value=subject_slot),
             ))
-            narrowed_value = self._lower_match_binding_value(stmt, subject_value, case.pattern_type)
+            narrowed_value = self._lower_match_binding_value(stmt, subject_value, narrowed_type)
             narrowed_var = self._current_func.new_var("match_narrow_subject_addr")
-            narrowed_var.type = case.pattern_type
+            narrowed_var.type = narrowed_type
             self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=narrowed_var))
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.STORE,
@@ -348,6 +351,8 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
         if repr(subject_type) == repr(bind_type):
             return subject_value
         if isinstance(subject_type, HirVariantType):
+            if isinstance(bind_type, HirVariantType):
+                return self._lower_variant_subset_binding_value(subject_type, subject_value, bind_type)
             member_index = self._variant_member_index(subject_type, bind_type)
             if member_index is None:
                 raise TypeError(f"match binding type {bind_type} is not a variant member")
@@ -365,3 +370,100 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
             ))
             return result
         return subject_value
+
+    def _lower_variant_subset_binding_value(
+        self,
+        subject_type: HirVariantType,
+        subject_value: MirVar,
+        bind_type: HirVariantType,
+    ) -> MirVar:
+        cases: list[tuple[int, int, object]] = []
+        for source_index, member_type in enumerate(subject_type.members):
+            target_index = self._variant_member_index(bind_type, member_type)
+            if target_index is not None:
+                cases.append((source_index, target_index, self._canonical_type(member_type)))
+        if not cases:
+            raise TypeError(f"match binding type {bind_type} is not a subset of {subject_type}")
+
+        result_slot = self._current_func.new_var("match_bind_variant_addr")
+        result_slot.type = bind_type
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
+
+        merge_block = self._current_func.new_block("match_bind_variant_merge")
+        case_blocks = [self._current_func.new_block(f"match_bind_variant_case{source_index}") for source_index, _, _ in cases]
+        trap_block = self._current_func.new_block("match_bind_variant_bad_tag")
+
+        tag_var = self._current_func.new_var("match_bind_variant_tag")
+        tag_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.VARIANT_TAG,
+            dest=tag_var,
+            lhs=MirOperand(kind="var", value=subject_value),
+            rhs=MirOperand(kind="const", value={"variant_type": subject_type}),
+        ))
+        for index, ((source_index, _, _), case_block) in enumerate(zip(cases, case_blocks)):
+            next_block = self._current_func.new_block(f"match_bind_variant_check{index + 1}") if index + 1 < len(cases) else trap_block
+            is_match = self._current_func.new_var("match_bind_variant_is_tag")
+            is_match.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CMP_EQ,
+                dest=is_match,
+                lhs=MirOperand(kind="var", value=tag_var),
+                rhs=MirOperand(kind="const", value=source_index),
+            ))
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR_COND,
+                lhs=MirOperand(kind="var", value=is_match),
+                rhs=MirOperand(kind="const", value=(case_block.label, next_block.label)),
+            )
+            if index + 1 < len(cases):
+                self._current_block = next_block
+
+        for case_block, (source_index, target_index, member_type) in zip(case_blocks, cases):
+            self._current_block = case_block
+            member_value = self._current_func.new_var("match_bind_variant_member")
+            member_value.type = member_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VARIANT_UNWRAP,
+                dest=member_value,
+                lhs=MirOperand(kind="var", value=subject_value),
+                rhs=MirOperand(kind="const", value={
+                    "variant_type": subject_type,
+                    "member_index": source_index,
+                    "member_type": member_type,
+                }),
+            ))
+            boxed = self._current_func.new_var("match_bind_variant_boxed")
+            boxed.type = bind_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VARIANT_NEW,
+                dest=boxed,
+                lhs=MirOperand(kind="var", value=member_value),
+                rhs=MirOperand(kind="const", value={
+                    "variant_type": bind_type,
+                    "selected_index": target_index,
+                    "value_type": member_type,
+                }),
+            ))
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=boxed),
+                rhs=MirOperand(kind="var", value=result_slot),
+            ))
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=merge_block.label),
+            )
+
+        self._current_block = trap_block
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.TRAP))
+
+        self._current_block = merge_block
+        result = self._current_func.new_var("match_bind_variant")
+        result.type = bind_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=result,
+            lhs=MirOperand(kind="var", value=result_slot),
+        ))
+        return result

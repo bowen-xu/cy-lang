@@ -7,6 +7,8 @@ from cyc.hir.nodes import HirFunction, HirParam, HirProtocol, HirProtocolMethod,
 
 def protocol_default_function(protocol: HirProtocol, method: HirProtocolMethod) -> HirFunction | None:
     """Return the internal function backing a protocol default method body."""
+    if getattr(method, "is_ellipsis_body", False):
+        return None
     if not getattr(method, "body", None):
         return None
     existing = getattr(method, "_default_function", None)

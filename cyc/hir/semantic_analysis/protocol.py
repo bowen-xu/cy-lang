@@ -540,22 +540,58 @@ class ProtocolInferenceMixin:
         target_cls = getattr(self, "_classes", {}).get(class_name)
         if actual_cls is None or target_cls is None:
             return None
-        if self._is_subclass(actual_cls.name, target_cls.name):
-            return True
-        if not is_interface_only_class(target_cls, getattr(self, "_classes", {})):
-            return None
         self._infer_class(target_cls)
         self._infer_class(actual_cls)
+        if self._is_subclass(actual_cls.name, target_cls.name):
+            return self._class_interface_explicit_bindings_match_actual(actual_cls, interface_type)
+        if not is_interface_only_class(target_cls, getattr(self, "_classes", {})):
+            return None
+        structural_interface_type = self._class_interface_type_for_actual_bindings(
+            interface_type,
+            target_cls,
+            actual_cls,
+        )
+        if structural_interface_type is None:
+            return False
         if getattr(target_cls, "_is_hard_protocol", False):
-            methods = self._class_hard_requirement_methods_for_type(interface_type)
+            methods = self._class_hard_requirement_methods_for_type(structural_interface_type)
         else:
-            methods = self._class_interface_methods_for_type(interface_type)
+            methods = self._class_interface_methods_for_type(structural_interface_type)
         if not methods:
             return None
         return all(
             self._class_concrete_method_for_requirement(actual_cls, method) is not None
             for method in methods
         )
+
+    def _class_interface_type_for_actual_bindings(self, interface_type: HirType, target_cls, actual_cls) -> HirType | None:
+        interface_type = self._resolve_type(interface_type)
+        if isinstance(interface_type, HirConstrainedProtocolType):
+            return interface_type if self._class_interface_explicit_bindings_match_actual(actual_cls, interface_type) else None
+        bindings = self._class_associated_type_defaults(target_cls)
+        bindings.update(getattr(actual_cls, "_associated_type_bindings", {}) or {})
+        associated_names = {decl.name for decl in self._class_associated_type_decls(target_cls)}
+        if not associated_names:
+            return interface_type
+        if not associated_names <= set(bindings):
+            return None
+        return HirConstrainedProtocolType(
+            name=target_cls.name,
+            associated_types={name: copy.deepcopy(bindings[name]) for name in sorted(associated_names)},
+        )
+
+    def _class_interface_explicit_bindings_match_actual(self, actual_cls, interface_type: HirType) -> bool:
+        interface_type = self._resolve_type(interface_type)
+        if not isinstance(interface_type, HirConstrainedProtocolType):
+            return True
+        actual_bindings = self._class_associated_type_defaults(actual_cls)
+        for name, required in interface_type.associated_types.items():
+            actual = actual_bindings.get(name)
+            if actual is None:
+                return False
+            if repr(self._resolve_type(actual)) != repr(self._resolve_type(required)):
+                return False
+        return True
 
     def _class_runtime_interface_method(
         self,
@@ -938,6 +974,32 @@ class ProtocolInferenceMixin:
             if self._class_concrete_method_for_requirement(actual_cls, method) is None
         ]
 
+    def _class_missing_associated_type_bindings_for_interface(self, interface_type: HirType, actual_cls) -> list[str]:
+        interface_type = self._resolve_type(interface_type)
+        class_name = self._class_interface_type_name(interface_type)
+        target_cls = getattr(self, "_classes", {}).get(class_name)
+        if target_cls is None:
+            return []
+        self._infer_class(target_cls)
+        self._infer_class(actual_cls)
+        actual_bindings = getattr(actual_cls, "_associated_type_bindings", {}) or {}
+        target_defaults = self._class_associated_type_defaults(target_cls)
+        explicit_bindings = (
+            interface_type.associated_types
+            if isinstance(interface_type, HirConstrainedProtocolType)
+            else {}
+        )
+        missing: list[str] = []
+        for decl in self._class_associated_type_decls(target_cls):
+            if decl.name in explicit_bindings:
+                continue
+            if decl.name in actual_bindings:
+                continue
+            if decl.name in target_defaults:
+                continue
+            missing.append(decl.name)
+        return missing
+
     def _protocol_method_function_signatures_compatible(self, candidate: HirFunction, requirement: HirFunction) -> bool:
         if (candidate.source_name or candidate.name) != (requirement.source_name or requirement.name):
             return False
@@ -965,10 +1027,21 @@ class ProtocolInferenceMixin:
             if self._class_concrete_method_for_requirement(cls, requirement) is None
         ]
 
+    def _class_unimplemented_hard_protocol_requirement_names(self, cls) -> list[str]:
+        names = [
+            requirement.source_name or requirement.name
+            for requirement in self._class_unimplemented_hard_protocol_requirements(cls)
+        ]
+        bindings = getattr(cls, "_associated_type_bindings", {}) or {}
+        for decl in self._class_associated_type_decls(cls):
+            if decl.type_annotation is None and decl.name not in bindings:
+                names.append(decl.name)
+        return names
+
     def _ensure_concrete_class(self, cls, context: str) -> None:
-        missing = self._class_unimplemented_hard_protocol_requirements(cls)
+        missing = self._class_unimplemented_hard_protocol_requirement_names(cls)
         if missing:
-            names = ", ".join(method.source_name or method.name for method in missing)
+            names = ", ".join(missing)
             raise self._type_error_cls(f"class {cls.name} has unimplemented hard protocol requirement(s) for {context}: {names}")
 
     def _check_explicit_protocol_impls(self, cls) -> None:

@@ -249,8 +249,8 @@ elif isinstance(expr, HirBinOp):
 lower left/right
 -> 如果 HIR 已解析 class operator overload，使用 HirBinOp.resolved_func 发 method CALL
 -> 如果是 primitive binop，查 grounding
--> emit Opcode.CALL 到 _add_* / _sub_* / _mul_* / _truncdiv_* / _div_*
--> 否则 fallback 到 Opcode.ADD/SUB/MUL/DIV...
+-> emit Opcode.CALL 到 _add_* / _sub_* / _mul_* / _truncdiv_* / _div_* 等 grounded inline builtin
+-> 用户可见 primitive operator 不应新增直落 Opcode.ADD/SUB/MUL/DIV... 的路径
 ```
 
 所以 `examples/arith.cy` 里的这些：
@@ -281,7 +281,7 @@ LLVMCodeGen._llvm_type_name()
 LLVMCodeGen._get_operand()
 ```
 
-grounded support function 声明在：
+grounded runtime support function 声明在：
 
 ```python
 LLVMCodeGen._declare_externs()
@@ -296,10 +296,10 @@ all_grounded_functions()
 然后声明类似：
 
 ```llvm
-declare i16 @"_add_int8_int16"(i8, i16)
-declare double @"_div_int16_uint8"(i16, i8)
 declare void @"_print"({i8*, i64})
 ```
+
+对于 `GroundedFunction(kind=INLINE_PRIMITIVE, inline_policy=ALWAYS)` 的 primitive operator，`_declare_externs()` 不生成 external declaration，而是通过 `cyc/codegen/inline_builtins.py` 生成 internal `alwaysinline` definition。O0 IR 可以保留对该 internal function 的 `call`，O1/O2/O3 后 residual checker 会要求这些 call / invoke / external declaration 全部消失。
 
 MIR CALL 到 LLVM CALL 在：
 
@@ -308,7 +308,7 @@ LLVMCodeGen._translate_instr()
 elif instr.opcode == Opcode.CALL:
 ```
 
-primitive arithmetic 现在会生成：
+primitive arithmetic 在 O0 现在会生成 internal always-inline call，例如：
 
 ```llvm
 %"popcall19" = call i16 @"_add_int8_int16"(i8 %"load17", i16 %"load18")
@@ -324,7 +324,7 @@ sdiv ...
 fdiv ...
 ```
 
-注意：`Opcode.ADD/SUB/MUL/DIV` 仍然存在，因为一些内部临时逻辑、比较、旧路径还在用。不要简单删除。
+O1+ 优化后，上面的 call 必须被展开成 LLVM 原生指令。注意：`Opcode.ADD/SUB/MUL/DIV` 仍然存在，但用途收窄为 compiler-internal 低级构造、inline builtin body 内部或明确标注的 legacy fallback。不要把新的用户 primitive operator 语义直接 lower 到这些 numeric opcode。
 
 **Runtime LLVM IR**
 - `cyc/support.py`

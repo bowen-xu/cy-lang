@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFor, HirPrimitiveType, HirType, HirUnresolvedType, PrimitiveKind
+from cyc.hir.nodes import HirFor, HirPrimitiveType, HirTupleType, HirType, HirUnresolvedType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -59,8 +59,17 @@ class DictViewIteratorLoweringMixin:
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
-        for target_name, target_type, _ in target_specs:
+        value_callable_abi = getattr(iter_var, "dict_value_callable_abi", None)
+        for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            if self._dict_view_iterator_target_uses_clean_callable_value(iterator_type, target_type, source):
+                alloc.callable_abi = value_callable_abi
+            if (
+                source == "value"
+                and iterator_type.name == "dict.items.iterator"
+                and isinstance(self._canonical_type(target_type), HirTupleType)
+            ):
+                alloc.tuple_elem_callable_abis = (None, value_callable_abi)
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
 
@@ -91,6 +100,8 @@ class DictViewIteratorLoweringMixin:
         dict_addr = self._dict_view_iterator_dict_slot(iter_var)
         dict_var = mf.new_var("dict_view_iter_dict")
         dict_var.type = self._dict_view_iterator_dict_type(iterator_type)
+        dict_var.dict_value_callable_abi = getattr(iter_var, "dict_value_callable_abi", None)
+        dict_var.dict_value_tuple_elem_callable_abis = getattr(iter_var, "dict_value_tuple_elem_callable_abis", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=dict_var,
@@ -226,3 +237,19 @@ class DictViewIteratorLoweringMixin:
         storage_type.key = getattr(iterator_type, "key", None)
         storage_type.value = getattr(iterator_type, "value", None)
         return storage_type
+
+    def _dict_view_iterator_target_uses_clean_callable_value(
+        self,
+        iterator_type: HirType,
+        target_type: HirType,
+        source: str,
+    ) -> bool:
+        if getattr(iterator_type, "name", None) == "dict.values.iterator" and source == "value":
+            return self._dict_value_callable_abi_for_clean_signature(
+                self._dict_view_iterator_dict_type(iterator_type)
+            ) == "clean"
+        if getattr(iterator_type, "name", None) == "dict.items.iterator" and source == "dict_value":
+            return self._dict_value_callable_abi_for_clean_signature(
+                self._dict_view_iterator_dict_type(iterator_type)
+            ) == "clean"
+        return False

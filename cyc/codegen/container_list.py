@@ -29,7 +29,12 @@ class ListContainerCodegenMixin:
         if instr.opcode == Opcode.LIST_NEW:
             elem_type = meta.get("elem_type")
             elem_callable_clean = meta.get("elem_callable_abi") == "clean"
-            llvm_elem_type = self._llvm_list_elem_type(elem_type, clean_callable=elem_callable_clean)
+            elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
+            llvm_elem_type = self._llvm_list_elem_type(
+                elem_type,
+                clean_callable=elem_callable_clean,
+                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+            )
             create = self._llvm_module.get_global("cy_list_create")
             list_ptr = self._builder.call(create, [
                 ll.Constant(self._int64, self._abi_sizeof(llvm_elem_type)),
@@ -43,6 +48,7 @@ class ListContainerCodegenMixin:
                     elem_type,
                     value_var,
                     clean_callable=elem_callable_clean,
+                    tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
                 )
                 self._emit_list_append(list_ptr, value, llvm_elem_type)
             return True
@@ -58,10 +64,12 @@ class ListContainerCodegenMixin:
                 list_type,
                 "list_copy",
                 elem_callable_abi=meta.get("elem_callable_abi"),
+                elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
             )
             self._bind_mir_var(instr.dest, copied)
             instr.dest._list_owned = True
             instr.dest.list_elem_callable_abi = meta.get("elem_callable_abi")
+            instr.dest.list_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
             return True
 
         if instr.opcode == Opcode.LIST_APPEND:
@@ -70,12 +78,18 @@ class ListContainerCodegenMixin:
             value = self._get_operand(MirOperand(kind="var", value=value_var))
             elem_type = meta.get("elem_type")
             elem_callable_clean = meta.get("elem_callable_abi") == "clean"
-            llvm_elem_type = self._llvm_list_elem_type(elem_type, clean_callable=elem_callable_clean)
+            elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
+            llvm_elem_type = self._llvm_list_elem_type(
+                elem_type,
+                clean_callable=elem_callable_clean,
+                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+            )
             value = self._retain_value_for_container_boundary(
                 value,
                 elem_type,
                 value_var,
                 clean_callable=elem_callable_clean,
+                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
             )
             self._emit_list_append(list_ptr, value, llvm_elem_type)
             return True
@@ -89,6 +103,7 @@ class ListContainerCodegenMixin:
                 self._llvm_list_elem_type(
                     meta.get("elem_type"),
                     clean_callable=meta.get("elem_callable_abi") == "clean",
+                    tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
                 )
             )
             self._bind_mir_var(instr.dest, self._builder.bitcast(raw, elem_ptr_type, name=instr.dest.name.strip("%")))
@@ -103,7 +118,12 @@ class ListContainerCodegenMixin:
         if instr.opcode == Opcode.LIST_CONCAT:
             elem_type = meta.get("elem_type")
             elem_callable_clean = meta.get("elem_callable_abi") == "clean"
-            llvm_elem_type = self._llvm_list_elem_type(elem_type, clean_callable=elem_callable_clean)
+            elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
+            llvm_elem_type = self._llvm_list_elem_type(
+                elem_type,
+                clean_callable=elem_callable_clean,
+                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+            )
             create = self._llvm_module.get_global("cy_list_create")
             result = self._builder.call(create, [
                 ll.Constant(self._int64, self._abi_sizeof(llvm_elem_type)),
@@ -122,6 +142,7 @@ class ListContainerCodegenMixin:
                 llvm_elem_type,
                 "list_concat_left",
                 clean_callable=elem_callable_clean,
+                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
             )
             right_len = self._builder.call(len_fn, [right], name="list_concat_right_len")
             self._emit_list_clone_loop(
@@ -133,9 +154,11 @@ class ListContainerCodegenMixin:
                 llvm_elem_type,
                 "list_concat_right",
                 clean_callable=elem_callable_clean,
+                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
             )
             self._bind_mir_var(instr.dest, result)
             instr.dest.list_elem_callable_abi = meta.get("elem_callable_abi")
+            instr.dest.list_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
             return True
 
         if instr.opcode == Opcode.LIST_SLICE:
@@ -152,9 +175,11 @@ class ListContainerCodegenMixin:
                 meta.get("elem_type"),
                 "list_slice_retain",
                 elem_callable_abi=meta.get("elem_callable_abi"),
+                elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
             )
             self._bind_mir_var(instr.dest, result)
             instr.dest.list_elem_callable_abi = meta.get("elem_callable_abi")
+            instr.dest.list_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
             return True
 
         if instr.opcode == Opcode.LIST_SET_SLICE:
@@ -171,6 +196,7 @@ class ListContainerCodegenMixin:
                 self._slice_flag_i1(meta.get("has_stop"), "list_slice_set_has_stop"),
                 meta.get("elem_type"),
                 elem_callable_abi=meta.get("elem_callable_abi"),
+                elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
             )
             args = [list_ptr, start, stop, step]
             args.append(self._slice_flag_i64(meta.get("has_start"), "list_slice_set_arg_has_start"))
@@ -183,6 +209,7 @@ class ListContainerCodegenMixin:
                     meta.get("elem_type"),
                     "list_slice_repl_retain",
                     elem_callable_abi=meta.get("elem_callable_abi"),
+                    elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
                 )
                 replacement = replacement_clone
             if replacement.type != ll.PointerType(self._int8):
@@ -217,9 +244,17 @@ class ListContainerCodegenMixin:
         fn = self._llvm_module.get_global("cy_list_append")
         self._builder.call(fn, [list_ptr, erased])
 
-    def _llvm_list_elem_type(self, hir_type, *, clean_callable: bool = False) -> ll.Type:
+    def _llvm_list_elem_type(
+        self,
+        hir_type,
+        *,
+        clean_callable: bool = False,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> ll.Type:
         if clean_callable and isinstance(hir_type, HirFuncType):
             return self._llvm_clean_callable_type(hir_type)
+        if isinstance(hir_type, HirTupleType) and tuple_elem_callable_abis is not None:
+            return self._llvm_tuple_type_for_abi(hir_type, elem_callable_abis=tuple_elem_callable_abis)
         return self._llvm_type(hir_type)
 
     def _retain_value_for_container_boundary(
@@ -229,6 +264,7 @@ class ListContainerCodegenMixin:
         source_var=None,
         *,
         clean_callable: bool = False,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ll.Value:
         if isinstance(hir_type, HirFuncType):
             if bool(getattr(source_var, "_callable_env_owned", False)):
@@ -242,7 +278,12 @@ class ListContainerCodegenMixin:
         if isinstance(hir_type, HirSetType):
             return self._retain_set_for_value_boundary(value, hir_type, source_var)
         if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_owned_cleanup(hir_type):
-            return self._retain_tuple_for_value_boundary(value, hir_type, source_var)
+            return self._retain_tuple_for_value_boundary(
+                value,
+                hir_type,
+                source_var,
+                tuple_elem_callable_abis=tuple_elem_callable_abis,
+            )
         return value
 
     def _list_element_needs_value_retain(self, hir_type) -> bool:
@@ -263,6 +304,7 @@ class ListContainerCodegenMixin:
             list_type,
             "list_retain",
             elem_callable_abi=getattr(source_var, "list_elem_callable_abi", None),
+            elem_tuple_elem_callable_abis=getattr(source_var, "list_elem_tuple_elem_callable_abis", None),
         )
 
     def _emit_list_copy_value(
@@ -272,12 +314,14 @@ class ListContainerCodegenMixin:
         name: str,
         *,
         elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ll.Value:
         return self._clone_list_with_retained_values(
             list_ptr,
             list_type.inner,
             name,
             elem_callable_abi=elem_callable_abi,
+            elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
         )
 
     def _retain_list_elements_in_place(
@@ -287,6 +331,7 @@ class ListContainerCodegenMixin:
         name: str,
         *,
         elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         if not self._list_element_needs_value_retain(elem_hir_type):
             return
@@ -299,9 +344,14 @@ class ListContainerCodegenMixin:
             length,
             get_fn,
             elem_hir_type,
-            self._llvm_list_elem_type(elem_hir_type, clean_callable=elem_callable_clean),
+            self._llvm_list_elem_type(
+                elem_hir_type,
+                clean_callable=elem_callable_clean,
+                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+            ),
             name,
             clean_callable=elem_callable_clean,
+            tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
         )
 
     def _clone_list_with_retained_values(
@@ -311,9 +361,14 @@ class ListContainerCodegenMixin:
         name: str,
         *,
         elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ll.Value:
         elem_callable_clean = elem_callable_abi == "clean"
-        elem_type = self._llvm_list_elem_type(elem_hir_type, clean_callable=elem_callable_clean)
+        elem_type = self._llvm_list_elem_type(
+            elem_hir_type,
+            clean_callable=elem_callable_clean,
+            tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+        )
         create = self._llvm_module.get_global("cy_list_create")
         clone = self._builder.call(create, [
             ll.Constant(self._int64, self._abi_sizeof(elem_type)),
@@ -330,6 +385,7 @@ class ListContainerCodegenMixin:
             elem_type,
             name,
             clean_callable=elem_callable_clean,
+            tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
         )
         return clone
 
@@ -343,6 +399,7 @@ class ListContainerCodegenMixin:
         name: str,
         *,
         clean_callable: bool = False,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         current_func = self._builder.function
         cond_block = current_func.append_basic_block(f"{name}_cond")
@@ -365,6 +422,7 @@ class ListContainerCodegenMixin:
             elem,
             elem_hir_type,
             clean_callable=clean_callable,
+            tuple_elem_callable_abis=tuple_elem_callable_abis,
         )
         self._builder.store(retained, elem_ptr)
         next_idx = self._builder.add(idx, ll.Constant(self._int64, 1), name=f"{name}_next_idx")
@@ -384,6 +442,7 @@ class ListContainerCodegenMixin:
         name: str,
         *,
         clean_callable: bool = False,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         current_func = self._builder.function
         cond_block = current_func.append_basic_block(f"{name}_cond")
@@ -406,6 +465,7 @@ class ListContainerCodegenMixin:
             elem,
             elem_hir_type,
             clean_callable=clean_callable,
+            tuple_elem_callable_abis=tuple_elem_callable_abis,
         )
         self._emit_list_append(clone, retained, elem_type)
         next_idx = self._builder.add(idx, ll.Constant(self._int64, 1), name=f"{name}_next_idx")

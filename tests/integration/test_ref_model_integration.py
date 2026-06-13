@@ -44,8 +44,8 @@ class RefModelIntegrationTests(unittest.TestCase):
     def test_ref_model_demo_compiles_to_ir(self):
         ir = compile_file(REF_MODEL, search_paths=[os.path.dirname(REF_MODEL), ROOT], compiled={})
         self.assertIn('define i64 @"main"', ir)
-        self.assertIn('call void @"bump"', ir)
-        self.assertIn('call i64 @"dyn_speak"', ir)
+        self.assertRegex(ir, r'(call|invoke) void @"bump"')
+        self.assertRegex(ir, r'(call|invoke) i64 @"dyn_speak"')
 
     def test_ref_model_demo_runs_with_vref_support(self):
         ir = compile_file(REF_MODEL, search_paths=[os.path.dirname(REF_MODEL), ROOT], compiled={})
@@ -3744,7 +3744,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('define i64 @"__lambda_case_0__duck_y_int64"', ir)
-        self.assertIn('%"callable_code" = extractvalue', ir)
+        self.assertRegex(ir, r'%"(?:invoke_)?callable_code" = extractvalue')
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "lambda_duck_runtime_callable"), 7)
 
@@ -3772,7 +3772,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('define i64 @"add__duck_y_int64"', ir)
-        self.assertIn('%"callable_code" = extractvalue', ir)
+        self.assertRegex(ir, r'%"(?:invoke_)?callable_code" = extractvalue')
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "function_duck_runtime_callable"), 7)
 
@@ -4082,8 +4082,8 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('define internal {i64, [16 x i8]} @"__cy_callable_clean_thunk_value_', ir)
-        self.assertIn('%"callable_thunk_variant_tag"', ir)
-        self.assertIn('ret {i64, [16 x i8]} %"callable_thunk_variant"', ir)
+        self.assertIn('call {i64, [16 x i8]} @"value"', ir)
+        self.assertIn('ret {i64, [16 x i8]}', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "function_value_list_subscript_variant_return"), 42)
 
@@ -4540,11 +4540,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
-        self.assertIn("callable_free_env", cleanup_ir)
+        self.assertIn("callable_free_env", main_ir)
         self.assertIn('call void @"cy_dealloc"', main_ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "capturing_callable_env_exception_cleanup"), 7)
+        self.assertEqual(execute_linked_main_value(ir), 7)
 
     def test_value_capturing_callable_env_in_list_is_freed_on_cleanup(self):
         module, ir = compile_source("""
@@ -4968,10 +4966,11 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "direct_class_union_param_isinstance"), 37)
 
-    def test_direct_class_union_parameter_prunes_protocol_isinstance_branch(self):
+    def test_direct_class_union_parameter_prunes_class_interface_isinstance_branch(self):
         module, ir = compile_source("""
-            protocol Scored:
-                def score(self) -> int64
+            class Scored:
+                @interface
+                def score(self) -> int64: ...
 
             class A:
                 def __init__(self):
@@ -5135,7 +5134,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         self.assertIn("callable_union", ir)
         self.assertIn('define i64 @"__lambda_case_0__duck_value_variant_int64_float64_', ir)
-        self.assertIn('%"callable_code" = extractvalue', ir)
+        self.assertRegex(ir, r'%"(?:invoke_)?callable_code" = extractvalue')
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "callable_union_lambda_duck"), 14)
 

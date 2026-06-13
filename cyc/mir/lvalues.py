@@ -20,7 +20,7 @@ class LvalueLoweringMixin:
         return False
 
     def _lower_slice_subscript(self, expr: HirSubscript) -> tuple[MirVar, Any]:
-        obj_type = self._canonical_type(expr.obj.resolved_type)
+        obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
         if not isinstance(obj_type, HirListType):
             raise TypeError(f"Slice subscript is not supported for {obj_type}")
         list_var, _ = self._lower_expr(expr.obj)
@@ -92,7 +92,7 @@ class LvalueLoweringMixin:
         return v
 
     def _lower_slice_assign(self, target: HirSubscript, value: MirVar) -> bool:
-        obj_type = self._canonical_type(target.obj.resolved_type)
+        obj_type = self._canonical_type(self._expr_storage_type_hint(target.obj))
         if not isinstance(obj_type, HirListType):
             return False
         idx = target.index
@@ -113,8 +113,8 @@ class LvalueLoweringMixin:
         ))
         return True
 
-    def _lower_lvalue_addr(self, expr: HirExpression) -> MirVar:
-        narrowed = self._match_narrowed_expr_var(expr)
+    def _lower_lvalue_addr(self, expr: HirExpression, *, use_narrowing: bool = True) -> MirVar:
+        narrowed = self._match_narrowed_expr_var(expr) if use_narrowing else None
         if narrowed is not None:
             return narrowed
 
@@ -142,7 +142,7 @@ class LvalueLoweringMixin:
                 obj_var = narrowed_obj
             else:
                 obj_var = None
-            obj_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
+            obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
             if obj_var is not None:
                 pass
             elif self._is_lowerable_lvalue_expr(expr.obj) and isinstance(obj_type, HirUnresolvedType):
@@ -162,6 +162,11 @@ class LvalueLoweringMixin:
                 field_type,
             ):
                 gep_var.callable_abi = "clean"
+            gep_var.tuple_elem_callable_abis = self._class_field_clean_callable_tuple_abis(
+                self._class_hint_for_expr(expr.obj),
+                expr.name,
+                field_type,
+            )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.GEP, dest=gep_var,
                 lhs=MirOperand(kind='var', value=obj_var),
@@ -209,7 +214,7 @@ class LvalueLoweringMixin:
             obj_var, _ = self._lower_expr(expr.obj)
             idx_var, _ = self._lower_expr(expr.index)
             return self._emit_sequence_protocol_getitem_addr(obj_var, idx_var, resolved_getitem)
-        obj_type = self._canonical_type(expr.obj.resolved_type)
+        obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
         if isinstance(obj_type, HirRefType):
             ptr_var, _ = self._lower_expr(expr.obj)
             idx_var, _ = self._lower_expr(expr.index)
@@ -251,6 +256,7 @@ class LvalueLoweringMixin:
             elem_addr = self._current_func.new_var("list_elem")
             elem_addr.type = obj_type.inner
             elem_addr.callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
+            elem_addr.tuple_elem_callable_abis = getattr(obj_var, "list_elem_tuple_elem_callable_abis", None)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_GET_ADDR,
                 dest=elem_addr,
@@ -259,6 +265,7 @@ class LvalueLoweringMixin:
                     "elem_type": obj_type.inner,
                     "index": idx_var,
                     "elem_callable_abi": getattr(obj_var, "list_elem_callable_abi", None),
+                    "elem_tuple_elem_callable_abis": getattr(obj_var, "list_elem_tuple_elem_callable_abis", None),
                 }),
             ))
             return elem_addr
@@ -269,6 +276,7 @@ class LvalueLoweringMixin:
             value_addr = self._current_func.new_var("dict_value")
             value_addr.type = obj_type.value
             value_addr.callable_abi = getattr(obj_var, "dict_value_callable_abi", None)
+            value_addr.tuple_elem_callable_abis = getattr(obj_var, "dict_value_tuple_elem_callable_abis", None)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.DICT_GET_ADDR,
                 dest=value_addr,
@@ -278,6 +286,7 @@ class LvalueLoweringMixin:
                     "value_type": obj_type.value,
                     "key": key_var,
                     "value_callable_abi": getattr(obj_var, "dict_value_callable_abi", None),
+                    "value_tuple_elem_callable_abis": getattr(obj_var, "dict_value_tuple_elem_callable_abis", None),
                 }),
             ))
             return value_addr

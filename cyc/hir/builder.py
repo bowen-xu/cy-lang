@@ -23,8 +23,6 @@ from cyc.hir.nodes import (
     HirGenericParam,
     HirDecorator,
     HirAssociatedTypeDecl,
-    HirProtocol,
-    HirProtocolMethod,
     PrimitiveKind,
 )
 
@@ -334,29 +332,6 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
     # Classes
     # ============================================================
 
-    def visitProtocol_def(self, ctx) -> HirProtocol:
-        name = self._name_text(ctx, 0)
-        generics = self._visit_generic_params(ctx.generic_params()) if ctx.generic_params() else []
-        base_types = ctx.type_expr()
-        if base_types and not isinstance(base_types, list):
-            base_types = [base_types]
-        parsed_bases = [self._visit_type(t) for t in base_types] if base_types else []
-        associated_types = []
-        methods = []
-        for member in ctx.protocol_block().protocol_member():
-            associated_type = self._visit_associated_type_member(member)
-            if associated_type is not None:
-                associated_types.append(associated_type)
-            else:
-                methods.append(self._visit_protocol_member(member))
-        return HirProtocol(
-            name=name,
-            generic_params=generics,
-            base_types=parsed_bases,
-            associated_types=associated_types,
-            methods=methods,
-        )
-
     def _visit_associated_type_member(self, ctx) -> HirAssociatedTypeDecl | None:
         decl_ctx = ctx.associated_type_decl() if hasattr(ctx, "associated_type_decl") else ctx
         if decl_ctx is None:
@@ -365,19 +340,6 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
         return HirAssociatedTypeDecl(
             name=decl_ctx.NAME().getText(),
             type_annotation=self._visit_type(type_expr) if type_expr else None,
-        )
-
-    def _visit_protocol_member(self, ctx) -> HirProtocolMethod:
-        name = self._name_text(ctx, 0)
-        generics = self._visit_generic_params(ctx.generic_params()) if ctx.generic_params() else []
-        ret_type = self._visit_return_type(ctx.return_type()) if ctx.return_type() else None
-        body = self._visit_block(ctx.block()) if ctx.block() else []
-        return HirProtocolMethod(
-            name=name,
-            generic_params=generics,
-            params=self._visit_params(ctx.params()),
-            return_type=ret_type,
-            body=body,
         )
 
     def visitClass_def(self, ctx: CyParser.Class_defContext) -> HirClass:

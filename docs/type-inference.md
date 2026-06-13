@@ -61,7 +61,7 @@ class TypeInferrer(
 | 文件 | 主要职责 |
 | --- | --- |
 | `type_inference.py` | `TypeInferrer` 主入口、全局状态初始化、顶层声明遍历 |
-| `type_checks.py` | `_resolve_type`、`_check_assignable`、类型别名/primitive/容器/引用/协议/变体兼容检查 |
+| `type_checks.py` | `_resolve_type`、`_check_assignable`、类型别名/primitive/容器/引用/class interface/变体兼容检查 |
 | `expressions.py` | `_infer_expr` 主表达式分发、literal、二元/一元运算 |
 | `expression_forms.py` | attr/subscript/ref/cref/vref/new/list/dict/set/tuple 等具体表达式形式 |
 | `statements.py` | return、assignment、if/while/for/try/match 等语句分发 |
@@ -75,7 +75,7 @@ class TypeInferrer(
 | `flow.py` | definite assignment、分支状态合并、`isinstance` narrowing |
 | `loops.py` | `for` 目标变量类型推断，range/list/dict/set/tuple/protocol iterator |
 | `builtin_calls.py` | `range`、`len`、`iter`、`enumerate`、`alloc`、`dealloc` 等 builtin 调用 |
-| `protocol.py` | protocol 满足性、protocol storage/coercion、runtime vref 支持 |
+| `protocol.py` | class interface/hard Protocol 满足性、closed interface surface、runtime `vref` 支持 |
 | `variant.py` | `variant`/`union` 相关 boxing、member selection、narrowing |
 
 ## 总体状态
@@ -92,7 +92,7 @@ class TypeInferrer(
 - 构造调用：类名调用、type object 调用、类型别名构造。
 - 容器类型：`list[T]`、`dict[K, V]`、`set[T]`、`tuple[...]`、`array[T, N]`。
 - 引用类型：`ref[T]`、`cref[T]`、`vref[T]`、`uref`。
-- 协议类型：结构化 protocol 检查、protocol storage type、runtime `vref[Protocol]`。
+- class interface：`@interface` closed surface、hard `Protocol` requirement 检查、runtime `vref[Interface]`。
 - union/variant：赋值兼容、boxing、`isinstance`/`match` narrowing。
 - overload resolution：按参数类型选择函数候选。
 - 泛型/模板函数：调用点生成单态化实例。
@@ -109,11 +109,11 @@ class TypeInferrer(
 ```python
 def infer(self, module: HirModule):
     reset internal state
-    collect class/type alias/protocol bindings
+    collect class/type alias/class-interface bindings
     resolve top-level type aliases
     infer each top-level declaration
-    check explicit protocol implementations
-    cache protocol runtime classes
+    check hard Protocol/interface requirements
+    cache runtime interface classes
     infer generated monomorphized function instances
     return module
 ```
@@ -140,7 +140,7 @@ def infer(self, module: HirModule):
    - `_assigned`
 5. 先解析类型别名。
 6. 遍历 `module.declarations`，调用 `_infer_decl()`。
-7. 类推断完成后，检查显式 protocol 实现。
+7. 类推断完成后，检查 hard Protocol / interface requirement。
 8. 推断过程中生成的单态化函数会放入 `_mono_instances`，最后逐个推断并追加进 `module.declarations`。
 
 ## 状态字段
@@ -160,7 +160,7 @@ def infer(self, module: HirModule):
 | `_current_function` | 当前正在推断的函数 |
 | `_classes` | 当前模块可见类名到 `HirClass` 的映射 |
 | `_type_aliases` | 当前模块可见类型别名映射 |
-| `_protocols` | 当前模块可见 protocol 映射 |
+| `_protocols` | 当前模块可见的 legacy/internal protocol carrier 映射；新 surface 主要来自 class interface |
 | `_grounding` | 当前模块可见的 primitive/builtin grounding |
 | `_mono_instances` | 推断过程中生成的单态化函数 |
 | `_match_narrowing_stack` | `isinstance`/`match` 分支里的临时类型收窄环境 |
@@ -747,20 +747,19 @@ float64.__truncdiv__(...) -> ...
 
 这些调用通常不是普通用户函数调用，而是有特殊类型规则和 lowering metadata。
 
-## 协议和 runtime vref
+## class interface 和 runtime vref
 
-协议逻辑在 `protocol.py`。
+interface/vref 逻辑主要在 `protocol.py`，文件名仍沿用早期实现命名；用户可见 surface 已迁移到 `class` + `@interface`，hard contract 使用 `class Interface(Protocol)`。
 
 当前类型推断支持：
 
-- class 是否满足 protocol。
-- 显式 protocol impl 检查。
-- protocol storage type 转换。
-- protocol 参数/返回值 coercion。
-- `vref[Protocol]` 的 runtime 支持检查。
-- protocol 方法调用的返回类型推断。
+- class 是否满足 soft interface 或 hard Protocol requirement。
+- `@interface` closed ABI 签名检查；普通函数/方法注解仍是约束语义。
+- `vref[Interface]` 的 runtime 支持检查。
+- interface method 调用的返回类型推断。
+- soft interface 缺失 implementation 时的 trap slot；hard Protocol 缺失 implementation 时在 concrete actual 边界报错。
 
-赋值到 protocol 类型时，不是简单名义类型相等，而是检查 class 是否满足 protocol 的结构要求。
+普通类型注解是类型约束：`x: Interface` 约束实参/值满足该 class interface，并不等价于 `vref[Interface]` storage。只有显式写 `vref[Interface]` 时，值才进入带 vtable 的动态边界。
 
 ## variant/union 与 narrowing
 

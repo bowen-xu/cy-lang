@@ -12,6 +12,18 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 class ExpressionHelperMixin:
     """Provide expression utility helpers used across MIR lowering mixins."""
 
+    def _expr_storage_type_hint(self, expr: HirExpression):
+        typ = getattr(expr, "resolved_type", None)
+        if typ is not None:
+            return typ
+        if isinstance(expr, HirNameRef):
+            resolved = getattr(expr, "resolved_def", None)
+            typ = getattr(resolved, "resolved_type", None) or getattr(resolved, "type_annotation", None)
+            if typ is not None:
+                expr.resolved_type = typ
+                return typ
+        return None
+
     def _tuple_literal_callable_abis(
         self,
         expr: HirTupleLiteral,
@@ -47,6 +59,24 @@ class ExpressionHelperMixin:
         value_type = self._canonical_type(dict_type.value)
         return "clean" if isinstance(value_type, HirFuncType) else None
 
+    def _list_elem_tuple_callable_abis_for_clean_signature(
+        self,
+        list_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return None
+        return self._tuple_type_callable_abis_for_clean_signature(list_type.inner)
+
+    def _dict_value_tuple_callable_abis_for_clean_signature(
+        self,
+        dict_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        dict_type = self._canonical_type(dict_type)
+        if not isinstance(dict_type, HirDictType):
+            return None
+        return self._tuple_type_callable_abis_for_clean_signature(dict_type.value)
+
     def _expr_lowers_to_clean_callable(self, expr: HirExpression | None) -> bool:
         if expr is None:
             return False
@@ -74,6 +104,15 @@ class ExpressionHelperMixin:
             and self._type_contains_runtime_callable_storage(expected_type)
         )
         if not force_legacy and not (allow_clean_callable and isinstance(expected_type, HirFuncType)):
+            if allow_clean_callable and isinstance(expected_type, HirTupleType):
+                expected_tuple_abis = self._tuple_type_callable_abis_for_clean_signature(expected_type)
+                if expected_tuple_abis is not None:
+                    tuple_stack = getattr(self, "_expected_tuple_elem_callable_abis_stack", [])
+                    self._expected_tuple_elem_callable_abis_stack = [*tuple_stack, expected_tuple_abis]
+                    try:
+                        return self._lower_expr(expr)
+                    finally:
+                        self._expected_tuple_elem_callable_abis_stack = tuple_stack
             return self._lower_expr(expr)
         expected_stack = getattr(self, "_expected_clean_callable_type_stack", [])
         legacy_stack = getattr(self, "_force_legacy_callable_value_stack", [])

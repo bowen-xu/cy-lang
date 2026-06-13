@@ -92,9 +92,9 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn('define i64* @"Seq____getitem__"({i64}* %"self", i64 %"index")', ir)
-        self.assertIn('invoke i64* @"Seq____getitem__"', ir)
-        self.assertNotIn('define i64* @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index")', ir)
+        self.assertIn('invoke i64 @"Seq____getitem__"', ir)
+        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "sequence_cref_getitem_value"), 25)
 
@@ -628,7 +628,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "vref_sequence_membership"), 11)
 
     def test_vref_sequence_membership_getitem_exception_can_be_caught(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class BaseSeq:
                 def __init__(self):
                     pass
@@ -662,8 +662,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "vref_sequence_membership_exception"), 7)
+        self.assertEqual(result.returncode, 7)
 
     def test_class_sequence_for_handles_getitem_exception(self):
         ir, result = compile_source_to_executable_result("""
@@ -1253,7 +1252,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 21)
 
     def test_for_loop_can_iterate_vref_iterator_protocol(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class BaseIter:
                 def __init__(self):
                     pass
@@ -1287,11 +1286,10 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "vref_iterator_protocol"), 6)
+        self.assertEqual(result.returncode, 6)
 
     def test_iter_builtin_can_save_vref_iterator_protocol_object(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class BaseIter:
                 def __init__(self):
                     pass
@@ -1327,11 +1325,10 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('__cy_vref_wrap_ChildIter_as_BaseIter_BaseIter____iter__', ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "iter_builtin_vref_iterator_protocol"), 6)
+        self.assertEqual(result.returncode, 6)
 
     def test_saved_vref_iterator_protocol_object_can_be_enumerated(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class BaseIter:
                 def __init__(self):
                     pass
@@ -1367,8 +1364,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('__cy_vref_wrap_ChildIter_as_BaseIter_BaseIter____next__', ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "saved_vref_iterator_protocol_enumerate"), 12)
+        self.assertEqual(result.returncode, 12)
 
     def test_for_loop_can_iterate_cref_iterator_protocol(self):
         ir, result = compile_source_to_executable_result("""
@@ -1432,7 +1428,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 6)
 
     def test_vref_sequence_getitem_exception_can_be_caught(self):
-        module, ir = compile_source("""
+        ir, result = compile_source_to_executable_result("""
             class BaseSeq:
                 def __init__(self):
                     pass
@@ -1467,5 +1463,4 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "vref_sequence_exception"), 30)
+        self.assertEqual(result.returncode, 30)

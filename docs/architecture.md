@@ -146,7 +146,7 @@ NameResolver
 - `if`、`while`、`for`、`break`、`continue` lowering。
 - tuple、class field、method call 的基础 lowering。
 - RAII destructor 调用的基础插入。
-- primitive operator lowering 到 grounded support calls。
+- primitive operator lowering 到 grounded calls；其中 arithmetic / comparison / bitwise / shift 等 inline primitive 会生成 internal `alwaysinline` LLVM body，不作为 external runtime support fallback。
 
 primitive arithmetic 当前在 `MirLowerer._primitive_binop_target()` 中查 grounding，并生成 `Opcode.CALL`，例如：
 
@@ -157,7 +157,7 @@ u16 // i8 -> _truncdiv_uint16_int8
 f64 / f32 -> _div_float64_float32
 ```
 
-`Opcode.ADD/SUB/MUL/DIV` 仍存在，用于内部临时值、未迁移路径或非当前 primitive grounding 范围的操作。
+`Opcode.ADD/SUB/MUL/DIV` 仍存在，用于内部临时值、inline builtin body 内部、未迁移路径或非当前 primitive grounding 范围的操作。新增用户可见 primitive operator 语义时，默认路径应是 overload / grounding -> MIR `CALL` -> internal always-inline body，而不是直接落 numeric opcode。
 
 ### Stage 6: LLVM Codegen
 
@@ -175,19 +175,25 @@ f64 / f32 -> _div_float64_float32
 - 将 `Opcode.CALL` 翻译成 LLVM `call`。
 - 处理 primitive/type 到 LLVM type 的映射。
 
-grounded function declarations 来自：
+grounded runtime declarations 和 inline primitive definitions 都来自：
 
 ```python
 cyc.grounding.grounding_space.all_grounded_functions()
 ```
 
-典型输出：
+典型输出分两类。runtime support function 保持 external declaration，例如：
 
 ```llvm
-declare i16 @"_add_int8_int16"(i8, i16)
-declare double @"_div_int16_uint8"(i16, i8)
 declare void @"_print"({i8*, i64})
 ```
+
+`GroundedFunction(kind=INLINE_PRIMITIVE, inline_policy=ALWAYS)` 不声明为 external runtime symbol，而是生成 internal always-inline body，例如：
+
+```llvm
+define internal i16 @"_add_int8_int16"(i8 %lhs, i16 %rhs) alwaysinline ...
+```
+
+O1/O2/O3 后，`cyc/optimization.py` 的 residual checker 会拒绝任何仍引用这些 inline primitive symbol 的 call / invoke / declaration。
 
 ### Stage 7: Native Support LLVM IR
 

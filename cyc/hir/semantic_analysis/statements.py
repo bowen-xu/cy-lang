@@ -1,5 +1,6 @@
 """Statement inference for HIR type analysis."""
 
+from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.nodes import *
 
 
@@ -18,6 +19,13 @@ class StatementInferenceMixin:
                     stmt.value = self._infer_storage_expr(stmt.value, return_hint_type)
                 else:
                     self._infer_expr(stmt.value)
+                if (
+                    return_hint_type
+                    and self._is_variant_target(return_hint_type)
+                    and not isinstance(stmt.value, HirVariantConsExpr)
+                    and not getattr(self, "_current_return_closed_abi", False)
+                ):
+                    stmt.value = self._box_variant_expr(return_hint_type, stmt.value)
                 if self._infer_current_return_type and self._current_return_type is None:
                     if self._is_none_type(stmt.value.resolved_type):
                         self._infer_current_return_none_seen = True
@@ -38,7 +46,11 @@ class StatementInferenceMixin:
                         self._check_protocol_return_value(protocol_return, stmt.value)
                         stmt.value = self._coerce_protocol_value(protocol_return, stmt.value)
                     if getattr(self, "_current_return_closed_abi", False):
-                        reason = self._closed_interface_value_mismatch(self._current_return_type, stmt.value.resolved_type)
+                        return_type = self._resolve_type(self._current_return_type)
+                        closed_actual_type = stmt.value.resolved_type
+                        if isinstance(return_type, HirVariantType) and isinstance(stmt.value, HirVariantConsExpr):
+                            closed_actual_type = stmt.value.value.resolved_type
+                        reason = self._closed_interface_value_mismatch(self._current_return_type, closed_actual_type)
                         if reason is not None:
                             if reason.startswith("by-value class interface parameters require"):
                                 reason = reason.replace("parameters", "values", 1)
@@ -48,9 +60,8 @@ class StatementInferenceMixin:
                             source_name = source_name or getattr(getattr(self, "_current_function", None), "name", "<function>")
                             raise self._type_error_cls(
                                 f"Interface method {source_name} return type has closed ABI type {self._current_return_type}; "
-                                f"got {stmt.value.resolved_type}: {reason}"
+                                f"got {closed_actual_type}: {reason}"
                             )
-                        return_type = self._resolve_type(self._current_return_type)
                         value_type = self._resolve_type(stmt.value.resolved_type)
                         if isinstance(return_type, HirVariantType) and (
                             isinstance(stmt.value, HirVariantConsExpr)
@@ -58,6 +69,7 @@ class StatementInferenceMixin:
                         ):
                             stmt.value = self._box_closed_interface_variant_expr(return_type, stmt.value)
                     stmt.value = self._coerce_storage_value(stmt.value, self._current_return_type)
+                    self._check_vref_return_does_not_escape_local(stmt.value)
                     self._check_function_value_runtime_escape(self._current_return_type, stmt.value, context="return")
                     self._check_assignable(self._current_return_type, stmt.value.resolved_type)
             else:
@@ -93,26 +105,59 @@ class StatementInferenceMixin:
         elif isinstance(stmt, HirFunction):
             self._infer_function(stmt)
 
+    def _check_vref_return_does_not_escape_local(self, expr: HirExpression) -> None:
+        if not isinstance(self._resolve_type(getattr(expr, "resolved_type", None)), HirVrefType):
+            return
+        if not isinstance(expr, HirVrefExpr):
+            return
+        target = expr.target
+        if isinstance(target, HirNameRef) and isinstance(getattr(target, "resolved_def", None), HirVarDecl):
+            target_type = self._resolve_type(getattr(target, "resolved_type", None))
+            if isinstance(target_type, (HirRefType, HirCrefType)):
+                return
+            current = getattr(self, "_current_function", None)
+            if self._vref_return_targets_current_self(target):
+                return
+            scope = getattr(current, "scope", None)
+            if scope is not None and scope.lookup_local(target.name) is target.resolved_def:
+                raise self._type_error_cls("Cannot return vref to local value")
+
+    def _vref_return_targets_current_self(self, target: HirNameRef) -> bool:
+        if target.name != "self":
+            return False
+        current = getattr(self, "_current_function", None)
+        params = getattr(current, "params", []) if current is not None else []
+        if not params or params[0].name != "self":
+            return False
+        resolved = getattr(target, "resolved_def", None)
+        if resolved is params[0]:
+            return True
+        return getattr(resolved, "name", None) == "self"
+
     def _infer_assignment(self, stmt: HirAssign) -> None:
         self._infer_expr(stmt.value)
         stmt.target = self._normalize_lvalue_candidate(stmt.target)
         if isinstance(stmt.target, HirNameRef):
             self._check_writable_target(stmt.target)
             stmt.value = self._infer_name_assignment(stmt.target, stmt.value)
+            self._invalidate_match_narrowing_for_name_assignment(stmt.target)
             self._resolve_class_assignment(stmt)
         elif isinstance(stmt.target, HirTupleLiteral):
             self._infer_tuple_assignment(stmt.target, stmt.value)
         elif isinstance(stmt.target, HirAttr):
             self._check_writable_target(stmt.target)
             stmt.value = self._infer_attr_assignment(stmt.target, stmt.value)
+            self._invalidate_match_narrowing_for_assignment_target(stmt.target)
             self._resolve_class_assignment(stmt)
         elif isinstance(stmt.target, HirCall):
             self._check_writable_target(stmt.target)
             self._infer_expr(stmt.target)
+            self._invalidate_match_narrowing_for_assignment_target(stmt.target)
             self._resolve_class_assignment(stmt)
         elif isinstance(stmt.target, HirSubscript):
             self._check_writable_target(stmt.target)
             stmt.value = self._infer_subscript_assignment(stmt.target, stmt.value)
+            self._invalidate_match_narrowing_for_assignment_target(stmt.target)
             self._resolve_class_assignment(stmt)
         else:
             self._check_writable_target(stmt.target)
@@ -134,6 +179,24 @@ class StatementInferenceMixin:
         self._assigned.add(target_expr.name)
         self._mark_ref_reassigned(target_expr.name)
         return value
+
+    def _invalidate_match_narrowing_for_name_assignment(self, target_expr: HirNameRef) -> None:
+        key = match_expr_key(target_expr)
+        if key is None:
+            return
+        target = target_expr.resolved_def
+        if not isinstance(target, HirVarDecl) or target.resolved_type is None:
+            return
+        self._match_narrowing_stack.append({key: self._resolve_type(target.resolved_type)})
+
+    def _invalidate_match_narrowing_for_assignment_target(self, target: HirExpression) -> None:
+        key = match_expr_key(target)
+        if key is None:
+            return
+        target_type = self._resolve_type(getattr(target, "resolved_type", None))
+        if target_type is None:
+            return
+        self._match_narrowing_stack.append({key: target_type})
 
     def _infer_attr_assignment(self, target: HirAttr, value: HirExpression) -> HirExpression:
         declared_type = getattr(target, "_declared_target_type", None)
@@ -232,6 +295,12 @@ class StatementInferenceMixin:
             target.resolved_type = value.resolved_type
             return value
         self._infer_expr(target)
+        if isinstance(obj_type, HirListType):
+            target.resolved_type = obj_type.inner
+        elif isinstance(obj_type, HirArrayType):
+            target.resolved_type = obj_type.inner
+        elif isinstance(obj_type, HirDictType):
+            target.resolved_type = obj_type.value
         if getattr(target, "resolved_func", None) is not None:
             getitem_return = self._resolve_type(target.resolved_func.return_type)
             if not isinstance(getitem_return, HirRefType):

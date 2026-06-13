@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.nodes import *
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -27,7 +28,30 @@ class AssignmentLoweringMixin:
         if direct_ctor:
             return
 
-        val, val_type = self._lower_expr(stmt.value)
+        value_expected_type = None
+        value_allow_clean_callable = True
+        if isinstance(stmt.target, HirSubscript) and not self._is_slice_assignment_target(stmt.target):
+            target_obj_type = self._canonical_type(self._expr_storage_type_hint(stmt.target.obj))
+            if isinstance(target_obj_type, HirListType):
+                value_expected_type = target_obj_type.inner
+                value_allow_clean_callable = (
+                    isinstance(self._canonical_type(target_obj_type.inner), HirFuncType)
+                    or self._tuple_type_callable_abis_for_clean_signature(target_obj_type.inner) is not None
+                )
+            elif isinstance(target_obj_type, HirDictType):
+                value_expected_type = target_obj_type.value
+                value_allow_clean_callable = (
+                    isinstance(self._canonical_type(target_obj_type.value), HirFuncType)
+                    or self._tuple_type_callable_abis_for_clean_signature(target_obj_type.value) is not None
+                )
+        if value_expected_type is not None:
+            val, val_type = self._lower_expr_with_callable_abi_context(
+                stmt.value,
+                expected_type=value_expected_type,
+                allow_clean_callable=value_allow_clean_callable,
+            )
+        else:
+            val, val_type = self._lower_expr(stmt.value)
         if isinstance(stmt.target, HirTupleLiteral):
             self._lower_tuple_destructure(stmt, val, val_type)
             return
@@ -39,11 +63,12 @@ class AssignmentLoweringMixin:
                 if self._lower_slice_assign(stmt.target, val):
                     return
                 raise TypeError("slice assignment currently requires list[T] or a resolved __setitem__(slice, value)")
-            target_obj_type = self._canonical_type(stmt.target.obj.resolved_type)
+            target_obj_type = self._canonical_type(self._expr_storage_type_hint(stmt.target.obj))
             if isinstance(target_obj_type, HirDictType):
                 dict_var, _ = self._lower_expr(stmt.target.obj)
                 key_var, _ = self._lower_expr(stmt.target.index)
                 value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
+                value_tuple_elem_callable_abis = getattr(dict_var, "dict_value_tuple_elem_callable_abis", None)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.DICT_SET,
                     lhs=MirOperand(kind='var', value=dict_var),
@@ -53,6 +78,7 @@ class AssignmentLoweringMixin:
                         "key": key_var,
                         "value": val,
                         "value_callable_abi": value_callable_abi,
+                        "value_tuple_elem_callable_abis": value_tuple_elem_callable_abis,
                     }),
                 ))
                 return
@@ -64,6 +90,7 @@ class AssignmentLoweringMixin:
                     stmt.target.resolved_type,
                     cleanup_existing=not getattr(stmt, "_class_field_initializer", False),
                 )
+                self._invalidate_match_narrowing_for_assignment_target(stmt.target, elem_addr)
                 return
             raise TypeError("subscript assignment target is not addressable")
         if isinstance(stmt.target, HirAttr):
@@ -98,6 +125,19 @@ class AssignmentLoweringMixin:
                     lhs=MirOperand(kind='var', value=val),
                     rhs=MirOperand(kind='var', value=alloc),
                 ))
+                self._invalidate_match_narrowing_for_name_assignment(stmt.target, alloc)
+
+    def _invalidate_match_narrowing_for_name_assignment(self, target: HirNameRef, alloc: MirVar) -> None:
+        key = match_expr_key(target)
+        if key is None:
+            return
+        self._match_narrowing_stack.append({key: alloc})
+
+    def _invalidate_match_narrowing_for_assignment_target(self, target: HirExpression, addr: MirVar) -> None:
+        key = match_expr_key(target)
+        if key is None:
+            return
+        self._match_narrowing_stack.append({key: None})
 
     def _mark_constructor_self_field_initializer(self, stmt: HirAssign) -> None:
         initialized_stack = getattr(self, "_constructor_initialized_fields_stack", None)
@@ -219,7 +259,7 @@ class AssignmentLoweringMixin:
         if isinstance(target, HirNameRef):
             return self._assign_target_alloc(target)
         if isinstance(target, HirAttr):
-            return self._lower_lvalue_addr(target)
+            return self._lower_lvalue_addr(target, use_narrowing=False)
         if isinstance(target, HirCall) and len(target.args) == 0:
             ref_var, _ = self._lower_expr(target.callee)
             return ref_var
@@ -243,16 +283,19 @@ class AssignmentLoweringMixin:
                 lhs=MirOperand(kind='var', value=val),
                 rhs=MirOperand(kind='var', value=alloc),
             ))
+            self._invalidate_match_narrowing_for_assignment_target(target, alloc)
             return
 
         if isinstance(target, HirAttr):
-            addr = self._lower_lvalue_addr(target)
+            addr = self._lower_lvalue_addr(target, use_narrowing=False)
             self._store_to_addr(addr, val, target.resolved_type, cleanup_existing=cleanup_existing)
+            self._invalidate_match_narrowing_for_assignment_target(target, addr)
             return
 
         if isinstance(target, HirCall) and len(target.args) == 0:
             ref_var, _ = self._lower_expr(target.callee)
             self._store_to_addr(ref_var, val, target.resolved_type, cleanup_existing=cleanup_existing)
+            self._invalidate_match_narrowing_for_assignment_target(target, ref_var)
             return
 
         if isinstance(target, HirSubscript):
@@ -263,11 +306,12 @@ class AssignmentLoweringMixin:
                 if self._lower_slice_assign(target, val):
                     return
                 raise TypeError("slice assignment currently requires list[T] or a resolved __setitem__(slice, value)")
-            obj_type = self._canonical_type(target.obj.resolved_type)
+            obj_type = self._canonical_type(self._expr_storage_type_hint(target.obj))
             if isinstance(obj_type, HirDictType):
                 dict_var, _ = self._lower_expr(target.obj)
                 key_var, _ = self._lower_expr(target.index)
                 value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
+                value_tuple_elem_callable_abis = getattr(dict_var, "dict_value_tuple_elem_callable_abis", None)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.DICT_SET,
                     lhs=MirOperand(kind='var', value=dict_var),
@@ -277,12 +321,14 @@ class AssignmentLoweringMixin:
                         "key": key_var,
                         "value": val,
                         "value_callable_abi": value_callable_abi,
+                        "value_tuple_elem_callable_abis": value_tuple_elem_callable_abis,
                     }),
                 ))
                 return
             addr = self._lower_subscript_addr(target)
             if addr is not None:
                 self._store_to_addr(addr, val, target.resolved_type, cleanup_existing=cleanup_existing)
+                self._invalidate_match_narrowing_for_assignment_target(target, addr)
                 return
             raise TypeError("subscript assignment target is not addressable")
 
@@ -325,7 +371,10 @@ class AssignmentLoweringMixin:
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.TUPLE_DESTROY,
                 lhs=MirOperand(kind="var", value=addr),
-                rhs=MirOperand(kind="const", value={"tuple_type": self._canonical_type(typ)}),
+                rhs=MirOperand(kind="const", value={
+                    "tuple_type": self._canonical_type(typ),
+                    "tuple_elem_callable_abis": getattr(addr, "tuple_elem_callable_abis", None),
+                }),
             ))
             return
         if isinstance(self._canonical_type(typ), HirListType):
@@ -343,6 +392,7 @@ class AssignmentLoweringMixin:
                     "kind": "list",
                     "type": self._canonical_type(typ),
                     "elem_callable_abi": getattr(addr, "list_elem_callable_abi", None),
+                    "elem_tuple_elem_callable_abis": getattr(addr, "list_elem_tuple_elem_callable_abis", None),
                 }),
             ))
             return

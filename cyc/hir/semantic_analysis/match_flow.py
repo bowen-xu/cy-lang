@@ -44,8 +44,9 @@ class MatchFlowInferenceMixin:
             self._flow_restore(incoming)
             narrowed_subject = getattr(case, "narrowed_subject_decl", None)
             if isinstance(narrowed_subject, HirVarDecl):
-                narrowed_subject.type_annotation = case.pattern_type
-                narrowed_subject.resolved_type = case.pattern_type
+                narrowed_type = self._match_case_narrowed_type(stmt, case)
+                narrowed_subject.type_annotation = narrowed_type
+                narrowed_subject.resolved_type = narrowed_type
                 self._assigned.add(narrowed_subject.name)
             if case.bind_name:
                 self._assigned.add(case.bind_name)
@@ -90,10 +91,16 @@ class MatchFlowInferenceMixin:
 
     def _push_match_case_narrowing(self, stmt: HirMatch, case) -> None:
         key = match_expr_key(stmt.subject) if case.kind == "type" else None
-        if key and case.pattern_type is not None and not isinstance(case.pattern_type, HirUnionType):
-            self._match_narrowing_stack.append({key: case.pattern_type})
-        else:
+        if not key:
             self._match_narrowing_stack.append({})
+            return
+        self._match_narrowing_stack.append({key: self._match_case_narrowed_type(stmt, case)})
+
+    def _match_case_narrowed_type(self, stmt: HirMatch, case):
+        if case.kind != "type" or case.pattern_type is None or isinstance(case.pattern_type, HirUnionType):
+            return case.pattern_type
+        narrowed_type = self._isinstance_narrowed_type(stmt.subject.resolved_type, case.pattern_type)
+        return narrowed_type or case.pattern_type
 
     def _infer_match_case_pattern(self, stmt: HirMatch, case) -> None:
         subject_type = stmt.subject.resolved_type
@@ -124,7 +131,11 @@ class MatchFlowInferenceMixin:
             raise self._type_error_cls("type match case is missing its pattern")
         case.pattern_type = self._resolve_type(case.pattern_type)
         if case.bind_name:
-            bind_type = subject_type if isinstance(case.pattern_type, HirUnionType) else case.pattern_type
+            bind_type = (
+                subject_type
+                if isinstance(case.pattern_type, HirUnionType)
+                else self._match_case_narrowed_type(stmt, case)
+            )
             self._infer_match_case_binding(case, bind_type)
         subject_resolved = self._resolve_type(subject_type)
         if isinstance(subject_resolved, HirVariantType):

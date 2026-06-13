@@ -149,7 +149,9 @@ source operator
 - primitive arithmetic、comparison、bitwise、shift 已有 MIR grounded-call、O0 internal body / call 与 O1+ residual checker 回归；bitwise / shift 已明确覆盖 `and` / `or` / `xor` / `shl` / signed `ashr` / unsigned `lshr`。
 - scalar conversion 已有部分集中 codegen 和测试；当前源级回归覆盖 integer widen/narrow、signed int-to-float、float widen/narrow，`uint -> float` 与 `float -> int/uint` 仍是未开放语义边界。
 - 旧 C++ arithmetic support header 已不应重新成为 primitive arithmetic 的主要实现；support IR 已有回归确认不会声明或定义 inline primitive fallback。
+- `generate_basictype_ops.py` 已生成 `GroundedFunctionKind.INLINE_PRIMITIVE`、`InlinePolicy.ALWAYS` 和 `Purity.READNONE` metadata；测试会在临时目录重新运行 generator，并和 checked-in `cyc/grounding/primitive_types.py` 做全文比较，避免 generator / registry 漂移。
 - `cyc/optimization.py` 已从 grounding registry 派生 inline primitive residual symbol 集合；测试会断言 residual checker 的 symbol 集等于所有 `is_supported_inline_primitive(...)` symbol，避免未来新增 inline primitive 时漏扫。
+- opcode 边界已同步到 `docs/compiler-pipeline.md`、`docs/mir.md` 和 `docs/architecture.md`：用户可见 primitive operator 的默认路径是 overload / grounding -> MIR `CALL` -> internal always-inline body；`Opcode.ADD/SUB/...` 只保留给 compiler-internal 低级构造、inline body 内部或明确 legacy fallback。
 - Fibonacci IR 哨兵已经用于确认 `_add/_sub/_mul/_div/_mod` 等 helper 不残留在热路径。
 
 当前关键约束：
@@ -839,11 +841,11 @@ python -m py_compile cyc/codegen/inline_builtins.py cyc/optimization.py cyc/grou
 
 ## 实施检查清单
 
-- [ ] B0：列出所有 `INLINE_PRIMITIVE + ALWAYS` symbol 并建立覆盖矩阵。
-- [ ] B1：稳定 `GroundedFunction` metadata 和 generator 输出。
-- [ ] B2：用户 primitive operator 默认走 grounding，不直落 numeric opcode。
-- [ ] B3：conversion inline path 纳入统一 metadata/body/test。
-- [ ] B4：inline primitive LLVM body 集中到 `inline_builtins.py`。
-- [ ] B5：清理 runtime arithmetic 双路径。
-- [ ] B6：O1/O2/O3 residual call 检查覆盖所有 inline primitive。
-- [ ] B7：文档固化 MIR opcode 边界和新增 primitive 扩展流程。
+- [x] B0：列出所有 `INLINE_PRIMITIVE + ALWAYS` symbol 并建立覆盖矩阵。
+- [x] B1：稳定 `GroundedFunction` metadata 和 generator 输出。
+- [x] B2：用户 primitive operator 默认走 grounding，不直落 numeric opcode。
+- [x] B3：conversion inline path 纳入统一 inline body/test。当前已覆盖已开放源级 conversion：integer widen/narrow、signed int-to-float、float widen/narrow；测试锁住 `sext` / `zext` / `trunc` / `sitofp` / `fpext` / `fptrunc`，并覆盖同名参数跨函数时 unsigned tracking 不泄漏。`uint -> float` 与 `float -> int/uint` 仍是未开放语义边界，后续若开放再补 `uitofp` / `fptosi` / `fptoui` 源级回归。
+- [x] B4：inline primitive LLVM body 集中到 `inline_builtins.py`。
+- [x] B5：清理 runtime arithmetic 双路径。
+- [x] B6：O1/O2/O3 residual call 检查覆盖所有 inline primitive。
+- [x] B7：文档固化 MIR opcode 边界和新增 primitive 扩展流程。

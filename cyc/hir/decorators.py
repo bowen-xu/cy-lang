@@ -58,7 +58,7 @@ DECORATOR_HANDLERS: dict[str, DecoratorHandler] = {
     ),
     "interface": DecoratorHandler(
         name="interface",
-        targets=frozenset({"class method"}),
+        targets=frozenset({"module function", "class method"}),
         interface_abi=True,
     ),
 }

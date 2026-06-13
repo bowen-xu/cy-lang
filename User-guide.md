@@ -319,7 +319,7 @@ def main() -> int64:
     return 0
 ```
 
-`uref` 是无类型引用，主要用于底层接口；`vref[T]` 是带 vtable 的虚引用，常和 protocol 一起使用。
+`uref` 是无类型引用，主要用于底层接口；`vref[T]` 是带 vtable 的虚引用，常和 `@interface` 声明的 class interface surface 一起使用。
 
 ## 类和值语义
 
@@ -363,7 +363,7 @@ def main() -> int64:
 
 ## 继承
 
-类可以继承名义基类，也可以实现 protocol。当前实现会保守拒绝同名字段、重复直接基类、共享祖先等尚无消歧语法的布局。
+类可以继承名义基类，也可以继承只贡献 interface surface 的 interface-only class；需要强制实现检查时，使用 `class Interface(Protocol)` 定义 hard Protocol。当前实现会保守拒绝同名字段、重复直接基类、共享祖先等尚无消歧语法的 storage 布局。
 
 ```python
 class Animal:
@@ -411,13 +411,14 @@ def main() -> int64:
 
 常见特殊方法包括 `__add__`、`__eq__`、`__getitem__`、`__setitem__`、`__len__`、`__iter__`。
 
-## Protocol 和动态派发
+## Interface 和动态派发
 
-protocol 描述结构化接口。普通泛型调用可以静态检查 protocol；需要运行期动态派发时使用 `vref[Protocol]` 或 protocol 形参。
+class 同时定义名义类型和 interface surface。普通类型注解是静态约束语义；需要运行期动态派发时显式使用 `vref[Interface]`。进入 `vref` vtable 的方法必须标记 `@interface`。
 
 ```python
-protocol Scored:
-    def score(self) -> int64
+class Scored:
+    @interface
+    def score(self) -> int64: ...
 
 class Box:
     value: int64
@@ -428,15 +429,15 @@ class Box:
     def score(self) -> int64:
         return self.value
 
-def total(x: Scored) -> int64:
+def total(x: vref[Scored]) -> int64:
     return x.score()
 
 def main() -> int64:
     box = Box(42)
-    return total(box)
+    return total(vref[Scored](box))
 ```
 
-protocol 可以定义默认方法和关联类型约束；更复杂的接口设计建议参考 `docs/grammar.md`。
+`class Name(Protocol)` 表示 hard interface，编译器会在 concrete 使用点检查所有 `@interface ...` requirement 和 associated type requirement。更完整的接口、associated type 和 vtable 规则见 `docs/grammar.md`。
 
 ## Variant、Optional 和 `|`
 

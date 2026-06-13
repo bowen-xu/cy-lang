@@ -214,7 +214,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertIs(call.resolved_func, child_value)
 
         ir = compile_file(INHERITED_METHOD_LATEST, search_paths=[os.path.dirname(INHERITED_METHOD_LATEST), ROOT], compiled={})
-        self.assertIn('call i64 @"Child__value__ov1"({i64}* %"c_addr", i64 1, i64 1)', ir)
+        self.assertRegex(ir, r'(call|invoke) i64 @"Child__value__ov1"\(\{i64\}\* %"c_addr", i64 1, i64 1\)')
 
     def test_inherited_method_can_fallback_to_base_candidate(self):
         source = textwrap.dedent("""
@@ -259,7 +259,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         )
         call = next(stmt.value for stmt in function(module, "main").body if isinstance(stmt, HirReturn))
         self.assertIs(call.resolved_func, base_value)
-        self.assertIn('call i64 @"Base__value__ov1"({i64}* %"c_addr", i64 1)', ir)
+        self.assertRegex(ir, r'(call|invoke) i64 @"Base__value__ov1"\(\{i64\}\* %"c_addr", i64 1\)')
 
     def test_generic_constraint_latest_demo_compiles_and_filters_candidates(self):
         module = load_semantic_hir(
@@ -730,14 +730,14 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
         self.assertIn("@staticmethod decorator is not supported on local function foo", str(err.exception))
 
-    def test_interface_decorator_is_rejected_on_module_function(self):
+    def test_interface_decorator_is_allowed_on_module_function(self):
         source = textwrap.dedent("""
             @interface
             def foo(x: int64) -> int64:
-                return x
+                return x + 1
 
             def main() -> int64:
-                return foo(1)
+                return foo(41)
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -745,10 +745,121 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(source)
 
-            with self.assertRaises(ModuleLoadError) as err:
-                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+            module = load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("@interface decorator is not supported on module function foo", str(err.exception))
+        self.assertTrue(function(module, "foo").is_interface_abi)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+    def test_imported_keyed_class_interface_vref_uses_imported_surface(self):
+        lib_source = textwrap.dedent("""
+            class Readable:
+                type Item
+
+                @interface
+                def get(self) -> Item: ...
+        """)
+        user_source = textwrap.dedent("""
+            from lib import Readable
+
+            class Box(Readable[Item = int64]):
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 42
+
+            def main() -> int64:
+                box = Box()
+                return vref[Readable[Item = int64]](box).get()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            lib_path = os.path.join(tmpdir, "lib.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(lib_path, "w") as f:
+                f.write(lib_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            ir = compile_file(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("__cy_vtable_Box_as_Readable__Item_int64", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+    def test_imported_generic_class_interface_vref_uses_imported_surface(self):
+        lib_source = textwrap.dedent("""
+            class Reader[T]:
+                @interface
+                def get(self) -> T: ...
+        """)
+        user_source = textwrap.dedent("""
+            from lib import Reader
+
+            class Box(Reader[int64]):
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 43
+
+            def main() -> int64:
+                box = Box()
+                return vref[Reader[int64]](box).get()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            lib_path = os.path.join(tmpdir, "lib.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(lib_path, "w") as f:
+                f.write(lib_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            ir = compile_file(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("__cy_vtable_Box_as_Reader__int64", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 43)
+
+    def test_imported_hard_protocol_keyed_vref_uses_imported_surface(self):
+        lib_source = textwrap.dedent("""
+            class Readable(Protocol):
+                type Item
+
+                @interface
+                def get(self) -> Item: ...
+        """)
+        user_source = textwrap.dedent("""
+            from lib import Readable
+
+            class Box(Readable[Item = int64]):
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 44
+
+            def main() -> int64:
+                box = Box()
+                return vref[Readable[Item = int64]](box).get()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            lib_path = os.path.join(tmpdir, "lib.cy")
+            user_path = os.path.join(tmpdir, "user.cy")
+            with open(lib_path, "w") as f:
+                f.write(lib_source)
+            with open(user_path, "w") as f:
+                f.write(user_source)
+
+            ir = compile_file(user_path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("__cy_vtable_Box_as_Readable__Item_int64", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 44)
 
     def test_interface_decorator_is_rejected_on_local_function(self):
         source = textwrap.dedent("""
@@ -1578,10 +1689,11 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertTrue(dog_call.resolved_func.name.startswith("pick__ov2"))
         self.assertTrue(plain_call.resolved_func.name.startswith("pick__ov1"))
 
-    def test_protocol_generic_constraint_filters_overload_candidates_structurally(self):
+    def test_class_interface_generic_constraint_filters_overload_candidates_structurally(self):
         source = textwrap.dedent("""
-            protocol Scored:
-                def score(self) -> int64
+            class Scored:
+                @interface
+                def score(self) -> int64: ...
 
             class Box:
                 def __init__(self):
@@ -1610,7 +1722,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            path = os.path.join(tmpdir, "protocol_constraints.cy")
+            path = os.path.join(tmpdir, "class_interface_constraints.cy")
             with open(path, "w") as f:
                 f.write(source)
 
@@ -1626,13 +1738,15 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertTrue(box_call.resolved_func.name.startswith("pick__ov2"))
         self.assertTrue(plain_call.resolved_func.name.startswith("pick__ov1"))
 
-    def test_protocol_generic_constraint_uses_inherited_requirements(self):
+    def test_class_interface_generic_constraint_uses_inherited_requirements(self):
         source = textwrap.dedent("""
-            protocol Named:
-                def name_len(self) -> int64
+            class Named:
+                @interface
+                def name_len(self) -> int64: ...
 
-            protocol Ranked(Named):
-                def rank(self) -> int64
+            class Ranked(Named):
+                @interface
+                def rank(self) -> int64: ...
 
             class Entry:
                 def __init__(self):
@@ -1683,10 +1797,11 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertTrue(entry_call.resolved_func.name.startswith("pick__ov2"))
         self.assertTrue(only_rank_call.resolved_func.name.startswith("pick__ov1"))
 
-    def test_protocol_generic_constraint_requires_matching_method_return_type(self):
+    def test_class_interface_generic_constraint_requires_matching_method_return_type(self):
         source = textwrap.dedent("""
-            protocol Scored:
-                def score(self) -> int64
+            class Scored:
+                @interface
+                def score(self) -> int64: ...
 
             class BadBox:
                 def __init__(self):
@@ -1703,7 +1818,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            path = os.path.join(tmpdir, "protocol_bad_return.cy")
+            path = os.path.join(tmpdir, "class_interface_bad_return.cy")
             with open(path, "w") as f:
                 f.write(source)
 
@@ -1715,12 +1830,13 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
                     include_entry_declarations=True,
                 )
 
-    def test_protocol_generic_constraint_substitutes_associated_return_type(self):
+    def test_class_interface_generic_constraint_substitutes_associated_return_type(self):
         source = textwrap.dedent("""
-            protocol Readable:
+            class Readable:
                 type Item
 
-                def get(self) -> Self.Item
+                @interface
+                def get(self) -> Item: ...
 
             class IntBox:
                 type Item = int64
@@ -1756,7 +1872,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            path = os.path.join(tmpdir, "protocol_associated_return_constraint.cy")
+            path = os.path.join(tmpdir, "class_interface_associated_return_constraint.cy")
             with open(path, "w") as f:
                 f.write(source)
 
@@ -1772,12 +1888,13 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertTrue(int_call.resolved_func.name.startswith("pick__ov2"))
         self.assertTrue(str_call.resolved_func.name.startswith("pick__ov2"))
 
-    def test_protocol_generic_constraint_rejects_associated_return_mismatch(self):
+    def test_class_interface_generic_constraint_rejects_associated_return_mismatch(self):
         source = textwrap.dedent("""
-            protocol Readable:
+            class Readable:
                 type Item
 
-                def get(self) -> Self.Item
+                @interface
+                def get(self) -> Item: ...
 
             class BadBox:
                 type Item = int64
@@ -1801,7 +1918,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            path = os.path.join(tmpdir, "protocol_associated_return_mismatch.cy")
+            path = os.path.join(tmpdir, "class_interface_associated_return_mismatch.cy")
             with open(path, "w") as f:
                 f.write(source)
 
@@ -1815,12 +1932,13 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         call = returned_call(function(module, "main"))
         self.assertTrue(call.resolved_func.name.startswith("pick__ov1"))
 
-    def test_protocol_generic_constraint_accepts_bare_associated_type_name(self):
+    def test_class_interface_generic_constraint_accepts_bare_associated_type_name(self):
         source = textwrap.dedent("""
-            protocol Readable:
+            class Readable:
                 type Item
 
-                def get(self) -> Item
+                @interface
+                def get(self) -> Item: ...
 
             class IntBox:
                 type Item = int64
@@ -1844,7 +1962,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            path = os.path.join(tmpdir, "protocol_bare_associated_type.cy")
+            path = os.path.join(tmpdir, "class_interface_bare_associated_type.cy")
             with open(path, "w") as f:
                 f.write(source)
 
@@ -1858,17 +1976,20 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         call = returned_call(function(module, "main"))
         self.assertTrue(call.resolved_func.name.startswith("pick__ov2"))
 
-    def test_protocol_child_can_restate_parent_associated_type_signature(self):
+    def test_class_interface_child_can_restate_parent_associated_type_signature(self):
         source = textwrap.dedent("""
-            protocol Readable:
+            class Readable:
                 type Item
 
-                def get(self) -> Self.Item
+                @interface
+                def get(self) -> Item: ...
 
-            protocol LoudReadable(Readable):
-                def get(self) -> Self.Item
+            class LoudReadable(Readable):
+                @interface
+                def get(self) -> Item: ...
 
-                def level(self) -> int64
+                @interface
+                def level(self) -> int64: ...
 
             class IntBox:
                 type Item = int64
@@ -1895,7 +2016,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            path = os.path.join(tmpdir, "protocol_child_restates_associated_signature.cy")
+            path = os.path.join(tmpdir, "class_interface_child_restates_associated_signature.cy")
             with open(path, "w") as f:
                 f.write(source)
 
@@ -1909,12 +2030,13 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         call = returned_call(function(module, "main"))
         self.assertTrue(call.resolved_func.name.startswith("pick__ov2"))
 
-    def test_protocol_associated_type_default_satisfies_static_signature(self):
+    def test_class_interface_associated_type_default_satisfies_static_signature(self):
         source = textwrap.dedent("""
-            protocol Readable:
+            class Readable(Protocol):
                 type Item = int64
 
-                def get(self) -> Self.Item
+                @interface
+                def get(self) -> Item: ...
 
             class Box:
                 def __init__(self):
@@ -1936,7 +2058,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            path = os.path.join(tmpdir, "protocol_associated_default.cy")
+            path = os.path.join(tmpdir, "class_interface_associated_default.cy")
             with open(path, "w") as f:
                 f.write(source)
 
@@ -1950,12 +2072,13 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         call = returned_call(function(module, "main"))
         self.assertTrue(call.resolved_func.name.startswith("pick__ov2"))
 
-    def test_protocol_associated_type_default_can_be_overridden_by_class(self):
+    def test_class_interface_associated_type_default_can_be_overridden_by_class(self):
         source = textwrap.dedent("""
-            protocol Readable:
+            class Readable(Protocol):
                 type Item = int64
 
-                def get(self) -> Self.Item
+                @interface
+                def get(self) -> Item: ...
 
             class Box:
                 type Item = str
@@ -1979,7 +2102,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            path = os.path.join(tmpdir, "protocol_associated_default_override.cy")
+            path = os.path.join(tmpdir, "class_interface_associated_default_override.cy")
             with open(path, "w") as f:
                 f.write(source)
 
@@ -1993,16 +2116,17 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         call = returned_call(function(module, "main"))
         self.assertTrue(call.resolved_func.name.startswith("pick__ov2"))
 
-    def test_protocol_associated_type_parent_default_conflict_is_rejected(self):
+    def test_class_interface_associated_type_parent_default_conflict_is_rejected(self):
         source = textwrap.dedent("""
-            protocol Left:
+            class Left(Protocol):
                 type Item = int64
 
-            protocol Right:
+            class Right(Protocol):
                 type Item = str
 
-            protocol Both(Left, Right):
-                def get(self) -> int64
+            class Both(Left, Right):
+                @interface
+                def get(self) -> int64: ...
 
             class Box:
                 def __init__(self):
@@ -2019,7 +2143,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            path = os.path.join(tmpdir, "protocol_associated_default_conflict.cy")
+            path = os.path.join(tmpdir, "class_interface_associated_default_conflict.cy")
             with open(path, "w") as f:
                 f.write(source)
 
@@ -2031,14 +2155,15 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
                     include_entry_declarations=True,
                 )
 
-    def test_protocol_associated_type_local_default_resolves_parent_requirement(self):
+    def test_class_interface_associated_type_local_default_resolves_parent_requirement(self):
         source = textwrap.dedent("""
-            protocol Base:
+            class Base(Protocol):
                 type Item
 
-                def get(self) -> Self.Item
+                @interface
+                def get(self) -> Item: ...
 
-            protocol IntReadable(Base):
+            class IntReadable(Base):
                 type Item = int64
 
             class Box:
@@ -2061,7 +2186,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            path = os.path.join(tmpdir, "protocol_associated_local_default.cy")
+            path = os.path.join(tmpdir, "class_interface_associated_local_default.cy")
             with open(path, "w") as f:
                 f.write(source)
 
@@ -2075,18 +2200,19 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         call = returned_call(function(module, "main"))
         self.assertTrue(call.resolved_func.name.startswith("pick__ov2"))
 
-    def test_protocol_associated_type_local_default_resolves_parent_default_conflict(self):
+    def test_class_interface_associated_type_local_default_resolves_parent_default_conflict(self):
         source = textwrap.dedent("""
-            protocol Left:
+            class Left(Protocol):
                 type Item = int64
 
-            protocol Right:
+            class Right(Protocol):
                 type Item = str
 
-            protocol Both(Left, Right):
+            class Both(Left, Right):
                 type Item = int64
 
-                def get(self) -> Self.Item
+                @interface
+                def get(self) -> Item: ...
 
             class Box:
                 def __init__(self):
@@ -2108,7 +2234,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            path = os.path.join(tmpdir, "protocol_associated_default_conflict_resolved.cy")
+            path = os.path.join(tmpdir, "class_interface_associated_default_conflict_resolved.cy")
             with open(path, "w") as f:
                 f.write(source)
 

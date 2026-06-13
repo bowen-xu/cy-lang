@@ -184,6 +184,10 @@ class MirTypeHelperMixin:
         protocol_name = self._protocol_type_name(typ)
         if protocol_name in getattr(self, "_protocols", {}):
             return self._protocol_has_member(protocol_name, member_name)
+        if self._is_runtime_class_interface_type(typ):
+            target_key = self._protocol_runtime_key(typ)
+            methods = self._vref_class_interface_methods_for_target_name(target_key or protocol_name)
+            return any((method.source_name or method.name) == member_name for method in methods)
         if isinstance(typ, HirUnresolvedType):
             return self._class_has_member(typ.name, member_name)
         return False
@@ -273,7 +277,7 @@ class MirTypeHelperMixin:
         if class_name not in getattr(self, "_classes", {}):
             return None
         if actual.name == class_name or self._is_subclass_name(actual.name, class_name):
-            return True
+            return self._class_interface_explicit_bindings_match_actual(actual.name, interface_type)
         if not self._is_runtime_class_interface_type(interface_type):
             return None
         runtime_names = self._runtime_class_interface_class_names(interface_type)
@@ -285,6 +289,20 @@ class MirTypeHelperMixin:
             if surface:
                 return False
         return None
+
+    def _class_interface_explicit_bindings_match_actual(self, actual_name: str, interface_type: HirType) -> bool:
+        interface_type = self._canonical_type(interface_type)
+        if not isinstance(interface_type, HirConstrainedProtocolType):
+            return True
+        actual_cls = getattr(self, "_classes", {}).get(actual_name)
+        actual_bindings = getattr(actual_cls, "_associated_type_bindings", {}) or {}
+        for name, required in interface_type.associated_types.items():
+            actual = actual_bindings.get(name)
+            if actual is None:
+                return False
+            if repr(self._canonical_type(actual)) != repr(self._canonical_type(required)):
+                return False
+        return True
 
     def _type_id(self, typ: HirType | None) -> int:
         """Stable compile-time type id for the current static type model."""

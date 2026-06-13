@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirCrefType, HirFor, HirPrimitiveType, HirRefType, HirType, HirUnresolvedType, HirVrefType, PrimitiveKind
+from cyc.hir.nodes import HirCrefType, HirFor, HirPrimitiveType, HirRefType, HirType, HirUnresolvedType, HirUrefType, HirVrefType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -196,6 +196,22 @@ class SequenceLoopLoweringMixin:
 
     def _emit_sequence_protocol_method_call(self, obj_var: MirVar, method, args: list[MirVar], result: MirVar) -> None:
         if isinstance(self._canonical_type(obj_var.type), HirVrefType):
+            if self._sequence_vref_call_uses_clean_abi(method):
+                if self._emit_clean_vref_sequence_method_invoke(obj_var, method, args, result):
+                    return
+                meta = {
+                    "method": method,
+                    "args": args,
+                    "target_type": self._canonical_type(obj_var.type).inner,
+                    "vref_abi": "clean",
+                }
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.VREF_CALL,
+                    dest=result,
+                    lhs=MirOperand(kind='var', value=obj_var),
+                    rhs=MirOperand(kind='const', value=meta),
+                ))
+                return
             uses_exception_abi = self._exc_state is not None
             meta = {
                 "method": method,
@@ -223,6 +239,55 @@ class SequenceLoopLoweringMixin:
         )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
+
+    def _sequence_vref_call_uses_clean_abi(self, method) -> bool:
+        if not self._uses_zero_cost_exceptions():
+            return False
+        return not self._should_use_exception_abi_for_call(method, self._mangle_method_name(method))
+
+    def _emit_clean_vref_sequence_method_invoke(
+        self,
+        obj_var: MirVar,
+        method,
+        args: list[MirVar],
+        result: MirVar,
+    ) -> bool:
+        active_unwind_label = self._active_zero_cost_unwind_label()
+        cleanup_unwind_label = None
+        if active_unwind_label is None and self._zero_cost_function_needs_cleanup():
+            cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)
+        unwind_label = active_unwind_label or cleanup_unwind_label
+        if unwind_label is None:
+            return False
+        target_type = self._canonical_type(obj_var.type).inner
+        raw_obj = self._current_func.new_var("vref_obj")
+        raw_obj.type = HirUrefType()
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.VREF_CALL,
+            dest=raw_obj,
+            lhs=MirOperand(kind="var", value=obj_var),
+            rhs=MirOperand(kind="const", value={"extract_raw_object": True}),
+        ))
+        fn_var = self._current_func.new_var("vref_fn")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.VREF_CALL,
+            dest=fn_var,
+            lhs=MirOperand(kind="var", value=obj_var),
+            rhs=MirOperand(kind="const", value={
+                "extract_method_ptr": True,
+                "method": method,
+                "target_type": target_type,
+                "vref_abi": "clean",
+            }),
+        ))
+        self._emit_zero_cost_invoke_call(
+            callee=MirOperand(kind="var", value=fn_var),
+            args=[raw_obj, *args],
+            dest=result,
+            return_type=result.type,
+            unwind_label=unwind_label,
+        )
+        return True
 
     def _mangle_method_name(self, method) -> str:
         owner_cls_name = getattr(method, '_owner_class_name', None)

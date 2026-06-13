@@ -124,21 +124,6 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by CyParser#protocol_def.
-    def visitProtocol_def(self, ctx:CyParser.Protocol_defContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by CyParser#protocol_block.
-    def visitProtocol_block(self, ctx:CyParser.Protocol_blockContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by CyParser#protocol_member.
-    def visitProtocol_member(self, ctx:CyParser.Protocol_memberContext):
-        return self.visitChildren(ctx)
-
-
     # Visit a parse tree produced by CyParser#associated_type_decl.
     def visitAssociated_type_decl(self, ctx:CyParser.Associated_type_declContext):
         return self.visitChildren(ctx)

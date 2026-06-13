@@ -46,6 +46,7 @@ class LLVMCodeGen(
     """Generate LLVM IR from MIR."""
     
     def __init__(self, module_name: str = "main"):
+        self._module_name = module_name
         self._llvm_module = ll.Module(name=module_name)
         self._llvm_module.triple = llvm.get_default_triple()
         self._var_cache: dict[str, ll.Value] = {}
@@ -58,6 +59,9 @@ class LLVMCodeGen(
         self._hir_classes: list[HirClass] = []
         self._hir_class_map: dict[str, HirClass] = {}
         self._hir_protocol_map: dict[str, object] = {}
+        self._vref_witness_descriptors: dict[str, ll.GlobalVariable] = {}
+        self._type_object_static_witness_table_descriptors: dict[str, ll.GlobalVariable] = {}
+        self._type_object_constructor_table_descriptors: dict[str, ll.GlobalVariable] = {}
         self._builder: ll.IRBuilder | None = None
         self._global_strs: list = []
         self._unsigned_values: set[str] = set()
@@ -81,6 +85,29 @@ class LLVMCodeGen(
             self._int64,
             self._int64,
         ])
+        self._vref_witness_descriptor_type = ll.LiteralStructType([
+            self._int64,
+            self._int64,
+            self._int64,
+            ll.PointerType(self._vfn_ptr_type),
+            ll.PointerType(self._vfn_ptr_type),
+        ])
+        self._type_object_static_witness_entry_type = ll.LiteralStructType([
+            self._int64,
+            ll.PointerType(self._int8),
+        ])
+        self._type_object_constructor_entry_type = ll.LiteralStructType([
+            self._int64,
+            self._int64,
+            ll.PointerType(self._int8),
+        ])
+        self._type_object_dispatch_table_descriptor_type = ll.LiteralStructType([
+            self._int64,
+            self._int64,
+            self._int64,
+            self._int64,
+            ll.PointerType(self._int8),
+        ])
         self._vref_type = ll.LiteralStructType([ll.PointerType(self._int8), ll.PointerType(self._vtable_type)])
         
         self._declare_externs()
@@ -100,9 +127,11 @@ class LLVMCodeGen(
         for func in mir.functions:
             self._declare_function(func)
         self._declare_eh_personalities(mir.functions)
+        self._emit_type_object_dispatch_tables(mir)
         # Pass 2: generate function bodies
         for func in mir.functions:
             self._generate_function(func)
+        self._emit_vref_witness_descriptor_index()
         return self._llvm_module
 
     def generate_ir(self, mir: MirModule) -> str:
@@ -222,6 +251,9 @@ class LLVMCodeGen(
 
         elif self._emit_vref_instr(instr):
             pass
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_TABLE_DISPATCH:
+            self._emit_type_object_table_dispatch(instr)
 
         else:
             raise NotImplementedError(f"Unsupported MIR opcode during LLVM codegen: {instr.opcode}")

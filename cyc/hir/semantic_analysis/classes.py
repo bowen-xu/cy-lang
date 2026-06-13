@@ -55,17 +55,28 @@ class ClassInferenceMixin:
             if getattr(base_type, "name", None) in self._classes
         ]
         for base_cls in base_classes:
+            if id(base_cls) in self._inferring_classes:
+                raise self._type_error_cls(f"class inheritance cycle involving {base_cls.name}")
             self._infer_class(base_cls)
         self._validate_hard_protocol_class(cls, base_classes)
         self._check_multiple_base_field_conflicts(cls, base_classes)
         external_field_types = self._existing_external_field_types(cls)
 
+        local_concrete_associated_types = {
+            member.name
+            for member in cls.members
+            if isinstance(member, HirAssociatedTypeDecl) and member.type_annotation is not None
+        }
         associated_types = {}
+        base_default_conflicts: set[str] = set()
         for base_cls in base_classes:
             for name, typ in (getattr(base_cls, "_associated_type_bindings", {}) or {}).items():
                 previous = associated_types.get(name)
                 if previous is not None and repr(self._resolve_type(previous)) != repr(self._resolve_type(typ)):
-                    raise self._type_error_cls(f"class {cls.name} associated type {name} conflicts between base classes")
+                    if name not in local_concrete_associated_types:
+                        raise self._type_error_cls(f"class {cls.name} associated type {name} conflicts between base classes")
+                    base_default_conflicts.add(name)
+                    continue
                 associated_types[name] = typ
         for base_type in cls.base_types:
             if not isinstance(base_type, HirConstrainedProtocolType):
@@ -100,7 +111,11 @@ class ClassInferenceMixin:
                 raise self._type_error_cls(f"class {cls.name} associated type {member.name} must define a concrete type")
             resolved = self._resolve_type(member.type_annotation)
             previous = associated_types.get(member.name)
-            if previous is not None and repr(self._resolve_type(previous)) != repr(resolved):
+            if (
+                previous is not None
+                and member.name not in base_default_conflicts
+                and repr(self._resolve_type(previous)) != repr(resolved)
+            ):
                 raise self._type_error_cls(f"class {cls.name} associated type {member.name} conflicts with inherited binding")
             associated_types[member.name] = resolved
             member.type_annotation = resolved

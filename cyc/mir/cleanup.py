@@ -134,7 +134,17 @@ class CleanupLoweringMixin:
                     if kind == "set"
                     else None
                 ),
+                "elem_tuple_elem_callable_abis": (
+                    getattr(alloc, "list_elem_tuple_elem_callable_abis", None)
+                    if kind == "list"
+                    else None
+                ),
                 "value_callable_abi": getattr(alloc, "dict_value_callable_abi", None) if kind == "dict" else None,
+                "value_tuple_elem_callable_abis": (
+                    getattr(alloc, "dict_value_tuple_elem_callable_abis", None)
+                    if kind == "dict"
+                    else None
+                ),
             }),
         ))
 

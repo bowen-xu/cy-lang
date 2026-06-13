@@ -523,8 +523,9 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
     def test_multiple_nominal_bases_can_mix_protocol_entry_without_layout_slot(self):
         module, ir = compile_source("""
-            protocol Scored:
-                def score(self) -> int64
+            class Scored(Protocol):
+                @interface
+                def score(self) -> int64: ...
 
             class A:
                 a: int64
@@ -3326,7 +3327,11 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                         return 0
         """)
 
-        self.assertEqual(ir.count('call {i64, [16 x i8]} %"callable_code"'), 1)
+        callable_invocations = (
+            ir.count('call {i64, [16 x i8]} %"callable_code"')
+            + ir.count('invoke {i64, [16 x i8]} %"invoke_callable_code"')
+        )
+        self.assertEqual(callable_invocations, 1)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_repeated_callable_subscript_subject_narrows"), 42)
 
@@ -3970,10 +3975,11 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         self.assertIsNotNone(module)
 
-    def test_static_isinstance_protocol_unreachable_else_does_not_trigger_outer_read_local_write_ambiguity(self):
+    def test_static_isinstance_class_interface_unreachable_else_does_not_trigger_outer_read_local_write_ambiguity(self):
         module = load_source("""
-            protocol Scored:
-                def score(self) -> int64
+            class Scored:
+                @interface
+                def score(self) -> int64: ...
 
             class Box:
                 def __init__(self):
@@ -3995,10 +4001,11 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
 
         self.assertIsNotNone(module)
 
-    def test_static_isinstance_protocol_unreachable_then_does_not_trigger_outer_read_local_write_ambiguity(self):
+    def test_static_isinstance_class_interface_unreachable_then_does_not_trigger_outer_read_local_write_ambiguity(self):
         module = load_source("""
-            protocol Scored:
-                def score(self) -> int64
+            class Scored:
+                @interface
+                def score(self) -> int64: ...
 
             class Rock:
                 def __init__(self):
@@ -4204,8 +4211,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 return value
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "try_except_finally_definite_assignment"), 9)
+        self.assertEqual(linked_main_value(ir), 9)
 
     def test_unreachable_after_finally_return_does_not_require_assignment(self):
         module, ir = compile_source("""

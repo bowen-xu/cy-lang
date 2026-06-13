@@ -35,6 +35,7 @@ from cyc.hir.nodes import (
     HirTry,
     HirTypeExpr,
     HirVarDecl,
+    HirVrefType,
     HirWhile,
     HirUnresolvedType,
     HirUrefType,
@@ -235,12 +236,12 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return self._zero_cost_region_unwind_label(stack[-2])
         return self._zero_cost_region_unwind_label(stack[-1])
 
-    def _zero_cost_function_cleanup_unwind_label(self) -> str | None:
+    def _zero_cost_function_cleanup_unwind_label(self, *, force: bool = False) -> str | None:
         if not self._uses_zero_cost_exceptions():
             return None
         if not self._current_func or not self._current_block:
             return None
-        if not self._cleanup_vars and not self._constructor_cleanup_has_initialized_fields():
+        if not force and not self._cleanup_vars and not self._constructor_cleanup_has_initialized_fields():
             return None
         cleanup_block = self._current_func.new_block("function_cleanup_landing")
         landing_pad = MirLandingPad(label=cleanup_block.label, cleanup=True)
@@ -1694,6 +1695,10 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             for node in self._walk_expressions(expr):
                 if not isinstance(node, HirCall):
                     continue
+                vref_names = self._vref_call_unwind_exception_names(node, visiting)
+                if vref_names is not None:
+                    names.update(vref_names)
+                    continue
                 target = self._call_target_function(node)
                 if not isinstance(target, HirFunction):
                     return None
@@ -1702,6 +1707,63 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     return None
                 names.update(thrown_names)
         return names
+
+    def _vref_call_unwind_exception_names(self, call: HirCall, visiting: set[int]) -> set[str] | None:
+        if not self._vref_dynamic_call_can_use_clean_abi(call):
+            return None
+        callee = getattr(call, "callee", None)
+        if not isinstance(callee, HirAttr):
+            return None
+        interface_method = getattr(call, "resolved_func", None)
+        if not isinstance(interface_method, HirFunction):
+            return None
+        receiver_type = self._canonical_type(getattr(callee.obj, "resolved_type", None))
+        if not isinstance(receiver_type, HirVrefType):
+            return None
+        target_names: set[str] = set()
+        self._collect_runtime_vref_target_names_from_type(receiver_type, target_names)
+        if not target_names:
+            return None
+        names: set[str] = set()
+        saw_actual = False
+        for target_name in target_names:
+            target_cls = self._vref_class_for_target_name(target_name)
+            if target_cls is None:
+                return None
+            for actual_cls in self._vref_runtime_classes_for_target(target_cls.name):
+                actual_method = self._find_vref_clean_actual_method(actual_cls, interface_method)
+                if not isinstance(actual_method, HirFunction):
+                    return None
+                saw_actual = True
+                thrown_names = self._function_unwind_exception_names_in_zero_cost_context(
+                    actual_method,
+                    visiting,
+                )
+                if thrown_names is None:
+                    thrown_names = self._legacy_vref_actual_unwind_exception_names(actual_method, visiting)
+                if thrown_names is None:
+                    return None
+                names.update(thrown_names)
+        return names if saw_actual else None
+
+    def _legacy_vref_actual_unwind_exception_names(
+        self,
+        actual_method: HirFunction,
+        visiting: set[int],
+    ) -> set[str] | None:
+        if self._function_supports_zero_cost_fast_path(actual_method):
+            return None
+        if id(actual_method) in visiting:
+            return None
+        visiting.add(id(actual_method))
+        try:
+            return self._body_unwind_exception_names_in_zero_cost_context(
+                getattr(actual_method, "body", []),
+                actual_method,
+                visiting,
+            )
+        finally:
+            visiting.remove(id(actual_method))
 
     def _raise_expr_unwind_exception_names(self, stmt: HirRaise, visiting: set[int]) -> set[str] | None:
         expr = stmt.expr

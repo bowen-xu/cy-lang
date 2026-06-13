@@ -200,7 +200,11 @@ class GlobalVariableLoweringMixin:
             target = self._global_var_map.get(self._global_key(decl))
             if target is None:
                 continue
-            class_name = self._class_name_from_type(decl.resolved_type or decl.type_annotation)
+            decl_type = self._canonical_type(decl.resolved_type or decl.type_annotation)
+            if self._variant_needs_cleanup(decl_type):
+                self._emit_variant_destructor_for_addr(target, decl_type)
+                continue
+            class_name = self._class_name_from_type(decl_type)
             if class_name is None:
                 continue
             self._emit_class_destructor_for_addr(target, class_name)

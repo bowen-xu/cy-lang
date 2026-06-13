@@ -28,6 +28,10 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         if isinstance(expr.callee, HirAttr) and not attr_callable_value_call:
             return self._lower_attr_call_expr(expr)
 
+        interface_ctor = self._lower_interface_type_object_constructor_call(expr)
+        if interface_ctor is not None:
+            return interface_ctor
+
         variant_ctor = self._lower_variant_type_object_constructor_call(expr)
         if variant_ctor is not None:
             return variant_ctor
@@ -151,10 +155,18 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             v._list_owned = True
             if isinstance(resolved_func, HirFunction) and self._function_returns_clean_callable_list_value(resolved_func):
                 v.list_elem_callable_abi = "clean"
+            if isinstance(resolved_func, HirFunction):
+                v.list_elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(
+                    expr.resolved_type
+                )
         elif isinstance(self._canonical_type(expr.resolved_type), HirDictType):
             v._dict_owned = True
             if isinstance(resolved_func, HirFunction) and self._function_returns_clean_callable_dict_value(resolved_func):
                 v.dict_value_callable_abi = "clean"
+            if isinstance(resolved_func, HirFunction):
+                v.dict_value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(
+                    expr.resolved_type
+                )
         elif isinstance(self._canonical_type(expr.resolved_type), HirSetType):
             v._set_owned = True
             if isinstance(resolved_func, HirFunction) and self._function_returns_clean_callable_set_value(resolved_func):

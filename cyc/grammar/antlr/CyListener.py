@@ -215,33 +215,6 @@ class CyListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by CyParser#protocol_def.
-    def enterProtocol_def(self, ctx:CyParser.Protocol_defContext):
-        pass
-
-    # Exit a parse tree produced by CyParser#protocol_def.
-    def exitProtocol_def(self, ctx:CyParser.Protocol_defContext):
-        pass
-
-
-    # Enter a parse tree produced by CyParser#protocol_block.
-    def enterProtocol_block(self, ctx:CyParser.Protocol_blockContext):
-        pass
-
-    # Exit a parse tree produced by CyParser#protocol_block.
-    def exitProtocol_block(self, ctx:CyParser.Protocol_blockContext):
-        pass
-
-
-    # Enter a parse tree produced by CyParser#protocol_member.
-    def enterProtocol_member(self, ctx:CyParser.Protocol_memberContext):
-        pass
-
-    # Exit a parse tree produced by CyParser#protocol_member.
-    def exitProtocol_member(self, ctx:CyParser.Protocol_memberContext):
-        pass
-
-
     # Enter a parse tree produced by CyParser#associated_type_decl.
     def enterAssociated_type_decl(self, ctx:CyParser.Associated_type_declContext):
         pass

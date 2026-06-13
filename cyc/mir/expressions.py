@@ -134,11 +134,17 @@ class ExpressionLoweringMixin:
             v._callable_env_owned = bool(captured_args)
             return v, expr.resolved_type
 
-        if isinstance(self._canonical_type(expr.resolved_type), HirTypeObjectType):
-            return self._lower_type_object_value(expr.resolved_type)
+        if (
+            isinstance(self._canonical_type(expr.resolved_type), HirTypeObjectType)
+            and (
+                isinstance(resolved, (HirClass, HirProtocol))
+                or isinstance(getattr(resolved, "_class_alias", None), HirClass)
+            )
+        ):
+            return self._lower_type_object_value(getattr(expr, "_type_object_actual_type", None) or expr.resolved_type)
 
         alloc = self._var_map.get(expr.name)
-        if getattr(alloc, "type_hint", None):
+        if getattr(alloc, "type_hint", None) and self._class_name_from_type(expr.resolved_type or getattr(alloc, "type", None)) is not None:
             return alloc, None
 
         if isinstance(self._canonical_type(expr.resolved_type or getattr(alloc, "type", None)), HirFuncType):
@@ -156,7 +162,7 @@ class ExpressionLoweringMixin:
             if alloc is None:
                 raise NameError(f"Unknown variable during MIR lowering: {expr.name}")
 
-        if getattr(alloc, "type_hint", None):
+        if getattr(alloc, "type_hint", None) and self._class_name_from_type(expr.resolved_type or getattr(alloc, "type", None)) is not None:
             return alloc, None
         if expr.name in getattr(self, "_by_ref_capture_names", set()):
             inner_type = alloc.type.inner if isinstance(alloc.type, HirRefType) else expr.resolved_type
@@ -177,8 +183,13 @@ class ExpressionLoweringMixin:
             v.callable_abi = getattr(alloc, "callable_abi", None)
         if isinstance(self._canonical_type(v.type), HirListType):
             v.list_elem_callable_abi = getattr(alloc, "list_elem_callable_abi", None)
+            v.list_elem_tuple_elem_callable_abis = getattr(alloc, "list_elem_tuple_elem_callable_abis", None)
         if isinstance(self._canonical_type(v.type), HirDictType):
             v.dict_value_callable_abi = getattr(alloc, "dict_value_callable_abi", None)
+            v.dict_value_tuple_elem_callable_abis = getattr(alloc, "dict_value_tuple_elem_callable_abis", None)
+        if self._is_dict_view_iterator_type(self._canonical_type(v.type)):
+            v.dict_value_callable_abi = getattr(alloc, "dict_value_callable_abi", None)
+            v.dict_value_tuple_elem_callable_abis = getattr(alloc, "dict_value_tuple_elem_callable_abis", None)
         if isinstance(self._canonical_type(v.type), HirSetType):
             v.set_elem_callable_abi = getattr(alloc, "set_elem_callable_abi", None)
         if isinstance(self._canonical_type(v.type), HirTupleType):
@@ -281,9 +292,18 @@ class ExpressionLoweringMixin:
                 and getattr(rv, "list_elem_callable_abi", None) == "clean"
             ):
                 elem_callable_abi = "clean"
+            elem_tuple_elem_callable_abis = None
+            left_tuple_abis = getattr(lv, "list_elem_tuple_elem_callable_abis", None)
+            if (
+                isinstance(self._canonical_type(list_type.inner), HirTupleType)
+                and left_tuple_abis is not None
+                and left_tuple_abis == getattr(rv, "list_elem_tuple_elem_callable_abis", None)
+            ):
+                elem_tuple_elem_callable_abis = left_tuple_abis
             v = mf.new_var("list_concat")
             v.type = expr.resolved_type
             v.list_elem_callable_abi = elem_callable_abi
+            v.list_elem_tuple_elem_callable_abis = elem_tuple_elem_callable_abis
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_CONCAT,
                 dest=v,
@@ -292,6 +312,7 @@ class ExpressionLoweringMixin:
                     "right": rv,
                     "elem_type": list_type.inner,
                     "elem_callable_abi": elem_callable_abi,
+                    "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
                 }),
             ))
             v._list_owned = True
@@ -374,7 +395,7 @@ class ExpressionLoweringMixin:
     def _lower_attr_expr(self, expr: HirAttr) -> tuple[MirVar, Any]:
         narrowed = self._match_narrowed_expr_var(expr)
         if narrowed is not None:
-            if getattr(narrowed, "type_hint", None):
+            if getattr(narrowed, "type_hint", None) and self._class_name_from_type(expr.resolved_type or getattr(narrowed, "type", None)) is not None:
                 return narrowed, expr.resolved_type
             v = self._current_func.new_var("match_narrow_load")
             v.type = expr.resolved_type or narrowed.type
@@ -392,7 +413,7 @@ class ExpressionLoweringMixin:
             obj_var = narrowed_obj
         else:
             obj_var = None
-        obj_resolved_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
+        obj_resolved_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
         if obj_var is not None:
             pass
         elif self._is_lowerable_lvalue_expr(expr.obj) and isinstance(obj_resolved_type, HirUnresolvedType):
@@ -466,7 +487,7 @@ class ExpressionLoweringMixin:
         return None
 
     def _lower_match_narrowed_expr_value(self, expr: HirExpression, narrowed: MirVar) -> tuple[MirVar, Any]:
-        if getattr(narrowed, "type_hint", None):
+        if getattr(narrowed, "type_hint", None) and self._class_name_from_type(expr.resolved_type or getattr(narrowed, "type", None)) is not None:
             return narrowed, expr.resolved_type
         v = self._current_func.new_var("match_narrow_load")
         v.type = expr.resolved_type or narrowed.type
@@ -527,7 +548,7 @@ class ExpressionLoweringMixin:
     def _lower_subscript_expr(self, expr: HirSubscript) -> tuple[MirVar, Any]:
         narrowed = self._match_narrowed_expr_var(expr)
         if narrowed is not None:
-            if getattr(narrowed, "type_hint", None):
+            if getattr(narrowed, "type_hint", None) and self._class_name_from_type(expr.resolved_type or getattr(narrowed, "type", None)) is not None:
                 return narrowed, expr.resolved_type
             v = self._current_func.new_var("match_narrow_load")
             v.type = expr.resolved_type or narrowed.type
@@ -542,7 +563,7 @@ class ExpressionLoweringMixin:
             and getattr(expr, "resolved_func", None) is None
         ):
             return self._lower_slice_subscript(expr)
-        obj_type = self._canonical_type(expr.obj.resolved_type)
+        obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
         if isinstance(obj_type, HirTupleType):
             return self._lower_tuple_subscript_value(expr, obj_type)
         resolved_getitem = getattr(expr, "resolved_func", None)

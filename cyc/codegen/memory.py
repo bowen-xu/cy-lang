@@ -125,7 +125,14 @@ class MemoryCodegenMixin:
         else:
             self._builder.store(src, dst)
 
-    def _retain_tuple_for_value_boundary(self, tuple_value: ll.Value, tuple_type: HirTupleType, source_var=None) -> ll.Value:
+    def _retain_tuple_for_value_boundary(
+        self,
+        tuple_value: ll.Value,
+        tuple_type: HirTupleType,
+        source_var=None,
+        *,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> ll.Value:
         if hasattr(tuple_value.type, "pointee"):
             tuple_value = self._builder.load(tuple_value, name="tuple_value")
         if bool(getattr(source_var, "_tuple_env_owned", False)):
@@ -134,7 +141,7 @@ class MemoryCodegenMixin:
         return self._emit_tuple_copy_value(
             tuple_value,
             tuple_type,
-            tuple_elem_callable_abis=getattr(source_var, "tuple_elem_callable_abis", None),
+            tuple_elem_callable_abis=tuple_elem_callable_abis or getattr(source_var, "tuple_elem_callable_abis", None),
         )
 
     def _store_is_pointer_value(self, src: ll.Value, dst: ll.Value) -> bool:

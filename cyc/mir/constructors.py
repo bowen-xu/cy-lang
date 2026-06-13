@@ -23,6 +23,11 @@ class ConstructorCallLoweringMixin:
         return getattr(target, "_method_defs", {}).get("__init__")
 
     def _constructor_class_for_call(self, call: HirCall) -> HirClass | None:
+        if (
+            getattr(call, "_interface_type_object_constructor_cases", None)
+            or getattr(call, "_variant_type_object_constructor_cases", None)
+        ):
+            return None
         target_class = getattr(call, "_type_object_constructor_class", None)
         if isinstance(target_class, HirClass):
             return target_class

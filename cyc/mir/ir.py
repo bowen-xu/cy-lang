@@ -106,6 +106,7 @@ class Opcode(Enum):
     # Dynamic vref dispatch
     VREF_CONSTRUCT = auto()
     VREF_CALL = auto()
+    TYPE_OBJECT_TABLE_DISPATCH = auto()
     # I/O
     PRINT_STR = auto()
 
@@ -118,8 +119,10 @@ class MirVar:
     type_hint: str | None = None  # Class name for struct types
     callable_abi: str | None = None  # "clean" for zero-cost callable values; None keeps legacy ABI
     list_elem_callable_abi: str | None = None  # "clean" when list[callable] elements use clean callable layout
+    list_elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # list[tuple[callable]] element tuple ABI metadata
     set_elem_callable_abi: str | None = None  # "clean" when set[callable] elements use clean callable layout
     dict_value_callable_abi: str | None = None  # "clean" when dict[..., callable] values use clean callable layout
+    dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # dict[..., tuple[callable]] value tuple ABI metadata
     tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # per-element callable ABI metadata for tuple storage
     vref_abi: str | None = None  # "clean" when vref dynamic dispatch may use clean slots
     vref_actual_type: Any = None
@@ -199,8 +202,42 @@ class MirGlobalVar:
 
 
 @dataclass
+class MirTypeObjectStaticWitnessEntry:
+    """A type[Interface].staticmethod dispatch row."""
+    actual_type_id: int
+    function_name: str
+
+
+@dataclass
+class MirTypeObjectStaticWitnessTable:
+    """A closed ABI table for one type[Interface] static requirement dispatch site."""
+    symbol: str
+    target_name: str
+    method_name: str
+    entries: list[MirTypeObjectStaticWitnessEntry] = field(default_factory=list)
+
+
+@dataclass
+class MirTypeObjectConstructorEntry:
+    """A type[Interface]() constructor dispatch row."""
+    actual_type_id: int
+    result_index: int
+    constructor_name: str | None = None
+
+
+@dataclass
+class MirTypeObjectConstructorTable:
+    """A closed ABI table for one type[Interface]() constructor dispatch site."""
+    symbol: str
+    target_name: str
+    entries: list[MirTypeObjectConstructorEntry] = field(default_factory=list)
+
+
+@dataclass
 class MirModule:
     """Top-level MIR module."""
     name: str
     functions: list[MirFunction] = field(default_factory=list)
     global_vars: list[MirGlobalVar] = field(default_factory=list)
+    type_object_static_witness_tables: list[MirTypeObjectStaticWitnessTable] = field(default_factory=list)
+    type_object_constructor_tables: list[MirTypeObjectConstructorTable] = field(default_factory=list)

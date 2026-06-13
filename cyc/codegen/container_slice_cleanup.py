@@ -19,11 +19,20 @@ class ContainerSliceCleanupCodegenMixin:
         elem_hir_type,
         *,
         elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
-        dtor = self._cleanup_fn_for_type(elem_hir_type, callable_abi=elem_callable_abi)
+        dtor = self._cleanup_fn_for_type(
+            elem_hir_type,
+            callable_abi=elem_callable_abi,
+            tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+        )
         if dtor is None:
             return
-        elem_type = self._llvm_list_elem_type(elem_hir_type, clean_callable=elem_callable_abi == "clean")
+        elem_type = self._llvm_list_elem_type(
+            elem_hir_type,
+            clean_callable=elem_callable_abi == "clean",
+            tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+        )
         len_fn = self._llvm_module.get_global("cy_list_len")
         get_fn = self._llvm_module.get_global("cy_list_get_ref")
         length = self._builder.call(len_fn, [list_ptr], name="list_slice_dtor_len")
