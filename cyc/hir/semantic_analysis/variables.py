@@ -147,8 +147,18 @@ class VariableInferenceMixin:
             return expr
         target = self._class_alias_target(expr)
         if target is not None:
-            expr.resolved_type = HirTypeObjectType(inner=HirUnresolvedType(name=target.name))
+            if self._type_object_expected_inner_is_generic_instance_of(expected_type, target):
+                expr.resolved_type = copy.deepcopy(expected_type)
+            else:
+                expr.resolved_type = HirTypeObjectType(inner=HirUnresolvedType(name=target.name))
         return expr
+
+    def _type_object_expected_inner_is_generic_instance_of(self, expected_type: HirTypeObjectType, template: HirClass) -> bool:
+        inner = self._resolve_type(expected_type.inner)
+        if not isinstance(inner, HirUnresolvedType):
+            return False
+        concrete = getattr(self, "_classes", {}).get(inner.name)
+        return isinstance(concrete, HirClass) and getattr(concrete, "_generic_class_template", None) is template
 
     def _bind_function_alias(self, decl: HirVarDecl, alias_target: HirFunction) -> None:
         self._ensure_function_inferred(alias_target)

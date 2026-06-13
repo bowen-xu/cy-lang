@@ -50,7 +50,9 @@ class DictViewLoweringMixin:
             raise TypeError(f"dict view initializer expected dict view type, got {view_type}")
         source_expr = self._dict_view_source_expr(expr)
         dict_var, _ = self._lower_expr(source_expr)
+        view_var.dict_value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
         dict_slot = self._dict_view_dict_slot(view_var, view_type)
+        dict_slot.dict_value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=dict_var),
@@ -81,6 +83,7 @@ class DictViewLoweringMixin:
     def _dict_view_dict_slot(self, view_var: MirVar, view_type: HirUnresolvedType) -> MirVar:
         slot = self._current_func.new_var("dict_view_dict_slot")
         slot.type = HirDictType(key=view_type.key, value=view_type.value)
+        slot.dict_value_callable_abi = getattr(view_var, "dict_value_callable_abi", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=slot,
@@ -104,6 +107,7 @@ class DictViewLoweringMixin:
         dict_slot = self._dict_view_dict_slot(view_var, view_type)
         dict_var = self._current_func.new_var("dict_view_dict")
         dict_var.type = HirDictType(key=view_type.key, value=view_type.value)
+        dict_var.dict_value_callable_abi = getattr(view_var, "dict_value_callable_abi", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=dict_var,
@@ -166,8 +170,17 @@ class DictViewLoweringMixin:
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
-        for target_name, target_type, _ in target_specs:
+        value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
+        for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            if self._dict_view_target_uses_clean_callable_value(view_type, target_type, source):
+                alloc.callable_abi = value_callable_abi
+            if (
+                source == "value"
+                and view_type.name == "dict.items"
+                and isinstance(self._canonical_type(target_type), HirTupleType)
+            ):
+                alloc.tuple_elem_callable_abis = (None, value_callable_abi)
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
 
@@ -293,8 +306,10 @@ class DictViewLoweringMixin:
         return key_var
 
     def _lower_dict_view_value(self, dict_var: MirVar, value_type: HirType, idx_val: MirVar) -> MirVar:
+        value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
         value_addr = self._current_func.new_var("dict_view_value_addr")
         value_addr.type = value_type
+        value_addr.callable_abi = value_callable_abi
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.DICT_VALUE_ADDR,
             dest=value_addr,
@@ -302,10 +317,12 @@ class DictViewLoweringMixin:
             rhs=MirOperand(kind='const', value={
                 "value_type": value_type,
                 "index": idx_val,
+                "value_callable_abi": value_callable_abi,
             }),
         ))
         value_var = self._current_func.new_var("dict_view_value")
         value_var.type = value_type
+        value_var.callable_abi = value_callable_abi
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=value_var,
@@ -313,9 +330,24 @@ class DictViewLoweringMixin:
         ))
         return value_var
 
+    def _dict_view_target_uses_clean_callable_value(
+        self,
+        view_type: HirUnresolvedType,
+        target_type: HirType,
+        source: str,
+    ) -> bool:
+        return (
+            getattr(view_type, "name", None) in {"dict.values", "dict.items"}
+            and source in {"value", "dict_value"}
+            and self._dict_value_callable_abi_for_clean_signature(
+                HirDictType(key=self._dict_view_key_type(view_type), value=self._dict_view_value_type(view_type))
+            ) == "clean"
+        )
+
     def _lower_dict_view_item_tuple(self, key_var: MirVar, value_var: MirVar, key_type: HirType, value_type: HirType, iter_type: HirType) -> MirVar:
         iter_var = self._current_func.new_var("dict_view_item")
         iter_var.type = iter_type
+        iter_var.tuple_elem_callable_abis = (None, getattr(value_var, "callable_abi", None))
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=iter_var))
         key_elem = self._current_func.new_var("dict_view_item_key")
         key_elem.type = key_type
@@ -332,6 +364,7 @@ class DictViewLoweringMixin:
         ))
         value_elem = self._current_func.new_var("dict_view_item_value")
         value_elem.type = value_type
+        value_elem.callable_abi = getattr(value_var, "callable_abi", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=value_elem,

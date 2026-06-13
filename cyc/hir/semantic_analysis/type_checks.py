@@ -255,6 +255,14 @@ class TypeCheckSupportMixin:
                     declared.size = inferred_size
                 return
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
+        if self._class_interface_target_has_surface(declared):
+            if (
+                isinstance(inferred, HirUnresolvedType)
+                and self._class_satisfies_class_interface(inferred, declared)
+            ):
+                return
+            declared_name = self._class_interface_type_name(declared) or repr(declared)
+            raise self._type_error_cls(f"Cannot assign {inferred} to interface {declared_name}")
         if self._is_protocol_type(declared):
             if isinstance(inferred, HirUnresolvedType) and self._class_satisfies_protocol(inferred, declared):
                 return

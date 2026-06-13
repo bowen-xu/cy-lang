@@ -270,7 +270,15 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             return subject_type.kind == target_type.kind
         if isinstance(subject_type, HirUnresolvedType) and isinstance(target_type, HirUnresolvedType):
             if subject_type.name in self._classes and target_type.name in self._classes:
-                return self._is_subclass_name(subject_type.name, target_type.name)
+                if self._is_subclass_name(subject_type.name, target_type.name):
+                    return True
+                interface_result = self._type_satisfies_runtime_class_interface(subject_type, target_type)
+                if interface_result is not None:
+                    return interface_result
+                return False
+        if isinstance(subject_type, HirUnresolvedType) and self._is_runtime_class_interface_type(target_type):
+            if subject_type.name in self._classes:
+                return self._type_satisfies_runtime_class_interface(subject_type, target_type)
         if isinstance(subject_type, HirUnresolvedType) and self._is_runtime_protocol_type(target_type):
             if subject_type.name in self._classes:
                 return self._type_satisfies_runtime_protocol(subject_type, target_type)

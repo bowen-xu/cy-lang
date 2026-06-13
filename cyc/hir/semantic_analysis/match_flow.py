@@ -50,11 +50,12 @@ class MatchFlowInferenceMixin:
             if case.bind_name:
                 self._assigned.add(case.bind_name)
             self._mark_match_pattern_bindings_assigned(case)
+            narrowing_len = len(self._match_narrowing_stack)
             self._push_match_case_narrowing(stmt, case)
             try:
                 branch_state = self._infer_flow_body(case.body)
             finally:
-                self._match_narrowing_stack.pop()
+                self._match_narrowing_stack = self._match_narrowing_stack[:narrowing_len]
             if self._block_can_fallthrough(case.body):
                 fallthrough_states.append(branch_state)
             if case.kind == "wildcard":

@@ -178,7 +178,9 @@ class BuiltinCallLoweringMixin:
                 "tuple_iter_source",
             )
 
+        iterator_var.tuple_elem_callable_abis = getattr(tuple_var, "tuple_elem_callable_abis", None)
         tuple_slot = self._tuple_iterator_tuple_slot(iterator_var, expr.resolved_type)
+        tuple_slot.tuple_elem_callable_abis = getattr(tuple_var, "tuple_elem_callable_abis", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind='var', value=tuple_var),
@@ -245,6 +247,7 @@ class BuiltinCallLoweringMixin:
             return value_var
         slot = self._current_func.new_var(name)
         slot.type = source_type
+        slot.tuple_elem_callable_abis = getattr(value_var, "tuple_elem_callable_abis", None)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=slot))
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,

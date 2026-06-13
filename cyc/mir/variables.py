@@ -65,6 +65,9 @@ class VariableLoweringMixin:
                 decl.initializer,
                 self._canonical_type(decl_type),
             )
+        tuple_iter_callable_abis = self._tuple_iterator_decl_callable_abis(decl, decl_type)
+        if tuple_iter_callable_abis is not None:
+            alloc_var.tuple_elem_callable_abis = tuple_iter_callable_abis
         if isinstance(self._canonical_type(decl_type), HirFuncType):
             initializer_target = getattr(decl.initializer, "resolved_def", None) if decl.initializer is not None else None
             if self._callable_target_can_use_clean_abi(initializer_target):
@@ -103,6 +106,7 @@ class VariableLoweringMixin:
             ):
                 alloc_var.callable_abi = "clean"
             alloc_var.list_elem_callable_abi = getattr(val, "list_elem_callable_abi", None)
+            alloc_var.set_elem_callable_abi = getattr(val, "set_elem_callable_abi", None)
             alloc_var.dict_value_callable_abi = getattr(val, "dict_value_callable_abi", None)
             alloc_var.tuple_elem_callable_abis = getattr(val, "tuple_elem_callable_abis", alloc_var.tuple_elem_callable_abis)
             self._current_block.instructions.append(MirInstr(
@@ -116,6 +120,30 @@ class VariableLoweringMixin:
             self._register_owned_callable(decl.name, decl_type)
             self._register_owned_iterator(decl.name, decl_type)
             self._register_owned_dict_view(decl.name, decl_type)
+
+    def _tuple_iterator_decl_callable_abis(self, decl: HirVarDecl, decl_type) -> tuple[str | None, ...] | None:
+        iterator_type = self._canonical_type(decl_type)
+        if not self._is_tuple_iterator_type(iterator_type):
+            return None
+        initializer = decl.initializer
+        if not (
+            isinstance(initializer, HirCall)
+            and isinstance(initializer.callee, HirNameRef)
+            and initializer.callee.name == "iter"
+            and len(initializer.args) == 1
+            and not initializer.kwargs
+        ):
+            return None
+        source = initializer.args[0]
+        if isinstance(source, HirNameRef):
+            source_alloc = self._var_map.get(source.name)
+            return getattr(source_alloc, "tuple_elem_callable_abis", None)
+        if isinstance(source, HirTupleLiteral):
+            return self._tuple_literal_callable_abis(
+                source,
+                self._tuple_iterator_tuple_type(iterator_type),
+            )
+        return None
 
     def _function_alias_is_runtime_value(self, decl: HirVarDecl) -> bool:
         target = getattr(decl, "_function_alias", None)

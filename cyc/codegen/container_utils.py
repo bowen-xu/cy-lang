@@ -47,11 +47,11 @@ class ContainerRuntimeUtilsMixin:
             return ll.Constant(hash_fn_type, None), ll.Constant(eq_fn_type, None)
         return self._hash_wrapper_for_class(cls_name), self._eq_wrapper_for_class(cls_name)
 
-    def _hash_lifecycle_callbacks_for_type(self, hir_type) -> tuple[ll.Value, ll.Value, ll.Value]:
+    def _hash_lifecycle_callbacks_for_type(self, hir_type, *, callable_abi: str | None = None) -> tuple[ll.Value, ll.Value, ll.Value]:
         hash_fn, eq_fn = self._hash_callbacks_for_type(hir_type)
         dtor_fn_type = ll.PointerType(ll.FunctionType(self._void, [ll.PointerType(self._int8)]))
         if isinstance(hir_type, HirFuncType):
-            return hash_fn, eq_fn, self._callable_dtor_for_type(hir_type)
+            return hash_fn, eq_fn, self._callable_dtor_for_type(hir_type, clean=callable_abi == "clean")
         if isinstance(hir_type, HirVariantType):
             if self._variant_member_type_needs_cleanup(hir_type):
                 return hash_fn, eq_fn, self._dtor_wrapper_for_variant(hir_type)

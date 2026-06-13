@@ -11,6 +11,11 @@ from cyc.hir.decorators import (
     validate_decorators,
 )
 from cyc.hir.class_layout import class_linearization
+from cyc.hir.interface_keys import (
+    interface_method_call_key,
+    interface_method_slot_key,
+    interface_type_signature_key,
+)
 from cyc.hir.nodes import *
 from cyc.hir.protocol_defaults import protocol_default_function
 
@@ -91,7 +96,7 @@ class BodyNameResolutionMixin:
     def _validate_class_interface_overloads(self, cls: HirClass) -> None:
         inherited_interface_signatures, inherited_returns_by_call = self._inherited_interface_signatures_by_name(cls)
         seen_interface_signatures: dict[str, set[tuple]] = {}
-        local_returns_by_call: dict[str, dict[tuple, str]] = {}
+        local_returns_by_call: dict[str, dict[tuple, tuple]] = {}
         for member in cls.members:
             if not isinstance(member, HirFunction):
                 continue
@@ -100,7 +105,7 @@ class BodyNameResolutionMixin:
             source_name = member.source_name or member.name
             signature = self._interface_declaration_signature_key(member)
             call_signature = self._interface_declaration_call_signature_key(member)
-            return_signature = repr(member.return_type)
+            return_signature = interface_type_signature_key(member.return_type)
             inherited_return = inherited_returns_by_call.get(source_name, {}).get(call_signature)
             if inherited_return is not None and inherited_return != return_signature:
                 raise self._name_error(
@@ -129,9 +134,9 @@ class BodyNameResolutionMixin:
     def _inherited_interface_signatures_by_name(
         self,
         cls: HirClass,
-    ) -> tuple[dict[str, set[tuple]], dict[str, dict[tuple, str]]]:
+    ) -> tuple[dict[str, set[tuple]], dict[str, dict[tuple, tuple]]]:
         signatures: dict[str, set[tuple]] = {}
-        returns_by_call: dict[str, dict[tuple, str]] = {}
+        returns_by_call: dict[str, dict[tuple, tuple]] = {}
         for base_type in getattr(cls, "base_types", []) or []:
             base_name = getattr(base_type, "name", None)
             base_cls = getattr(self, "_classes", {}).get(base_name)
@@ -150,7 +155,7 @@ class BodyNameResolutionMixin:
         self,
         cls: HirClass,
         signatures: dict[str, set[tuple]],
-        returns_by_call: dict[str, dict[tuple, str]],
+        returns_by_call: dict[str, dict[tuple, tuple]],
         *,
         owner_name: str,
         inherited: bool,
@@ -174,7 +179,7 @@ class BodyNameResolutionMixin:
             source_name = member.source_name or member.name
             signature = self._interface_declaration_signature_key(member)
             call_signature = self._interface_declaration_call_signature_key(member)
-            return_signature = repr(member.return_type)
+            return_signature = interface_type_signature_key(member.return_type)
             previous_return = returns_by_call.setdefault(source_name, {}).get(call_signature)
             if previous_return is not None and previous_return != return_signature:
                 qualifier = "inherited " if inherited else ""
@@ -195,24 +200,10 @@ class BodyNameResolutionMixin:
             returns_by_call[source_name][call_signature] = return_signature
 
     def _interface_declaration_signature_key(self, method: HirFunction) -> tuple:
-        call_signature = self._interface_declaration_call_signature_key(method)
-        return (
-            *call_signature,
-            repr(method.return_type),
-        )
+        return interface_method_slot_key(method)
 
     def _interface_declaration_call_signature_key(self, method: HirFunction) -> tuple:
-        value_params = [
-            param for param in method.params
-            if param.name != "self"
-        ]
-        receiver = "static" if decorators_mark_staticmethod(getattr(method, "decorator_calls", [])) else (
-            "cref" if decorators_mark_const_method(getattr(method, "decorator_calls", [])) else "ref"
-        )
-        return (
-            receiver,
-            tuple(repr(param.type_annotation) for param in value_params),
-        )
+        return interface_method_call_key(method)
 
     def _prepare_class_field_initializers(self, cls: HirClass) -> None:
         field_decls = self._class_field_initializer_decls(cls)
@@ -337,12 +328,14 @@ class BodyNameResolutionMixin:
                     f"Interface method {source_name} has open parameter {param.name}; "
                     "vtable/static interface members require closed ABI signatures"
                 )
+            param.type_annotation = self._close_interface_default_generic_type(param.type_annotation)
             reason = self._interface_open_type_reason(param.type_annotation)
             if reason is not None:
                 raise self._name_error(
                     f"Interface method {source_name} has open parameter {param.name}: {reason}; "
                     "vtable/static interface members require closed ABI signatures"
                 )
+        func.return_type = self._close_interface_default_generic_type(func.return_type)
         reason = self._interface_open_type_reason(func.return_type)
         if reason is not None:
             raise self._name_error(
@@ -350,11 +343,76 @@ class BodyNameResolutionMixin:
                 "vtable/static interface members require closed ABI signatures"
             )
 
+    def _close_interface_default_generic_type(self, typ: HirType | None) -> HirType | None:
+        if typ is None:
+            return None
+        if isinstance(typ, HirUnresolvedType):
+            cls = getattr(self, "_classes", {}).get(typ.name)
+            if cls is not None and getattr(cls, "generic_params", None):
+                if all(getattr(param, "default", None) is not None for param in cls.generic_params):
+                    return HirGenericClassType(
+                        name=typ.name,
+                        type_args=[copy.deepcopy(param.default) for param in cls.generic_params],
+                    )
+            return typ
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType)):
+            typ.inner = self._close_interface_default_generic_type(typ.inner)
+            return typ
+        if isinstance(typ, HirFuncType):
+            typ.params = [self._close_interface_default_generic_type(param) for param in typ.params]
+            typ.return_type = self._close_interface_default_generic_type(typ.return_type)
+            return typ
+        if isinstance(typ, (HirListType, HirIListType, HirSetType)):
+            typ.inner = self._close_interface_default_generic_type(typ.inner)
+            return typ
+        if isinstance(typ, HirDictType):
+            typ.key = self._close_interface_default_generic_type(typ.key)
+            typ.value = self._close_interface_default_generic_type(typ.value)
+            return typ
+        if isinstance(typ, HirTupleType):
+            typ.elements = [self._close_interface_default_generic_type(element) for element in typ.elements]
+            return typ
+        if isinstance(typ, HirArrayType):
+            typ.inner = self._close_interface_default_generic_type(typ.inner)
+            return typ
+        if isinstance(typ, (HirVariantType, HirUnionType)):
+            typ.members = [self._close_interface_default_generic_type(member) for member in typ.members]
+            return typ
+        if isinstance(typ, HirConstrainedProtocolType):
+            typ.associated_types = {
+                name: self._close_interface_default_generic_type(associated_type)
+                for name, associated_type in typ.associated_types.items()
+            }
+            return typ
+        if isinstance(typ, HirGenericClassType):
+            typ.type_args = [self._close_interface_default_generic_type(type_arg) for type_arg in typ.type_args]
+            return typ
+        return typ
+
     def _interface_open_type_reason(self, typ: HirType | None) -> str | None:
         if typ is None:
             return None
         if isinstance(typ, HirUnionType):
             return "union constraints are not closed ABI types"
+        if isinstance(typ, HirUnresolvedType):
+            cls = getattr(self, "_classes", {}).get(typ.name)
+            if cls is not None and getattr(cls, "generic_params", None):
+                missing = [
+                    param.name
+                    for param in cls.generic_params
+                    if getattr(param, "default", None) is None
+                ]
+                if missing:
+                    return f"generic class {typ.name} requires type arguments for closed ABI"
+            protocol = getattr(self, "_protocols", {}).get(typ.name)
+            if protocol is not None and getattr(protocol, "generic_params", None):
+                missing = [
+                    param.name
+                    for param in protocol.generic_params
+                    if getattr(param, "default", None) is None
+                ]
+                if missing:
+                    return f"generic protocol {typ.name} requires type arguments for closed ABI"
         if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType)):
             return self._interface_open_type_reason(typ.inner)
         if isinstance(typ, HirFuncType):
@@ -362,7 +420,14 @@ class BodyNameResolutionMixin:
                 reason = self._interface_open_type_reason(param)
                 if reason is not None:
                     return reason
-            return self._interface_open_type_reason(typ.return_type)
+                if self._interface_callable_value_type_needs_class_storage(param):
+                    return "callable by-value class parameters do not have a stable closed interface ABI yet; use ref, cref, vref, or variant"
+            reason = self._interface_open_type_reason(typ.return_type)
+            if reason is not None:
+                return reason
+            if self._interface_callable_value_type_needs_class_storage(typ.return_type):
+                return "callable by-value class return types do not have a stable closed interface ABI yet; use ref, cref, vref, or variant"
+            return None
         if isinstance(typ, (HirListType, HirIListType, HirSetType)):
             return self._interface_open_type_reason(typ.inner)
         if isinstance(typ, HirDictType):
@@ -394,6 +459,17 @@ class BodyNameResolutionMixin:
                     return reason
             return None
         return None
+
+    def _interface_callable_value_type_needs_class_storage(self, typ: HirType | None) -> bool:
+        if typ is None:
+            return False
+        if isinstance(typ, HirUnresolvedType):
+            return typ.name in getattr(self, "_classes", {})
+        if isinstance(typ, HirGenericClassType):
+            return True
+        if isinstance(typ, HirConstType):
+            return self._interface_callable_value_type_needs_class_storage(typ.inner)
+        return False
 
     def _resolve_var_decl(self, decl: HirVarDecl):
         self._resolve_type_exprs(decl.type_annotation)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFor, HirPrimitiveType, HirTupleType, HirType, HirVariantType, PrimitiveKind
+from cyc.hir.nodes import HirFor, HirFuncType, HirPrimitiveType, HirTupleType, HirType, HirVariantType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -62,8 +62,10 @@ class TupleIndexLoopLoweringMixin:
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
-        for target_name, target_type, _ in target_specs:
+        for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            if self._tuple_loop_target_callable_abi(tuple_var, tuple_type, target_type, source) == "clean":
+                alloc.callable_abi = "clean"
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -78,6 +80,8 @@ class TupleIndexLoopLoweringMixin:
                 loop_info['continue'] = next_label
                 elem_addr = self._current_func.new_var("tuple_iter_elem")
                 elem_addr.type = elem_type
+                elem_callable_abi = self._tuple_loop_element_callable_abi(tuple_var, idx)
+                elem_addr.callable_abi = elem_callable_abi
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.GEP,
                     dest=elem_addr,
@@ -86,6 +90,7 @@ class TupleIndexLoopLoweringMixin:
                 ))
                 elem_val = self._current_func.new_var("tuple_iter_value")
                 elem_val.type = elem_type
+                elem_val.callable_abi = elem_callable_abi
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.LOAD,
                     dest=elem_val,
@@ -128,6 +133,31 @@ class TupleIndexLoopLoweringMixin:
             for target_name, old_binding in reversed(old_bindings):
                 self._restore_loop_target(target_name, old_binding)
         self._current_block = merge_block
+
+    def _tuple_loop_target_callable_abi(
+        self,
+        tuple_var: MirVar,
+        tuple_type: HirTupleType,
+        target_type: HirType,
+        source: str,
+    ) -> str | None:
+        if source != "value" or not isinstance(self._canonical_type(target_type), HirFuncType):
+            return None
+        elem_callable_abis = getattr(tuple_var, "tuple_elem_callable_abis", None)
+        if elem_callable_abis is None or len(elem_callable_abis) < len(tuple_type.elements):
+            return None
+        for index, elem_type in enumerate(tuple_type.elements):
+            if not isinstance(self._canonical_type(elem_type), HirFuncType):
+                return None
+            if elem_callable_abis[index] != "clean":
+                return None
+        return "clean"
+
+    def _tuple_loop_element_callable_abi(self, tuple_var: MirVar, index: int) -> str | None:
+        elem_callable_abis = getattr(tuple_var, "tuple_elem_callable_abis", None)
+        if elem_callable_abis is None or index >= len(elem_callable_abis):
+            return None
+        return elem_callable_abis[index]
 
     def _coerce_tuple_iter_value(self, value_var: MirVar, value_type: HirType, target_type: HirType | None) -> MirVar:
         target_type = self._canonical_type(target_type)

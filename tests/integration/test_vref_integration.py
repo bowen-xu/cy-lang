@@ -930,6 +930,141 @@ class VrefIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_concrete_class_binding"), 42)
 
+    def test_soft_class_interface_required_associated_type_can_be_bound_at_vref_target(self):
+        module, ir = compile_source("""
+            class Readable:
+                type Item
+
+                @interface
+                def get(self) -> Item: ...
+
+            class Box(Readable):
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 42
+
+            def soft_class_associated_runtime_binding() -> int64:
+                box = Box()
+                return vref[Readable[Item = int64]](box).get()
+
+            def main() -> int64:
+                return soft_class_associated_runtime_binding()
+        """)
+
+        self.assertIn("__cy_vtable_Box_as_Readable__Item_int64", ir)
+        self.assertIn("__cy_vref_wrap_Box_as_Readable__Item_int64_Readable__Item_int64__get", ir)
+        self.assertNotIn("__cy_unimplemented_Box_as", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "soft_class_associated_runtime_binding"), 42)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "class Readable interface uses associated types in method signatures without complete defaults or explicit runtime bindings",
+        ):
+            compile_source("""
+                class Readable:
+                    type Item
+
+                    @interface
+                    def get(self) -> Item: ...
+
+                class Box(Readable):
+                    type Item = int64
+
+                    def __init__(self):
+                        pass
+
+                    def get(self) -> int64:
+                        return 42
+
+                def main() -> int64:
+                    box = Box()
+                    return vref[Readable](box).get()
+            """)
+
+    def test_soft_class_subinterface_closes_inherited_associated_requirement(self):
+        module, ir = compile_source("""
+            class Readable:
+                type Item
+
+                @interface
+                def get(self) -> Item: ...
+
+            class IntReadable(Readable):
+                type Item = int64
+
+            class Box(IntReadable):
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 42
+
+            def soft_subinterface_default_binding() -> int64:
+                box = Box()
+                return vref[IntReadable](box).get()
+
+            def main() -> int64:
+                return soft_subinterface_default_binding()
+        """)
+
+        self.assertIn("__cy_vtable_Box_as_IntReadable", ir)
+        self.assertIn("__cy_vref_wrap_Box_as_IntReadable_IntReadable__get", ir)
+        self.assertNotIn("__cy_unimplemented_Box_as", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "soft_subinterface_default_binding"), 42)
+
+        module, ir = compile_source("""
+            class Readable:
+                type Item
+
+                @interface
+                def get(self) -> Item: ...
+
+            class IntReadable(Readable[Item = int64]):
+                pass
+
+            class Box(IntReadable):
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 42
+
+            def soft_subinterface_base_binding() -> int64:
+                box = Box()
+                return vref[IntReadable](box).get()
+
+            def main() -> int64:
+                return soft_subinterface_base_binding()
+        """)
+
+        self.assertIn("__cy_vtable_Box_as_IntReadable", ir)
+        self.assertIn("__cy_vref_wrap_Box_as_IntReadable_IntReadable__get", ir)
+        self.assertNotIn("__cy_unimplemented_Box_as", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "soft_subinterface_base_binding"), 42)
+
+    def test_concrete_class_rejects_unbound_associated_type_declaration(self):
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "class Bad associated type Item must define a concrete type",
+        ):
+            compile_source("""
+                class Bad:
+                    type Item
+
+                    def __init__(self):
+                        self.value = 1
+
+                def main() -> int64:
+                    return 0
+            """)
+
     def test_keyed_class_vref_clean_wrapper_bridges_explicit_actual_exception(self):
         module, ir = compile_source("""
             class Runner(Protocol):
@@ -1104,6 +1239,34 @@ class VrefIntegrationTests(unittest.TestCase):
                 def main() -> int64:
                     return 0
             """)
+        with self.assertRaisesRegex(ModuleLoadError, "generic class Box requires type arguments for closed ABI"):
+            compile_source("""
+                class Box[T]:
+                    def __init__(self, value: T):
+                        self.value = value
+
+                class Bad:
+                    @interface
+                    def f(self, x: Box) -> int64:
+                        return 1
+
+                def main() -> int64:
+                    return 0
+            """)
+        with self.assertRaisesRegex(ModuleLoadError, "generic class Box requires type arguments for closed ABI"):
+            compile_source("""
+                class Box[T]:
+                    def __init__(self, value: T):
+                        self.value = value
+
+                class Bad:
+                    @interface
+                    def f(self, xs: list[Box]) -> int64:
+                        return len(xs)
+
+                def main() -> int64:
+                    return 0
+            """)
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 class A:
@@ -1136,6 +1299,200 @@ class VrefIntegrationTests(unittest.TestCase):
                     @interface
                     def f(self) -> type[A | B]:
                         return A
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_interface_signature_closes_bare_generic_class_with_default_type_argument(self):
+        module, ir = compile_source("""
+            class Box[T = int64]:
+                def __init__(self, value: T):
+                    self.value = value
+
+            class UseBox:
+                @interface
+                def use(self, x: Box) -> int64: ...
+
+            class Impl:
+                def __init__(self):
+                    pass
+
+                def use(self, x: Box[int64]) -> int64:
+                    return x.value
+
+            def interface_default_generic_param() -> int64:
+                impl = Impl()
+                return vref[UseBox](impl).use(Box(42))
+
+            def main() -> int64:
+                return interface_default_generic_param()
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_UseBox", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "interface_default_generic_param"), 42)
+
+    def test_interface_signature_closes_nested_bare_generic_class_with_default_type_argument(self):
+        module, ir = compile_source("""
+            class Box[T = int64]:
+                def __init__(self, value: T):
+                    self.value = value
+
+            class UseBoxes:
+                @interface
+                def count(self, xs: list[Box]) -> int64: ...
+
+            class Impl:
+                def __init__(self):
+                    pass
+
+                def count(self, xs: list[Box[int64]]) -> int64:
+                    return len(xs)
+
+            def interface_default_generic_nested_param() -> int64:
+                impl = Impl()
+                return vref[UseBoxes](impl).count([Box(1), Box(2)])
+
+            def main() -> int64:
+                return interface_default_generic_nested_param()
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_UseBoxes", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "interface_default_generic_nested_param"), 2)
+
+    def test_interface_signature_closes_vref_bare_generic_class_with_default_type_argument(self):
+        module, ir = compile_source("""
+            class Box[T = int64]:
+                @interface
+                def value(self) -> T: ...
+
+            class IntBox:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def value(self) -> int64:
+                    return self.value
+
+            class UseBox:
+                @interface
+                def use(self, x: vref[Box]) -> int64: ...
+
+            class Impl:
+                def __init__(self):
+                    pass
+
+                def use(self, x: vref[Box[int64]]) -> int64:
+                    return x.value()
+
+            def interface_default_generic_vref_param() -> int64:
+                impl = Impl()
+                box = IntBox(42)
+                return vref[UseBox](impl).use(vref[Box](box))
+
+            def main() -> int64:
+                return interface_default_generic_vref_param()
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_UseBox", ir)
+        self.assertIn("__cy_vtable_IntBox_as_Box__int64", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "interface_default_generic_vref_param"), 42)
+
+    def test_interface_signature_closes_type_object_bare_generic_class_with_default_type_argument(self):
+        module, ir = compile_source("""
+            class Box[T = int64]:
+                def __init__(self, value: T):
+                    self.value = value
+
+            class UseBox:
+                @interface
+                def make(self, t: type[Box]) -> int64: ...
+
+            class Impl:
+                def __init__(self):
+                    pass
+
+                def make(self, t: type[Box[int64]]) -> int64:
+                    box = t(42)
+                    return box.value
+
+            def interface_default_generic_type_object_param() -> int64:
+                impl = Impl()
+                return vref[UseBox](impl).make(Box)
+
+            def main() -> int64:
+                return interface_default_generic_type_object_param()
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_UseBox", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "interface_default_generic_type_object_param"), 42)
+
+    def test_interface_decorator_rejects_non_class_method_targets_and_arguments(self):
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "@interface decorator is not supported on module function f",
+        ):
+            compile_source("""
+                @interface
+                def f() -> int64:
+                    return 1
+
+                def main() -> int64:
+                    return f()
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "@interface decorator is not supported on local function f",
+        ):
+            compile_source("""
+                def main() -> int64:
+                    @interface
+                    def f() -> int64:
+                        return 1
+                    return f()
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "@interface decorator is not supported on class Bad",
+        ):
+            compile_source("""
+                @interface
+                class Bad:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    return 0
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "@interface decorator does not accept arguments",
+        ):
+            compile_source("""
+                class Bad:
+                    @interface(1)
+                    def f(self) -> int64:
+                        return 1
+
+                def main() -> int64:
+                    return 0
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "@interface decorator does not accept arguments",
+        ):
+            compile_source("""
+                class Bad:
+                    @interface()
+                    def f(self) -> int64:
+                        return 1
 
                 def main() -> int64:
                     return 0
@@ -2129,6 +2486,42 @@ class VrefIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_interface_callable_param_rejects_open_generic_class_value_parameter(self):
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface method run has open parameter f: generic class Box requires type arguments for closed ABI",
+        ):
+            compile_source("""
+                class Box[T]:
+                    def __init__(self, value: T):
+                        self.value = value
+
+                class Runner(Protocol):
+                    @interface
+                    def run(self, f: callable[[Box], int64]) -> int64: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_interface_callable_param_rejects_by_value_class_callable_abi(self):
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface method run has open parameter f: callable by-value class parameters do not have a stable closed interface ABI yet",
+        ):
+            compile_source("""
+                class Box[T = int64]:
+                    def __init__(self, value: T):
+                        self.value = value
+
+                class Runner(Protocol):
+                    @interface
+                    def run(self, f: callable[[Box], int64]) -> int64: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
     def test_interface_callable_return_uses_closed_runtime_callable_abi(self):
         module, ir = compile_source("""
             def inc(x: int64) -> int64:
@@ -2167,6 +2560,24 @@ class VrefIntegrationTests(unittest.TestCase):
                 class Provider(Protocol):
                     @interface
                     def get(self) -> callable[[int64 | float64], int64]: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_interface_callable_return_rejects_by_value_class_callable_abi(self):
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface method get has open return type: callable by-value class return types do not have a stable closed interface ABI yet",
+        ):
+            compile_source("""
+                class Box[T = int64]:
+                    def __init__(self, value: T):
+                        self.value = value
+
+                class Provider(Protocol):
+                    @interface
+                    def get(self) -> callable[[int64], Box]: ...
 
                 def main() -> int64:
                     return 0
@@ -2393,6 +2804,53 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertNotIn("__cy_vtable_Dog_as_Speaker", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_protocol_static_constraint"), 42)
+
+    def test_soft_class_interface_annotation_is_static_constraint_not_vref_storage(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self):
+                    self.value = 41
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def call(x: Speaker) -> int64:
+                return x.speak()
+
+            def soft_interface_static_constraint() -> int64:
+                dog = Dog()
+                return call(dog)
+
+            def main() -> int64:
+                return soft_interface_static_constraint()
+        """)
+
+        self.assertIn('define i64 @"call__class_x_Unresolved(Dog)"({i64}*', ir)
+        self.assertNotIn("__cy_vtable_Dog_as_Speaker", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "soft_interface_static_constraint"), 42)
+
+    def test_soft_class_interface_annotation_rejects_unsatisfied_static_constraint(self):
+        with self.assertRaisesRegex(ModuleLoadError, "No overload of call matches call"):
+            compile_source("""
+                class Speaker:
+                    @interface
+                    def speak(self) -> int64: ...
+
+                class Rock:
+                    def __init__(self):
+                        pass
+
+                def call(x: Speaker) -> int64:
+                    return x.speak()
+
+                def main() -> int64:
+                    return call(Rock())
+            """)
 
     def test_ordinary_return_annotation_is_constraint_not_closed_storage(self):
         module, ir = compile_source("""

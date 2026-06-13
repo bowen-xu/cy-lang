@@ -172,6 +172,8 @@ class FlowNameResolutionMixin:
                 return protocol_result
             classes = getattr(self, "_classes", {})
             if subject_type.name in classes and target_type.name in classes:
+                if self._static_class_has_interface_surface(classes[target_type.name], seen=set()):
+                    return None
                 return False
         return None
 
@@ -222,6 +224,20 @@ class FlowNameResolutionMixin:
         for base_name in direct_nominal_base_names(cls):
             base = classes.get(base_name)
             if base is not None and self._static_class_has_method(base, method_name, seen):
+                return True
+        return False
+
+    def _static_class_has_interface_surface(self, cls: HirClass, seen: set[str]) -> bool:
+        if cls.name in seen:
+            return False
+        seen.add(cls.name)
+        for member in cls.members:
+            if isinstance(member, HirFunction) and getattr(member, "is_interface_abi", False):
+                return True
+        classes = getattr(self, "_classes", {})
+        for base_name in direct_nominal_base_names(cls):
+            base = classes.get(base_name)
+            if base is not None and self._static_class_has_interface_surface(base, seen):
                 return True
         return False
 

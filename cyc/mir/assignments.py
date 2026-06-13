@@ -342,6 +342,7 @@ class AssignmentLoweringMixin:
                 rhs=MirOperand(kind="const", value={
                     "kind": "list",
                     "type": self._canonical_type(typ),
+                    "elem_callable_abi": getattr(addr, "list_elem_callable_abi", None),
                 }),
             ))
             return

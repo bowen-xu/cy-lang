@@ -17,10 +17,13 @@ class ContainerSliceCleanupCodegenMixin:
         has_start,
         has_stop,
         elem_hir_type,
+        *,
+        elem_callable_abi: str | None = None,
     ) -> None:
-        dtor = self._cleanup_fn_for_type(elem_hir_type)
+        dtor = self._cleanup_fn_for_type(elem_hir_type, callable_abi=elem_callable_abi)
         if dtor is None:
             return
+        elem_type = self._llvm_list_elem_type(elem_hir_type, clean_callable=elem_callable_abi == "clean")
         len_fn = self._llvm_module.get_global("cy_list_len")
         get_fn = self._llvm_module.get_global("cy_list_get_ref")
         length = self._builder.call(len_fn, [list_ptr], name="list_slice_dtor_len")
@@ -47,7 +50,7 @@ class ContainerSliceCleanupCodegenMixin:
             one,
             get_fn,
             dtor,
-            self._llvm_type(elem_hir_type),
+            elem_type,
             "list_slice_dtor_contig",
         )
         if not self._builder.block.is_terminated:
@@ -68,7 +71,7 @@ class ContainerSliceCleanupCodegenMixin:
             step,
             get_fn,
             dtor,
-            self._llvm_type(elem_hir_type),
+            elem_type,
             "list_slice_dtor_pos",
             compare_op="<",
         )
@@ -83,7 +86,7 @@ class ContainerSliceCleanupCodegenMixin:
             step,
             get_fn,
             dtor,
-            self._llvm_type(elem_hir_type),
+            elem_type,
             "list_slice_dtor_neg",
             compare_op=">",
         )

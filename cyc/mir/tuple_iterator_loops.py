@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFor, HirPrimitiveType, HirType, PrimitiveKind
+from cyc.hir.nodes import HirFor, HirFuncType, HirPrimitiveType, HirType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -53,6 +53,8 @@ class TupleIteratorLoweringMixin:
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, _ in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            if self._tuple_iterator_target_callable_abi(iter_var, tuple_type, target_type) == "clean":
+                alloc.callable_abi = "clean"
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
 
@@ -85,6 +87,7 @@ class TupleIteratorLoweringMixin:
         tuple_slot = self._tuple_iterator_tuple_slot(iter_var, iterator_type)
         tuple_var = mf.new_var("tuple_iter_tuple")
         tuple_var.type = tuple_type
+        tuple_var.tuple_elem_callable_abis = getattr(iter_var, "tuple_elem_callable_abis", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=tuple_var,
@@ -223,6 +226,7 @@ class TupleIteratorLoweringMixin:
         elem_addr = self._tuple_elem_addr(tuple_var, elem_type, index, "tuple_iter_elem")
         elem_val = self._current_func.new_var("tuple_iter_value")
         elem_val.type = elem_type
+        elem_val.callable_abi = getattr(elem_addr, "callable_abi", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=elem_val,
@@ -251,6 +255,7 @@ class TupleIteratorLoweringMixin:
     def _tuple_iterator_tuple_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar:
         slot = self._current_func.new_var("tuple_iter_tuple_slot")
         slot.type = self._tuple_iterator_tuple_type(iterator_type)
+        slot.tuple_elem_callable_abis = getattr(iter_var, "tuple_elem_callable_abis", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=slot,
@@ -277,3 +282,13 @@ class TupleIteratorLoweringMixin:
         storage_type.elements = list(getattr(iterator_type, "elements", []))
         storage_type.value_type = self._tuple_iterator_value_type(iterator_type)
         return storage_type
+
+    def _tuple_iterator_target_callable_abi(self, iter_var: MirVar, tuple_type, target_type: HirType | None) -> str | None:
+        if not isinstance(self._canonical_type(target_type), HirFuncType):
+            return None
+        elem_callable_abis = getattr(iter_var, "tuple_elem_callable_abis", None)
+        if elem_callable_abis is None or len(elem_callable_abis) < len(tuple_type.elements):
+            return None
+        if all(abi == "clean" for abi in elem_callable_abis[:len(tuple_type.elements)]):
+            return "clean"
+        return None

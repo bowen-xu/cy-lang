@@ -1223,6 +1223,158 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_protocol_target_isinstance"), 1)
 
+    def test_isinstance_accepts_class_interface_target_for_static_vref_and_variant_values(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            class Rock:
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                dog = Dog()
+                rock = Rock()
+                dog_ref: vref[Speaker] = vref[Speaker](dog)
+                rock_ref: vref[Speaker] = vref[Speaker](rock)
+                value: variant[Dog, Rock] = Dog()
+                total = 0
+                if isinstance(dog, Speaker):
+                    total = total + 1
+                if isinstance(rock, Speaker):
+                    total = total + 10
+                if isinstance(dog_ref, Speaker):
+                    total = total + 100
+                if isinstance(rock_ref, Speaker):
+                    total = total + 1000
+                if isinstance(value, Speaker):
+                    total = total + 10000
+                value = Rock()
+                if isinstance(value, Speaker):
+                    total = total + 100000
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_interface_target_isinstance"), 10101)
+
+    def test_isinstance_filters_constrained_class_interface_associated_type_targets(self):
+        module, ir = compile_source("""
+            class Readable:
+                type Item
+
+                @interface
+                def get(self) -> Item: ...
+
+            class IntBox:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            class StrBox:
+                type Item = str
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> str:
+                    return "ok"
+
+            def check_str(x: Readable[Item = str]) -> int64:
+                if isinstance(x, Readable[Item = int64]):
+                    return 1
+                return 2
+
+            def check_int(x: Readable[Item = int64]) -> int64:
+                if isinstance(x, Readable[Item = int64]):
+                    return 10
+                return 20
+
+            def check_dyn(x: vref[Readable[Item = int64]]) -> int64:
+                if isinstance(x, Readable[Item = int64]):
+                    return 100
+                return 200
+
+            def variant_str() -> int64:
+                value: variant[IntBox, StrBox] = StrBox()
+                if isinstance(value, Readable[Item = int64]):
+                    return 1000
+                return 2000
+
+            def variant_int() -> int64:
+                value: variant[IntBox, StrBox] = IntBox()
+                if isinstance(value, Readable[Item = int64]):
+                    return 10000
+                return 20000
+
+            def main() -> int64:
+                int_box = IntBox()
+                str_box = StrBox()
+                a = check_str(str_box)
+                b = check_int(int_box)
+                c = check_dyn(vref[Readable[Item = int64]](int_box))
+                d = variant_str()
+                e = variant_int()
+                return a + b + c + d + e
+        """)
+
+        self.assertIn("__cy_vtable_IntBox_as_Readable__Item_int64", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_interface_associated_isinstance"), 12112)
+
+    def test_constrained_class_interface_isinstance_preserves_variant_branch_flow_state(self):
+        module, ir = compile_source("""
+            class Readable:
+                type Item
+
+                @interface
+                def get(self) -> Item: ...
+
+            class IntBox:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            class StrBox:
+                type Item = str
+
+                def __init__(self):
+                    pass
+
+                def get(self) -> str:
+                    return "ok"
+
+            def main() -> int64:
+                value: variant[IntBox, StrBox] = StrBox()
+                total = 0
+                if isinstance(value, Readable[Item = int64]):
+                    total = total + 1000
+                total = total + 2
+                value = IntBox()
+                if isinstance(value, Readable[Item = int64]):
+                    total = total + 10
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_interface_associated_flow"), 12)
+
     def test_type_expr_accepts_protocol_type_object(self):
         module, ir = compile_source("""
             protocol Speaker:

@@ -49,6 +49,9 @@ class FunctionParamLoweringMixin:
                 param_var.dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(
                     param.type_annotation
                 )
+                param_var.set_elem_callable_abi = self._set_elem_callable_abi_for_clean_signature(
+                    param.type_annotation
+                )
             self._current_func.locals.append(param_var)
             self._current_func.params.append(param_var)
             pending.append((param, param_var, cls_name))
@@ -67,6 +70,8 @@ class FunctionParamLoweringMixin:
             alloc_var.callable_abi = "clean"
         if getattr(param_var, "list_elem_callable_abi", None) == "clean":
             alloc_var.list_elem_callable_abi = "clean"
+        if getattr(param_var, "set_elem_callable_abi", None) == "clean":
+            alloc_var.set_elem_callable_abi = "clean"
         alloc_var.dict_value_callable_abi = getattr(param_var, "dict_value_callable_abi", None)
         alloc_var.tuple_elem_callable_abis = getattr(param_var, "tuple_elem_callable_abis", None)
         self._current_func.locals.append(alloc_var)

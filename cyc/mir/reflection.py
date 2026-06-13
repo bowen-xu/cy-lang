@@ -59,8 +59,7 @@ class ReflectionLoweringMixin:
             target_name = getattr(target_type, "name", None)
             protocol_name = self._protocol_type_name(target_type)
             if (
-                isinstance(target_type, HirUnresolvedType)
-                and target_name in getattr(self, "_class_fields", {})
+                self._is_runtime_class_type(target_type)
             ) or (
                 protocol_name in getattr(self, "_protocols", {})
             ):
@@ -273,14 +272,20 @@ class ReflectionLoweringMixin:
         ))
         return v, None
 
-    def _class_runtime_type_ids(self, target_type: HirUnresolvedType) -> list[int]:
+    def _class_runtime_type_ids(self, target_type) -> list[int]:
         target_name = target_type.name
-        ids = [self._type_id(target_type)]
+        names = {target_name}
+        runtime_names = (
+            self._runtime_class_interface_class_names(target_type)
+            if self._is_runtime_class_interface_type(target_type)
+            else []
+        )
+        if runtime_names:
+            names.update(runtime_names)
         for class_name in sorted(getattr(self, "_classes", {})):
-            if class_name == target_name:
-                continue
             if self._is_subclass_name(class_name, target_name):
-                ids.append(self._type_id(HirUnresolvedType(name=class_name)))
+                names.add(class_name)
+        ids = [self._type_id(HirUnresolvedType(name=class_name)) for class_name in sorted(names)]
         return ids
 
     def _protocol_runtime_type_ids(self, target_type) -> list[int]:

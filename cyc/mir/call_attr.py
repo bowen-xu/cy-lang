@@ -291,13 +291,19 @@ class AttributeCallLoweringMixin:
 
         if isinstance(obj_type, HirSetType) and method_name == 'add':
             obj_var, _ = self._lower_expr(obj)
-            value_var, _ = self._lower_expr(expr.args[0])
+            elem_callable_abi = getattr(obj_var, "set_elem_callable_abi", None)
+            value_var, _ = self._lower_expr_with_callable_abi_context(
+                expr.args[0],
+                expected_type=obj_type.inner,
+                allow_clean_callable=elem_callable_abi == "clean",
+            )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.SET_ADD,
                 lhs=MirOperand(kind='var', value=obj_var),
                 rhs=MirOperand(kind='const', value={
                     "elem_type": obj_type.inner,
                     "value": value_var,
+                    "elem_callable_abi": elem_callable_abi,
                 }),
             ))
             v = self._current_func.new_var("set_add")

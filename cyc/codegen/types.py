@@ -93,6 +93,25 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
                 var.type,
                 elem_callable_abis=getattr(var, "tuple_elem_callable_abis", None),
             )
+        if isinstance(getattr(var, "type", None), HirUnresolvedType) and var.type.name == "tuple.iterator.storage":
+            tuple_type = HirTupleType(elements=list(getattr(var.type, "elements", [])))
+            return ll.LiteralStructType([
+                ll.PointerType(self._llvm_tuple_type_for_abi(
+                    tuple_type,
+                    elem_callable_abis=getattr(var, "tuple_elem_callable_abis", None),
+                )),
+                self._int64,
+            ])
+        if isinstance(getattr(var, "type", None), HirUnresolvedType) and var.type.name == "tuple.iterator":
+            tuple_type = HirTupleType(elements=list(getattr(var.type, "elements", [])))
+            storage_type = ll.LiteralStructType([
+                ll.PointerType(self._llvm_tuple_type_for_abi(
+                    tuple_type,
+                    elem_callable_abis=getattr(var, "tuple_elem_callable_abis", None),
+                )),
+                self._int64,
+            ])
+            return ll.PointerType(storage_type)
         return self._llvm_type(var.type)
 
     def _llvm_slice_type(self) -> ll.Type:

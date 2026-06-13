@@ -152,7 +152,10 @@ class GenericCallInferenceMixin:
             if param.type_annotation is None or param.is_args or param.is_kwargs:
                 continue
             annotation = self._resolve_type(param.type_annotation)
-            if isinstance(annotation, HirUnresolvedType) and annotation.name in getattr(self, "_classes", {}):
+            if (
+                isinstance(annotation, HirUnresolvedType)
+                and annotation.name in getattr(self, "_classes", {})
+            ) or self._class_interface_target_has_surface(annotation):
                 return True
         return False
 
@@ -181,7 +184,13 @@ class GenericCallInferenceMixin:
             if param.type_annotation is None:
                 continue
             annotation = self._resolve_type(param.type_annotation)
-            if not isinstance(annotation, HirUnresolvedType) or annotation.name not in getattr(self, "_classes", {}):
+            if not (
+                (
+                    isinstance(annotation, HirUnresolvedType)
+                    and annotation.name in getattr(self, "_classes", {})
+                )
+                or self._class_interface_target_has_surface(annotation)
+            ):
                 continue
             arg = param_args.get(param.name)
             if arg is None:

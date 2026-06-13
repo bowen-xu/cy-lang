@@ -2478,6 +2478,101 @@ class CodegenEHTests(unittest.TestCase):
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
 
+    def test_list_callable_slice_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply() -> int64:
+                        source: list[callable[[int64], int64]] = [fail]
+                        values = source[:]
+                        try:
+                            return values[0](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_list_callable_concat_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply() -> int64:
+                        left: list[callable[[int64], int64]] = [fail]
+                        right: list[callable[[int64], int64]] = []
+                        values = left + right
+                        try:
+                            return values[0](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
     def test_clean_callable_thunk_bridges_legacy_target_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -2543,14 +2638,18 @@ class CodegenEHTests(unittest.TestCase):
                         raise ValueError
                         return x
 
+                    def mark(x: int64) -> int64:
+                        return x
+
                     def consume(f: callable[[int64], int64]) -> int64:
-                        values: tuple[callable[[int64], int64]] = (f,)
-                        it = iter(values)
-                        for g in it:
+                        try:
                             try:
-                                return g(1)
-                            except ValueError:
-                                return 42
+                                return f(1)
+                            finally:
+                                if mark(1) == 1:
+                                    mark(2)
+                        except ValueError:
+                            return 42
                         return 0
 
                     def main() -> int64:
@@ -2731,6 +2830,194 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
+    def test_dict_values_callable_loop_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def consume(values: dict[int64, callable[[int64], int64]]) -> int64:
+                        for f in values.values():
+                            try:
+                                return f(1)
+                            except ValueError:
+                                return 42
+                        return 0
+
+                    def main() -> int64:
+                        return consume({1: fail})
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            consume_ir = ir_function(ir, "consume")
+            main_ir = ir_function(ir, "main")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
+            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('call_exc_flag', consume_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            self.assertIn('invoke i64 @"consume"(i8*', main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_dict_items_callable_value_loop_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def consume(values: dict[int64, callable[[int64], int64]]) -> int64:
+                        for key, f in values.items():
+                            try:
+                                return f(key)
+                            except ValueError:
+                                return 42
+                        return 0
+
+                    def main() -> int64:
+                        return consume({1: fail})
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            consume_ir = ir_function(ir, "consume")
+            main_ir = ir_function(ir, "main")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
+            self.assertRegex(consume_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
+            self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
+            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('call_exc_flag', consume_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            self.assertIn('invoke i64 @"consume"(i8*', main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_dict_items_single_target_callable_value_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def consume(values: dict[int64, callable[[int64], int64]]) -> int64:
+                        for item in values.items():
+                            try:
+                                return item[1](item[0])
+                            except ValueError:
+                                return 42
+                        return 0
+
+                    def main() -> int64:
+                        return consume({1: fail})
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            consume_ir = ir_function(ir, "consume")
+            main_ir = ir_function(ir, "main")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
+            self.assertRegex(consume_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
+            self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
+            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('call_exc_flag', consume_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            self.assertIn('invoke i64 @"consume"(i8*', main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_dict_items_enumerate_single_target_callable_value_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def consume(values: dict[int64, callable[[int64], int64]]) -> int64:
+                        for index, item in enumerate(values.items()):
+                            try:
+                                return item[1](item[0] + index)
+                            except ValueError:
+                                return 42
+                        return 0
+
+                    def main() -> int64:
+                        return consume({1: fail})
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            consume_ir = ir_function(ir, "consume")
+            main_ir = ir_function(ir, "main")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
+            self.assertRegex(consume_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
+            self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
+            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('call_exc_flag', consume_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            self.assertIn('invoke i64 @"consume"(i8*', main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
     def test_tuple_callable_param_uses_clean_callable_storage(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -2818,6 +3105,100 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_tuple_callable_loop_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def consume(values: tuple[callable[[int64], int64]]) -> int64:
+                        for f in values:
+                            try:
+                                return f(1)
+                            except ValueError:
+                                return 42
+                        return 0
+
+                    def main() -> int64:
+                        return consume((fail,))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            consume_ir = ir_function(ir, "consume")
+            main_ir = ir_function(ir, "main")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"consume"({{i64 (i8*, i64)*, i8*}} %"values") personality', consume_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
+            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('call_exc_flag', consume_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            self.assertIn('invoke i64 @"consume"({{i64 (i8*, i64)*, i8*}}', main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_tuple_callable_enumerate_loop_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def consume(values: tuple[callable[[int64], int64]]) -> int64:
+                        for index, f in enumerate(values):
+                            try:
+                                return f(index + 1)
+                            except ValueError:
+                                return 42
+                        return 0
+
+                    def main() -> int64:
+                        return consume((fail,))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            consume_ir = ir_function(ir, "consume")
+            main_ir = ir_function(ir, "main")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"consume"({{i64 (i8*, i64)*, i8*}} %"values") personality', consume_ir)
+            self.assertRegex(consume_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
+            self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
+            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('call_exc_flag', consume_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            self.assertIn('invoke i64 @"consume"({{i64 (i8*, i64)*, i8*}}', main_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -5557,28 +5938,95 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
 
-    def test_tuple_iterator_with_callable_value_stays_explicit(self):
+    def test_tuple_iterator_with_callable_value_uses_clean_indirect_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
             with open(path, "w") as f:
                 f.write(textwrap.dedent("""
-                    def inc(x: int64) -> int64:
-                        return x + 1
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
 
                     def read() -> int64:
-                        funcs: tuple[callable[[int64], int64]] = (inc,)
+                        funcs: tuple[callable[[int64], int64]] = (fail,)
                         it = iter(funcs)
                         for f in it:
-                            return f(1)
+                            try:
+                                return f(1)
+                            except ValueError:
+                                return 42
                         return 0
+
+                    def main() -> int64:
+                        return read()
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
-        read_ir = ir_function(ir, "read")
-        self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', read_ir)
-        self.assertNotIn("personality", read_ir.split("{", 1)[0])
+            read_ir = ir_function(ir, "read")
+            self.assertIn('define i64 @"read"() personality', read_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', read_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', read_ir)
+            self.assertNotIn('__cy_exc_state', read_ir)
+            self.assertNotIn('call_exc_flag', read_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_tuple_iterator_enumerate_callable_value_uses_clean_indirect_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def read() -> int64:
+                        funcs: tuple[callable[[int64], int64]] = (fail,)
+                        it = iter(funcs)
+                        for index, f in enumerate(it):
+                            try:
+                                return f(index + 1)
+                            except ValueError:
+                                return 42
+                        return 0
+
+                    def main() -> int64:
+                        return read()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            read_ir = ir_function(ir, "read")
+            self.assertIn('define i64 @"read"() personality', read_ir)
+            self.assertRegex(read_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
+            self.assertIn('zero_try_catch_0_ValueError:', read_ir)
+            self.assertNotIn('__cy_exc_state', read_ir)
+            self.assertNotIn('call_exc_flag', read_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_overloaded_method_call_uses_zero_cost_signature(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

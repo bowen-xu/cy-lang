@@ -177,7 +177,11 @@ class ExpressionLoweringMixin:
             v.list_elem_callable_abi = getattr(alloc, "list_elem_callable_abi", None)
         if isinstance(self._canonical_type(v.type), HirDictType):
             v.dict_value_callable_abi = getattr(alloc, "dict_value_callable_abi", None)
+        if isinstance(self._canonical_type(v.type), HirSetType):
+            v.set_elem_callable_abi = getattr(alloc, "set_elem_callable_abi", None)
         if isinstance(self._canonical_type(v.type), HirTupleType):
+            v.tuple_elem_callable_abis = getattr(alloc, "tuple_elem_callable_abis", None)
+        elif getattr(alloc, "tuple_elem_callable_abis", None) is not None:
             v.tuple_elem_callable_abis = getattr(alloc, "tuple_elem_callable_abis", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
@@ -268,8 +272,16 @@ class ExpressionLoweringMixin:
 
         list_type = self._canonical_type(expr.resolved_type)
         if expr.op == "+" and isinstance(list_type, HirListType):
+            elem_callable_abi = None
+            if (
+                isinstance(self._canonical_type(list_type.inner), HirFuncType)
+                and getattr(lv, "list_elem_callable_abi", None) == "clean"
+                and getattr(rv, "list_elem_callable_abi", None) == "clean"
+            ):
+                elem_callable_abi = "clean"
             v = mf.new_var("list_concat")
             v.type = expr.resolved_type
+            v.list_elem_callable_abi = elem_callable_abi
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_CONCAT,
                 dest=v,
@@ -277,6 +289,7 @@ class ExpressionLoweringMixin:
                 rhs=MirOperand(kind="const", value={
                     "right": rv,
                     "elem_type": list_type.inner,
+                    "elem_callable_abi": elem_callable_abi,
                 }),
             ))
             v._list_owned = True

@@ -83,6 +83,8 @@ class ExpressionInferenceMixin:
         elif isinstance(expr, HirIsinstance):
             self._infer_expr(expr.expr)
             expr.type = self._resolve_type(expr.type)
+            if self._is_class_interface_type(expr.type):
+                self._record_class_interface_runtime_target(expr.type)
             if self._is_except_exception_binding_expr(expr.expr):
                 expr._except_exception_runtime_check = True
             elif self._is_exception_record_type(self._resolve_type(expr.expr.resolved_type)):

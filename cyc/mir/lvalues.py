@@ -25,8 +25,10 @@ class LvalueLoweringMixin:
             raise TypeError(f"Slice subscript is not supported for {obj_type}")
         list_var, _ = self._lower_expr(expr.obj)
         slice_meta = self._lower_slice_index_parts(expr.index)
+        elem_callable_abi = getattr(list_var, "list_elem_callable_abi", None)
         v = self._current_func.new_var("list_slice")
         v.type = expr.resolved_type
+        v.list_elem_callable_abi = elem_callable_abi
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LIST_SLICE,
             dest=v,
@@ -34,6 +36,7 @@ class LvalueLoweringMixin:
             rhs=MirOperand(kind='const', value={
                 **slice_meta,
                 "elem_type": obj_type.inner,
+                "elem_callable_abi": elem_callable_abi,
             }),
         ))
         v._list_owned = True
@@ -97,6 +100,7 @@ class LvalueLoweringMixin:
             return False
         list_var, _ = self._lower_expr(target.obj)
         slice_meta = self._lower_slice_index_parts(idx)
+        elem_callable_abi = getattr(list_var, "list_elem_callable_abi", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LIST_SET_SLICE,
             lhs=MirOperand(kind='var', value=list_var),
@@ -104,6 +108,7 @@ class LvalueLoweringMixin:
                 **slice_meta,
                 "replacement": value,
                 "elem_type": obj_type.inner,
+                "elem_callable_abi": elem_callable_abi,
             }),
         ))
         return True

@@ -170,12 +170,13 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             for d in ctx.decorator():
                 arglist_ctx = d.arglist()
                 arglist = self._visit_arglist(arglist_ctx) if arglist_ctx is not None else None
+                called = d.LPAREN() is not None
                 if arglist is not None:
                     self._reject_kw_unpack(arglist, "decorator")
                     args, kwargs = arglist
                 else:
                     args, kwargs = [], {}
-                decorators.append(HirDecorator(d.decorator_name().getText(), args, kwargs))
+                decorators.append(HirDecorator(d.decorator_name().getText(), args, kwargs, called=called))
         return decorators
 
     def _visit_import_like(self, ctx, decorators: list[str], decorator_calls: list[HirDecorator]) -> HirImport:

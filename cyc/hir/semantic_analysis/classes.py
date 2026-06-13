@@ -95,7 +95,7 @@ class ClassInferenceMixin:
                 raise self._type_error_cls(f"class {cls.name} defines duplicate associated type {member.name}")
             local_associated_types.add(member.name)
             if member.type_annotation is None:
-                if getattr(cls, "_is_hard_protocol", False):
+                if getattr(cls, "_is_hard_protocol", False) or is_interface_only_class(cls, self._classes):
                     continue
                 raise self._type_error_cls(f"class {cls.name} associated type {member.name} must define a concrete type")
             resolved = self._resolve_type(member.type_annotation)

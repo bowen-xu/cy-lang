@@ -127,7 +127,13 @@ class CleanupLoweringMixin:
             rhs=MirOperand(kind='const', value={
                 "kind": kind,
                 "type": container_type,
-                "elem_callable_abi": getattr(alloc, "list_elem_callable_abi", None) if kind == "list" else None,
+                "elem_callable_abi": (
+                    getattr(alloc, "list_elem_callable_abi", None)
+                    if kind == "list"
+                    else getattr(alloc, "set_elem_callable_abi", None)
+                    if kind == "set"
+                    else None
+                ),
                 "value_callable_abi": getattr(alloc, "dict_value_callable_abi", None) if kind == "dict" else None,
             }),
         ))

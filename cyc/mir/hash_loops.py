@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirDictType, HirFor, HirPrimitiveType, HirSetType, HirType, PrimitiveKind
+from cyc.hir.nodes import HirDictType, HirFor, HirFuncType, HirPrimitiveType, HirSetType, HirType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -78,11 +78,22 @@ class HashLoopLoweringMixin:
     def _lower_hash_index_loop(self, stmt: HirFor, collection_var: MirVar, value_type: HirType, target_specs: list[tuple[str, HirType, str]], len_opcode: Opcode, addr_opcode: Opcode, addr_meta_key: str, value_prefix: str):
         mf = self._current_func
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        value_callable_abi = (
+            getattr(collection_var, "set_elem_callable_abi", None)
+            if addr_opcode == Opcode.SET_ELEM_ADDR
+            else None
+        )
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
-        for target_name, target_type, _ in target_specs:
+        for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            if (
+                source == "value"
+                and value_callable_abi == "clean"
+                and isinstance(self._canonical_type(target_type), HirFuncType)
+            ):
+                alloc.callable_abi = "clean"
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
 
@@ -147,17 +158,22 @@ class HashLoopLoweringMixin:
                 ))
         value_addr = mf.new_var(f"{value_prefix}_iter_addr")
         value_addr.type = value_type
+        value_addr.callable_abi = value_callable_abi
+        addr_meta = {
+            addr_meta_key: value_type,
+            "index": idx_val,
+        }
+        if value_callable_abi is not None:
+            addr_meta["elem_callable_abi"] = value_callable_abi
         self._current_block.instructions.append(MirInstr(
             opcode=addr_opcode,
             dest=value_addr,
             lhs=MirOperand(kind='var', value=collection_var),
-            rhs=MirOperand(kind='const', value={
-                addr_meta_key: value_type,
-                "index": idx_val,
-            }),
+            rhs=MirOperand(kind='const', value=addr_meta),
         ))
         value_var = mf.new_var(f"{value_prefix}_iter_value")
         value_var.type = value_type
+        value_var.callable_abi = value_callable_abi
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=value_var,

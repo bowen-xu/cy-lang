@@ -61,19 +61,21 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
 
     def _infer_if_stmt(self, stmt: HirIf) -> None:
         self._infer_predeclared_variant_unions(stmt)
-        self._infer_expr(stmt.cond)
         incoming = self._flow_snapshot()
+        self._infer_expr(stmt.cond)
+        self._flow_restore(incoming)
         fallthrough_states: list[tuple[set[str], set[str]]] = []
         fallthrough_possible = True
 
         cond_value = self._const_bool(stmt.cond)
         if cond_value is not False:
             self._flow_restore(incoming)
+            narrowing_len = len(self._match_narrowing_stack)
             self._push_if_isinstance_narrowing(stmt.cond)
             try:
                 branch_state = self._infer_flow_body(stmt.then_body)
             finally:
-                self._match_narrowing_stack.pop()
+                self._match_narrowing_stack = self._match_narrowing_stack[:narrowing_len]
             if self._block_can_fallthrough(stmt.then_body):
                 fallthrough_states.append(branch_state)
         if cond_value is True:
@@ -84,14 +86,16 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
                 break
             self._flow_restore(incoming)
             self._infer_expr(cond)
+            self._flow_restore(incoming)
             cond_value = self._const_bool(cond)
             if cond_value is not False:
                 self._flow_restore(incoming)
+                narrowing_len = len(self._match_narrowing_stack)
                 self._push_if_isinstance_narrowing(cond)
                 try:
                     branch_state = self._infer_flow_body(body)
                 finally:
-                    self._match_narrowing_stack.pop()
+                    self._match_narrowing_stack = self._match_narrowing_stack[:narrowing_len]
                 if self._block_can_fallthrough(body):
                     fallthrough_states.append(branch_state)
             if cond_value is True:
@@ -111,7 +115,12 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             self._flow_restore(incoming)
 
     def _push_if_isinstance_narrowing(self, cond) -> None:
-        self._match_narrowing_stack.append(self._if_isinstance_narrowing(cond) or {})
+        snapshot = self._flow_snapshot()
+        try:
+            narrowing = self._if_isinstance_narrowing(cond) or {}
+        finally:
+            self._flow_restore(snapshot)
+        self._match_narrowing_stack.append(narrowing)
 
     def _if_isinstance_narrowing(self, cond) -> dict[str, object] | None:
         if not isinstance(cond, HirIsinstance):
@@ -472,7 +481,17 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             return subject_type.kind == target_type.kind
         if isinstance(subject_type, HirUnresolvedType) and isinstance(target_type, HirUnresolvedType):
             if subject_type.name in getattr(self, "_classes", {}) and target_type.name in getattr(self, "_classes", {}):
-                return self._is_subclass(subject_type.name, target_type.name)
+                if self._is_subclass(subject_type.name, target_type.name):
+                    return True
+                if self._class_interface_target_has_surface(target_type):
+                    return None
+                interface_result = self._class_satisfies_class_interface(subject_type, target_type)
+                if interface_result is not None:
+                    return interface_result
+                return False
+        if isinstance(subject_type, HirUnresolvedType) and self._is_class_interface_type(target_type):
+            if subject_type.name in getattr(self, "_classes", {}):
+                return self._class_satisfies_class_interface(subject_type, target_type)
         if isinstance(subject_type, HirUnresolvedType) and self._is_protocol_type(target_type):
             if subject_type.name in getattr(self, "_classes", {}):
                 return self._class_satisfies_protocol(subject_type, target_type)

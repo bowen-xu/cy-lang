@@ -102,7 +102,8 @@ class ListContainerCodegenMixin:
 
         if instr.opcode == Opcode.LIST_CONCAT:
             elem_type = meta.get("elem_type")
-            llvm_elem_type = self._llvm_type(elem_type)
+            elem_callable_clean = meta.get("elem_callable_abi") == "clean"
+            llvm_elem_type = self._llvm_list_elem_type(elem_type, clean_callable=elem_callable_clean)
             create = self._llvm_module.get_global("cy_list_create")
             result = self._builder.call(create, [
                 ll.Constant(self._int64, self._abi_sizeof(llvm_elem_type)),
@@ -112,10 +113,29 @@ class ListContainerCodegenMixin:
             left = self._get_operand(instr.lhs)
             right = self._get_operand(MirOperand(kind="var", value=meta.get("right")))
             left_len = self._builder.call(len_fn, [left], name="list_concat_left_len")
-            self._emit_list_clone_loop(result, left, left_len, get_fn, elem_type, llvm_elem_type, "list_concat_left")
+            self._emit_list_clone_loop(
+                result,
+                left,
+                left_len,
+                get_fn,
+                elem_type,
+                llvm_elem_type,
+                "list_concat_left",
+                clean_callable=elem_callable_clean,
+            )
             right_len = self._builder.call(len_fn, [right], name="list_concat_right_len")
-            self._emit_list_clone_loop(result, right, right_len, get_fn, elem_type, llvm_elem_type, "list_concat_right")
+            self._emit_list_clone_loop(
+                result,
+                right,
+                right_len,
+                get_fn,
+                elem_type,
+                llvm_elem_type,
+                "list_concat_right",
+                clean_callable=elem_callable_clean,
+            )
             self._bind_mir_var(instr.dest, result)
+            instr.dest.list_elem_callable_abi = meta.get("elem_callable_abi")
             return True
 
         if instr.opcode == Opcode.LIST_SLICE:
@@ -127,8 +147,14 @@ class ListContainerCodegenMixin:
             args.append(self._slice_flag_i64(meta.get("has_stop"), "list_slice_has_stop"))
             fn = self._llvm_module.get_global("cy_list_slice")
             result = self._builder.call(fn, args, name=instr.dest.name.strip("%"))
-            self._retain_list_elements_in_place(result, meta.get("elem_type"), "list_slice_retain")
+            self._retain_list_elements_in_place(
+                result,
+                meta.get("elem_type"),
+                "list_slice_retain",
+                elem_callable_abi=meta.get("elem_callable_abi"),
+            )
             self._bind_mir_var(instr.dest, result)
+            instr.dest.list_elem_callable_abi = meta.get("elem_callable_abi")
             return True
 
         if instr.opcode == Opcode.LIST_SET_SLICE:
@@ -144,6 +170,7 @@ class ListContainerCodegenMixin:
                 self._slice_flag_i1(meta.get("has_start"), "list_slice_set_has_start"),
                 self._slice_flag_i1(meta.get("has_stop"), "list_slice_set_has_stop"),
                 meta.get("elem_type"),
+                elem_callable_abi=meta.get("elem_callable_abi"),
             )
             args = [list_ptr, start, stop, step]
             args.append(self._slice_flag_i64(meta.get("has_start"), "list_slice_set_arg_has_start"))
@@ -151,7 +178,12 @@ class ListContainerCodegenMixin:
             replacement = self._get_operand(MirOperand(kind="var", value=meta.get("replacement")))
             replacement_clone = None
             if self._list_element_needs_value_retain(meta.get("elem_type")):
-                replacement_clone = self._clone_list_with_retained_values(replacement, meta.get("elem_type"), "list_slice_repl_retain")
+                replacement_clone = self._clone_list_with_retained_values(
+                    replacement,
+                    meta.get("elem_type"),
+                    "list_slice_repl_retain",
+                    elem_callable_abi=meta.get("elem_callable_abi"),
+                )
                 replacement = replacement_clone
             if replacement.type != ll.PointerType(self._int8):
                 replacement = self._builder.bitcast(replacement, ll.PointerType(self._int8), name="list_slice_repl")
@@ -248,9 +280,17 @@ class ListContainerCodegenMixin:
             elem_callable_abi=elem_callable_abi,
         )
 
-    def _retain_list_elements_in_place(self, list_ptr: ll.Value, elem_hir_type, name: str) -> None:
+    def _retain_list_elements_in_place(
+        self,
+        list_ptr: ll.Value,
+        elem_hir_type,
+        name: str,
+        *,
+        elem_callable_abi: str | None = None,
+    ) -> None:
         if not self._list_element_needs_value_retain(elem_hir_type):
             return
+        elem_callable_clean = elem_callable_abi == "clean"
         len_fn = self._llvm_module.get_global("cy_list_len")
         get_fn = self._llvm_module.get_global("cy_list_get_ref")
         length = self._builder.call(len_fn, [list_ptr], name=f"{name}_len")
@@ -259,8 +299,9 @@ class ListContainerCodegenMixin:
             length,
             get_fn,
             elem_hir_type,
-            self._llvm_type(elem_hir_type),
+            self._llvm_list_elem_type(elem_hir_type, clean_callable=elem_callable_clean),
             name,
+            clean_callable=elem_callable_clean,
         )
 
     def _clone_list_with_retained_values(
@@ -292,7 +333,17 @@ class ListContainerCodegenMixin:
         )
         return clone
 
-    def _emit_list_retain_loop(self, list_ptr: ll.Value, length: ll.Value, get_fn, elem_hir_type, elem_type, name: str) -> None:
+    def _emit_list_retain_loop(
+        self,
+        list_ptr: ll.Value,
+        length: ll.Value,
+        get_fn,
+        elem_hir_type,
+        elem_type,
+        name: str,
+        *,
+        clean_callable: bool = False,
+    ) -> None:
         current_func = self._builder.function
         cond_block = current_func.append_basic_block(f"{name}_cond")
         body_block = current_func.append_basic_block(f"{name}_body")
@@ -310,7 +361,11 @@ class ListContainerCodegenMixin:
         raw = self._builder.call(get_fn, [list_ptr, idx], name=f"{name}_elem_raw")
         elem_ptr = self._builder.bitcast(raw, ll.PointerType(elem_type), name=f"{name}_elem")
         elem = self._builder.load(elem_ptr, name=f"{name}_value")
-        retained = self._retain_value_for_container_boundary(elem, elem_hir_type)
+        retained = self._retain_value_for_container_boundary(
+            elem,
+            elem_hir_type,
+            clean_callable=clean_callable,
+        )
         self._builder.store(retained, elem_ptr)
         next_idx = self._builder.add(idx, ll.Constant(self._int64, 1), name=f"{name}_next_idx")
         self._builder.store(next_idx, idx_slot)

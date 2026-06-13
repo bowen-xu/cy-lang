@@ -1789,6 +1789,9 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         raise NotImplementedError("zero-cost user exception raise requires class constructor call or class name")
 
     def _lower_try(self, stmt: HirTry):
+        if self._try_except_finally_supports_zero_cost_fast_path(stmt):
+            self._lower_try(self._desugar_try_except_finally(stmt))
+            return
         if self._try_finally_supports_zero_cost_normal_only(stmt):
             self._lower_zero_cost_finally_normal_only(stmt)
             return
@@ -1872,6 +1875,12 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
         if visiting is None:
             visiting = set()
+        if self._try_except_finally_supports_zero_cost_fast_path(
+            stmt,
+            current_func=current_func,
+            visiting=visiting,
+        ):
+            return True
         if self._try_finally_supports_zero_cost_normal_only(stmt, current_func=current_func, visiting=visiting):
             return True
         if self._try_finally_supports_zero_cost_return_cleanup(
@@ -2001,6 +2010,37 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
                     return False
         return True
+
+    def _try_except_finally_supports_zero_cost_fast_path(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction | None = None,
+        visiting: set[int] | None = None,
+    ) -> bool:
+        if not stmt.except_clauses or not getattr(stmt, "finally_body", None):
+            return False
+        current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
+        if current_func is not None and not self._uses_zero_cost_exceptions(current_func):
+            return False
+        return self._try_supports_zero_cost_fast_path(
+            self._desugar_try_except_finally(stmt),
+            current_func=current_func,
+            visiting=visiting,
+        )
+
+    def _desugar_try_except_finally(self, stmt: HirTry) -> HirTry:
+        inner = HirTry(
+            body=stmt.body,
+            except_clauses=stmt.except_clauses,
+            finally_body=[],
+        )
+        if hasattr(stmt, "_except_decls"):
+            inner._except_decls = getattr(stmt, "_except_decls")
+        return HirTry(
+            body=[inner],
+            except_clauses=[],
+            finally_body=stmt.finally_body,
+        )
 
     def _stmt_has_unwind_call_with_cleanup_temporary(
         self,

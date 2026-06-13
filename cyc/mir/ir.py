@@ -118,6 +118,7 @@ class MirVar:
     type_hint: str | None = None  # Class name for struct types
     callable_abi: str | None = None  # "clean" for zero-cost callable values; None keeps legacy ABI
     list_elem_callable_abi: str | None = None  # "clean" when list[callable] elements use clean callable layout
+    set_elem_callable_abi: str | None = None  # "clean" when set[callable] elements use clean callable layout
     dict_value_callable_abi: str | None = None  # "clean" when dict[..., callable] values use clean callable layout
     tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # per-element callable ABI metadata for tuple storage
     vref_abi: str | None = None  # "clean" when vref dynamic dispatch may use clean slots

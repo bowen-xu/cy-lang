@@ -155,6 +155,10 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             v._dict_owned = True
             if isinstance(resolved_func, HirFunction) and self._function_returns_clean_callable_dict_value(resolved_func):
                 v.dict_value_callable_abi = "clean"
+        elif isinstance(self._canonical_type(expr.resolved_type), HirSetType):
+            v._set_owned = True
+            if isinstance(resolved_func, HirFunction) and self._function_returns_clean_callable_set_value(resolved_func):
+                v.set_elem_callable_abi = "clean"
         elif isinstance(self._canonical_type(expr.resolved_type), HirTupleType):
             v.tuple_elem_callable_abis = (
                 self._tuple_type_callable_abis_for_clean_signature(expr.resolved_type)

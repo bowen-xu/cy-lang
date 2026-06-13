@@ -139,22 +139,25 @@ class ConstructorExpressionLoweringMixin:
             set_type = self._canonical_type(expr.resolved_type)
             if not isinstance(set_type, HirSetType):
                 raise TypeError(f"Expected set type, got {set_type}")
+            elem_callable_abi = self._set_elem_callable_abi_for_clean_signature(set_type)
             values = []
             for element in expr.elements:
                 elem_val, _ = self._lower_expr_with_callable_abi_context(
                     element,
                     expected_type=set_type.inner,
-                    allow_clean_callable=False,
+                    allow_clean_callable=elem_callable_abi == "clean",
                 )
                 values.append(elem_val)
             v = self._current_func.new_var("set")
             v.type = expr.resolved_type
+            v.set_elem_callable_abi = elem_callable_abi
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.SET_NEW,
                 dest=v,
                 rhs=MirOperand(kind='const', value={
                     "elem_type": set_type.inner,
                     "values": values,
+                    "elem_callable_abi": elem_callable_abi,
                 }),
             ))
             v._set_owned = True

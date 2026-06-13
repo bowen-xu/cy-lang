@@ -128,7 +128,13 @@ class DictContainerCodegenMixin:
             idx = self._coerce_index_to_i64(self._get_operand(MirOperand(kind="var", value=meta.get("index"))))
             fn = self._llvm_module.get_global("cy_dict_value_ref")
             raw = self._builder.call(fn, [dict_ptr, idx], name="dict_value_raw")
-            value_ptr_type = ll.PointerType(self._llvm_type(meta.get("value_type")))
+            value_ptr_type = ll.PointerType(
+                self._llvm_dict_value_type(
+                    meta.get("value_type"),
+                    clean_callable=meta.get("value_callable_abi") == "clean",
+                )
+            )
+            instr.dest.callable_abi = meta.get("value_callable_abi")
             self._bind_mir_var(instr.dest, self._builder.bitcast(raw, value_ptr_type, name=instr.dest.name.strip("%")))
             return True
 

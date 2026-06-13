@@ -286,11 +286,15 @@ class MirLowerer(
                 else:
                     copy_v = mf.new_var("set_ret")
                     copy_v.type = mf.return_type
+                    copy_v.set_elem_callable_abi = getattr(val, "set_elem_callable_abi", None)
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.SET_COPY,
                         dest=copy_v,
                         lhs=MirOperand(kind='var', value=val),
-                        rhs=MirOperand(kind='const', value={"type": mf.return_type}),
+                        rhs=MirOperand(kind='const', value={
+                            "type": mf.return_type,
+                            "elem_callable_abi": getattr(val, "set_elem_callable_abi", None),
+                        }),
                     ))
                     val = copy_v
             elif isinstance(self._canonical_type(mf.return_type), HirTupleType):

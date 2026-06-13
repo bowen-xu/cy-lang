@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.class_layout import direct_nominal_base_names
+from cyc.hir.class_layout import direct_nominal_base_names, is_interface_only_class
 from cyc.hir.nodes import (
     HirArrayType,
     HirBinOp,
@@ -54,6 +54,10 @@ class MirTypeHelperMixin:
             return actual.kind == expected.kind
         if self._is_runtime_protocol_type(expected):
             return self._type_satisfies_runtime_protocol(actual, expected)
+        if self._is_runtime_class_interface_type(expected):
+            class_interface_result = self._type_satisfies_runtime_class_interface(actual, expected)
+            if class_interface_result is not None:
+                return class_interface_result
         if isinstance(actual, HirUnresolvedType) and isinstance(expected, HirUnresolvedType):
             if actual.name == expected.name:
                 return True
@@ -237,6 +241,50 @@ class MirTypeHelperMixin:
         if protocol is None:
             return False
         return actual.name in self._runtime_protocol_class_names(protocol_type)
+
+    def _is_runtime_class_interface_type(self, typ: HirType | None) -> bool:
+        class_name = self._protocol_type_name(typ)
+        cls = getattr(self, "_classes", {}).get(class_name)
+        if cls is None:
+            return False
+        return is_interface_only_class(cls, getattr(self, "_classes", {}))
+
+    def _is_runtime_class_type(self, typ: HirType | None) -> bool:
+        class_name = self._protocol_type_name(typ)
+        return class_name in getattr(self, "_classes", {})
+
+    def _runtime_class_interface_class_names(self, interface_type: HirType | None) -> list[str]:
+        class_name = self._protocol_type_name(interface_type)
+        cls = getattr(self, "_classes", {}).get(class_name)
+        if cls is None:
+            return []
+        key = self._protocol_runtime_key(interface_type)
+        if key is not None and key != class_name:
+            return list(getattr(cls, "_runtime_class_names_by_key", {}).get(key, []))
+        return list(getattr(cls, "_runtime_class_names", []))
+
+    def _type_satisfies_runtime_class_interface(self, actual: HirType | None, interface_type: HirType) -> bool | None:
+        actual = self._canonical_type(actual)
+        if isinstance(actual, (HirRefType, HirCrefType, HirVrefType)):
+            actual = self._canonical_type(actual.inner)
+        if not isinstance(actual, HirUnresolvedType):
+            return False
+        class_name = self._protocol_type_name(interface_type)
+        if class_name not in getattr(self, "_classes", {}):
+            return None
+        if actual.name == class_name or self._is_subclass_name(actual.name, class_name):
+            return True
+        if not self._is_runtime_class_interface_type(interface_type):
+            return None
+        runtime_names = self._runtime_class_interface_class_names(interface_type)
+        if runtime_names:
+            return actual.name in runtime_names
+        target_cls = getattr(self, "_classes", {}).get(class_name)
+        if target_cls is not None:
+            surface = self._vref_class_interface_methods_for_target_name(class_name)
+            if surface:
+                return False
+        return None
 
     def _type_id(self, typ: HirType | None) -> int:
         """Stable compile-time type id for the current static type model."""

@@ -752,6 +752,7 @@ class HirDecorator(HirNode):
     name: str
     args: list[HirExpression] = field(default_factory=list)
     kwargs: dict[str, HirExpression] = field(default_factory=dict)
+    called: bool = False
 
     def has_arguments(self) -> bool:
         return bool(self.args or self.kwargs)
