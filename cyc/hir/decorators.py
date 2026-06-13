@@ -31,7 +31,7 @@ class DecoratorHandler:
             )
         if not self.allow_arguments and decorator.has_arguments():
             raise DecoratorSemanticError(f"@{self.name} decorator does not accept arguments")
-        if self.interface_abi and getattr(decorator, "called", False):
+        if not self.allow_arguments and target != "import" and getattr(decorator, "called", False):
             raise DecoratorSemanticError(f"@{self.name} decorator does not accept arguments")
 
 

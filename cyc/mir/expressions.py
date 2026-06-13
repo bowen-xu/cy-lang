@@ -107,9 +107,11 @@ class ExpressionLoweringMixin:
         resolved = getattr(expr, "resolved_def", None)
         if isinstance(resolved, HirFunction):
             v = self._current_func.new_var("function_ptr")
-            v.type = expr.resolved_type
+            target_type = expr.resolved_type
             if self._callable_target_can_use_clean_abi(resolved):
+                target_type = self._expected_clean_callable_value_type() or target_type
                 v.callable_abi = "clean"
+            v.type = target_type
             captured_args = []
             by_ref_ids = {id(captured) for captured in getattr(resolved, "captured_by_ref", [])}
             for captured in getattr(resolved, "captured_vars", []):

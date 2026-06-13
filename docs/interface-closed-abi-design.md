@@ -130,12 +130,15 @@ class Named:
 - `@interface` module function 是否表示固定 ABI callable，可留给后续设计；不要混入 instance vtable surface。
 - `@interface` 不可用于 class decorator。
 - `@interface` 不可用于 local function，除非未来引入明确的 runtime ABI function value 语义。
+- instance `@interface` method 必须声明 `self` receiver；无 receiver 的 closed member 必须显式写 `@staticmethod @interface`。
 - `@interface` 与 `@overload` 可以组合。
 - `@interface` 与 `@const` 可以组合，const receiver 是 slot key 的一部分。
 - `@interface` 与 `@staticmethod` 可以组合；staticmethod 不绑定 receiver，因此它是 static interface member，不是 instance vtable slot。
+- `@interface` 不可用于 `__init__` / `__del__`；生命周期 hook 不进入 interface ABI surface。
 - `@interface` 不允许修饰泛函数或 variadic 函数：被修饰函数不能有 method-level generic parameters、`*args` / `**kwargs`、无注解参数或其它 open signature 成分。这个规则同样适用于 `@staticmethod @interface`，因为 static interface member 也是 closed ABI 成员。`@interface` 可以引用 class/interface 级泛型参数或 associated type，但对应 `vref[Target]` / interface target 必须先把这些参数绑定成 closed 类型。
+- 默认参数值允许出现在 closed `@interface` 签名中，但默认值不参与 slot key，也不改变 vtable ABI；它只是调用点补参语义。actual 普通方法若比 slot 多出参数，这些额外参数必须都有 closed annotation 和默认值，才可用于满足该 slot。
 
-Decorator 顺序不影响语义：
+Decorator 顺序不影响语义。`@interface` 与 `@overload`、`@staticmethod`、`@const` 的组合按 decorator capability 解析，而不是按书写顺序改变含义。例如：
 
 ```python
 class Reader:
@@ -351,7 +354,7 @@ Closed 类型包括：
 - `ref[T]`、`cref[T]`、`vref[T]`，其中 `T` 的 target surface 可确定。
 - `variant[A, B, ...]`、`optional[T]`，所有 member closed。
 - `list[T]`、`dict[K, V]`、`set[T]`、`tuple[...]`、`array[T, N]`，所有元素类型 closed，`N` 为 const。
-- `callable[[...], R]`，当 callable ABI 自身有明确 lowering，且参数和返回值 closed。当前 by-value class callable 参数/返回尚未形成稳定 lowering，需使用 `ref` / `cref` / `vref` 或封闭 `variant[...]` 边界。
+- `callable[[...], R]`，当 callable ABI 自身有明确 lowering，且参数和返回值 closed。当前 interface callable wrapper 中的 by-value class 参数/返回，以及 `ref[Class]` / `cref[Class]` class view 参数/返回，尚未形成稳定 lowering；需要使用 `vref` 或封闭 `variant[...]` 边界。
 - `type[Class]` 或其它已定义固定 runtime representation 的 type object。
 - class/interface 泛型参数或 associated type，只要在 target type 中已绑定，或有默认值并可规范化为 closed type。
 
@@ -959,6 +962,7 @@ unimplemented interface method Speaker.speak called through vref[Speaker] for ac
 - `vref[T]` 的 class target surface 只收集 instance `@interface` methods；普通方法仍可作为 actual implementation 被 wrapper 调用。
 - `vref[Derived]` 会继承 base class 的 instance interface surface；派生类中同名普通 override 不新增 slot，但可作为继承 slot 的 actual implementation。
 - 派生类中同名同 closed signature 的 concrete `@interface` method 会 override 继承 slot，保留原 slot index，不新增 vtable entry；该 concrete body 作为 class interface default implementation 只对名义继承链上的 actual type 可用，结构化 `vref[BaseInterface](Unrelated())` 缺失实现仍走 soft trap。
+- `@interface` 参数默认值不参与 slot key，也不改变 vtable ABI；它只在调用点补齐实参。actual 普通方法比 slot 多出的参数若都有 closed annotation 和默认值，也可由默认值补齐后满足该 slot。语义阶段生成的 `_interface_slot_instance` 是填表产物，不再参与源码 declaration overload 校验。
 - hard Protocol target 在 `vref[Protocol](actual)` witness 生成点会检查 actual type 的 requirements；缺失实现会编译时报错，不生成可用 vtable。
 - `isinstance(value, Interface)` 已接入 interface-only / hard Protocol class 的 runtime surface：静态 class value、`vref[Interface]` 和 `variant[...]` member 会使用同一份 runtime satisfier cache 判断 actual class 是否能填满 target interface slot。soft `vref[Interface](actual)` 允许缺失 slot 并生成 trap，但 `isinstance(vref_value, Interface)` 仍按 actual class 是否真实满足 interface surface 判断，缺失实现的 actual 返回 `False`。普通 concrete class 即使声明或继承 `@interface` default method，作为 `isinstance(value, Concrete)` target 时仍保持 nominal 判断。
 - hard Protocol requirement 的匹配按 closed slot signature 判定；actual type 即使有同名方法，只要参数/返回/receiver kind 不兼容，也按缺失 requirement 报错。
@@ -985,7 +989,7 @@ unimplemented interface method Speaker.speak called through vref[Speaker] for ac
 - closed interface `ref[Base]` / `cref[Base]` 参数已覆盖显式 base view 边界：调用点可用 `ref(derived)` 显式形成 `ref[Base]` view，或让 `cref[Base]` 参数按现有只读借用规则自动绑定 `Derived(Base)` lvalue；两者都覆盖多继承非首基类场景，slot wrapper 会沿用普通 ref/cref 的 base pointer adjustment，并保持 `ref` 写回原对象的 Base 子对象。
 - interface-only class layout 判定已有集中 helper：无实例字段、base 也都是 interface-only、成员只包含 `@interface` method / associated type / constructor 的 class 不贡献 object storage layout；作为非首基类时 field offset 固定为 0，纯接口 diamond 不触发 storage shared-ancestor 冲突，但仍贡献 instance interface surface 和 vtable slots。
 - closed interface by-value class 返回值同样按 exact storage 检查：`@interface def make(self) -> Base` 不能直接返回 `Derived(Base)`，应显式返回 `vref[Base]` 或封闭 `variant[...]`。
-- closed interface callable 参数和返回值已支持当前稳定的 runtime callable ABI：`@interface def run(self, f: callable[[int64], int64])` 可经 `vref` wrapper 传递并间接调用，`@interface def get(self) -> callable[[int64], int64]` 可经 `vref` wrapper 返回并在调用点间接调用；callable 参数/返回内部仍递归执行 closed signature 检查，包含 `A | B` union 这类 open 成分会被拒绝。`callable[[Box], R]` 或 `callable[[...], Box]` 这类 by-value class callable 即使 `Box` 可由默认泛型参数闭合，当前也会在 `@interface` 签名校验阶段拒绝，避免后端以未稳定的 class value callable ABI 生成错误 wrapper。
+- closed interface callable 参数和返回值已支持当前稳定的 runtime callable ABI：`@interface def run(self, f: callable[[int64], int64])` 可经 `vref` wrapper 传递并间接调用，`@interface def get(self) -> callable[[int64], int64]` 可经 `vref` wrapper 返回并在调用点间接调用；callable 参数/返回内部仍递归执行 closed signature 检查，包含 `A | B` union 这类 open 成分会被拒绝。`callable[[Box], R]` 或 `callable[[...], Box]` 这类 by-value class callable 即使 `Box` 可由默认泛型参数闭合，当前也会在 `@interface` 签名校验阶段拒绝；`callable[[ref[Box]], R]` / `callable[[cref[Box]], R]` 这类 class view 参数也会拒绝，避免 wrapper 转发 callable value 时丢失 ref/cref class 参数 ABI 元数据。已验证的 class callable 替代边界是 `callable[[vref[Box]], R]` 和封闭 `variant[...]`。
 - `@interface def f(self, x: vref[Base])` 已覆盖显式 dynamic derived 边界：调用点必须显式构造 `vref[Base](derived)`，slot 内部再按 `Base` 的 instance interface surface 动态派发。
 - soft `@interface + ...` 缺失实现会生成 unimplemented trap stub；回归测试已覆盖可执行文件运行到该 slot 时以非零状态 abort。
 - soft interface 的同名签名不兼容实现也不会误填 vtable；该 slot 会按 missing implementation 生成 unimplemented trap stub。
@@ -997,10 +1001,10 @@ unimplemented interface method Speaker.speak called through vref[Speaker] for ac
 - vtable surface key 已有按 target/generic/associated type binding 的运行时 key，HIR 层 schema 已文档化并接入主要语义检查；后续仍需把最终符号命名和跨模块导出格式稳定到可导出 ABI 级别。
 - `isinstance(value, Interface[Assoc = T])` 已覆盖普通 class value、`vref[...]` 和 `variant[...]` 主路径；HIR flow/narrowing 计算会保护当前 definite-assignment snapshot，避免 keyed interface satisfier 推断污染分支内局部变量状态。后续若引入更强的 narrowed binding 语义，还需要单独设计 narrowed variant subject 的可变重赋值规则。
 
-## 开放问题
+## 后续问题
 
-- closed `Base` by-value 已禁止隐式 derived-to-base slicing；若未来需要 slicing，应设计显式转换语法和 copy/destroy 规则。
-- `ref[Base]` / `cref[Base]` 对 derived object 的 base pointer adjustment 规则是否已经足够完整。
-- soft interface 缺失实现是否总是允许填 trap stub，还是在显式 `vref[Target](actual)` 时提供 opt-in warning。
-- 是否需要 `cvref[T]` 或 readonly vref 来完整表达 `@const @interface`。
+- closed `Base` by-value 第一阶段已禁止隐式 derived-to-base slicing；若未来需要 slicing，应设计显式转换语法和 copy/destroy 规则。
+- soft interface 缺失实现第一阶段固定为 unimplemented trap stub；后续可考虑在显式 `vref[Target](actual)` witness 生成点提供 opt-in warning，但不改变当前 ABI。
+- `@const @interface` 第一阶段作为普通 `vref` 可调用 slot，并在 key 中保留 const receiver 位；后续若引入 `cvref[T]` / readonly vref，需要定义其与现有 const slot 的 ABI 兼容关系。
 - module-level `@interface` 是否用于固定 ABI function value 或 FFI export。
+- first-class interface type object、跨模块可导出 vtable key / symbol schema、以及更强的 `isinstance` narrowing 语义需要单独设计。

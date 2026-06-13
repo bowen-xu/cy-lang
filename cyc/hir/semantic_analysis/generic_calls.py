@@ -1004,7 +1004,17 @@ class GenericCallInferenceMixin:
         if typ is None:
             return "unknown"
         text = repr(self._resolve_type(typ))
-        for old, new in (("[", "_"), ("]", "_"), (", ", "_"), (" ", ""), ("|", "_or_"), (".", "_")):
+        for old, new in (
+            ("Unresolved(", ""),
+            ("(", "_"),
+            (")", ""),
+            ("[", "_"),
+            ("]", "_"),
+            (", ", "_"),
+            (" ", ""),
+            ("|", "_or_"),
+            (".", "_"),
+        ):
             text = text.replace(old, new)
         return text
 

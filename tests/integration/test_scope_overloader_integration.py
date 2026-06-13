@@ -445,6 +445,86 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertEqual([type_name(f.params[0].type_annotation) for f in foo_overloads.funcs], ["str", "bool"])
         self.assertIn('define i64 @"main"', ir)
 
+    def test_empty_function_decorator_calls_are_rejected(self):
+        source = textwrap.dedent("""
+            @overload()
+            def foo(x: int64) -> int64:
+                return x
+
+            def main() -> int64:
+                return foo(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "empty_overload_function_decorator.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@overload decorator does not accept arguments", str(err.exception))
+
+        source = textwrap.dedent("""
+            class Box:
+                @overload()
+                def foo(self, x: int64) -> int64:
+                    return x
+
+            def main() -> int64:
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "empty_overload_method_decorator.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@overload decorator does not accept arguments", str(err.exception))
+
+        source = textwrap.dedent("""
+            class Box:
+                @staticmethod()
+                def foo(x: int64) -> int64:
+                    return x
+
+            def main() -> int64:
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "empty_staticmethod_decorator.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@staticmethod decorator does not accept arguments", str(err.exception))
+
+        source = textwrap.dedent("""
+            class Box:
+                @const()
+                def foo(self) -> int64:
+                    return 1
+
+            def main() -> int64:
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "empty_const_decorator.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@const decorator does not accept arguments", str(err.exception))
+
     def test_overload_namespace_import_is_rejected(self):
         source = textwrap.dedent("""
             @overload

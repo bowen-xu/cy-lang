@@ -195,6 +195,7 @@ class MirGlobalVar:
     name: str
     symbol: str
     type: Any = None
+    callable_abi: str | None = None
 
 
 @dataclass

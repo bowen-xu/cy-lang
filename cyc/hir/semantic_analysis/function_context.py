@@ -41,6 +41,7 @@ class FunctionInferenceMixin:
             return
         if (
             not getattr(func, "_class_constraint_param_instance", False)
+            and not getattr(func, "_union_param_instance", False)
             and self._function_has_class_constraint_params(func, skip_self=skip_self_param)
         ):
             func._class_constraint_param_template = True

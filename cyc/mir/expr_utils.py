@@ -68,18 +68,31 @@ class ExpressionHelperMixin:
         expected_type: HirType | None = None,
         allow_clean_callable: bool = True,
     ):
+        expected_type = self._canonical_type(expected_type)
         force_legacy = (
             not allow_clean_callable
             and self._type_contains_runtime_callable_storage(expected_type)
         )
-        if not force_legacy:
+        if not force_legacy and not (allow_clean_callable and isinstance(expected_type, HirFuncType)):
             return self._lower_expr(expr)
-        stack = getattr(self, "_force_legacy_callable_value_stack", [])
-        self._force_legacy_callable_value_stack = [*stack, True]
+        expected_stack = getattr(self, "_expected_clean_callable_type_stack", [])
+        legacy_stack = getattr(self, "_force_legacy_callable_value_stack", [])
+        if allow_clean_callable and isinstance(expected_type, HirFuncType):
+            self._expected_clean_callable_type_stack = [*expected_stack, expected_type]
+        if force_legacy:
+            self._force_legacy_callable_value_stack = [*legacy_stack, True]
         try:
             return self._lower_expr(expr)
         finally:
-            self._force_legacy_callable_value_stack = stack
+            self._expected_clean_callable_type_stack = expected_stack
+            self._force_legacy_callable_value_stack = legacy_stack
+
+    def _expected_clean_callable_value_type(self) -> HirFuncType | None:
+        stack = getattr(self, "_expected_clean_callable_type_stack", [])
+        if not stack:
+            return None
+        expected = self._canonical_type(stack[-1])
+        return expected if isinstance(expected, HirFuncType) else None
 
     def _get_field_idx(self, attr: HirAttr) -> int:
         """Resolve field name to index from class definition."""

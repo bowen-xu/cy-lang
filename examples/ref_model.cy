@@ -2,6 +2,7 @@ class Animal:
     def __init__(self):
         pass
 
+    @interface
     def speak(self) -> int64:
         return 1
 

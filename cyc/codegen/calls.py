@@ -32,9 +32,11 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirUnionType,
+    HirVariantType,
     HirUnresolvedType,
     PrimitiveKind,
 )
+from cyc.hir.type_normalization import normalize_variant_type
 from cyc.mir.ir import MirOperand, MirVar, Opcode
 
 
@@ -735,9 +737,63 @@ class CallCodegenMixin:
         if isinstance(thunk_type.return_type, ll.VoidType):
             self._builder.ret_void()
         else:
+            result = self._adapt_callable_thunk_return(result, hir_func, func_type)
             self._builder.ret(self._coerce_value_to_type(result, thunk_type.return_type))
         self._builder = saved_builder
         return thunk
+
+    def _adapt_callable_thunk_return(
+        self,
+        value: ll.Value,
+        hir_func,
+        func_type: HirFuncType,
+    ) -> ll.Value:
+        target_return = getattr(func_type, "return_type", None)
+        source_return = getattr(hir_func, "return_type", None)
+        variant_type = self._normalize_callable_thunk_variant_return(target_return)
+        if variant_type is None or source_return is None:
+            return value
+        selected_index = self._variant_return_member_index(variant_type, source_return)
+        if selected_index is None:
+            return value
+        llvm_variant_type = self._llvm_type(variant_type)
+        if value.type == llvm_variant_type:
+            return value
+        slot = self._builder.alloca(llvm_variant_type, name="callable_thunk_variant_slot")
+        tag_ptr = self._builder.gep(
+            slot,
+            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 0)],
+            name="callable_thunk_variant_tag",
+        )
+        self._builder.store(ll.Constant(self._int64, selected_index), tag_ptr)
+        data_ptr = self._builder.gep(
+            slot,
+            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)],
+            name="callable_thunk_variant_data",
+        )
+        llvm_member_type = self._llvm_type(variant_type.members[selected_index])
+        if not isinstance(llvm_member_type, ll.VoidType):
+            member_ptr = self._builder.bitcast(
+                data_ptr,
+                ll.PointerType(llvm_member_type),
+                name="callable_thunk_variant_value",
+            )
+            self._builder.store(self._coerce_value_to_type(value, llvm_member_type), member_ptr)
+        return self._builder.load(slot, name="callable_thunk_variant")
+
+    def _normalize_callable_thunk_variant_return(self, hir_type) -> HirVariantType | None:
+        if isinstance(hir_type, HirUnionType):
+            hir_type = HirVariantType(members=hir_type.members)
+        if not isinstance(hir_type, HirVariantType):
+            return None
+        return normalize_variant_type(hir_type, lambda typ: typ)
+
+    def _variant_return_member_index(self, variant_type: HirVariantType, source_type) -> int | None:
+        source_llvm = self._llvm_type(source_type)
+        for index, member_type in enumerate(variant_type.members):
+            if str(self._llvm_type(member_type)) == str(source_llvm):
+                return index
+        return None
 
     def _emit_callable_legacy_thunk_clean_target_bridge(
         self,

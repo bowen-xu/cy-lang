@@ -1322,6 +1322,20 @@ class FunctionLoweringMixin:
             return isinstance(resolved, HirFunction) and self._function_returns_clean_callable_value(resolved)
         return False
 
+    def _expr_is_clean_callable_value_or_storage_element(
+        self,
+        expr: HirExpression | None,
+        *,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+    ) -> bool:
+        return (
+            self._expr_is_clean_callable_value(expr, clean_callable_names)
+            or self._expr_is_clean_callable_list_element(expr, clean_callable_list_names)
+        )
+
     def _list_decl_uses_clean_callable_storage(
         self,
         stmt: HirVarDecl,
@@ -2100,6 +2114,8 @@ class FunctionLoweringMixin:
                     stmt,
                     func,
                     clean_callable_list_names=clean_callable_list_names,
+                    clean_callable_dict_names=clean_callable_dict_names,
+                    clean_callable_tuple_names=clean_callable_tuple_names,
                 ):
                     return False
                 decl_type = stmt.type_annotation or getattr(stmt, "resolved_type", None)
@@ -2128,13 +2144,25 @@ class FunctionLoweringMixin:
                 else:
                     clean_callable_tuple_iterator_names.discard(stmt.name)
                 if isinstance(self._canonical_type(decl_type), HirFuncType):
-                    if self._expr_is_clean_callable_value(stmt.initializer, clean_callable_names):
+                    if self._expr_is_clean_callable_value_or_storage_element(
+                        stmt.initializer,
+                        clean_callable_names=clean_callable_names,
+                        clean_callable_list_names=clean_callable_list_names,
+                        clean_callable_dict_names=clean_callable_dict_names,
+                        clean_callable_tuple_names=clean_callable_tuple_names,
+                    ):
                         clean_callable_names.add(stmt.name)
                     else:
                         clean_callable_names.discard(stmt.name)
             if isinstance(stmt, HirAssign):
                 target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
-                if target_name in clean_callable_names and not self._expr_is_clean_callable_value(stmt.value, clean_callable_names):
+                if target_name in clean_callable_names and not self._expr_is_clean_callable_value_or_storage_element(
+                    stmt.value,
+                    clean_callable_names=clean_callable_names,
+                    clean_callable_list_names=clean_callable_list_names,
+                    clean_callable_dict_names=clean_callable_dict_names,
+                    clean_callable_tuple_names=clean_callable_tuple_names,
+                ):
                     clean_callable_names.discard(target_name)
                 if target_name in clean_callable_list_names and not self._expr_is_clean_callable_list_value(stmt.value, clean_callable_names):
                     clean_callable_list_names.discard(target_name)
@@ -2296,11 +2324,21 @@ class FunctionLoweringMixin:
         current_func: HirFunction,
         *,
         clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
     ) -> bool:
         typ = stmt.type_annotation or stmt.resolved_type
         if self._type_supports_zero_cost_fast_path(typ):
             return True
         typ = self._canonical_type(typ)
+        if isinstance(typ, HirFuncType):
+            return self._expr_is_clean_callable_value_or_storage_element(
+                stmt.initializer,
+                clean_callable_names=self._clean_callable_param_names(current_func),
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+            )
         if isinstance(typ, HirTupleType) and self._tuple_decl_uses_clean_callable_storage(
             stmt,
             self._clean_callable_param_names(current_func),
@@ -2419,16 +2457,38 @@ class FunctionLoweringMixin:
                     not isinstance(canonical_type, (HirListType, HirDictType, HirSetType))
                     and not self._type_supports_zero_cost_fast_path(typ)
                     and not self._tuple_decl_uses_clean_callable_storage(stmt, clean_callable_names)
+                    and not (
+                        isinstance(canonical_type, HirFuncType)
+                        and self._expr_is_clean_callable_value_or_storage_element(
+                            stmt.initializer,
+                            clean_callable_names=clean_callable_names,
+                            clean_callable_list_names=clean_callable_list_names,
+                            clean_callable_dict_names=clean_callable_dict_names,
+                            clean_callable_tuple_names=clean_callable_tuple_names,
+                        )
+                    )
                 ):
                     return False
                 if isinstance(self._canonical_type(typ), HirFuncType):
-                    if self._expr_is_clean_callable_value(stmt.initializer, clean_callable_names):
+                    if self._expr_is_clean_callable_value_or_storage_element(
+                        stmt.initializer,
+                        clean_callable_names=clean_callable_names,
+                        clean_callable_list_names=clean_callable_list_names,
+                        clean_callable_dict_names=clean_callable_dict_names,
+                        clean_callable_tuple_names=clean_callable_tuple_names,
+                    ):
                         clean_callable_names.add(stmt.name)
                     else:
                         clean_callable_names.discard(stmt.name)
             if isinstance(stmt, HirAssign):
                 target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
-                if target_name in clean_callable_names and not self._expr_is_clean_callable_value(stmt.value, clean_callable_names):
+                if target_name in clean_callable_names and not self._expr_is_clean_callable_value_or_storage_element(
+                    stmt.value,
+                    clean_callable_names=clean_callable_names,
+                    clean_callable_list_names=clean_callable_list_names,
+                    clean_callable_dict_names=clean_callable_dict_names,
+                    clean_callable_tuple_names=clean_callable_tuple_names,
+                ):
                     clean_callable_names.discard(target_name)
                 if target_name in clean_callable_list_names and not self._expr_is_clean_callable_list_value(stmt.value, clean_callable_names):
                     clean_callable_list_names.discard(target_name)

@@ -100,6 +100,8 @@ class BodyNameResolutionMixin:
         for member in cls.members:
             if not isinstance(member, HirFunction):
                 continue
+            if getattr(member, "_interface_slot_instance", False):
+                continue
             if not decorators_mark_interface(getattr(member, "decorator_calls", [])):
                 continue
             source_name = member.source_name or member.name
@@ -173,6 +175,8 @@ class BodyNameResolutionMixin:
                 )
         for member in getattr(cls, "members", []):
             if not isinstance(member, HirFunction):
+                continue
+            if getattr(member, "_interface_slot_instance", False):
                 continue
             if not decorators_mark_interface(getattr(member, "decorator_calls", [])):
                 continue
@@ -309,6 +313,13 @@ class BodyNameResolutionMixin:
         source_name = func.source_name or func.name
         if context != "class method":
             raise self._name_error(f"@interface decorator is not supported on {context} {source_name}")
+        if source_name in {"__init__", "__del__"}:
+            raise self._name_error(f"@interface cannot decorate lifecycle method {source_name}")
+        if (
+            not decorators_mark_staticmethod(getattr(func, "decorator_calls", []))
+            and (not func.params or func.params[0].name != "self")
+        ):
+            raise self._name_error(f"Interface method {source_name} must declare self or be marked @staticmethod")
         if func.generic_params:
             raise self._name_error(f"@interface cannot decorate generic function {source_name}")
         skip_self = (
@@ -420,13 +431,15 @@ class BodyNameResolutionMixin:
                 reason = self._interface_open_type_reason(param)
                 if reason is not None:
                     return reason
-                if self._interface_callable_value_type_needs_class_storage(param):
-                    return "callable by-value class parameters do not have a stable closed interface ABI yet; use ref, cref, vref, or variant"
+                reason = self._interface_callable_class_boundary_unsupported_reason(param, position="parameters")
+                if reason is not None:
+                    return reason
             reason = self._interface_open_type_reason(typ.return_type)
             if reason is not None:
                 return reason
-            if self._interface_callable_value_type_needs_class_storage(typ.return_type):
-                return "callable by-value class return types do not have a stable closed interface ABI yet; use ref, cref, vref, or variant"
+            reason = self._interface_callable_class_boundary_unsupported_reason(typ.return_type, position="return types")
+            if reason is not None:
+                return reason
             return None
         if isinstance(typ, (HirListType, HirIListType, HirSetType)):
             return self._interface_open_type_reason(typ.inner)
@@ -460,16 +473,22 @@ class BodyNameResolutionMixin:
             return None
         return None
 
-    def _interface_callable_value_type_needs_class_storage(self, typ: HirType | None) -> bool:
+    def _interface_callable_class_boundary_unsupported_reason(self, typ: HirType | None, *, position: str) -> str | None:
         if typ is None:
-            return False
+            return None
         if isinstance(typ, HirUnresolvedType):
-            return typ.name in getattr(self, "_classes", {})
+            if typ.name in getattr(self, "_classes", {}):
+                return f"callable by-value class {position} do not have a stable closed interface ABI yet; use vref or variant"
+            return None
         if isinstance(typ, HirGenericClassType):
-            return True
+            return f"callable by-value class {position} do not have a stable closed interface ABI yet; use vref or variant"
+        if isinstance(typ, (HirRefType, HirCrefType)):
+            if self._interface_callable_class_boundary_unsupported_reason(typ.inner, position=position) is not None:
+                return f"callable ref/cref class {position} do not have a stable closed interface wrapper ABI yet; use vref or variant"
+            return None
         if isinstance(typ, HirConstType):
-            return self._interface_callable_value_type_needs_class_storage(typ.inner)
-        return False
+            return self._interface_callable_class_boundary_unsupported_reason(typ.inner, position=position)
+        return None
 
     def _resolve_var_decl(self, decl: HirVarDecl):
         self._resolve_type_exprs(decl.type_annotation)

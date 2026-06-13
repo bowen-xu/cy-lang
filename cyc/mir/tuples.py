@@ -5,6 +5,7 @@ from __future__ import annotations
 from cyc.hir.nodes import (
     HirBinOp,
     HirExpression,
+    HirFuncType,
     HirLiteral,
     HirPrimitiveType,
     HirRefType,
@@ -221,9 +222,11 @@ class TupleLoweringMixin:
         tuple_ptr = self._tuple_subscript_source_addr(expr)
         index_var, _ = self._lower_expr(expr.index)
         result_type = self._canonical_type(expr.resolved_type)
+        result_callable_abi = self._dynamic_tuple_subscript_callable_abi(tuple_ptr, tuple_type, result_type)
 
         result_slot = self._current_func.new_var("tuple_dyn_result_addr")
         result_slot.type = result_type
+        result_slot.callable_abi = result_callable_abi
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
 
         merge_block = self._current_func.new_block("tuple_dyn_merge")
@@ -237,6 +240,7 @@ class TupleLoweringMixin:
             elem_addr = self._tuple_elem_addr(tuple_ptr, elem_type, idx, "tuple_dyn_elem")
             elem_val = self._current_func.new_var("tuple_dyn_value")
             elem_val.type = elem_type
+            elem_val.callable_abi = getattr(elem_addr, "callable_abi", None)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LOAD,
                 dest=elem_val,
@@ -259,12 +263,28 @@ class TupleLoweringMixin:
         self._current_block = merge_block
         result_var = self._current_func.new_var("tuple_dyn_result")
         result_var.type = result_type
+        result_var.callable_abi = result_callable_abi
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=result_var,
             lhs=MirOperand(kind="var", value=result_slot),
         ))
         return result_var, expr.resolved_type
+
+    def _dynamic_tuple_subscript_callable_abi(
+        self,
+        tuple_ptr: MirVar,
+        tuple_type: HirTupleType,
+        result_type: HirType,
+    ) -> str | None:
+        if not isinstance(self._canonical_type(result_type), HirFuncType):
+            return None
+        elem_callable_abis = getattr(tuple_ptr, "tuple_elem_callable_abis", None)
+        if elem_callable_abis is None or len(elem_callable_abis) < len(tuple_type.elements):
+            return None
+        if all(elem_callable_abis[index] == "clean" for index in range(len(tuple_type.elements))):
+            return "clean"
+        return None
 
     def _tuple_subscript_source_addr(self, expr: HirSubscript) -> MirVar:
         narrowed = self._match_narrowed_expr_var(expr.obj)

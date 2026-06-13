@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.hir.nodes import HirFuncType
 from cyc.mir.ir import MirGlobalVar
 
 
@@ -19,7 +20,13 @@ class GlobalCodegenMixin:
             self._var_cache[global_var.symbol] = existing
             return
 
-        llvm_type = self._llvm_type(global_var.type)
+        if isinstance(global_var.type, HirFuncType):
+            llvm_type = self._llvm_callable_type_for_abi(
+                global_var.type,
+                clean=global_var.callable_abi == "clean",
+            )
+        else:
+            llvm_type = self._llvm_type(global_var.type)
         if isinstance(llvm_type, ll.VoidType):
             raise TypeError(f"Cannot declare global variable {global_var.name} with void type")
         storage = ll.GlobalVariable(self._llvm_module, llvm_type, name=name)

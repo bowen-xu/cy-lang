@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 
-from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirModule, HirNameRef, HirVarDecl
+from cyc.hir.nodes import HirCall, HirClass, HirFuncType, HirFunction, HirModule, HirNameRef, HirVarDecl
 from cyc.hir.traversal import walk_hir
 from cyc.mir.eh import DEFAULT_EH_PERSONALITY, MirEHRegion, MirLandingPad, MirResumeTerminator
 from cyc.mir.ir import MirGlobalVar, MirInstr, MirOperand, MirVar, Opcode
@@ -24,13 +24,24 @@ class GlobalVariableLoweringMixin:
                 type=storage_type,
                 type_hint=self._class_name_from_type(storage_type),
             )
+            callable_abi = self._module_global_callable_abi(decl)
+            mir_var.callable_abi = callable_abi
             self._global_var_map[self._global_key(decl)] = mir_var
             globals_.append(MirGlobalVar(
                 name=decl.name,
                 symbol=mir_var.name,
                 type=storage_type,
+                callable_abi=callable_abi,
             ))
         return globals_
+
+    def _module_global_callable_abi(self, decl: HirVarDecl) -> str | None:
+        if not isinstance(self._canonical_type(decl.resolved_type or decl.type_annotation), HirFuncType):
+            return None
+        target = getattr(decl, "_function_alias", None)
+        if isinstance(target, HirFunction) and self._callable_target_can_use_clean_abi(target):
+            return "clean"
+        return None
 
     def _collect_module_global_decls(self, hir_module: HirModule) -> list[HirVarDecl]:
         seen: set[tuple[str, str]] = set()

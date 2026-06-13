@@ -1,4 +1,6 @@
 import os
+import re
+import subprocess
 import tempfile
 import textwrap
 import unittest
@@ -7,8 +9,28 @@ from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirFuncType, HirFunction, HirIf, HirMatch, HirReturn, HirTypeAlias, HirUnionType, HirVariantConsExpr, HirVariantType, HirVarDecl
 from cyc.optimization import inline_primitive_symbols
-from cyc.support import ensure_support_ir, jit_execute, link_support_into_module, reset_jit_state
+from cyc.support import emit_object, ensure_support_ir, jit_execute, link_support_into_module, reset_jit_state
 from tests.integration.ref_model_helpers import REF_MODEL, ROOT, compile_source, function, ir_block, ir_function
+
+
+def execute_linked_main_value(ir: str) -> int:
+    linked = link_support_into_module(ir)
+    linked = re.sub(r'define\s+i64\s+@(?:"main"|main)\(', 'define i64 @"cy_test_main"(', linked, count=1)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        obj_path = os.path.join(tmpdir, "case.o")
+        runner_path = os.path.join(tmpdir, "runner.cpp")
+        exe_path = os.path.join(tmpdir, "case")
+        emit_object(linked, obj_path)
+        with open(runner_path, "w") as f:
+            f.write(
+                '#include <cstdint>\n'
+                '#include <iostream>\n'
+                'extern "C" int64_t cy_test_main();\n'
+                'int main() { std::cout << cy_test_main(); return 0; }\n'
+            )
+        subprocess.run(["clang++", obj_path, runner_path, "-o", exe_path], check=True)
+        result = subprocess.run([exe_path], text=True, capture_output=True, check=True)
+    return int(result.stdout)
 
 
 class RefModelIntegrationTests(unittest.TestCase):
@@ -602,6 +624,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 def __init__(self, value: int64):
                     self.value = value
 
+                @interface
                 def get(self) -> int64:
                     return self.value
 
@@ -3011,6 +3034,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 def __init__(self, value: int64):
                     self.value = value
 
+                @interface
                 def get(self) -> int64:
                     return self.value
 
@@ -3973,9 +3997,10 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return len(e.message)
         """)
 
-        self.assertIn('__cy_exc_state', ir_function(ir, "fail"))
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "function_value_exception"), 3)
+        self.assertNotIn('__cy_exc_state', ir_function(ir, "fail"))
+        self.assertNotIn('__cy_exc_state', ir_function(ir, "apply"))
+        self.assertNotIn('call_exc_flag', ir_function(ir, "apply"))
+        self.assertEqual(execute_linked_main_value(ir), 3)
 
     def test_function_value_can_be_stored_in_list_and_called(self):
         module, ir = compile_source("""
@@ -4022,6 +4047,10 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return funcs[i](41)
         """)
 
+        main_ir = ir_function(ir, "main")
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}*', main_ir)
+        self.assertIn('%"invoke_callable_code" = extractvalue {i64 (i8*, i64)*, i8*}', main_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"', main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "function_value_tuple_subscript_direct_call"), 42)
 
@@ -4052,6 +4081,9 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
+        self.assertIn('define internal {i64, [16 x i8]} @"__cy_callable_clean_thunk_value_', ir)
+        self.assertIn('%"callable_thunk_variant_tag"', ir)
+        self.assertIn('ret {i64, [16 x i8]} %"callable_thunk_variant"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "function_value_list_subscript_variant_return"), 42)
 
@@ -4070,9 +4102,12 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return len(e.message)
         """)
 
-        self.assertIn('__cy_exc_state', ir_function(ir, "fail"))
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "function_value_list_exception"), 3)
+        self.assertNotIn('__cy_exc_state', ir_function(ir, "fail"))
+        self.assertNotIn('__cy_exc_state', ir_function(ir, "main"))
+        self.assertNotIn('entry_exc_state', ir_function(ir, "main"))
+        self.assertNotIn('call_exc_flag', ir_function(ir, "main"))
+        self.assertIn('invoke i64 %"invoke_callable_code"', ir_function(ir, "main"))
+        self.assertEqual(execute_linked_main_value(ir), 3)
 
     def test_function_value_can_be_stored_in_tuple_and_called(self):
         module, ir = compile_source("""
