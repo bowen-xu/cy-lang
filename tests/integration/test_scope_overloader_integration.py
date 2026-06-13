@@ -214,7 +214,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertIs(call.resolved_func, child_value)
 
         ir = compile_file(INHERITED_METHOD_LATEST, search_paths=[os.path.dirname(INHERITED_METHOD_LATEST), ROOT], compiled={})
-        self.assertIn('call i64 @"Child__value__ov1"({i64}* %"c_addr", i64 1, i64 1, {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
+        self.assertIn('call i64 @"Child__value__ov1"({i64}* %"c_addr", i64 1, i64 1)', ir)
 
     def test_inherited_method_can_fallback_to_base_candidate(self):
         source = textwrap.dedent("""
@@ -259,7 +259,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         )
         call = next(stmt.value for stmt in function(module, "main").body if isinstance(stmt, HirReturn))
         self.assertIs(call.resolved_func, base_value)
-        self.assertIn('call i64 @"Base__value__ov1"({i64}* %"c_addr", i64 1, {i64, {i64, {i8*, i64}, i8*}}* %"entry_exc_state"', ir)
+        self.assertIn('call i64 @"Base__value__ov1"({i64}* %"c_addr", i64 1)', ir)
 
     def test_generic_constraint_latest_demo_compiles_and_filters_candidates(self):
         module = load_semantic_hir(
@@ -710,6 +710,28 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
                 load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
 
         self.assertIn("@interface decorator is not supported on class Box", str(err.exception))
+
+    def test_interface_decorator_rejects_arguments(self):
+        source = textwrap.dedent("""
+            class Box:
+                @interface(1)
+                def value(self) -> int64:
+                    return 1
+
+            def main() -> int64:
+                b = Box()
+                return b.value()
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "interface_decorator_arguments.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@interface decorator does not accept arguments", str(err.exception))
 
     def test_staticmethod_instance_call_does_not_bind_self(self):
         source = textwrap.dedent("""

@@ -70,9 +70,29 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
     def _callable_value_uses_clean_abi(self, value) -> bool:
         return getattr(value, "callable_abi", None) == "clean"
 
+    def _llvm_tuple_type_for_abi(
+        self,
+        hir_type: HirTupleType,
+        *,
+        elem_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> ll.Type:
+        elem_types = []
+        for index, elem_type in enumerate(hir_type.elements):
+            elem_abi = elem_callable_abis[index] if elem_callable_abis and index < len(elem_callable_abis) else None
+            if isinstance(elem_type, HirFuncType) and elem_abi == "clean":
+                elem_types.append(self._llvm_callable_type_for_abi(elem_type, clean=True))
+            else:
+                elem_types.append(self._llvm_type(elem_type))
+        return ll.LiteralStructType(elem_types or [self._int64])
+
     def _llvm_type_for_mir_var(self, var) -> ll.Type:
         if isinstance(getattr(var, "type", None), HirFuncType):
             return self._llvm_callable_type_for_abi(var.type, clean=self._callable_value_uses_clean_abi(var))
+        if isinstance(getattr(var, "type", None), HirTupleType):
+            return self._llvm_tuple_type_for_abi(
+                var.type,
+                elem_callable_abis=getattr(var, "tuple_elem_callable_abis", None),
+            )
         return self._llvm_type(var.type)
 
     def _llvm_slice_type(self) -> ll.Type:
@@ -166,8 +186,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         if isinstance(hir_type, HirFuncType):
             return self._llvm_callable_type(hir_type)
         if isinstance(hir_type, HirTupleType):
-            elem_types = [self._llvm_type(t) for t in hir_type.elements]
-            return ll.LiteralStructType(elem_types or [self._int64])
+            return self._llvm_tuple_type_for_abi(hir_type)
         if isinstance(hir_type, (HirUnionType, HirVariantType)):
             return self._llvm_variant_type(hir_type)
         if isinstance(hir_type, HirArrayType):

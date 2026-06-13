@@ -60,6 +60,11 @@ class VariableLoweringMixin:
         storage_type = self._dict_view_storage_type(decl_type)
         struct_hint = self._class_name_from_type(storage_type)
         alloc_var = MirVar(name=f"%{decl.name}_addr", type=storage_type, type_hint=struct_hint)
+        if isinstance(self._canonical_type(decl_type), HirTupleType) and isinstance(decl.initializer, HirTupleLiteral):
+            alloc_var.tuple_elem_callable_abis = self._tuple_literal_callable_abis(
+                decl.initializer,
+                self._canonical_type(decl_type),
+            )
         if isinstance(self._canonical_type(decl_type), HirFuncType):
             initializer_target = getattr(decl.initializer, "resolved_def", None) if decl.initializer is not None else None
             if self._callable_target_can_use_clean_abi(initializer_target):
@@ -98,6 +103,8 @@ class VariableLoweringMixin:
             ):
                 alloc_var.callable_abi = "clean"
             alloc_var.list_elem_callable_abi = getattr(val, "list_elem_callable_abi", None)
+            alloc_var.dict_value_callable_abi = getattr(val, "dict_value_callable_abi", None)
+            alloc_var.tuple_elem_callable_abis = getattr(val, "tuple_elem_callable_abis", alloc_var.tuple_elem_callable_abis)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind='var', value=val),

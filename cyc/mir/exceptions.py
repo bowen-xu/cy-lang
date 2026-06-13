@@ -1103,6 +1103,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 continue
             target = self._call_target_function(node)
             if not isinstance(target, HirFunction):
+                if self._call_is_known_no_unwind_runtime_method(node):
+                    continue
                 return True
             if self._function_may_unwind_in_zero_cost_context(target, visiting):
                 return True
@@ -1156,6 +1158,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     continue
                 target = self._call_target_function(node)
                 if not isinstance(target, HirFunction):
+                    if self._call_is_known_no_unwind_runtime_method(node):
+                        continue
                     return True
                 if self._function_may_unwind_in_zero_cost_context(target, visiting):
                     return True
@@ -1180,6 +1184,13 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if isinstance(stmt, HirFor):
             return self._body_may_unwind_in_zero_cost_context(stmt.body, current_func, visiting)
         return False
+
+    def _call_is_known_no_unwind_runtime_method(self, call: HirCall) -> bool:
+        callee = getattr(call, "callee", None)
+        if not isinstance(callee, HirAttr):
+            return False
+        receiver_type = self._canonical_type(getattr(callee.obj, "resolved_type", None))
+        return isinstance(receiver_type, HirListType) and callee.name == "append"
 
     def _try_finally_supports_zero_cost_no_unwind_control_flow(
         self,

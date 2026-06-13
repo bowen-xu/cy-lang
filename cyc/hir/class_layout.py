@@ -8,7 +8,17 @@ updates the field type metadata but does not create a new storage slot.
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirAssign, HirAttr, HirClass, HirFunction, HirNameRef, HirUnresolvedType, HirVarDecl
+from cyc.hir.nodes import (
+    HirAssociatedTypeDecl,
+    HirAssign,
+    HirAttr,
+    HirClass,
+    HirConstrainedProtocolType,
+    HirFunction,
+    HirNameRef,
+    HirUnresolvedType,
+    HirVarDecl,
+)
 
 
 def class_init_functions(cls: HirClass) -> list[HirFunction]:
@@ -43,7 +53,7 @@ def direct_class_field_names(cls: HirClass) -> list[str]:
     return fields
 
 
-def direct_nominal_base_types(cls: HirClass) -> list[HirUnresolvedType]:
+def direct_nominal_base_types(cls: HirClass) -> list[HirUnresolvedType | HirConstrainedProtocolType]:
     base_types = getattr(cls, "base_types", None)
     if base_types is None:
         base_types = []
@@ -52,7 +62,7 @@ def direct_nominal_base_types(cls: HirClass) -> list[HirUnresolvedType]:
     return [
         base_type
         for base_type in base_types
-        if isinstance(base_type, HirUnresolvedType)
+        if isinstance(base_type, (HirUnresolvedType, HirConstrainedProtocolType))
     ]
 
 
@@ -62,6 +72,42 @@ def direct_nominal_base_names(cls: HirClass) -> list[str]:
         if base_type.name not in names:
             names.append(base_type.name)
     return names
+
+
+def is_interface_only_class(
+    cls: HirClass,
+    classes: dict[str, HirClass] | None = None,
+    _seen: set[str] | None = None,
+) -> bool:
+    """Return whether ``cls`` contributes only interface surface, not storage."""
+    if getattr(cls, "_is_hard_protocol", False):
+        return True
+    if direct_class_field_names(cls):
+        return False
+
+    seen = _seen or set()
+    if cls.name in seen:
+        return True
+    seen.add(cls.name)
+    classes = classes or {}
+    for base_name in direct_nominal_base_names(cls):
+        base = classes.get(base_name)
+        if base is not None and not is_interface_only_class(base, classes, seen):
+            return False
+
+    for member in getattr(cls, "members", []):
+        if isinstance(member, HirVarDecl):
+            return False
+        if isinstance(member, HirAssociatedTypeDecl):
+            continue
+        if not isinstance(member, HirFunction):
+            continue
+        source_name = member.source_name or member.name
+        if source_name == "__init__":
+            continue
+        if not getattr(member, "is_interface_abi", False):
+            return False
+    return True
 
 
 def class_linearization(cls: HirClass, classes: dict[str, HirClass]) -> list[HirClass]:
@@ -93,6 +139,8 @@ def class_base_field_offset(cls: HirClass, base_name: str, classes: dict[str, Hi
     base = classes.get(base_name)
     if base is None:
         return None
+    if is_interface_only_class(base, classes):
+        return 0
     base_chain_names = {item.name for item in class_linearization(base, classes)}
     offset = 0
     fields: list[str] = []

@@ -6,7 +6,7 @@ import sys
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirFuncType, HirListType, HirRefType, HirTupleType
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType
 from cyc.mir.ir import MirOperand, Opcode
 
 
@@ -111,6 +111,10 @@ class MemoryCodegenMixin:
                         )
                 elif isinstance(getattr(lhs_var, "type", None), HirListType):
                     src = self._retain_list_for_value_boundary(src, lhs_var.type, lhs_var)
+                elif isinstance(getattr(lhs_var, "type", None), HirDictType):
+                    src = self._retain_dict_for_value_boundary(src, lhs_var.type, lhs_var)
+                elif isinstance(getattr(lhs_var, "type", None), HirSetType):
+                    src = self._retain_set_for_value_boundary(src, lhs_var.type, lhs_var)
                 elif (
                     isinstance(getattr(lhs_var, "type", None), HirTupleType)
                     and not bool(getattr(lhs_var, "_address_value", False))
@@ -127,7 +131,11 @@ class MemoryCodegenMixin:
         if bool(getattr(source_var, "_tuple_env_owned", False)):
             source_var._tuple_env_moved = True
             return tuple_value
-        return self._emit_tuple_copy_value(tuple_value, tuple_type)
+        return self._emit_tuple_copy_value(
+            tuple_value,
+            tuple_type,
+            tuple_elem_callable_abis=getattr(source_var, "tuple_elem_callable_abis", None),
+        )
 
     def _store_is_pointer_value(self, src: ll.Value, dst: ll.Value) -> bool:
         return (
@@ -137,16 +145,27 @@ class MemoryCodegenMixin:
             and src.type == dst.type.pointee
         )
 
-    def _emit_tuple_copy_value(self, tuple_value: ll.Value, tuple_type: HirTupleType) -> ll.Value:
+    def _emit_tuple_copy_value(
+        self,
+        tuple_value: ll.Value,
+        tuple_type: HirTupleType,
+        *,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> ll.Value:
         copied = tuple_value
         for index, element_type in enumerate(tuple_type.elements):
-            copied = self._emit_tuple_element_copy(copied, index, element_type)
+            elem_abi = (
+                tuple_elem_callable_abis[index]
+                if tuple_elem_callable_abis is not None and index < len(tuple_elem_callable_abis)
+                else None
+            )
+            copied = self._emit_tuple_element_copy(copied, index, element_type, callable_abi=elem_abi)
         return copied
 
-    def _emit_tuple_element_copy(self, tuple_value: ll.Value, index: int, element_type) -> ll.Value:
+    def _emit_tuple_element_copy(self, tuple_value: ll.Value, index: int, element_type, *, callable_abi: str | None = None) -> ll.Value:
         if isinstance(element_type, HirFuncType):
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_callable")
-            copied = self._emit_callable_copy_value(element, element_type)
+            copied = self._emit_callable_copy_value(element, element_type, clean=callable_abi == "clean")
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
         if isinstance(element_type, HirListType):
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_list")

@@ -252,24 +252,66 @@ class MirLowerer(
                 else:
                     copy_v = mf.new_var("list_ret")
                     copy_v.type = mf.return_type
+                    copy_v.list_elem_callable_abi = getattr(val, "list_elem_callable_abi", None)
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.LIST_COPY,
+                        dest=copy_v,
+                        lhs=MirOperand(kind='var', value=val),
+                        rhs=MirOperand(kind='const', value={
+                            "type": mf.return_type,
+                            "elem_callable_abi": getattr(val, "list_elem_callable_abi", None),
+                        }),
+                    ))
+                    val = copy_v
+            elif isinstance(self._canonical_type(mf.return_type), HirDictType):
+                if bool(getattr(val, "_dict_owned", False)):
+                    val._dict_moved = True
+                else:
+                    copy_v = mf.new_var("dict_ret")
+                    copy_v.type = mf.return_type
+                    copy_v.dict_value_callable_abi = getattr(val, "dict_value_callable_abi", None)
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.DICT_COPY,
+                        dest=copy_v,
+                        lhs=MirOperand(kind='var', value=val),
+                        rhs=MirOperand(kind='const', value={
+                            "type": mf.return_type,
+                            "value_callable_abi": getattr(val, "dict_value_callable_abi", None),
+                        }),
+                    ))
+                    val = copy_v
+            elif isinstance(self._canonical_type(mf.return_type), HirSetType):
+                if bool(getattr(val, "_set_owned", False)):
+                    val._set_moved = True
+                else:
+                    copy_v = mf.new_var("set_ret")
+                    copy_v.type = mf.return_type
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.SET_COPY,
                         dest=copy_v,
                         lhs=MirOperand(kind='var', value=val),
                         rhs=MirOperand(kind='const', value={"type": mf.return_type}),
                     ))
                     val = copy_v
             elif isinstance(self._canonical_type(mf.return_type), HirTupleType):
+                tuple_elem_callable_abis = (
+                    getattr(val, "tuple_elem_callable_abis", None)
+                    or getattr(mf, "return_tuple_elem_callable_abis", None)
+                )
                 if bool(getattr(val, "_tuple_env_owned", False)):
                     val._tuple_env_moved = True
                 else:
                     copy_v = mf.new_var("tuple_ret")
                     copy_v.type = mf.return_type
+                    copy_v.tuple_elem_callable_abis = tuple_elem_callable_abis
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.TUPLE_COPY,
                         dest=copy_v,
                         lhs=MirOperand(kind='var', value=val),
-                        rhs=MirOperand(kind='const', value={"type": mf.return_type}),
+                        rhs=MirOperand(kind='const', value={
+                            "type": mf.return_type,
+                            "tuple_elem_callable_abis": tuple_elem_callable_abis,
+                        }),
                     ))
                     val = copy_v
             self._emit_active_finally_bodies()

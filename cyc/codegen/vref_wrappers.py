@@ -7,7 +7,7 @@ from llvmlite.ir.instructions import CatchClause
 
 from cyc.eh_abi import EH_PERSONALITY_SYMBOL
 from cyc.hir.class_layout import class_linearization
-from cyc.hir.decorators import decorators_mark_staticmethod
+from cyc.hir.decorators import decorators_mark_const_method, decorators_mark_staticmethod
 from cyc.mir.exception_abi import exception_state_param_type
 from cyc.hir.nodes import (
     HirClass,
@@ -32,6 +32,9 @@ class VrefWrapperCodegenMixin:
         owner = getattr(method, "_owner_class_name", None)
         if owner:
             return owner
+        for class_name, cls in getattr(self, "_hir_class_map", {}).items():
+            if any(member is method for member in getattr(cls, "members", [])):
+                return class_name
         if "__" in method.name:
             return method.name.split("__", 1)[0]
         raise TypeError(f"Cannot infer owner for method {method.name}")
@@ -43,30 +46,62 @@ class VrefWrapperCodegenMixin:
 
     def _vref_method_index(self, method: HirFunction) -> int:
         owner_name = self._method_owner_name(method)
-        cls = self._hir_class_map.get(owner_name)
-        methods = self._vref_interface_methods(cls) if cls is not None else self._vref_protocol_interface_methods(owner_name)
+        methods = self._vref_protocol_interface_methods(owner_name)
         for idx, candidate in enumerate(methods):
             if candidate is method:
                 return idx
+        method_key = self._vref_interface_slot_key(method)
         for idx, candidate in enumerate(methods):
-            if candidate.name == method.name and self._method_owner_name(candidate) == owner_name:
+            if self._vref_interface_slot_key(candidate) == method_key:
                 return idx
         raise TypeError(f"Method {method.source_name or method.name} is not in vref interface {owner_name}")
+
+    def _vref_interface_slot_key(self, method: HirFunction) -> tuple:
+        value_params = self._method_value_params(method)
+        return (
+            method.source_name or method.name,
+            self._vref_receiver_key(method),
+            tuple(self._vref_type_key(param.type_annotation) for param in value_params),
+            self._vref_type_key(method.return_type),
+        )
+
+    def _vref_receiver_key(self, method: HirFunction) -> str:
+        if decorators_mark_staticmethod(getattr(method, "decorator_calls", [])):
+            return "static"
+        if decorators_mark_const_method(getattr(method, "decorator_calls", [])):
+            return "cref"
+        return "ref"
+
+    def _vref_type_key(self, typ) -> str:
+        if typ is None:
+            return "None"
+        return repr(self._normalize_type_for_key(typ))
 
     def _vref_interface_methods(self, cls: HirClass | None) -> list[HirFunction]:
         if cls is None:
             return []
         methods: list[HirFunction] = []
+        index_by_key: dict[tuple, int] = {}
         for current in reversed(self._class_chain(cls)):
             if current.scope is not None:
                 for overloads in current.scope.overloads.values():
                     for member in overloads.funcs:
                         if self._is_vref_interface_method(member):
-                            methods.append(member)
+                            key = self._vref_interface_slot_key(member)
+                            if key in index_by_key:
+                                methods[index_by_key[key]] = member
+                            else:
+                                index_by_key[key] = len(methods)
+                                methods.append(member)
             else:
                 for member in current.members:
                     if isinstance(member, HirFunction) and self._is_vref_interface_method(member):
-                        methods.append(member)
+                        key = self._vref_interface_slot_key(member)
+                        if key in index_by_key:
+                            methods[index_by_key[key]] = member
+                        else:
+                            index_by_key[key] = len(methods)
+                            methods.append(member)
         return methods
 
     def _is_vref_interface_method(self, member: HirFunction) -> bool:
@@ -105,8 +140,15 @@ class VrefWrapperCodegenMixin:
     def _vref_wrapper_for_abi(self, actual_name: str, interface_method: HirFunction, *, clean: bool) -> ll.Value:
         impls_by_actual = getattr(interface_method, "_vref_impls_by_actual", {})
         actual_method = impls_by_actual.get(actual_name)
-        if actual_method is None:
+        if actual_method is None and not self._is_class_interface_method(interface_method):
             actual_method = self._find_vref_actual_method(self._hir_class_map.get(actual_name), interface_method)
+        if (
+            actual_method is None
+            and getattr(interface_method, "is_interface_abi", False)
+            and not getattr(interface_method, "is_ellipsis_body", False)
+            and self._vref_actual_inherits_interface_method_owner(actual_name, interface_method)
+        ):
+            actual_method = interface_method
         uses_protocol_default = actual_method is None
         if uses_protocol_default:
             actual_method = self._protocol_default_for_interface_method(interface_method)
@@ -170,6 +212,7 @@ class VrefWrapperCodegenMixin:
                 f"{wrapper_name}_exc_state",
                 state_type=real_fn.function_type.args[-1].pointee,
             )
+            self._register_extra_personality_function(wrapper_name, EH_PERSONALITY_SYMBOL)
             args.append(exception_state)
         elif len(real_fn.function_type.args) != len(args):
             raise TypeError(f"Cannot build clean vref wrapper for {real_name}: incompatible method ABI")
@@ -545,6 +588,19 @@ class VrefWrapperCodegenMixin:
         ):
             return False
         return self._method_accepts_interface_call(candidate, interface_method)
+
+    def _is_class_interface_method(self, method: HirFunction) -> bool:
+        return getattr(method, "_owner_class_name", None) is not None or getattr(method, "_owner_class_base_name", None) is not None
+
+    def _vref_actual_inherits_interface_method_owner(self, actual_name: str, method: HirFunction) -> bool:
+        actual_cls = self._hir_class_map.get(actual_name)
+        if actual_cls is None:
+            return False
+        try:
+            owner_name = self._method_owner_name(method)
+        except TypeError:
+            return False
+        return any(cls.name == owner_name for cls in class_linearization(actual_cls, self._hir_class_map))
 
     def _method_accepts_interface_call(self, candidate: HirFunction, interface_method: HirFunction) -> bool:
         if (candidate.source_name or candidate.name) != (interface_method.source_name or interface_method.name):

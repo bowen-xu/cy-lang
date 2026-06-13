@@ -263,6 +263,7 @@ class LvalueLoweringMixin:
             key_var, _ = self._lower_expr(expr.index)
             value_addr = self._current_func.new_var("dict_value")
             value_addr.type = obj_type.value
+            value_addr.callable_abi = getattr(obj_var, "dict_value_callable_abi", None)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.DICT_GET_ADDR,
                 dest=value_addr,
@@ -271,6 +272,7 @@ class LvalueLoweringMixin:
                     "key_type": obj_type.key,
                     "value_type": obj_type.value,
                     "key": key_var,
+                    "value_callable_abi": getattr(obj_var, "dict_value_callable_abi", None),
                 }),
             ))
             return value_addr

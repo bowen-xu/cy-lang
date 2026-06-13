@@ -83,7 +83,7 @@ fmt.format(vref[Base](derived))
 - **约束签名**：普通 `def` 的签名。类型注解用于检查和推导调用点实例，不直接决定唯一 ABI。
 - **interface ABI 签名**：`@interface` 声明的签名。类型注解在该处被解释为 closed ABI。
 - **closed signature**：所有用户可见参数和返回值都有确定 storage ABI 的签名。隐藏异常状态、erased receiver pointer 等 compiler ABI 不计入用户签名。
-- **open signature**：包含无注解参数、未绑定泛型参数、未绑定 associated type、约束 union、或其它只能在调用点才能确定 ABI 的签名。
+- **open signature**：包含无注解参数、`*args` / `**kwargs`、未绑定泛型参数、未绑定 associated type、约束 union、或其它只能在调用点才能确定 ABI 的签名。
 - **interface member**：由 `@interface` 声明的 closed ABI 成员，可以是 instance member 或 static member。
 - **interface slot**：由 instance interface member 形成的 vtable entry。
 - **witness/vtable instance**：针对 `(Actual, TargetSurface)` 生成的 vtable，例如 `__cy_vtable_Cat_as_Speaker`。
@@ -110,6 +110,8 @@ class Speaker(Protocol):
 
 这里的 `...` 表示“不要定义新函数体”。该声明只建立一个 closed ABI interface member / requirement。若它是 instance method，则形成 instance vtable slot；它的实现来自 actual class 上同名普通方法模板在该 slot 签名下的实例化，或来自继承到的 default implementation。换句话说，`@interface + ...` 是实例化已有函数的规格，不是定义一个新的可执行函数。
 
+普通 direct call 也遵守这一点：如果实际对象类型没有提供 concrete override，`obj.method()` 不能把继承来的 `@interface + ...` declaration 当作可执行函数调用，应在语义阶段报错。只有显式 `vref[Interface](obj).method()` 进入动态边界时，soft interface 缺失实现才会走 unimplemented trap slot；hard Protocol 缺失实现仍在具体化边界报错。
+
 第二种是 default implementation：
 
 ```python
@@ -131,7 +133,7 @@ class Named:
 - `@interface` 与 `@overload` 可以组合。
 - `@interface` 与 `@const` 可以组合，const receiver 是 slot key 的一部分。
 - `@interface` 与 `@staticmethod` 可以组合；staticmethod 不绑定 receiver，因此它是 static interface member，不是 instance vtable slot。
-- `@interface` 不允许修饰泛函数：被修饰函数不能有 method-level generic parameters，也不能有无注解参数或其它 open signature 成分。这个规则同样适用于 `@staticmethod @interface`，因为 static interface member 也是 closed ABI 成员。`@interface` 可以引用 class/interface 级泛型参数或 associated type，但对应 `vref[Target]` / interface target 必须先把这些参数绑定成 closed 类型。
+- `@interface` 不允许修饰泛函数或 variadic 函数：被修饰函数不能有 method-level generic parameters、`*args` / `**kwargs`、无注解参数或其它 open signature 成分。这个规则同样适用于 `@staticmethod @interface`，因为 static interface member 也是 closed ABI 成员。`@interface` 可以引用 class/interface 级泛型参数或 associated type，但对应 `vref[Target]` / interface target 必须先把这些参数绑定成 closed 类型。
 
 Decorator 顺序不影响语义：
 
@@ -331,6 +333,7 @@ Closed 类型包括：
 Open 类型包括：
 
 - 无注解参数。
+- `*args` / `**kwargs` variadic 参数。
 - 方法级泛型参数，例如 `def f[T](self, x: T) -> str: ...`，除非未来定义 method generic slot expansion。
 - 未绑定 class 泛型参数。
 - 未绑定 associated type。
@@ -452,6 +455,18 @@ class Formatter(Protocol):
 1: format(self, str) -> str
 ```
 
+同名 interface overload 必须能由 receiver kind 和参数类型区分；只改变返回类型不是一个合法 overload。return type 仍保留在 ABI signature 中用于一致性检查，但不能单独生成新 slot：
+
+```python
+class Bad(Protocol):
+    @interface
+    def value(self, x: int64) -> int64: ...
+
+    @overload
+    @interface
+    def value(self, x: int64) -> str: ...  # error: return-only overload
+```
+
 实现 class 可以用两个 concrete overload 实现：
 
 ```python
@@ -553,6 +568,10 @@ vref[Target](actual)
    - soft target：slot 指向 ABI 完整的 unimplemented trap stub。
    - hard Protocol target：报错。
 
+slot 实例化会把普通方法的约束签名固定到 slot 的 closed ABI。参数按 slot 类型检查和必要的 storage coercion 进入 wrapper；返回值也按 slot 的 closed return ABI 处理。因此普通方法 `def make(self) -> Animal: return Dog()` 在静态调用路径里仍可推断为返回 `Dog`，但它用于实现 `@interface def make(self) -> variant[Animal, Dog]: ...` 时，生成的 slot instance 会返回 `variant[Animal, Dog]`，并把 `Dog` exact 装入 `Dog` member。若 slot 返回 `variant[Animal, Cat]`，`Dog` 不能被装入 `Animal` member 来切片满足 ABI，hard Protocol 会报缺失实现，soft interface 会走 trap。
+
+MIR/runtime ABI 收集和 codegen wrapper 必须消费语义阶段为 `(Actual, Slot)` 选择出的 implementation，不能在后端再按普通方法签名重新猜测 actual method。否则普通方法的约束返回注解会绕过 closed slot instance，导致 wrapper 以 slot return ABI 调用一个实际返回 ABI 不同的函数。
+
 注意：实现方法本身不需要 `@interface`。`@interface` 只用于声明 target surface 或显式固定某个 concrete default method 的 ABI。
 
 ## Structural vref construction
@@ -637,6 +656,8 @@ class Factory2(Protocol):
     @interface
     def make(self) -> variant[Dog, Cat]: ...
 ```
+
+普通实现方法可以继续写成约束返回；当它被用来满足某个 interface return slot 时，编译器会生成一个专用 slot instance，并在该 instance 中执行 closed return ABI coercion。closed `variant[...]` 返回对 class value 成员使用 exact member storage：`Dog` 只会进入 `Dog` member，不能作为 `Animal` member 隐式切片。
 
 ## 异常 ABI
 
@@ -740,7 +761,7 @@ class C:
         return 1
 ```
 
-这里 `f` 的参数和返回类型按 closed ABI 解释；它不绑定 `self`，因此不进入 `vref[C]` 的 instance vtable。它可以用于静态接口约束、class/type surface 检查、静态已知 `type[C]` value 上的 type-object 调用，以及 `variant[type[A], type[B]]` 这类 runtime type-object tag 分派。type-object static dispatch 只选择 static interface/member，不读取 object pointer，也不复用 instance vtable。
+这里 `f` 的参数和返回类型按 closed ABI 解释；裸 class 注解表示实际 storage 类型，不表示子类约束。普通 `@staticmethod` 仍是普通方法模板，可以有 method-level generic 并按调用点单态化；一旦叠加 `@interface`，它就不再是普通泛函数：method-level generic、无注解 value 参数和其它 open signature 成分都必须拒绝。它不绑定 `self`，因此不进入 `vref[C]` 的 instance vtable。它可以用于静态接口约束、class/type surface 检查、静态已知 `type[C]` value 上的 type-object 调用，以及 `variant[type[A], type[B]]` 这类 runtime type-object tag 分派。type-object static dispatch 只选择 static interface/member，不读取 object pointer，也不复用 instance vtable。
 
 hard `Protocol` 中的 `@staticmethod @interface + ...` 是 hard static requirement；actual type 需要提供同名 compatible static method，或继承到 compatible static default implementation。
 
@@ -884,29 +905,52 @@ unimplemented interface method Speaker.speak called through vref[Speaker] for ac
 
 - `@interface` decorator 已进入语义 registry，只支持 class method target。
 - `@interface` 可与 `@staticmethod` 组合；static interface member 不进入 instance `vref` vtable。
-- `@staticmethod @interface` 的参数/返回注解同样是 closed ABI 类型；直接 `Class.member(...)` 调用也不能把 class 注解当作子类约束来匹配。
+- 普通 `@staticmethod` 可作为普通泛方法按调用点单态化；`@staticmethod @interface` 的参数/返回注解同样是 closed ABI 类型，直接 `Class.member(...)` 调用也不能把 class 注解当作子类约束来匹配，method-level generic 和 open signature 会被拒绝。
 - 静态已知 `type[Class]` value 可调用对应 staticmethod / static interface member，例如 `t: type[Tool]; t.version()`；该调用复用 `Class.version()` 的 staticmethod lowering 和 closed ABI 参数检查。
+- `@staticmethod @interface` 可引用 class-level generic parameter，但必须通过 `Tool[int64].member(...)` 或 `type[Tool[int64]]` 这类 closed class target 绑定后调用；裸 `Tool.member(...)` 不会把 interface member 当作普通可推断泛函数。
 - `variant[type[A], type[B]]` 可对所有成员共同拥有的 compatible staticmethod / static interface member 做 runtime tag 分派；每个 case 调用对应 class staticmethod，返回类型按 variant method call 的合流规则检查。
 - `@interface` 可与 `@const` 组合；const interface method 作为 instance slot 进入 `vref` surface，并保留只读 receiver 检查；const receiver 位参与 interface slot key，避免与同名同参数的 mutable slot 合并。
-- `@interface` 拒绝 method-level generic parameters、无注解 value parameters，以及参数/返回/容器内部的 open constraint 成分。
+- `@interface` 拒绝 method-level generic parameters、`*args` / `**kwargs`、无注解 value parameters，以及参数/返回/容器/type-object 内部的 open constraint 成分；`type[Class]` 可作为 closed interface 参数和返回值，`type[A | B]` 这类嵌套 union 会被拒绝。
+- 同一 class 内或继承 surface 中的同名 `@interface` overload 必须显式标记 `@overload`；该规则同时适用于 instance interface slot 和 `@staticmethod @interface` static interface member。未标记的第二个同名 interface member 会在 name resolution 阶段报错，包括多父类继承时后出现的 inherited interface overload。同名同 closed signature 仍按 override 处理，不要求 `@overload`。同名同 receiver/参数但返回类型不同的 return-only overload 会被拒绝，即使显式写了 `@overload`。
 - `HirFunction.is_interface_abi` 标记已接入 builder、hard Protocol 校验、vref surface collection 和 MIR/codegen 跳过 signature-only declaration。
 - 裸 ellipsis 不再隐式声明 vref slot；hard `Protocol` requirement 必须显式写 `@interface + ...`。
+- instance `@interface + ...` signature-only declaration 不是 direct callable；普通 `obj.method()` 只有在 actual type 提供 concrete override/default implementation 时才可调用，否则语义阶段报错。soft missing runtime trap 只属于显式 `vref[...]` 动态调用边界。
+- instance `@interface` 带 concrete body 是 default implementation，同时可作为普通 direct method 被继承调用，也可作为 `vref` slot wrapper 的 fallback implementation；direct call 仍按该 method 的 closed ABI 检查参数和返回值，不退回普通约束语义。
+- hard `Protocol` class 的 nominal bases 必须也是 hard Protocol；不能混入普通 class/default implementation base，默认实现需要拆到普通 interface base 或 concrete class。
 - `vref[T]` 的 class target surface 只收集 instance `@interface` methods；普通方法仍可作为 actual implementation 被 wrapper 调用。
+- `vref[Derived]` 会继承 base class 的 instance interface surface；派生类中同名普通 override 不新增 slot，但可作为继承 slot 的 actual implementation。
+- 派生类中同名同 closed signature 的 concrete `@interface` method 会 override 继承 slot，保留原 slot index，不新增 vtable entry；该 concrete body 作为 class interface default implementation 只对名义继承链上的 actual type 可用，结构化 `vref[BaseInterface](Unrelated())` 缺失实现仍走 soft trap。
 - hard Protocol target 在 `vref[Protocol](actual)` witness 生成点会检查 actual type 的 requirements；缺失实现会编译时报错，不生成可用 vtable。
+- hard Protocol requirement 的匹配按 closed slot signature 判定；actual type 即使有同名方法，只要参数/返回/receiver kind 不兼容，也按缺失 requirement 报错。
+- 继承 hard Protocol 但仍缺失 requirement 的 abstract class 可以通过语义分析，但不能被普通构造、`new` 或 placement new 具体化；这些路径会报 unimplemented hard protocol requirement。
 - `def f(x: Class)` 这类普通 class 参数注解按约束语义单态化到实际实参 class，不隐式装箱为 `vref[Class]`。
 - `def f(x: ClassProtocol)` 这类普通 hard Protocol class 参数同样是静态约束语义；继承该 Protocol 的 concrete class 会生成按实际 class storage 的函数实例，不生成 `vref[Protocol]` storage 或 vtable。
-- `@staticmethod @interface` hard requirement 必须由 compatible staticmethod 实现满足，不能由实例方法误满足。
+- 普通函数/方法的返回注解按约束语义检查，实际返回 ABI 由 return 表达式推断；例如 `def make() -> Base: return Child()` 的实际 return type 是 `Child`，不是 exact `Base` storage，也不会隐式装箱为 `vref[Base]`。
+- `@staticmethod @interface + ...` 是 static requirement，不是 direct callable；普通 `Class.member(...)` 和 `variant[type[...]].member(...)` 不会把 signature-only requirement 当作 concrete callee。
+- `@staticmethod @interface` hard requirement 必须由 compatible staticmethod 实现满足，不能由实例方法误满足；actual type 可以继承普通 base 上的 compatible static default implementation 来满足该 requirement。结构化 `vref[Protocol](actual)` witness 生成点同样会检查 hard static requirement；即使 target 没有 instance slots，也不会退回名义赋值规则。
 - vtable 填表已支持按 slot 签名实例化 actual method template：无注解 actual 参数可从 closed interface slot 获得具体类型；actual method-level generic 参数可由 slot 参数/返回类型反推，并为不同 overload slots 生成不同实例；返回注解缺失时可使用 slot 返回类型作为 closed ABI。
+- codegen wrapper 与 MIR runtime actual-method 收集不再为 class `@interface` slot 重新按普通签名猜测 actual method；若语义阶段没有为 `(Actual, Slot)` 记录 closed implementation，soft slot 生成 trap，hard Protocol 在具体化边界报缺失 requirement。
+- MIR runtime vref method collection 现在与 codegen surface 一致：class target 只收集 instance `@interface` methods，普通 methods 和 `@staticmethod @interface` 不会进入 class vref runtime method set，也不会因为同 class 存在 `vref[Class]` target 而污染 exception ABI / callable 参数 metadata。keyed class target（例如 `Runner__Item_int64`）也会映射回 owning class 的 keyed surface 来收集 actual method reachability 和 callable ABI metadata。
+- clean vref wrapper 若桥接到 explicit ABI actual method，会分配本地 exception state；当 actual 设置 exception flag 后，clean wrapper 通过 zero-cost unwinder 重新抛出，并带 EH personality，保证外层 `try/except` 可捕获 vref dynamic call 抛出的异常。
+- codegen 查找 vtable slot index 时，identity fallback 已按完整 slot key 匹配：source name、receiver kind、closed 参数 ABI key 和 closed return ABI key 都参与比较，避免 cloned/keyed interface method 在 overload surface 中退化成只按方法名选 slot。
 - generic class/interface target 已支持显式 type argument 和默认 type argument 规范化：`vref[Consumer[int64]]` 与可默认闭合的 `vref[Consumer]` 都会落到 concrete target surface；未绑定的 `vref[Consumer]` 会编译时报错，包括 `list[T]` 这类嵌套 open signature。
-- class-as-interface target 已支持 associated type runtime binding：`vref[Readable[Item = int64]]` 会生成 keyed closed surface（例如 `Readable__Item_int64`），用绑定后的 slot signature 检查/实例化 actual method；`vref[Readable]` 在 required associated type 没有默认值时会编译时报错。
+- class-as-interface target 已支持 associated type runtime binding：`vref[Readable[Item = int64]]` 会生成 keyed closed surface（例如 `Readable__Item_int64`），用绑定后的 slot signature 检查/实例化 actual method；`vref[Readable]` 在 required associated type 没有默认值时会编译时报错。hard `@staticmethod @interface` requirement 也会参与 runtime target 的 closed 检查，并使用继承/target 中的 associated type binding 形成 closed static signature。hard Protocol 子接口继承父接口 associated requirement 时，可通过自身 `type Item = ...` 默认值或 `Base[Item = ...]` base binding 闭合 inherited slot；具体实现 class 直接继承 hard Protocol 时，也可用自身 `type Item = ...` 绑定闭合 requirement。vtable 构造和 slot index 查找都会消费同一份 keyed surface，避免后端回退 raw class surface。
+- associated type / generic runtime target 上的同名 overload 会保留原 method 的唯一 overload 后缀来生成 keyed interface clone，例如 `Parser__Item_int64__parse__ov1` / `Parser__Item_int64__parse__ov2`，避免多个 closed slots 在 vtable 中误指向同一个 wrapper。
 - closed interface by-value class 参数已按 exact storage 检查：`@interface def f(self, x: Base)` 只接受 exact `Base` value；传入 `Derived(Base)` 需要显式使用 `vref[Base]`、`ref[Base]` / `cref[Base]` 或封闭的 `variant[...]`。vref wrapper 会把 slot ABI 的 class value spill 成真实 method lowering 所需的地址参数。
+- closed interface `variant[...]` class 参数和返回值按 exact member storage 装箱：`variant[Base, Derived]` 接收或返回 `Derived` 时选择 `Derived` member，而不是先按 `Base` 子对象切片；`variant[Base, Other]` 不接受 `Derived(Base)`，除非显式加入 `Derived` member 或改用 `vref[Base]` / `ref[Base]` / `cref[Base]`。
+- closed interface `ref[Base]` / `cref[Base]` 参数已覆盖显式 base view 边界：调用点可用 `ref(derived)` 显式形成 `ref[Base]` view，或让 `cref[Base]` 参数按现有只读借用规则自动绑定 `Derived(Base)` lvalue；两者都覆盖多继承非首基类场景，slot wrapper 会沿用普通 ref/cref 的 base pointer adjustment，并保持 `ref` 写回原对象的 Base 子对象。
+- interface-only class layout 判定已有集中 helper：无实例字段、base 也都是 interface-only、成员只包含 `@interface` method / associated type / constructor 的 class 不贡献 object storage layout；作为非首基类时 field offset 固定为 0，纯接口 diamond 不触发 storage shared-ancestor 冲突，但仍贡献 instance interface surface 和 vtable slots。
+- closed interface by-value class 返回值同样按 exact storage 检查：`@interface def make(self) -> Base` 不能直接返回 `Derived(Base)`，应显式返回 `vref[Base]` 或封闭 `variant[...]`。
+- closed interface callable 参数和返回值已支持 runtime callable ABI：`@interface def run(self, f: callable[[int64], int64])` 可经 `vref` wrapper 传递并间接调用，`@interface def get(self) -> callable[[int64], int64]` 可经 `vref` wrapper 返回并在调用点间接调用；callable 参数/返回内部仍递归执行 closed signature 检查，包含 `A | B` union 这类 open 成分会被拒绝。
 - `@interface def f(self, x: vref[Base])` 已覆盖显式 dynamic derived 边界：调用点必须显式构造 `vref[Base](derived)`，slot 内部再按 `Base` 的 instance interface surface 动态派发。
 - soft `@interface + ...` 缺失实现会生成 unimplemented trap stub；回归测试已覆盖可执行文件运行到该 slot 时以非零状态 abort。
+- soft interface 的同名签名不兼容实现也不会误填 vtable；该 slot 会按 missing implementation 生成 unimplemented trap stub。
 
 仍需后续补齐的深水区：
 
-- `@interface` closed signature 检查目前覆盖 method-level generics、无注解参数，以及参数/返回/容器内部的 union constraint；更复杂的派发表面和 FFI/function-value ABI 仍需继续补齐。
+- `@interface` closed signature 检查目前覆盖 method-level generics、`*args` / `**kwargs`、无注解参数，以及参数/返回/容器/callable/type-object 内部的 union constraint；更复杂的派发表面、module-level `@interface` 和 FFI export ABI 仍需继续补齐。
 - static interface member 已支持静态已知 `type[Class]` value 调用和 `variant[type[A], type[B]]` runtime tag 分派；后续若引入 first-class interface type object，还需要单独设计其 witness/table 表达。
+- vtable surface key 已有按 target/generic/associated type binding 的运行时 key；后续仍需把 key schema 文档化并稳定到可导出 ABI 级别。
 
 ## 开放问题
 

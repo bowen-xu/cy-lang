@@ -456,6 +456,15 @@ class CallExpressionInferenceMixin:
             raise self._type_error_cls(
                 f"vref[{method_owner_type.name}] has no instance interface method {expr.callee.name}"
             )
+        if (
+            not isinstance(obj_type, HirVrefType)
+            and getattr(method, "is_interface_abi", False)
+            and getattr(method, "is_ellipsis_body", False)
+        ):
+            owner_name = getattr(method, "_owner_class_name", None) or method_owner_type.name
+            raise self._type_error_cls(
+                f"Interface method {owner_name}.{expr.callee.name} is signature-only and has no direct implementation"
+            )
         binds_receiver = self._method_binds_receiver(method)
         if expr.kw_unpack_args:
             self._expand_runtime_kw_star_call_args_for_function(expr, method, skip_self=binds_receiver)
@@ -466,6 +475,7 @@ class CallExpressionInferenceMixin:
             and not decorators_mark_const_method(getattr(method, "decorator_calls", []))
         ):
             raise self._type_error_cls("Cannot call non-const method through cref")
+        method = self._monomorphize_generic_method_call(method, expr, cls, skip_self=binds_receiver)
         if self._function_has_varargs(method, skip_self=binds_receiver):
             method = self._monomorphize_varargs(method, expr.args, expr.kwargs, skip_self=binds_receiver, owner_class=cls) or method
             self._infer_function_with_owner_class(method, cls)
@@ -482,8 +492,14 @@ class CallExpressionInferenceMixin:
             method = self._monomorphize_union_params(method, expr.args, expr.kwargs, skip_self=binds_receiver, owner_class=cls) or method
             self._infer_function_with_owner_class(method, cls)
         expr.resolved_func = method
-        self._complete_and_coerce_call_args(expr, method, skip_self=binds_receiver)
-        if getattr(method, "is_interface_abi", False):
+        is_interface_call = getattr(method, "is_interface_abi", False)
+        self._complete_and_coerce_call_args(
+            expr,
+            method,
+            skip_self=binds_receiver,
+            closed_interface=is_interface_call,
+        )
+        if is_interface_call:
             self._check_interface_call_args_closed_abi(expr, method, skip_self=binds_receiver)
         expr.resolved_type = (
             self._resolve_type(method.return_type)
@@ -503,11 +519,18 @@ class CallExpressionInferenceMixin:
             cls,
             expr.callee.name,
             self._classes,
-            predicate=lambda func: decorators_mark_staticmethod(getattr(func, "decorator_calls", [])),
+            predicate=lambda func: (
+                decorators_mark_staticmethod(getattr(func, "decorator_calls", []))
+                and not getattr(func, "is_ellipsis_body", False)
+            ),
         )
         if method_overloads is None:
             method = getattr(cls, "_method_defs", {}).get(expr.callee.name)
-            if method is None or not decorators_mark_staticmethod(getattr(method, "decorator_calls", [])):
+            if (
+                method is None
+                or not decorators_mark_staticmethod(getattr(method, "decorator_calls", []))
+                or getattr(method, "is_ellipsis_body", False)
+            ):
                 raise self._type_error_cls(
                     f"{cls.name}.{expr.callee.name} is not a staticmethod"
                 )
@@ -530,6 +553,7 @@ class CallExpressionInferenceMixin:
         if expr.kw_unpack_args:
             self._expand_runtime_kw_star_call_args_for_function(expr, method)
 
+        method = self._monomorphize_generic_method_call(method, expr, cls)
         if self._function_has_varargs(method):
             method = self._monomorphize_varargs(method, expr.args, expr.kwargs, owner_class=cls) or method
             self._infer_function_with_owner_class(method, cls)
@@ -544,8 +568,9 @@ class CallExpressionInferenceMixin:
             self._infer_function_with_owner_class(method, cls)
         expr.resolved_func = method
         expr._class_staticmethod_call = True
-        self._complete_and_coerce_call_args(expr, method)
-        if getattr(method, "is_interface_abi", False):
+        is_interface_call = getattr(method, "is_interface_abi", False)
+        self._complete_and_coerce_call_args(expr, method, closed_interface=is_interface_call)
+        if is_interface_call:
             self._check_interface_call_args_closed_abi(expr, method)
         expr.resolved_type = (
             self._resolve_type(method.return_type)
@@ -554,6 +579,32 @@ class CallExpressionInferenceMixin:
         )
         self._check_destructor_call_boundary(method)
         return True
+
+    def _monomorphize_generic_method_call(
+        self,
+        method: HirFunction,
+        expr: HirCall,
+        cls: HirClass,
+        *,
+        skip_self: bool = False,
+    ) -> HirFunction:
+        if not method.generic_params:
+            return method
+        type_args = self._infer_generic_args(method, expr.args, expr.kwargs, skip_self=skip_self)
+        if not type_args or getattr(method, "_monomorphized", False):
+            return method
+        mono = self._monomorphize(method, type_args)
+        if mono is None:
+            return method
+        existing = next(
+            (item for item in cls.members if isinstance(item, HirFunction) and item.name == mono.name),
+            None,
+        )
+        if existing is not None:
+            return existing
+        cls.members.append(mono)
+        self._infer_function_with_owner_class(mono, cls)
+        return mono
 
     def _class_staticmethod_owner(self, obj: HirExpression) -> HirClass | None:
         if isinstance(obj, HirNameRef):
@@ -579,7 +630,7 @@ class CallExpressionInferenceMixin:
         method = None
         for candidate in reversed(methods):
             try:
-                self._complete_and_coerce_call_args(expr, candidate, skip_self=True)
+                self._complete_and_coerce_call_args(expr, candidate, skip_self=True, closed_interface=True)
             except Exception:
                 continue
             self._check_interface_call_args_closed_abi(expr, candidate, skip_self=True)
@@ -603,7 +654,7 @@ class CallExpressionInferenceMixin:
         method = None
         for candidate in reversed(methods):
             try:
-                self._complete_and_coerce_call_args(expr, candidate, skip_self=True)
+                self._complete_and_coerce_call_args(expr, candidate, skip_self=True, closed_interface=True)
             except Exception:
                 continue
             self._check_interface_call_args_closed_abi(expr, candidate, skip_self=True)
@@ -771,9 +822,10 @@ class CallExpressionInferenceMixin:
         expr.resolved_func = selected
         expr.callee.resolved_def = selected
         self._complete_and_coerce_call_args(expr, selected)
+        return_type = self._function_effective_return_type(selected)
         expr.resolved_type = (
-            self._resolve_type(selected.return_type)
-            if selected.return_type
+            self._resolve_type(return_type)
+            if return_type
             else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
         self._check_destructor_call_boundary(selected)

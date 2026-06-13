@@ -43,6 +43,7 @@ class AssignmentLoweringMixin:
             if isinstance(target_obj_type, HirDictType):
                 dict_var, _ = self._lower_expr(stmt.target.obj)
                 key_var, _ = self._lower_expr(stmt.target.index)
+                value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.DICT_SET,
                     lhs=MirOperand(kind='var', value=dict_var),
@@ -51,6 +52,7 @@ class AssignmentLoweringMixin:
                         "value_type": target_obj_type.value,
                         "key": key_var,
                         "value": val,
+                        "value_callable_abi": value_callable_abi,
                     }),
                 ))
                 return
@@ -265,6 +267,7 @@ class AssignmentLoweringMixin:
             if isinstance(obj_type, HirDictType):
                 dict_var, _ = self._lower_expr(target.obj)
                 key_var, _ = self._lower_expr(target.index)
+                value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.DICT_SET,
                     lhs=MirOperand(kind='var', value=dict_var),
@@ -273,6 +276,7 @@ class AssignmentLoweringMixin:
                         "value_type": obj_type.value,
                         "key": key_var,
                         "value": val,
+                        "value_callable_abi": value_callable_abi,
                     }),
                 ))
                 return

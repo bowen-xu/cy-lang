@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFuncType, HirFunction, HirParam, HirTupleType, HirUnresolvedType
+from cyc.hir.nodes import HirFuncType, HirFunction, HirListType, HirParam, HirTupleType, HirUnresolvedType
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -36,6 +36,19 @@ class FunctionParamLoweringMixin:
                 and getattr(self._current_func, "exception_lowering_mode", None).name == "ZERO_COST"
             ):
                 param_var.callable_abi = "clean"
+            if (
+                isinstance(param.type_annotation, HirListType)
+                and isinstance(self._canonical_type(param.type_annotation.inner), HirFuncType)
+                and getattr(self._current_func, "exception_lowering_mode", None).name == "ZERO_COST"
+            ):
+                param_var.list_elem_callable_abi = "clean"
+            if getattr(self._current_func, "exception_lowering_mode", None).name == "ZERO_COST":
+                param_var.tuple_elem_callable_abis = self._tuple_type_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(
+                    param.type_annotation
+                )
             self._current_func.locals.append(param_var)
             self._current_func.params.append(param_var)
             pending.append((param, param_var, cls_name))
@@ -52,6 +65,10 @@ class FunctionParamLoweringMixin:
         alloc_var = MirVar(name=f"%{param.name}_addr", type=param.type_annotation)
         if getattr(param_var, "callable_abi", None) == "clean":
             alloc_var.callable_abi = "clean"
+        if getattr(param_var, "list_elem_callable_abi", None) == "clean":
+            alloc_var.list_elem_callable_abi = "clean"
+        alloc_var.dict_value_callable_abi = getattr(param_var, "dict_value_callable_abi", None)
+        alloc_var.tuple_elem_callable_abis = getattr(param_var, "tuple_elem_callable_abis", None)
         self._current_func.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
         borrowed_capture = bool(getattr(param, "_captured_by_value", False))

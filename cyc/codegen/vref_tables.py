@@ -12,11 +12,11 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
 
     def _vtable_pointer(self, target_name: str, actual_name: str) -> ll.Value:
         target = self._hir_class_map.get(target_name)
-        if target is not None:
-            methods = self._vref_interface_methods(target)
-        elif self._protocol_for_vref_key(target_name) is not None:
-            methods = self._vref_protocol_interface_methods(target_name)
-        elif self._class_for_vref_key(target_name) is not None:
+        if (
+            target is not None
+            or self._protocol_for_vref_key(target_name) is not None
+            or self._class_for_vref_key(target_name) is not None
+        ):
             methods = self._vref_protocol_interface_methods(target_name)
         else:
             raise TypeError(f"Unknown vref target class or protocol {target_name}")

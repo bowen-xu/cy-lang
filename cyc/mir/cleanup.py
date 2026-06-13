@@ -79,6 +79,10 @@ class CleanupLoweringMixin:
             return False
         if kind == "list":
             return bool(getattr(alloc, "_list_moved", False))
+        if kind == "dict":
+            return bool(getattr(alloc, "_dict_moved", False))
+        if kind == "set":
+            return bool(getattr(alloc, "_set_moved", False))
         if kind == "callable":
             return bool(getattr(alloc, "_callable_env_moved", False))
         if kind == "tuple":
@@ -124,6 +128,7 @@ class CleanupLoweringMixin:
                 "kind": kind,
                 "type": container_type,
                 "elem_callable_abi": getattr(alloc, "list_elem_callable_abi", None) if kind == "list" else None,
+                "value_callable_abi": getattr(alloc, "dict_value_callable_abi", None) if kind == "dict" else None,
             }),
         ))
 
@@ -185,7 +190,10 @@ class CleanupLoweringMixin:
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.TUPLE_DESTROY,
             lhs=MirOperand(kind="var", value=alloc),
-            rhs=MirOperand(kind="const", value={"tuple_type": tuple_type}),
+            rhs=MirOperand(kind="const", value={
+                "tuple_type": tuple_type,
+                "tuple_elem_callable_abis": getattr(alloc, "tuple_elem_callable_abis", None),
+            }),
         ))
 
     def _alloc_for_name(self, name: str):

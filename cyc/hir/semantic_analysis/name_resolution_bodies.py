@@ -4,6 +4,7 @@ import copy
 
 from cyc.hir.decorators import (
     DecoratorSemanticError,
+    decorators_mark_const_method,
     decorators_mark_interface,
     decorators_mark_overload,
     decorators_mark_staticmethod,
@@ -66,6 +67,7 @@ class BodyNameResolutionMixin:
 
     def _resolve_class_body(self, cls: HirClass):
         self._validate_class_decorators(cls)
+        self._validate_class_interface_overloads(cls)
         prev_scope = self._current_scope
         cls.scope = HirScope(parent=prev_scope)
         self._current_scope = cls.scope
@@ -85,6 +87,132 @@ class BodyNameResolutionMixin:
                 self._resolve_function_body(member)
 
         self._current_scope = prev_scope
+
+    def _validate_class_interface_overloads(self, cls: HirClass) -> None:
+        inherited_interface_signatures, inherited_returns_by_call = self._inherited_interface_signatures_by_name(cls)
+        seen_interface_signatures: dict[str, set[tuple]] = {}
+        local_returns_by_call: dict[str, dict[tuple, str]] = {}
+        for member in cls.members:
+            if not isinstance(member, HirFunction):
+                continue
+            if not decorators_mark_interface(getattr(member, "decorator_calls", [])):
+                continue
+            source_name = member.source_name or member.name
+            signature = self._interface_declaration_signature_key(member)
+            call_signature = self._interface_declaration_call_signature_key(member)
+            return_signature = repr(member.return_type)
+            inherited_return = inherited_returns_by_call.get(source_name, {}).get(call_signature)
+            if inherited_return is not None and inherited_return != return_signature:
+                raise self._name_error(
+                    f"class {cls.name} interface method {source_name} cannot overload by return type only"
+                )
+            local_returns = local_returns_by_call.setdefault(source_name, {})
+            local_return = local_returns.get(call_signature)
+            if local_return is not None and local_return != return_signature:
+                raise self._name_error(
+                    f"class {cls.name} interface method {source_name} cannot overload by return type only"
+                )
+            local_seen = seen_interface_signatures.setdefault(source_name, set())
+            inherited_seen = inherited_interface_signatures.get(source_name, set())
+            overload_required = source_name in seen_interface_signatures and bool(local_seen)
+            overload_required = overload_required or (
+                bool(inherited_seen)
+                and signature not in inherited_seen
+            )
+            if overload_required and not decorators_mark_overload(getattr(member, "decorator_calls", [])):
+                raise self._name_error(
+                    f"class {cls.name} interface method {source_name} overload must be marked @overload"
+                )
+            local_seen.add(signature)
+            local_returns[call_signature] = return_signature
+
+    def _inherited_interface_signatures_by_name(
+        self,
+        cls: HirClass,
+    ) -> tuple[dict[str, set[tuple]], dict[str, dict[tuple, str]]]:
+        signatures: dict[str, set[tuple]] = {}
+        returns_by_call: dict[str, dict[tuple, str]] = {}
+        for base_type in getattr(cls, "base_types", []) or []:
+            base_name = getattr(base_type, "name", None)
+            base_cls = getattr(self, "_classes", {}).get(base_name)
+            if base_cls is None:
+                continue
+            self._collect_interface_signatures_by_name(
+                base_cls,
+                signatures,
+                returns_by_call,
+                owner_name=cls.name,
+                inherited=True,
+            )
+        return signatures, returns_by_call
+
+    def _collect_interface_signatures_by_name(
+        self,
+        cls: HirClass,
+        signatures: dict[str, set[tuple]],
+        returns_by_call: dict[str, dict[tuple, str]],
+        *,
+        owner_name: str,
+        inherited: bool,
+    ) -> None:
+        for base_type in getattr(cls, "base_types", []) or []:
+            base_name = getattr(base_type, "name", None)
+            base_cls = getattr(self, "_classes", {}).get(base_name)
+            if base_cls is not None:
+                self._collect_interface_signatures_by_name(
+                    base_cls,
+                    signatures,
+                    returns_by_call,
+                    owner_name=owner_name,
+                    inherited=inherited,
+                )
+        for member in getattr(cls, "members", []):
+            if not isinstance(member, HirFunction):
+                continue
+            if not decorators_mark_interface(getattr(member, "decorator_calls", [])):
+                continue
+            source_name = member.source_name or member.name
+            signature = self._interface_declaration_signature_key(member)
+            call_signature = self._interface_declaration_call_signature_key(member)
+            return_signature = repr(member.return_type)
+            previous_return = returns_by_call.setdefault(source_name, {}).get(call_signature)
+            if previous_return is not None and previous_return != return_signature:
+                qualifier = "inherited " if inherited else ""
+                raise self._name_error(
+                    f"class {owner_name} {qualifier}interface method {source_name} cannot overload by return type only"
+                )
+            existing_signatures = signatures.setdefault(source_name, set())
+            if (
+                inherited
+                and existing_signatures
+                and signature not in existing_signatures
+                and not decorators_mark_overload(getattr(member, "decorator_calls", []))
+            ):
+                raise self._name_error(
+                    f"class {owner_name} inherited interface method {source_name} overload must be marked @overload"
+                )
+            existing_signatures.add(signature)
+            returns_by_call[source_name][call_signature] = return_signature
+
+    def _interface_declaration_signature_key(self, method: HirFunction) -> tuple:
+        call_signature = self._interface_declaration_call_signature_key(method)
+        return (
+            *call_signature,
+            repr(method.return_type),
+        )
+
+    def _interface_declaration_call_signature_key(self, method: HirFunction) -> tuple:
+        value_params = [
+            param for param in method.params
+            if param.name != "self"
+        ]
+        receiver = "static" if decorators_mark_staticmethod(getattr(method, "decorator_calls", [])) else (
+            "cref" if decorators_mark_const_method(getattr(method, "decorator_calls", [])) else "ref"
+        )
+        return (
+            receiver,
+            tuple(repr(param.type_annotation) for param in value_params),
+        )
 
     def _prepare_class_field_initializers(self, cls: HirClass) -> None:
         field_decls = self._class_field_initializer_decls(cls)
@@ -199,6 +327,11 @@ class BodyNameResolutionMixin:
         )
         value_params = func.params[1:] if skip_self else func.params
         for param in value_params:
+            if param.is_args or param.is_kwargs:
+                raise self._name_error(
+                    f"Interface method {source_name} cannot use *args or **kwargs; "
+                    "vtable/static interface members require closed ABI signatures"
+                )
             if param.type_annotation is None:
                 raise self._name_error(
                     f"Interface method {source_name} has open parameter {param.name}; "

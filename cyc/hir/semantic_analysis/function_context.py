@@ -64,6 +64,8 @@ class FunctionInferenceMixin:
         self._inferring_functions.add(id(func))
 
         prev_return_type = self._current_return_type
+        prev_return_constraint_type = self._current_return_constraint_type
+        prev_return_closed_abi = self._current_return_closed_abi
         prev_infer_current_return_type = self._infer_current_return_type
         prev_infer_current_return_none_seen = self._infer_current_return_none_seen
         prev_assigned = self._assigned
@@ -75,13 +77,30 @@ class FunctionInferenceMixin:
         prev_match_narrowing_stack = self._match_narrowing_stack
         prev_current_function = getattr(self, "_current_function", None)
 
-        self._infer_current_return_type = func.return_type is None
-        self._infer_current_return_none_seen = False
+        declared_return_type = None
         if func.return_type:
-            original_return_type = self._storage_type_context(func.return_type)
-            func._protocol_return_type = original_return_type if self._is_protocol_type(original_return_type) else None
-            func.return_type = self._protocol_storage_type(original_return_type)
-        self._current_return_type = self._resolve_type(func.return_type) if func.return_type else None
+            declared_return_type = self._storage_type_context(func.return_type)
+        closed_return_abi = self._function_uses_closed_return_abi(func) or (
+            declared_return_type is not None and self._is_protocol_type(declared_return_type)
+        )
+        self._current_return_closed_abi = closed_return_abi
+        self._infer_current_return_type = func.return_type is None or not closed_return_abi
+        self._infer_current_return_none_seen = False
+        if declared_return_type is not None:
+            func._surface_return_type = declared_return_type
+            if closed_return_abi:
+                func._protocol_return_type = declared_return_type if self._is_protocol_type(declared_return_type) else None
+                func.return_type = self._protocol_storage_type(declared_return_type)
+                self._current_return_type = self._resolve_type(func.return_type) if func.return_type else None
+                self._current_return_constraint_type = None
+            else:
+                func._return_constraint_type = declared_return_type
+                func.return_type = None
+                self._current_return_type = None
+                self._current_return_constraint_type = self._resolve_type(declared_return_type)
+        else:
+            self._current_return_type = None
+            self._current_return_constraint_type = None
         self._assigned = set(self._module_assigned)
         self._deleted_refs = set()
         self._current_generic_params = func.generic_params
@@ -131,8 +150,12 @@ class FunctionInferenceMixin:
 
         if self._infer_current_return_type and self._current_return_type is not None:
             func.return_type = self._current_return_type
+        elif self._infer_current_return_type and self._current_return_constraint_type is not None:
+            func.return_type = self._current_return_constraint_type
 
         self._current_return_type = prev_return_type
+        self._current_return_constraint_type = prev_return_constraint_type
+        self._current_return_closed_abi = prev_return_closed_abi
         self._infer_current_return_type = prev_infer_current_return_type
         self._infer_current_return_none_seen = prev_infer_current_return_none_seen
         self._assigned = prev_assigned
@@ -149,6 +172,20 @@ class FunctionInferenceMixin:
     def _ensure_function_inferred(self, func: HirFunction) -> None:
         if func.return_type is None or id(func) not in self._inferred_functions:
             self._infer_function(func)
+
+    def _function_effective_return_type(self, func: HirFunction):
+        return (
+            func.return_type
+            or getattr(func, "_return_constraint_type", None)
+            or getattr(func, "_surface_return_type", None)
+        )
+
+    def _function_uses_closed_return_abi(self, func: HirFunction) -> bool:
+        return (
+            getattr(func, "is_interface_abi", False)
+            or getattr(func, "_interface_slot_instance", False)
+            or getattr(func, "_protocol_default_method", False)
+        )
 
     def _should_skip_self_for_template_detection(self, func: HirFunction) -> bool:
         if not (func.params and func.params[0].name == "self"):

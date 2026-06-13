@@ -38,7 +38,8 @@ class ExpressionInferenceMixin:
                     self._ensure_function_inferred(func)
                     expr.resolved_type = HirFuncType(
                         params=[param.type_annotation or HirUnresolvedType(name="?") for param in func.params],
-                        return_type=func.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
+                        return_type=self._function_effective_return_type(func)
+                        or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
                     )
                 elif isinstance(expr.resolved_def, (HirClass, HirProtocol)):
                     expr.resolved_type = HirTypeObjectType(inner=HirUnresolvedType(name=expr.resolved_def.name))

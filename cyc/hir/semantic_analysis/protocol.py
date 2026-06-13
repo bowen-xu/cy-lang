@@ -361,7 +361,7 @@ class ProtocolInferenceMixin:
 
     def _class_instance_interface_methods(self, cls) -> list[HirFunction]:
         methods: list[HirFunction] = []
-        seen: set[tuple] = set()
+        index_by_key: dict[tuple, int] = {}
         for current in class_linearization(cls, getattr(self, "_classes", {})):
             for member in getattr(current, "members", []):
                 if not isinstance(member, HirFunction):
@@ -371,10 +371,11 @@ class ProtocolInferenceMixin:
                 if decorators_mark_staticmethod(getattr(member, "decorator_calls", [])):
                     continue
                 key = self._class_requirement_key(member)
-                if key in seen:
-                    continue
-                seen.add(key)
-                methods.append(member)
+                if key in index_by_key:
+                    methods[index_by_key[key]] = member
+                else:
+                    index_by_key[key] = len(methods)
+                    methods.append(member)
         return methods
 
     def _is_class_interface_type(self, typ: HirType | None) -> bool:
@@ -413,31 +414,74 @@ class ProtocolInferenceMixin:
 
     def _class_associated_type_decls(self, cls) -> list[HirAssociatedTypeDecl]:
         decls: list[HirAssociatedTypeDecl] = []
-        seen: set[str] = set()
+        index_by_name: dict[str, int] = {}
         for current in class_linearization(cls, getattr(self, "_classes", {})):
             for member in getattr(current, "members", []):
                 if not isinstance(member, HirAssociatedTypeDecl):
                     continue
-                if member.name in seen:
-                    continue
-                seen.add(member.name)
-                decls.append(member)
+                if member.name in index_by_name:
+                    decls[index_by_name[member.name]] = member
+                else:
+                    index_by_name[member.name] = len(decls)
+                    decls.append(member)
         return decls
 
     def _class_associated_type_defaults(self, cls) -> dict[str, HirType]:
-        defaults: dict[str, HirType] = {}
+        defaults = self._class_associated_type_base_bindings(cls)
         for associated_type in self._class_associated_type_decls(cls):
             if associated_type.type_annotation is not None:
                 defaults[associated_type.name] = self._resolve_type(associated_type.type_annotation)
         return defaults
 
+    def _class_associated_type_base_bindings(self, cls) -> dict[str, HirType]:
+        bindings: dict[str, HirType] = {}
+        for base_type in getattr(cls, "base_types", []) or []:
+            resolved = self._resolve_type(base_type)
+            if not isinstance(resolved, HirConstrainedProtocolType):
+                continue
+            if resolved.name not in getattr(self, "_classes", {}):
+                continue
+            for name, typ in resolved.associated_types.items():
+                bindings[name] = self._resolve_type(typ)
+        return bindings
+
     def _class_interface_signature_associated_type_names(self, cls) -> set[str]:
+        return self._class_methods_signature_associated_type_names(
+            cls,
+            [
+                *self._class_instance_interface_methods(cls),
+                *self._class_raw_hard_requirement_methods(cls),
+            ],
+        )
+
+    def _class_methods_signature_associated_type_names(self, cls, methods: list[HirFunction]) -> set[str]:
         names: set[str] = set()
-        for method in self._class_instance_interface_methods(cls):
+        associated_names = {decl.name for decl in self._class_associated_type_decls(cls)}
+        for method in methods:
             for param in method.params:
                 names.update(self._type_associated_type_ref_names(param.type_annotation))
+                names.update(self._type_unresolved_associated_names(param.type_annotation, associated_names))
             names.update(self._type_associated_type_ref_names(method.return_type))
+            names.update(self._type_unresolved_associated_names(method.return_type, associated_names))
         return names
+
+    def _class_raw_hard_requirement_methods(self, cls) -> list[HirFunction]:
+        methods: list[HirFunction] = []
+        seen: set[tuple] = set()
+        for current in class_linearization(cls, getattr(self, "_classes", {})):
+            for method in self._class_interface_requirement_methods(current):
+                key = self._class_requirement_key(method)
+                if key in seen:
+                    continue
+                seen.add(key)
+                methods.append(method)
+        return methods
+
+    def _type_unresolved_associated_names(self, typ: HirType | None, associated_names: set[str]) -> set[str]:
+        return {
+            name for name in associated_names
+            if self._type_mentions_associated_name(typ, {name})
+        }
 
     def _class_interface_runtime_bindings(self, interface_type: HirType) -> dict[str, HirType]:
         class_name = self._class_interface_type_name(interface_type)
@@ -476,14 +520,16 @@ class ProtocolInferenceMixin:
             return []
         self._infer_class(cls)
         key = self._protocol_runtime_key(interface_type)
-        if key == cls.name:
-            return list(self._class_instance_interface_methods(cls))
+        bindings = self._class_interface_runtime_bindings(interface_type)
+        methods = self._class_instance_interface_methods(cls)
+        signature_names = self._class_methods_signature_associated_type_names(cls, methods)
+        if key == cls.name and not (signature_names & set(bindings)):
+            return list(methods)
         methods_by_key = getattr(cls, "_vref_interface_methods_by_key", {})
         if key not in methods_by_key:
-            bindings = self._class_interface_runtime_bindings(interface_type)
             methods_by_key[key] = [
                 self._class_runtime_interface_method(method, bindings, key)
-                for method in self._class_instance_interface_methods(cls)
+                for method in methods
             ]
             cls._vref_interface_methods_by_key = methods_by_key
             interface_types_by_key = getattr(cls, "_vref_interface_types_by_key", {})
@@ -506,7 +552,7 @@ class ProtocolInferenceMixin:
             return existing
         source_name = method.source_name or method.name
         func = HirFunction(
-            name=f"{interface_key}__{source_name}",
+            name=f"{interface_key}__{method.name}",
             generic_params=list(method.generic_params),
             params=[
                 self._protocol_runtime_interface_param(param, bindings)
@@ -538,21 +584,14 @@ class ProtocolInferenceMixin:
         if cls is None:
             return []
         self._infer_class(cls)
-        methods: list[HirFunction] = []
-        seen: set[tuple] = set()
-        for current in class_linearization(cls, getattr(self, "_classes", {})):
-            for method in self._class_interface_requirement_methods(current):
-                key = self._class_requirement_key(method)
-                if key in seen:
-                    continue
-                seen.add(key)
-                methods.append(method)
+        methods = self._class_raw_hard_requirement_methods(cls)
         interface_key = self._protocol_runtime_key(interface_type)
-        if interface_key == cls.name:
+        bindings = self._class_interface_runtime_bindings(interface_type)
+        signature_names = self._class_methods_signature_associated_type_names(cls, methods)
+        if interface_key == cls.name and not (signature_names & set(bindings)):
             return methods
         methods_by_key = getattr(cls, "_hard_requirement_methods_by_key", {})
         if interface_key not in methods_by_key:
-            bindings = self._class_interface_runtime_bindings(interface_type)
             methods_by_key[interface_key] = [
                 self._class_runtime_interface_method(method, bindings, interface_key)
                 for method in methods
@@ -568,7 +607,9 @@ class ProtocolInferenceMixin:
             if base is None:
                 continue
             base_requirements = (
-                self._class_hard_requirement_methods_for_type(base_type)
+                self._class_hard_requirement_methods_for_type(
+                    self._class_interface_type_with_context_bindings(base_type, cls)
+                )
                 if getattr(base, "_is_hard_protocol", False)
                 else self._class_hard_protocol_requirements(base)
             )
@@ -584,6 +625,27 @@ class ProtocolInferenceMixin:
                     seen.add(key)
                     requirements.append(method)
         return requirements
+
+    def _class_interface_type_with_context_bindings(self, interface_type: HirType, context_cls) -> HirType:
+        resolved = self._resolve_type(interface_type)
+        if isinstance(resolved, HirConstrainedProtocolType):
+            return resolved
+        class_name = self._class_interface_type_name(resolved)
+        interface_cls = getattr(self, "_classes", {}).get(class_name)
+        if interface_cls is None:
+            return interface_type
+        context_bindings = self._class_associated_type_defaults(context_cls)
+        if not context_bindings:
+            return interface_type
+        allowed = {decl.name for decl in self._class_associated_type_decls(interface_cls)}
+        bindings = {
+            name: copy.deepcopy(typ)
+            for name, typ in context_bindings.items()
+            if name in allowed
+        }
+        if not bindings:
+            return interface_type
+        return HirConstrainedProtocolType(name=interface_cls.name, associated_types=bindings)
 
     def _class_requirement_key(self, method: HirFunction) -> tuple:
         params = tuple(
@@ -619,13 +681,33 @@ class ProtocolInferenceMixin:
             if overloads is not None:
                 candidates.extend(overloads.funcs)
         for candidate in reversed(candidates):
-            if candidate is requirement or getattr(candidate, "is_ellipsis_body", False):
-                continue
-            if self._protocol_method_function_signatures_compatible(candidate, requirement):
+            if candidate is requirement:
+                if getattr(candidate, "is_ellipsis_body", False):
+                    continue
                 impls_by_actual = getattr(requirement, "_vref_impls_by_actual", {})
                 impls_by_actual[cls.name] = candidate
                 requirement._vref_impls_by_actual = impls_by_actual
                 return candidate
+            if getattr(candidate, "is_ellipsis_body", False):
+                continue
+            if self._protocol_method_function_signatures_compatible(candidate, requirement):
+                if getattr(candidate, "is_interface_abi", False):
+                    impls_by_actual = getattr(requirement, "_vref_impls_by_actual", {})
+                    impls_by_actual[cls.name] = candidate
+                    requirement._vref_impls_by_actual = impls_by_actual
+                    return candidate
+                instance = self._instantiate_method_for_interface_slot(
+                    cls,
+                    candidate,
+                    requirement,
+                    force_instance=True,
+                )
+                if instance is not None:
+                    impls_by_actual = getattr(requirement, "_vref_impls_by_actual", {})
+                    impls_by_actual[cls.name] = instance
+                    requirement._vref_impls_by_actual = impls_by_actual
+                    return instance
+                continue
             instance = self._instantiate_method_for_interface_slot(cls, candidate, requirement)
             if instance is not None:
                 impls_by_actual = getattr(requirement, "_vref_impls_by_actual", {})
@@ -639,6 +721,8 @@ class ProtocolInferenceMixin:
         owner_cls,
         candidate: HirFunction,
         requirement: HirFunction,
+        *,
+        force_instance: bool = False,
     ) -> HirFunction | None:
         candidate_static = decorators_mark_staticmethod(getattr(candidate, "decorator_calls", []))
         requirement_static = decorators_mark_staticmethod(getattr(requirement, "decorator_calls", []))
@@ -673,24 +757,32 @@ class ProtocolInferenceMixin:
                 return None
             if self._interface_type_has_unbound_generics(cand.type_annotation, generic_names, type_args):
                 return None
+        uses_default_args = len(cand_params) > len(req_params)
 
         req_return = requirement.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         if candidate.return_type is not None:
             if generic_names:
                 self._bind_generic_arg_types(candidate.return_type, req_return, generic_names, type_args)
             concrete_return = self._interface_slot_candidate_type(candidate.return_type, type_args)
-            if self._protocol_signature_key(concrete_return) != self._protocol_signature_key(req_return):
+            if self._protocol_signature_key(concrete_return) == self._protocol_signature_key(req_return):
+                return_type = None
+            elif (
+                self._interface_slot_type_is_closed_for_return_coercion(req_return)
+                and self._closed_interface_value_mismatch(req_return, concrete_return) is None
+            ):
+                return_type = copy.deepcopy(req_return)
+            else:
                 return None
-            return_type = None
         else:
             return_type = copy.deepcopy(req_return)
 
         if generic_names and len(type_args) != len(generic_params):
             return None
-        if not concrete_types and return_type is None and not type_args:
+        if not force_instance and not uses_default_args and not concrete_types and return_type is None and not type_args:
             return None
 
-        type_key_parts = [f"{name}_{self._protocol_signature_key(typ)}" for name, typ in sorted(concrete_types.items())]
+        type_key_parts = [f"slot_params_{tuple(self._protocol_signature_key(param.type_annotation) for param in req_params)}"]
+        type_key_parts.extend(f"{name}_{self._protocol_signature_key(typ)}" for name, typ in sorted(concrete_types.items()))
         type_key_parts.extend(f"{name}_{self._protocol_signature_key(typ)}" for name, typ in sorted(type_args.items()))
         type_key_parts.append(f"return_{self._protocol_signature_key(req_return)}")
         safe_key = "_".join(
@@ -738,7 +830,11 @@ class ProtocolInferenceMixin:
             instance.return_type = return_type
         self._clear_inferred_function(instance)
         owner_cls.members.append(instance)
-        self._infer_function(instance)
+        try:
+            self._infer_function_with_owner_class(instance, owner_cls)
+        except self._type_error_cls:
+            owner_cls.members.remove(instance)
+            return None
         return instance
 
     def _interface_slot_candidate_type(self, typ: HirType, type_args: dict[str, HirType]) -> HirType:
@@ -761,7 +857,7 @@ class ProtocolInferenceMixin:
             return False
         if isinstance(typ, HirUnresolvedType):
             return typ.name in names
-        for attr in ("inner", "key", "value"):
+        for attr in ("inner", "key", "value", "return_type"):
             child = getattr(typ, attr, None)
             if self._interface_type_contains_generic(child, names):
                 return True
@@ -775,6 +871,32 @@ class ProtocolInferenceMixin:
             if self._interface_type_contains_generic(child, names):
                 return True
         return False
+
+    def _interface_slot_type_is_closed_for_return_coercion(self, typ: HirType | None) -> bool:
+        if typ is None:
+            return True
+        typ = self._resolve_type(typ)
+        if isinstance(typ, HirAssociatedTypeRef):
+            return False
+        if isinstance(typ, HirUnresolvedType):
+            return typ.name in getattr(self, "_classes", {}) or typ.name in getattr(self, "_protocols", {})
+        for attr in ("inner", "key", "value"):
+            child = getattr(typ, attr, None)
+            if child is not None and not self._interface_slot_type_is_closed_for_return_coercion(child):
+                return False
+        for child in getattr(typ, "elements", []) or []:
+            if not self._interface_slot_type_is_closed_for_return_coercion(child):
+                return False
+        for child in getattr(typ, "members", []) or []:
+            if not self._interface_slot_type_is_closed_for_return_coercion(child):
+                return False
+        for child in getattr(typ, "params", []) or []:
+            if not self._interface_slot_type_is_closed_for_return_coercion(child):
+                return False
+        for child in getattr(typ, "type_args", []) or []:
+            if not self._interface_slot_type_is_closed_for_return_coercion(child):
+                return False
+        return True
 
     def _class_missing_interface_methods(self, target_cls, actual_cls) -> list[HirFunction]:
         return [
@@ -1181,6 +1303,8 @@ class ProtocolInferenceMixin:
             if replacement is None:
                 raise self._type_error_cls(f"Missing associated type binding {typ.name}")
             return copy.deepcopy(self._resolve_type(replacement))
+        if isinstance(typ, HirUnresolvedType) and typ.name in bindings:
+            return copy.deepcopy(self._resolve_type(bindings[typ.name]))
         return typ
 
     def _type_contains_associated_type_ref(self, typ: HirType | None) -> bool:

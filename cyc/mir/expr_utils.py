@@ -11,6 +11,56 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 class ExpressionHelperMixin:
     """Provide expression utility helpers used across MIR lowering mixins."""
+
+    def _tuple_literal_callable_abis(
+        self,
+        expr: HirTupleLiteral,
+        tuple_type: HirTupleType,
+    ) -> tuple[str | None, ...] | None:
+        abis: list[str | None] = []
+        for index, elem_type in enumerate(tuple_type.elements):
+            elem_type = self._canonical_type(elem_type)
+            element = expr.elements[index] if index < len(expr.elements) else None
+            if isinstance(elem_type, HirFuncType) and self._expr_lowers_to_clean_callable(element):
+                abis.append("clean")
+            else:
+                abis.append(None)
+        return tuple(abis) if any(abi == "clean" for abi in abis) else None
+
+    def _tuple_type_callable_abis_for_clean_signature(
+        self,
+        tuple_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        tuple_type = self._canonical_type(tuple_type)
+        if not isinstance(tuple_type, HirTupleType):
+            return None
+        abis: list[str | None] = []
+        for elem_type in tuple_type.elements:
+            elem_type = self._canonical_type(elem_type)
+            abis.append("clean" if isinstance(elem_type, HirFuncType) else None)
+        return tuple(abis) if any(abi == "clean" for abi in abis) else None
+
+    def _dict_value_callable_abi_for_clean_signature(self, dict_type: HirType | None) -> str | None:
+        dict_type = self._canonical_type(dict_type)
+        if not isinstance(dict_type, HirDictType):
+            return None
+        value_type = self._canonical_type(dict_type.value)
+        return "clean" if isinstance(value_type, HirFuncType) else None
+
+    def _expr_lowers_to_clean_callable(self, expr: HirExpression | None) -> bool:
+        if expr is None:
+            return False
+        if isinstance(expr, HirNameRef):
+            alloc = getattr(self, "_var_map", {}).get(expr.name)
+            if getattr(alloc, "callable_abi", None) == "clean":
+                return True
+            target = expr.resolved_def if isinstance(expr.resolved_def, HirFunction) else getattr(expr, "_function_value_target", None)
+            if self._callable_target_can_use_clean_abi(target):
+                return True
+        if hasattr(self, "_expr_is_clean_callable_value"):
+            return bool(self._expr_is_clean_callable_value(expr))
+        return False
+
     def _lower_expr_with_callable_abi_context(
         self,
         expr: HirExpression,

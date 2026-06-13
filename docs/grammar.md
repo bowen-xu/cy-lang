@@ -676,7 +676,7 @@ f = lambda (x: int64): x + ref(z)()    # z 引用捕获
 - 字段声明：类体中的 `field: T` 是显式实例字段声明，会参与 class layout；`field: T = value` 表示每次构造实例时先按声明类型初始化该实例字段，然后再执行用户 `__init__` body；`__init__` 中的 `self.field = ...` 仍可引入未显式声明的新字段，也会校验对已声明字段的赋值兼容性并可覆盖字段默认值。若首次字段写入需要显式指定 storage 类型，可写 `self.field: T = value`；这会按 `T` 检查并固定该字段类型，后续写入必须兼容。非名字 lvalue 也支持同样的 typed assignment 约束，例如 `obj.field: T = value` 或 `buffer[i]: T = value`；普通 `x: T = value` 仍是局部变量声明。
 - 类支持泛型参数，可带类型约束与默认值：`class MyCls[T1, T2: int32 | float32 = int32]`；无约束默认值也可直接写作 `class Box[T = int64]`
 - 泛型类实例类型显式写作 `MyCls[int64, float64]`，可用于局部变量、字段、函数返回值、容器元素和 type alias 等类型位置；显式构造写作 `MyCls[int64, float64](...)`，类型位置和构造表达式共享同一 concrete class 实例化规则。
-- 类支持多个基类：`class C(A, B):`，基类按声明顺序线性化；只包含 instance `@interface` 成员且没有字段的 interface-only class 不贡献 object storage layout，但仍贡献 interface surface 和 vtable slots
+- 类支持多个基类：`class C(A, B):`，基类按声明顺序线性化；只包含 `@interface` 成员、associated type 声明/绑定和无状态 constructor，且没有实例字段的 interface-only class 不贡献 object storage layout，但仍贡献 interface surface 和 vtable slots
 - `@interface def method(self, ...) -> T: ...` 在 class body 中声明 signature-only interface member：它是 closed ABI slot/requirement，不是空函数。裸 ellipsis method 不隐式进入 vtable；`class X(Protocol)` 中的 hard requirement 必须显式写 `@interface`
 - `ref[T]`、`cref[T]`、`uref`、`vref[T]` 都不拥有引用目标，离开作用域时不触发析构
 
@@ -750,7 +750,7 @@ class C(A, B):
         self.c = 30
 ```
 
-class 头部可以声明多个基类，例如 `class C(A, B, Speaker):`。基类按声明顺序线性化，storage class 的字段排在派生类字段之前；非首 storage 基类的方法调用、`vref[Base]` 动态调用和从 vref cast 回 `ref[Base]` 时，receiver/pointer 会调整到对应 base 子对象。interface-only class 只贡献 instance `@interface` surface 和 vtable slots，不占 object storage layout。
+class 头部可以声明多个基类，例如 `class C(A, B, Speaker):`。基类按声明顺序线性化，storage class 的字段排在派生类字段之前；非首 storage 基类的方法调用、`vref[Base]` 动态调用和从 vref cast 回 `ref[Base]` 时，receiver/pointer 会调整到对应 base 子对象。interface-only class 只贡献 interface surface 和 vtable slots，不占 object storage layout；它作为非首基类时 field offset 固定为 0，纯接口 diamond 不触发 storage shared-ancestor 冲突。
 
 多基类是正式 class 语义，不应退回到“最多一个名义基类，其余只能是 protocol”的旧规则。若某个多继承布局暂时无法表达，应针对该形态给出明确诊断，而不是整体禁止 `class C(A, B):`。
 
@@ -794,7 +794,7 @@ class 头部可以声明多个基类，例如 `class C(A, B, Speaker):`。基类
 
 子类方法覆盖父类同名方法，编译期静态决议。不采用 C++ 虚函数机制。
 
-`class C(A, B, ...)` 允许多个基类。基类既可以是有 storage layout 的普通 class，也可以是 interface-only class。interface-only class 只贡献 instance `@interface` 表面和 vtable slots，不占用对象字段布局；storage class 仍按声明顺序线性化并把基类字段放在派生类字段之前。实现可以对同名字段、重复祖先、diamond 或缺少消歧语法的布局报错，但不能把语言规则退回成“最多一个名义基类，其余只能是 protocol”。
+`class C(A, B, ...)` 允许多个基类。基类既可以是有 storage layout 的普通 class，也可以是 interface-only class。interface-only class 只贡献 interface 表面和 vtable slots，不占用对象字段布局；storage class 仍按声明顺序线性化并把基类字段放在派生类字段之前。实现可以对 storage 同名字段、storage 重复祖先、storage diamond 或缺少消歧语法的布局报错，但不能把纯接口 diamond 当作对象布局冲突，也不能把语言规则退回成“最多一个名义基类，其余只能是 protocol”。
 
 ```python
 class A:
@@ -948,7 +948,7 @@ hard Protocol class 的规则：
 - hard Protocol class 不允许提供默认 method body；默认实现应使用普通 class 表达。
 - 继承 hard Protocol 的 class 可以继续保持 abstract，例如 `PendingReadable`。
 - 当一个 class 被实例化、`new`、placement new、或作为 `vref[...]` 的 actual runtime type 使用时，它必须实现继承来的所有 hard requirements，否则编译时报错。
-- `@staticmethod @interface` 在 hard Protocol 中表示 closed static requirement；它合法，但不进入 instance `vref` vtable，并且必须由 staticmethod 实现满足，不能由实例方法误满足。
+- `@staticmethod @interface` 在 hard Protocol 中表示 closed static requirement；它合法，但不进入 instance `vref` vtable，并且必须由 staticmethod 实现满足，不能由实例方法误满足。结构化 `vref[Protocol](actual)` witness 生成点也会检查 hard static requirement；若 static requirement 使用 associated type，`vref` target 必须通过默认值或显式 `Protocol[Item = T]` 绑定为 closed signature。
 
 普通类型注解和 `vref` storage 不等价。`def f(x: Readable)` 是静态类型约束语义：实参仍按具体 class value / ref / specialization 处理，不会隐式装箱成 vref。需要 runtime dynamic dispatch、长期保存接口引用或跨多个实际类型统一调用时，必须显式写 `vref[Readable]` 并显式构造：
 
@@ -964,13 +964,15 @@ read_static(file)
 read_dyn(vref[Readable](file))
 ```
 
-`@interface` 不允许修饰泛函数。被修饰的函数不能有 method-level generic parameters，也不能有无注解参数或其它只能在调用点才能确定 ABI 的 open signature 成分；这个限制同样适用于 `@staticmethod @interface`，因为 static interface member 也是 closed ABI 成员。`@interface` 可以和 `@overload` 组合；同名不同签名的 interface member 必须显式使用 `@overload`。`@interface` 可以和 `@const` 组合；const receiver 仍是 instance interface member，并按只读 receiver 规则检查 method body，且 const receiver 位参与 interface slot key，不会和同名同参数的 mutable slot 合并。`@interface` 可以和 `@staticmethod` 组合；staticmethod 不绑定 receiver，因此只是 static interface member，不进入 instance vtable；直接 `Class.member(...)`、静态已知 `type[Class]` value 上的 `t.member(...)`，以及 `variant[type[A], type[B]]` 上所有成员共同拥有的 compatible staticmethod / static interface member 调用，都按 closed ABI 参数检查，class 注解表示 exact storage 类型而不是子类约束。`variant[type[A], type[B]]` 的 static dispatch 通过 type-object tag 分派到对应 class staticmethod，不由 instance vtable 提供。
+`@interface` 不允许修饰泛函数或 variadic 函数。被修饰的函数不能有 method-level generic parameters、`*args` / `**kwargs`、无注解参数或其它只能在调用点才能确定 ABI 的 open signature 成分；这个限制同样适用于 `@staticmethod @interface`，因为 static interface member 也是 closed ABI 成员，不是普通约束泛函数。普通 `@staticmethod` 没有这个限制，仍按普通方法模板处理，可以在调用点单态化。`@interface` 可以和 `@overload` 组合；同名不同可调用签名的 interface member 必须显式使用 `@overload`，其中可调用签名由 receiver kind 和参数类型决定，不能只靠返回类型重载。`@interface` 可以和 `@const` 组合；const receiver 仍是 instance interface member，并按只读 receiver 规则检查 method body，且 const receiver 位参与 interface slot key，不会和同名同参数的 mutable slot 合并。`@interface` 可以和 `@staticmethod` 组合；staticmethod 不绑定 receiver，因此只是 static interface member，不进入 instance vtable；直接 `Class.member(...)`、静态已知 `type[Class]` value 上的 `t.member(...)`，以及 `variant[type[A], type[B]]` 上所有成员共同拥有的 compatible staticmethod / static interface member 调用，都按 closed ABI 参数检查，class 注解表示 exact storage 类型而不是子类约束。若 static interface member 引用 class-level generic parameter，必须先通过 `Class[int64].member(...)` 或 `type[Class[int64]]` 闭合 class target；裸 generic class 上的 static interface member 不作为普通可推断泛函数调用。`variant[type[A], type[B]]` 的 static dispatch 通过 type-object tag 分派到对应 class staticmethod，不由 instance vtable 提供。
 
-在 `@interface` 签名中，裸 class 类型是 exact closed storage 类型，不是子类约束。例如 `@interface def format(self, x: Base)` 的 slot 参数只能接收 exact `Base` value；`Derived(Base)` 不会被隐式切片后传入同一个 by-value slot。如果需要表达“任意 Base 派生对象”，应显式写 `vref[Base]`；如果需要借用 base 子对象视图，应显式写 `ref[Base]` / `cref[Base]`；如果需要封闭集合，应写 `variant[Base, Derived, ...]`。
+`@interface + ...` 是 signature-only declaration，不定义普通可执行函数体。普通 `obj.method()` 只有在 actual type 提供 concrete override 或继承到 concrete default implementation 时才可直接调用；如果只继承到 signature-only interface declaration，会编译时报错。带 concrete body 的 instance `@interface` method 可以被普通 `obj.method()` 直接调用，但该 direct call 的参数和返回值仍按 closed ABI 解释，不退回普通约束语义。soft interface 缺失实现的 runtime trap 只发生在显式 `vref[Interface](obj).method()` 动态边界。
+
+在 `@interface` 签名中，裸 class 类型是 exact closed storage 类型，不是子类约束。例如 `@interface def format(self, x: Base)` 的 slot 参数只能接收 exact `Base` value；`Derived(Base)` 不会被隐式切片后传入同一个 by-value slot。如果需要表达“任意 Base 派生对象”，应显式写 `vref[Base]`；如果需要借用 base 子对象视图，应在 slot 中写 `ref[Base]` / `cref[Base]`，调用点用 `ref(derived)` 形成可写 base view，或让 `cref[Base]` 参数按只读借用规则自动绑定 lvalue；如果需要封闭集合，应写 `variant[Base, Derived, ...]`，并且 class value 参数和返回值都会按 exact member storage 装箱：`Derived` 会进入 `Derived` member，不会被装成 `Base` member。
 
 `vref[Target]` 的 method 集合由 `Target` 的 instance `@interface` surface 决定：包括 `Target` 自己和继承 surface 中的 instance `@interface` methods，以及 overload 后形成的每个可调用签名；不包括普通方法、裸 ellipsis 方法、`__init__` / `__del__` 和 `@staticmethod`。slot 顺序按 class linearization 和源码声明顺序稳定合并。多继承中出现同名函数时，先按继承顺序排列候选，再交给普通 overload/override 规则判定；接口 class 中如果声明同名不同签名，也必须使用 `@overload` 标记，不能为 vtable 单独开后门。
 
-构造 `vref[Target](actual)` 时，编译器基于 `(Actual, TargetSurface)` 生成或复用 vtable。每个 slot 独立填表：若 `Actual` 找到兼容 concrete method，则 slot 指向 wrapper；wrapper 负责把 erased object pointer 调整到实现 owner class 的 receiver，再按 slot 的 closed ABI 调用真实 method。若找不到 concrete method 且 target 是 soft interface，则 slot 指向 ABI 完整的 unimplemented trap stub。hard Protocol 缺失 requirement 时不会生成可用 vtable，而是在需要 concrete actual type 的位置报错。
+构造 `vref[Target](actual)` 时，编译器基于 `(Actual, TargetSurface)` 生成或复用 vtable。每个 slot 独立填表：若 `Actual` 找到兼容 concrete method，则 slot 指向 wrapper；wrapper 负责把 erased object pointer 调整到实现 owner class 的 receiver，再按 slot 的 closed ABI 调用真实 method。普通方法本身仍保持约束语义；只有用于满足 interface slot 时，编译器才生成按 slot 参数和返回类型固定的 closed ABI instance，例如普通 `def make(self) -> Animal: return Dog()` 可在 `@interface def make(self) -> variant[Animal, Dog]: ...` 的 slot instance 中把 `Dog` exact 装入 `Dog` member。后端 wrapper 必须使用语义阶段为 `(Actual, Slot)` 选出的 closed implementation，不能再按普通签名重新猜测 actual method。若找不到 concrete method 且 target 是 soft interface，则 slot 指向 ABI 完整的 unimplemented trap stub。hard Protocol 缺失 requirement 时不会生成可用 vtable，而是在需要 concrete actual type 的位置报错。
 
 旧的 `protocol Name:` 独立声明若仍在实现中保留，应视为迁移期兼容语法；新设计的主路径是用 `class` 定义 interface surface，用 `Protocol` marker 表达 hard compile-time contract。
 
@@ -1238,7 +1240,7 @@ import math
 
 语法层面它表示把导入语句交给对应 decorator handler 处理。当前 HIR 会保留 decorator 名称和调用参数元数据，import selection 阶段也消费同一份内建 decorator handler registry；目前唯一内建 import decorator 是无参数 `@overload`，`@overload` 和空调用形式 `@overload()` 等价。同一 import 上重复叠加 `@overload` 是幂等的，语义仍是 overload import。带非空参数的 `@overload(...)`、未知 import decorator、把已知但不支持 import target 的 decorator 用在 import 上，以及不同 import decorator 的组合目前都会编译时报错。
 
-函数和 class 语法也会保留 decorator metadata，并统一通过同一份内建 decorator handler registry 校验；当前只有语言内建 decorator 有定义语义：`@overload` 可用于 import、module function 和 class method，局部函数上仍会报错；用于 import 时 handler 语义会把 import binding mode 设为 append、只选择导入模块中的函数并拒绝 namespace import；用于函数/method 时 handler 语义会把函数绑定模式设为 append 而不是 replace。`@const` 只用于 class method，其 handler 语义会把 method 标记为可通过 `cref` receiver 调用，调用解析和 method body 只读检查都消费这个 capability；`@staticmethod` 只用于 class method，其 handler 语义会把首个 `self` 参数从方法 ABI 中移除，并支持 `obj.method(...)`、`ClassName.method(...)` 与静态已知 `type[Class]` value 上的 `t.method(...)` 三种调用形式且都不绑定 receiver。`@interface` 只用于 class method，其 handler 语义会把该 method 标记为 closed interface ABI：参数和返回注解是实际 ABI 类型，不再是普通约束；instance `@interface` method 进入 `vref[T]` 的 vtable surface，`@const @interface` 仍是 instance slot 且保留只读 receiver 检查，`@staticmethod @interface` 是 closed static interface member 但不进入 instance vtable。`@interface` 不接受参数，不允许修饰泛函数或 open signature 方法；可与 `@overload`、`@const` 和 `@staticmethod` 组合。内建 function/class decorator 目前都不接受参数，且当前没有任何 class decorator target handler；decorator 组合和冲突也由 handler metadata 定义，例如 `@const` 与 `@staticmethod` 不能叠加。未知 function decorator、未知 class decorator、module/local function 上误用 `@const`、`@staticmethod` 或 `@interface`、以及把已知 function decorator 用在 class 上，都会在 name resolution 阶段明确报错。完整用户宏/装饰器机制留给后续实现，后续实现必须扩展 decorator handler registry，而不是让未知 decorator 静默穿过语义阶段。
+函数和 class 语法也会保留 decorator metadata，并统一通过同一份内建 decorator handler registry 校验；当前只有语言内建 decorator 有定义语义：`@overload` 可用于 import、module function 和 class method，局部函数上仍会报错；用于 import 时 handler 语义会把 import binding mode 设为 append、只选择导入模块中的函数并拒绝 namespace import；用于函数/method 时 handler 语义会把函数绑定模式设为 append 而不是 replace。`@const` 只用于 class method，其 handler 语义会把 method 标记为可通过 `cref` receiver 调用，调用解析和 method body 只读检查都消费这个 capability；`@staticmethod` 只用于 class method，其 handler 语义会把首个 `self` 参数从方法 ABI 中移除，并支持 `obj.method(...)`、`ClassName.method(...)` 与静态已知 `type[Class]` value 上的 `t.method(...)` 三种调用形式且都不绑定 receiver；普通 `@staticmethod` 仍可带 method-level generic，并按调用点单态化。`@interface` 只用于 class method，其 handler 语义会把该 method 标记为 closed interface ABI：参数和返回注解是实际 ABI 类型，不再是普通约束；instance `@interface` method 进入 `vref[T]` 的 vtable surface，`@const @interface` 仍是 instance slot 且保留只读 receiver 检查，`@staticmethod @interface` 是 closed static interface member 但不进入 instance vtable，且同样不能是泛函数、variadic 函数或 open signature 方法。`@interface` 不接受参数，不允许修饰泛函数、`*args` / `**kwargs` variadic 函数或 open signature 方法；可与 `@overload`、`@const` 和 `@staticmethod` 组合。内建 function/class decorator 目前都不接受参数，且当前没有任何 class decorator target handler；decorator 组合和冲突也由 handler metadata 定义，例如 `@const` 与 `@staticmethod` 不能叠加。未知 function decorator、未知 class decorator、module/local function 上误用 `@const`、`@staticmethod` 或 `@interface`、以及把已知 function decorator 用在 class 上，都会在 name resolution 阶段明确报错。完整用户宏/装饰器机制留给后续实现，后续实现必须扩展 decorator handler registry，而不是让未知 decorator 静默穿过语义阶段。
 
 ### 8.2 导出
 
@@ -1407,4 +1409,4 @@ if __name__ == "__main__":
 ## 10. 需要进一步讨论的问题
 
 1. **并发模型**: 未涉及，可作为后续扩展
-2. **class/interface 扩展**: class-as-interface 已成为主设计方向；后续仍需把旧 `protocol` 兼容语法完全迁移到 `class` surface，补齐 associated type 在 class interface 中的声明/绑定/默认值、约束化 runtime surface（如 `Readable[Item = int64]`）、interface-only class layout 判定、vtable surface key 稳定化，以及更完整的 type-erasure/reflection 机制
+2. **class/interface 扩展**: class-as-interface 已成为主设计方向；class interface associated type 的声明、默认值、显式 runtime binding（如 `vref[Readable[Item = int64]]`）、interface-only class layout 判定和对应 closed surface 已进入当前语义。后续仍需把旧 `protocol` 兼容语法完全迁移到 `class` surface，稳定 vtable surface key 到可导出 ABI 级别，以及补齐更完整的 type-erasure/reflection 机制

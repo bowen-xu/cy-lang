@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.hir.nodes import HirSetType
 from cyc.mir.ir import MirOperand, Opcode
 
 
@@ -12,6 +13,7 @@ class SetContainerCodegenMixin:
 
     _SET_CONTAINER_OPS = {
         Opcode.SET_NEW,
+        Opcode.SET_COPY,
         Opcode.SET_ADD,
         Opcode.SET_ELEM_ADDR,
         Opcode.SET_CONTAINS,
@@ -35,10 +37,19 @@ class SetContainerCodegenMixin:
                 dtor_fn,
             ], name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, set_ptr)
+            instr.dest._set_owned = True
             for value_var in meta.get("values", []):
                 value = self._get_operand(MirOperand(kind="var", value=value_var))
                 value = self._retain_value_for_container_boundary(value, meta.get("elem_type"), value_var)
                 self._emit_set_add(set_ptr, value, elem_type)
+            return True
+
+        if instr.opcode == Opcode.SET_COPY:
+            source = self._get_operand(instr.lhs)
+            set_type = meta.get("type")
+            copied = self._emit_set_copy_value(source, set_type, "set_copy")
+            self._bind_mir_var(instr.dest, copied)
+            instr.dest._set_owned = True
             return True
 
         if instr.opcode == Opcode.SET_ADD:
@@ -88,3 +99,48 @@ class SetContainerCodegenMixin:
         value_ptr = self._emit_temp_ptr(value, elem_type, "set_add_value")
         fn = self._llvm_module.get_global("cy_set_add")
         self._builder.call(fn, [set_ptr, value_ptr])
+
+    def _retain_set_for_value_boundary(self, set_ptr: ll.Value, set_type: HirSetType, source_var=None) -> ll.Value:
+        if bool(getattr(source_var, "_set_owned", False)):
+            source_var._set_moved = True
+            return set_ptr
+        return self._emit_set_copy_value(set_ptr, set_type, "set_retain")
+
+    def _emit_set_copy_value(self, set_ptr: ll.Value, set_type: HirSetType, name: str) -> ll.Value:
+        elem_type = self._llvm_type(set_type.inner)
+        create = self._llvm_module.get_global("cy_set_create")
+        hash_fn, eq_fn, dtor_fn = self._hash_lifecycle_callbacks_for_type(set_type.inner)
+        copied = self._builder.call(create, [
+            ll.Constant(self._int64, self._abi_sizeof(elem_type)),
+            ll.Constant(self._int64, self._hash_key_kind(set_type.inner)),
+            hash_fn,
+            eq_fn,
+            dtor_fn,
+        ], name=name)
+        length = self._builder.call(self._llvm_module.get_global("cy_set_len"), [set_ptr], name=f"{name}_len")
+        idx_slot = self._builder.alloca(self._int64, name=f"{name}_idx")
+        self._builder.store(ll.Constant(self._int64, 0), idx_slot)
+
+        current_func = self._builder.function
+        cond_block = current_func.append_basic_block(f"{name}_cond")
+        body_block = current_func.append_basic_block(f"{name}_body")
+        done_block = current_func.append_basic_block(f"{name}_done")
+        self._builder.branch(cond_block)
+
+        self._builder.position_at_end(cond_block)
+        idx = self._builder.load(idx_slot, name=f"{name}_idx_value")
+        has_next = self._builder.icmp_unsigned("<", idx, length, name=f"{name}_has_next")
+        self._builder.cbranch(has_next, body_block, done_block)
+
+        self._builder.position_at_end(body_block)
+        raw = self._builder.call(self._llvm_module.get_global("cy_set_elem_ref"), [set_ptr, idx], name=f"{name}_elem_raw")
+        elem_ptr = self._builder.bitcast(raw, ll.PointerType(elem_type), name=f"{name}_elem")
+        value = self._builder.load(elem_ptr, name=f"{name}_value")
+        value = self._retain_value_for_container_boundary(value, set_type.inner)
+        self._emit_set_add(copied, value, elem_type)
+        next_idx = self._builder.add(idx, ll.Constant(self._int64, 1), name=f"{name}_next_idx")
+        self._builder.store(next_idx, idx_slot)
+        self._builder.branch(cond_block)
+
+        self._builder.position_at_end(done_block)
+        return copied

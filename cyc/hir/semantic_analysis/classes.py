@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from cyc.hir.class_layout import class_init_functions, class_linearization, ordered_class_field_names, ordered_class_field_types
+from cyc.hir.class_layout import (
+    class_init_functions,
+    class_linearization,
+    is_interface_only_class,
+    ordered_class_field_names,
+    ordered_class_field_types,
+)
 from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
     HirAssign,
@@ -50,7 +56,7 @@ class ClassInferenceMixin:
         ]
         for base_cls in base_classes:
             self._infer_class(base_cls)
-        self._validate_hard_protocol_class(cls)
+        self._validate_hard_protocol_class(cls, base_classes)
         self._check_multiple_base_field_conflicts(cls, base_classes)
         external_field_types = self._existing_external_field_types(cls)
 
@@ -120,9 +126,14 @@ class ClassInferenceMixin:
         self._inferring_classes.discard(id(cls))
         self._inferred_classes.add(id(cls))
 
-    def _validate_hard_protocol_class(self, cls: HirClass) -> None:
+    def _validate_hard_protocol_class(self, cls: HirClass, base_classes: list[HirClass]) -> None:
         if not getattr(cls, "_is_hard_protocol", False):
             return
+        for base_cls in base_classes:
+            if not getattr(base_cls, "_is_hard_protocol", False):
+                raise self._type_error_cls(
+                    f"hard protocol class {cls.name} cannot inherit non-protocol base {base_cls.name}"
+                )
         for member in cls.members:
             if isinstance(member, HirVarDecl):
                 raise self._type_error_cls(f"hard protocol class {cls.name} cannot declare field {member.name}")
@@ -153,6 +164,8 @@ class ClassInferenceMixin:
         owner_by_field: dict[str, str] = {}
         for base_cls in base_classes:
             for ancestor in class_linearization(base_cls, self._classes):
+                if is_interface_only_class(ancestor, self._classes):
+                    continue
                 previous = owner_by_ancestor.get(ancestor.name)
                 if previous is not None and previous != base_cls.name:
                     if ancestor.name in {previous, base_cls.name}:

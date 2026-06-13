@@ -23,11 +23,13 @@ from cyc.codegen.unicode_grapheme_data import (
     GRAPHEME_ZWJ_RANGES,
 )
 from cyc.hir.nodes import (
+    HirDictType,
     HirFuncType,
     HirFunction,
     HirListType,
     HirPrimitiveType,
     HirRefType,
+    HirSetType,
     HirTupleType,
     HirUnionType,
     HirUnresolvedType,
@@ -570,6 +572,10 @@ class CallCodegenMixin:
                         )
                 elif isinstance(getattr(arg, "type", None), HirListType):
                     value = self._retain_list_for_value_boundary(value, arg.type, arg)
+                elif isinstance(getattr(arg, "type", None), HirDictType):
+                    value = self._retain_dict_for_value_boundary(value, arg.type, arg)
+                elif isinstance(getattr(arg, "type", None), HirSetType):
+                    value = self._retain_set_for_value_boundary(value, arg.type, arg)
                 elif isinstance(getattr(arg, "type", None), HirTupleType):
                     value = self._retain_tuple_for_value_boundary(value, arg.type, arg)
             else:
@@ -586,6 +592,10 @@ class CallCodegenMixin:
                 instr.dest._callable_env_owned = True
             elif isinstance(getattr(instr.dest, "type", None), HirListType):
                 instr.dest._list_owned = True
+            elif isinstance(getattr(instr.dest, "type", None), HirDictType):
+                instr.dest._dict_owned = True
+            elif isinstance(getattr(instr.dest, "type", None), HirSetType):
+                instr.dest._set_owned = True
             elif isinstance(getattr(instr.dest, "type", None), HirTupleType):
                 instr.dest._tuple_env_owned = True
 

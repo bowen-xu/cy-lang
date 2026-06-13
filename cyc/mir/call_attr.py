@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.class_layout import class_base_field_offset
+from cyc.hir.class_layout import class_base_field_offset, class_linearization
 from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.nodes import *
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
@@ -270,13 +270,19 @@ class AttributeCallLoweringMixin:
         obj_type = self._canonical_type(obj.resolved_type)
         if isinstance(obj_type, HirListType) and method_name == 'append':
             obj_var, _ = self._lower_expr(obj)
-            value_var, _ = self._lower_expr(expr.args[0])
+            elem_callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
+            value_var, _ = self._lower_expr_with_callable_abi_context(
+                expr.args[0],
+                expected_type=obj_type.inner,
+                allow_clean_callable=elem_callable_abi == "clean",
+            )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_APPEND,
                 lhs=MirOperand(kind='var', value=obj_var),
                 rhs=MirOperand(kind='const', value={
                     "elem_type": obj_type.inner,
                     "value": value_var,
+                    "elem_callable_abi": elem_callable_abi,
                 }),
             ))
             v = self._current_func.new_var("list_append")
@@ -309,6 +315,7 @@ class AttributeCallLoweringMixin:
                     "key_type": obj_type.key,
                     "value_type": obj_type.value,
                     "key": key_var,
+                    "value_callable_abi": getattr(obj_var, "dict_value_callable_abi", None),
                 }
             else:
                 opcode = Opcode.SET_REMOVE
@@ -333,7 +340,11 @@ class AttributeCallLoweringMixin:
         if not receiver_cls_name:
             raise TypeError(f"method call on non-class object: {method_name}")
         if resolved_method is not None:
-            owner_cls_name = getattr(resolved_method, '_owner_class_name', receiver_cls_name)
+            owner_cls_name = (
+                getattr(resolved_method, '_owner_class_name', None)
+                or self._owner_class_name_for_resolved_method(receiver_cls_name, resolved_method)
+                or receiver_cls_name
+            )
             mangled = resolved_method.name if resolved_method.name.startswith(f"{owner_cls_name}__") else f"{owner_cls_name}__{resolved_method.name}"
         else:
             owner_cls_name = receiver_cls_name
@@ -370,6 +381,40 @@ class AttributeCallLoweringMixin:
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
+
+    def _owner_class_name_for_resolved_method(self, receiver_cls_name: str, method: HirFunction | None) -> str | None:
+        if method is None:
+            return None
+        for cls in self._classes.values():
+            if any(member is method for member in getattr(cls, "members", []) if isinstance(member, HirFunction)):
+                return cls.name
+        receiver_cls = self._classes.get(receiver_cls_name)
+        if receiver_cls is None:
+            return None
+        source_name = method.source_name or method.name
+        method_params = [
+            param for param in getattr(method, "params", [])
+            if not getattr(param, "is_args", False) and not getattr(param, "is_kwargs", False)
+        ]
+        for cls in reversed(class_linearization(receiver_cls, self._classes)):
+            for member in getattr(cls, "members", []):
+                if not isinstance(member, HirFunction):
+                    continue
+                if (member.source_name or member.name) != source_name:
+                    continue
+                member_params = [
+                    param for param in getattr(member, "params", [])
+                    if not getattr(param, "is_args", False) and not getattr(param, "is_kwargs", False)
+                ]
+                if len(member_params) != len(method_params):
+                    continue
+                if all(
+                    repr(self._canonical_type(getattr(left, "type_annotation", None)))
+                    == repr(self._canonical_type(getattr(right, "type_annotation", None)))
+                    for left, right in zip(member_params, method_params)
+                ):
+                    return cls.name
+        return None
 
     def _lower_attr_call_args_with_callable_abi(
         self,

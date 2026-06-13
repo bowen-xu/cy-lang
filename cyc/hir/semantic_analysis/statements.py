@@ -13,8 +13,9 @@ class StatementInferenceMixin:
             self._resolve_type_alias(stmt)
         elif isinstance(stmt, HirReturn):
             if stmt.value:
-                if self._current_return_type and isinstance(stmt.value, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
-                    stmt.value = self._infer_storage_expr(stmt.value, self._current_return_type)
+                return_hint_type = self._current_return_type or self._current_return_constraint_type
+                if return_hint_type and isinstance(stmt.value, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+                    stmt.value = self._infer_storage_expr(stmt.value, return_hint_type)
                 else:
                     self._infer_expr(stmt.value)
                 if self._infer_current_return_type and self._current_return_type is None:
@@ -29,14 +30,40 @@ class StatementInferenceMixin:
                 if self._current_return_type is None:
                     raise self._type_error_cls("Cannot return a value from a function without an explicit return type")
                 if self._current_return_type:
+                    return_constraint = getattr(self, "_current_return_constraint_type", None)
+                    if return_constraint is not None:
+                        self._check_assignable(return_constraint, stmt.value.resolved_type)
                     protocol_return = getattr(getattr(self, "_current_function", None), "_protocol_return_type", None)
                     if protocol_return is not None:
                         self._check_protocol_return_value(protocol_return, stmt.value)
                         stmt.value = self._coerce_protocol_value(protocol_return, stmt.value)
+                    if getattr(self, "_current_return_closed_abi", False):
+                        reason = self._closed_interface_value_mismatch(self._current_return_type, stmt.value.resolved_type)
+                        if reason is not None:
+                            if reason.startswith("by-value class interface parameters require"):
+                                reason = reason.replace("parameters", "values", 1)
+                            if reason.startswith("variant interface parameters require"):
+                                reason = reason.replace("parameters", "values", 1)
+                            source_name = getattr(getattr(self, "_current_function", None), "source_name", None)
+                            source_name = source_name or getattr(getattr(self, "_current_function", None), "name", "<function>")
+                            raise self._type_error_cls(
+                                f"Interface method {source_name} return type has closed ABI type {self._current_return_type}; "
+                                f"got {stmt.value.resolved_type}: {reason}"
+                            )
+                        return_type = self._resolve_type(self._current_return_type)
+                        value_type = self._resolve_type(stmt.value.resolved_type)
+                        if isinstance(return_type, HirVariantType) and (
+                            isinstance(stmt.value, HirVariantConsExpr)
+                            or not isinstance(value_type, HirVariantType)
+                        ):
+                            stmt.value = self._box_closed_interface_variant_expr(return_type, stmt.value)
                     stmt.value = self._coerce_storage_value(stmt.value, self._current_return_type)
                     self._check_function_value_runtime_escape(self._current_return_type, stmt.value, context="return")
                     self._check_assignable(self._current_return_type, stmt.value.resolved_type)
             else:
+                return_constraint = getattr(self, "_current_return_constraint_type", None)
+                if return_constraint is not None and not self._is_none_type(return_constraint):
+                    raise self._type_error_cls(f"Cannot return None from function returning {return_constraint}")
                 if self._infer_current_return_type and self._current_return_type is None:
                     self._infer_current_return_none_seen = True
                 elif self._current_return_type and not self._is_none_type(self._current_return_type):

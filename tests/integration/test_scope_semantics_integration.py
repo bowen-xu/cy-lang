@@ -2606,6 +2606,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 def __init__(self):
                     self.right = 0
 
+                @interface
                 def score(self) -> int64:
                     return self.right
 

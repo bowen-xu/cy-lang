@@ -76,6 +76,8 @@ class TypeInferrer(
         self._deleted_refs: set[str] = set()  # definitely deleted ref variables
         self._mono_instances: list[HirFunction] = []  # monomorphized functions to register
         self._current_return_type: HirType | None = None
+        self._current_return_constraint_type: HirType | None = None
+        self._current_return_closed_abi = False
         self._infer_current_return_type = False
         self._infer_current_return_none_seen = False
         self._classes: dict[str, HirClass] = {}

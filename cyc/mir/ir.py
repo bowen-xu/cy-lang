@@ -78,6 +78,7 @@ class Opcode(Enum):
     LIST_SET_SLICE = auto()
     # Built-in dict/set runtime
     DICT_NEW = auto()
+    DICT_COPY = auto()
     DICT_SET = auto()
     DICT_GET_ADDR = auto()
     DICT_KEY_ADDR = auto()
@@ -86,6 +87,7 @@ class Opcode(Enum):
     DICT_REMOVE = auto()
     DICT_LEN = auto()
     SET_NEW = auto()
+    SET_COPY = auto()
     SET_ADD = auto()
     SET_ELEM_ADDR = auto()
     SET_CONTAINS = auto()
@@ -116,6 +118,8 @@ class MirVar:
     type_hint: str | None = None  # Class name for struct types
     callable_abi: str | None = None  # "clean" for zero-cost callable values; None keeps legacy ABI
     list_elem_callable_abi: str | None = None  # "clean" when list[callable] elements use clean callable layout
+    dict_value_callable_abi: str | None = None  # "clean" when dict[..., callable] values use clean callable layout
+    tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # per-element callable ABI metadata for tuple storage
     vref_abi: str | None = None  # "clean" when vref dynamic dispatch may use clean slots
     vref_actual_type: Any = None
 
@@ -154,6 +158,7 @@ class MirFunction:
     params: list[MirVar] = field(default_factory=list)
     return_type: Any = None
     return_callable_abi: str | None = None
+    return_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
     uses_exception_abi: bool = False
     exception_lowering_mode: Any = None
     personality: str | None = None

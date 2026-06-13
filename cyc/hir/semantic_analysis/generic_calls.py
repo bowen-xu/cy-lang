@@ -999,14 +999,22 @@ class GenericCallInferenceMixin:
             text = text.replace(old, new)
         return text
 
-    def _infer_generic_args(self, func: HirFunction, args: list, kwargs: dict | None = None) -> dict[str, HirType] | None:
+    def _infer_generic_args(
+        self,
+        func: HirFunction,
+        args: list,
+        kwargs: dict | None = None,
+        *,
+        skip_self: bool = False,
+    ) -> dict[str, HirType] | None:
         """Infer concrete types for generic params from call arguments."""
         if len(func.generic_params) == 0:
             return None
         kwargs = kwargs or {}
         generic_names = {gp.name for gp in func.generic_params}
         type_args: dict[str, HirType] = {}
-        params = [param for param in func.params if not param.is_args and not param.is_kwargs]
+        raw_params = func.params[1:] if skip_self and func.params and func.params[0].name == "self" else func.params
+        params = [param for param in raw_params if not param.is_args and not param.is_kwargs]
         for param, arg in zip(params, args):
             if param.type_annotation is None:
                 continue

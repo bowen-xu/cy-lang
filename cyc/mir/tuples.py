@@ -205,6 +205,9 @@ class TupleLoweringMixin:
         elem_addr = self._tuple_elem_addr(tuple_ptr, tuple_type.elements[index], index, "tuple_elem")
         elem_val = self._current_func.new_var("subscript")
         elem_val.type = expr.resolved_type
+        tuple_elem_callable_abis = getattr(tuple_ptr, "tuple_elem_callable_abis", None)
+        if tuple_elem_callable_abis is not None and index < len(tuple_elem_callable_abis):
+            elem_val.callable_abi = tuple_elem_callable_abis[index]
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=elem_val,
@@ -336,6 +339,9 @@ class TupleLoweringMixin:
     def _tuple_elem_addr(self, tuple_ptr: MirVar, elem_type: HirType, index: int, name: str) -> MirVar:
         elem_addr = self._current_func.new_var(name)
         elem_addr.type = elem_type
+        tuple_elem_callable_abis = getattr(tuple_ptr, "tuple_elem_callable_abis", None)
+        if tuple_elem_callable_abis is not None and index < len(tuple_elem_callable_abis):
+            elem_addr.callable_abi = tuple_elem_callable_abis[index]
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=elem_addr,

@@ -270,11 +270,18 @@ class VariantTypeSupportMixin:
                     cls,
                     expr.callee.name,
                     self._classes,
-                    predicate=lambda func: decorators_mark_staticmethod(getattr(func, "decorator_calls", [])),
+                    predicate=lambda func: (
+                        decorators_mark_staticmethod(getattr(func, "decorator_calls", []))
+                        and not getattr(func, "is_ellipsis_body", False)
+                    ),
                 )
                 if method_overloads is None:
                     method = getattr(cls, "_method_defs", {}).get(expr.callee.name)
-                    if method is None or not decorators_mark_staticmethod(getattr(method, "decorator_calls", [])):
+                    if (
+                        method is None
+                        or not decorators_mark_staticmethod(getattr(method, "decorator_calls", []))
+                        or getattr(method, "is_ellipsis_body", False)
+                    ):
                         raise self._type_error_cls(f"variant member {member_type} has no static method {expr.callee.name}")
                 else:
                     method = resolve_call_overload(

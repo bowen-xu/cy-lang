@@ -30,7 +30,9 @@ class ExceptionLoweringMode(Enum):
     ZERO_COST = "zero_cost"
 
 
-DEFAULT_EXCEPTION_LOWERING_MODE = ExceptionLoweringMode.EXPLICIT_STATE
+# The target ABI is zero-cost by default. Lowering code must explicitly choose
+# EXPLICIT_STATE only for legacy compatibility shims or unsupported boundaries.
+DEFAULT_EXCEPTION_LOWERING_MODE = ExceptionLoweringMode.ZERO_COST
 
 
 @dataclass(frozen=True)

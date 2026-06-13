@@ -80,8 +80,15 @@ class OptimizationCliTests(unittest.TestCase):
         targets: set[str] = set()
         for block in func.blocks.values():
             for instr in block.instructions:
-                if instr.opcode == Opcode.CALL and instr.lhs is not None and instr.lhs.kind == "const":
+                if (
+                    getattr(instr, "opcode", None) == Opcode.CALL
+                    and instr.lhs is not None
+                    and instr.lhs.kind == "const"
+                ):
                     targets.add(instr.lhs.value)
+            terminator_callee = getattr(getattr(block, "terminator", None), "callee", None)
+            if terminator_callee is not None and terminator_callee.kind == "const":
+                targets.add(terminator_callee.value)
         return targets
 
     def test_parse_optimization_levels(self):
@@ -680,6 +687,146 @@ class OptimizationCliTests(unittest.TestCase):
         ir_o3 = compile_file(os.path.join(ROOT, "fibonacci.cy"), search_paths=[ROOT], compiled={}, opt_level=3)
 
         assert_clean_fibonacci_hot_path(ir_o3)
+
+    def test_unrelated_generic_class_does_not_disable_clean_hot_function_abi(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Box[T]:
+                        value: T
+
+                        def __init__(self, value: T):
+                            self.value = value
+
+                    def hot(n: int64) -> int64:
+                        if n <= 1:
+                            return n
+                        return hot(n - 1) + hot(n - 2)
+
+                    def main() -> int64:
+                        return hot(8)
+                """).lstrip())
+
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        hot_ir = ir_function(ir_o3, "hot")
+        self.assertIn("define i64 @hot(i64 %n)", hot_ir)
+        self.assertNotIn("__cy_exc_state", hot_ir)
+        self.assertNotIn("call_exc_flag", hot_ir)
+
+    def test_unrelated_generic_class_does_not_disable_clean_callable_target(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Box[T]:
+                        value: T
+
+                        def __init__(self, value: T):
+                            self.value = value
+
+                    def fail(value: int64) -> int64:
+                        raise ValueError("boom")
+
+                    def apply(f: callable[[int64], int64]) -> int64:
+                        try:
+                            return f(1)
+                        except ValueError:
+                            return 7
+
+                    def main() -> int64:
+                        return apply(fail)
+                """).lstrip())
+
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        fail_ir = ir_function(ir_o3, "fail")
+        apply_ir = ir_function(ir_o3, "apply")
+        self.assertNotIn("__cy_exc_state", fail_ir)
+        self.assertNotIn("call_exc_flag", fail_ir)
+        self.assertNotIn("__cy_exc_state", apply_ir)
+        self.assertNotIn("call_exc_flag", apply_ir)
+
+    def test_unrelated_complex_sibling_method_does_not_disable_clean_class_value_return(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Box:
+                        value: int64
+
+                        def __init__(self, value: int64):
+                            self.value = value
+
+                        def legacy_boundary(self, values: list[int64]) -> int64:
+                            return len(values)
+
+                    def make_box(value: int64) -> Box:
+                        return Box(value)
+
+                    def main() -> int64:
+                        box = make_box(7)
+                        return box.value
+                """).lstrip())
+
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        make_ir = ir_function(ir_o3, "make_box")
+        self.assertNotIn("__cy_exc_state", make_ir)
+        self.assertNotIn("call_exc_flag", make_ir)
+        boundary_ir = ir_function(ir_o3, "Box__legacy_boundary")
+        self.assertNotIn("__cy_exc_state", boundary_ir)
+        self.assertNotIn("call_exc_flag", boundary_ir)
+
+    def test_unrelated_declarations_do_not_disable_clean_callable_field_storage(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Generic[T]:
+                        value: T
+
+                        def __init__(self, value: T):
+                            self.value = value
+
+                    def fail(value: int64) -> int64:
+                        raise ValueError("boom")
+
+                    class Box:
+                        f: callable[[int64], int64]
+
+                        def __init__(self, f: callable[[int64], int64]):
+                            self.f = f
+
+                        def legacy_boundary(self, values: list[int64]) -> int64:
+                            return len(values)
+
+                    def apply(box: ref[Box]) -> int64:
+                        try:
+                            return box.f(1)
+                        except ValueError:
+                            return 7
+
+                    def main() -> int64:
+                        box: ref[Box] = new Box(fail)
+                        return apply(box)
+                """).lstrip())
+
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        fail_ir = ir_function(ir_o3, "fail")
+        init_ir = ir_function(ir_o3, "Box____init__")
+        apply_ir = ir_function(ir_o3, "apply")
+        boundary_ir = ir_function(ir_o3, "Box__legacy_boundary")
+        self.assertIn('__cy_callable_clean_thunk_fail_', ir_o3)
+        self.assertNotIn('__cy_callable_thunk_fail_', ir_o3)
+        self.assertNotIn("__cy_exc_state", fail_ir)
+        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_exc_state", apply_ir)
+        self.assertNotIn("call_exc_flag", apply_ir)
+        self.assertNotIn("__cy_exc_state", boundary_ir)
+        self.assertNotIn("call_exc_flag", boundary_ir)
 
     def test_primitive_integer_division_uses_inline_grounded_builtin(self):
         with tempfile.TemporaryDirectory() as tmpdir:

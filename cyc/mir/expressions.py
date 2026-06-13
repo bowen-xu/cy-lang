@@ -175,6 +175,10 @@ class ExpressionLoweringMixin:
             v.callable_abi = getattr(alloc, "callable_abi", None)
         if isinstance(self._canonical_type(v.type), HirListType):
             v.list_elem_callable_abi = getattr(alloc, "list_elem_callable_abi", None)
+        if isinstance(self._canonical_type(v.type), HirDictType):
+            v.dict_value_callable_abi = getattr(alloc, "dict_value_callable_abi", None)
+        if isinstance(self._canonical_type(v.type), HirTupleType):
+            v.tuple_elem_callable_abis = getattr(alloc, "tuple_elem_callable_abis", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=v,

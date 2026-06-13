@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirUnresolvedType
+from cyc.hir.nodes import HirTupleType, HirUnresolvedType
 from cyc.mir.eh import MirResumeTerminator
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, Opcode
 
@@ -26,6 +26,14 @@ class FunctionCodegenMixin:
         if func.return_type is not None:
             if getattr(func, "return_callable_abi", None) == "clean":
                 ret_type = self._llvm_callable_type_for_abi(func.return_type, clean=True)
+            elif (
+                isinstance(func.return_type, HirTupleType)
+                and getattr(func, "return_tuple_elem_callable_abis", None) is not None
+            ):
+                ret_type = self._llvm_tuple_type_for_abi(
+                    func.return_type,
+                    elem_callable_abis=getattr(func, "return_tuple_elem_callable_abis", None),
+                )
             else:
                 ret_type = self._llvm_type(func.return_type)
             if isinstance(func.return_type, HirUnresolvedType) and func.return_type.name in self._class_types:
@@ -44,6 +52,16 @@ class FunctionCodegenMixin:
             elif param.type is not None:
                 if self._callable_value_uses_clean_abi(param):
                     param_types.append(self._llvm_callable_type_for_abi(param.type, clean=True))
+                elif (
+                    isinstance(param.type, HirTupleType)
+                    and getattr(param, "tuple_elem_callable_abis", None) is not None
+                ):
+                    param_types.append(
+                        self._llvm_tuple_type_for_abi(
+                            param.type,
+                            elem_callable_abis=getattr(param, "tuple_elem_callable_abis", None),
+                        )
+                    )
                 else:
                     param_types.append(self._llvm_param_type(param.type))
             else:

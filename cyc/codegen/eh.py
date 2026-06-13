@@ -19,7 +19,7 @@ from cyc.eh_abi import (
     eh_typeinfo_symbol,
 )
 from cyc.mir.exception_abi import EXCEPTION_OBJECT_FIELDS
-from cyc.hir.nodes import HirFuncType
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType
 from cyc.mir.eh import (
     MirBeginCatchInstr,
     MirBuildStrValueInstr,
@@ -326,7 +326,25 @@ class EHCodegenMixin:
             return arg
         if hasattr(arg, "kind"):
             return self._get_operand(arg)
-        return self._lookup_mir_var(arg)
+        value = self._lookup_mir_var(arg)
+        if isinstance(getattr(arg, "type", None), HirFuncType):
+            if bool(getattr(arg, "_callable_env_owned", False)):
+                arg._callable_env_moved = True
+            else:
+                value = self._emit_callable_copy_value(
+                    value,
+                    arg.type,
+                    clean=self._callable_value_uses_clean_abi(arg),
+                )
+        elif isinstance(getattr(arg, "type", None), HirListType):
+            value = self._retain_list_for_value_boundary(value, arg.type, arg)
+        elif isinstance(getattr(arg, "type", None), HirDictType):
+            value = self._retain_dict_for_value_boundary(value, arg.type, arg)
+        elif isinstance(getattr(arg, "type", None), HirSetType):
+            value = self._retain_set_for_value_boundary(value, arg.type, arg)
+        elif isinstance(getattr(arg, "type", None), HirTupleType):
+            value = self._retain_tuple_for_value_boundary(value, arg.type, arg)
+        return value
 
     def _declare_eh_personalities(self, functions: list[MirFunction]) -> None:
         for func in functions:

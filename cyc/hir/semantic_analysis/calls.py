@@ -87,7 +87,8 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             selected = self._monomorphize_union_params(selected, expr.args, expr.kwargs) or selected
             self._infer_function(selected)
         expr.resolved_func = selected
-        expr.resolved_type = self._resolve_type(selected.return_type) if selected.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        return_type = self._function_effective_return_type(selected)
+        expr.resolved_type = self._resolve_type(return_type) if return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         self._complete_and_coerce_call_args(expr, selected)
         self._check_destructor_call_boundary(selected)
         return True
@@ -151,7 +152,14 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                 param_type = self._resolve_type(param.type_annotation)
                 call.args[index] = self._coerce_argument_expr(arg, param_type)
 
-    def _complete_and_coerce_call_args(self, call: HirCall, func: HirFunction, *, skip_self: bool = False):
+    def _complete_and_coerce_call_args(
+        self,
+        call: HirCall,
+        func: HirFunction,
+        *,
+        skip_self: bool = False,
+        closed_interface: bool = False,
+    ):
         param_offset = 1 if skip_self and func.params and func.params[0].name == 'self' else 0
         params = [p for p in self._callable_params(func, param_offset=param_offset) if not p.is_args and not p.is_kwargs]
         generic_params = func.generic_params
@@ -160,18 +168,37 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
 
         completed: list[HirExpression] = []
         used_kwargs: set[str] = set()
+        source_name = func.source_name or func.name
         for index, arg in enumerate(call.args):
             param = params[index]
             if param.name in call.kwargs:
                 raise self._type_error_cls(f"Argument {param.name} passed both positionally and by keyword")
-            completed.append(self._coerce_argument_for_param(arg, param, generic_params=generic_params))
+            completed.append(self._coerce_call_arg_for_param(
+                arg,
+                param,
+                generic_params=generic_params,
+                closed_interface=closed_interface,
+                source_name=source_name,
+            ))
 
         for param in params[len(call.args):]:
             if param.name in call.kwargs:
-                completed.append(self._coerce_argument_for_param(call.kwargs[param.name], param, generic_params=generic_params))
+                completed.append(self._coerce_call_arg_for_param(
+                    call.kwargs[param.name],
+                    param,
+                    generic_params=generic_params,
+                    closed_interface=closed_interface,
+                    source_name=source_name,
+                ))
                 used_kwargs.add(param.name)
             elif param.default is not None:
-                completed.append(self._coerce_argument_for_param(param.default, param, generic_params=generic_params))
+                completed.append(self._coerce_call_arg_for_param(
+                    param.default,
+                    param,
+                    generic_params=generic_params,
+                    closed_interface=closed_interface,
+                    source_name=source_name,
+                ))
             else:
                 break
 
@@ -184,22 +211,122 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         call.args = completed
         call.kwargs = {}
 
+    def _coerce_call_arg_for_param(
+        self,
+        arg: HirExpression,
+        param: HirParam,
+        *,
+        generic_params: list[HirGenericParam] | None,
+        closed_interface: bool,
+        source_name: str,
+    ) -> HirExpression:
+        if closed_interface:
+            return self._coerce_closed_interface_argument_for_param(
+                arg,
+                param,
+                generic_params=generic_params,
+                source_name=source_name,
+            )
+        return self._coerce_argument_for_param(arg, param, generic_params=generic_params)
+
     def _check_interface_call_args_closed_abi(self, call: HirCall, func: HirFunction, *, skip_self: bool = False) -> None:
         param_offset = 1 if skip_self and func.params and func.params[0].name == 'self' else 0
         params = [p for p in self._callable_params(func, param_offset=param_offset) if not p.is_args and not p.is_kwargs]
-        for param, arg in zip(params, call.args):
+        for index, (param, arg) in enumerate(zip(params, call.args)):
             if param.type_annotation is None or getattr(arg, "resolved_type", None) is None:
                 continue
             expected = self._resolve_type(param.type_annotation)
             actual = self._resolve_type(arg.resolved_type)
             reason = self._closed_interface_value_mismatch(expected, actual)
-            if reason is None:
+            if reason is not None:
+                source_name = func.source_name or func.name
+                raise self._type_error_cls(
+                    f"Interface method {source_name} parameter {param.name} has closed ABI type {expected}; "
+                    f"cannot pass {actual}: {reason}"
+                )
+            if isinstance(expected, HirVariantType) and (
+                isinstance(arg, HirVariantConsExpr)
+                or not isinstance(actual, HirVariantType)
+            ):
+                call.args[index] = self._box_closed_interface_variant_expr(expected, arg)
+
+    def _coerce_closed_interface_argument_for_param(
+        self,
+        arg: HirExpression,
+        param: HirParam,
+        *,
+        generic_params: list[HirGenericParam] | None = None,
+        source_name: str,
+    ) -> HirExpression:
+        if not param.type_annotation or not arg.resolved_type:
+            return arg
+        param_type = self._resolve_type(
+            getattr(param, "_surface_type_annotation", None) or param.type_annotation
+        )
+        generic_params = generic_params if generic_params is not None else self._current_generic_params
+        if isinstance(param_type, HirUnresolvedType) and any(generic.name == param_type.name for generic in generic_params):
+            return arg
+        protocol_type = getattr(param, "_protocol_annotation", None)
+        if protocol_type is not None:
+            arg = self._coerce_protocol_value(protocol_type, arg)
+            param_type = self._resolve_type(param.type_annotation)
+
+        if isinstance(param_type, HirVariantType):
+            reason = self._closed_interface_value_mismatch(param_type, arg.resolved_type)
+            if reason is not None:
+                self._raise_closed_interface_arg_error(source_name, param, param_type, arg.resolved_type, reason)
+            if isinstance(arg, HirVariantConsExpr) or not isinstance(self._resolve_type(arg.resolved_type), HirVariantType):
+                arg = self._box_closed_interface_variant_expr(param_type, arg)
+        else:
+            arg = self._coerce_argument_expr(arg, param_type)
+            reason = self._closed_interface_value_mismatch(param_type, arg.resolved_type)
+            if reason is not None:
+                self._raise_closed_interface_arg_error(source_name, param, param_type, arg.resolved_type, reason)
+
+        self._check_function_value_runtime_escape(param_type, arg, context="argument")
+        self._check_assignable(param_type, arg.resolved_type)
+        return arg
+
+    def _raise_closed_interface_arg_error(
+        self,
+        source_name: str,
+        param: HirParam,
+        expected: HirType,
+        actual: HirType,
+        reason: str,
+    ) -> None:
+        raise self._type_error_cls(
+            f"Interface method {source_name} parameter {param.name} has closed ABI type {expected}; "
+            f"cannot pass {actual}: {reason}"
+        )
+
+    def _box_closed_interface_variant_expr(self, expected: HirVariantType, arg: HirExpression) -> HirExpression:
+        arg = self._box_variant_expr(expected, arg)
+        selected_index = self._select_closed_interface_variant_member(expected, arg.value.resolved_type)
+        if selected_index is None:
+            return arg
+        arg.selected_index = selected_index
+        self._coerce_selected_ref_like_variant_member(arg)
+        return arg
+
+    def _select_closed_interface_variant_member(self, variant_type: HirVariantType, value_type: HirType) -> int | None:
+        value_type = self._resolve_type(value_type)
+        for index, member in enumerate(variant_type.members):
+            member = self._resolve_type(member)
+            if self._is_class_value_type(member) and self._is_class_value_type(value_type):
+                if member.name == value_type.name:
+                    return index
                 continue
-            source_name = func.source_name or func.name
-            raise self._type_error_cls(
-                f"Interface method {source_name} parameter {param.name} has closed ABI type {expected}; "
-                f"cannot pass {actual}: {reason}"
-            )
+            try:
+                self._check_assignable(member, value_type)
+            except Exception:
+                continue
+            if self._closed_interface_value_mismatch(member, value_type) is None:
+                return index
+        return None
+
+    def _is_class_value_type(self, typ: HirType) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_classes", {})
 
     def _closed_interface_value_mismatch(self, expected: HirType, actual: HirType) -> str | None:
         expected = self._resolve_type(expected)

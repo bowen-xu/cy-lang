@@ -67,14 +67,14 @@ class ExceptionAbiTests(unittest.TestCase):
         self.assertEqual([arg.name for arg in args], ["%value", "%state"])
         self.assertEqual([slot.name for slot in state.field_slots()], ["%flag", "%object"])
 
-    def test_exception_lowering_mode_defaults_to_explicit_state(self):
+    def test_exception_lowering_mode_defaults_to_zero_cost(self):
         func = MirFunction(name="leaf", uses_exception_abi=True)
 
-        self.assertEqual(DEFAULT_EXCEPTION_LOWERING_MODE, ExceptionLoweringMode.EXPLICIT_STATE)
-        self.assertTrue(uses_explicit_exception_state_abi(func))
-
-        func.exception_lowering_mode = ExceptionLoweringMode.ZERO_COST
+        self.assertEqual(DEFAULT_EXCEPTION_LOWERING_MODE, ExceptionLoweringMode.ZERO_COST)
         self.assertFalse(uses_explicit_exception_state_abi(func))
+
+        func.exception_lowering_mode = ExceptionLoweringMode.EXPLICIT_STATE
+        self.assertTrue(uses_explicit_exception_state_abi(func))
 
     def test_patch_exception_abi_calls_ignores_zero_cost_mode_functions(self):
         state = hidden_exception_param_vars()

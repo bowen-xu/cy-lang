@@ -16,8 +16,15 @@ class ConstructorExpressionLoweringMixin:
         mf = self._current_func
         if isinstance(expr, HirTupleLiteral):
             # Lower tuple literal to an alloca + stores; return pointer for now.
+            tuple_type = self._canonical_type(expr.resolved_type)
+            tuple_elem_callable_abis = (
+                self._tuple_literal_callable_abis(expr, tuple_type)
+                if isinstance(tuple_type, HirTupleType)
+                else None
+            )
             tmp_var = mf.new_var("tuple")
             tmp_var.type = expr.resolved_type
+            tmp_var.tuple_elem_callable_abis = tuple_elem_callable_abis
             tmp_var._address_value = True
             if self._tuple_needs_cleanup(expr.resolved_type):
                 tmp_var._tuple_env_owned = True
@@ -32,9 +39,16 @@ class ConstructorExpressionLoweringMixin:
                 elem_val, elem_type = self._lower_expr_with_callable_abi_context(
                     element,
                     expected_type=elem_t,
-                    allow_clean_callable=False,
+                    allow_clean_callable=(
+                        tuple_elem_callable_abis is not None
+                        and idx < len(tuple_elem_callable_abis)
+                        and tuple_elem_callable_abis[idx] == "clean"
+                    ),
                 )
                 gep_var = self._current_func.new_var("tup_gep")
+                gep_var.type = elem_t
+                if tuple_elem_callable_abis is not None and idx < len(tuple_elem_callable_abis):
+                    gep_var.callable_abi = tuple_elem_callable_abis[idx]
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.GEP, dest=gep_var,
                     lhs=MirOperand(kind='var', value=tmp_var),
@@ -61,7 +75,10 @@ class ConstructorExpressionLoweringMixin:
                 )
                 values.append(elem_val)
             elem_callable_abi = None
-            if values and allow_clean_elements and all(getattr(value, "callable_abi", None) == "clean" for value in values):
+            if allow_clean_elements and (
+                not values
+                or all(getattr(value, "callable_abi", None) == "clean" for value in values)
+            ):
                 elem_callable_abi = "clean"
             v = self._current_func.new_var("list")
             v.type = expr.resolved_type
@@ -83,6 +100,7 @@ class ConstructorExpressionLoweringMixin:
             if not isinstance(dict_type, HirDictType):
                 raise TypeError(f"Expected dict type, got {dict_type}")
             entries = []
+            allow_clean_values = isinstance(self._canonical_type(dict_type.value), HirFuncType)
             for key, value in expr.entries:
                 key_val, _ = self._lower_expr_with_callable_abi_context(
                     key,
@@ -92,11 +110,18 @@ class ConstructorExpressionLoweringMixin:
                 value_val, _ = self._lower_expr_with_callable_abi_context(
                     value,
                     expected_type=dict_type.value,
-                    allow_clean_callable=False,
+                    allow_clean_callable=allow_clean_values,
                 )
                 entries.append((key_val, value_val))
+            value_callable_abi = None
+            if allow_clean_values and (
+                not entries
+                or all(getattr(value, "callable_abi", None) == "clean" for _, value in entries)
+            ):
+                value_callable_abi = "clean"
             v = self._current_func.new_var("dict")
             v.type = expr.resolved_type
+            v.dict_value_callable_abi = value_callable_abi
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.DICT_NEW,
                 dest=v,
@@ -104,8 +129,10 @@ class ConstructorExpressionLoweringMixin:
                     "key_type": dict_type.key,
                     "value_type": dict_type.value,
                     "entries": entries,
+                    "value_callable_abi": value_callable_abi,
                 }),
             ))
+            v._dict_owned = True
             return v, expr.resolved_type
 
         elif isinstance(expr, HirSetLiteral):
@@ -130,6 +157,7 @@ class ConstructorExpressionLoweringMixin:
                     "values": values,
                 }),
             ))
+            v._set_owned = True
             return v, expr.resolved_type
 
         elif isinstance(expr, HirArrayConsExpr):
