@@ -5,7 +5,6 @@ import copy
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.decorators import decorators_mark_const_method, decorators_mark_staticmethod
 from cyc.hir.nodes import *
-from cyc.mir.exception_abi import function_uses_exception_abi, method_uses_exception_abi
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads, resolve_call_overload
 
 BUILTIN_CALL_NAMES = {"range", "len", "enumerate", "iter", "alloc", "dealloc"}
@@ -379,12 +378,32 @@ class CallExpressionInferenceMixin:
 
         if isinstance(obj_type, (HirUnresolvedType, HirVrefType, HirRefType)):
             self._infer_class_method_call(expr, obj_type)
+            if expr.resolved_type is not None:
+                return
+            if self._infer_callable_attr_value_call_expr(expr, obj_type):
+                return
+
+    def _infer_callable_attr_value_call_expr(self, expr: HirCall, obj_type: HirType) -> bool:
+        owner_type = obj_type.inner if isinstance(obj_type, (HirRefType, HirCrefType)) else obj_type
+        owner_type = self._resolve_type(owner_type)
+        if not isinstance(owner_type, HirUnresolvedType):
+            return False
+        field_type = self._class_field_types_for_attr_object(owner_type).get(expr.callee.name)
+        field_type = self._resolve_type(field_type)
+        if not isinstance(field_type, HirFuncType):
+            return False
+        self._infer_attr_expr(expr.callee)
+        self._infer_function_value_call_expr(expr, field_type)
+        return True
 
     def _infer_class_method_call(self, expr: HirCall, obj_type: HirType) -> None:
         method_owner_type = obj_type.inner if isinstance(obj_type, (HirVrefType, HirRefType)) else obj_type
         if isinstance(obj_type, HirVrefType) and self._is_protocol_type(method_owner_type):
             self._infer_protocol_vref_method_call(expr, method_owner_type)
             return
+        if isinstance(obj_type, HirVrefType) and self._is_class_interface_type(method_owner_type):
+            if self._infer_class_vref_method_call(expr, method_owner_type):
+                return
         cls = self._classes.get(method_owner_type.name) if isinstance(method_owner_type, HirUnresolvedType) else None
         if cls is None:
             return
@@ -430,6 +449,13 @@ class CallExpressionInferenceMixin:
             method = getattr(cls, "_method_defs", {}).get(expr.callee.name)
         if method is None:
             return
+        if isinstance(obj_type, HirVrefType) and (
+            not getattr(method, "is_interface_abi", False)
+            or decorators_mark_staticmethod(getattr(method, "decorator_calls", []))
+        ):
+            raise self._type_error_cls(
+                f"vref[{method_owner_type.name}] has no instance interface method {expr.callee.name}"
+            )
         binds_receiver = self._method_binds_receiver(method)
         if expr.kw_unpack_args:
             self._expand_runtime_kw_star_call_args_for_function(expr, method, skip_self=binds_receiver)
@@ -442,18 +468,23 @@ class CallExpressionInferenceMixin:
             raise self._type_error_cls("Cannot call non-const method through cref")
         if self._function_has_varargs(method, skip_self=binds_receiver):
             method = self._monomorphize_varargs(method, expr.args, expr.kwargs, skip_self=binds_receiver, owner_class=cls) or method
-            self._infer_function(method)
+            self._infer_function_with_owner_class(method, cls)
         if self._function_has_kwargs(method, skip_self=binds_receiver):
             method = self._monomorphize_kwargs(method, expr.args, expr.kwargs, skip_self=binds_receiver, owner_class=cls, call_expr=expr) or method
-            self._infer_function(method)
+            self._infer_function_with_owner_class(method, cls)
+        if self._function_has_class_constraint_params(method, skip_self=binds_receiver):
+            method = self._monomorphize_class_constraint_params(method, expr.args, expr.kwargs, skip_self=binds_receiver, owner_class=cls) or method
+            self._infer_function_with_owner_class(method, cls)
         if self._function_has_duck_params(method, skip_self=binds_receiver):
             method = self._monomorphize_duck_params(method, expr.args, expr.kwargs, skip_self=binds_receiver, owner_class=cls) or method
-            self._infer_function(method)
+            self._infer_function_with_owner_class(method, cls)
         if self._function_has_union_params(method, skip_self=binds_receiver):
             method = self._monomorphize_union_params(method, expr.args, expr.kwargs, skip_self=binds_receiver, owner_class=cls) or method
-            self._infer_function(method)
+            self._infer_function_with_owner_class(method, cls)
         expr.resolved_func = method
         self._complete_and_coerce_call_args(expr, method, skip_self=binds_receiver)
+        if getattr(method, "is_interface_abi", False):
+            self._check_interface_call_args_closed_abi(expr, method, skip_self=binds_receiver)
         expr.resolved_type = (
             self._resolve_type(method.return_type)
             if method.return_type
@@ -501,19 +532,21 @@ class CallExpressionInferenceMixin:
 
         if self._function_has_varargs(method):
             method = self._monomorphize_varargs(method, expr.args, expr.kwargs, owner_class=cls) or method
-            self._infer_function(method)
+            self._infer_function_with_owner_class(method, cls)
         if self._function_has_kwargs(method):
             method = self._monomorphize_kwargs(method, expr.args, expr.kwargs, owner_class=cls, call_expr=expr) or method
-            self._infer_function(method)
+            self._infer_function_with_owner_class(method, cls)
         if self._function_has_duck_params(method):
             method = self._monomorphize_duck_params(method, expr.args, expr.kwargs, owner_class=cls) or method
-            self._infer_function(method)
+            self._infer_function_with_owner_class(method, cls)
         if self._function_has_union_params(method):
             method = self._monomorphize_union_params(method, expr.args, expr.kwargs, owner_class=cls) or method
-            self._infer_function(method)
+            self._infer_function_with_owner_class(method, cls)
         expr.resolved_func = method
         expr._class_staticmethod_call = True
         self._complete_and_coerce_call_args(expr, method)
+        if getattr(method, "is_interface_abi", False):
+            self._check_interface_call_args_closed_abi(expr, method)
         expr.resolved_type = (
             self._resolve_type(method.return_type)
             if method.return_type
@@ -523,15 +556,19 @@ class CallExpressionInferenceMixin:
         return True
 
     def _class_staticmethod_owner(self, obj: HirExpression) -> HirClass | None:
-        if not isinstance(obj, HirNameRef):
-            return None
-        target = getattr(obj, "resolved_def", None)
-        if isinstance(target, HirClass):
-            return target
-        if isinstance(target, HirVarDecl):
-            alias = getattr(target, "_class_alias", None)
-            if isinstance(alias, HirClass):
-                return alias
+        if isinstance(obj, HirNameRef):
+            target = getattr(obj, "resolved_def", None)
+            if isinstance(target, HirClass):
+                return target
+            if isinstance(target, HirVarDecl):
+                alias = getattr(target, "_class_alias", None)
+                if isinstance(alias, HirClass):
+                    return alias
+        obj_type = self._resolve_type(getattr(obj, "resolved_type", None))
+        if isinstance(obj_type, HirTypeObjectType):
+            inner = self._resolve_type(obj_type.inner)
+            if isinstance(inner, HirUnresolvedType):
+                return self._classes.get(inner.name)
         return None
 
     def _infer_protocol_vref_method_call(self, expr: HirCall, protocol_type: HirUnresolvedType) -> None:
@@ -543,10 +580,11 @@ class CallExpressionInferenceMixin:
         for candidate in reversed(methods):
             try:
                 self._complete_and_coerce_call_args(expr, candidate, skip_self=True)
-                method = candidate
-                break
             except Exception:
                 continue
+            self._check_interface_call_args_closed_abi(expr, candidate, skip_self=True)
+            method = candidate
+            break
         if method is None:
             return
         expr.resolved_func = method
@@ -556,6 +594,31 @@ class CallExpressionInferenceMixin:
             else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
         self._check_destructor_call_boundary(method)
+
+    def _infer_class_vref_method_call(self, expr: HirCall, interface_type: HirType) -> bool:
+        methods = [
+            method for method in self._class_interface_methods_for_type(interface_type)
+            if (method.source_name or method.name) == expr.callee.name
+        ]
+        method = None
+        for candidate in reversed(methods):
+            try:
+                self._complete_and_coerce_call_args(expr, candidate, skip_self=True)
+            except Exception:
+                continue
+            self._check_interface_call_args_closed_abi(expr, candidate, skip_self=True)
+            method = candidate
+            break
+        if method is None:
+            return False
+        expr.resolved_func = method
+        expr.resolved_type = (
+            self._resolve_type(method.return_type)
+            if method.return_type
+            else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        )
+        self._check_destructor_call_boundary(method)
+        return True
 
     def _infer_name_call_expr(self, expr: HirCall) -> None:
         target = expr.callee.resolved_def
@@ -696,6 +759,9 @@ class CallExpressionInferenceMixin:
                     selected = mono
         if getattr(selected, "_monomorphized", False):
             self._infer_function(selected)
+        if self._function_has_class_constraint_params(selected):
+            selected = self._monomorphize_class_constraint_params(selected, expr.args, expr.kwargs) or selected
+            self._infer_function(selected)
         if self._function_has_duck_params(selected):
             selected = self._monomorphize_duck_params(selected, expr.args, expr.kwargs) or selected
             self._infer_function(selected)
@@ -713,6 +779,7 @@ class CallExpressionInferenceMixin:
         self._check_destructor_call_boundary(selected)
 
     def _infer_constructor_call_expr(self, expr: HirCall, target: HirClass) -> None:
+        self._ensure_concrete_class(target, "constructor call")
         try:
             ctor = self._resolve_constructor(target, target.name, expr)
         except Exception:
@@ -1010,10 +1077,12 @@ class CallExpressionInferenceMixin:
     def _check_destructor_call_boundary(self, target: HirFunction | None) -> None:
         if target is None or not self._current_function_is_destructor():
             return
-        if getattr(target, "_owner_class_name", None) or (target.params and target.params[0].name == "self"):
-            uses_exception_abi = method_uses_exception_abi(target)
-        else:
-            uses_exception_abi = function_uses_exception_abi(target)
-        if uses_exception_abi:
+        if self._destructor_call_crosses_restricted_boundary(target):
             public_name = getattr(target, "source_name", None) or getattr(target, "name", None)
             raise self._type_error_cls(f"__del__ cannot call exception-propagating function {public_name}")
+
+    def _destructor_call_crosses_restricted_boundary(self, target: HirFunction) -> bool:
+        public_name = getattr(target, "source_name", None) or getattr(target, "name", None)
+        if public_name == "__del__" or getattr(target, "name", None) == "main":
+            return False
+        return True

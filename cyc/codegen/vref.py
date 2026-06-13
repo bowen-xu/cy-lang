@@ -45,6 +45,12 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         if meta.get("extract_type_id"):
             self._emit_vref_extract_type_id(instr, vref_value)
             return
+        if meta.get("extract_raw_object"):
+            self._emit_vref_extract_raw_object(instr, vref_value)
+            return
+        if meta.get("extract_method_ptr"):
+            self._emit_vref_method_ptr(instr, vref_value, meta)
+            return
         if meta.get("extract_object"):
             self._emit_vref_extract_object(instr, vref_value, meta)
             return
@@ -66,7 +72,7 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
 
         self._builder.position_at_end(load_block)
         vtable = self._builder.load(vtable_ptr, name="vref_match_table_value")
-        actual_type_id = self._builder.extract_value(vtable, 2, name="vref_cast_type_id")
+        actual_type_id = self._vref_table_type_id(vtable, name="vref_cast_type_id")
         expected_type_ids = meta.get("check_type_ids")
         if expected_type_ids is None:
             expected_type_ids = [meta["check_type_id"]]
@@ -86,8 +92,38 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         self._trap_if_null(obj_ptr, "null_vref_type")
         self._trap_if_null(vtable_ptr, "null_vref_type_table")
         vtable = self._builder.load(vtable_ptr, name="vref_type_table_value")
-        actual_type_id = self._builder.extract_value(vtable, 2, name=instr.dest.name.strip("%"))
+        actual_type_id = self._vref_table_type_id(vtable, name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, actual_type_id)
+
+    def _emit_vref_extract_raw_object(self, instr, vref_value: ll.Value) -> None:
+        obj_ptr = self._builder.extract_value(vref_value, 0, name=instr.dest.name.strip("%"))
+        vtable_ptr = self._builder.extract_value(vref_value, 1, name="vref_obj_table")
+        self._trap_if_null(obj_ptr, "null_vref_obj")
+        self._trap_if_null(vtable_ptr, "null_vref_table")
+        self._bind_mir_var(instr.dest, self._coerce_value_to_type(obj_ptr, ll.PointerType(self._int8)))
+
+    def _emit_vref_method_ptr(self, instr, vref_value: ll.Value, meta: dict) -> None:
+        method = meta.get("method")
+        clean_abi = meta.get("vref_abi") == "clean"
+        if not isinstance(method, HirFunction):
+            raise TypeError("vref method pointer extraction requires resolved method metadata")
+        method_index = self._vref_method_index(method)
+        vtable_ptr = self._builder.extract_value(vref_value, 1, name="vref_fn_table")
+        self._trap_if_null(vtable_ptr, "null_vref_table")
+        slots_ptr = self._vref_table_slots(
+            vtable_ptr,
+            clean=clean_abi,
+            name="vref_clean_slots" if clean_abi else "vref_slots",
+        )
+        slot = self._builder.gep(slots_ptr, [ll.Constant(self._int32, method_index)], name="vref_slot")
+        erased_fn = self._builder.load(slot, name="vref_fn_erased")
+        concrete_fn_type = (
+            self._vref_clean_wrapper_function_type(method)
+            if clean_abi
+            else self._vref_wrapper_function_type(method)
+        )
+        fn = self._builder.bitcast(erased_fn, ll.PointerType(concrete_fn_type), name=instr.dest.name.strip("%"))
+        self._bind_mir_var(instr.dest, fn)
 
     def _emit_vref_extract_object(self, instr, vref_value: ll.Value, meta: dict) -> None:
         obj_ptr = self._builder.extract_value(vref_value, 0, name=instr.dest.name.strip("%"))
@@ -101,13 +137,13 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         actual_type_id = None
         if expected_type_ids is not None:
             vtable = self._builder.load(vtable_ptr, name="vref_cast_table_value")
-            actual_type_id = self._builder.extract_value(vtable, 2, name="vref_cast_type_id")
+            actual_type_id = self._vref_table_type_id(vtable, name="vref_cast_type_id")
             is_match = self._vref_type_id_match(actual_type_id, expected_type_ids)
             self._trap_if_false(is_match, "bad_vref_cast")
         if target_name is not None:
             if actual_type_id is None:
                 vtable = self._builder.load(vtable_ptr, name="vref_cast_table_value")
-                actual_type_id = self._builder.extract_value(vtable, 2, name="vref_cast_type_id")
+                actual_type_id = self._vref_table_type_id(vtable, name="vref_cast_type_id")
             obj_ptr = self._adjust_class_pointer_by_type_id(obj_ptr, actual_type_id, target_name)
         target_type = self._llvm_type(instr.dest.type)
         self._bind_mir_var(instr.dest, self._coerce_value_to_type(obj_ptr, target_type))
@@ -154,6 +190,7 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         method = meta.get("method")
         call_args = meta.get("args", [])
         exception_state = meta.get("exception_state")
+        clean_abi = meta.get("vref_abi") == "clean"
         if not isinstance(method, HirFunction):
             raise TypeError("vref call requires resolved method metadata")
         method_index = self._vref_method_index(method)
@@ -161,10 +198,18 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         vtable_ptr = self._builder.extract_value(vref_value, 1, name="vref_vtable")
         self._trap_if_null(obj_ptr, "null_vref_obj")
         self._trap_if_null(vtable_ptr, "null_vref_table")
-        slots_ptr = self._builder.extract_value(self._builder.load(vtable_ptr, name="vtable"), 0, name="vref_slots")
+        slots_ptr = self._vref_table_slots(
+            vtable_ptr,
+            clean=clean_abi,
+            name="vref_clean_slots" if clean_abi else "vref_slots",
+        )
         slot = self._builder.gep(slots_ptr, [ll.Constant(self._int32, method_index)], name="vref_slot")
         erased_fn = self._builder.load(slot, name="vref_fn_erased")
-        concrete_fn_type = self._vref_wrapper_function_type(method)
+        concrete_fn_type = (
+            self._vref_clean_wrapper_function_type(method)
+            if clean_abi
+            else self._vref_wrapper_function_type(method)
+        )
         fn = self._builder.bitcast(erased_fn, ll.PointerType(concrete_fn_type), name="vref_fn")
         args = [obj_ptr]
         for idx, arg_var in enumerate(call_args):
@@ -172,10 +217,11 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
             if idx + 1 < len(concrete_fn_type.args):
                 arg = self._coerce_value_to_type(arg, concrete_fn_type.args[idx + 1])
             args.append(arg)
-        if isinstance(exception_state, ExceptionStateSlots):
-            args.extend(self._exception_state_operands(exception_state, concrete_fn_type, len(args)))
-        else:
-            args.extend(self._local_exception_state_args())
+        if not clean_abi:
+            if isinstance(exception_state, ExceptionStateSlots):
+                args.extend(self._exception_state_operands(exception_state, concrete_fn_type, len(args)))
+            else:
+                args.extend(self._local_exception_state_args())
         if isinstance(concrete_fn_type.return_type, ll.VoidType):
             self._builder.call(fn, args)
         else:
@@ -192,3 +238,10 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
             self._coerce_value_to_type(self._get_operand(MirOperand(kind="var", value=slot)), fn_type.args[arg_count + index])
             for index, slot in enumerate(state.as_arg_list())
         ]
+
+    def _vref_table_slots(self, vtable_ptr: ll.Value, *, clean: bool, name: str) -> ll.Value:
+        vtable = self._builder.load(vtable_ptr, name="vtable")
+        return self._builder.extract_value(vtable, 1 if clean else 0, name=name)
+
+    def _vref_table_type_id(self, vtable: ll.Value, *, name: str) -> ll.Value:
+        return self._builder.extract_value(vtable, 3, name=name)

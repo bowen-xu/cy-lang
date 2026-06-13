@@ -11,6 +11,12 @@ class FunctionInferenceMixin:
     def _infer_function(self, func: HirFunction):
         if id(func) in self._inferred_functions:
             return
+        if getattr(func, "is_ellipsis_body", False):
+            if func.return_type:
+                func.return_type = self._storage_type_context(func.return_type)
+                func.return_type = self._resolve_type(func.return_type)
+            self._inferred_functions.add(id(func))
+            return
         skip_self_param = self._should_skip_self_for_template_detection(func)
         if (
             not getattr(func, "_varargs_instance", False)
@@ -34,8 +40,16 @@ class FunctionInferenceMixin:
             self._inferred_functions.add(id(func))
             return
         if (
+            not getattr(func, "_class_constraint_param_instance", False)
+            and self._function_has_class_constraint_params(func, skip_self=skip_self_param)
+        ):
+            func._class_constraint_param_template = True
+            self._inferred_functions.add(id(func))
+            return
+        if (
             not getattr(func, "_duck_param_instance", False)
             and not getattr(func, "_union_param_instance", False)
+            and not getattr(func, "_class_constraint_param_instance", False)
             and self._function_has_duck_params(func, skip_self=skip_self_param)
         ):
             func._duck_param_template = True

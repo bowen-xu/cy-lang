@@ -14,6 +14,7 @@ from cyc.mir.eh import (
     MirEndCatchInstr,
     MirInvokeTerminator,
     MirLandingPad,
+    MirRethrowTerminator,
     MirResumeTerminator,
     MirThrowTerminator,
     build_catch_landing_sequence,
@@ -207,8 +208,8 @@ class MirEHModelTests(unittest.TestCase):
             (2, "try0_catch_exception"),
             (3, "try0_catch_stop"),
         ))
-        self.assertIsInstance(layout.unmatched_block.terminator, MirResumeTerminator)
-        self.assertIs(layout.unmatched_block.terminator.landing_pad, layout.landing_sequence.landing_pad.result)
+        self.assertIsInstance(layout.unmatched_block.terminator, MirRethrowTerminator)
+        self.assertIs(layout.unmatched_block.terminator.caught_exception, layout.landing_sequence.caught_exception)
         self.assertEqual(layout.landing_sequence.type_id.name, "%try0_type")
         self.assertEqual(func.personality, DEFAULT_EH_PERSONALITY)
 

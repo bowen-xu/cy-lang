@@ -2224,8 +2224,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "builtin_except_binding_reraise"), 3)
+        self.assertEqual(execute_linked_main_value(ir), 3)
 
     def test_exception_record_copy_can_be_raised(self):
         module, ir = compile_source("""
@@ -2243,8 +2242,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "exception_record_copy_raise"), 3)
+        self.assertEqual(execute_linked_main_value(ir), 3)
 
     def test_exception_record_parameter_can_be_raised(self):
         module, ir = compile_source("""
@@ -2264,8 +2262,204 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "exception_record_param_raise"), 4)
+        self.assertEqual(execute_linked_main_value(ir), 4)
+
+    def test_user_payload_catch_new_builtin_raise_evaluates_message_before_cleanup(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                label: str
+
+                def __init__(self, label: str):
+                    self.label = label
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+                    self.label = "gone"
+
+            def main() -> int64:
+                try:
+                    try:
+                        raise MyError("bad")
+                    except MyError as e:
+                        raise RuntimeError(e.label)
+                except RuntimeError as err:
+                    return destroyed * 100 + len(err.message)
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"main"() personality', main_ir)
+        self.assertIn('invoke void @"cy_throw"', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(execute_linked_main_value(ir), 103)
+
+    def test_user_payload_catch_new_user_exception_evaluates_args_before_cleanup(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                label: str
+
+                def __init__(self, label: str):
+                    self.label = label
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+                    self.label = "gone"
+
+            class Replacement(Exception):
+                label: str
+
+                def __init__(self, label: str):
+                    self.label = label
+
+            def main() -> int64:
+                try:
+                    try:
+                        raise MyError("bad")
+                    except MyError as e:
+                        raise Replacement(e.label)
+                except Replacement as err:
+                    return destroyed * 100 + len(err.label)
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"main"() personality', main_ir)
+        self.assertIn('invoke void @"Replacement____init__"', main_ir)
+        self.assertIn('invoke void @"cy_throw"', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(execute_linked_main_value(ir), 103)
+
+    def test_user_payload_catch_new_user_exception_keyword_arg_evaluates_before_cleanup(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                label: str
+
+                def __init__(self, label: str):
+                    self.label = label
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+                    self.label = "gone"
+
+            class Replacement(Exception):
+                label: str
+
+                def __init__(self, label: str):
+                    self.label = label
+
+            def main() -> int64:
+                try:
+                    try:
+                        raise MyError("bad")
+                    except MyError as e:
+                        raise Replacement(label=e.label)
+                except Replacement as err:
+                    return destroyed * 100 + len(err.label)
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"main"() personality', main_ir)
+        self.assertIn('invoke void @"Replacement____init__"', main_ir)
+        self.assertIn('invoke void @"cy_throw"', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(execute_linked_main_value(ir), 103)
+
+    def test_user_payload_catch_new_user_exception_static_unpack_evaluates_before_cleanup(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                label: str
+
+                def __init__(self, label: str):
+                    self.label = label
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+                    self.label = "gone"
+
+            class Replacement(Exception):
+                label: str
+
+                def __init__(self, label: str):
+                    self.label = label
+
+            def main() -> int64:
+                try:
+                    try:
+                        raise MyError("bad")
+                    except MyError as e:
+                        raise Replacement(**{"label": e.label})
+                except Replacement as err:
+                    return destroyed * 100 + len(err.label)
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"main"() personality', main_ir)
+        self.assertIn('invoke void @"Replacement____init__"', main_ir)
+        self.assertIn('invoke void @"cy_throw"', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(execute_linked_main_value(ir), 103)
+
+    def test_user_payload_catch_new_user_exception_helper_arg_does_not_read_after_cleanup(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                label: str
+
+                def __init__(self, label: str):
+                    self.label = label
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+                    self.label = "gone"
+
+            class Replacement(Exception):
+                label: str
+
+                def __init__(self, label: str):
+                    self.label = label
+
+            def keep(label: str) -> str:
+                return label
+
+            def main() -> int64:
+                try:
+                    try:
+                        raise MyError("bad")
+                    except MyError as e:
+                        raise Replacement(keep(e.label))
+                except Replacement as err:
+                    return destroyed * 100 + len(err.label)
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"main"() personality', main_ir)
+        self.assertIn('invoke {i8*, i64} @"keep"', main_ir)
+        self.assertIn('invoke void @"Replacement____init__"', main_ir)
+        self.assertIn('invoke void @"cy_throw"', main_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(execute_linked_main_value(ir), 103)
 
     def test_exception_record_copy_reraise_preserves_user_payload(self):
         module, ir = compile_source("""
@@ -2291,8 +2485,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "exception_record_user_payload_reraise"), 41)
+        self.assertEqual(execute_linked_main_value(ir), 41)
 
     def test_exception_record_parameter_reraise_preserves_user_payload(self):
         module, ir = compile_source("""
@@ -2320,8 +2513,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "exception_record_param_user_payload_reraise"), 43)
+        self.assertEqual(execute_linked_main_value(ir), 43)
 
     def test_user_exception_except_binding_reraise_preserves_payload(self):
         module, ir = compile_source("""
@@ -2346,8 +2538,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_except_binding_reraise"), 29)
+        self.assertEqual(execute_linked_main_value(ir), 29)
 
     def test_uncaught_user_exception_except_binding_reraise_cleans_payload_before_trap(self):
         module, ir = compile_source("""
@@ -2974,11 +3165,14 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
+        ctor_ir = ir_function(ir, "MyError____init__")
         cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
         self.assertIn('invoke void @"MyError____init__"', main_ir)
         self.assertIn('unwind label %"payload_ctor_cleanup_landing"', main_ir)
         self.assertIn('payload_ctor_cleanup_landing:', cleanup_ir)
-        self.assertIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertIn('function_cleanup_landing:', ctor_ir)
+        self.assertIn('call void @"Tracked____del__"', ctor_ir)
         self.assertIn('call void @"cy_dealloc"', cleanup_ir)
         self.assertIn('invoke void @"cy_throw"', cleanup_ir)
         self.assertNotIn("__cy_exc_state", main_ir)
@@ -3022,11 +3216,14 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
+        ctor_ir = ir_function(ir, "MyError____init__")
         cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
         self.assertIn('invoke void @"MyError____init__"', main_ir)
         self.assertIn('unwind label %"payload_ctor_cleanup_landing"', main_ir)
         self.assertIn('payload_ctor_cleanup_landing:', cleanup_ir)
-        self.assertIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertIn('function_cleanup_landing:', ctor_ir)
+        self.assertIn('call void @"Tracked____del__"', ctor_ir)
         self.assertIn('call void @"cy_dealloc"', cleanup_ir)
         self.assertIn('invoke void @"cy_throw"', cleanup_ir)
         self.assertNotIn("__cy_exc_state", main_ir)
@@ -3074,15 +3271,530 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
+        ctor_ir = ir_function(ir, "MyError____init__")
         cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
         self.assertIn('invoke void @"MyError____init__"', main_ir)
         self.assertIn('unwind label %"payload_ctor_cleanup_landing"', main_ir)
         self.assertIn('payload_ctor_cleanup_landing:', cleanup_ir)
-        self.assertIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertIn('function_cleanup_landing:', ctor_ir)
+        self.assertIn('call void @"Tracked____del__"', ctor_ir)
         self.assertIn('call void @"cy_dealloc"', cleanup_ir)
         self.assertIn('invoke void @"cy_throw"', cleanup_ir)
         self.assertNotIn("__cy_exc_state", main_ir)
         self.assertEqual(execute_linked_main(ir), 1)
+
+    def test_user_exception_payload_constructor_if_else_definite_fields_are_cleaned(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                amount: int64
+
+                def __init__(self, amount: int64):
+                    self.amount = amount
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.amount
+
+            def fail() -> int64:
+                raise ValueError("bad")
+                return 0
+
+            class MyError(Exception):
+                first: Tracked
+                second: Tracked
+
+                def __init__(self, flag: bool):
+                    if flag:
+                        self.first = Tracked(1)
+                    else:
+                        self.first = Tracked(1)
+                    self.second = Tracked(10)
+                    fail()
+
+            def main() -> int64:
+                try:
+                    raise MyError(True)
+                except ValueError:
+                    return destroyed
+                except MyError:
+                    return 20
+                return 30
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        ctor_ir = ir_function(ir, "MyError____init__")
+        cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
+        self.assertIn('invoke void @"MyError____init__"', main_ir)
+        self.assertIn('unwind label %"payload_ctor_cleanup_landing"', main_ir)
+        self.assertIn('payload_ctor_cleanup_landing:', cleanup_ir)
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertIn('function_cleanup_landing:', ctor_ir)
+        self.assertGreaterEqual(ctor_ir.count('call void @"Tracked____del__"'), 2)
+        self.assertIn('call void @"cy_dealloc"', cleanup_ir)
+        self.assertIn('invoke void @"cy_throw"', cleanup_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertEqual(execute_linked_main(ir), 11)
+
+    def test_user_exception_payload_constructor_match_wildcard_definite_fields_are_cleaned(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                amount: int64
+
+                def __init__(self, amount: int64):
+                    self.amount = amount
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.amount
+
+            def fail() -> int64:
+                raise ValueError("bad")
+                return 0
+
+            class MyError(Exception):
+                first: Tracked
+                second: Tracked
+
+                def __init__(self, code: int64):
+                    match code:
+                        case 1:
+                            self.first = Tracked(1)
+                        case _:
+                            self.first = Tracked(1)
+                    self.second = Tracked(10)
+                    fail()
+
+            def main() -> int64:
+                try:
+                    raise MyError(1)
+                except ValueError:
+                    return destroyed
+                except MyError:
+                    return 20
+                return 30
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        ctor_ir = ir_function(ir, "MyError____init__")
+        cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
+        self.assertIn('invoke void @"MyError____init__"', main_ir)
+        self.assertIn('unwind label %"payload_ctor_cleanup_landing"', main_ir)
+        self.assertIn('payload_ctor_cleanup_landing:', cleanup_ir)
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertIn('function_cleanup_landing:', ctor_ir)
+        self.assertGreaterEqual(ctor_ir.count('call void @"Tracked____del__"'), 2)
+        self.assertIn('call void @"cy_dealloc"', cleanup_ir)
+        self.assertIn('invoke void @"cy_throw"', cleanup_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertEqual(execute_linked_main(ir), 11)
+
+    def test_user_exception_payload_constructor_match_bool_literals_definite_fields_are_cleaned(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                amount: int64
+
+                def __init__(self, amount: int64):
+                    self.amount = amount
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.amount
+
+            def fail() -> int64:
+                raise ValueError("bad")
+                return 0
+
+            class MyError(Exception):
+                first: Tracked
+                second: Tracked
+
+                def __init__(self, flag: bool):
+                    match flag:
+                        case True:
+                            self.first = Tracked(1)
+                        case False:
+                            self.first = Tracked(1)
+                    self.second = Tracked(10)
+                    fail()
+
+            def main() -> int64:
+                try:
+                    raise MyError(False)
+                except ValueError:
+                    return destroyed
+                except MyError:
+                    return 20
+                return 30
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        ctor_ir = ir_function(ir, "MyError____init__")
+        cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
+        self.assertIn('invoke void @"MyError____init__"', main_ir)
+        self.assertIn('unwind label %"payload_ctor_cleanup_landing"', main_ir)
+        self.assertIn('payload_ctor_cleanup_landing:', cleanup_ir)
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertIn('function_cleanup_landing:', ctor_ir)
+        self.assertGreaterEqual(ctor_ir.count('call void @"Tracked____del__"'), 2)
+        self.assertIn('call void @"cy_dealloc"', cleanup_ir)
+        self.assertIn('invoke void @"cy_throw"', cleanup_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertEqual(execute_linked_main(ir), 11)
+
+    def test_user_exception_payload_constructor_partial_if_fields_are_cleaned_by_runtime_flags(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                amount: int64
+
+                def __init__(self, amount: int64):
+                    self.amount = amount
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.amount
+
+            def fail() -> int64:
+                raise ValueError("bad")
+                return 0
+
+            class MyError(Exception):
+                first: Tracked
+                second: Tracked
+
+                def __init__(self, flag: bool):
+                    if flag:
+                        self.first = Tracked(1)
+                    self.second = Tracked(10)
+                    fail()
+
+            def run_case(flag: bool) -> int64:
+                global destroyed
+                destroyed = 0
+                try:
+                    raise MyError(flag)
+                except ValueError:
+                    return destroyed
+                except MyError:
+                    return 20
+                return 30
+
+            def main() -> int64:
+                return run_case(True) * 100 + run_case(False)
+        """)
+
+        run_case_ir = ir_function(ir, "run_case")
+        ctor_ir = ir[ir.index('define void @"MyError____init__"'):]
+        ctor_ir = ctor_ir[:ctor_ir.index('define ', 1)] if 'define ' in ctor_ir[1:] else ctor_ir
+        self.assertIn('function_cleanup_landing:', ctor_ir)
+        self.assertIn('br i1', ctor_ir)
+        self.assertIn('call void @"Tracked____del__"', ctor_ir)
+        self.assertIn('payload_ctor_cleanup_landing:', run_case_ir)
+        cleanup_ir = run_case_ir[run_case_ir.index("payload_ctor_cleanup_landing:"):]
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertNotIn("__cy_exc_state", run_case_ir)
+        self.assertEqual(execute_linked_main_value(ir), 1110)
+
+    def test_user_exception_payload_constructor_direct_raise_cleans_initialized_fields_by_runtime_flags(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                amount: int64
+
+                def __init__(self, amount: int64):
+                    self.amount = amount
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.amount
+
+            class MyError(Exception):
+                first: Tracked
+                second: Tracked
+
+                def __init__(self, flag: bool):
+                    if flag:
+                        self.first = Tracked(1)
+                    self.second = Tracked(10)
+                    raise ValueError("bad")
+
+            def run_case(flag: bool) -> int64:
+                global destroyed
+                destroyed = 0
+                try:
+                    raise MyError(flag)
+                except ValueError:
+                    return destroyed
+                except MyError:
+                    return 20
+                return 30
+
+            def main() -> int64:
+                return run_case(True) * 100 + run_case(False)
+        """)
+
+        run_case_ir = ir_function(ir, "run_case")
+        ctor_ir = ir_function(ir, "MyError____init__")
+        cleanup_ir = run_case_ir[run_case_ir.index("payload_ctor_cleanup_landing:"):]
+        self.assertIn('payload_ctor_cleanup_landing:', run_case_ir)
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertIn('br i1', ctor_ir)
+        self.assertIn('call void @"Tracked____del__"', ctor_ir)
+        self.assertNotIn("__cy_exc_state", run_case_ir)
+        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertEqual(execute_linked_main_value(ir), 1110)
+
+    def test_user_exception_payload_constructor_direct_raise_cleanup_resumes_from_helper(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                amount: int64
+
+                def __init__(self, amount: int64):
+                    self.amount = amount
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.amount
+
+            class MyError(Exception):
+                first: Tracked
+                second: Tracked
+
+                def __init__(self, flag: bool):
+                    if flag:
+                        self.first = Tracked(1)
+                    self.second = Tracked(10)
+                    raise ValueError("bad")
+
+            def make(flag: bool) -> int64:
+                raise MyError(flag)
+                return 0
+
+            def run_case(flag: bool) -> int64:
+                global destroyed
+                destroyed = 0
+                try:
+                    return make(flag)
+                except ValueError:
+                    return destroyed
+                except MyError:
+                    return 20
+                return 30
+
+            def main() -> int64:
+                return run_case(True) * 100 + run_case(False)
+        """)
+
+        make_ir = ir_function(ir, "make")
+        ctor_ir = ir_function(ir, "MyError____init__")
+        cleanup_ir = make_ir[make_ir.index("payload_ctor_cleanup_landing:"):]
+        self.assertIn('invoke void @"MyError____init__"', make_ir)
+        self.assertIn('unwind label %"payload_ctor_cleanup_landing"', make_ir)
+        self.assertIn('landingpad {i8*, i32} cleanup', cleanup_ir)
+        self.assertIn('call void @"cy_dealloc"', cleanup_ir)
+        self.assertIn('resume {i8*, i32}', cleanup_ir)
+        self.assertNotIn('call i8* @"cy_begin_catch"', cleanup_ir)
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertIn('call void @"Tracked____del__"', ctor_ir)
+        self.assertNotIn("__cy_exc_state", make_ir)
+        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertEqual(execute_linked_main_value(ir), 1110)
+
+    def test_user_exception_payload_constructor_direct_raise_allows_local_message(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                amount: int64
+
+                def __init__(self, amount: int64):
+                    self.amount = amount
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + self.amount
+
+            class MyError(Exception):
+                first: Tracked
+                second: Tracked
+
+                def __init__(self, flag: bool):
+                    msg: str = "bad"
+                    if flag:
+                        self.first = Tracked(1)
+                    self.second = Tracked(10)
+                    raise ValueError(msg)
+
+            def run_case(flag: bool) -> int64:
+                global destroyed
+                destroyed = 0
+                try:
+                    raise MyError(flag)
+                except ValueError as err:
+                    return destroyed * 100 + len(err.message)
+                except MyError:
+                    return 20
+                return 30
+
+            def main() -> int64:
+                return run_case(True) * 10000 + run_case(False)
+        """)
+
+        run_case_ir = ir_function(ir, "run_case")
+        ctor_ir = ir_function(ir, "MyError____init__")
+        cleanup_ir = run_case_ir[run_case_ir.index("payload_ctor_cleanup_landing:"):]
+        self.assertIn('payload_ctor_cleanup_landing:', run_case_ir)
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertIn('call void @"Tracked____del__"', ctor_ir)
+        self.assertNotIn("__cy_exc_state", run_case_ir)
+        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertEqual(execute_linked_main_value(ir), 11031003)
+
+    def test_user_exception_payload_constructor_direct_raise_evaluates_self_message_before_cleanup(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                label: str
+
+                def __init__(self, label: str):
+                    self.label = label
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 10
+                    self.label = "gone"
+
+            class MyError(Exception):
+                second: Tracked
+
+                def __init__(self):
+                    self.second = Tracked("bad")
+                    raise ValueError(self.second.label)
+
+            def main() -> int64:
+                try:
+                    raise MyError
+                except ValueError as err:
+                    return destroyed * 100 + len(err.message)
+                except MyError:
+                    return 20
+                return 30
+        """)
+
+        main_ir = ir_function(ir, "main")
+        ctor_ir = ir_function(ir, "MyError____init__")
+        cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
+        self.assertIn('payload_ctor_cleanup_landing:', main_ir)
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertIn('call void @"Tracked____del__"', ctor_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertEqual(execute_linked_main_value(ir), 1003)
+
+    def test_user_exception_payload_constructor_direct_raise_allows_message_helper(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            def echo(value: str) -> str:
+                return value
+
+            class Tracked:
+                label: str
+
+                def __init__(self, label: str):
+                    self.label = label
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 10
+                    self.label = "gone"
+
+            class MyError(Exception):
+                second: Tracked
+
+                def __init__(self):
+                    self.second = Tracked("bad")
+                    raise ValueError(echo(self.second.label))
+
+            def main() -> int64:
+                try:
+                    raise MyError
+                except ValueError as err:
+                    return destroyed * 100 + len(err.message)
+                except MyError:
+                    return 20
+                return 30
+        """)
+
+        main_ir = ir_function(ir, "main")
+        ctor_ir = ir_function(ir, "MyError____init__")
+        cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
+        self.assertIn('payload_ctor_cleanup_landing:', main_ir)
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertIn('call {i8*, i64} @"echo"', ctor_ir)
+        self.assertIn('call void @"Tracked____del__"', ctor_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertEqual(execute_linked_main_value(ir), 1003)
+
+    def test_user_exception_payload_constructor_direct_raise_message_helper_unwind_cleans_fields(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            def fail_message() -> str:
+                raise RuntimeError("boom")
+                return "bad"
+
+            class Tracked:
+                label: str
+
+                def __init__(self, label: str):
+                    self.label = label
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 10
+
+            class MyError(Exception):
+                second: Tracked
+
+                def __init__(self):
+                    self.second = Tracked("bad")
+                    raise ValueError(fail_message())
+
+            def main() -> int64:
+                try:
+                    raise MyError
+                except RuntimeError as err:
+                    return destroyed * 100 + len(err.message)
+                except MyError:
+                    return 20
+                return 30
+        """)
+
+        main_ir = ir_function(ir, "main")
+        ctor_ir = ir_function(ir, "MyError____init__")
+        cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
+        self.assertIn('payload_ctor_cleanup_landing:', main_ir)
+        self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
+        self.assertIn('invoke {i8*, i64} @"fail_message"', ctor_ir)
+        self.assertIn('function_cleanup_landing:', ctor_ir)
+        self.assertIn('call void @"Tracked____del__"', ctor_ir)
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertEqual(execute_linked_main_value(ir), 1004)
 
     def test_user_exception_payload_constructor_failure_skips_uninitialized_field_cleanup(self):
         module, ir = compile_source("""
@@ -3294,7 +4006,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertLess(main_ir.index('call void @"Tracked____del__"'), main_ir.index('except_dispatch:'))
+        raise_path_start = main_ir.index('call void @"Tracked____init__"')
+        raise_path_ir = main_ir[raise_path_start:main_ir.index('br label %"try_check"', raise_path_start)]
+        self.assertIn('call void @"Tracked____del__"', raise_path_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "try_cleanup_local"), 1)
 
@@ -3320,8 +4034,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        raise_path_ir = ir_block(main_ir, "call_no_exception")
-        except_return_ir = ir_block(main_ir, "call_no_exception_1")
+        raise_path_start = main_ir.index('call void @"Tracked____init__"')
+        raise_path_ir = main_ir[raise_path_start:main_ir.index('br label %"try_check"', raise_path_start)]
+        except_return_ir = ir_block(main_ir, "except_ValueError")
         self.assertNotIn('call void @"Tracked____del__"', raise_path_ir)
         self.assertIn('call void @"Tracked____del__"', except_return_ir)
         linked = link_support_into_module(ir)
@@ -3386,11 +4101,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        except_entry_ir = ir_block(main_ir, "except_ValueError")
-        except_region = main_ir[main_ir.index("except_ValueError:"):]
-        self.assertIn('call void @"cy_panic_null_ref"()', except_region)
-        self.assertIn("unreachable", except_region)
-        self.assertNotIn('br label %"after_except"', except_entry_ir)
+        except_entry_ir = ir_block(main_ir, "zero_try_catch_0_ValueError")
+        self.assertIn('main_uncaught_trap:', main_ir)
+        self.assertIn('call void @"cy_panic_null_ref"()', main_ir)
+        self.assertIn("unreachable", main_ir)
+        self.assertNotIn('br label %"zero_try_after"', except_entry_ir)
 
     def test_raise_inside_except_can_be_caught_by_outer_try(self):
         module, ir = compile_source("""
@@ -3405,8 +4120,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "except_reraise_outer"), 4)
+        self.assertEqual(execute_linked_main(ir), 4)
 
     def test_bare_raise_outside_except_is_rejected(self):
         with self.assertRaises(ModuleLoadError):
@@ -3442,7 +4156,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         main_ir = ir_function(ir, "main")
         catch_ir = ir_block(main_ir, "zero_try_catch_0_ValueError")
-        self.assertIn('call void @"cy_rethrow"', catch_ir)
+        self.assertIn('void @"cy_rethrow"', catch_ir)
         self.assertIn("unreachable", catch_ir)
         self.assertNotIn('br label %"zero_try_after"', catch_ir)
 
@@ -3485,6 +4199,21 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 class Box:
                     def __del__(self):
                         fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_plain_helper_until_destructor_unwind_is_defined(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def helper() -> int64:
+                    return 1
+
+                class Box:
+                    def __del__(self):
+                        helper()
 
                 def main() -> int64:
                     b = Box()

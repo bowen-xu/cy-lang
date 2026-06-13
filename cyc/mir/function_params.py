@@ -31,6 +31,11 @@ class FunctionParamLoweringMixin:
 
             cls_name = self._class_param_name(param)
             param_var = MirVar(name=f"%{param.name}", type=param.type_annotation, type_hint=cls_name)
+            if (
+                isinstance(param.type_annotation, HirFuncType)
+                and getattr(self._current_func, "exception_lowering_mode", None).name == "ZERO_COST"
+            ):
+                param_var.callable_abi = "clean"
             self._current_func.locals.append(param_var)
             self._current_func.params.append(param_var)
             pending.append((param, param_var, cls_name))
@@ -45,6 +50,8 @@ class FunctionParamLoweringMixin:
 
     def _materialize_plain_param(self, param: HirParam, param_var: MirVar) -> None:
         alloc_var = MirVar(name=f"%{param.name}_addr", type=param.type_annotation)
+        if getattr(param_var, "callable_abi", None) == "clean":
+            alloc_var.callable_abi = "clean"
         self._current_func.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
         borrowed_capture = bool(getattr(param, "_captured_by_value", False))

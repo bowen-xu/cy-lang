@@ -146,10 +146,10 @@ source operator
 
 - `GroundedFunction` 已能承载 kind、inline policy、purity 等 metadata。
 - `cyc/codegen/inline_builtins.py` 是 inline primitive body 的集中入口。
-- primitive arithmetic、comparison、bitwise、shift 已有代表性 IR 测试。
-- scalar conversion 已有部分集中 codegen 和测试。
-- 旧 C++ arithmetic support header 已不应重新成为 primitive arithmetic 的主要实现。
-- `cyc/optimization.py` 已有 inline primitive residual call 检查方向。
+- primitive arithmetic、comparison、bitwise、shift 已有 MIR grounded-call、O0 internal body / call 与 O1+ residual checker 回归；bitwise / shift 已明确覆盖 `and` / `or` / `xor` / `shl` / signed `ashr` / unsigned `lshr`。
+- scalar conversion 已有部分集中 codegen 和测试；当前源级回归覆盖 integer widen/narrow、signed int-to-float、float widen/narrow，`uint -> float` 与 `float -> int/uint` 仍是未开放语义边界。
+- 旧 C++ arithmetic support header 已不应重新成为 primitive arithmetic 的主要实现；support IR 已有回归确认不会声明或定义 inline primitive fallback。
+- `cyc/optimization.py` 已从 grounding registry 派生 inline primitive residual symbol 集合；测试会断言 residual checker 的 symbol 集等于所有 `is_supported_inline_primitive(...)` symbol，避免未来新增 inline primitive 时漏扫。
 - Fibonacci IR 哨兵已经用于确认 `_add/_sub/_mul/_div/_mod` 等 helper 不残留在热路径。
 
 当前关键约束：
@@ -242,7 +242,7 @@ Fibonacci 热路径中，`n - 1`、`n - 2`、`left + right` 这类 primitive 操
 
 验收标准：
 
-- 用户 `__add__`、`__lt__` 等 overload 优先级不变。
+- 用户 `__add__`、`__lt__` 等 overload 优先级不变；用户 overload 的 MIR call target 应是用户方法 symbol，不能落到 primitive fallback symbol。
 - primitive fallback 在 MIR/IR 中可追踪为 grounded call。
 - 用户表面 primitive operator 不再新增直接 numeric opcode path。
 
@@ -513,8 +513,8 @@ HIR: HirBinOp("+", a, b)
 
 验收：
 
-- 用户 `__add__`、`__lt__` 等 overload 优先级不变。
-- 代表性 arithmetic/comparison/bitwise/shift 在 MIR 中可追踪为 grounded call。
+- 用户 `__add__`、`__lt__` 等 overload 优先级不变；用户 overload 的 MIR call target 应是用户方法 symbol，不能落到 primitive fallback symbol。
+- 代表性 arithmetic/comparison/division/modulo/bitwise/shift 在 MIR 中可追踪为 grounded call，且用户 primitive operator 的 MIR 函数体不残留对应 numeric opcode。
 - 新增用户 primitive operator 不新增直接 numeric opcode path。
 
 ### B3. 补齐 conversion inline 路径
@@ -535,6 +535,7 @@ HIR: HirBinOp("+", a, b)
   - signed/unsigned conversion。
   - int/float conversion。
   - float widen/narrow。
+- 当前已开放的源级 conversion 覆盖 integer widen/narrow、signed int-to-float、float widen/narrow；`uint -> float` 与 `float -> int/uint` 当前由 type checker 拒绝，后续若开放语义，需要再补 `uitofp` / `fptosi` / `fptoui` 的源级回归。
 - conversion lowering 尽量通过 grounded inline builtin 表达。
 - 对暂不迁移的 conversion 明确原因和 TODO。
 - 在 inline body 中选择正确 LLVM instruction：
@@ -545,7 +546,7 @@ HIR: HirBinOp("+", a, b)
 
 验收：
 
-- IR 测试覆盖上述 conversion。
+- IR 测试覆盖已开放的源级 conversion，并对未开放 conversion 保留 type-error 负例。
 - conversion 不留下 runtime call。
 - signedness 语义与 `docs/grammar.md` 一致。
 
@@ -625,7 +626,7 @@ HIR: HirBinOp("+", a, b)
   - opt level。
   - symbol。
   - 可能的 source/debug 信息。
-- 测试覆盖 arithmetic、comparison、division/modulo、bitwise、shift、conversion。
+- 测试覆盖 arithmetic、comparison、division/modulo、bitwise、shift、conversion；bitwise / shift 需要同时断言 O0 grounded call 和 O3 原生 LLVM 指令。
 
 验收：
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 import copy
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
+from cyc.hir.class_layout import class_linearization
+from cyc.hir.decorators import decorators_mark_const_method, decorators_mark_staticmethod
 from cyc.hir.nodes import (
     HirArrayType,
     HirAssociatedTypeRef,
@@ -304,8 +306,12 @@ class ProtocolInferenceMixin:
         nominal_bases = []
         protocol_impls = []
         seen_nominal: set[str] = set()
+        hard_protocol_marker = False
         for base in raw_bases:
             base_type = self._resolve_type(base)
+            if isinstance(base_type, HirUnresolvedType) and base_type.name == "Protocol":
+                hard_protocol_marker = True
+                continue
             if self._is_protocol_type(base_type) or (
                 isinstance(base_type, HirUnresolvedType)
                 and base_type.name in getattr(self, "_protocols", {})
@@ -340,7 +346,480 @@ class ProtocolInferenceMixin:
         cls.base_types = nominal_bases
         cls.base_type = nominal_bases[0] if nominal_bases else None
         cls.protocol_impls = normalized_impls
+        cls._is_hard_protocol = hard_protocol_marker
         cls._protocol_impls_normalized = True
+
+    def _class_interface_requirement_methods(self, cls) -> list[HirFunction]:
+        return [
+            member for member in getattr(cls, "members", [])
+            if (
+                isinstance(member, HirFunction)
+                and getattr(member, "is_interface_abi", False)
+                and getattr(member, "is_ellipsis_body", False)
+            )
+        ]
+
+    def _class_instance_interface_methods(self, cls) -> list[HirFunction]:
+        methods: list[HirFunction] = []
+        seen: set[tuple] = set()
+        for current in class_linearization(cls, getattr(self, "_classes", {})):
+            for member in getattr(current, "members", []):
+                if not isinstance(member, HirFunction):
+                    continue
+                if not getattr(member, "is_interface_abi", False):
+                    continue
+                if decorators_mark_staticmethod(getattr(member, "decorator_calls", [])):
+                    continue
+                key = self._class_requirement_key(member)
+                if key in seen:
+                    continue
+                seen.add(key)
+                methods.append(member)
+        return methods
+
+    def _is_class_interface_type(self, typ: HirType | None) -> bool:
+        typ = self._resolve_type(typ) if typ is not None else None
+        if isinstance(typ, HirUnresolvedType):
+            return typ.name in getattr(self, "_classes", {})
+        if isinstance(typ, HirConstrainedProtocolType):
+            return typ.name in getattr(self, "_classes", {})
+        return False
+
+    def _normalize_class_interface_target_type(self, typ: HirType) -> HirType:
+        typ = self._resolve_type(typ)
+        if not isinstance(typ, HirUnresolvedType):
+            return typ
+        cls = getattr(self, "_classes", {}).get(typ.name)
+        if cls is None or not getattr(cls, "generic_params", []):
+            return typ
+        completed = self._complete_generic_class_type_args(cls, [])
+        if len(completed) != len(cls.generic_params):
+            missing = next(param.name for param in cls.generic_params[len(completed):])
+            raise self._type_error_cls(
+                f"vref target {cls.name} is open because generic parameter {missing} is not bound"
+            )
+        concrete = self._generic_class_instance_for_type(
+            HirGenericClassType(name=cls.name, type_args=[]),
+            target=cls,
+        )
+        return HirUnresolvedType(name=concrete.name)
+
+    def _class_interface_type_name(self, typ: HirType | None) -> str | None:
+        typ = self._resolve_type(typ) if typ is not None else None
+        if isinstance(typ, (HirUnresolvedType, HirConstrainedProtocolType)):
+            if typ.name in getattr(self, "_classes", {}):
+                return typ.name
+        return None
+
+    def _class_associated_type_decls(self, cls) -> list[HirAssociatedTypeDecl]:
+        decls: list[HirAssociatedTypeDecl] = []
+        seen: set[str] = set()
+        for current in class_linearization(cls, getattr(self, "_classes", {})):
+            for member in getattr(current, "members", []):
+                if not isinstance(member, HirAssociatedTypeDecl):
+                    continue
+                if member.name in seen:
+                    continue
+                seen.add(member.name)
+                decls.append(member)
+        return decls
+
+    def _class_associated_type_defaults(self, cls) -> dict[str, HirType]:
+        defaults: dict[str, HirType] = {}
+        for associated_type in self._class_associated_type_decls(cls):
+            if associated_type.type_annotation is not None:
+                defaults[associated_type.name] = self._resolve_type(associated_type.type_annotation)
+        return defaults
+
+    def _class_interface_signature_associated_type_names(self, cls) -> set[str]:
+        names: set[str] = set()
+        for method in self._class_instance_interface_methods(cls):
+            for param in method.params:
+                names.update(self._type_associated_type_ref_names(param.type_annotation))
+            names.update(self._type_associated_type_ref_names(method.return_type))
+        return names
+
+    def _class_interface_runtime_bindings(self, interface_type: HirType) -> dict[str, HirType]:
+        class_name = self._class_interface_type_name(interface_type)
+        cls = getattr(self, "_classes", {}).get(class_name)
+        if cls is None:
+            return {}
+        self._infer_class(cls)
+        bindings = self._class_associated_type_defaults(cls)
+        if not isinstance(interface_type, HirConstrainedProtocolType):
+            interface_type = self._resolve_type(interface_type)
+        if isinstance(interface_type, HirConstrainedProtocolType):
+            allowed = {decl.name for decl in self._class_associated_type_decls(cls)}
+            for name, typ in interface_type.associated_types.items():
+                if name not in allowed:
+                    raise self._type_error_cls(f"class {cls.name} has no associated type {name}")
+                bindings[name] = self._resolve_type(typ)
+        return bindings
+
+    def _ensure_class_interface_can_be_runtime_vref(self, interface_type: HirType) -> None:
+        class_name = self._class_interface_type_name(interface_type)
+        cls = getattr(self, "_classes", {}).get(class_name)
+        if cls is None:
+            return
+        self._infer_class(cls)
+        signature_names = self._class_interface_signature_associated_type_names(cls)
+        if signature_names and not signature_names <= set(self._class_interface_runtime_bindings(interface_type)):
+            raise self._type_error_cls(
+                f"class {cls.name} interface uses associated types in method signatures without complete defaults or explicit runtime bindings"
+            )
+        self._class_interface_methods_for_type(interface_type)
+
+    def _class_interface_methods_for_type(self, interface_type: HirType) -> list[HirFunction]:
+        class_name = self._class_interface_type_name(interface_type)
+        cls = getattr(self, "_classes", {}).get(class_name)
+        if cls is None:
+            return []
+        self._infer_class(cls)
+        key = self._protocol_runtime_key(interface_type)
+        if key == cls.name:
+            return list(self._class_instance_interface_methods(cls))
+        methods_by_key = getattr(cls, "_vref_interface_methods_by_key", {})
+        if key not in methods_by_key:
+            bindings = self._class_interface_runtime_bindings(interface_type)
+            methods_by_key[key] = [
+                self._class_runtime_interface_method(method, bindings, key)
+                for method in self._class_instance_interface_methods(cls)
+            ]
+            cls._vref_interface_methods_by_key = methods_by_key
+            interface_types_by_key = getattr(cls, "_vref_interface_types_by_key", {})
+            interface_types_by_key[key] = copy.deepcopy(self._resolve_type(interface_type))
+            cls._vref_interface_types_by_key = interface_types_by_key
+        return list(methods_by_key[key])
+
+    def _class_runtime_interface_method(
+        self,
+        method: HirFunction,
+        bindings: dict[str, HirType],
+        interface_key: str,
+    ) -> HirFunction:
+        signatures = getattr(method, "_class_interface_signatures", None)
+        if signatures is None:
+            signatures = {}
+            method._class_interface_signatures = signatures
+        existing = signatures.get(interface_key)
+        if isinstance(existing, HirFunction):
+            return existing
+        source_name = method.source_name or method.name
+        func = HirFunction(
+            name=f"{interface_key}__{source_name}",
+            generic_params=list(method.generic_params),
+            params=[
+                self._protocol_runtime_interface_param(param, bindings)
+                for param in method.params
+            ],
+            return_type=(
+                self._substitute_associated_types(method.return_type, bindings)
+                if (
+                    method.return_type is not None
+                    and self._type_associated_type_ref_names(method.return_type) <= set(bindings)
+                )
+                else method.return_type
+            ),
+            body=[],
+        )
+        func.source_name = source_name
+        func.decorator_calls = list(getattr(method, "decorator_calls", []))
+        func.decorators = list(getattr(method, "decorators", []))
+        func.is_interface_abi = True
+        func.is_ellipsis_body = getattr(method, "is_ellipsis_body", False)
+        func._owner_class_name = interface_key
+        func._owner_class_base_name = getattr(method, "_owner_class_name", None) or interface_key.split("__", 1)[0]
+        signatures[interface_key] = func
+        return func
+
+    def _class_hard_requirement_methods_for_type(self, interface_type: HirType) -> list[HirFunction]:
+        class_name = self._class_interface_type_name(interface_type)
+        cls = getattr(self, "_classes", {}).get(class_name)
+        if cls is None:
+            return []
+        self._infer_class(cls)
+        methods: list[HirFunction] = []
+        seen: set[tuple] = set()
+        for current in class_linearization(cls, getattr(self, "_classes", {})):
+            for method in self._class_interface_requirement_methods(current):
+                key = self._class_requirement_key(method)
+                if key in seen:
+                    continue
+                seen.add(key)
+                methods.append(method)
+        interface_key = self._protocol_runtime_key(interface_type)
+        if interface_key == cls.name:
+            return methods
+        methods_by_key = getattr(cls, "_hard_requirement_methods_by_key", {})
+        if interface_key not in methods_by_key:
+            bindings = self._class_interface_runtime_bindings(interface_type)
+            methods_by_key[interface_key] = [
+                self._class_runtime_interface_method(method, bindings, interface_key)
+                for method in methods
+            ]
+            cls._hard_requirement_methods_by_key = methods_by_key
+        return list(methods_by_key[interface_key])
+
+    def _class_hard_protocol_requirements(self, cls) -> list[HirFunction]:
+        requirements: list[HirFunction] = []
+        seen: set[tuple] = set()
+        for base_type in getattr(cls, "base_types", []) or []:
+            base = getattr(self, "_classes", {}).get(getattr(base_type, "name", ""))
+            if base is None:
+                continue
+            base_requirements = (
+                self._class_hard_requirement_methods_for_type(base_type)
+                if getattr(base, "_is_hard_protocol", False)
+                else self._class_hard_protocol_requirements(base)
+            )
+            for method in base_requirements:
+                key = self._class_requirement_key(method)
+                if key not in seen:
+                    seen.add(key)
+                    requirements.append(method)
+        if getattr(cls, "_is_hard_protocol", False):
+            for method in self._class_interface_requirement_methods(cls):
+                key = self._class_requirement_key(method)
+                if key not in seen:
+                    seen.add(key)
+                    requirements.append(method)
+        return requirements
+
+    def _class_requirement_key(self, method: HirFunction) -> tuple:
+        params = tuple(
+            self._protocol_signature_key(param.type_annotation)
+            for param in method.params
+            if param.name != "self"
+        )
+        return_type = method.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        return (
+            method.source_name or method.name,
+            self._interface_receiver_key(method),
+            params,
+            self._protocol_signature_key(return_type),
+        )
+
+    def _interface_receiver_key(self, method: HirFunction) -> str:
+        if decorators_mark_staticmethod(getattr(method, "decorator_calls", [])):
+            return "static"
+        if decorators_mark_const_method(getattr(method, "decorator_calls", [])):
+            return "cref"
+        return "ref"
+
+    def _class_concrete_method_for_requirement(self, cls, requirement: HirFunction) -> HirFunction | None:
+        source = requirement.source_name or requirement.name
+        impls_by_actual = getattr(requirement, "_vref_impls_by_actual", {})
+        if cls.name in impls_by_actual:
+            return impls_by_actual[cls.name]
+        candidates: list[HirFunction] = []
+        for current in class_linearization(cls, getattr(self, "_classes", {})):
+            if current.scope is None:
+                continue
+            overloads = current.scope.overloads.get(source)
+            if overloads is not None:
+                candidates.extend(overloads.funcs)
+        for candidate in reversed(candidates):
+            if candidate is requirement or getattr(candidate, "is_ellipsis_body", False):
+                continue
+            if self._protocol_method_function_signatures_compatible(candidate, requirement):
+                impls_by_actual = getattr(requirement, "_vref_impls_by_actual", {})
+                impls_by_actual[cls.name] = candidate
+                requirement._vref_impls_by_actual = impls_by_actual
+                return candidate
+            instance = self._instantiate_method_for_interface_slot(cls, candidate, requirement)
+            if instance is not None:
+                impls_by_actual = getattr(requirement, "_vref_impls_by_actual", {})
+                impls_by_actual[cls.name] = instance
+                requirement._vref_impls_by_actual = impls_by_actual
+                return instance
+        return None
+
+    def _instantiate_method_for_interface_slot(
+        self,
+        owner_cls,
+        candidate: HirFunction,
+        requirement: HirFunction,
+    ) -> HirFunction | None:
+        candidate_static = decorators_mark_staticmethod(getattr(candidate, "decorator_calls", []))
+        requirement_static = decorators_mark_staticmethod(getattr(requirement, "decorator_calls", []))
+        if candidate_static != requirement_static:
+            return None
+        if not candidate_static and self._interface_receiver_key(candidate) != self._interface_receiver_key(requirement):
+            return None
+
+        cand_params = [param for param in candidate.params if param.name != "self"]
+        req_params = [param for param in requirement.params if param.name != "self"]
+        if len(req_params) > len(cand_params):
+            return None
+
+        generic_params = list(getattr(candidate, "generic_params", []) or [])
+        generic_names = {param.name for param in generic_params}
+        type_args: dict[str, HirType] = {}
+        concrete_types: dict[str, HirType] = {}
+        for cand, req in zip(cand_params, req_params):
+            if req.type_annotation is None:
+                return None
+            expected = self._resolve_type(req.type_annotation)
+            if cand.type_annotation is None:
+                concrete_types[cand.name] = copy.deepcopy(expected)
+                continue
+            if generic_names:
+                self._bind_generic_arg_types(cand.type_annotation, expected, generic_names, type_args)
+            concrete_cand_type = self._interface_slot_candidate_type(cand.type_annotation, type_args)
+            if self._protocol_signature_key(concrete_cand_type) != self._protocol_signature_key(expected):
+                return None
+        for cand in cand_params[len(req_params):]:
+            if cand.default is None or cand.type_annotation is None:
+                return None
+            if self._interface_type_has_unbound_generics(cand.type_annotation, generic_names, type_args):
+                return None
+
+        req_return = requirement.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        if candidate.return_type is not None:
+            if generic_names:
+                self._bind_generic_arg_types(candidate.return_type, req_return, generic_names, type_args)
+            concrete_return = self._interface_slot_candidate_type(candidate.return_type, type_args)
+            if self._protocol_signature_key(concrete_return) != self._protocol_signature_key(req_return):
+                return None
+            return_type = None
+        else:
+            return_type = copy.deepcopy(req_return)
+
+        if generic_names and len(type_args) != len(generic_params):
+            return None
+        if not concrete_types and return_type is None and not type_args:
+            return None
+
+        type_key_parts = [f"{name}_{self._protocol_signature_key(typ)}" for name, typ in sorted(concrete_types.items())]
+        type_key_parts.extend(f"{name}_{self._protocol_signature_key(typ)}" for name, typ in sorted(type_args.items()))
+        type_key_parts.append(f"return_{self._protocol_signature_key(req_return)}")
+        safe_key = "_".join(
+            ch if ch.isalnum() or ch == "_" else "_"
+            for ch in "_".join(type_key_parts)
+        )
+        key = f"{candidate.name}__iface_{safe_key}"
+        existing = next(
+            (item for item in owner_cls.members if isinstance(item, HirFunction) and item.name == key),
+            None,
+        )
+        if existing is not None:
+            return existing
+
+        instance = copy.deepcopy(candidate)
+        instance.name = key
+        instance.generic_params = []
+        instance.is_template = False
+        instance._interface_slot_instance = True
+        instance._interface_slot_template = candidate
+        instance._duck_param_instance = True
+        instance._monomorphized = bool(type_args)
+        instance._owner_class_name = owner_cls.name
+        instance._duck_param_template = False
+        instance._generic_template = False
+        instance._class_constraint_param_template = False
+        instance._union_param_template = False
+        instance._varargs_template = False
+        instance._kwargs_template = False
+        if type_args:
+            instance.return_type = self._substitute_type_args(instance.return_type, type_args) if instance.return_type else None
+            instance.body = [self._substitute_type_object_exprs(stmt, type_args) for stmt in instance.body]
+        for param in instance.params:
+            if type_args and param.type_annotation is not None:
+                param.type_annotation = self._substitute_type_args(param.type_annotation, type_args)
+                if getattr(param, "_var_decl", None) is not None:
+                    param._var_decl.type_annotation = param.type_annotation
+                    param._var_decl.resolved_type = param.type_annotation
+            if param.name in concrete_types:
+                param.type_annotation = copy.deepcopy(concrete_types[param.name])
+                if getattr(param, "_var_decl", None) is not None:
+                    param._var_decl.type_annotation = param.type_annotation
+                    param._var_decl.resolved_type = param.type_annotation
+        if return_type is not None:
+            instance.return_type = return_type
+        self._clear_inferred_function(instance)
+        owner_cls.members.append(instance)
+        self._infer_function(instance)
+        return instance
+
+    def _interface_slot_candidate_type(self, typ: HirType, type_args: dict[str, HirType]) -> HirType:
+        concrete = self._substitute_type_args(typ, type_args) if type_args else typ
+        return self._resolve_type(concrete)
+
+    def _interface_type_has_unbound_generics(
+        self,
+        typ: HirType,
+        generic_names: set[str],
+        type_args: dict[str, HirType],
+    ) -> bool:
+        if not generic_names:
+            return False
+        concrete = self._substitute_type_args(typ, type_args)
+        return self._interface_type_contains_generic(concrete, generic_names - set(type_args))
+
+    def _interface_type_contains_generic(self, typ: HirType | None, names: set[str]) -> bool:
+        if typ is None or not names:
+            return False
+        if isinstance(typ, HirUnresolvedType):
+            return typ.name in names
+        for attr in ("inner", "key", "value"):
+            child = getattr(typ, attr, None)
+            if self._interface_type_contains_generic(child, names):
+                return True
+        for child in getattr(typ, "elements", []) or []:
+            if self._interface_type_contains_generic(child, names):
+                return True
+        for child in getattr(typ, "members", []) or []:
+            if self._interface_type_contains_generic(child, names):
+                return True
+        for child in getattr(typ, "type_args", []) or []:
+            if self._interface_type_contains_generic(child, names):
+                return True
+        return False
+
+    def _class_missing_interface_methods(self, target_cls, actual_cls) -> list[HirFunction]:
+        return [
+            method for method in self._class_instance_interface_methods(target_cls)
+            if self._class_concrete_method_for_requirement(actual_cls, method) is None
+        ]
+
+    def _class_missing_interface_methods_for_type(self, interface_type: HirType, actual_cls) -> list[HirFunction]:
+        return [
+            method for method in self._class_interface_methods_for_type(interface_type)
+            if self._class_concrete_method_for_requirement(actual_cls, method) is None
+        ]
+
+    def _protocol_method_function_signatures_compatible(self, candidate: HirFunction, requirement: HirFunction) -> bool:
+        if (candidate.source_name or candidate.name) != (requirement.source_name or requirement.name):
+            return False
+        candidate_static = decorators_mark_staticmethod(getattr(candidate, "decorator_calls", []))
+        requirement_static = decorators_mark_staticmethod(getattr(requirement, "decorator_calls", []))
+        if candidate_static != requirement_static:
+            return False
+        if not candidate_static and self._interface_receiver_key(candidate) != self._interface_receiver_key(requirement):
+            return False
+        cand_params = [param for param in candidate.params if param.name != "self"]
+        req_params = [param for param in requirement.params if param.name != "self"]
+        if len(cand_params) != len(req_params):
+            return False
+        for cand, req in zip(cand_params, req_params):
+            if self._protocol_signature_key(cand.type_annotation) != self._protocol_signature_key(req.type_annotation):
+                return False
+        cand_return = candidate.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        req_return = requirement.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        return self._protocol_signature_key(cand_return) == self._protocol_signature_key(req_return)
+
+    def _class_unimplemented_hard_protocol_requirements(self, cls) -> list[HirFunction]:
+        requirements = self._class_hard_protocol_requirements(cls)
+        return [
+            requirement for requirement in requirements
+            if self._class_concrete_method_for_requirement(cls, requirement) is None
+        ]
+
+    def _ensure_concrete_class(self, cls, context: str) -> None:
+        missing = self._class_unimplemented_hard_protocol_requirements(cls)
+        if missing:
+            names = ", ".join(method.source_name or method.name for method in missing)
+            raise self._type_error_cls(f"class {cls.name} has unimplemented hard protocol requirement(s) for {context}: {names}")
 
     def _check_explicit_protocol_impls(self, cls) -> None:
         self._normalize_class_protocol_impls(cls)

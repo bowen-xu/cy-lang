@@ -114,6 +114,10 @@ class MirVar:
     name: str
     type: Any = None  # LLVM type (filled during codegen)
     type_hint: str | None = None  # Class name for struct types
+    callable_abi: str | None = None  # "clean" for zero-cost callable values; None keeps legacy ABI
+    list_elem_callable_abi: str | None = None  # "clean" when list[callable] elements use clean callable layout
+    vref_abi: str | None = None  # "clean" when vref dynamic dispatch may use clean slots
+    vref_actual_type: Any = None
 
 
 @dataclass
@@ -149,6 +153,7 @@ class MirFunction:
     name: str
     params: list[MirVar] = field(default_factory=list)
     return_type: Any = None
+    return_callable_abi: str | None = None
     uses_exception_abi: bool = False
     exception_lowering_mode: Any = None
     personality: str | None = None

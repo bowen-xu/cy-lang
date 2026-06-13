@@ -83,6 +83,8 @@ def numeric_score(value: int64 | float64) -> int64:
 
 这条规则和 [Variant 和 Optional](/learn/advanced/variants) 强相关。读到这里时，只要先记住一句话：参数里的 `A | B` 是约束，存储位置里的 `A | B` 是 variant。
 
+复杂类型也遵守同一条边界。`list[A | B]` 出现在变量、字段或返回值里时，是 `list[variant[A, B]]`；`ref[A] | ref[B]` 出现在函数参数里时，是“接受两种引用形态”的静态约束。若要传入“指向 tagged storage 的引用”，应显式写 `ref[variant[A, B]]`，让读者知道被引用的位置本身有 runtime tag。
+
 ## isinstance 会暴露推断结果
 
 `isinstance(expr, T)` 会根据表达式的类型表面做判断。对编译期已经确定的普通类型，判断可以静态消解；对 `variant[...]`、`optional[...]` 或存储位置上的 `A | B`，判断会读取当前 active member。

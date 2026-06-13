@@ -66,6 +66,9 @@ class TypeCheckSupportMixin:
             return t
         if isinstance(t, HirVrefType):
             t.inner = self._resolve_type(t.inner)
+            normalize_class_target = getattr(self, "_normalize_class_interface_target_type", None)
+            if normalize_class_target is not None:
+                t.inner = normalize_class_target(t.inner)
             if self._is_protocol_type(t.inner):
                 self._ensure_protocol_can_be_runtime_vref(t.inner)
             return t

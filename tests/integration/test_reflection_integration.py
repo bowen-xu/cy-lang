@@ -201,6 +201,65 @@ class ReflectionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "variant_type_object_dynamic_construct"), 112)
 
+    def test_variant_type_object_static_interface_dispatch(self):
+        module, ir = compile_source("""
+            class Dog:
+                @staticmethod
+                @interface
+                def version() -> int64:
+                    return 3
+
+            class Cat:
+                @staticmethod
+                @interface
+                def version() -> int64:
+                    return 4
+
+            def call(t: variant[type[Dog], type[Cat]]) -> int64:
+                return t.version()
+
+            def main() -> int64:
+                t: variant[type[Dog], type[Cat]] = Dog
+                first = call(t)
+                t = Cat
+                return first + call(t)
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "variant_type_object_static_interface_dispatch"), 7)
+
+    def test_variant_type_object_static_interface_dispatch_uses_closed_abi(self):
+        with self.assertRaisesRegex(ModuleLoadError, "by-value class interface parameters require exact class storage"):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        pass
+
+                class Derived(Base):
+                    def __init__(self):
+                        pass
+
+                class Dog:
+                    @staticmethod
+                    @interface
+                    def use(x: Base) -> int64:
+                        return 1
+
+                class Cat:
+                    @staticmethod
+                    @interface
+                    def use(x: Base) -> int64:
+                        return 2
+
+                def call(t: variant[type[Dog], type[Cat]], d: Derived) -> int64:
+                    return t.use(d)
+
+                def main() -> int64:
+                    d = Derived()
+                    t: variant[type[Dog], type[Cat]] = Dog
+                    return call(t, d)
+            """)
+
     def test_generic_variant_type_object_value_can_dynamically_construct_variant_objects(self):
         module, ir = compile_source("""
             class Box[T]:

@@ -123,6 +123,7 @@ class CleanupLoweringMixin:
             rhs=MirOperand(kind='const', value={
                 "kind": kind,
                 "type": container_type,
+                "elem_callable_abi": getattr(alloc, "list_elem_callable_abi", None) if kind == "list" else None,
             }),
         ))
 
@@ -132,6 +133,7 @@ class CleanupLoweringMixin:
             return
         value_var = self._current_func.new_var("callable_cleanup")
         value_var.type = callable_type
+        value_var.callable_abi = getattr(alloc, "callable_abi", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=value_var,

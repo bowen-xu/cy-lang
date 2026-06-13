@@ -36,6 +36,8 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.decorators import decorators_mark_staticmethod
+from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads, resolve_call_overload
 from cyc.hir.type_normalization import normalize_variant_type
 
 
@@ -258,6 +260,44 @@ class VariantTypeSupportMixin:
         for index, member_type in enumerate(variant_type.members):
             member_type = self._resolve_type(member_type)
             owner_type = member_type
+            if isinstance(owner_type, HirTypeObjectType):
+                inner_type = self._resolve_type(owner_type.inner)
+                if not isinstance(inner_type, HirUnresolvedType) or inner_type.name not in self._classes:
+                    raise self._type_error_cls(f"variant member {member_type} has no static method {expr.callee.name}")
+                cls = self._classes[inner_type.name]
+                call = HirCall(callee=HirNameRef(name=expr.callee.name), args=expr.args, kwargs=expr.kwargs)
+                method_overloads = lookup_method_overloads(
+                    cls,
+                    expr.callee.name,
+                    self._classes,
+                    predicate=lambda func: decorators_mark_staticmethod(getattr(func, "decorator_calls", [])),
+                )
+                if method_overloads is None:
+                    method = getattr(cls, "_method_defs", {}).get(expr.callee.name)
+                    if method is None or not decorators_mark_staticmethod(getattr(method, "decorator_calls", [])):
+                        raise self._type_error_cls(f"variant member {member_type} has no static method {expr.callee.name}")
+                else:
+                    method = resolve_call_overload(
+                        method_overloads,
+                        f"{inner_type.name}.{expr.callee.name}",
+                        call,
+                        resolve_type=self._resolve_type,
+                        check_assignable=self._check_assignable,
+                        error_type=self._type_error_cls,
+                    )
+                self._coerce_call_args(call, method)
+                self._check_call_kwargs(method, call)
+                check_closed = getattr(self, "_check_interface_call_args_closed_abi", None)
+                if check_closed is not None and getattr(method, "is_interface_abi", False):
+                    check_closed(call, method)
+                method_return = self._resolve_type(method.return_type) if method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+                if return_type is None:
+                    return_type = method_return
+                else:
+                    self._check_assignable(return_type, method_return)
+                    self._check_assignable(method_return, return_type)
+                cases.append((index, member_type, method))
+                continue
             if isinstance(owner_type, (HirRefType, HirCrefType, HirVrefType)):
                 owner_type = self._resolve_type(owner_type.inner)
             if not isinstance(owner_type, HirUnresolvedType) or owner_type.name not in self._classes:

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from collections.abc import Iterator
-from dataclasses import fields, is_dataclass
 from enum import Enum
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
@@ -12,21 +11,27 @@ from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.nodes import (
     HirAssign,
     HirAttr,
+    HirBinOp,
     HirBreak,
     HirCall,
     HirContinue,
     HirExpression,
     HirFor,
+    HirFuncType,
     HirFunction,
     HirIf,
     HirIsinstance,
     HirLiteral,
+    HirDictType,
+    HirListType,
     HirMatch,
     HirNameRef,
+    HirNewExpr,
     HirPrimitiveType,
     HirRaise,
     HirReturn,
     HirRefType,
+    HirSetType,
     HirTry,
     HirTypeExpr,
     HirVarDecl,
@@ -35,6 +40,7 @@ from cyc.hir.nodes import (
     HirUrefType,
     PrimitiveKind,
 )
+from cyc.hir.traversal import direct_hir_children
 from cyc.mir.exception_abi import (
     ExceptionObjectSlots,
     ExceptionLoweringMode,
@@ -54,7 +60,6 @@ from cyc.mir.exception_abi import (
     set_except_binding_state,
 )
 from cyc.mir.eh import (
-    build_catch_cleanup_layout,
     DEFAULT_EH_PERSONALITY,
     MirBeginCatchInstr,
     MirBuildStrValueInstr,
@@ -101,6 +106,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         self._zero_cost_eh_region_stack: list[MirEHRegion] = []
         self._zero_cost_catch_sequence_stack: list[MirCatchLandingSequence] = []
         self._zero_cost_catch_cleanup_stack: list[MirCatchCleanupLayout] = []
+        self._suppress_zero_cost_catch_body_consumption = False
 
     def _lower_raise(self, stmt: HirRaise):
         self._emit_finally_override_exception_cleanup()
@@ -120,10 +126,26 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if self._is_user_exception_object_raise(stmt) and self._uses_zero_cost_exceptions() and self._zero_cost_catch_sequence_stack:
             self._lower_zero_cost_user_exception_object_reraise(stmt)
             return
+        if (
+            self._uses_zero_cost_exceptions()
+            and self._zero_cost_catch_sequence_stack
+            and not self._suppress_zero_cost_catch_body_consumption
+            and self._zero_cost_catch_new_exception_raise_supported(
+                stmt,
+                current_func=self._current_func,
+            )
+        ):
+            self._lower_zero_cost_catch_new_exception_raise(stmt)
+            return
         if not self._exc_state:
-            self._emit_pending_destructors()
             active_unwind_label = self._active_zero_cost_unwind_label()
-            if active_unwind_label is None and self._should_use_zero_cost_builtin_cold_throw_helper(stmt):
+            can_use_cold_helper = (
+                active_unwind_label is None
+                and self._should_use_zero_cost_builtin_cold_throw_helper(stmt)
+                and not self._cleanup_vars
+                and not self._constructor_cleanup_has_initialized_fields()
+            )
+            if can_use_cold_helper:
                 helper = self._zero_cost_builtin_cold_throw_helper(stmt)
                 self._current_block.terminator = MirInstr(
                     opcode=Opcode.CALL_NORETURN,
@@ -132,6 +154,11 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 )
                 return
             thrown_object = self._build_zero_cost_raise_object(stmt) if self._uses_zero_cost_exceptions() else None
+            if active_unwind_label is None:
+                self._emit_pending_destructors()
+                self._emit_constructor_initialized_fields_cleanup()
+            else:
+                self._emit_current_scope_cleanups_for_exception()
             unwind_label = active_unwind_label if thrown_object is not None else None
             if unwind_label is not None:
                 self._current_block.terminator = MirThrowTerminator(
@@ -146,6 +173,14 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return
 
         is_exception_record_raise = self._is_exception_record_raise(stmt)
+        if self._explicit_catch_new_exception_can_store_before_cleanup(stmt):
+            if self._is_user_exception_raise(stmt):
+                self._lower_user_exception_raise(stmt)
+            else:
+                self._store_exception_payload(self._exc_state, stmt)
+            self._emit_active_caught_exception_payload_cleanup()
+            self._emit_exception_transfer(self._exc_state, emit_pending_destructors=True)
+            return
         if is_exception_record_raise:
             self._lower_exception_record_raise(stmt)
         elif self._is_user_exception_object_raise(stmt):
@@ -200,6 +235,29 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return self._zero_cost_region_unwind_label(stack[-2])
         return self._zero_cost_region_unwind_label(stack[-1])
 
+    def _zero_cost_function_cleanup_unwind_label(self) -> str | None:
+        if not self._uses_zero_cost_exceptions():
+            return None
+        if not self._current_func or not self._current_block:
+            return None
+        if not self._cleanup_vars and not self._constructor_cleanup_has_initialized_fields():
+            return None
+        cleanup_block = self._current_func.new_block("function_cleanup_landing")
+        landing_pad = MirLandingPad(label=cleanup_block.label, cleanup=True)
+        landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
+        self._current_func.locals.append(landing_pad.result)
+        self._current_func.landing_blocks[cleanup_block.label] = landing_pad
+        if self._current_func.personality is None:
+            self._current_func.personality = DEFAULT_EH_PERSONALITY
+
+        saved_block = self._current_block
+        self._current_block = cleanup_block
+        self._emit_cleanup_range(0, len(self._cleanup_vars))
+        self._emit_constructor_initialized_fields_cleanup()
+        self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
+        self._current_block = saved_block
+        return cleanup_block.label
+
     def _outer_zero_cost_unwind_label(self) -> str | None:
         if not self._uses_zero_cost_exceptions():
             return None
@@ -219,6 +277,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
     def _active_zero_cost_catch_cleanup_label(self) -> str | None:
         if not self._uses_zero_cost_exceptions():
             return None
+        if getattr(self, "_suppress_zero_cost_catch_body_consumption", False):
+            return None
         stack = getattr(self, "_zero_cost_catch_cleanup_stack", None)
         if not stack:
             return None
@@ -234,7 +294,12 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if popped is not region:
                 raise RuntimeError("zero-cost EH region stack was unbalanced")
 
-    def _build_zero_cost_builtin_exception_object(self, stmt: HirRaise) -> ExceptionObjectSlots:
+    def _build_zero_cost_builtin_exception_object(
+        self,
+        stmt: HirRaise,
+        *,
+        prelowered_message: MirVar | None = None,
+    ) -> ExceptionObjectSlots:
         obj = MirVar(name="%throw_exc_obj", type=exception_object_value_type())
         self._current_func.locals.append(obj)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=obj))
@@ -245,7 +310,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             slots,
             exception_state_values(
                 type_id=self._exception_type_id(exception_name),
-                message=self._raise_message_value(stmt),
+                message=prelowered_message if prelowered_message is not None else self._raise_message_value(stmt),
                 payload=None,
                 payload_class_name=None,
             ),
@@ -261,7 +326,11 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return False
         expr = stmt.expr
         if isinstance(expr, HirNameRef):
-            return expr.name in BUILTIN_EXCEPTIONS
+            if expr.name in BUILTIN_EXCEPTIONS:
+                return True
+            if expr.name not in getattr(self, "_class_fields", {}):
+                return False
+            return getattr(expr, "_resolved_exception_ctor", None) is None
         if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
             if expr.callee.name not in BUILTIN_EXCEPTIONS:
                 return False
@@ -300,6 +369,213 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if isinstance(value, str):
             return ("literal", value)
         return ("dynamic", None)
+
+    def _explicit_catch_new_exception_can_store_before_cleanup(self, stmt: HirRaise) -> bool:
+        if not self._exc_state or not self._except_exception_payload_class_stack:
+            return False
+        if self._is_exception_record_raise(stmt) or self._is_user_exception_object_raise(stmt):
+            return False
+        expr = stmt.expr
+        if self._is_user_exception_raise(stmt):
+            if isinstance(expr, HirCall) and (
+                getattr(expr, "_runtime_kwarg_sources", None) or getattr(expr, "kw_unpack_args", None)
+            ):
+                return False
+            _, ctor, ctor_call = self._zero_cost_user_exception_raise_parts(stmt)
+            if isinstance(ctor, HirFunction):
+                if self._function_may_unwind_in_zero_cost_context(ctor, set()):
+                    return False
+                arg_exprs = self._complete_call_args(ctor, list(ctor_call.args), ctor_call.kwargs, skip_self=True)
+            else:
+                arg_exprs = list(ctor_call.args)
+            return not any(self._expr_may_unwind_before_assignment_completes(arg, set()) for arg in arg_exprs)
+        if isinstance(expr, HirNameRef):
+            return expr.name in BUILTIN_EXCEPTIONS
+        if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef) and expr.callee.name in BUILTIN_EXCEPTIONS:
+            return not any(self._expr_may_unwind_before_assignment_completes(arg, set()) for arg in expr.args)
+        return False
+
+    def _zero_cost_catch_new_exception_raise_supported(
+        self,
+        stmt: HirRaise,
+        *,
+        current_func: HirFunction | None = None,
+        visiting: set[int] | None = None,
+    ) -> bool:
+        if stmt.expr is None:
+            return False
+        expr = stmt.expr
+        if isinstance(expr, HirNameRef):
+            if expr.name in BUILTIN_EXCEPTIONS:
+                return True
+            if expr.name not in getattr(self, "_class_fields", {}):
+                return False
+            return self._zero_cost_user_exception_ctor_is_trivial(
+                getattr(expr, "_resolved_exception_ctor", None),
+                visiting,
+            )
+        if not isinstance(expr, HirCall) or not isinstance(expr.callee, HirNameRef):
+            return False
+        if expr.callee.name not in BUILTIN_EXCEPTIONS:
+            return self._zero_cost_catch_user_exception_constructor_raise_supported(
+                expr,
+                current_func=current_func,
+                visiting=visiting,
+            )
+        return self._zero_cost_builtin_raise_supported_before_catch_cleanup(
+            stmt,
+            current_func=current_func,
+        )
+
+    def _zero_cost_catch_user_exception_constructor_raise_supported(
+        self,
+        expr: HirCall,
+        *,
+        current_func: HirFunction | None = None,
+        visiting: set[int] | None = None,
+    ) -> bool:
+        if not isinstance(expr.callee, HirNameRef):
+            return False
+        if expr.callee.name not in getattr(self, "_class_fields", {}):
+            return False
+        if getattr(expr, "_runtime_kwarg_sources", None) or getattr(expr, "kw_unpack_args", None):
+            return False
+        current_func = current_func or self._current_func
+        for arg in [*expr.args, *(expr.kwargs or {}).values()]:
+            if self._expr_uses_dynamic_exception_abi_call(arg):
+                return False
+            if current_func is not None and self._expr_calls_explicit_exception_abi_function(arg, current_func):
+                return False
+        return self._zero_cost_user_exception_ctor_is_trivial(
+            getattr(expr, "resolved_ctor", None),
+            visiting,
+        )
+
+    @contextmanager
+    def _without_zero_cost_catch_cleanup(self):
+        saved = self._zero_cost_catch_cleanup_stack
+        self._zero_cost_catch_cleanup_stack = []
+        try:
+            yield
+        finally:
+            self._zero_cost_catch_cleanup_stack = saved
+
+    @contextmanager
+    def _without_zero_cost_catch_body_consumption(self):
+        saved = self._suppress_zero_cost_catch_body_consumption
+        self._suppress_zero_cost_catch_body_consumption = True
+        try:
+            yield
+        finally:
+            self._suppress_zero_cost_catch_body_consumption = saved
+
+    def _lower_zero_cost_catch_new_exception_raise(self, stmt: HirRaise) -> None:
+        prelowered_user_exception_args = None
+        prelowered_builtin_message = None
+        if (
+            self._zero_cost_builtin_raise_has_cleanup_safe_message(stmt)
+            or self._zero_cost_catch_user_exception_raise_can_build_before_cleanup(stmt)
+        ):
+            thrown_object = self._build_zero_cost_raise_object(stmt)
+        else:
+            thrown_object = None
+            if self._is_user_exception_raise(stmt):
+                _, ctor, ctor_call = self._zero_cost_user_exception_raise_parts(stmt)
+                prelowered_user_exception_args = self._lower_constructor_arg_exprs(ctor, ctor_call)
+                if self._current_block.terminator is not None:
+                    return
+            elif self._is_builtin_exception_raise(stmt):
+                prelowered_builtin_message = self._raise_message_value(stmt)
+                if self._current_block.terminator is not None:
+                    return
+        self._emit_current_scope_cleanups_for_exception()
+        current_class_name = (
+            self._except_exception_payload_class_stack[-1]
+            if self._except_exception_payload_class_stack
+            else None
+        )
+        self._emit_zero_cost_catch_consumed_cleanup(
+            current_class_name,
+            self._zero_cost_catch_sequence_stack[-1],
+        )
+        if thrown_object is None:
+            with self._without_zero_cost_catch_cleanup():
+                thrown_object = self._build_zero_cost_raise_object(
+                    stmt,
+                    prelowered_user_exception_args=prelowered_user_exception_args,
+                    prelowered_builtin_message=prelowered_builtin_message,
+                )
+        unwind_label = self._active_zero_cost_unwind_label()
+        if unwind_label is not None:
+            self._current_block.terminator = MirThrowTerminator(
+                exception_object=thrown_object.object,
+                unwind_label=unwind_label,
+            )
+            return
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.THROW,
+            lhs=MirOperand(kind="var", value=thrown_object.object),
+        )
+
+    def _zero_cost_catch_user_exception_raise_can_build_before_cleanup(self, stmt: HirRaise) -> bool:
+        expr = stmt.expr
+        ctor = None
+        arg_exprs = []
+        if isinstance(expr, HirNameRef):
+            if expr.name not in getattr(self, "_class_fields", {}) or expr.name in BUILTIN_EXCEPTIONS:
+                return False
+            ctor = getattr(expr, "_resolved_exception_ctor", None)
+        elif isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
+            if expr.callee.name not in getattr(self, "_class_fields", {}) or expr.callee.name in BUILTIN_EXCEPTIONS:
+                return False
+            if getattr(expr, "_runtime_kwarg_sources", None) or getattr(expr, "kw_unpack_args", None):
+                return False
+            ctor = getattr(expr, "resolved_ctor", None)
+            arg_exprs.extend(expr.args)
+            arg_exprs.extend((expr.kwargs or {}).values())
+        else:
+            return False
+        if isinstance(ctor, HirFunction) and self._function_may_unwind_in_zero_cost_context(ctor, set()):
+            return False
+        for arg in arg_exprs:
+            if self._expr_uses_dynamic_exception_abi_call(arg):
+                return False
+            if self._current_func is not None and self._expr_calls_explicit_exception_abi_function(arg, self._current_func):
+                return False
+        return True
+
+    def _zero_cost_builtin_raise_supported_before_catch_cleanup(
+        self,
+        stmt: HirRaise,
+        *,
+        current_func: HirFunction | None = None,
+    ) -> bool:
+        expr = stmt.expr
+        if isinstance(expr, HirNameRef):
+            return expr.name in BUILTIN_EXCEPTIONS
+        if not isinstance(expr, HirCall) or not isinstance(expr.callee, HirNameRef):
+            return False
+        if expr.callee.name not in BUILTIN_EXCEPTIONS or expr.kwargs:
+            return False
+        if not expr.args:
+            return True
+        if len(expr.args) != 1:
+            return False
+        message_expr = expr.args[0]
+        if self._expr_uses_dynamic_exception_abi_call(message_expr):
+            return False
+        current_func = current_func or self._current_func
+        if current_func is not None and self._expr_calls_explicit_exception_abi_function(message_expr, current_func):
+            return False
+        for node in self._walk_expressions(message_expr):
+            if not isinstance(node, HirCall):
+                continue
+            target = self._call_target_function(node)
+            if not isinstance(target, HirFunction):
+                return False
+            if not self._function_supports_zero_cost_fast_path(target):
+                return False
+        return True
 
     def _build_zero_cost_builtin_cold_throw_helper_function(
         self,
@@ -358,12 +634,24 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         message, _ = self._lower_expr(literal)
         return message
 
-    def _build_zero_cost_raise_object(self, stmt: HirRaise) -> ExceptionObjectSlots | None:
+    def _build_zero_cost_raise_object(
+        self,
+        stmt: HirRaise,
+        *,
+        prelowered_user_exception_args: list[MirVar] | None = None,
+        prelowered_builtin_message: MirVar | None = None,
+    ) -> ExceptionObjectSlots | None:
         if self._is_user_exception_object_raise(stmt):
             return self._build_zero_cost_user_exception_object_raise_object(stmt)
         if self._is_user_exception_raise(stmt):
-            return self._build_zero_cost_user_exception_object(stmt)
-        return self._build_zero_cost_builtin_exception_object(stmt)
+            return self._build_zero_cost_user_exception_object(
+                stmt,
+                prelowered_args=prelowered_user_exception_args,
+            )
+        return self._build_zero_cost_builtin_exception_object(
+            stmt,
+            prelowered_message=prelowered_builtin_message,
+        )
 
     def _build_zero_cost_user_exception_object_raise_object(self, stmt: HirRaise) -> ExceptionObjectSlots:
         class_name, payload = self._lower_zero_cost_user_exception_object_payload(stmt)
@@ -408,9 +696,16 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         ))
         return class_name, payload
 
-    def _build_zero_cost_user_exception_object(self, stmt: HirRaise) -> ExceptionObjectSlots:
+    def _build_zero_cost_user_exception_object(
+        self,
+        stmt: HirRaise,
+        *,
+        prelowered_args: list[MirVar] | None = None,
+    ) -> ExceptionObjectSlots:
         class_name, ctor, ctor_call = self._zero_cost_user_exception_raise_parts(stmt)
-        args = self._lower_constructor_arg_exprs(ctor, ctor_call)
+        args = prelowered_args
+        if args is None:
+            args = self._lower_constructor_arg_exprs(ctor, ctor_call)
         obj_ref = self._current_func.new_var("exception_obj")
         obj_ref.type = HirRefType(inner=HirUnresolvedType(name=class_name))
         self._current_block.instructions.append(MirInstr(
@@ -421,11 +716,18 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 "skip_ctor": True,
             }),
         ))
+        needs_ctor_cleanup = (
+            ctor is not None
+            and (
+                self._active_zero_cost_unwind_label() is not None
+                or self._function_may_unwind_in_zero_cost_context(ctor, set())
+            )
+        )
         cleanup_landing = self._build_zero_cost_payload_ctor_cleanup_landing(
             obj_ref,
             class_name,
-            initialized_fields=self._zero_cost_ctor_initialized_fields_before_unwind(ctor),
-        ) if ctor is not None and self._active_zero_cost_unwind_label() is not None else None
+            initialized_fields=[],
+        ) if needs_ctor_cleanup else None
         self._emit_constructor_call(
             class_name=class_name,
             self_var=obj_ref,
@@ -459,6 +761,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         class_name: str,
         initialized_fields: list[str] | None = None,
     ):
+        if initialized_fields is None:
+            initialized_fields = []
         original_unwind_label = self._active_zero_cost_unwind_label()
         cleanup_block = self._current_func.new_block("payload_ctor_cleanup_landing")
         landing_pad = MirLandingPad(
@@ -566,6 +870,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             field_addr = self._current_func.new_var(f"{field_name}_cleanup_addr")
             field_addr.type = field_type
             field_addr.type_hint = self._class_name_from_type(field_type)
+            if self._class_field_uses_clean_callable_storage(class_name, field_name, field_type):
+                field_addr.callable_abi = "clean"
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.GEP,
                 dest=field_addr,
@@ -574,22 +880,191 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             ))
             self._emit_destructor_for_address(field_addr, field_type)
 
+    def _constructor_cleanup_context(self) -> dict | None:
+        stack = getattr(self, "_constructor_cleanup_context_stack", None)
+        if not stack:
+            return None
+        return stack[-1]
+
+    def _constructor_cleanup_has_initialized_fields(self) -> bool:
+        context = self._constructor_cleanup_context()
+        return bool(context and context.get("initialized_fields"))
+
+    def _emit_constructor_initialized_fields_cleanup(self) -> None:
+        context = self._constructor_cleanup_context()
+        if not context or not context.get("initialized_fields"):
+            return
+        obj_ref = context.get("self_var")
+        class_name = context.get("class_name")
+        if obj_ref is None or class_name is None:
+            return
+        field_flags = context.get("field_flags", {})
+        initialized_fields = set(context.get("initialized_fields", set()))
+        field_indexes = getattr(self, "_class_fields", {}).get(class_name, {})
+        for field_name in reversed(list(field_indexes)):
+            if field_name not in initialized_fields:
+                continue
+            flag = field_flags.get(field_name)
+            if flag is None:
+                continue
+            flag_value = self._current_func.new_var(f"{field_name}_initialized_value")
+            flag_value.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=flag_value,
+                lhs=MirOperand(kind="var", value=flag),
+            ))
+            cleanup_block = self._current_func.new_block(f"{field_name}_field_cleanup")
+            next_block = self._current_func.new_block("constructor_field_cleanup_next")
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR_COND,
+                lhs=MirOperand(kind="var", value=flag_value),
+                rhs=MirOperand(kind="const", value=(cleanup_block.label, next_block.label)),
+            )
+            self._current_block = cleanup_block
+            self._emit_class_fields_cleanup_for_addr(obj_ref, class_name, [field_name])
+            cleanup_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=next_block.label),
+            )
+            self._current_block = next_block
+
     def _zero_cost_ctor_initialized_fields_before_unwind(self, ctor: HirFunction | None) -> list[str]:
         if ctor is None:
             return []
-        initialized: list[str] = []
         visiting: set[int] = set()
-        for stmt in getattr(ctor, "body", []):
+        initialized, _ = self._zero_cost_ctor_initialized_fields_after_body(
+            getattr(ctor, "body", []),
+            ctor,
+            visiting,
+            [],
+        )
+        return initialized
+
+    def _zero_cost_ctor_initialized_fields_after_body(
+        self,
+        body,
+        ctor: HirFunction | None,
+        visiting: set[int],
+        initial_fields: list[str],
+    ) -> tuple[list[str], bool]:
+        initialized = list(initial_fields)
+        for stmt in body:
             if isinstance(stmt, HirAssign) and self._is_self_field_assign(stmt):
                 if self._expr_may_unwind_before_assignment_completes(stmt.value, visiting):
-                    break
+                    return initialized, False
                 field_name = stmt.target.name
                 if field_name not in initialized:
                     initialized.append(field_name)
                 continue
+            if isinstance(stmt, HirIf):
+                merged = self._zero_cost_ctor_initialized_fields_after_if(stmt, ctor, visiting, initialized)
+                if merged is None:
+                    return initialized, False
+                initialized = merged
+                continue
+            if isinstance(stmt, HirMatch):
+                merged = self._zero_cost_ctor_initialized_fields_after_match(stmt, ctor, visiting, initialized)
+                if merged is None:
+                    return initialized, False
+                initialized = merged
+                continue
             if self._stmt_can_throw_in_zero_cost_ctor(stmt, ctor, visiting):
-                break
-        return initialized
+                return initialized, False
+        return initialized, True
+
+    def _zero_cost_ctor_initialized_fields_after_if(
+        self,
+        stmt: HirIf,
+        ctor: HirFunction | None,
+        visiting: set[int],
+        initial_fields: list[str],
+    ) -> list[str] | None:
+        conditions = [stmt.cond, *(cond for cond, _ in stmt.elif_clauses)]
+        if any(self._expr_may_unwind_before_assignment_completes(cond, visiting) for cond in conditions):
+            return None
+
+        branch_bodies = [stmt.then_body, *(body for _, body in stmt.elif_clauses)]
+        if stmt.else_body is not None:
+            branch_bodies.append(stmt.else_body)
+        else:
+            branch_bodies.append([])
+
+        completed_branches: list[list[str]] = []
+        for branch_body in branch_bodies:
+            branch_fields, completed = self._zero_cost_ctor_initialized_fields_after_body(
+                branch_body,
+                ctor,
+                visiting,
+                initial_fields,
+            )
+            if not completed:
+                return None
+            completed_branches.append(branch_fields)
+
+        return self._merge_zero_cost_ctor_definite_branch_fields(initial_fields, completed_branches)
+
+    def _zero_cost_ctor_initialized_fields_after_match(
+        self,
+        stmt: HirMatch,
+        ctor: HirFunction | None,
+        visiting: set[int],
+        initial_fields: list[str],
+    ) -> list[str] | None:
+        if self._expr_may_unwind_before_assignment_completes(stmt.subject, visiting):
+            return None
+        if any(case.guard is not None for case in stmt.cases):
+            return None
+
+        branch_bodies = [case.body for case in stmt.cases]
+        has_wildcard = any(case.kind == "wildcard" for case in stmt.cases)
+        has_exhaustive_bool_literals = self._zero_cost_match_has_exhaustive_bool_literal_cases(stmt)
+        if not has_wildcard and not has_exhaustive_bool_literals:
+            branch_bodies.append([])
+
+        completed_branches: list[list[str]] = []
+        for branch_body in branch_bodies:
+            branch_fields, completed = self._zero_cost_ctor_initialized_fields_after_body(
+                branch_body,
+                ctor,
+                visiting,
+                initial_fields,
+            )
+            if not completed:
+                return None
+            completed_branches.append(branch_fields)
+
+        return self._merge_zero_cost_ctor_definite_branch_fields(initial_fields, completed_branches)
+
+    def _zero_cost_match_has_exhaustive_bool_literal_cases(self, stmt: HirMatch) -> bool:
+        subject_type = getattr(stmt.subject, "resolved_type", None)
+        if not isinstance(subject_type, HirPrimitiveType) or subject_type.kind != PrimitiveKind.BOOL:
+            return False
+
+        seen: set[bool] = set()
+        for case in stmt.cases:
+            if case.kind != "literal" or not isinstance(case.pattern_expr, HirLiteral):
+                continue
+            if case.pattern_expr.kind == "bool":
+                seen.add(bool(case.pattern_expr.value))
+        return seen == {False, True}
+
+    def _merge_zero_cost_ctor_definite_branch_fields(
+        self,
+        initial_fields: list[str],
+        completed_branches: list[list[str]],
+    ) -> list[str]:
+        if not completed_branches:
+            return list(initial_fields)
+        definitely_initialized = set(completed_branches[0])
+        for branch_fields in completed_branches[1:]:
+            definitely_initialized.intersection_update(branch_fields)
+
+        merged = list(initial_fields)
+        for field_name in completed_branches[0]:
+            if field_name in definitely_initialized and field_name not in merged:
+                merged.append(field_name)
+        return merged
 
     def _is_self_field_assign(self, stmt: HirAssign) -> bool:
         target = stmt.target
@@ -671,7 +1146,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if self._try_finally_supports_zero_cost_no_unwind_control_flow(stmt, current_func, visiting):
                 return False
             return self._try_except_may_unwind_in_zero_cost_context(stmt, current_func, visiting)
-        if self._stmt_uses_dynamic_exception_abi_call(stmt):
+        if self._stmt_uses_dynamic_exception_abi_call(stmt, allow_clean_vref_dispatch=True):
             return True
         if self._stmt_calls_explicit_exception_abi_function(stmt, current_func):
             return True
@@ -750,7 +1225,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 continue
             if isinstance(nested, (HirFor, HirWhile, HirFunction)):
                 return False
-            if self._stmt_uses_dynamic_exception_abi_call(nested):
+            if self._stmt_uses_dynamic_exception_abi_call(nested, allow_clean_vref_dispatch=True):
                 return False
             if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
                 return False
@@ -805,7 +1280,9 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 ):
                     return True
                 continue
-            if isinstance(nested, (HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
+            if isinstance(nested, (HirBreak, HirContinue)):
+                continue
+            if isinstance(nested, (HirFor, HirWhile, HirFunction)):
                 return True
             if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
                 nested.type_annotation or nested.resolved_type
@@ -845,7 +1322,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     nested.type_annotation or nested.resolved_type
                 ):
                     return True
-                if self._stmt_uses_dynamic_exception_abi_call(nested):
+                if self._stmt_uses_dynamic_exception_abi_call(nested, allow_clean_vref_dispatch=True):
                     return True
                 if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
                     return True
@@ -904,6 +1381,63 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                         visiting,
                     )
 
+    def _walk_try_body_statements_skipping_zero_cost_nested_try(
+        self,
+        body,
+        current_func: HirFunction,
+        visiting: set[int],
+    ):
+        for stmt in body:
+            yield stmt
+            if isinstance(stmt, HirTry):
+                if self._nested_try_can_be_lowered_in_zero_cost_try_body(
+                    stmt,
+                    current_func,
+                    visiting,
+                ):
+                    continue
+                yield from self._walk_statements(stmt.body)
+                for _, _, except_body in stmt.except_clauses:
+                    yield from self._walk_statements(except_body)
+                yield from self._walk_statements(stmt.finally_body)
+            elif isinstance(stmt, HirIf):
+                yield from self._walk_try_body_statements_skipping_zero_cost_nested_try(
+                    stmt.then_body,
+                    current_func,
+                    visiting,
+                )
+                for _, elif_body in stmt.elif_clauses:
+                    yield from self._walk_try_body_statements_skipping_zero_cost_nested_try(
+                        elif_body,
+                        current_func,
+                        visiting,
+                    )
+                if stmt.else_body:
+                    yield from self._walk_try_body_statements_skipping_zero_cost_nested_try(
+                        stmt.else_body,
+                        current_func,
+                        visiting,
+                    )
+            elif isinstance(stmt, HirMatch):
+                for case in stmt.cases:
+                    yield from self._walk_try_body_statements_skipping_zero_cost_nested_try(
+                        case.body,
+                        current_func,
+                        visiting,
+                    )
+
+    def _nested_try_can_be_lowered_in_zero_cost_try_body(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction,
+        visiting: set[int],
+    ) -> bool:
+        return self._try_unwind_exception_names_in_zero_cost_context(
+            stmt,
+            current_func,
+            visiting,
+        ) is not None
+
     def _nested_try_unwinds_are_caught_by_except_clauses(
         self,
         stmt: HirTry,
@@ -935,6 +1469,25 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             visiting,
         )
         return thrown_names == set()
+
+    def _nested_try_unwind_can_leave_zero_cost_catch_body(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction,
+        visiting: set[int],
+    ) -> bool:
+        # Payload cleanup is deferred to the active catch-cleanup layout when
+        # the nested try's unmatched exception leaves the catch body.
+        if getattr(stmt, "finally_body", None):
+            return False
+        if not getattr(stmt, "except_clauses", None):
+            return False
+        thrown_names = self._try_unwind_exception_names_in_zero_cost_context(
+            stmt,
+            current_func,
+            visiting,
+        )
+        return thrown_names is not None and bool(thrown_names)
 
     def _stmt_call_unwinds_are_caught_by_except_clauses(self, stmt, except_clauses, visiting: set[int]) -> bool:
         saw_call = False
@@ -1007,14 +1560,19 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if not self._raise_supports_zero_cost_fast_path(stmt, visiting=visiting):
                 return None
             exact_name = self._zero_cost_raise_exact_exception_name(stmt)
-            return {exact_name} if exact_name is not None else None
+            if exact_name is None:
+                return None
+            expr_names = self._raise_expr_unwind_exception_names(stmt, visiting)
+            if expr_names is None:
+                return None
+            return {exact_name} | expr_names
         if isinstance(stmt, HirTry):
             if self._try_finally_supports_zero_cost_normal_only(stmt, current_func=current_func, visiting=visiting):
                 return set()
             if self._try_finally_supports_zero_cost_no_unwind_control_flow(stmt, current_func, visiting):
                 return set()
             return self._try_unwind_exception_names_in_zero_cost_context(stmt, current_func, visiting)
-        if self._stmt_uses_dynamic_exception_abi_call(stmt):
+        if self._stmt_uses_dynamic_exception_abi_call(stmt, allow_clean_vref_dispatch=True):
             return None
         if self._stmt_calls_explicit_exception_abi_function(stmt, current_func):
             return None
@@ -1132,6 +1690,40 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if thrown_names is None:
                     return None
                 names.update(thrown_names)
+        return names
+
+    def _raise_expr_unwind_exception_names(self, stmt: HirRaise, visiting: set[int]) -> set[str] | None:
+        expr = stmt.expr
+        if not isinstance(expr, HirCall):
+            return set()
+        names: set[str] = set()
+        arg_exprs = list(expr.args)
+        arg_exprs.extend((expr.kwargs or {}).values())
+        for arg in arg_exprs:
+            arg_names = self._expr_call_unwind_exception_names(arg, visiting)
+            if arg_names is None:
+                return None
+            names.update(arg_names)
+        ctor = getattr(expr, "resolved_ctor", None)
+        if isinstance(ctor, HirFunction):
+            ctor_names = self._function_unwind_exception_names_in_zero_cost_context(ctor, visiting)
+            if ctor_names is None:
+                return None
+            names.update(ctor_names)
+        return names
+
+    def _expr_call_unwind_exception_names(self, expr, visiting: set[int]) -> set[str] | None:
+        names: set[str] = set()
+        for node in self._walk_expressions(expr):
+            if not isinstance(node, HirCall):
+                continue
+            target = self._call_target_function(node)
+            if not isinstance(target, HirFunction):
+                return None
+            thrown_names = self._function_unwind_exception_names_in_zero_cost_context(target, visiting)
+            if thrown_names is None:
+                return None
+            names.update(thrown_names)
         return names
 
     def _raise_is_caught_by_except_clauses(self, stmt: HirRaise, except_clauses) -> bool:
@@ -1266,7 +1858,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         current_func: HirFunction | None = None,
         visiting: set[int] | None = None,
     ) -> bool:
-        current_func = current_func or getattr(self, "_current_func", None)
+        current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
         if visiting is None:
             visiting = set()
         if self._try_finally_supports_zero_cost_normal_only(stmt, current_func=current_func, visiting=visiting):
@@ -1296,7 +1888,11 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if getattr(stmt, "finally_body", None):
             return False
         thrown_names = self._zero_cost_try_body_thrown_names(stmt, current_func, visiting)
-        for nested in self._walk_statements(stmt.body):
+        for nested in self._walk_try_body_statements_skipping_zero_cost_nested_try(
+            stmt.body,
+            current_func,
+            visiting,
+        ):
             if nested is stmt:
                 continue
             if isinstance(nested, HirRaise):
@@ -1306,15 +1902,16 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if isinstance(nested, HirReturn):
                 continue
             if isinstance(nested, HirTry):
-                if not self._nested_try_unwinds_are_caught_by_except_clauses(
+                if not self._nested_try_can_be_lowered_in_zero_cost_try_body(
                     nested,
-                    stmt.except_clauses,
                     current_func,
                     visiting,
                 ):
                     return False
                 continue
             if isinstance(nested, (HirBreak, HirContinue)):
+                continue
+            if self._stmt_has_unwind_call_with_cleanup_temporary(nested, current_func, visiting):
                 return False
         for caught_name, as_name, body in stmt.except_clauses:
             if caught_name not in BUILTIN_EXCEPTIONS and caught_name not in getattr(self, "_class_fields", {}):
@@ -1322,7 +1919,14 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if self._zero_cost_catch_binding_needs_dynamic_payload(caught_name, as_name, body, thrown_names):
                 return False
             record_view_aliases = (
-                self._except_binding_record_view_alias_info(as_name, body)[0]
+                self._except_binding_record_view_alias_info(
+                    as_name,
+                    body,
+                    payload_field_allowed=self._zero_cost_payload_field_has_unique_user_exception(
+                        caught_name,
+                        thrown_names,
+                    ),
+                )[0]
                 if as_name
                 else set()
             )
@@ -1330,6 +1934,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 body,
                 current_func=current_func,
                 visiting=visiting,
+                skip_zero_cost_try_except=True,
             ):
                 if isinstance(nested, HirRaise):
                     if nested.expr is None:
@@ -1349,6 +1954,12 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                         continue
                     if self._is_user_exception_object_raise(nested):
                         continue
+                    if self._zero_cost_catch_new_exception_raise_supported(
+                        nested,
+                        current_func=current_func,
+                        visiting=visiting,
+                    ):
+                        continue
                     return False
                 if isinstance(nested, HirReturn):
                     if self._zero_cost_catch_return_is_supported(caught_name, as_name, body, thrown_names):
@@ -1356,6 +1967,10 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     return False
                 if isinstance(nested, HirTry):
                     if not self._nested_try_does_not_unwind_in_zero_cost_context(
+                        nested,
+                        current_func,
+                        visiting,
+                    ) and not self._nested_try_unwind_can_leave_zero_cost_catch_body(
                         nested,
                         current_func,
                         visiting,
@@ -1368,11 +1983,45 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     nested.type_annotation or nested.resolved_type
                 ):
                     return False
-                if self._stmt_uses_dynamic_exception_abi_call(nested):
+                if self._stmt_has_unwind_call_with_cleanup_temporary(nested, current_func, visiting):
+                    return False
+                if self._stmt_uses_dynamic_exception_abi_call(nested, allow_clean_vref_dispatch=True):
                     return False
                 if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
                     return False
         return True
+
+    def _stmt_has_unwind_call_with_cleanup_temporary(
+        self,
+        stmt,
+        current_func: HirFunction | None,
+        visiting: set[int],
+    ) -> bool:
+        for expr in self._stmt_expressions(stmt):
+            for node in self._walk_expressions(expr):
+                if not isinstance(node, HirCall):
+                    continue
+                resolved = self._call_target_function(node)
+                if not isinstance(resolved, HirFunction):
+                    continue
+                if current_func is not None and resolved is current_func:
+                    return True
+                if not self._function_may_unwind_in_zero_cost_context(resolved, visiting):
+                    continue
+                args = list(getattr(node, "args", []) or [])
+                kwargs = getattr(node, "kwargs", None) or {}
+                args.extend(kwargs.values())
+                if any(self._expr_creates_cleanup_temporary(arg) for arg in args):
+                    return True
+        return False
+
+    def _expr_creates_cleanup_temporary(self, expr: HirExpression) -> bool:
+        for node in self._walk_expressions(expr):
+            if isinstance(node, HirNewExpr):
+                return True
+            if isinstance(node, HirCall) and self._type_needs_cleanup(getattr(node, "resolved_type", None)):
+                return True
+        return False
 
     def _zero_cost_catch_binding_needs_dynamic_payload(
         self,
@@ -1383,7 +2032,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
     ) -> bool:
         if not as_name:
             return False
-        use_kind = self._except_binding_use_kind(as_name, body)
+        use_kind = self._except_binding_use_kind(as_name, body, caught_name, thrown_names)
         if use_kind is _ExceptBindingUseKind.UNUSED:
             return False
         if self._zero_cost_catch_payload_class_name(caught_name) is not None:
@@ -1421,8 +2070,21 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         ]
         return len(matching_user_exceptions) <= 1
 
-    def _except_binding_use_kind(self, name: str, body) -> _ExceptBindingUseKind:
-        record_view_aliases, ignored_invalid_aliases = self._except_binding_record_view_alias_info(name, body)
+    def _except_binding_use_kind(
+        self,
+        name: str,
+        body,
+        caught_name: str | None = None,
+        thrown_names: set[str] | None = None,
+    ) -> _ExceptBindingUseKind:
+        record_view_aliases, ignored_invalid_aliases = self._except_binding_record_view_alias_info(
+            name,
+            body,
+            payload_field_allowed=self._zero_cost_payload_field_has_unique_user_exception(
+                caught_name,
+                thrown_names,
+            ),
+        )
         use_kind = _ExceptBindingUseKind.UNUSED
         for stmt in self._walk_statements(body):
             if self._stmt_is_except_binding_current_reraise(stmt, name, record_view_aliases):
@@ -1452,7 +2114,13 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 use_kind = self._merge_except_binding_use_kinds(use_kind, expr_use_kind)
         return use_kind
 
-    def _except_binding_record_view_alias_info(self, name: str, body) -> tuple[set[str], set[str]]:
+    def _except_binding_record_view_alias_info(
+        self,
+        name: str,
+        body,
+        *,
+        payload_field_allowed: bool = False,
+    ) -> tuple[set[str], set[str]]:
         alias_sources, invalid_aliases = self._except_binding_record_view_alias_sources(name, body)
         aliases: set[str] = set()
         while True:
@@ -1467,8 +2135,14 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if not changed:
                 return (
                     (aliases, invalid_aliases)
-                    if self._except_binding_aliases_are_record_view_only(name, aliases, invalid_aliases, body)
-                    else (set(), set())
+                    if self._except_binding_aliases_are_record_view_only(
+                        name,
+                        aliases,
+                        invalid_aliases,
+                        body,
+                        payload_field_allowed=payload_field_allowed,
+                    )
+                    else (set(), aliases | invalid_aliases)
                 )
 
     def _except_binding_record_view_alias_sources(self, name: str, body) -> tuple[dict[str, str], set[str]]:
@@ -1482,7 +2156,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if source_name not in known_names:
                 continue
             if alias_name in sources:
-                invalid.add(alias_name)
+                sources[alias_name] = source_name
+                known_names.add(alias_name)
                 continue
             sources[alias_name] = source_name
             known_names.add(alias_name)
@@ -1496,8 +2171,16 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         aliases: set[str],
         invalid_aliases: set[str],
         body,
+        *,
+        payload_field_allowed: bool = False,
     ) -> bool:
         record_view_names = {name, *aliases}
+        allowed_use_kinds = {
+            _ExceptBindingUseKind.UNUSED,
+            _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+        }
+        if payload_field_allowed:
+            allowed_use_kinds.add(_ExceptBindingUseKind.PAYLOAD_FIELD)
         for stmt in self._walk_statements(body):
             if self._stmt_is_except_binding_current_reraise(stmt, name, aliases):
                 continue
@@ -1512,11 +2195,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if self._expr_references_names(expr, invalid_aliases):
                     return False
                 use_kind = self._expr_except_binding_use_kind(name, expr, aliases)
-                if use_kind not in {
-                    _ExceptBindingUseKind.UNUSED,
-                    _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
-                    _ExceptBindingUseKind.PAYLOAD_FIELD,
-                }:
+                if use_kind not in allowed_use_kinds:
                     return False
         return True
 
@@ -1625,6 +2304,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         record_view_names = {name}
         if record_view_aliases:
             record_view_names.update(record_view_aliases)
+        if self._expr_is_record_payload_none_check(record_view_names, expr):
+            return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
         if self._expr_is_except_binding_type_id_view(record_view_names, expr):
             return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
         if (
@@ -1649,31 +2330,173 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             and expr.name in _ZERO_COST_RECORD_ONLY_BINDING_FIELDS
         ):
             return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+        call_use_kind = self._expr_exception_record_view_call_use_kind(record_view_names, expr)
+        if call_use_kind is not _ExceptBindingUseKind.UNUSED:
+            return call_use_kind
         if isinstance(expr, HirNameRef) and expr.name in record_view_names:
             return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
-        if not is_dataclass(expr):
-            return _ExceptBindingUseKind.UNUSED
 
         use_kind = _ExceptBindingUseKind.UNUSED
-        for field in fields(expr):
-            if field.name in {"resolved_def", "resolved_func", "resolved_class", "scope"}:
-                continue
-            value = getattr(expr, field.name, None)
-            children: list[HirExpression] = []
-            if isinstance(value, HirExpression):
-                children.append(value)
-            elif isinstance(value, list):
-                children.extend(item for item in value if isinstance(item, HirExpression))
-            elif isinstance(value, dict):
-                children.extend(item for item in value.values() if isinstance(item, HirExpression))
-            elif isinstance(value, tuple):
-                children.extend(item for item in value if isinstance(item, HirExpression))
-            for child in children:
-                child_use_kind = self._expr_except_binding_use_kind(name, child, record_view_aliases)
-                if child_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
-                    return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
-                use_kind = self._merge_except_binding_use_kinds(use_kind, child_use_kind)
+        for child in direct_hir_children(expr):
+            child_use_kind = self._expr_except_binding_use_kind(name, child, record_view_aliases)
+            if child_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            use_kind = self._merge_except_binding_use_kinds(use_kind, child_use_kind)
         return use_kind
+
+    def _expr_exception_record_view_call_use_kind(
+        self,
+        record_view_names: set[str],
+        expr,
+        visiting: set[tuple[int, str]] | None = None,
+    ) -> _ExceptBindingUseKind:
+        if not isinstance(expr, HirCall):
+            return _ExceptBindingUseKind.UNUSED
+        if visiting is None:
+            visiting = set()
+        resolved = self._call_target_function(expr)
+        if not isinstance(resolved, HirFunction):
+            return _ExceptBindingUseKind.UNUSED
+        params = [
+            param for param in getattr(resolved, "params", [])
+            if not getattr(param, "is_args", False) and not getattr(param, "is_kwargs", False)
+        ]
+        receiver_offset = (
+            1
+            if params and getattr(params[0], "name", None) == "self" and len(params) == len(expr.args) + 1
+            else 0
+        )
+        use_kind = _ExceptBindingUseKind.UNUSED
+        for index, arg in enumerate(expr.args):
+            param_index = index + receiver_offset
+            if not self._expr_references_names(arg, record_view_names):
+                continue
+            if not isinstance(arg, HirNameRef) or arg.name not in record_view_names:
+                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            if param_index >= len(params):
+                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            param_use_kind = self._exception_record_param_use_kind(resolved, params[param_index], visiting=visiting)
+            if param_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            use_kind = self._merge_except_binding_use_kinds(use_kind, param_use_kind)
+        kwargs = expr.kwargs or {}
+        for name, arg in kwargs.items():
+            if not self._expr_references_names(arg, record_view_names):
+                continue
+            if not isinstance(arg, HirNameRef) or arg.name not in record_view_names:
+                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            param = next((param for param in params if param.name == name), None)
+            if param is None:
+                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            param_use_kind = self._exception_record_param_use_kind(resolved, param, visiting=visiting)
+            if param_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            use_kind = self._merge_except_binding_use_kinds(use_kind, param_use_kind)
+        return use_kind
+
+    def _exception_record_param_use_kind(
+        self,
+        func: HirFunction,
+        param,
+        visiting: set[tuple[int, str]] | None = None,
+    ) -> _ExceptBindingUseKind:
+        if not self._is_exception_record_type(param.type_annotation or getattr(param, "resolved_type", None)):
+            return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+        if visiting is None:
+            visiting = set()
+        key = (id(func), param.name)
+        if key in visiting:
+            return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+        visiting.add(key)
+        record_names = {param.name}
+        use_kind = _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+        try:
+            for stmt in self._walk_statements(func.body):
+                alias_name, source_name = self._except_binding_alias_pair(stmt)
+                if alias_name is not None and source_name in record_names:
+                    record_names.add(alias_name)
+                    continue
+                if isinstance(stmt, HirAssign):
+                    target = stmt.target
+                    if isinstance(target, HirNameRef) and target.name in record_names:
+                        return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                if isinstance(stmt, HirVarDecl) and stmt.name in record_names:
+                    return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                if isinstance(stmt, HirRaise) and self._expr_references_names(stmt.expr, record_names):
+                    return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                for stmt_expr in self._stmt_expressions(stmt):
+                    expr_use_kind = self._expr_exception_record_param_use_kind(
+                        record_names,
+                        stmt_expr,
+                        visiting=visiting,
+                    )
+                    if expr_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                        return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                    use_kind = self._merge_except_binding_use_kinds(use_kind, expr_use_kind)
+            return use_kind
+        finally:
+            visiting.remove(key)
+
+    def _expr_exception_record_param_use_kind(
+        self,
+        record_names: set[str],
+        expr,
+        visiting: set[tuple[int, str]] | None = None,
+    ) -> _ExceptBindingUseKind:
+        if expr is None or not isinstance(expr, HirExpression):
+            return _ExceptBindingUseKind.UNUSED
+        if self._expr_is_record_payload_none_check(record_names, expr):
+            return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+        if self._expr_is_except_binding_type_id_view(record_names, expr):
+            return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+        call_use_kind = self._expr_exception_record_view_call_use_kind(record_names, expr, visiting=visiting)
+        if call_use_kind is not _ExceptBindingUseKind.UNUSED:
+            return call_use_kind
+        if isinstance(expr, HirAttr) and isinstance(expr.obj, HirNameRef) and expr.obj.name in record_names:
+            if expr.name == "payload":
+                return _ExceptBindingUseKind.PAYLOAD_FIELD
+            if expr.name in _ZERO_COST_RECORD_ONLY_BINDING_FIELDS:
+                return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+            return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+        if isinstance(expr, HirNameRef) and expr.name in record_names:
+            return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+        use_kind = _ExceptBindingUseKind.UNUSED
+        for child in direct_hir_children(expr):
+            child_use_kind = self._expr_exception_record_param_use_kind(
+                record_names,
+                child,
+                visiting=visiting,
+            )
+            if child_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            use_kind = self._merge_except_binding_use_kinds(use_kind, child_use_kind)
+        return use_kind
+
+    def _is_exception_record_type(self, typ) -> bool:
+        typ = self._canonical_type(typ)
+        return isinstance(typ, HirUnresolvedType) and typ.name == "ExceptionRecord"
+
+    def _expr_is_record_payload_none_check(self, names: set[str], expr) -> bool:
+        if not isinstance(expr, HirBinOp) or expr.op not in {"==", "!="}:
+            return False
+        return (
+            self._expr_is_record_payload_attr(names, expr.left)
+            and self._expr_is_none_literal(expr.right)
+        ) or (
+            self._expr_is_none_literal(expr.left)
+            and self._expr_is_record_payload_attr(names, expr.right)
+        )
+
+    def _expr_is_record_payload_attr(self, names: set[str], expr) -> bool:
+        return (
+            isinstance(expr, HirAttr)
+            and isinstance(expr.obj, HirNameRef)
+            and expr.obj.name in names
+            and expr.name == "payload"
+        )
+
+    def _expr_is_none_literal(self, expr) -> bool:
+        return isinstance(expr, HirLiteral) and expr.value is None
 
     def _expr_is_except_binding_type_id_view(self, names: set[str], expr) -> bool:
         if isinstance(expr, HirTypeExpr):
@@ -1756,8 +2579,6 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return False
         if expr.callee.name not in getattr(self, "_class_fields", {}):
             return False
-        if expr.kwargs:
-            return False
         if not self._zero_cost_user_exception_ctor_is_trivial(getattr(expr, "resolved_ctor", None), visiting):
             return False
         return True
@@ -1767,23 +2588,127 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return True
         if visiting is None:
             visiting = set()
-        for stmt in self._walk_statements(getattr(ctor, "body", [])):
-            if isinstance(stmt, HirTry):
-                if self._try_finally_supports_zero_cost_normal_only(
-                    stmt,
-                    current_func=ctor,
-                    visiting=visiting,
-                ):
-                    continue
-                return False
-            if isinstance(stmt, (HirRaise, HirReturn, HirBreak, HirContinue)):
-                return False
-            if self._stmt_calls_explicit_exception_abi_function(stmt, ctor):
+        if id(ctor) in visiting:
+            return False
+        visiting.add(id(ctor))
+        try:
+            for stmt in self._walk_statements(getattr(ctor, "body", [])):
+                if isinstance(stmt, HirTry):
+                    if self._try_finally_supports_zero_cost_normal_only(
+                        stmt,
+                        current_func=ctor,
+                        visiting=visiting,
+                    ):
+                        continue
+                    return False
+                if isinstance(stmt, HirRaise):
+                    if self._zero_cost_raise_supported_in_user_exception_ctor(
+                        stmt,
+                        ctor,
+                        visiting,
+                    ):
+                        continue
+                    return False
+                if isinstance(stmt, (HirReturn, HirBreak, HirContinue)):
+                    return False
+                if self._stmt_calls_explicit_exception_abi_function(stmt, ctor):
+                    return False
+            return True
+        finally:
+            visiting.remove(id(ctor))
+
+    def _zero_cost_builtin_raise_has_cleanup_safe_message(self, stmt: HirRaise) -> bool:
+        expr = stmt.expr
+        if isinstance(expr, HirNameRef):
+            return expr.name in BUILTIN_EXCEPTIONS
+        if not isinstance(expr, HirCall) or not isinstance(expr.callee, HirNameRef):
+            return False
+        if expr.callee.name not in BUILTIN_EXCEPTIONS or expr.kwargs:
+            return False
+        if not expr.args:
+            return True
+        if len(expr.args) != 1:
+            return False
+        message_expr = expr.args[0]
+        for node in self._walk_expressions(message_expr):
+            if isinstance(node, HirCall):
                 return False
         return True
 
+    def _zero_cost_builtin_raise_supported_in_user_exception_ctor(
+        self,
+        stmt: HirRaise,
+        ctor: HirFunction | None,
+        visiting: set[int],
+    ) -> bool:
+        expr = stmt.expr
+        if isinstance(expr, HirNameRef):
+            return expr.name in BUILTIN_EXCEPTIONS
+        if not isinstance(expr, HirCall) or not isinstance(expr.callee, HirNameRef):
+            return False
+        if expr.callee.name not in BUILTIN_EXCEPTIONS or expr.kwargs:
+            return False
+        if not expr.args:
+            return True
+        if len(expr.args) != 1:
+            return False
+        message_expr = expr.args[0]
+        if self._expr_uses_dynamic_exception_abi_call(message_expr):
+            return False
+        if ctor is not None and self._expr_calls_explicit_exception_abi_function(message_expr, ctor):
+            return False
+        for node in self._walk_expressions(message_expr):
+            if not isinstance(node, HirCall):
+                continue
+            target = self._call_target_function(node)
+            if not isinstance(target, HirFunction):
+                return False
+            if not self._function_supports_zero_cost_fast_path(target):
+                return False
+        return True
+
+    def _zero_cost_raise_supported_in_user_exception_ctor(
+        self,
+        stmt: HirRaise,
+        ctor: HirFunction | None,
+        visiting: set[int],
+    ) -> bool:
+        if self._zero_cost_builtin_raise_supported_in_user_exception_ctor(stmt, ctor, visiting):
+            return True
+        if not self._is_user_exception_raise(stmt):
+            return False
+        expr = stmt.expr
+        if isinstance(expr, HirCall) and (
+            getattr(expr, "_runtime_kwarg_sources", None) or getattr(expr, "kw_unpack_args", None)
+        ):
+            return False
+        if isinstance(expr, HirCall):
+            for arg in [*expr.args, *(expr.kwargs or {}).values()]:
+                if self._expr_uses_dynamic_exception_abi_call(arg):
+                    return False
+                if ctor is not None and self._expr_calls_explicit_exception_abi_function(arg, ctor):
+                    return False
+        return self._raise_supports_zero_cost_fast_path(stmt, visiting=visiting)
+
     def _zero_cost_expr_is_call_free(self, expr) -> bool:
         return not any(isinstance(node, HirCall) for node in self._walk_expressions(expr))
+
+    def _var_decl_supports_zero_cost_fast_path(
+        self,
+        stmt: HirVarDecl,
+        current_func: HirFunction | None,
+    ) -> bool:
+        typ = stmt.type_annotation or stmt.resolved_type
+        if self._type_supports_zero_cost_fast_path(typ):
+            return True
+        if not isinstance(current_func, HirFunction):
+            return False
+        typ = self._canonical_type(typ)
+        if not isinstance(typ, (HirListType, HirDictType, HirSetType)):
+            return False
+        if self._type_contains_explicit_dynamic_exception_abi(typ):
+            return False
+        return self._function_signature_supports_no_unwind_container_fast_path(current_func)
 
     def _try_finally_supports_zero_cost_normal_only(
         self,
@@ -1791,7 +2716,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         current_func: HirFunction | None = None,
         visiting: set[int] | None = None,
     ) -> bool:
-        current_func = current_func or getattr(self, "_current_func", None)
+        current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
         if current_func is not None and not self._uses_zero_cost_exceptions(current_func):
             return False
         if stmt.except_clauses or not getattr(stmt, "finally_body", None):
@@ -1828,11 +2753,19 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     visiting,
                 ):
                     continue
+                if self._nested_try_has_supported_return_control_flow(
+                    nested,
+                    current_func,
+                    visiting,
+                ):
+                    saw_return = True
+                    continue
                 return False
             if isinstance(nested, (HirRaise, HirReturn, HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
                 return False
-            if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
-                nested.type_annotation or nested.resolved_type
+            if isinstance(nested, HirVarDecl) and not self._var_decl_supports_zero_cost_fast_path(
+                nested,
+                current_func,
             ):
                 return False
             if (
@@ -1848,7 +2781,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         current_func: HirFunction | None = None,
         visiting: set[int] | None = None,
     ) -> bool:
-        current_func = current_func or getattr(self, "_current_func", None)
+        current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
         if current_func is not None and not self._uses_zero_cost_exceptions(current_func):
             return False
         if stmt.except_clauses or not getattr(stmt, "finally_body", None):
@@ -1866,6 +2799,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             allow_loop_exit=finally_body_loop_exits,
             allow_calls=True,
             visiting=visiting,
+            current_func=current_func,
         ):
             return False
         if (
@@ -1900,11 +2834,19 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     visiting,
                 ):
                     continue
+                if self._nested_try_can_unwind_through_zero_cost_finally_scan(
+                    nested,
+                    current_func,
+                    visiting,
+                ):
+                    saw_unwind_source = True
+                    continue
                 return False
             if isinstance(nested, (HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
                 return False
-            if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
-                nested.type_annotation or nested.resolved_type
+            if isinstance(nested, HirVarDecl) and not self._var_decl_supports_zero_cost_fast_path(
+                nested,
+                current_func,
             ):
                 return False
             if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
@@ -1943,7 +2885,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         current_func: HirFunction | None = None,
         visiting: set[int] | None = None,
     ) -> bool:
-        current_func = current_func or getattr(self, "_current_func", None)
+        current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
         if current_func is not None and not self._uses_zero_cost_exceptions(current_func):
             return False
         if stmt.except_clauses or not getattr(stmt, "finally_body", None):
@@ -1958,36 +2900,12 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             allow_nested_non_unwinding_try=True,
         ):
             return False
-        saw_return = False
-        for nested in self._walk_statements_skipping_supported_nested_try(
+        supported, saw_return = self._try_finally_return_body_supports_zero_cost(
             stmt.body,
-            current_func=current_func,
-            visiting=visiting,
-        ):
-            if nested is stmt:
-                continue
-            if isinstance(nested, HirReturn):
-                if self._stmt_contains_call_expr(nested) and not self._stmt_calls_only_zero_cost_direct_functions(nested):
-                    return False
-                saw_return = True
-                continue
-            if isinstance(nested, HirTry):
-                if self._nested_try_can_be_skipped_in_zero_cost_finally_scan(
-                    nested,
-                    current_func,
-                    visiting,
-                ):
-                    continue
-                return False
-            if isinstance(nested, (HirRaise, HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
-                return False
-            if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
-                nested.type_annotation or nested.resolved_type
-            ):
-                return False
-            if self._stmt_contains_call_expr(nested):
-                return False
-        return saw_return
+            current_func,
+            visiting,
+        )
+        return supported and saw_return
 
     def _try_finally_supports_zero_cost_loop_exit_cleanup(
         self,
@@ -1995,7 +2913,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         current_func: HirFunction | None = None,
         visiting: set[int] | None = None,
     ) -> bool:
-        current_func = current_func or getattr(self, "_current_func", None)
+        current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
         if current_func is not None and not self._uses_zero_cost_exceptions(current_func):
             return False
         if stmt.except_clauses or not getattr(stmt, "finally_body", None):
@@ -2008,36 +2926,157 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             allow_nested_non_unwinding_try=True,
         ):
             return False
-        saw_loop_exit = False
-        for nested in self._walk_statements_skipping_supported_nested_try(
+        supported, saw_loop_exit = self._try_finally_loop_exit_body_supports_zero_cost(
             stmt.body,
-            current_func=current_func,
-            visiting=visiting,
-        ):
-            if nested is stmt:
+            current_func,
+            visiting,
+        )
+        return supported and saw_loop_exit
+
+    def _try_finally_return_body_supports_zero_cost(
+        self,
+        body,
+        current_func: HirFunction | None,
+        visiting: set[int] | None,
+    ) -> tuple[bool, bool]:
+        saw_return = False
+        clean_callable_names = self._clean_callable_param_names(current_func)
+        for nested in body:
+            if isinstance(nested, HirReturn):
+                if self._stmt_contains_call_expr(nested) and not self._stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
+                    nested,
+                    current_func=current_func,
+                    clean_callable_names=clean_callable_names,
+                ):
+                    return False, saw_return
+                saw_return = True
                 continue
+            if isinstance(nested, HirTry):
+                if self._nested_try_can_be_skipped_in_zero_cost_finally_scan(nested, current_func, visiting):
+                    continue
+                if self._nested_try_has_supported_return_control_flow(nested, current_func, visiting):
+                    saw_return = True
+                    continue
+                return False, saw_return
+            if isinstance(nested, HirIf):
+                supported, branch_saw = self._try_finally_return_body_supports_zero_cost(
+                    nested.then_body,
+                    current_func,
+                    visiting,
+                )
+                if not supported:
+                    return False, saw_return
+                saw_return = saw_return or branch_saw
+                for _, elif_body in nested.elif_clauses:
+                    supported, branch_saw = self._try_finally_return_body_supports_zero_cost(
+                        elif_body,
+                        current_func,
+                        visiting,
+                    )
+                    if not supported:
+                        return False, saw_return
+                    saw_return = saw_return or branch_saw
+                if nested.else_body:
+                    supported, branch_saw = self._try_finally_return_body_supports_zero_cost(
+                        nested.else_body,
+                        current_func,
+                        visiting,
+                    )
+                    if not supported:
+                        return False, saw_return
+                    saw_return = saw_return or branch_saw
+                continue
+            if isinstance(nested, HirMatch):
+                for case in nested.cases:
+                    supported, branch_saw = self._try_finally_return_body_supports_zero_cost(
+                        case.body,
+                        current_func,
+                        visiting,
+                    )
+                    if not supported:
+                        return False, saw_return
+                    saw_return = saw_return or branch_saw
+                continue
+            if isinstance(nested, (HirRaise, HirBreak, HirContinue, HirFor, HirWhile, HirFunction)):
+                return False, saw_return
+            if isinstance(nested, HirVarDecl) and not self._var_decl_supports_zero_cost_fast_path(
+                nested,
+                current_func,
+            ):
+                return False, saw_return
+            if self._stmt_contains_call_expr(nested):
+                return False, saw_return
+        return True, saw_return
+
+    def _try_finally_loop_exit_body_supports_zero_cost(
+        self,
+        body,
+        current_func: HirFunction | None,
+        visiting: set[int] | None,
+    ) -> tuple[bool, bool]:
+        saw_loop_exit = False
+        for nested in body:
             if isinstance(nested, (HirBreak, HirContinue)):
                 saw_loop_exit = True
                 continue
             if isinstance(nested, HirTry):
-                if self._nested_try_can_be_skipped_in_zero_cost_finally_scan(
-                    nested,
+                if self._nested_try_can_be_skipped_in_zero_cost_finally_scan(nested, current_func, visiting):
+                    continue
+                if self._nested_try_has_supported_loop_exit_control_flow(nested, current_func, visiting):
+                    saw_loop_exit = True
+                    continue
+                return False, saw_loop_exit
+            if isinstance(nested, HirIf):
+                supported, branch_saw = self._try_finally_loop_exit_body_supports_zero_cost(
+                    nested.then_body,
                     current_func,
                     visiting,
-                ):
-                    continue
-                return False
+                )
+                if not supported:
+                    return False, saw_loop_exit
+                saw_loop_exit = saw_loop_exit or branch_saw
+                for _, elif_body in nested.elif_clauses:
+                    supported, branch_saw = self._try_finally_loop_exit_body_supports_zero_cost(
+                        elif_body,
+                        current_func,
+                        visiting,
+                    )
+                    if not supported:
+                        return False, saw_loop_exit
+                    saw_loop_exit = saw_loop_exit or branch_saw
+                if nested.else_body:
+                    supported, branch_saw = self._try_finally_loop_exit_body_supports_zero_cost(
+                        nested.else_body,
+                        current_func,
+                        visiting,
+                    )
+                    if not supported:
+                        return False, saw_loop_exit
+                    saw_loop_exit = saw_loop_exit or branch_saw
+                continue
+            if isinstance(nested, HirMatch):
+                for case in nested.cases:
+                    supported, branch_saw = self._try_finally_loop_exit_body_supports_zero_cost(
+                        case.body,
+                        current_func,
+                        visiting,
+                    )
+                    if not supported:
+                        return False, saw_loop_exit
+                    saw_loop_exit = saw_loop_exit or branch_saw
+                continue
             if isinstance(nested, (HirRaise, HirReturn, HirFor, HirWhile, HirFunction)):
-                return False
-            if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
-                nested.type_annotation or nested.resolved_type
+                return False, saw_loop_exit
+            if isinstance(nested, HirVarDecl) and not self._var_decl_supports_zero_cost_fast_path(
+                nested,
+                current_func,
             ):
-                return False
+                return False, saw_loop_exit
             if self._stmt_contains_call_expr(nested):
                 if self._stmt_calls_only_zero_cost_direct_functions(nested):
                     continue
-                return False
-        return saw_loop_exit
+                return False, saw_loop_exit
+        return True, saw_loop_exit
 
     def _finally_body_supports_zero_cost_cleanup(
         self,
@@ -2053,7 +3092,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
     ) -> bool:
         if visiting is None:
             visiting = set()
-        current_func = current_func or getattr(self, "_current_func", None)
+        current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
+        clean_callable_names = self._clean_callable_param_names(current_func)
         walker = (
             self._walk_statements_skipping_supported_nested_try(
                 body,
@@ -2068,7 +3108,11 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if not allow_return:
                     return False
                 if self._stmt_contains_call_expr(nested) and not (
-                    allow_calls and self._stmt_calls_only_zero_cost_direct_functions(nested)
+                    allow_calls and self._stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
+                        nested,
+                        current_func=current_func,
+                        clean_callable_names=clean_callable_names,
+                    )
                 ):
                     return False
                 continue
@@ -2093,12 +3137,17 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 return False
             if isinstance(nested, (HirFor, HirWhile, HirFunction)):
                 return False
-            if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
-                nested.type_annotation or nested.resolved_type
+            if isinstance(nested, HirVarDecl) and not self._var_decl_supports_zero_cost_fast_path(
+                nested,
+                current_func,
             ):
                 return False
             if self._stmt_contains_call_expr(nested):
-                if allow_calls and self._stmt_calls_only_zero_cost_direct_functions(nested):
+                if allow_calls and self._stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
+                    nested,
+                    current_func=current_func,
+                    clean_callable_names=clean_callable_names,
+                ):
                     continue
                 return False
         return True
@@ -2109,6 +3158,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         *,
         current_func: HirFunction | None,
         visiting: set[int] | None,
+        skip_zero_cost_try_except: bool = False,
     ):
         for stmt in body:
             yield stmt
@@ -2117,6 +3167,17 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     stmt,
                     current_func,
                     visiting,
+                ):
+                    continue
+                if (
+                    skip_zero_cost_try_except
+                    and not getattr(stmt, "finally_body", None)
+                    and getattr(stmt, "except_clauses", None)
+                    and self._try_supports_zero_cost_fast_path(
+                        stmt,
+                        current_func=current_func,
+                        visiting=visiting,
+                    )
                 ):
                     continue
                 yield from self._walk_statements(stmt.body)
@@ -2128,18 +3189,21 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     stmt.then_body,
                     current_func=current_func,
                     visiting=visiting,
+                    skip_zero_cost_try_except=skip_zero_cost_try_except,
                 )
                 for _, elif_body in stmt.elif_clauses:
                     yield from self._walk_statements_skipping_supported_nested_try(
                         elif_body,
                         current_func=current_func,
                         visiting=visiting,
+                        skip_zero_cost_try_except=skip_zero_cost_try_except,
                     )
                 if stmt.else_body:
                     yield from self._walk_statements_skipping_supported_nested_try(
                         stmt.else_body,
                         current_func=current_func,
                         visiting=visiting,
+                        skip_zero_cost_try_except=skip_zero_cost_try_except,
                     )
             elif isinstance(stmt, HirMatch):
                 for case in stmt.cases:
@@ -2147,6 +3211,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                         case.body,
                         current_func=current_func,
                         visiting=visiting,
+                        skip_zero_cost_try_except=skip_zero_cost_try_except,
                     )
             elif isinstance(stmt, HirWhile):
                 yield from self._walk_statements(stmt.body)
@@ -2170,6 +3235,75 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             current_func,
             visiting or set(),
         )
+
+    def _nested_try_can_unwind_through_zero_cost_finally_scan(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction | None,
+        visiting: set[int] | None,
+    ) -> bool:
+        if current_func is None:
+            return False
+        if any(
+            isinstance(nested, (HirReturn, HirBreak, HirContinue))
+            for nested in self._walk_statements([stmt])
+            if nested is not stmt
+        ):
+            return False
+        thrown_names = self._try_unwind_exception_names_in_zero_cost_context(
+            stmt,
+            current_func,
+            visiting or set(),
+        )
+        return thrown_names is not None and bool(thrown_names)
+
+    def _nested_try_has_supported_return_control_flow(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction | None,
+        visiting: set[int] | None,
+    ) -> bool:
+        if not self._nested_try_does_not_unwind_in_zero_cost_context(
+            stmt,
+            current_func,
+            visiting or set(),
+        ):
+            return False
+        saw_return = False
+        for nested in self._walk_statements([stmt]):
+            if nested is stmt:
+                continue
+            if isinstance(nested, HirReturn):
+                if self._stmt_contains_call_expr(nested) and not self._stmt_calls_only_zero_cost_direct_functions(nested):
+                    return False
+                saw_return = True
+                continue
+            if isinstance(nested, (HirBreak, HirContinue)):
+                return False
+        return saw_return
+
+    def _nested_try_has_supported_loop_exit_control_flow(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction | None,
+        visiting: set[int] | None,
+    ) -> bool:
+        if not self._nested_try_does_not_unwind_in_zero_cost_context(
+            stmt,
+            current_func,
+            visiting or set(),
+        ):
+            return False
+        saw_loop_exit = False
+        for nested in self._walk_statements([stmt]):
+            if nested is stmt:
+                continue
+            if isinstance(nested, (HirBreak, HirContinue)):
+                saw_loop_exit = True
+                continue
+            if isinstance(nested, HirReturn):
+                return False
+        return saw_loop_exit
 
     def _finally_body_contains_call(self, body) -> bool:
         return any(
@@ -2214,6 +3348,33 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     return False
                 if function_uses_exception_abi(resolved) and not self._function_supports_zero_cost_fast_path(resolved):
                     return False
+        return saw_call
+
+    def _stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
+        self,
+        stmt,
+        *,
+        current_func: HirFunction | None,
+        clean_callable_names: set[str],
+    ) -> bool:
+        saw_call = False
+        for expr in self._stmt_expressions(stmt):
+            for node in self._walk_expressions(expr):
+                if not isinstance(node, HirCall):
+                    continue
+                saw_call = True
+                if self._expr_uses_vref_dynamic_method_call(node, allow_clean_dispatch=True):
+                    return False
+                resolved = self._call_target_function(node)
+                if isinstance(resolved, HirFunction):
+                    if function_uses_exception_abi(resolved) and not self._function_supports_zero_cost_fast_path(resolved):
+                        return False
+                    continue
+                callee = getattr(node, "callee", None)
+                callee_type = self._canonical_type(getattr(callee, "resolved_type", None))
+                if isinstance(callee_type, HirFuncType) and self._expr_is_clean_callable_value(callee, clean_callable_names):
+                    continue
+                return False
         return saw_call
 
     def _stmt_calls_only_zero_cost_no_unwind_functions(self, stmt, visiting: set[int] | None = None) -> bool:
@@ -2299,6 +3460,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         after_block, cleanup_block, landing_pad, region, handles_override, parent_unwind_label = (
             self._build_zero_cost_finally_cleanup_region(stmt.finally_body, region_name=region_name)
         )
+        initial_cleanup_vars = list(self._cleanup_vars)
+        outgoing_cleanup_vars = initial_cleanup_vars
 
         frame = {"body": stmt.finally_body}
         self._finally_stack.append(frame)
@@ -2310,6 +3473,12 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                         break
                     self._lower_stmt(s)
             finally:
+                current_cleanup_vars = list(self._cleanup_vars)
+                outgoing_cleanup_vars = (
+                    current_cleanup_vars
+                    if len(current_cleanup_vars) >= len(initial_cleanup_vars)
+                    else initial_cleanup_vars
+                )
                 self._leave_scope()
                 popped = self._finally_stack.pop()
                 if popped is not frame:
@@ -2342,6 +3511,10 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if popped_pending is not pending_exception:
             raise RuntimeError("zero-cost finally pending exception stack was unbalanced")
         if self._current_block.terminator is None:
+            self._emit_zero_cost_finally_outgoing_function_cleanup(
+                parent_unwind_label,
+                outgoing_cleanup_vars,
+            )
             if isinstance(pending_exception, MirCatchLandingSequence):
                 self._current_block.terminator = MirRethrowTerminator(
                     caught_exception=pending_exception.caught_exception,
@@ -2372,6 +3545,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         after_block, cleanup_block, landing_pad, region, handles_override, parent_unwind_label = (
             self._build_zero_cost_finally_cleanup_region(stmt.finally_body, region_name="zero_finally")
         )
+        initial_cleanup_vars = list(self._cleanup_vars)
+        outgoing_cleanup_vars = initial_cleanup_vars
 
         with self._zero_cost_eh_region(region):
             self._enter_scope()
@@ -2381,6 +3556,12 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                         break
                     self._lower_stmt(s)
             finally:
+                current_cleanup_vars = list(self._cleanup_vars)
+                outgoing_cleanup_vars = (
+                    current_cleanup_vars
+                    if len(current_cleanup_vars) >= len(initial_cleanup_vars)
+                    else initial_cleanup_vars
+                )
                 self._leave_scope()
 
         if self._current_block.terminator is None:
@@ -2430,6 +3611,10 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if popped_pending is not pending_exception:
             raise RuntimeError("zero-cost finally pending exception stack was unbalanced")
         if self._current_block.terminator is None:
+            self._emit_zero_cost_finally_outgoing_function_cleanup(
+                parent_unwind_label,
+                outgoing_cleanup_vars,
+            )
             if isinstance(pending_exception, MirCatchLandingSequence):
                 self._current_block.terminator = MirRethrowTerminator(
                     caught_exception=pending_exception.caught_exception,
@@ -2438,6 +3623,21 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             else:
                 self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
         self._current_block = after_block
+
+    def _emit_zero_cost_finally_outgoing_function_cleanup(
+        self,
+        parent_unwind_label: str | None,
+        cleanup_vars,
+    ) -> None:
+        if parent_unwind_label is not None:
+            return
+        saved_cleanup_vars = self._cleanup_vars
+        self._cleanup_vars = cleanup_vars
+        try:
+            self._emit_cleanup_range(0, len(self._cleanup_vars))
+        finally:
+            self._cleanup_vars = saved_cleanup_vars
+        self._emit_constructor_initialized_fields_cleanup()
 
     def _build_zero_cost_finally_call_override_region(
         self,
@@ -2601,20 +3801,135 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             payload=payload,
         )
 
+    def _build_zero_cost_catch_cleanup_layout(
+        self,
+        cleanup_class_name: str | None,
+        landing_sequence: MirCatchLandingSequence,
+        *,
+        name_prefix: str,
+    ) -> MirCatchCleanupLayout:
+        """Create the unwind cleanup for calls emitted inside a catch body."""
+
+        mf = self._current_func
+        outer_unwind_label = self._active_zero_cost_unwind_label()
+        cleanup_block = mf.new_block(f"{name_prefix}_catch_cleanup_landing")
+        landing_pad = MirLandingPad(
+            label=cleanup_block.label,
+            cleanup=True,
+            catches=[] if outer_unwind_label is None else [
+                MirCatchClause(type_name=None, type_id=None, target_label=cleanup_block.label)
+            ],
+        )
+        landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
+        mf.locals.append(landing_pad.result)
+        if mf.personality is None:
+            mf.personality = DEFAULT_EH_PERSONALITY
+        mf.landing_blocks[cleanup_block.label] = landing_pad
+        region = MirEHRegion(name=f"{name_prefix}_catch_cleanup", landing_pad=landing_pad)
+        mf.eh_regions.append(region)
+
+        previous_block = self._current_block
+        self._current_block = cleanup_block
+        if outer_unwind_label is None:
+            self._emit_zero_cost_catch_consumed_cleanup(cleanup_class_name, landing_sequence)
+            self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
+            self._current_block = previous_block
+            return MirCatchCleanupLayout(
+                region=region,
+                landing_block=cleanup_block,
+                landing_pad=landing_pad,
+            )
+
+        caught_exception = mf.new_var(f"{cleanup_block.label}_exception")
+        caught_exception.type = HirUrefType()
+        type_id = mf.new_var(f"{cleanup_block.label}_type")
+        type_id.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        message_ptr = mf.new_var(f"{cleanup_block.label}_message_ptr")
+        message_ptr.type = HirUrefType()
+        message_len = mf.new_var(f"{cleanup_block.label}_message_len")
+        message_len.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        payload = mf.new_var(f"{cleanup_block.label}_payload")
+        payload.type = HirUrefType()
+        cleanup_block.instructions.extend([
+            MirBeginCatchInstr(landing_pad=landing_pad.result, dest=caught_exception),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.TYPE_ID,
+                dest=type_id,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.MESSAGE_PTR,
+                dest=message_ptr,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.MESSAGE_LEN,
+                dest=message_len,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.PAYLOAD,
+                dest=payload,
+            ),
+        ])
+        message = mf.new_var(f"{cleanup_block.label}_message")
+        message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        cleanup_block.instructions.append(MirBuildStrValueInstr(
+            ptr=message_ptr,
+            length=message_len,
+            dest=message,
+        ))
+        thrown_object = self._build_zero_cost_exception_object_from_values(
+            exception_state_values(
+                type_id=type_id,
+                message=message,
+                payload=payload,
+                payload_class_name=None,
+            ),
+            f"{cleanup_block.label}_rethrow",
+        )
+        self._current_block.instructions.append(MirEndCatchInstr())
+        self._emit_zero_cost_catch_consumed_cleanup(cleanup_class_name, landing_sequence)
+        self._current_block.terminator = MirThrowTerminator(
+            exception_object=thrown_object.object,
+            unwind_label=outer_unwind_label,
+        )
+        self._current_block = previous_block
+        return MirCatchCleanupLayout(
+            region=region,
+            landing_block=cleanup_block,
+            landing_pad=landing_pad,
+        )
+
     def _lower_zero_cost_try(self, stmt: HirTry) -> None:
         mf = self._current_func
         catch_names = tuple(f"{index}_{caught_name or 'all'}" for index, (caught_name, _, _) in enumerate(stmt.except_clauses))
-        catch_labels = tuple(f"zero_try_catch_{name}" for name in catch_names)
+        name_prefix = self._zero_cost_try_layout_name_prefix(mf, catch_names)
+        catch_labels = tuple(f"{name_prefix}_catch_{name}" for name in catch_names)
         catches = self._zero_cost_catch_clauses(stmt.except_clauses, list(catch_labels))
         thrown_names = self._zero_cost_try_body_thrown_names(stmt, self._current_func)
         layout = build_try_catch_layout(
             mf,
-            name_prefix="zero_try",
+            name_prefix=name_prefix,
             catch_names=catch_names,
             catches=catches,
         )
+        catch_cleanup_label = self._active_zero_cost_catch_cleanup_label()
+        if catch_cleanup_label is not None:
+            layout.unmatched_block.terminator = MirRethrowTerminator(
+                caught_exception=layout.landing_sequence.caught_exception,
+                unwind_label=catch_cleanup_label,
+            )
+        else:
+            outer_unwind_label = self._active_zero_cost_unwind_label()
+            if outer_unwind_label is not None:
+                layout.unmatched_block.terminator = MirRethrowTerminator(
+                    caught_exception=layout.landing_sequence.caught_exception,
+                    unwind_label=outer_unwind_label,
+                )
 
-        with self._zero_cost_eh_region(layout.region):
+        def lower_try_body() -> None:
             self._enter_scope()
             try:
                 for s in stmt.body:
@@ -2624,6 +3939,13 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             finally:
                 self._leave_scope()
 
+        with self._zero_cost_eh_region(layout.region):
+            if self._zero_cost_catch_cleanup_stack:
+                with self._without_zero_cost_catch_body_consumption():
+                    lower_try_body()
+            else:
+                lower_try_body()
+
         if self._current_block.terminator is None:
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR,
@@ -2632,10 +3954,15 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
 
         except_decls = getattr(stmt, "_except_decls", [])
         old_bindings: list[tuple[str, MirVar | None]] = []
-        catch_cleanup = build_catch_cleanup_layout(mf, name_prefix="zero_try")
         for index, (catch_block, (caught_name, as_name, body)) in enumerate(zip(layout.catch_blocks, stmt.except_clauses)):
             self._current_block = catch_block
             except_decl = except_decls[index] if index < len(except_decls) else None
+            cleanup_class_name = self._zero_cost_catch_cleanup_class_name(caught_name, thrown_names)
+            catch_cleanup = self._build_zero_cost_catch_cleanup_layout(
+                cleanup_class_name,
+                layout.landing_sequence,
+                name_prefix=f"zero_try_{index}",
+            )
             if as_name:
                 old_bindings.append((as_name, self._var_map.get(as_name)))
                 self._bind_zero_cost_exception_record_as_name(
@@ -2645,11 +3972,18 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 )
             self._except_exception_type_stack.append(layout.landing_sequence)
             self._except_exception_payload_class_stack.append(
-                self._zero_cost_catch_cleanup_class_name(caught_name, thrown_names)
+                cleanup_class_name
             )
             self._except_exception_decl_stack.append(except_decl if as_name else None)
             self._except_record_view_alias_stack.append(
-                self._except_binding_record_view_alias_info(as_name, body)[0]
+                self._except_binding_record_view_alias_info(
+                    as_name,
+                    body,
+                    payload_field_allowed=self._zero_cost_payload_field_has_unique_user_exception(
+                        caught_name,
+                        thrown_names,
+                    ),
+                )[0]
                 if as_name
                 else set()
             )
@@ -2671,7 +4005,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 self._zero_cost_catch_cleanup_stack.pop()
             if self._current_block.terminator is None:
                 self._emit_zero_cost_catch_consumed_cleanup(
-                    self._zero_cost_catch_cleanup_class_name(caught_name, thrown_names),
+                    cleanup_class_name,
                     layout.landing_sequence,
                 )
                 self._current_block.terminator = MirInstr(
@@ -2686,6 +4020,17 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     self._var_map[name] = old_binding
 
         self._current_block = layout.after_block
+
+    def _zero_cost_try_layout_name_prefix(self, mf: MirFunction, catch_names: tuple[str, ...]) -> str:
+        base = "zero_try"
+        if not any(f"{base}_catch_{name}" in mf.blocks for name in catch_names):
+            return base
+        candidate = base
+        index = 1
+        while any(f"{candidate}_catch_{name}" in mf.blocks for name in catch_names):
+            candidate = f"{base}_{index}"
+            index += 1
+        return candidate
 
     def _bind_zero_cost_exception_record_as_name(self, as_name: str, except_decl, landing_sequence) -> None:
         caught_name = getattr(
@@ -2986,8 +4331,32 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         self._emit_exception_transfer(self._exc_state, emit_pending_destructors=True)
 
     def _emit_zero_cost_current_exception_rethrow(self) -> None:
-        unwind_label = self._outer_zero_cost_unwind_label()
-        caught = self._zero_cost_catch_sequence_stack[-1].caught_exception
+        unwind_label = self._active_zero_cost_unwind_label()
+        sequence = self._zero_cost_catch_sequence_stack[-1]
+        if unwind_label is not None and unwind_label != "main_uncaught_landing":
+            message = self._current_func.new_var("current_rethrow_message")
+            message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+            self._current_block.instructions.append(MirBuildStrValueInstr(
+                ptr=sequence.message_ptr,
+                length=sequence.message_len,
+                dest=message,
+            ))
+            thrown_object = self._build_zero_cost_exception_object_from_values(
+                exception_state_values(
+                    type_id=sequence.type_id,
+                    message=message,
+                    payload=sequence.payload,
+                    payload_class_name=None,
+                ),
+                "current_rethrow",
+            )
+            self._current_block.instructions.append(MirEndCatchInstr())
+            self._current_block.terminator = MirThrowTerminator(
+                exception_object=thrown_object.object,
+                unwind_label=unwind_label,
+            )
+            return
+        caught = sequence.caught_exception
         self._current_block.terminator = MirRethrowTerminator(
             caught_exception=caught,
             unwind_label=unwind_label,
@@ -3186,6 +4555,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
     def _emit_current_scope_cleanups_for_exception(self) -> None:
         start = self._scope_stack[-1] if self._scope_stack else 0
         self._emit_cleanup_range(start, len(self._cleanup_vars))
+        previous = getattr(self._current_block, "_cleanup_emitted_start", None)
+        self._current_block._cleanup_emitted_start = start if previous is None else min(previous, start)
 
     def _emit_try_finally_uncaught_propagation(
         self,
@@ -3833,6 +5204,16 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             isinstance(expr, HirNameRef)
             and expr.name not in BUILTIN_EXCEPTIONS
             and expr.name in getattr(self, "_class_fields", {})
+        )
+
+    def _is_builtin_exception_raise(self, stmt: HirRaise) -> bool:
+        expr = stmt.expr
+        if isinstance(expr, HirNameRef):
+            return expr.name in BUILTIN_EXCEPTIONS
+        return (
+            isinstance(expr, HirCall)
+            and isinstance(expr.callee, HirNameRef)
+            and expr.callee.name in BUILTIN_EXCEPTIONS
         )
 
     def _is_user_exception_object_raise(self, stmt: HirRaise) -> bool:

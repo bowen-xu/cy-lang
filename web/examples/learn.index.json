@@ -220,13 +220,14 @@
         {
           "markdown": "language/protocols.md",
           "title": "Protocol 和 vref",
-          "summary": "了解结构化接口约束，以及显式动态引用 vref[T] 的使用方式。",
+          "summary": "了解 class 接口表面、Protocol marker、ellipsis slot，以及 vref[T] 的 vtable 派发方式。",
           "guideSection": "Protocol 和 vref",
           "code": "language/protocols.cy",
           "concepts": [
-            "protocol 描述一组结构化方法要求。",
-            "满足 protocol 的 class 不一定需要名义继承它。",
-            "vref[T] 是非拥有的动态引用，方法调用通过 T 的接口表面派发。"
+            "class 的方法集合同时定义名义类型和接口表面。",
+            "ellipsis 方法声明 vtable slot；缺省调用会进入 trap。",
+            "Protocol marker 把接口升级为编译期强制检查。",
+            "普通 T 注解是静态约束，vref[T] 才是动态引用 storage。"
           ]
         },
         {

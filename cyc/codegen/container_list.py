@@ -28,15 +28,22 @@ class ListContainerCodegenMixin:
 
         if instr.opcode == Opcode.LIST_NEW:
             elem_type = meta.get("elem_type")
-            llvm_elem_type = self._llvm_type(elem_type)
+            elem_callable_clean = meta.get("elem_callable_abi") == "clean"
+            llvm_elem_type = self._llvm_list_elem_type(elem_type, clean_callable=elem_callable_clean)
             create = self._llvm_module.get_global("cy_list_create")
             list_ptr = self._builder.call(create, [
                 ll.Constant(self._int64, self._abi_sizeof(llvm_elem_type)),
             ], name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, list_ptr)
+            instr.dest.list_elem_callable_abi = meta.get("elem_callable_abi")
             for value_var in meta.get("values", []):
                 value = self._get_operand(MirOperand(kind="var", value=value_var))
-                value = self._retain_value_for_container_boundary(value, elem_type, value_var)
+                value = self._retain_value_for_container_boundary(
+                    value,
+                    elem_type,
+                    value_var,
+                    clean_callable=elem_callable_clean,
+                )
                 self._emit_list_append(list_ptr, value, llvm_elem_type)
             return True
 
@@ -65,7 +72,12 @@ class ListContainerCodegenMixin:
             idx = self._coerce_index_to_i64(self._get_operand(MirOperand(kind="var", value=meta.get("index"))))
             fn = self._llvm_module.get_global("cy_list_get_ref")
             raw = self._builder.call(fn, [list_ptr, idx], name="list_elem_raw")
-            elem_ptr_type = ll.PointerType(self._llvm_type(meta.get("elem_type")))
+            elem_ptr_type = ll.PointerType(
+                self._llvm_list_elem_type(
+                    meta.get("elem_type"),
+                    clean_callable=meta.get("elem_callable_abi") == "clean",
+                )
+            )
             self._bind_mir_var(instr.dest, self._builder.bitcast(raw, elem_ptr_type, name=instr.dest.name.strip("%")))
             return True
 
@@ -160,12 +172,24 @@ class ListContainerCodegenMixin:
         fn = self._llvm_module.get_global("cy_list_append")
         self._builder.call(fn, [list_ptr, erased])
 
-    def _retain_value_for_container_boundary(self, value: ll.Value, hir_type, source_var=None) -> ll.Value:
+    def _llvm_list_elem_type(self, hir_type, *, clean_callable: bool = False) -> ll.Type:
+        if clean_callable and isinstance(hir_type, HirFuncType):
+            return self._llvm_clean_callable_type(hir_type)
+        return self._llvm_type(hir_type)
+
+    def _retain_value_for_container_boundary(
+        self,
+        value: ll.Value,
+        hir_type,
+        source_var=None,
+        *,
+        clean_callable: bool = False,
+    ) -> ll.Value:
         if isinstance(hir_type, HirFuncType):
             if bool(getattr(source_var, "_callable_env_owned", False)):
                 source_var._callable_env_moved = True
                 return value
-            return self._emit_callable_copy_value(value, hir_type)
+            return self._emit_callable_copy_value(value, hir_type, clean=clean_callable)
         if isinstance(hir_type, HirListType):
             return self._retain_list_for_value_boundary(value, hir_type, source_var)
         if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_owned_cleanup(hir_type):

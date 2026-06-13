@@ -1,3 +1,4 @@
+import json
 import os
 import platform
 import re
@@ -10,12 +11,15 @@ from unittest import mock
 
 import llvmlite.binding as llvm
 
-from cyc.compiler import compile_file
+from cyc.compiler import _run_post_inference_hir_passes, compile_file
 from cyc.compiler import CompileError
 from cyc.codegen.inline_builtins import is_supported_inline_primitive
 from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.grounding.grounded import GroundedFunctionKind, InlinePolicy
 from cyc.grounding.grounding_space import all_grounded_functions
+from cyc.hir.modules import load_semantic_hir
+from cyc.mir.ir import Opcode
+from cyc.mir.lower import MirLowerer
 from cyc.optimization import (
     assert_no_inline_primitive_calls,
     inline_primitive_symbols,
@@ -24,6 +28,7 @@ from cyc.optimization import (
 )
 from cyc.support import ensure_support_ir, ir_needs_native_eh_execution, link_support_into_module, rename_main_for_native_runner
 from tests.integration.ref_model_helpers import ir_function
+from tools.compare_fibonacci_perf import assert_clean_fibonacci_hot_path
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -31,6 +36,54 @@ CY = os.path.join(ROOT, "cy")
 
 
 class OptimizationCliTests(unittest.TestCase):
+    def _latest_profile_run_dir(self, profile_dir: str) -> str:
+        latest = os.path.join(profile_dir, "latest")
+        if os.path.islink(latest):
+            return os.path.realpath(latest)
+        elif os.path.isfile(latest):
+            with open(latest) as f:
+                return f.read().strip()
+        else:
+            runs_dir = os.path.join(profile_dir, "runs")
+            runs = [
+                os.path.join(runs_dir, name)
+                for name in os.listdir(runs_dir)
+                if os.path.isdir(os.path.join(runs_dir, name))
+            ]
+            return max(runs, key=os.path.getmtime)
+
+    def _load_latest_profile(self, profile_dir: str) -> dict:
+        run_dir = self._latest_profile_run_dir(profile_dir)
+        with open(os.path.join(run_dir, "profile.json")) as f:
+            return json.load(f)
+
+    def _lower_source_to_mir(self, source: str, tmpdir: str):
+        path = os.path.join(tmpdir, "case.cy")
+        with open(path, "w") as f:
+            f.write(textwrap.dedent(source).lstrip())
+        hir_module = load_semantic_hir(
+            path,
+            search_paths=[tmpdir, ROOT],
+            compiled={},
+            include_entry_declarations=True,
+        )
+        hir_module = _run_post_inference_hir_passes(hir_module)
+        return MirLowerer().lower_module(hir_module)
+
+    def _mir_function(self, mir_module, name: str):
+        for func in mir_module.functions:
+            if func.name == name:
+                return func
+        raise AssertionError(f"MIR function not found: {name}")
+
+    def _mir_call_targets(self, func) -> set[str]:
+        targets: set[str] = set()
+        for block in func.blocks.values():
+            for instr in block.instructions:
+                if instr.opcode == Opcode.CALL and instr.lhs is not None and instr.lhs.kind == "const":
+                    targets.add(instr.lhs.value)
+        return targets
+
     def test_parse_optimization_levels(self):
         self.assertEqual(parse_optimization_level(None), 0)
         self.assertEqual(parse_optimization_level("-O0"), 0)
@@ -204,6 +257,16 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertEqual([], unsupported)
 
+    def test_inline_primitive_residual_symbols_are_registry_derived(self):
+        supported = frozenset(
+            grounded.c_symbol or grounded.name
+            for grounded in all_grounded_functions()
+            if is_supported_inline_primitive(grounded)
+        )
+
+        self.assertGreater(len(supported), 0)
+        self.assertEqual(supported, inline_primitive_symbols())
+
     def test_all_supported_inline_primitives_emit_verifiable_internal_bodies(self):
         codegen = LLVMCodeGen("inline_primitives_probe")
         ir = str(codegen.module)
@@ -223,10 +286,12 @@ class OptimizationCliTests(unittest.TestCase):
             self.assertIn("alwaysinline", signature_line, symbol)
             self.assertIn("nounwind", signature_line, symbol)
             self.assertIn("readnone", signature_line, symbol)
+            declaration = re.search(rf'^declare [^\n]+ @"{re.escape(symbol)}"\(', ir, re.MULTILINE)
+            self.assertIsNone(declaration, symbol)
         self.assertNotIn("declare internal", ir)
         llvm.parse_assembly(ir).verify()
 
-    def test_support_ir_does_not_define_inline_primitive_fallbacks(self):
+    def test_support_ir_does_not_declare_or_define_inline_primitive_fallbacks(self):
         support_path = ensure_support_ir()
         with open(support_path) as f:
             support_ir = f.read()
@@ -234,7 +299,7 @@ class OptimizationCliTests(unittest.TestCase):
         leaked = [
             symbol
             for symbol in inline_primitive_symbols()
-            if re.search(rf'\bdefine\b[^@\n]*@"?{re.escape(symbol)}"?\(', support_ir)
+            if re.search(rf'\b(?:declare|define)\b[^@\n]*@"?{re.escape(symbol)}"?\(', support_ir)
         ]
 
         self.assertEqual([], leaked)
@@ -298,6 +363,155 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertNotEqual(o0, o3)
         self.assertIn("local_unnamed_addr", o3)
+
+    def test_primitive_operators_lower_to_grounded_inline_calls_in_mir(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mir = self._lower_source_to_mir(
+                """
+                def arithmetic(x: int64, y: int64) -> int64:
+                    return (x + y) * (y - x)
+
+                def quotient(x: int64, y: int64) -> int64:
+                    return x // y
+
+                def ratio(x: int64, y: int64) -> float64:
+                    return x / y
+
+                def remainder(x: int64, y: int64) -> int64:
+                    return x % y
+
+                def bit_ops(x: int64, y: int64) -> int64:
+                    return (x & y) | (x ^ y)
+
+                def shifted(x: int64, y: int64) -> int64:
+                    return (x << y) >> y
+
+                def less(x: int64, y: int64) -> bool:
+                    return x < y
+
+                def main() -> int64:
+                    return 0
+                """,
+                tmpdir,
+            )
+
+        expected = {
+            "arithmetic": {"_add_int64_int64", "_sub_int64_int64", "_mul_int64_int64"},
+            "quotient": {"_truncdiv_int64_int64"},
+            "ratio": {"_div_int64_int64"},
+            "remainder": {"_mod_int64_int64"},
+            "bit_ops": {"_and_int64_int64", "_or_int64_int64", "_xor_int64_int64"},
+            "shifted": {"_shl_int64_int64", "_shr_int64_int64"},
+            "less": {"_lt_int64_int64"},
+        }
+        numeric_opcodes = {
+            Opcode.ADD,
+            Opcode.SUB,
+            Opcode.MUL,
+            Opcode.DIV,
+            Opcode.IDIV,
+            Opcode.MOD,
+            Opcode.AND,
+            Opcode.OR,
+            Opcode.XOR,
+            Opcode.SHL,
+            Opcode.SHR,
+            Opcode.CMP_EQ,
+            Opcode.CMP_NE,
+            Opcode.CMP_LT,
+            Opcode.CMP_LE,
+            Opcode.CMP_GT,
+            Opcode.CMP_GE,
+        }
+
+        for name, symbols in expected.items():
+            with self.subTest(function=name):
+                func = self._mir_function(mir, name)
+                self.assertTrue(symbols.issubset(self._mir_call_targets(func)))
+                leaked = [
+                    instr.opcode
+                    for block in func.blocks.values()
+                    for instr in block.instructions
+                    if instr.opcode in numeric_opcodes
+                ]
+                self.assertEqual([], leaked)
+
+    def test_user_operator_overload_takes_priority_over_inline_primitive_fallback_in_mir(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mir = self._lower_source_to_mir(
+                """
+                class Box:
+                    def __init__(self, value: int64):
+                        self.value = value
+
+                    def __add__(self, other: Box) -> int64:
+                        return 42
+
+                def main() -> int64:
+                    a = Box(1)
+                    b = Box(2)
+                    return a + b
+                """,
+                tmpdir,
+            )
+
+        main_targets = self._mir_call_targets(self._mir_function(mir, "main"))
+        self.assertIn("Box____add__", main_targets)
+        self.assertNotIn("_add_int64_int64", main_targets)
+
+    def test_ir_profile_writes_json_snapshots(self):
+        source = textwrap.dedent("""
+            def add(x: int64, y: int64) -> int64:
+                return x + y
+
+            def main() -> int64:
+                return add(20, 22)
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            profile_dir = os.path.join(tmpdir, "profile")
+            with open(path, "w") as f:
+                f.write(source)
+
+            subprocess.run(
+                [
+                    CY,
+                    "ir",
+                    "--profile",
+                    "--profile-dir",
+                    profile_dir,
+                    "--profile-snapshots",
+                    "summary",
+                    path,
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+            profile = self._load_latest_profile(profile_dir)
+            run_dir = self._latest_profile_run_dir(profile_dir)
+            stage_names = {stage["name"] for stage in profile["stages"]}
+            snapshot_kinds = {snapshot["kind"] for snapshot in profile["snapshots"]}
+
+            self.assertEqual(profile["schema_version"], 1)
+            self.assertIn("parse.cst", stage_names)
+            self.assertIn("mir.lower", stage_names)
+            self.assertIn("llvm.codegen", stage_names)
+            self.assertIn("hir", snapshot_kinds)
+            self.assertIn("mir", snapshot_kinds)
+            self.assertIn("llvm-ir", snapshot_kinds)
+            self.assertGreater(len(profile["snapshots"]), 0)
+
+            snapshot_path = os.path.join(run_dir, profile["snapshots"][0]["path"])
+            with open(snapshot_path) as f:
+                snapshot = json.load(f)
+            snapshot_text = json.dumps(snapshot, ensure_ascii=False)
+            self.assertEqual(snapshot["schema_version"], 1)
+            self.assertIn("nodes", snapshot)
+            self.assertNotRegex(snapshot_text, r"<[^>]+ object at 0x[0-9a-fA-F]+>")
 
     def test_primitive_integer_arithmetic_uses_inline_grounded_builtins(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -462,6 +676,11 @@ class OptimizationCliTests(unittest.TestCase):
                 self.assertNotIn("_or_int64_int64", math_ir)
                 self.assertNotIn("_xor_int64_int64", math_ir)
 
+    def test_repository_fibonacci_hot_path_stays_clean(self):
+        ir_o3 = compile_file(os.path.join(ROOT, "fibonacci.cy"), search_paths=[ROOT], compiled={}, opt_level=3)
+
+        assert_clean_fibonacci_hot_path(ir_o3)
+
     def test_primitive_integer_division_uses_inline_grounded_builtin(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -596,14 +815,26 @@ class OptimizationCliTests(unittest.TestCase):
             path = os.path.join(tmpdir, "case.cy")
             with open(path, "w") as f:
                 f.write(textwrap.dedent("""
-                    def mask(x: int64, y: int64) -> int64:
-                        return (x & y) | (x ^ y)
+                    def bit_and(x: int64, y: int64) -> int64:
+                        return x & y
 
-                    def shifted(x: uint64, n: uint64) -> uint64:
-                        return (x << n) >> n
+                    def bit_or(x: int64, y: int64) -> int64:
+                        return x | y
+
+                    def bit_xor(x: int64, y: int64) -> int64:
+                        return x ^ y
+
+                    def shift_left(x: int64, n: int64) -> int64:
+                        return x << n
+
+                    def shift_right(x: int64, n: int64) -> int64:
+                        return x >> n
+
+                    def unsigned_shift_right(x: uint64, n: uint64) -> uint64:
+                        return x >> n
 
                     def main() -> int64:
-                        if mask(6, 3) == 7 and shifted(8, 1) == 8:
+                        if bit_or(bit_and(6, 3), bit_xor(6, 3)) == 7:
                             return 0
                         return 1
                 """).lstrip())
@@ -614,26 +845,24 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertIn('define internal i64 @"_and_int64_int64"', ir_o0)
         self.assertIn('define internal i64 @"_or_int64_int64"', ir_o0)
         self.assertIn('define internal i64 @"_xor_int64_int64"', ir_o0)
-        self.assertIn('define internal i64 @"_shl_uint64_uint64"', ir_o0)
+        self.assertIn('define internal i64 @"_shl_int64_int64"', ir_o0)
+        self.assertIn('define internal i64 @"_shr_int64_int64"', ir_o0)
         self.assertIn('define internal i64 @"_shr_uint64_uint64"', ir_o0)
 
-        mask_o0 = ir_function(ir_o0, "mask")
-        shifted_o0 = ir_function(ir_o0, "shifted")
-        self.assertIn('call i64 @"_and_int64_int64"', mask_o0)
-        self.assertIn('call i64 @"_or_int64_int64"', mask_o0)
-        self.assertIn('call i64 @"_xor_int64_int64"', mask_o0)
-        self.assertIn('call i64 @"_shl_uint64_uint64"', shifted_o0)
-        self.assertIn('call i64 @"_shr_uint64_uint64"', shifted_o0)
+        self.assertIn('call i64 @"_and_int64_int64"', ir_function(ir_o0, "bit_and"))
+        self.assertIn('call i64 @"_or_int64_int64"', ir_function(ir_o0, "bit_or"))
+        self.assertIn('call i64 @"_xor_int64_int64"', ir_function(ir_o0, "bit_xor"))
+        self.assertIn('call i64 @"_shl_int64_int64"', ir_function(ir_o0, "shift_left"))
+        self.assertIn('call i64 @"_shr_int64_int64"', ir_function(ir_o0, "shift_right"))
+        self.assertIn('call i64 @"_shr_uint64_uint64"', ir_function(ir_o0, "unsigned_shift_right"))
 
-        mask_o3 = ir_function(ir_o3, "mask")
-        shifted_o3 = ir_function(ir_o3, "shifted")
-        self.assertIn("or i64", mask_o3)
-        self.assertIn("lshr i64", shifted_o3)
-        self.assertNotIn("_and_int64_int64", mask_o3)
-        self.assertNotIn("_or_int64_int64", mask_o3)
-        self.assertNotIn("_xor_int64_int64", mask_o3)
-        self.assertNotIn("_shl_uint64_uint64", shifted_o3)
-        self.assertNotIn("_shr_uint64_uint64", shifted_o3)
+        self.assertIn("and i64", ir_function(ir_o3, "bit_and"))
+        self.assertIn("or i64", ir_function(ir_o3, "bit_or"))
+        self.assertIn("xor i64", ir_function(ir_o3, "bit_xor"))
+        self.assertIn("shl i64", ir_function(ir_o3, "shift_left"))
+        self.assertIn("ashr i64", ir_function(ir_o3, "shift_right"))
+        self.assertIn("lshr i64", ir_function(ir_o3, "unsigned_shift_right"))
+        assert_no_inline_primitive_calls(ir_o3, 3)
 
     def test_primitive_conversions_emit_signedness_correct_llvm_ops(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -648,12 +877,20 @@ class OptimizationCliTests(unittest.TestCase):
                         y: uint64 = x
                         return y
 
+                    def narrow_integer(x: int64) -> int8:
+                        y: int8 = x
+                        return y
+
                     def signed_to_float(x: int32) -> float64:
                         y: float64 = x
                         return y
 
                     def widen_float(x: float32) -> float64:
                         y: float64 = x
+                        return y
+
+                    def narrow_float(x: float64) -> float32:
+                        y: float32 = x
                         return y
 
                     def main() -> int64:
@@ -665,15 +902,44 @@ class OptimizationCliTests(unittest.TestCase):
 
         widen_signed_o0 = ir_function(ir_o0, "widen_signed")
         widen_unsigned_o0 = ir_function(ir_o0, "widen_unsigned")
+        narrow_integer_o0 = ir_function(ir_o0, "narrow_integer")
         signed_to_float_o0 = ir_function(ir_o0, "signed_to_float")
         widen_float_o0 = ir_function(ir_o0, "widen_float")
+        narrow_float_o0 = ir_function(ir_o0, "narrow_float")
 
         self.assertIn("sext i8", widen_signed_o0)
         self.assertIn("zext i8", widen_unsigned_o0)
+        self.assertIn("trunc i64", narrow_integer_o0)
         self.assertIn("sitofp i32", signed_to_float_o0)
         self.assertNotIn("uitofp i32", signed_to_float_o0)
         self.assertIn("fpext float", widen_float_o0)
+        self.assertIn("fptrunc double", narrow_float_o0)
         assert_no_inline_primitive_calls(ir_o3, 3)
+
+    def test_unsupported_primitive_conversions_remain_type_errors(self):
+        cases = {
+            "float_to_signed_int": """
+                def main() -> int64:
+                    x: float64 = 1.25
+                    y: int32 = x
+                    return 0
+            """,
+            "unsigned_int_to_float": """
+                def main() -> int64:
+                    x: uint32 = 1
+                    y: float64 = x
+                    return 0
+            """,
+        }
+
+        for name, source in cases.items():
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as tmpdir:
+                path = os.path.join(tmpdir, "case.cy")
+                with open(path, "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+
+                with self.assertRaisesRegex(CompileError, "Cannot assign"):
+                    compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=0)
 
     def test_no_handler_builtin_raise_uses_cold_noreturn_helper(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -935,6 +1201,84 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertIn("__CY_EXIT_CODE__999", result.stdout)
         self.assertIn("exit code: 7", result.stderr)
         self.assertNotIn("exit code: 999", result.stderr)
+
+    def test_run_native_eh_profile_reports_executable_cache_hit(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                try:
+                    raise ValueError
+                except ValueError:
+                    return 0
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            cache_dir = os.path.join(tmpdir, "cy-cache")
+            profile_dir = os.path.join(tmpdir, "profile")
+            with open(path, "w") as f:
+                f.write(source)
+            env = dict(os.environ, CY_CACHE_DIR=cache_dir)
+            command = [
+                CY,
+                "run",
+                "-O0",
+                "--profile",
+                "--profile-dir",
+                profile_dir,
+                "--profile-snapshots",
+                "off",
+                path,
+            ]
+
+            subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+            second = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+
+            profile = self._load_latest_profile(profile_dir)
+            event_names = {event["name"] for event in profile["events"]}
+
+            self.assertIn("exit code: 0", second.stderr)
+            self.assertIn("support.execution.native_eh", event_names)
+            self.assertIn("support.native_eh.cache_hit", event_names)
+
+    def test_build_profile_reports_executable_cache_hit(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                print("built")
+                return 0
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            output = os.path.join(tmpdir, "case")
+            cache_dir = os.path.join(tmpdir, "cy-cache")
+            profile_dir = os.path.join(tmpdir, "profile")
+            with open(path, "w") as f:
+                f.write(source)
+            env = dict(os.environ, CY_CACHE_DIR=cache_dir)
+            command = [
+                CY,
+                "build",
+                "-O0",
+                "--profile",
+                "--profile-dir",
+                profile_dir,
+                "--profile-snapshots",
+                "off",
+                path,
+                "-o",
+                output,
+            ]
+
+            subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+            subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+            exe_result = subprocess.run([output], cwd=ROOT, capture_output=True, text=True, check=True)
+
+            profile = self._load_latest_profile(profile_dir)
+            event_names = {event["name"] for event in profile["events"]}
+
+            self.assertTrue(os.path.exists(output))
+            self.assertIn("built", exe_result.stdout)
+            self.assertIn("build.cache_hit", event_names)
 
 
 if __name__ == "__main__":

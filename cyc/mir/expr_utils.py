@@ -11,6 +11,26 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 class ExpressionHelperMixin:
     """Provide expression utility helpers used across MIR lowering mixins."""
+    def _lower_expr_with_callable_abi_context(
+        self,
+        expr: HirExpression,
+        *,
+        expected_type: HirType | None = None,
+        allow_clean_callable: bool = True,
+    ):
+        force_legacy = (
+            not allow_clean_callable
+            and self._type_contains_runtime_callable_storage(expected_type)
+        )
+        if not force_legacy:
+            return self._lower_expr(expr)
+        stack = getattr(self, "_force_legacy_callable_value_stack", [])
+        self._force_legacy_callable_value_stack = [*stack, True]
+        try:
+            return self._lower_expr(expr)
+        finally:
+            self._force_legacy_callable_value_stack = stack
+
     def _get_field_idx(self, attr: HirAttr) -> int:
         """Resolve field name to index from class definition."""
         field_name = attr.name

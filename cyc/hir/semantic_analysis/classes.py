@@ -3,7 +3,17 @@
 from __future__ import annotations
 
 from cyc.hir.class_layout import class_init_functions, class_linearization, ordered_class_field_names, ordered_class_field_types
-from cyc.hir.nodes import HirAssociatedTypeDecl, HirAssign, HirAttr, HirClass, HirFunction, HirNameRef, HirType, HirVarDecl
+from cyc.hir.nodes import (
+    HirAssociatedTypeDecl,
+    HirAssign,
+    HirAttr,
+    HirClass,
+    HirConstrainedProtocolType,
+    HirFunction,
+    HirNameRef,
+    HirType,
+    HirVarDecl,
+)
 
 
 class ClassInferenceMixin:
@@ -40,6 +50,7 @@ class ClassInferenceMixin:
         ]
         for base_cls in base_classes:
             self._infer_class(base_cls)
+        self._validate_hard_protocol_class(cls)
         self._check_multiple_base_field_conflicts(cls, base_classes)
         external_field_types = self._existing_external_field_types(cls)
 
@@ -50,6 +61,26 @@ class ClassInferenceMixin:
                 if previous is not None and repr(self._resolve_type(previous)) != repr(self._resolve_type(typ)):
                     raise self._type_error_cls(f"class {cls.name} associated type {name} conflicts between base classes")
                 associated_types[name] = typ
+        for base_type in cls.base_types:
+            if not isinstance(base_type, HirConstrainedProtocolType):
+                continue
+            base_cls = self._classes.get(base_type.name)
+            if base_cls is None:
+                continue
+            allowed = {
+                member.name
+                for current in class_linearization(base_cls, self._classes)
+                for member in getattr(current, "members", [])
+                if isinstance(member, HirAssociatedTypeDecl)
+            }
+            for name, typ in base_type.associated_types.items():
+                if name not in allowed:
+                    raise self._type_error_cls(f"class {base_cls.name} has no associated type {name}")
+                resolved = self._resolve_type(typ)
+                previous = associated_types.get(name)
+                if previous is not None and repr(self._resolve_type(previous)) != repr(resolved):
+                    raise self._type_error_cls(f"class {cls.name} associated type {name} conflicts with inherited binding")
+                associated_types[name] = resolved
         local_associated_types: set[str] = set()
         for member in cls.members:
             if not isinstance(member, HirAssociatedTypeDecl):
@@ -58,6 +89,8 @@ class ClassInferenceMixin:
                 raise self._type_error_cls(f"class {cls.name} defines duplicate associated type {member.name}")
             local_associated_types.add(member.name)
             if member.type_annotation is None:
+                if getattr(cls, "_is_hard_protocol", False):
+                    continue
                 raise self._type_error_cls(f"class {cls.name} associated type {member.name} must define a concrete type")
             resolved = self._resolve_type(member.type_annotation)
             previous = associated_types.get(member.name)
@@ -86,6 +119,20 @@ class ClassInferenceMixin:
         self._current_class = prev_class
         self._inferring_classes.discard(id(cls))
         self._inferred_classes.add(id(cls))
+
+    def _validate_hard_protocol_class(self, cls: HirClass) -> None:
+        if not getattr(cls, "_is_hard_protocol", False):
+            return
+        for member in cls.members:
+            if isinstance(member, HirVarDecl):
+                raise self._type_error_cls(f"hard protocol class {cls.name} cannot declare field {member.name}")
+            if not isinstance(member, HirFunction):
+                continue
+            source_name = member.source_name or member.name
+            if not getattr(member, "is_interface_abi", False):
+                raise self._type_error_cls(f"hard protocol class {cls.name} method {source_name} must be marked @interface")
+            if not getattr(member, "is_ellipsis_body", False):
+                raise self._type_error_cls(f"hard protocol class {cls.name} cannot define default method {source_name}")
 
     def _inherited_field_types(self, base_classes: list[HirClass]) -> dict[str, HirType]:
         fields: dict[str, HirType] = {}

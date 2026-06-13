@@ -18,6 +18,8 @@ from cyc.eh_abi import (
     EH_THROW_SYMBOL,
     eh_typeinfo_symbol,
 )
+from cyc.mir.exception_abi import EXCEPTION_OBJECT_FIELDS
+from cyc.hir.nodes import HirFuncType
 from cyc.mir.eh import (
     MirBeginCatchInstr,
     MirBuildStrValueInstr,
@@ -68,8 +70,8 @@ class EHCodegenMixin:
             return True
         if not isinstance(terminator, MirInvokeTerminator):
             return False
-        callee, fn_type = self._resolve_invoke_callee(terminator)
-        args = [self._get_invoke_arg(arg) for arg in terminator.args]
+        callee, fn_type, leading_args = self._resolve_invoke_callee(terminator)
+        args = [*leading_args, *[self._get_invoke_arg(arg) for arg in terminator.args]]
         coerced_args = [
             self._coerce_value_to_type(arg, fn_type.args[idx])
             for idx, arg in enumerate(args)
@@ -213,6 +215,49 @@ class EHCodegenMixin:
             return self._emit_caught_exception_payload(caught_exception, name)
         raise ValueError(f"Unsupported caught exception field: {field}")
 
+    def _store_caught_exception_to_exception_state(
+        self,
+        exception_state: ll.Value,
+        caught_exception: ll.Value,
+        *,
+        name: str,
+    ) -> None:
+        zero = ll.Constant(self._int32, 0)
+        flag_slot = self._builder.gep(
+            exception_state,
+            [zero, ll.Constant(self._int32, 0)],
+            name=f"{name}_flag",
+        )
+        object_slot = self._builder.gep(
+            exception_state,
+            [zero, ll.Constant(self._int32, 1)],
+            name=f"{name}_object",
+        )
+        self._builder.store(ll.Constant(self._int64, 1), flag_slot)
+
+        type_id = self._emit_caught_exception_type_id(caught_exception, f"{name}_type_id")
+        message_ptr = self._emit_caught_exception_message_ptr(caught_exception, f"{name}_message_ptr")
+        message_len = self._emit_caught_exception_message_len(caught_exception, f"{name}_message_len")
+        payload = self._emit_caught_exception_payload(caught_exception, f"{name}_payload")
+        message = ll.Constant(self._str_type, None)
+        message = self._builder.insert_value(message, message_ptr, 0, name=f"{name}_message_ptr_value")
+        message = self._builder.insert_value(message, message_len, 1, name=f"{name}_message")
+        values = {
+            "type_id": type_id,
+            "message": message,
+            "payload": payload,
+        }
+        for field in EXCEPTION_OBJECT_FIELDS:
+            field_slot = self._builder.gep(
+                object_slot,
+                [zero, ll.Constant(self._int32, field.index)],
+                name=f"{name}_object_{field.name}",
+            )
+            value = values[field.name]
+            if value.type != field_slot.type.pointee:
+                value = self._coerce_value_to_type(value, field_slot.type.pointee)
+            self._builder.store(value, field_slot)
+
     def _emit_throw(self, exception_object: ll.Value | None = None) -> None:
         throw = self._llvm_module.get_global(EH_THROW_SYMBOL)
         if exception_object is None:
@@ -248,21 +293,32 @@ class EHCodegenMixin:
             existing.linkage = "external"
         return existing
 
-    def _resolve_invoke_callee(self, terminator: MirInvokeTerminator) -> tuple[ll.Value, ll.FunctionType]:
+    def _resolve_invoke_callee(self, terminator: MirInvokeTerminator) -> tuple[ll.Value, ll.FunctionType, list[ll.Value]]:
         if terminator.callee.kind == "var":
             callee = self._get_operand(terminator.callee)
+            mir_var = terminator.callee.value
+            if (
+                isinstance(getattr(mir_var, "type", None), HirFuncType)
+                and self._callable_value_uses_clean_abi(mir_var)
+            ):
+                code = self._builder.extract_value(callee, 0, name="invoke_callable_code")
+                env = self._builder.extract_value(callee, 1, name="invoke_callable_env")
+                pointee = getattr(code.type, "pointee", None)
+                if not isinstance(pointee, ll.FunctionType):
+                    raise TypeError(f"Callable invoke code pointer must have function type, got {code!r}")
+                return code, pointee, [env]
             if isinstance(callee, ll.Function):
-                return callee, callee.function_type
+                return callee, callee.function_type, []
             pointee = getattr(callee.type, "pointee", None)
             if not isinstance(pointee, ll.FunctionType):
                 raise TypeError(f"Invoke callee must resolve to a function or function pointer, got {callee!r}")
-            return callee, pointee
+            return callee, pointee, []
         if terminator.callee.kind == "const":
             callee_name = terminator.callee.value
             callee = self._llvm_module.globals.get(callee_name)
             if not isinstance(callee, ll.Function):
                 raise KeyError(f"Unknown invoke callee: {callee_name}")
-            return callee, callee.function_type
+            return callee, callee.function_type, []
         raise TypeError(f"Unsupported invoke callee operand kind: {terminator.callee.kind}")
 
     def _get_invoke_arg(self, arg) -> ll.Value:
@@ -276,13 +332,25 @@ class EHCodegenMixin:
         for func in functions:
             if func.personality:
                 self._declare_eh_personality(func.personality)
+        for personality in set(getattr(self, "_extra_personality_functions", {}).values()):
+            self._declare_eh_personality(personality)
 
     def _llvm_ir_with_personalities(self, functions: list[MirFunction]) -> str:
         ir = str(self._llvm_module)
         for func in functions:
             if func.personality:
                 ir = self._inject_function_personality(ir, func.name, func.personality)
+        for func_name, personality in getattr(self, "_extra_personality_functions", {}).items():
+            ir = self._inject_function_personality(ir, func_name, personality)
         return ir
+
+    def _register_extra_personality_function(self, function_name: str, personality: str) -> None:
+        extra = getattr(self, "_extra_personality_functions", None)
+        if extra is None:
+            extra = {}
+            self._extra_personality_functions = extra
+        extra[function_name] = personality
+        self._declare_eh_personality(personality)
 
     def _inject_function_personality(self, ir: str, function_name: str, personality: str) -> str:
         quoted_symbol = f'@"{function_name}"('

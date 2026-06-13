@@ -108,6 +108,8 @@ class ExpressionLoweringMixin:
         if isinstance(resolved, HirFunction):
             v = self._current_func.new_var("function_ptr")
             v.type = expr.resolved_type
+            if self._callable_target_can_use_clean_abi(resolved):
+                v.callable_abi = "clean"
             captured_args = []
             by_ref_ids = {id(captured) for captured in getattr(resolved, "captured_by_ref", [])}
             for captured in getattr(resolved, "captured_vars", []):
@@ -137,11 +139,14 @@ class ExpressionLoweringMixin:
         if getattr(alloc, "type_hint", None):
             return alloc, None
 
-        for param in self._current_func.params:
-            if param.name == f"%{expr.name}":
-                if expr.name in getattr(self, "_by_ref_capture_names", set()):
-                    break
-                return param, None
+        if isinstance(self._canonical_type(expr.resolved_type or getattr(alloc, "type", None)), HirFuncType):
+            pass
+        else:
+            for param in self._current_func.params:
+                if param.name == f"%{expr.name}":
+                    if expr.name in getattr(self, "_by_ref_capture_names", set()):
+                        break
+                    return param, None
 
         if alloc is None:
             if isinstance(resolved, HirVarDecl) and getattr(resolved, "is_global", False):
@@ -166,6 +171,10 @@ class ExpressionLoweringMixin:
 
         v = self._current_func.new_var("load")
         v.type = expr.resolved_type or alloc.type
+        if isinstance(self._canonical_type(v.type), HirFuncType):
+            v.callable_abi = getattr(alloc, "callable_abi", None)
+        if isinstance(self._canonical_type(v.type), HirListType):
+            v.list_elem_callable_abi = getattr(alloc, "list_elem_callable_abi", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=v,
@@ -377,6 +386,15 @@ class ExpressionLoweringMixin:
         v = self._current_func.new_var("field")
         v.type = expr.resolved_type
         gep_var = self._current_func.new_var("gep")
+        field_type = self._class_field_type_for_attr(expr) or expr.resolved_type
+        gep_var.type = field_type
+        if self._class_field_uses_clean_callable_storage(
+            self._class_hint_for_expr(expr.obj),
+            expr.name,
+            field_type,
+        ):
+            gep_var.callable_abi = "clean"
+            v.callable_abi = "clean"
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=gep_var,
@@ -522,6 +540,7 @@ class ExpressionLoweringMixin:
         if elem_addr is not None:
             v = self._current_func.new_var("subscript")
             v.type = expr.resolved_type
+            v.callable_abi = getattr(elem_addr, "callable_abi", None)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LOAD,
                 dest=v,

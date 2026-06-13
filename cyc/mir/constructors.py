@@ -54,9 +54,25 @@ class ConstructorCallLoweringMixin:
         args = list(call.args)
         if ctor is not None:
             args = self._complete_call_args(ctor, args, call.kwargs, skip_self=True)
+        params = list(getattr(ctor, "params", [])) if ctor is not None else []
+        param_offset = 1 if params and getattr(params[0], "name", None) == "self" else 0
+        allow_clean_callable = (
+            ctor is None
+            or self._function_supports_zero_cost_fast_path(ctor)
+        )
         lowered = []
-        for arg in args:
-            arg_var, _ = self._lower_expr(arg)
+        for index, arg in enumerate(args):
+            param_index = index + param_offset
+            expected_type = (
+                params[param_index].type_annotation
+                if param_index < len(params)
+                else getattr(arg, "resolved_type", None)
+            )
+            arg_var, _ = self._lower_expr_with_callable_abi_context(
+                arg,
+                expected_type=expected_type,
+                allow_clean_callable=allow_clean_callable,
+            )
             lowered.append(arg_var)
         return lowered
 

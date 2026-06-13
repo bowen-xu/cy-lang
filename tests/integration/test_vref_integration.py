@@ -1,9 +1,23 @@
+import os
+import subprocess
+import tempfile
 import unittest
 
 from cyc.hir.modules import ModuleLoadError
 from cyc.hir.nodes import HirCall, HirReturn, HirVrefType
-from cyc.support import jit_execute, link_support_into_module, reset_jit_state
+from cyc.support import emit_object, jit_execute, link_exe, link_support_into_module, reset_jit_state
 from tests.integration.ref_model_helpers import compile_source, function, ir_block
+
+
+def execute_linked_main_returncode(ir: str) -> int:
+    linked = link_support_into_module(ir)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        obj_path = os.path.join(tmpdir, "case.o")
+        exe_path = os.path.join(tmpdir, "case")
+        emit_object(linked, obj_path)
+        link_exe(obj_path, exe_path)
+        result = subprocess.run([exe_path], text=True, capture_output=True)
+    return result.returncode
 
 
 class VrefIntegrationTests(unittest.TestCase):
@@ -19,6 +33,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 def __init__(self):
                     pass
 
+                @interface
                 def speak(self) -> int64:
                     return 1
 
@@ -45,6 +60,731 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertIn('__cy_vtable_Dog_as_Animal', ir)
         self.assertIn('call i64 @"Dog__speak"', ir)
 
+    def test_soft_class_ellipsis_method_uses_vref_trap_slot(self):
+        module, ir = compile_source("""
+            class Drawable:
+                @interface
+                def draw(self) -> int64: ...
+
+            class Button(Drawable):
+                def __init__(self):
+                    pass
+
+            def dyn(x: vref[Drawable]) -> int64:
+                return x.draw()
+
+            def main() -> int64:
+                b = Button()
+                return dyn(vref[Drawable](b))
+        """)
+
+        dyn = function(module, "dyn")
+        ret = next(stmt for stmt in dyn.body if isinstance(stmt, HirReturn))
+        self.assertTrue(ret.value.resolved_func.is_ellipsis_body)
+        self.assertIn('__cy_vtable_Button_as_Drawable', ir)
+        self.assertIn('__cy_unimplemented_Button_as_Drawable_draw', ir)
+        self.assertNotEqual(execute_linked_main_returncode(ir), 0)
+
+    def test_direct_class_ellipsis_method_lowers_to_trap(self):
+        module, ir = compile_source("""
+            class Drawable:
+                def draw(self) -> int64: ...
+
+            class Button(Drawable):
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                b = Button()
+                return b.draw()
+        """)
+
+        self.assertIsNotNone(function(module, "main"))
+        self.assertIn('define i64 @"Drawable__draw"', ir)
+        self.assertIn('call void @"cy_panic_null_ref"()', ir)
+
+    def test_bare_ellipsis_does_not_enter_vref_surface(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Drawable:
+                    def draw(self) -> int64: ...
+
+                class Button:
+                    def __init__(self):
+                        pass
+
+                def dyn(x: vref[Drawable]) -> int64:
+                    return x.draw()
+
+                def main() -> int64:
+                    b = Button()
+                    return dyn(vref[Drawable](b))
+            """)
+
+    def test_interface_staticmethod_is_not_instance_vtable_slot(self):
+        module, ir = compile_source("""
+            class Utility:
+                @staticmethod
+                @interface
+                def answer() -> int64:
+                    return 42
+
+            def main() -> int64:
+                return Utility.answer()
+        """)
+
+        self.assertIsNotNone(function(module, "main"))
+        self.assertNotIn("__cy_vtable_Utility_as_Utility", ir)
+        self.assertIn('define i64 @"Utility__answer"', ir)
+
+    def test_static_interface_call_uses_closed_class_param(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+            class Utility:
+                @staticmethod
+                @interface
+                def use(x: Base) -> int64:
+                    return 7
+
+            def static_interface_closed_param() -> int64:
+                base = Base()
+                return Utility.use(base)
+
+            def main() -> int64:
+                return static_interface_closed_param()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "static_interface_closed_param"), 7)
+
+        with self.assertRaisesRegex(ModuleLoadError, "by-value class interface parameters require exact class storage"):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        pass
+
+                class Derived(Base):
+                    def __init__(self):
+                        pass
+
+                class Utility:
+                    @staticmethod
+                    @interface
+                    def use(x: Base) -> int64:
+                        return 7
+
+                def main() -> int64:
+                    derived = Derived()
+                    return Utility.use(derived)
+            """)
+
+    def test_type_object_static_interface_call_uses_closed_abi(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+            class Tool:
+                @staticmethod
+                @interface
+                def use(x: Base) -> int64:
+                    return 11
+
+            def call(t: type[Tool], value: Base) -> int64:
+                return t.use(value)
+
+            def type_object_static_interface_call() -> int64:
+                base = Base()
+                return call(Tool, base)
+
+            def main() -> int64:
+                return type_object_static_interface_call()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "type_object_static_interface_call"), 11)
+
+        with self.assertRaisesRegex(ModuleLoadError, "by-value class interface parameters require exact class storage"):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        pass
+
+                class Derived(Base):
+                    def __init__(self):
+                        pass
+
+                class Tool:
+                    @staticmethod
+                    @interface
+                    def use(x: Base) -> int64:
+                        return 11
+
+                def call(t: type[Tool], value: Derived) -> int64:
+                    return t.use(value)
+
+                def main() -> int64:
+                    derived = Derived()
+                    return call(Tool, derived)
+            """)
+
+    def test_const_interface_method_enters_instance_vtable_slot(self):
+        module, ir = compile_source("""
+            class Inspectable:
+                def __init__(self):
+                    self.value = 5
+
+                @const
+                @interface
+                def label(self) -> int64:
+                    return self.value
+
+            def main() -> int64:
+                item = Inspectable()
+                return vref[Inspectable](item).label()
+        """)
+
+        self.assertIn("__cy_vtable_Inspectable_as_Inspectable", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "const_interface_vref_slot"), 5)
+
+    def test_const_receiver_participates_in_interface_slot_key(self):
+        module, ir = compile_source("""
+            class Inspectable:
+                def __init__(self):
+                    self.value = 5
+
+                @const
+                @interface
+                def label(self) -> int64:
+                    return self.value
+
+                @interface
+                @overload
+                def label(self) -> int64:
+                    return self.value + 10
+
+            def const_receiver_slot_key() -> int64:
+                item = Inspectable()
+                return vref[Inspectable](item).label()
+
+            def main() -> int64:
+                return const_receiver_slot_key()
+        """)
+
+        self.assertIn(
+            '@"__cy_vtable_Inspectable_as_Inspectable" = internal constant {i8**, i8**, i64, i64} '
+            '{i8** getelementptr ([2 x i8*]',
+            ir,
+        )
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "const_receiver_slot_key"), 15)
+
+    def test_hard_protocol_static_interface_requirement_matches_staticmethod(self):
+        module, ir = compile_source("""
+            class Versioned(Protocol):
+                @staticmethod
+                @interface
+                def version() -> int64: ...
+
+            class Tool(Versioned):
+                @staticmethod
+                def version() -> int64:
+                    return 7
+
+            def main() -> int64:
+                return Tool.version()
+        """)
+
+        self.assertIsNotNone(function(module, "main"))
+        self.assertNotIn("__cy_vtable_Tool_as_Versioned", ir)
+
+    def test_hard_protocol_static_interface_requirement_rejects_instance_method(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Versioned(Protocol):
+                    @staticmethod
+                    @interface
+                    def version() -> int64: ...
+
+                class Tool(Versioned):
+                    def version(self) -> int64:
+                        return 7
+
+                def main() -> int64:
+                    tool = Tool()
+                    return tool.version()
+            """)
+
+    def test_interface_rejects_open_or_generic_signature(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Bad:
+                    @interface
+                    def f(self, x) -> int64:
+                        return 1
+
+                def main() -> int64:
+                    return 0
+            """)
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Bad:
+                    @interface
+                    def f[T](self, x: T) -> int64:
+                        return 1
+
+                def main() -> int64:
+                    return 0
+            """)
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Bad:
+                    @staticmethod
+                    @interface
+                    def f[T](x: T) -> int64:
+                        return 1
+
+                def main() -> int64:
+                    return 0
+            """)
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Bad:
+                    @interface
+                    def f(self, x: int64 | str) -> int64:
+                        return 1
+
+                def main() -> int64:
+                    return 0
+            """)
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Bad:
+                    @interface
+                    def f(self) -> int64 | str:
+                        return 1
+
+                def main() -> int64:
+                    return 0
+            """)
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Bad:
+                    @interface
+                    def f(self, x: list[int64 | str]) -> int64:
+                        return 1
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_vref_instantiates_duck_actual_method_from_interface_slot(self):
+        module, ir = compile_source("""
+            class Formatter:
+                @interface
+                def format(self, x: int64) -> int64: ...
+
+            class Plain:
+                def __init__(self):
+                    pass
+
+                def format(self, x):
+                    return x + 1
+
+            def dyn(x: vref[Formatter]) -> int64:
+                return x.format(41)
+
+            def main() -> int64:
+                p = Plain()
+                return dyn(vref[Formatter](p))
+        """)
+
+        self.assertIn("__iface_", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_duck_actual_slot"), 42)
+
+    def test_vref_instantiates_generic_actual_method_for_overload_slots(self):
+        module, ir = compile_source("""
+            class Formatter:
+                @interface
+                def value(self, x: int64) -> int64: ...
+
+                @interface
+                @overload
+                def value(self, x: bool) -> int64: ...
+
+            class GenericFormatter:
+                def __init__(self):
+                    pass
+
+                def value[T](self, x: T) -> int64:
+                    return 21
+
+            def dyn(x: vref[Formatter]) -> int64:
+                return x.value(3) + x.value(True)
+
+            def vref_generic_actual_slot() -> int64:
+                f = GenericFormatter()
+                return dyn(vref[Formatter](f))
+
+            def main() -> int64:
+                return vref_generic_actual_slot()
+        """)
+
+        self.assertIn("__iface_", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "vref_generic_actual_slot"), 42)
+
+    def test_class_interface_default_is_inherited_not_structural(self):
+        module, ir = compile_source("""
+            class Named:
+                @interface
+                def name(self) -> int64:
+                    return 7
+
+            class User(Named):
+                def __init__(self):
+                    pass
+
+            def inherited_interface_default() -> int64:
+                user = User()
+                return vref[Named](user).name()
+
+            def main() -> int64:
+                return inherited_interface_default()
+        """)
+
+        self.assertIn("__cy_vref_wrap_User_as_Named", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "inherited_interface_default"), 7)
+
+        module, ir = compile_source("""
+            class Named:
+                @interface
+                def name(self) -> int64:
+                    return 7
+
+            class User:
+                def __init__(self):
+                    pass
+
+            def structural_missing_default() -> int64:
+                user = User()
+                return vref[Named](user).name()
+
+            def main() -> int64:
+                return 0
+        """)
+
+        self.assertIn("__cy_unimplemented_User_as_Named_name", ir)
+
+    def test_generic_interface_target_must_be_closed(self):
+        module, ir = compile_source("""
+            class Consumer[T](Protocol):
+                @interface
+                def consume(self, x: T) -> int64: ...
+
+            class IntConsumer(Consumer[int64]):
+                def __init__(self):
+                    pass
+
+                def consume(self, x: int64) -> int64:
+                    return x + 1
+
+            def generic_interface_vref() -> int64:
+                consumer = IntConsumer()
+                return vref[Consumer[int64]](consumer).consume(41)
+
+            def main() -> int64:
+                return generic_interface_vref()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_interface_vref"), 42)
+
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Consumer[T](Protocol):
+                    @interface
+                    def consume(self, x: T) -> int64: ...
+
+                class IntConsumer(Consumer[int64]):
+                    def __init__(self):
+                        pass
+
+                    def consume(self, x: int64) -> int64:
+                        return x + 1
+
+                def main() -> int64:
+                    consumer = IntConsumer()
+                    return vref[Consumer](consumer).consume(41)
+            """)
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Consumer[T](Protocol):
+                    @interface
+                    def consume(self, x: list[T]) -> int64: ...
+
+                class IntConsumer(Consumer[int64]):
+                    def __init__(self):
+                        pass
+
+                    def consume(self, x: list[int64]) -> int64:
+                        return len(x)
+
+                def main() -> int64:
+                    consumer = IntConsumer()
+                    return vref[Consumer](consumer).consume([1, 2])
+            """)
+
+    def test_generic_interface_target_uses_default_type_arguments(self):
+        module, ir = compile_source("""
+            class Consumer[T = int64](Protocol):
+                @interface
+                def consume(self, x: list[T]) -> int64: ...
+
+            class IntConsumer(Consumer[int64]):
+                def __init__(self):
+                    pass
+
+                def consume(self, x: list[int64]) -> int64:
+                    return len(x)
+
+            def dyn(x: vref[Consumer]) -> int64:
+                return x.consume([1, 2, 3])
+
+            def generic_interface_default_target() -> int64:
+                consumer = IntConsumer()
+                return dyn(vref[Consumer](consumer))
+
+            def main() -> int64:
+                return generic_interface_default_target()
+        """)
+
+        self.assertIn("__cy_vtable_IntConsumer_as_Consumer__int64", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_interface_default_target"), 3)
+
+    def test_interface_by_value_class_param_requires_exact_storage(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+            class Derived(Base):
+                def __init__(self):
+                    pass
+
+            class Formatter(Protocol):
+                @interface
+                def format(self, x: Base) -> int64: ...
+
+            class Impl(Formatter):
+                def __init__(self):
+                    pass
+
+                def format(self, x: Base) -> int64:
+                    return 7
+
+            def exact_interface_class_arg() -> int64:
+                fmt = Impl()
+                base = Base()
+                return vref[Formatter](fmt).format(base)
+
+            def main() -> int64:
+                return exact_interface_class_arg()
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "exact_interface_class_arg"), 7)
+
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        pass
+
+                class Derived(Base):
+                    def __init__(self):
+                        pass
+
+                class Formatter(Protocol):
+                    @interface
+                    def format(self, x: Base) -> int64: ...
+
+                class Impl(Formatter):
+                    def __init__(self):
+                        pass
+
+                    def format(self, x: Base) -> int64:
+                        return 7
+
+                def main() -> int64:
+                    fmt = Impl()
+                    derived = Derived()
+                    return vref[Formatter](fmt).format(derived)
+            """)
+
+    def test_interface_vref_class_param_accepts_explicit_dynamic_derived(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+                @interface
+                def value(self) -> int64:
+                    return 1
+
+            class Derived(Base):
+                def __init__(self):
+                    pass
+
+                def value(self) -> int64:
+                    return 5
+
+            class Formatter(Protocol):
+                @interface
+                def format(self, x: vref[Base]) -> int64: ...
+
+            class Impl(Formatter):
+                def __init__(self):
+                    pass
+
+                def format(self, x: vref[Base]) -> int64:
+                    return x.value() + 2
+
+            def interface_vref_class_arg() -> int64:
+                fmt = Impl()
+                item = Derived()
+                return vref[Formatter](fmt).format(vref[Base](item))
+
+            def main() -> int64:
+                return interface_vref_class_arg()
+        """)
+
+        self.assertIn("__cy_vtable_Derived_as_Base", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "interface_vref_class_arg"), 7)
+
+    def test_hard_protocol_class_rejects_default_method(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Named(Protocol):
+                    def name(self) -> str:
+                        return "default"
+
+                def main() -> int64:
+                    return 0
+            """)
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Named(Protocol):
+                    label: str
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_hard_protocol_subclass_can_remain_abstract_until_instantiated(self):
+        module, ir = compile_source("""
+            class Named(Protocol):
+                @interface
+                def name(self) -> str: ...
+
+            class MaybeNamed(Named):
+                def __init__(self):
+                    pass
+
+            def main() -> int64:
+                return 0
+        """)
+
+        self.assertIsNotNone(function(module, "main"))
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Named(Protocol):
+                    @interface
+                    def name(self) -> str: ...
+
+                class MaybeNamed(Named):
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    x = MaybeNamed()
+                    return 0
+            """)
+
+    def test_hard_protocol_vref_construction_rejects_missing_requirement(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Silent does not implement hard interface requirement\\(s\\) name"):
+            compile_source("""
+                class Named(Protocol):
+                    @interface
+                    def name(self) -> str: ...
+
+                class Silent:
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    value = Silent()
+                    return len(vref[Named](value).name())
+            """)
+
+    def test_hard_protocol_concrete_subclass_satisfies_requirement(self):
+        module, ir = compile_source("""
+            class Named(Protocol):
+                @interface
+                def name(self) -> str: ...
+
+            class User(Named):
+                def __init__(self):
+                    pass
+
+                def name(self) -> str:
+                    return "cy"
+
+            def main() -> int64:
+                u = User()
+                return len(u.name())
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "hard_protocol_concrete"), 2)
+
+    def test_class_protocol_annotation_is_static_constraint_not_vref_storage(self):
+        module, ir = compile_source("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog(Speaker):
+                def __init__(self):
+                    self.value = 41
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def call(x: Speaker) -> int64:
+                return x.speak()
+
+            def class_protocol_static_constraint() -> int64:
+                dog = Dog()
+                return call(dog)
+
+            def main() -> int64:
+                return class_protocol_static_constraint()
+        """)
+
+        self.assertIn('define i64 @"call__class_x_Unresolved(Dog)"({i64}*', ir)
+        self.assertNotIn("__cy_vtable_Dog_as_Speaker", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_protocol_static_constraint"), 42)
+
     def test_vref_can_be_unsafe_cast_back_to_ref(self):
         module, ir = compile_source("""
             class Animal:
@@ -63,7 +803,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIsNotNone(function(module, "main"))
-        self.assertIn('extractvalue {i8*, {i8**, i64, i64}*}', ir)
+        self.assertIn('extractvalue {i8*, {i8**, i8**, i64, i64}*}', ir)
         self.assertIn('vref_cast_type_id', ir)
         self.assertIn('vref_cast_type_match', ir)
 
@@ -126,6 +866,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 def __init__(self):
                     pass
 
+                @interface
                 @overload
                 def value(self, x: int64) -> int64:
                     return 1
@@ -155,9 +896,11 @@ class VrefIntegrationTests(unittest.TestCase):
                 def __init__(self):
                     pass
 
+                @interface
                 def value(self, x: int64) -> int64:
                     return 1
 
+                @interface
                 @overload
                 def value(self, x: bool) -> int64:
                     return 2
@@ -190,6 +933,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 def __init__(self):
                     pass
 
+                @interface
                 def fail(self) -> int64:
                     return 1
 
@@ -224,9 +968,11 @@ class VrefIntegrationTests(unittest.TestCase):
                 def __init__(self):
                     pass
 
+                @interface
                 def leaf(self) -> int64:
                     return 1
 
+                @interface
                 def mark(self) -> int64:
                     return 2
 
@@ -267,6 +1013,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 def __init__(self):
                     pass
 
+                @interface
                 def speak(self) -> int64:
                     return 1
 
@@ -320,7 +1067,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        cleanup_ir = ir_block(main_ir, "call_exception_cleanup_1")
+        cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
         self.assertIn('call void @"Animal____del__"', cleanup_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_temp_cross_exception_cleanup"), 1)
@@ -337,6 +1084,7 @@ class VrefIntegrationTests(unittest.TestCase):
                     global destroyed
                     destroyed = destroyed + 1
 
+                @interface
                 def fail(self) -> int64:
                     raise ValueError
                     return 0
@@ -841,6 +1589,76 @@ class VrefIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_class_protocol_associated_type_constraint_allows_runtime_vref_without_default(self):
+        module, ir = compile_source("""
+            class Readable(Protocol):
+                type Item
+
+                @interface
+                def get(self) -> Self.Item: ...
+
+            class Box(Readable[Item = int64]):
+                def __init__(self):
+                    pass
+
+                def get(self) -> int64:
+                    return 7
+
+            def dyn(x: vref[Readable[Item = int64]]) -> int64:
+                return x.get()
+
+            def main() -> int64:
+                box = Box()
+                return dyn(vref[Readable[Item = int64]](box))
+        """)
+
+        self.assertIsNotNone(function(module, "dyn"))
+        self.assertIn('__cy_vtable_Box_as_Readable__Item_int64', ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "class_protocol_associated_type_constrained_vref"), 7)
+
+    def test_class_protocol_associated_type_constraint_rejects_open_runtime_vref(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Readable(Protocol):
+                    type Item
+
+                    @interface
+                    def get(self) -> Self.Item: ...
+
+                class Box(Readable[Item = int64]):
+                    def __init__(self):
+                        pass
+
+                    def get(self) -> int64:
+                        return 7
+
+                def main() -> int64:
+                    box = Box()
+                    return vref[Readable](box).get()
+            """)
+
+    def test_class_protocol_associated_type_constraint_rejects_mismatched_binding(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Readable(Protocol):
+                    type Item
+
+                    @interface
+                    def get(self) -> Self.Item: ...
+
+                class Box(Readable[Item = str]):
+                    def __init__(self):
+                        pass
+
+                    def get(self) -> str:
+                        return "ok"
+
+                def main() -> int64:
+                    box = Box()
+                    return vref[Readable[Item = int64]](box).get()
+            """)
+
     def test_protocol_associated_type_constraint_filters_runtime_isinstance(self):
         module, ir = compile_source("""
             protocol Readable:
@@ -982,7 +1800,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return call(d)
         """)
 
-        self.assertIn('define i64 @"call"({i8*, {i8**, i64, i64}*}', ir)
+        self.assertIn('define i64 @"call"({i8*, {i8**, i8**, i64, i64}*}', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "protocol_annotation_param"), 42)
 
@@ -1145,6 +1963,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 def __init__(self):
                     self.b = 10
 
+                @interface
                 def vb(self) -> int64:
                     return self.b
 
@@ -1174,6 +1993,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 def __init__(self):
                     self.b = 10
 
+                @interface
                 def vb(self) -> int64:
                     return self.b
 

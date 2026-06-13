@@ -213,6 +213,9 @@ def walk_resolved_calls(nodes):
             continue
         if getattr(node, "resolved_func", None) is not None:
             yield node.resolved_func
+        for case in getattr(node, "_variant_method_cases", []) or []:
+            if len(case) >= 3 and isinstance(case[2], HirFunction):
+                yield case[2]
 
 
 def walk_resolved_classes(nodes):

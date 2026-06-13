@@ -7,6 +7,7 @@ from tools.compare_fibonacci_perf import (
     extract_assembly_function,
     fibonacci_hot_path_violations,
     inline_primitive_residual_symbols,
+    ratio_limit_violation,
 )
 
 
@@ -109,6 +110,18 @@ class CompareFibonacciPerfTests(unittest.TestCase):
         )
 
         self.assertEqual(leaked, ["_xor.uint64.uint8"])
+
+    def test_ratio_limit_violation_reports_threshold_failure(self):
+        self.assertIsNone(ratio_limit_violation(1.05, None))
+        self.assertIsNone(ratio_limit_violation(1.05, 1.10))
+
+        violation = ratio_limit_violation(1.25, 1.10)
+
+        self.assertEqual(violation, "Cy/C++ best ratio 1.250x exceeds max allowed 1.100x")
+
+    def test_ratio_limit_requires_positive_threshold(self):
+        with self.assertRaisesRegex(ValueError, "--max-ratio must be positive"):
+            ratio_limit_violation(1.0, 0)
 
     def test_extract_assembly_function_isolates_requested_body(self):
         assembly = textwrap.dedent("""

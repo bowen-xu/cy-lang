@@ -28,8 +28,12 @@ class ConstructorExpressionLoweringMixin:
             if isinstance(expr.resolved_type, HirTupleType):
                 elem_types = expr.resolved_type.elements
             for idx, element in enumerate(expr.elements):
-                elem_val, elem_type = self._lower_expr(element)
-                elem_t = elem_types[idx] if idx < len(elem_types) else elem_type
+                elem_t = elem_types[idx] if idx < len(elem_types) else getattr(element, "resolved_type", None)
+                elem_val, elem_type = self._lower_expr_with_callable_abi_context(
+                    element,
+                    expected_type=elem_t,
+                    allow_clean_callable=False,
+                )
                 gep_var = self._current_func.new_var("tup_gep")
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.GEP, dest=gep_var,
@@ -48,17 +52,27 @@ class ConstructorExpressionLoweringMixin:
             if not isinstance(list_type, HirListType):
                 raise TypeError(f"Expected list type, got {list_type}")
             values = []
+            allow_clean_elements = isinstance(self._canonical_type(list_type.inner), HirFuncType)
             for element in expr.elements:
-                elem_val, _ = self._lower_expr(element)
+                elem_val, _ = self._lower_expr_with_callable_abi_context(
+                    element,
+                    expected_type=list_type.inner,
+                    allow_clean_callable=allow_clean_elements,
+                )
                 values.append(elem_val)
+            elem_callable_abi = None
+            if values and allow_clean_elements and all(getattr(value, "callable_abi", None) == "clean" for value in values):
+                elem_callable_abi = "clean"
             v = self._current_func.new_var("list")
             v.type = expr.resolved_type
+            v.list_elem_callable_abi = elem_callable_abi
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_NEW,
                 dest=v,
                 rhs=MirOperand(kind='const', value={
                     "elem_type": list_type.inner,
                     "values": values,
+                    "elem_callable_abi": elem_callable_abi,
                 }),
             ))
             v._list_owned = True
@@ -70,8 +84,16 @@ class ConstructorExpressionLoweringMixin:
                 raise TypeError(f"Expected dict type, got {dict_type}")
             entries = []
             for key, value in expr.entries:
-                key_val, _ = self._lower_expr(key)
-                value_val, _ = self._lower_expr(value)
+                key_val, _ = self._lower_expr_with_callable_abi_context(
+                    key,
+                    expected_type=dict_type.key,
+                    allow_clean_callable=False,
+                )
+                value_val, _ = self._lower_expr_with_callable_abi_context(
+                    value,
+                    expected_type=dict_type.value,
+                    allow_clean_callable=False,
+                )
                 entries.append((key_val, value_val))
             v = self._current_func.new_var("dict")
             v.type = expr.resolved_type
@@ -92,7 +114,11 @@ class ConstructorExpressionLoweringMixin:
                 raise TypeError(f"Expected set type, got {set_type}")
             values = []
             for element in expr.elements:
-                elem_val, _ = self._lower_expr(element)
+                elem_val, _ = self._lower_expr_with_callable_abi_context(
+                    element,
+                    expected_type=set_type.inner,
+                    allow_clean_callable=False,
+                )
                 values.append(elem_val)
             v = self._current_func.new_var("set")
             v.type = expr.resolved_type
@@ -114,7 +140,11 @@ class ConstructorExpressionLoweringMixin:
                 opcode=Opcode.ALLOCA, dest=tmp_var,
             ))
             for idx, element in enumerate(expr.elements):
-                elem_val, _ = self._lower_expr(element)
+                elem_val, _ = self._lower_expr_with_callable_abi_context(
+                    element,
+                    expected_type=expr.element_type,
+                    allow_clean_callable=False,
+                )
                 elem_addr = self._current_func.new_var("arr_gep")
                 elem_addr.type = expr.element_type
                 self._current_block.instructions.append(MirInstr(
@@ -203,6 +233,7 @@ class ConstructorExpressionLoweringMixin:
                         actual_type = actual_type.inner
                     v = self._current_func.new_var("vref")
                     v.type = expr.resolved_type
+                    v.vref_actual_type = actual_type
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.VREF_CONSTRUCT,
                         dest=v,
@@ -216,6 +247,7 @@ class ConstructorExpressionLoweringMixin:
             obj_var, _ = self._lower_expr(target_expr)
             v = self._current_func.new_var("vref")
             v.type = expr.resolved_type
+            v.vref_actual_type = target_expr.resolved_type
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.VREF_CONSTRUCT,
                 dest=v,

@@ -2,7 +2,13 @@
 
 import copy
 
-from cyc.hir.decorators import DecoratorSemanticError, decorators_mark_overload, validate_decorators
+from cyc.hir.decorators import (
+    DecoratorSemanticError,
+    decorators_mark_interface,
+    decorators_mark_overload,
+    decorators_mark_staticmethod,
+    validate_decorators,
+)
 from cyc.hir.class_layout import class_linearization
 from cyc.hir.nodes import *
 from cyc.hir.protocol_defaults import protocol_default_function
@@ -177,6 +183,84 @@ class BodyNameResolutionMixin:
             )
         except DecoratorSemanticError as exc:
             raise self._name_error(str(exc)) from exc
+        if decorators_mark_interface(getattr(func, "decorator_calls", [])):
+            self._validate_interface_function_signature(func, context=context)
+
+    def _validate_interface_function_signature(self, func: HirFunction, *, context: str) -> None:
+        source_name = func.source_name or func.name
+        if context != "class method":
+            raise self._name_error(f"@interface decorator is not supported on {context} {source_name}")
+        if func.generic_params:
+            raise self._name_error(f"@interface cannot decorate generic function {source_name}")
+        skip_self = (
+            not decorators_mark_staticmethod(getattr(func, "decorator_calls", []))
+            and bool(func.params)
+            and func.params[0].name == "self"
+        )
+        value_params = func.params[1:] if skip_self else func.params
+        for param in value_params:
+            if param.type_annotation is None:
+                raise self._name_error(
+                    f"Interface method {source_name} has open parameter {param.name}; "
+                    "vtable/static interface members require closed ABI signatures"
+                )
+            reason = self._interface_open_type_reason(param.type_annotation)
+            if reason is not None:
+                raise self._name_error(
+                    f"Interface method {source_name} has open parameter {param.name}: {reason}; "
+                    "vtable/static interface members require closed ABI signatures"
+                )
+        reason = self._interface_open_type_reason(func.return_type)
+        if reason is not None:
+            raise self._name_error(
+                f"Interface method {source_name} has open return type: {reason}; "
+                "vtable/static interface members require closed ABI signatures"
+            )
+
+    def _interface_open_type_reason(self, typ: HirType | None) -> str | None:
+        if typ is None:
+            return None
+        if isinstance(typ, HirUnionType):
+            return "union constraints are not closed ABI types"
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType)):
+            return self._interface_open_type_reason(typ.inner)
+        if isinstance(typ, HirFuncType):
+            for param in typ.params:
+                reason = self._interface_open_type_reason(param)
+                if reason is not None:
+                    return reason
+            return self._interface_open_type_reason(typ.return_type)
+        if isinstance(typ, (HirListType, HirIListType, HirSetType)):
+            return self._interface_open_type_reason(typ.inner)
+        if isinstance(typ, HirDictType):
+            return self._interface_open_type_reason(typ.key) or self._interface_open_type_reason(typ.value)
+        if isinstance(typ, HirTupleType):
+            for element in typ.elements:
+                reason = self._interface_open_type_reason(element)
+                if reason is not None:
+                    return reason
+            return None
+        if isinstance(typ, HirArrayType):
+            return self._interface_open_type_reason(typ.inner)
+        if isinstance(typ, HirVariantType):
+            for member in typ.members:
+                reason = self._interface_open_type_reason(member)
+                if reason is not None:
+                    return reason
+            return None
+        if isinstance(typ, HirConstrainedProtocolType):
+            for associated_type in typ.associated_types.values():
+                reason = self._interface_open_type_reason(associated_type)
+                if reason is not None:
+                    return reason
+            return None
+        if isinstance(typ, HirGenericClassType):
+            for type_arg in typ.type_args:
+                reason = self._interface_open_type_reason(type_arg)
+                if reason is not None:
+                    return reason
+            return None
+        return None
 
     def _resolve_var_decl(self, decl: HirVarDecl):
         self._resolve_type_exprs(decl.type_annotation)

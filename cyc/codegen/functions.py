@@ -24,7 +24,10 @@ class FunctionCodegenMixin:
 
         ret_type = self._void
         if func.return_type is not None:
-            ret_type = self._llvm_type(func.return_type)
+            if getattr(func, "return_callable_abi", None) == "clean":
+                ret_type = self._llvm_callable_type_for_abi(func.return_type, clean=True)
+            else:
+                ret_type = self._llvm_type(func.return_type)
             if isinstance(func.return_type, HirUnresolvedType) and func.return_type.name in self._class_types:
                 ret_type = self._class_types[func.return_type.name]
         if is_method and "init" in func.name.lower():
@@ -39,7 +42,10 @@ class FunctionCodegenMixin:
             elif isinstance(param.type, ll.Type):
                 param_types.append(param.type)
             elif param.type is not None:
-                param_types.append(self._llvm_param_type(param.type))
+                if self._callable_value_uses_clean_abi(param):
+                    param_types.append(self._llvm_callable_type_for_abi(param.type, clean=True))
+                else:
+                    param_types.append(self._llvm_param_type(param.type))
             else:
                 param_types.append(self._int64)
 

@@ -102,6 +102,7 @@ class MirLowerer(
         self._match_narrowing_stack: list[dict[str, MirVar]] = []
         self._finally_stack: list[dict] = []
         self._constructor_initialized_fields_stack: list[set[str]] = []
+        self._constructor_cleanup_context_stack: list[dict] = []
     
     def _lower_stmt(self, stmt: HirStatement):
         if isinstance(stmt, HirVarDecl):
@@ -237,6 +238,7 @@ class MirLowerer(
                 else:
                     copy_v = mf.new_var("callable_ret")
                     copy_v.type = mf.return_type
+                    copy_v.callable_abi = getattr(val, "callable_abi", None)
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.CALLABLE_COPY,
                         dest=copy_v,

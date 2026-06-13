@@ -98,7 +98,11 @@ class GlobalVariableLoweringMixin:
                     continue
                 if self._is_union_param_template(decl):
                     continue
+                if self._is_class_constraint_param_template(decl):
+                    continue
                 if self._is_duck_param_template(decl):
+                    continue
+                if self._is_signature_only_interface(decl):
                     continue
                 yield decl
             elif isinstance(decl, HirClass):
@@ -108,7 +112,11 @@ class GlobalVariableLoweringMixin:
                             continue
                         if self._is_union_param_template(member):
                             continue
+                        if self._is_class_constraint_param_template(member):
+                            continue
                         if self._is_duck_param_template(member):
+                            continue
+                        if self._is_signature_only_interface(member):
                             continue
                         yield member
 

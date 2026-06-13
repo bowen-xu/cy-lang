@@ -10,9 +10,11 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirRefType,
     HirType,
+    HirTypeObjectType,
     HirUnresolvedType,
     PrimitiveKind,
 )
+from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -170,14 +172,17 @@ class VariantLoweringMixin:
 
         for case_block, (member_index, member_type, method) in zip(case_blocks, cases):
             self._current_block = case_block
-            receiver = self._emit_variant_method_receiver(
-                expr,
-                variant_addr,
-                variant_value,
-                member_index,
-                member_type,
-            )
-            call_result = self._emit_variant_member_method_call(expr, receiver, method, result_type)
+            if decorators_mark_staticmethod(getattr(method, "decorator_calls", [])):
+                call_result = self._emit_variant_member_staticmethod_call(expr, method, result_type)
+            else:
+                receiver = self._emit_variant_method_receiver(
+                    expr,
+                    variant_addr,
+                    variant_value,
+                    member_index,
+                    member_type,
+                )
+                call_result = self._emit_variant_member_method_call(expr, receiver, method, result_type)
             if self._current_block.terminator is not None:
                 continue
             if needs_result_slot:
@@ -249,13 +254,38 @@ class VariantLoweringMixin:
             self._emit_exception_check_after_call()
         return result
 
+    def _emit_variant_member_staticmethod_call(self, expr: HirCall, method: HirFunction, result_type) -> MirVar:
+        method_args = self._complete_call_args(method, list(expr.args), expr.kwargs)
+        lowered_args = []
+        for arg in method_args:
+            av, _ = self._lower_expr(arg)
+            lowered_args.append(av)
+        result = self._current_func.new_var("variant_static_call")
+        result.type = result_type
+        owner_cls_name = getattr(method, "_owner_class_name", None)
+        mangled = method.name if owner_cls_name is None or method.name.startswith(f"{owner_cls_name}__") else f"{owner_cls_name}__{method.name}"
+        uses_exception_abi = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
+        emitted_invoke = self._emit_call_or_invoke(
+            callee=MirOperand(kind="const", value=mangled),
+            args=lowered_args,
+            dest=result,
+            return_type=result_type,
+        )
+        if uses_exception_abi and not emitted_invoke:
+            self._emit_exception_check_after_call()
+        return result
+
     def _variant_method_object_addr(self, obj) -> MirVar | None:
         if self._is_lowerable_lvalue_expr(obj):
             return self._lower_lvalue_addr(obj)
         return None
 
     def _variant_method_needs_member_addr(self, cases) -> bool:
-        return any(self._is_class_value_variant_member(member_type) for _, member_type, _ in cases)
+        return any(
+            not decorators_mark_staticmethod(getattr(method, "decorator_calls", []))
+            and self._is_class_value_variant_member(member_type)
+            for _, member_type, method in cases
+        )
 
     def _emit_variant_method_receiver(
         self,
@@ -290,6 +320,10 @@ class VariantLoweringMixin:
 
     def _variant_method_receiver_class(self, member_type: HirType) -> str | None:
         member_type = self._canonical_type(member_type)
+        if isinstance(member_type, HirTypeObjectType):
+            inner = self._canonical_type(member_type.inner)
+            if isinstance(inner, HirUnresolvedType):
+                return inner.name
         if isinstance(member_type, HirRefType):
             inner = self._canonical_type(member_type.inner)
             if isinstance(inner, HirUnresolvedType):

@@ -76,7 +76,7 @@ class MemoryCodegenMixin:
             if cls_name in self._class_types:
                 alloc_type = self._class_types[cls_name]
         elif instr.dest.type is not None:
-            alloc_type = self._llvm_type(instr.dest.type)
+            alloc_type = self._llvm_type_for_mir_var(instr.dest)
             if isinstance(alloc_type, ll.VoidType):
                 alloc_type = self._llvm_param_type(instr.dest.type)
         result = self._builder.alloca(alloc_type, name=var_name)
@@ -101,7 +101,14 @@ class MemoryCodegenMixin:
                     if bool(getattr(lhs_var, "_callable_env_owned", False)):
                         lhs_var._callable_env_moved = True
                     else:
-                        src = self._emit_callable_copy_value(src, lhs_var.type)
+                        src = self._emit_callable_copy_value(
+                            src,
+                            lhs_var.type,
+                            clean=(
+                                self._callable_value_uses_clean_abi(lhs_var)
+                                or self._callable_value_uses_clean_abi(target_var)
+                            ),
+                        )
                 elif isinstance(getattr(lhs_var, "type", None), HirListType):
                     src = self._retain_list_for_value_boundary(src, lhs_var.type, lhs_var)
                 elif (

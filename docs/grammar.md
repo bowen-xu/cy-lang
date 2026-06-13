@@ -4,14 +4,14 @@
 
 - **句法**: 类 Python（缩进敏感、简洁可读）
 - **语义**: 类 C++（RAII、确定性析构、值语义）
-- **泛型**: 所有函数默认都是模板函数，类型注释 = 约束，非强制声明
+- **泛型**: 所有普通函数默认都是模板函数，类型注释 = 约束，非强制声明；`@interface` 是显式 closed ABI 边界
 - **引用/指针**: 显式 `ref[T]` / `cref[T]` / `uref` / `vref[T]` 管理引用，`variant[A,B]` 管理封闭类型集合
 
 ### 防回退规则
 
 下面几条是语言级设计决定，不是当前实现的临时 workaround；后续修改 parser、HIR、MIR 或测试时不应退回旧语义：
 
-- `class C(A, B, ...)` 支持多个名义基类；protocol 条目只表示结构化接口检查。实现可以对 diamond、重复祖先或无消歧语法的布局给出明确诊断，但不能整体退回“最多一个名义基类，其余只能是 protocol”。
+- `class C(A, B, ...)` 支持多个名义基类；`class` 同时定义名义类型和接口表面。只包含接口 slot 的 class 不应被当作“占 layout 的假基类”来特殊回退；实现可以对 diamond、重复祖先或无消歧语法的布局给出明确诊断，但不能整体退回“最多一个名义基类，其余只能是 protocol”。
 - 引用捕获闭包可以逃逸，包括作为返回值、赋值给外层变量、传参、进入 `list` / `tuple` / `dict` value 等容器后再间接调用。`nonlocal` / 显式引用捕获不延长目标生命周期，安全由用户负责；编译器不做 Rust 式借用逃逸禁止。
 - 不做普通分支赋值的自动 variant 合流。需要同一 storage 保存多种类型时，必须在第一次写入或分支前显式声明存储类型，例如 `value: A | B`、`value: variant[A, B]`、`value: tuple[A, int64] | tuple[B, int64]` 或 `value: variant[tuple[A, int64], tuple[B, int64]]`。函数形式参数和泛型约束中的 `A | B` 仍是静态联合约束，不是 tagged storage。
 
@@ -60,9 +60,10 @@ uref                      # 无类型引用：可空、可重新绑定、无静�
                           #   不可直接解引用、访问字段或调用方法
                           #   主要用于 FFI、allocator、runtime 内部和类型擦除句柄
 
-vref[T]                   # 虚引用：可空、可重新绑定，底层为 ptr + 针对 T 的 vtable
-                          #   不拥有指向的对象，离开作用域不触发析构
-                          #   只能调用 T 声明的方法，动态调用走 vtable
+vref[T]                   # 虚引用：可空、可重新绑定，底层为 object ptr + 针对 T 的 vtable
+	                          #   不拥有指向的对象，离开作用域不触发析构
+	                          #   只能调用 T 的 instance @interface surface 中声明的方法，动态调用走 vtable
+                          #   T 可以是普通 class、软接口 class 或 Protocol marker 标记的硬接口 class
                           #   对象本体不携带 vptr；只在构造 vref[T] 时携带 vtable
 ```
 
@@ -89,7 +90,8 @@ const[T]                  # 编译期常量：初始化表达式必须纯编译�
 ### 1.5 类型即约束（Duck Typing + 结构类型）
 
 - **无类型注释** → 纯鸭子类型，编译期在实例化时检查
-- **有类型注释** → 该注释是**约束**，实参必须结构化兼容约束类型
+- **普通函数/普通方法中的类型注释** → 该注释是**约束**，实参必须结构化兼容约束类型
+- **`@interface` 方法中的类型注释** → 该注释是 closed ABI 类型，不是约束；参数和返回值按注解的实际 storage/view ABI 固定
 
 ```python
 # 纯鸭子类型：a, b 只要支持 + 操作即可
@@ -100,6 +102,8 @@ def add(a, b):
 def add_i64(a: int64, b: int64) -> int64:
     return a + b
 ```
+
+普通函数的返回注解也保持约束语义：函数体实际返回表达式决定该函数实例的返回 ABI，注解只检查返回值是否满足约束。若需要稳定、可放入 vtable 或静态接口表面的 closed ABI，必须显式使用 `@interface`。
 
 ### 1.6 `|` 语法：约束上下文 vs 类型上下文
 
@@ -220,9 +224,9 @@ v: variant[int64, float64] = 42
 t = type(v)                  # 运行时返回 int64 或 float64
 ```
 
-当前实现已支持静态类型上的 `type(expr)` 和 `isinstance(expr, T)`：`type(expr)` lower 为稳定的编译期 type id；`isinstance` 在编译期消解 primitive、class 同类型和 class 继承链兼容关系，例如 `isinstance(Child(), Base)` 为 `True`。`type(ClassName)` 和 `type(ProtocolName)` 返回对应 runtime type object 的稳定 type id；protocol type object 不表示名义基类，而表示结构化接口目标。对 `ref[T]` / `cref[T]`，`type(expr)` 和 `isinstance(expr, U)` 使用 annotation 中的 `T` 作为反射表面。`vref[T]` 会读取 vtable 中记录的实际对象 type id：因此 `vref[Base](Child())` 的 `type(...)` 是 `Child`，`isinstance(..., Base)` 和 `isinstance(..., Child)` 都为 `True`。裸 `ProtocolName` 变量/参数注解规范化成 `vref[ProtocolName]` 后也遵循同一规则，`type(protocol_value)` 返回当前实际 class，`isinstance(protocol_value, SomeClass)` 按 vref 的 runtime type id 判断；`isinstance(value, ProtocolName)` 会按结构化 protocol 满足关系判断，静态 class value、protocol vref 和 variant member 都支持这种 protocol target。对于 primitive/value/class-value variant，`type` / `isinstance` 会读取 runtime tag；对于 `variant[ref[A], ref[B]]`、`variant[cref[A], ...]`、`variant[vref[A], ...]` 这类引用形态的 class member，tag 判断基于 member annotation 的对象类型：`variant[ref[Child], ref[Other]]` 可被 `isinstance(value, Base)` 命中，但 `variant[ref[Base], ref[Other]]` 中装入 `ref(Child())` 时不会反推出 `Child`，因为普通 `ref[Base]` 不携带实际对象 type descriptor。
+当前实现已支持静态类型上的 `type(expr)` 和 `isinstance(expr, T)`：`type(expr)` lower 为稳定的编译期 type id；`isinstance` 在编译期消解 primitive、class 同类型和 class 继承链兼容关系，例如 `isinstance(Child(), Base)` 为 `True`。`type(ClassName)` 返回对应 runtime type object 的稳定 type id。`Protocol` 是内建 marker class；`class Interface(Protocol): ...` 的 type object 仍是 class/interface surface 的 runtime type object，而不是独立 `protocol` 声明对象。对 `ref[T]` / `cref[T]`，`type(expr)` 和 `isinstance(expr, U)` 使用 annotation 中的 `T` 作为反射表面。`vref[T]` 会读取 vtable 中记录的实际对象 type id：因此 `vref[Base](Child())` 的 `type(...)` 是 `Child`，`isinstance(..., Base)` 和 `isinstance(..., Child)` 都为 `True`。`isinstance(value, Interface)` 会按 class inheritance / interface surface 兼容关系判断；静态 class value、`vref[Interface]` 和 variant member 都可作为判断来源。对于 primitive/value/class-value variant，`type` / `isinstance` 会读取 runtime tag；对于 `variant[ref[A], ref[B]]`、`variant[cref[A], ...]`、`variant[vref[A], ...]` 这类引用形态的 class member，tag 判断基于 member annotation 的对象类型：`variant[ref[Child], ref[Other]]` 可被 `isinstance(value, Base)` 命中，但 `variant[ref[Base], ref[Other]]` 中装入 `ref(Child())` 时不会反推出 `Child`，因为普通 `ref[Base]` 不携带实际对象 type descriptor。
 
-`hasattr(expr, "name")` 对静态类型可确定的表达式会静态消解。对 class 类型，它检查该类型以及基类链上的字段和方法；对 `ref[T]` / `cref[T]` / `vref[T]`，它使用注解中的 `T` 作为可见成员表面。也就是说，`vref[Base](Child())` 上的 `hasattr(x, "child_only")` 为 `False`，因为 `vref[Base]` 的静态可见接口是 `Base`；`vref[ProtocolName]` 和裸 protocol 注解规范化出的 vref 则按 protocol 合并后的 method interface 判断，不暴露实际 class 字段。primitive 的 `__str__` 视为总是存在，此外会按 grounding 中登记的 primitive method 表面判断，例如 `str` 的 `byte_at` / `byte_slice` / `codepoint_at` / `codepoint_len` / `grapheme_len`。对当前已支持的 primitive/value variant，`hasattr(variant_value, "name")` 会读取 runtime tag，并按当前持有 member 的规则返回结果；这只是反射查询。
+`hasattr(expr, "name")` 对静态类型可确定的表达式会静态消解。对 class 类型，它检查该类型以及基类链上的字段和方法；对 `ref[T]` / `cref[T]` / `vref[T]`，它使用注解中的 `T` 作为可见成员表面。也就是说，`vref[Base](Child())` 上的 `hasattr(x, "child_only")` 为 `False`，因为 `vref[Base]` 的静态可见接口是 `Base`；`vref[Interface]` 按 `Interface` 的 class interface surface 判断，不暴露实际 class 字段。primitive 的 `__str__` 视为总是存在，此外会按 grounding 中登记的 primitive method 表面判断，例如 `str` 的 `byte_at` / `byte_slice` / `codepoint_at` / `codepoint_len` / `grapheme_len`。对当前已支持的 primitive/value variant，`hasattr(variant_value, "name")` 会读取 runtime tag，并按当前持有 member 的规则返回结果；这只是反射查询。
 
 ### 1.9 引用转换与生命周期
 
@@ -237,7 +241,13 @@ u: uref = r                          # ref[T] -> uref，安全擦除类型
 v: vref[Animal] = vref[Animal](d)    # T/ref[T] -> vref[Animal]，显式动态引用
 ```
 
-`vref[T]` 严格按照注解类型 `T` 构造动态调用表。即使传入的是 `Dog`，`vref[Animal](d)` 的可调用方法集合也由 `Animal` 决定，不会展开成 `Dog` 或其他子类的 variant。若 `T` 上存在同名 overload，调用点先按 `T` 的 overload set 做静态解析；选中的接口签名对应一个独立 vtable slot，实际对象类型再为该 slot 查找最新可匹配 override。
+`vref[T]` 严格按照注解类型 `T` 的 instance `@interface` surface 构造动态调用表。即使传入的是 `Dog`，`vref[Animal](d)` 的可调用方法集合也由 `Animal` 决定，不会展开成 `Dog` 或其他子类的 variant。`T` 的 surface 包括自身和基类声明的 instance `@interface` methods，以及 overload 后形成的每个可调用签名；不包括普通方法、裸 ellipsis 方法、`__init__` / `__del__` 和 `@staticmethod @interface`。若 `T` 上存在同名 overload，调用点先按 `T` 的 overload set 做静态解析；选中的接口签名对应一个独立 vtable slot，实际对象类型再为该 slot 查找最新可匹配 override。
+
+如果 `T` 的 `@interface` slot 使用 class associated type，则 `vref[T]` target 必须是 closed 的：associated type 要么有默认值，要么在 target 中显式绑定。例如 `class Readable(Protocol): type Item; @interface def get(self) -> Self.Item: ...` 不能直接构造 `vref[Readable]`；必须写 `vref[Readable[Item = int64]]`。编译器会用绑定后的 closed signature 生成 keyed surface 和 vtable，例如 `__cy_vtable_Box_as_Readable__Item_int64`。普通类型注解 `x: Readable` 仍是类型约束语义；只有 `vref[Readable[...]]` 这种 storage/ABI 位置需要 closed target。
+
+泛型 class/interface target 也必须 closed。`vref[Consumer[int64]]` 会先实例化 `Consumer[int64]` 的 concrete interface surface；若泛型参数有默认值，`vref[Consumer]` 会使用默认参数闭合 target；若没有默认值，则 `vref[Consumer]` 编译时报错。这个检查递归覆盖 slot signature 内部的泛型引用，例如 `@interface def consume(self, xs: list[T])` 中的 `T` 也必须通过 target type 或默认值绑定。
+
+对每个 `(Actual, TargetSurface)`，编译器生成或复用一张 `__cy_vtable_{Actual}_as_{Target}` 风格的 vtable。slot 填表规则是：若 `Actual` 或其基类提供兼容 concrete method，则 slot 指向 wrapper，wrapper 把 erased object pointer 调整/转换到实现 owner 的 receiver 并调用真实 method；若只找到 ellipsis declaration 或完全找不到 concrete implementation，则 slot 指向 ABI 完整的 unimplemented trap stub。slot 不使用 null 表示缺失实现，因此动态调用路径不需要额外分支。若 `Target` 是 `class X(Protocol)` 这类 hard interface，且 `Actual` 仍缺少 hard requirement，则在实例化、`new`、placement new 或构造 `vref[Target](actual)` 这类需要 concrete runtime type 的位置编译时报错，不生成可用 vtable。
 
 当前实现中，`ref[T]` / `vref[T]` 的空引用解引用或调用会在 LLVM codegen 中插入 runtime null check，失败时调用 support trap。`ref[T]` 支持整数指针算术和下标访问：`r + i` 返回偏移后的 `ref[T]`，`r[i]` 等价于 `(r + i)()`，可作为读写 lvalue 使用；下标表达式要求为 `int64`，并沿用同一 null check。`ref(...)` / `cref(...)` 目前支持局部变量、对象字段、固定数组元素、tuple 元素、list 元素和 dict value（如 `ref(arr[i])`、`ref(t[0])`、同构 tuple 的 `ref(t[i])`、`ref(list[i])`、`ref(dict[key])`）这类可寻址 lvalue；异构 tuple 的动态下标结果是 `variant[...]` 值，不是单一元素地址；set 没有下标访问，因此不能通过下标形成 lvalue。`cref[T]` 参数会自动绑定可寻址 lvalue，例如 `read(x)` 可匹配 `def read(x: cref[int64])`；非 lvalue 表达式和 `None` 不能绑定到 `cref[T]` 参数。`cref[T]` 在普通读表达式中会自动解引用为只读 `T`，例如 `x: cref[int64]` 可直接写 `x + 1`；`c: cref[Box]` 可直接读 `c.field`；`a: cref[array[int64, N]]` 可直接读 `a[i]`；`len(cref_container)`、`for item in cref_container`、`enumerate(cref_container)`、`value in cref_container` 和 `cref_container.contains(...)` 会按目标容器类型处理，其中 `cref_container` 可为当前已支持迭代或 membership 的 list、array、同构 tuple、dict 或 set。显式 `x()` 仍可用于强调解引用。`cref` 的只读视图会传播：不能给 `x()`、`c.field`、`a[i]`、`x().field` 或 `x()[i]` 赋值；通过 `cref[T]` 调用 class method 时，只在带 `@const` 的同名 method overload set 中做解析，仍遵循倒序匹配的“最新原则”；普通方法和内建可变容器方法（例如 `add` / `append` / `remove`）会编译时报错。`@const` 方法体内的 `self` 视为只读，因此不能写 `self.field`、经由 `self` 的下标目标赋值，或通过 `self` 调用非 `@const` 的绑定 receiver 方法；`self.method(...)` 只在 `@const` overload 和不绑定 receiver 的 `@staticmethod` 候选中解析。当前 `@const` 是编译期只读约束，不改变 method ABI。
 
@@ -503,7 +513,7 @@ w: int64 | str | bool       # variant[int64, str, bool]
 - 类型注释为**约束**（constraint），而非强制类型
 - 参数省略类型注解时表示无约束鸭子参数；编译器按每个调用点的实参类型生成具体实例并推断函数体和返回类型
 - 显式泛型参数 `[T]` 用于表达类型间关系
-- 泛型参数约束主要有三种形式：继承约束（名义子类型）、联合约束（`|`）和结构化 `protocol` 约束
+- 泛型参数约束主要有三种形式：继承/interface surface 约束（class 或 `class ... (Protocol)`）、联合约束（`|`）和无注解鸭子约束
 - 函数重写与重载是 module/class 层级的静态机制，详见 [overload-resolution.md](overload-resolution.md)
 - `*args` 静态调用已支持：调用点会生成固定 arity 实例，函数体内 `for x in args:` 会按传入实参顺序展开
 - 调用点 tuple 解包已支持：`foo(*tuple_name)`、`foo(*(a, b))` 和 `foo(*make_tuple())` 都会按 tuple 静态 arity 展开为位置实参；非名字/非 literal 的 unpack 源会先 materialize 到隐藏临时 tuple，保证源表达式只求值一次
@@ -541,9 +551,10 @@ def talk[T: Animal](a: T) -> str:
 def pick[T: A | B](a: T, b: T) -> T:
     return a
 
-# T: Scored（protocol 约束）→ T 必须结构化提供 score(self) -> int64
-protocol Scored:
-    def score(self) -> int64
+# T: Scored（接口约束）→ T 必须提供 score(self) -> int64
+class Scored(Protocol):
+    @interface
+    def score(self) -> int64: ...
 
 def use_score[T: Scored](x: T) -> int64:
     return x.score()
@@ -560,7 +571,7 @@ def read_value(x: cref[int64]) -> int64:
     return x + 1                     # cref 自动解引用，无需 x()
 
 def dyn_speak(x: vref[Animal]) -> str:
-    return x.speak()                 # vref 动态派发，调用 Animal vtable 中的方法
+    return x.speak()                 # vref 动态派发，调用 Animal 的 @interface vtable slot
 
 dog = Dog()
 dyn_speak(vref[Animal](dog))         # vref 参数必须显式构造
@@ -665,7 +676,8 @@ f = lambda (x: int64): x + ref(z)()    # z 引用捕获
 - 字段声明：类体中的 `field: T` 是显式实例字段声明，会参与 class layout；`field: T = value` 表示每次构造实例时先按声明类型初始化该实例字段，然后再执行用户 `__init__` body；`__init__` 中的 `self.field = ...` 仍可引入未显式声明的新字段，也会校验对已声明字段的赋值兼容性并可覆盖字段默认值。若首次字段写入需要显式指定 storage 类型，可写 `self.field: T = value`；这会按 `T` 检查并固定该字段类型，后续写入必须兼容。非名字 lvalue 也支持同样的 typed assignment 约束，例如 `obj.field: T = value` 或 `buffer[i]: T = value`；普通 `x: T = value` 仍是局部变量声明。
 - 类支持泛型参数，可带类型约束与默认值：`class MyCls[T1, T2: int32 | float32 = int32]`；无约束默认值也可直接写作 `class Box[T = int64]`
 - 泛型类实例类型显式写作 `MyCls[int64, float64]`，可用于局部变量、字段、函数返回值、容器元素和 type alias 等类型位置；显式构造写作 `MyCls[int64, float64](...)`，类型位置和构造表达式共享同一 concrete class 实例化规则。
-- 类支持多个名义基类：`class C(A, B):`，基类按声明顺序线性化；protocol 条目可混写但不占用名义 layout
+- 类支持多个基类：`class C(A, B):`，基类按声明顺序线性化；只包含 instance `@interface` 成员且没有字段的 interface-only class 不贡献 object storage layout，但仍贡献 interface surface 和 vtable slots
+- `@interface def method(self, ...) -> T: ...` 在 class body 中声明 signature-only interface member：它是 closed ABI slot/requirement，不是空函数。裸 ellipsis method 不隐式进入 vtable；`class X(Protocol)` 中的 hard requirement 必须显式写 `@interface`
 - `ref[T]`、`cref[T]`、`uref`、`vref[T]` 都不拥有引用目标，离开作用域时不触发析构
 
 ```python
@@ -738,9 +750,9 @@ class C(A, B):
         self.c = 30
 ```
 
-class 头部可以声明多个名义基类，也可以混合 protocol 条目，例如 `class C(A, B, Speaker):`。名义基类按声明顺序线性化，基类字段排在派生类字段之前；非首基类的方法调用、`vref[Base]` 动态调用和从 vref cast 回 `ref[Base]` 时，receiver/pointer 会调整到对应 base 子对象。protocol 条目只表示结构化接口检查，不占用名义基类 layout。
+class 头部可以声明多个基类，例如 `class C(A, B, Speaker):`。基类按声明顺序线性化，storage class 的字段排在派生类字段之前；非首 storage 基类的方法调用、`vref[Base]` 动态调用和从 vref cast 回 `ref[Base]` 时，receiver/pointer 会调整到对应 base 子对象。interface-only class 只贡献 instance `@interface` surface 和 vtable slots，不占 object storage layout。
 
-多名义基类是正式 class 语义，不应退回到“最多一个名义基类，其余只能是 protocol”的旧规则。若某个多继承布局暂时无法表达，应针对该形态给出明确诊断，而不是整体禁止 `class C(A, B):`。
+多基类是正式 class 语义，不应退回到“最多一个名义基类，其余只能是 protocol”的旧规则。若某个多继承布局暂时无法表达，应针对该形态给出明确诊断，而不是整体禁止 `class C(A, B):`。
 
 当前实现为保持 flat struct layout 可解释，保守拒绝以下多基类形态：重复直接基类；多个基类引入同名字段；不同继承路径共享同一个祖先 class；需要通过字段名区分两个 base subobject 的 diamond/重复继承。后续若要支持这些形态，需要引入显式消歧语法或更完整的 base-subobject layout。
 
@@ -782,7 +794,7 @@ class 头部可以声明多个名义基类，也可以混合 protocol 条目，�
 
 子类方法覆盖父类同名方法，编译期静态决议。不采用 C++ 虚函数机制。
 
-`class C(A, B, ...)` 允许多个名义基类。protocol 出现在 class 头部时只表示结构化接口实现检查，不占用名义基类位置；因此 `class C(A, B, Speaker):` 中若 `A` / `B` 是 class、`Speaker` 是 protocol，则 `C` 同时名义继承 `A` 和 `B`，并显式承诺满足 `Speaker`。多个名义基类按声明顺序线性化，基类字段在派生类字段之前布局；实现可以对同名字段、重复祖先、diamond 或缺少消歧语法的布局报错，但不能把语言规则退回成“最多一个名义基类，其余只能是 protocol”。
+`class C(A, B, ...)` 允许多个基类。基类既可以是有 storage layout 的普通 class，也可以是 interface-only class。interface-only class 只贡献 instance `@interface` 表面和 vtable slots，不占用对象字段布局；storage class 仍按声明顺序线性化并把基类字段放在派生类字段之前。实现可以对同名字段、重复祖先、diamond 或缺少消歧语法的布局报错，但不能把语言规则退回成“最多一个名义基类，其余只能是 protocol”。
 
 ```python
 class A:
@@ -791,8 +803,9 @@ class A:
 class B:
     b: int64
 
-protocol Speaker:
-    def speak(self) -> str
+class Speaker(Protocol):
+    @interface
+    def speak(self) -> str: ...
 
 class C(A, B, Speaker):
     c: int64
@@ -809,6 +822,7 @@ class C(A, B, Speaker):
 
 ```python
 class Animal:
+    @interface
     def speak(self) -> str:
         return "..."
 
@@ -830,19 +844,20 @@ make_sound(ref(animal))        # "..."
 
 # 开放/动态多态通过 vref 显式表达：
 def make_sound_dyn(a: vref[Animal]):
-    print(a.speak())           # vref 动态派发，调用 Animal vtable
+    print(a.speak())           # vref 动态派发，调用 Animal 的 @interface vtable slot
 
 d = Dog()
 make_sound_dyn(vref[Animal](d))
 make_sound_dyn(vref[Animal](Dog()))  # 临时对象生命周期延长到当前作用域结束
 ```
 
-### 5.5 泛型中的继承约束
+### 5.5 继承约束、接口约束与 vref
 
 在泛型参数中，`T: ClassName` 表示**名义子类型约束**：T 必须是 ClassName 或其子类。
 
 ```python
 class Animal:
+    @interface
     def speak(self) -> str: ...
 
 class Dog(Animal):
@@ -867,7 +882,7 @@ talk(Cat())                  # "Meow!" — Cat 继承自 Animal
 |---------|------|------|
 | `x: Animal`（参数类型） | 可接受 Animal 及其任意子类；按普通静态约束或特化规则处理 | Animal 或任意子类实例 |
 | `T: Animal`（泛型约束） | 名义子类型（继承） | 仅 Animal 及其子类 |
-| `T: ProtocolName`（泛型约束） | 结构化方法签名约束；实际类型不需要显式继承 protocol，只需提供同名兼容方法 | 满足 protocol 方法集合的 class |
+| `T: InterfaceName`（泛型约束） | class interface surface 约束；实际类型需继承或满足该 surface 的方法要求 | 满足接口方法集合的 class |
 | `def f(x: A \| B)`（函数参数联合约束） | 可接受 A 或 B；不携带 runtime tag | A 或 B |
 | `x: A \| B`（存储类型） | 等价于 `variant[A, B]`；携带 runtime tag | A、B 或显式 variant value |
 | `x: variant[A, B]` | variant 静态封闭派发 | A、B 或显式 variant value |
@@ -875,7 +890,89 @@ talk(Cat())                  # "Meow!" — Cat 继承自 Animal
 
 > 当函数参数需要 runtime tag 分派时，应显式使用 `variant[...]`；`vref[Animal]` 始终携带针对 `Animal` 注解类型的 vtable。
 
-当前实现已支持顶层 `protocol Name:` 声明，protocol body 可包含无函数体 method signature，例如 `def score(self) -> int64`，也可包含默认方法实现，例如 `def score(self) -> int64: ...`。默认方法属于 protocol interface 视角，不会注入 class 的普通 method 表面；当 class 自己没有实现该 method 时，`vref[ProtocolName]` 动态调用会经由 protocol default body 执行，default body 内的 `self` 类型是 `vref[声明该默认方法的 Protocol]`，因此可调用同一 protocol 的其它 requirement。若 class 自己提供同名兼容 method，则 class method 优先于 default。protocol 也支持关联类型声明，例如 `type Item`，以及默认关联类型，例如 `type Item = int64`；class 可在 class body 中用 `type Item = str` 绑定或覆盖具体类型。关联类型 requirement 会随 protocol 继承合并，class 必须提供所有没有默认值的继承关联类型绑定才算满足该 protocol；多个父 protocol 提供同名默认且默认类型不一致时会编译时报错，除非子 protocol 用本地 `type Item = ...` 明确消解。protocol 方法签名可写 `Self.Item` 或同 protocol 内的裸 `Item` 引用关联类型，泛型约束和显式 protocol 实现检查会用 class 的具体绑定或 protocol 默认绑定替换后比较方法参数/返回类型。含关联类型签名的 protocol 可用于 runtime existential：裸 `ProtocolName` / `vref[ProtocolName]` 要求签名中出现的关联类型都有 protocol 默认值，且进入该 runtime vref 的实际 class 最终绑定与默认值一致；显式 `ProtocolName[Item = int64]` 或 `vref[ProtocolName[Item = int64]]` 会创建带约束的独立 runtime interface，实际 class 必须结构化满足 protocol 且关联类型绑定与约束一致。约束化 protocol 也参与 runtime reflection，`isinstance(value, ProtocolName[Item = int64])` 会按该约束过滤可匹配的实际 class。protocol 可继承一个或多个父 protocol，例如 `protocol LoudSpeaker(Speaker): ...` 或 `protocol Ranked(Named, Scored): ...`；子 protocol 的 requirement 是父 protocol requirements 与自身 methods/关联类型的扁平合并，多个父 protocol 提供同名且签名一致的方法时会去重，子 protocol 可用同名同签名 default method 覆盖父 default，签名冲突、继承非 protocol 或形成 protocol 继承环都会编译时报错。`T: ProtocolName` 可作为泛型参数约束参与 overload 选择；class 只要结构化提供所有没有默认实现的同名方法、所有必需关联类型绑定，且参数和返回类型兼容，即满足该 protocol，不需要继承或显式声明实现关系。class 也可以显式声明实现 protocol：`class Dog(Speaker):` 中若 `Speaker` 是 protocol，则它不会成为名义基类，只表示 `Dog` 必须满足 `Speaker`；`class Dog(Animal, Speaker):` 表示名义继承 `Animal` 并显式实现 `Speaker`。class 头部支持多个名义基类和多个 protocol 条目，例如 `class C(A, B, Speaker):`；名义基类按声明顺序线性化，基类字段在派生类字段之前布局，调用非首基类方法或构造 `vref[Base]` 动态调用时会调整 receiver 到对应 base 子对象。当前为避免无语法可消歧的布局，多个名义基类之间若引入同名字段，或通过不同路径共享同一个祖先 class，会编译时报错。`vref[ProtocolName](value)` 支持按合并后的 protocol 方法集合构造 runtime vtable，`value` 的 class 必须结构化满足该 protocol 及其父 protocol requirements，动态调用会经由 protocol signature slot 派发到实际 class method 或 protocol default method。普通变量和参数上的裸 `ProtocolName` 注解会规范化为非 owning `vref[ProtocolName]` 存储；把满足 protocol 的 class value 赋给这类变量或传给这类参数时，编译器会自动构造 vref，因此可写 `s: Speaker = Dog()` 或 `def talk(x: Speaker) -> int64: return x.speak()`。protocol 也可作为 runtime reflection target：`type(Speaker)` 返回 protocol type object 的稳定 type id；`isinstance(value, Speaker)` 会检查 value 的静态 class、vref actual type id 或 variant active member 是否结构化满足 `Speaker`。由于 vref 不拥有对象，函数返回 `ProtocolName` 时不能把本地 class value 自动包装后返回；必须返回一个已经存在的 `vref[ProtocolName]` 值，避免返回指向即将析构局部对象的悬垂引用。
+class 同时定义名义类型、对象 layout 和可被显式选择的 interface surface。普通 instance method 是约束函数模板，不直接进入 `vref` vtable。只有 instance `@interface` member 会进入 `vref[T]` 的动态派发表面；`@interface` 中的参数和返回注解是 closed ABI 类型，不再是约束。
+
+```python
+class Named:
+    @interface
+    def name(self) -> str: ...
+
+class Speaker:
+    @interface
+    def speak(self) -> str: ...
+
+class NamedSpeaker(Named, Speaker):
+    @interface
+    def title(self) -> str: ...
+```
+
+裸 ellipsis method 不隐式声明 interface slot：
+
+```python
+class Shape:
+    def area(self) -> float64: ...
+```
+
+上面的 `area` 只是没有函数体的普通方法声明；它不会进入 `vref[Shape]` surface。只有 `@interface + ...` 才表示 signature-only interface member：slot 已声明、签名是 closed ABI、当前 class 不提供 concrete implementation。soft interface 缺失实现时，vtable slot 指向 compiler/runtime 生成的 trap stub，而不是作为空函数返回。对非 `None` 返回类型，这避免了“空函数返回什么”的不确定性；即使返回 `None`，也保持统一 trap 语义。如果需要 no-op 默认实现，应写普通函数体；如果需要默认实现同时进入 vtable，应给该方法加 `@interface` 且提供函数体：
+
+```python
+class Notifier:
+    def notify(self):
+        pass
+
+class Named:
+    @interface
+    def name(self) -> str:
+        return "<unnamed>"
+```
+
+`Protocol` 是内建 marker class，用于把 class 标记为硬接口：
+
+```python
+class Readable(Protocol):
+    @interface
+    def read(self) -> str: ...
+
+class File(Readable):
+    def read(self) -> str:
+        return "data"
+
+class PendingReadable(Readable):
+    pass
+```
+
+hard Protocol class 的规则：
+
+- `class X(Protocol)` 本身只能声明 `@interface ...` requirement、associated type 声明/绑定，以及其它 hard interface base。
+- hard Protocol class 不允许声明实例字段。
+- hard Protocol class 不允许提供默认 method body；默认实现应使用普通 class 表达。
+- 继承 hard Protocol 的 class 可以继续保持 abstract，例如 `PendingReadable`。
+- 当一个 class 被实例化、`new`、placement new、或作为 `vref[...]` 的 actual runtime type 使用时，它必须实现继承来的所有 hard requirements，否则编译时报错。
+- `@staticmethod @interface` 在 hard Protocol 中表示 closed static requirement；它合法，但不进入 instance `vref` vtable，并且必须由 staticmethod 实现满足，不能由实例方法误满足。
+
+普通类型注解和 `vref` storage 不等价。`def f(x: Readable)` 是静态类型约束语义：实参仍按具体 class value / ref / specialization 处理，不会隐式装箱成 vref。需要 runtime dynamic dispatch、长期保存接口引用或跨多个实际类型统一调用时，必须显式写 `vref[Readable]` 并显式构造：
+
+```python
+def read_static(x: Readable) -> str:
+    return x.read()
+
+def read_dyn(x: vref[Readable]) -> str:
+    return x.read()
+
+file = File()
+read_static(file)
+read_dyn(vref[Readable](file))
+```
+
+`@interface` 不允许修饰泛函数。被修饰的函数不能有 method-level generic parameters，也不能有无注解参数或其它只能在调用点才能确定 ABI 的 open signature 成分；这个限制同样适用于 `@staticmethod @interface`，因为 static interface member 也是 closed ABI 成员。`@interface` 可以和 `@overload` 组合；同名不同签名的 interface member 必须显式使用 `@overload`。`@interface` 可以和 `@const` 组合；const receiver 仍是 instance interface member，并按只读 receiver 规则检查 method body，且 const receiver 位参与 interface slot key，不会和同名同参数的 mutable slot 合并。`@interface` 可以和 `@staticmethod` 组合；staticmethod 不绑定 receiver，因此只是 static interface member，不进入 instance vtable；直接 `Class.member(...)`、静态已知 `type[Class]` value 上的 `t.member(...)`，以及 `variant[type[A], type[B]]` 上所有成员共同拥有的 compatible staticmethod / static interface member 调用，都按 closed ABI 参数检查，class 注解表示 exact storage 类型而不是子类约束。`variant[type[A], type[B]]` 的 static dispatch 通过 type-object tag 分派到对应 class staticmethod，不由 instance vtable 提供。
+
+在 `@interface` 签名中，裸 class 类型是 exact closed storage 类型，不是子类约束。例如 `@interface def format(self, x: Base)` 的 slot 参数只能接收 exact `Base` value；`Derived(Base)` 不会被隐式切片后传入同一个 by-value slot。如果需要表达“任意 Base 派生对象”，应显式写 `vref[Base]`；如果需要借用 base 子对象视图，应显式写 `ref[Base]` / `cref[Base]`；如果需要封闭集合，应写 `variant[Base, Derived, ...]`。
+
+`vref[Target]` 的 method 集合由 `Target` 的 instance `@interface` surface 决定：包括 `Target` 自己和继承 surface 中的 instance `@interface` methods，以及 overload 后形成的每个可调用签名；不包括普通方法、裸 ellipsis 方法、`__init__` / `__del__` 和 `@staticmethod`。slot 顺序按 class linearization 和源码声明顺序稳定合并。多继承中出现同名函数时，先按继承顺序排列候选，再交给普通 overload/override 规则判定；接口 class 中如果声明同名不同签名，也必须使用 `@overload` 标记，不能为 vtable 单独开后门。
+
+构造 `vref[Target](actual)` 时，编译器基于 `(Actual, TargetSurface)` 生成或复用 vtable。每个 slot 独立填表：若 `Actual` 找到兼容 concrete method，则 slot 指向 wrapper；wrapper 负责把 erased object pointer 调整到实现 owner class 的 receiver，再按 slot 的 closed ABI 调用真实 method。若找不到 concrete method 且 target 是 soft interface，则 slot 指向 ABI 完整的 unimplemented trap stub。hard Protocol 缺失 requirement 时不会生成可用 vtable，而是在需要 concrete actual type 的位置报错。
+
+旧的 `protocol Name:` 独立声明若仍在实现中保留，应视为迁移期兼容语法；新设计的主路径是用 `class` 定义 interface surface，用 `Protocol` marker 表达 hard compile-time contract。
 
 ### 5.6 类型作为一等公民
 
@@ -980,7 +1077,7 @@ for i in range(0, 10, 2):        # 步长为2: 0,2,4,6,8
 
 当前实现已支持 `range(...)` 循环、`for item in list_value`、`for i, item in enumerate(list_value)`、`for item in array_value`、`for i, item in enumerate(array_value)`、`for key in dict_value`、`for value in dict_value.values()`、`for item in dict_value.items()`、`for key, value in dict_value.items()` / saved items view / items iterator 中直接解构 item、这些 dict 形式的 `enumerate(...)`、`for item in set_value`、`for i, item in enumerate(set_value)`，以及 tuple 的 `for item in tuple_value` / `for i, item in enumerate(tuple_value)`。若非 enumerate 的内建循环每轮 value 静态类型是 `tuple[...]`，可直接写与 tuple arity 相同的目标列表，例如 `for a, b in list_of_pairs:`、`for a, b in array_of_pairs:`、`for a, b in dict_values_of_pairs:` 或对应 saved iterator；这只是对本轮 value 的 tuple 解构，不会把 `enumerate(...)` 扩展为 `for i, a, b`。list 循环和 `enumerate(list)` 会在 MIR 中展开为基于 `cy_list_len` / `cy_list_get_ref` 的 index loop；dict/set 循环和 `enumerate(dict/set)` 会展开为基于 `cy_dict_len` / `cy_dict_key_ref` / `cy_dict_value_ref` 或 `cy_set_len` / `cy_set_elem_ref` 的 index loop；固定数组循环和 `enumerate(array)` 会展开为基于编译期长度和 GEP 的 index loop；tuple 循环会在 MIR 中静态展开为逐元素读取并重复 lower 循环体：同构 tuple 的循环变量类型为元素类型，异构 tuple 的循环变量类型为 `variant[...]`。
 
-class/ref/cref/vref 对象若静态提供 `__len__(self) -> int64` 和 `__getitem__(self, index: int64) -> T`，当前也可作为 sequence protocol 使用：`len(obj)` 调用 `__len__`，`obj[i]` 调用 `__getitem__`，`for item in obj` 和 `for i, item in enumerate(obj)` 会 lower 为 `i = 0..len(obj)-1` 的 index loop，并在每轮调用 `__getitem__`。若 `__getitem__` 返回的本轮 value 静态类型是 `tuple[...]`，非 enumerate 的 `for a, b in obj` 也可按 tuple arity 解构。若 `__getitem__` 返回 `ref[T]` 或 `cref[T]`，普通读、`for` / `enumerate` 和 membership 会自动读取底层 `T` 值；返回 `ref[T]` 的 `obj[i]` 也可作为可写 lvalue，用于 `obj[i] = value` 或 `ref(obj[i])`；返回 `cref[T]` 的 `obj[i]` 只提供只读借用，不能赋值或绑定为 `ref[T]`。若非只读对象提供 `__setitem__(self, index, value)`，`obj[i] = value` 会优先调用 setter；setter 的 index 参数可为 `int64` 或 `slice`，因此 class 可实现 `obj[1:3] = value` 这类自定义切片写入。`cref` receiver 仍按只读视图处理，不允许通过 `__setitem__` 写入。`value in obj` / `value not in obj` 同样支持 sequence protocol：语义检查要求 `value` 可赋值给 sequence item type `T`，MIR 中生成从 `0` 到 `len(obj)-1` 的线性扫描，逐项调用 `__getitem__` 后做 `==` 比较，首次匹配即结束；`not in` 是该结果的布尔取反。sequence protocol 调用使用当前 method 异常 ABI，因此 `__len__` / `__getitem__` / `__setitem__` 抛出的 built-in exception 可以被调用侧 `try/except` 捕获；若对象类型是 `vref[T]`，调用会走 `T` 的 vtable 槽，vref wrapper 会继续透传隐藏异常状态。`enumerate(...)` 的 index 类型为 `int64`。
+class/ref/cref 对象若静态提供 `__len__(self) -> int64` 和 `__getitem__(self, index: int64) -> T`，当前也可作为 sequence protocol 使用；`vref[T]` 对象要使用同一路径时，`T` 必须把对应 operation 显式声明为 instance `@interface` slot。`len(obj)` 调用 `__len__`，`obj[i]` 调用 `__getitem__`，`for item in obj` 和 `for i, item in enumerate(obj)` 会 lower 为 `i = 0..len(obj)-1` 的 index loop，并在每轮调用 `__getitem__`。若 `__getitem__` 返回的本轮 value 静态类型是 `tuple[...]`，非 enumerate 的 `for a, b in obj` 也可按 tuple arity 解构。若 `__getitem__` 返回 `ref[T]` 或 `cref[T]`，普通读、`for` / `enumerate` 和 membership 会自动读取底层 `T` 值；返回 `ref[T]` 的 `obj[i]` 也可作为可写 lvalue，用于 `obj[i] = value` 或 `ref(obj[i])`；返回 `cref[T]` 的 `obj[i]` 只提供只读借用，不能赋值或绑定为 `ref[T]`。若非只读对象提供 `__setitem__(self, index, value)`，`obj[i] = value` 会优先调用 setter；setter 的 index 参数可为 `int64` 或 `slice`，因此 class 可实现 `obj[1:3] = value` 这类自定义切片写入。`cref` receiver 仍按只读视图处理，不允许通过 `__setitem__` 写入。`value in obj` / `value not in obj` 同样支持 sequence protocol：语义检查要求 `value` 可赋值给 sequence item type `T`，MIR 中生成从 `0` 到 `len(obj)-1` 的线性扫描，逐项调用 `__getitem__` 后做 `==` 比较，首次匹配即结束；`not in` 是该结果的布尔取反。sequence protocol 调用使用当前 method 异常 ABI，因此 `__len__` / `__getitem__` / `__setitem__` 抛出的 built-in exception 可以被调用侧 `try/except` 捕获；若对象类型是 `vref[T]`，调用会走 `T` 的 `@interface` vtable 槽，vref wrapper 会继续透传隐藏异常状态。`enumerate(...)` 的 index 类型为 `int64`。
 
 class/ref/cref/vref 对象若静态提供 `__iter__(self) -> IteratorType` 和 `__next__(self) -> T`，也可作为 iterator protocol 使用：`for item in obj` 会先调用 `__iter__` 获得 iterator 对象，然后重复调用 `__next__`；若 `__next__` 返回的本轮 value 静态类型是 `tuple[...]`，非 enumerate 的 `for a, b in obj` 也可按 tuple arity 解构；`__next__` 抛出 `StopIteration` 时结束循环，抛出其它 built-in exception 时按当前异常 ABI 传播到外层 `try/except`。`enumerate(iterator)` 同样支持，index 类型为 `int64`。显式 `iter(obj)` 也支持这类 class/ref/cref/vref protocol 对象，返回 `__iter__` 的结果，可保存到局部变量后继续用于 `for` / `enumerate`。显式 `iter(list_value)`、`iter(array_value)`、`iter(tuple_value)`、`iter(dict_value)`、`iter(dict_value.values())`、`iter(dict_value.items())` 和 `iter(set_value)` 当前返回内建 iterator 小对象，可保存后用于 `for` / `enumerate`；`iter(dict_value)` 遍历 key。直接 `for item in list_value` / `enumerate(list_value)`、`for item in array_value` / `enumerate(array_value)`、`for item in tuple_value` / `enumerate(tuple_value)`、`for key in dict_value` / `enumerate(dict_value)` 和 `for item in set_value` / `enumerate(set_value)` 仍使用更简单的内建特化 lowering。如果一个类型同时满足 sequence protocol 和 iterator protocol，当前优先使用 sequence protocol；iterator protocol 主要覆盖只提供 `__iter__` / `__next__` 的对象。
 
@@ -1120,7 +1217,7 @@ from math import sqrt, sin    # 导入指定名称
 from math import *            # 导入全部（不推荐）
 ```
 
-当前实现允许 import 出现在 module 顶层 declarations 区域；若模块使用顶层可执行语句合成入口，则第一条可执行语句之后不能再出现 import、class、function、protocol、const 或 module global 声明。显式 `main()` 与顶层可执行语句不能混用。
+当前实现允许 import 出现在 module 顶层 declarations 区域；若模块使用顶层可执行语句合成入口，则第一条可执行语句之后不能再出现 import、class、function、legacy `protocol`、const 或 module global 声明。显式 `main()` 与顶层可执行语句不能混用。
 
 当前 module 自己的非 `const` 顶层变量有真实 runtime storage；被实际拉入当前 executable 的 imported functions 所依赖的 imported globals 也会有独立 runtime storage。入口 `main()` 会先调用内部 `__cy_module_init()` 初始化这些 storage，再执行用户写在 `main()` 中的语句。imported module 的 `main()` 不会执行。
 
@@ -1141,7 +1238,7 @@ import math
 
 语法层面它表示把导入语句交给对应 decorator handler 处理。当前 HIR 会保留 decorator 名称和调用参数元数据，import selection 阶段也消费同一份内建 decorator handler registry；目前唯一内建 import decorator 是无参数 `@overload`，`@overload` 和空调用形式 `@overload()` 等价。同一 import 上重复叠加 `@overload` 是幂等的，语义仍是 overload import。带非空参数的 `@overload(...)`、未知 import decorator、把已知但不支持 import target 的 decorator 用在 import 上，以及不同 import decorator 的组合目前都会编译时报错。
 
-函数和 class 语法也会保留 decorator metadata，并统一通过同一份内建 decorator handler registry 校验；当前只有语言内建 decorator 有定义语义：`@overload` 可用于 import、module function 和 class method，局部函数上仍会报错；用于 import 时 handler 语义会把 import binding mode 设为 append、只选择导入模块中的函数并拒绝 namespace import；用于函数/method 时 handler 语义会把函数绑定模式设为 append 而不是 replace。`@const` 只用于 class method，其 handler 语义会把 method 标记为可通过 `cref` receiver 调用，调用解析和 method body 只读检查都消费这个 capability；`@staticmethod` 只用于 class method，其 handler 语义会把首个 `self` 参数从方法 ABI 中移除，并支持 `obj.method(...)` 与 `ClassName.method(...)` 两种调用形式且都不绑定 receiver。内建 function/class decorator 目前都不接受参数，且当前没有任何 class decorator target handler；decorator 组合和冲突也由 handler metadata 定义，例如 `@const` 与 `@staticmethod` 不能叠加。未知 function decorator、未知 class decorator、module/local function 上误用 `@const` 或 `@staticmethod`、以及把已知 function decorator 用在 class 上，都会在 name resolution 阶段明确报错。完整用户宏/装饰器机制留给后续实现，后续实现必须扩展 decorator handler registry，而不是让未知 decorator 静默穿过语义阶段。
+函数和 class 语法也会保留 decorator metadata，并统一通过同一份内建 decorator handler registry 校验；当前只有语言内建 decorator 有定义语义：`@overload` 可用于 import、module function 和 class method，局部函数上仍会报错；用于 import 时 handler 语义会把 import binding mode 设为 append、只选择导入模块中的函数并拒绝 namespace import；用于函数/method 时 handler 语义会把函数绑定模式设为 append 而不是 replace。`@const` 只用于 class method，其 handler 语义会把 method 标记为可通过 `cref` receiver 调用，调用解析和 method body 只读检查都消费这个 capability；`@staticmethod` 只用于 class method，其 handler 语义会把首个 `self` 参数从方法 ABI 中移除，并支持 `obj.method(...)`、`ClassName.method(...)` 与静态已知 `type[Class]` value 上的 `t.method(...)` 三种调用形式且都不绑定 receiver。`@interface` 只用于 class method，其 handler 语义会把该 method 标记为 closed interface ABI：参数和返回注解是实际 ABI 类型，不再是普通约束；instance `@interface` method 进入 `vref[T]` 的 vtable surface，`@const @interface` 仍是 instance slot 且保留只读 receiver 检查，`@staticmethod @interface` 是 closed static interface member 但不进入 instance vtable。`@interface` 不接受参数，不允许修饰泛函数或 open signature 方法；可与 `@overload`、`@const` 和 `@staticmethod` 组合。内建 function/class decorator 目前都不接受参数，且当前没有任何 class decorator target handler；decorator 组合和冲突也由 handler metadata 定义，例如 `@const` 与 `@staticmethod` 不能叠加。未知 function decorator、未知 class decorator、module/local function 上误用 `@const`、`@staticmethod` 或 `@interface`、以及把已知 function decorator 用在 class 上，都会在 name resolution 阶段明确报错。完整用户宏/装饰器机制留给后续实现，后续实现必须扩展 decorator handler registry，而不是让未知 decorator 静默穿过语义阶段。
 
 ### 8.2 导出
 
@@ -1186,13 +1283,13 @@ if __name__ == "__main__":
 print("Hello, World!")
 ```
 
-当前实现中，入口模块会注入 `__name__ = "__main__"`，导入模块会注入自身 dotted module name；module 顶层支持在 declarations/imports 之后书写可执行语句，编译器会把这些语句按源码顺序合成为入口 `main() -> int64`，因此 `if __name__ == "__main__": ...` guard、顶层函数调用表达式和顶层 `return` 都可直接作为入口执行路径。被 import 的模块即使包含同样的顶层可执行语句，也只作为该模块的普通导入入口函数存在，不会覆盖当前 executable 的入口。显式 `def main() -> int64` 仍保持支持；当前显式 `main` 和顶层可执行语句不能混用，并且第一条顶层可执行语句之后不能再出现 import、function、class、protocol、const 或 module global 声明。顶层 `NAME = expr` 仍按 module global 声明解释，不是 Python 式运行时重赋值；需要运行时修改已有 global 时，应在顶层调用的函数体内使用 `global NAME` 后赋值，或使用其它非裸名字 assignment 形式。
+当前实现中，入口模块会注入 `__name__ = "__main__"`，导入模块会注入自身 dotted module name；module 顶层支持在 declarations/imports 之后书写可执行语句，编译器会把这些语句按源码顺序合成为入口 `main() -> int64`，因此 `if __name__ == "__main__": ...` guard、顶层函数调用表达式和顶层 `return` 都可直接作为入口执行路径。被 import 的模块即使包含同样的顶层可执行语句，也只作为该模块的普通导入入口函数存在，不会覆盖当前 executable 的入口。显式 `def main() -> int64` 仍保持支持；当前显式 `main` 和顶层可执行语句不能混用，并且第一条顶层可执行语句之后不能再出现 import、function、class、legacy `protocol`、const 或 module global 声明。顶层 `NAME = expr` 仍按 module global 声明解释，不是 Python 式运行时重赋值；需要运行时修改已有 global 时，应在顶层调用的函数体内使用 `global NAME` 后赋值，或使用其它非裸名字 assignment 形式。
 
 ---
 
 ## 9. 完整示例
 
-完整示例同样遵守当前 module 文件结构规则：所有 import、class、function、protocol、const 和 module global 声明必须出现在顶层可执行语句之前；入口执行块放在文件末尾。
+完整示例同样遵守当前 module 文件结构规则：所有 import、class、function、legacy `protocol`、const 和 module global 声明必须出现在顶层可执行语句之前；入口执行块放在文件末尾。
 
 ```python
 # ============================================
@@ -1310,4 +1407,4 @@ if __name__ == "__main__":
 ## 10. 需要进一步讨论的问题
 
 1. **并发模型**: 未涉及，可作为后续扩展
-2. **protocol/interface 扩展**: 泛型参数的结构化 `protocol` 约束、protocol 继承/组合、默认方法、关联类型声明/绑定/默认值与静态签名替换、显式 protocol 实现声明、`ProtocolName[Assoc = Type]` 约束化 runtime existential、`vref[ProtocolName]` runtime 派发和 protocol runtime reflection target 已支持；后续仍可扩展更完整的 interface/type-erasure 机制
+2. **class/interface 扩展**: class-as-interface 已成为主设计方向；后续仍需把旧 `protocol` 兼容语法完全迁移到 `class` surface，补齐 associated type 在 class interface 中的声明/绑定/默认值、约束化 runtime surface（如 `Readable[Item = int64]`）、interface-only class layout 判定、vtable surface key 稳定化，以及更完整的 type-erasure/reflection 机制

@@ -65,18 +65,24 @@ class AssignmentLoweringMixin:
                 return
             raise TypeError("subscript assignment target is not addressable")
         if isinstance(stmt.target, HirAttr):
+            if getattr(stmt, "_class_field_initializer", False):
+                self._emit_constructor_self_field_overwrite_cleanup_if_needed(stmt)
             self._store_to_existing_target(
                 stmt.target,
                 val,
                 cleanup_existing=not getattr(stmt, "_class_field_initializer", False),
             )
+            self._mark_constructor_self_field_runtime_initialized(stmt)
             return
         if isinstance(stmt.target, HirCall) and len(stmt.target.args) == 0:
+            if getattr(stmt, "_class_field_initializer", False):
+                self._emit_constructor_self_field_overwrite_cleanup_if_needed(stmt)
             self._store_to_existing_target(
                 stmt.target,
                 val,
                 cleanup_existing=not getattr(stmt, "_class_field_initializer", False),
             )
+            self._mark_constructor_self_field_runtime_initialized(stmt)
             return
         if isinstance(stmt.target, HirNameRef):
             alloc = self._assign_target_alloc(stmt.target)
@@ -92,19 +98,16 @@ class AssignmentLoweringMixin:
                 ))
 
     def _mark_constructor_self_field_initializer(self, stmt: HirAssign) -> None:
-        if getattr(stmt, "_class_field_initializer", False):
-            self._remember_constructor_initialized_field(stmt)
-            return
         initialized_stack = getattr(self, "_constructor_initialized_fields_stack", None)
         if not initialized_stack:
             return
         if not self._is_constructor_self_field_assign(stmt):
             return
+        stmt._class_field_initializer = True
         initialized = initialized_stack[-1]
         field_name = stmt.target.name
         if field_name in initialized:
             return
-        stmt._class_field_initializer = True
         initialized.add(field_name)
 
     def _remember_constructor_initialized_field(self, stmt: HirAssign) -> None:
@@ -112,6 +115,64 @@ class AssignmentLoweringMixin:
         if not initialized_stack or not self._is_constructor_self_field_assign(stmt):
             return
         initialized_stack[-1].add(stmt.target.name)
+
+    def _mark_constructor_self_field_runtime_initialized(self, stmt: HirAssign) -> None:
+        context_stack = getattr(self, "_constructor_cleanup_context_stack", None)
+        if not context_stack or not self._is_constructor_self_field_assign(stmt):
+            return
+        context = context_stack[-1]
+        field_name = stmt.target.name
+        flag = context.get("field_flags", {}).get(field_name)
+        if flag is None:
+            return
+        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="const", value=True, type=bool_type),
+            rhs=MirOperand(kind="var", value=flag),
+        ))
+        context.setdefault("initialized_fields", set()).add(field_name)
+
+    def _emit_constructor_self_field_overwrite_cleanup_if_needed(self, stmt: HirAssign) -> None:
+        context_stack = getattr(self, "_constructor_cleanup_context_stack", None)
+        if not context_stack or not self._is_constructor_self_field_assign(stmt):
+            return
+        context = context_stack[-1]
+        field_name = stmt.target.name
+        if field_name not in context.get("initialized_fields", set()):
+            return
+        flag = context.get("field_flags", {}).get(field_name)
+        class_name = context.get("class_name")
+        self_var = context.get("self_var")
+        if flag is None or class_name is None or self_var is None:
+            return
+        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        flag_value = self._current_func.new_var(f"{field_name}_overwrite_initialized")
+        flag_value.type = bool_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=flag_value,
+            lhs=MirOperand(kind="var", value=flag),
+        ))
+        cleanup_block = self._current_func.new_block(f"{field_name}_overwrite_cleanup")
+        next_block = self._current_func.new_block("constructor_overwrite_next")
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=flag_value),
+            rhs=MirOperand(kind="const", value=(cleanup_block.label, next_block.label)),
+        )
+        self._current_block = cleanup_block
+        self._emit_class_fields_cleanup_for_addr(self_var, class_name, [field_name])
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="const", value=False, type=bool_type),
+            rhs=MirOperand(kind="var", value=flag),
+        ))
+        cleanup_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=next_block.label),
+        )
+        self._current_block = next_block
 
     def _is_constructor_self_field_assign(self, stmt: HirAssign) -> bool:
         target = stmt.target
@@ -135,16 +196,21 @@ class AssignmentLoweringMixin:
         if target_addr is None:
             return False
 
-        if not getattr(stmt, "_class_field_initializer", False):
-            self._emit_destructor_for_address(target_addr, stmt.target.resolved_type)
-
         ctor = self._resolved_constructor_for_call(stmt.value)
+        if getattr(stmt, "_class_field_initializer", False):
+            ctor_args = self._lower_constructor_arg_exprs(ctor, stmt.value)
+            self._emit_constructor_self_field_overwrite_cleanup_if_needed(stmt)
+        else:
+            self._emit_destructor_for_address(target_addr, stmt.target.resolved_type)
+            ctor_args = self._lower_constructor_arg_exprs(ctor, stmt.value)
+
         self._emit_constructor_call(
             class_name=ctor_class.name,
             self_var=target_addr,
             ctor=ctor,
-            args=self._lower_constructor_arg_exprs(ctor, stmt.value),
+            args=ctor_args,
         )
+        self._mark_constructor_self_field_runtime_initialized(stmt)
         return True
 
     def _assignment_target_addr(self, target: HirExpression) -> MirVar | None:
@@ -278,6 +344,7 @@ class AssignmentLoweringMixin:
         if isinstance(self._canonical_type(typ), HirFuncType):
             value_var = self._current_func.new_var("callable_cleanup")
             value_var.type = typ
+            value_var.callable_abi = getattr(addr, "callable_abi", None)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LOAD,
                 dest=value_var,

@@ -162,7 +162,11 @@ class LifetimeLoweringMixin:
         if expr.args:
             initializer = expr.args[0]
             for element in initializer.elements:
-                element_var, _ = self._lower_expr(element)
+                element_var, _ = self._lower_expr_with_callable_abi_context(
+                    element,
+                    expected_type=target_type.inner,
+                    allow_clean_callable=False,
+                )
                 values.append(element_var)
         elem_class_name = self._class_name_from_type(target_type.inner)
         ctor = getattr(expr, "resolved_elem_ctor", None)
@@ -354,14 +358,7 @@ class LifetimeLoweringMixin:
         else:
             place_var = self._lower_lvalue_addr(expr.placement)
         ctor = getattr(expr, "resolved_ctor", None)
-        ctor_args = list(expr.args)
-        if ctor is not None:
-            ctor_args = self._complete_call_args(ctor, ctor_args, expr.kwargs, skip_self=True)
-
-        lowered_args = []
-        for arg in ctor_args:
-            arg_var, _ = self._lower_expr(arg)
-            lowered_args.append(arg_var)
+        lowered_args = self._lower_constructor_arg_exprs(ctor, expr)
 
         self._emit_constructor_call(
             class_name=class_name,
@@ -387,14 +384,7 @@ class LifetimeLoweringMixin:
             raise TypeError("new currently supports only class types or array[T, N]")
 
         ctor = getattr(expr, "resolved_ctor", None)
-        ctor_args = list(expr.args)
-        if ctor is not None:
-            ctor_args = self._complete_call_args(ctor, ctor_args, expr.kwargs, skip_self=True)
-
-        lowered_args = []
-        for arg in ctor_args:
-            arg_var, _ = self._lower_expr(arg)
-            lowered_args.append(arg_var)
+        lowered_args = self._lower_constructor_arg_exprs(ctor, expr)
 
         var = self._current_func.new_var("newobj")
         var.type = expr.resolved_type

@@ -21,6 +21,7 @@ class ConstructorInferenceMixin:
             raise self._type_error_cls("new currently supports only class types or array[T, N]")
 
         cls = self._classes[target_type.name]
+        self._ensure_concrete_class(cls, "new")
         for arg in expr.args:
             self._infer_expr(arg)
         for arg in expr.kwargs.values():
@@ -73,6 +74,7 @@ class ConstructorInferenceMixin:
             )
 
         cls = self._classes[target_type.name]
+        self._ensure_concrete_class(cls, "placement new")
         for arg in expr.args:
             self._infer_expr(arg)
         for arg in expr.kwargs.values():
@@ -145,6 +147,15 @@ class ConstructorInferenceMixin:
                 fake_call.args[arg_index] = arg
                 self._check_assignable(param_type, arg.resolved_type)
         self._check_call_kwargs(ctor, fake_call)
+        if self._function_has_class_constraint_params(ctor, skip_self=True):
+            ctor = self._monomorphize_class_constraint_params(
+                ctor,
+                expr.args,
+                expr.kwargs,
+                skip_self=True,
+                owner_class=cls,
+            ) or ctor
+            self._infer_function_with_owner_class(ctor, cls)
         return ctor
 
     def _infer_new_array_expr(self, expr: HirNewExpr, target_type: HirArrayType):

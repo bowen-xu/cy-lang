@@ -11,7 +11,7 @@ from cyc.grammar.antlr.CyVisitor import CyVisitor as CyVisitorBase
 from cyc.hir.builder_expressions import ExpressionBuilderMixin
 from cyc.hir.builder_statements import StatementBuilderMixin
 from cyc.hir.builder_types import TypeBuilderMixin
-from cyc.hir.decorators import decorators_strip_implicit_self
+from cyc.hir.decorators import decorators_mark_interface, decorators_strip_implicit_self
 from cyc.hir.nodes import (
     HirModule, HirImport, HirFunction, HirClass, HirParam,
     HirType, HirUnresolvedType,
@@ -273,7 +273,10 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
         if rt:
             ret_type = self._visit_return_type(rt)
         
-        body = self._visit_block(ctx.block())
+        block_ctx = ctx.block()
+        is_ellipsis_body = block_ctx is None
+        is_interface_abi = decorators_mark_interface(decorator_calls or [])
+        body = self._visit_block(block_ctx) if block_ctx is not None else []
         
         return HirFunction(
             name=name,
@@ -284,6 +287,8 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             is_template=len(generics) > 0,
             decorators=decorators,
             decorator_calls=decorator_calls or [],
+            is_ellipsis_body=is_ellipsis_body,
+            is_interface_abi=is_interface_abi,
         )
 
     def _visit_generic_params(self, ctx) -> list[HirGenericParam]:

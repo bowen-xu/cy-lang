@@ -22,6 +22,7 @@ class DecoratorHandler:
     import_binding_mode: str | None = None
     import_functions_only: bool = False
     import_allow_namespace: bool = True
+    interface_abi: bool = False
 
     def validate(self, decorator, *, target: str, display_name: str) -> None:
         if target not in self.targets:
@@ -53,6 +54,11 @@ DECORATOR_HANDLERS: dict[str, DecoratorHandler] = {
         conflicts=frozenset({"const"}),
         strips_implicit_self=True,
     ),
+    "interface": DecoratorHandler(
+        name="interface",
+        targets=frozenset({"class method"}),
+        interface_abi=True,
+    ),
 }
 
 
@@ -78,6 +84,14 @@ def decorators_mark_staticmethod(decorators: Iterable) -> bool:
 
 def decorators_mark_overload(decorators: Iterable) -> bool:
     return function_decorator_binding_mode(decorators) == "append"
+
+
+def decorators_mark_interface(decorators: Iterable) -> bool:
+    for decorator in decorators:
+        handler = DECORATOR_HANDLERS.get(decorator.name)
+        if handler is not None and handler.interface_abi:
+            return True
+    return False
 
 
 def function_decorator_binding_mode(decorators: Iterable) -> str:

@@ -68,6 +68,7 @@
 - `docs/mir.md`：MIR 指令、terminator、block 和异常控制流的设计位置。
 - `docs/architecture.md`：compiler/runtime/support 的整体边界。
 - `docs/compiler-runtime-optimization-plan.md`：两个性能 TODO 的总览。
+- `docs/clean-dynamic-dispatch-abi-plan.md`：callable / vref dynamic dispatch 的 clean ABI 子计划。
 - `cyc/mir/exception_abi.py`：当前异常 ABI 判断入口。
 - `cyc/mir/functions.py`：函数签名、hidden 参数、函数 lowering。
 - `cyc/mir/expression_calls.py`：普通 call、method call、callable call lowering。
@@ -147,17 +148,32 @@ C++ -O2 reference:                         about 0.086s
 - `cyc/mir/eh.py`、`cyc/codegen/eh.py`、`cyc/eh_abi.py`、`support/eh.cpp` 已成为 zero-cost EH 的承载位置。
 - MIR 已有 `MirInvokeTerminator`、`MirThrowTerminator`、`MirResumeTerminator`、`MirLandingPad` 等基础结构。
 - 受限 `try/except`、内建异常、部分用户异常、bare rethrow、catch cleanup、constructor failure cleanup 已有实现基础。
-- 同函数内受限 nested `try/except` 已可进入 zero-cost fast path：try body 中 nested try 的未捕获 thrown names 必须能被外层 except 覆盖；catch body 中 nested try 只有在自身不向外 unwind 时才放行。其它 nested try 仍保守回退旧显式 ABI，避免异常越过尚未迁移的 cleanup / handler 边界。
+- 同函数内受限 nested `try/except` 已可进入 zero-cost fast path：try body 中 nested try 只要自身可 zero-cost lowering 且 thrown names 可分析，就可以作为整体 lower；未匹配异常会通过 inner unmatched rethrow 接入同函数外层 EH region 或传播给调用方；catch body 的 fast-path 结构检查会递归扫描分支内部的 unsupported `raise` / 控制流。catch body 中已证明不向外 unwind 的 nested try 会被 may-unwind 分析跳过，避免调用方 cleanup 误判 helper 可能 unwind；catch body 中 nested try 的 unmatched 异常可通过 per-catch cleanup landing 离开当前 catch body，传播到同函数外层 handler 或调用方；若外层 catch 持有用户 payload，会在传播新异常前清理旧 payload。降低 nested try body 时会临时屏蔽“消费当前 catch”的 catch-body lowering，让 inner try body 的 direct raise / call 先进入 inner EH region，只有 unmatched 离开 inner try 时才清理外层 catch。catch body 中 cleanup-safe 的内建异常新抛出会先构造新异常对象/message，再清理当前 scope、清理旧 caught payload、关闭当前 catch，最后传播到同函数外层 handler 或调用方，避免 `raise RuntimeError(e.field)` 读取到已清理的旧 payload 状态；message 中只调用 zero-cost helper 的安全子集也会先在旧 payload 存活时求值，例如 `raise RuntimeError(keep(e.field))`，若 message helper unwind，会先进入 per-catch cleanup landing 清理旧 payload，再把新异常交给外层 handler。用户异常新抛出中，构造实参只调用 zero-cost helper / 直接读取 caught payload，且目标构造器只包含受支持 zero-cost helper unwind 时，会先在旧 payload 存活时 lower 实参，再清理旧 caught payload 并构造新 payload；例如 `raise Replacement(e.field)`、`raise Replacement(label=e.field)`、静态 `raise Replacement(**{"label": e.field})`、`raise Replacement(keep(e.field))`、`raise Replacement(fail(e.code))`，以及 constructor 本体后续调用 zero-cost throwing helper 的场景，不会读取到旧 payload 析构后的字段状态，并保持 clean zero-cost ABI；若实参 helper unwind，会先进入 per-catch cleanup landing 清理旧 payload，再把新异常交给外层 handler。runtime `**kwargs` 构造、构造实参或构造器本体调用 explicit ABI helper、runtime callable / vref dynamic dispatch，或构造器包含未迁移异常控制流时仍保守等待 constructor unwind / catch-cleanup 交互设计；catch body 中调用显式 `ExceptionState*` ABI callee 或 vref dynamic call 仍会保守回退。其它 nested try 仍保守回退旧显式 ABI，避免异常越过尚未迁移的 cleanup / handler 边界。
+- 当前 built-in except binding / `ExceptionRecord` alias 的重新抛出已区分两类路径：跨函数或无同函数外层 handler 时可直接使用当前 caught exception context `cy_rethrow`；同函数外层 handler 捕获时会先把当前异常的 type/message/payload 复制到新的 `ExceptionObject`，执行 `cy_end_catch()` 关闭当前 catch，再 `invoke cy_throw` 到外层 landing，避免未关闭 catch context 时重新进入外层 handler。相关 JIT 不稳定用例已改为 executable-link 验证。
+- 用户异常构造器 fast path 已覆盖经 overload resolution 选中的 `@overload __init__`：普通 raise 与 catch body 中的新抛出都覆盖无参/带参构造器组合，会调用对应 `MyError____init____ov*` constructor `invoke`，保持 clean ABI，不引入 `__cy_exc_state` / `call_exc_flag`。
+- 用户异常 payload constructor failure cleanup 已支持更多已初始化字段精度：字段析构已从 caller-side payload cleanup 迁到 constructor-local cleanup；`__init__` 会为已触达的 `self.field` 维护运行时 initialized flag，后续 zero-cost throwing helper call unwind、cleanup-safe 的内建 direct `raise` 或受限用户异常 direct `raise` 时按 flag 精确清理部分初始化字段，再由 caller-side payload cleanup 释放 storage 并继续传播异常。zero-cost direct raise 现在会先构造异常对象/message，再执行本函数 pending cleanup 和 constructor-local cleanup，因此 `raise ValueError(self.field)` 这类消息读取不会看到已析构后的字段状态；cleanup-safe message 当前允许普通 zero-cost direct helper call，helper 若自身 unwind 会进入 constructor cleanup landing 清理已初始化字段，helper 正常返回后再抛目标内建异常。若 `raise MyError(...)` 发生在没有本地 handler 的 helper 中，且 payload constructor 可能 unwind，现在也会生成 cleanup-only landing，释放 payload storage 后用 LLVM `resume` 交给调用方 handler。直线字段初始化、no-unwind 前置调用、normal-only finally、所有分支都 definite initialized 的 `if/else`、无 guard `case _` 覆盖剩余路径的 `match`、bool subject 的无 guard `case True` / `case False` 全覆盖 `match`、受限 `if` 部分初始化字段，以及构造器体内受限用户异常 direct raise 都有 executable 回归；消息表达式调用 explicit/dynamic ABI、更一般的动态对象 ownership、构造器内未迁移异常控制流和复杂 payload record 传播仍需后续设计。
+- catch body 中 zero-cost direct helper call 的 unwind cleanup 已改为按 catch clause 生成：cleanup 会清理当前 caught 用户异常 payload 并关闭旧 catch context；没有同函数外层 EH region 时继续 `resume` 给调用方，有外层 handler 时读取新异常字段、关闭新 catch context，并重新 `cy_throw` 到外层 landing，避免 `resume` 绕过同函数 Cy handler。
 - 受限 normal-only `try/finally` 已允许 try body 或 finally body 中出现可证明不向外 unwind 的 nested `try/except`：内层 handler 自行完成后，外层 finally 继续按普通控制流执行；函数可因内层 handler 生成 personality/landingpad，但保持 clean signature。
-- 受限 return-through-finally 已允许 try body 或 finally body 中出现可证明不向外 unwind、且不包含 `return` / `break` / `continue` 的 nested `try/except`：内层 handler 自行完成后，外层 return/finally 顺序保持不变；带提前控制流的 nested try 仍回退 explicit ABI。
-- 受限 `try/finally` unwind cleanup 已支持 throwing helper 覆盖旧异常：`finally` 中可能 unwind 的 zero-cost direct call 会通过嵌套 cleanup landing 清理旧用户异常 payload、调用 `cy_end_catch()`，再 `resume` 新异常；已证明 no-unwind 的 helper 仍保持普通 `call`，避免在 cleanup 路径引入不必要 EH 噪音。
+- 受限 return-through-finally 已允许 finally body 调用 zero-cost direct helper，callee 内部可以有已本地处理的 nested `try/except`；try body 或 finally body 中出现可证明不向外 unwind 的 nested `try/except` 时，内层 handler 自行完成后，外层 return/finally 顺序保持不变；try body 内这类 nested try 自身执行 `return` 时也会先触发外层 `finally` 再返回；no-unwind 分析也会把这类 helper 识别为空 thrown set，避免外层 cleanup 生成不必要 call override landing。
+- 受限 loop-exit-through-finally 已允许 try body 或 finally body 中出现可证明不向外 unwind 的 nested `try/except`：内层 handler 自行完成后，外层 break/continue-through-finally 顺序保持不变；try body 内这类 nested try 自身执行 `break` / `continue` 时也会先触发外层 `finally` 再跳转；no-unwind 分析也会把这类 helper 识别为空 thrown set；其它带未迁移提前控制流的 nested try 仍回退 explicit ABI。
+- 受限 `try/finally` unwind cleanup 已支持同函数外层 handler：cleanup landing 执行 `finally` 后，如果存在外层 active EH region，会通过 `cy_rethrow` 进入外层 landing，而不是用 LLVM `resume` 绕过外层 `except`；无外层 handler 时仍使用 `resume` 传播到调用者，且会在 `resume` 前用进入 try/finally 前保存的 cleanup snapshot 释放当前函数 pending owned local / callable env。这个 snapshot 会在 try body 降低完成、离开 try scope 前抓取，因此也覆盖 try body 内部创建的 owned list/dict/set。`finally` 中可能 unwind 的 zero-cost direct call、clean callable 参数调用或基础 clean vref dynamic method 调用，会通过嵌套 cleanup landing 清理旧用户异常 payload、调用 `cy_end_catch()`；若存在外层 active EH region，新异常会通过 `cy_rethrow` 进入外层 landing，否则 `resume` 给调用者。直接 `raise RuntimeError` 这类 finally 覆盖路径在有外层 EH region 时会使用可 unwind 的 `invoke cy_throw`，避免冷 helper 直接终止进程。try/finally thrown-name 分析会合并 try body 和 finally body 的 thrown set，便于外层 handler 覆盖 override 场景。已证明 no-unwind 的 helper 仍保持普通 `call`，避免在 cleanup 路径引入不必要 EH 噪音。
 - 受限条件式 `finally return` / `finally raise` / `finally break` / `finally continue` 已支持：覆盖分支会按 zero-cost cleanup 规则清理旧用户异常 payload，并执行新的控制流；非覆盖分支会在 active catch context 中 `cy_rethrow` 旧异常，避免 `begin_catch/end_catch` 后错误 `resume`。覆盖分支清理旧异常后，如果 return 表达式或 raise 构造实参中的 helper 再抛新异常，该新异常会直接传播到外层 handler，不再重复关闭旧 catch。
-- 外层 unwind-finally 的 try body 中已允许嵌套 normal-only `try/finally` 和可证明不向外 unwind 的 nested `try/except`：内层控制流先自行完成，随后外层异常展开 cleanup 继续执行并 `resume`；其它嵌套 `try/finally`、仍会向外传播异常的 nested `try/except` 仍保守回退。
+- 外层 unwind-finally 的 try body 中已允许嵌套 normal-only `try/finally`、无提前控制流的内层 unwind-finally、可证明不向外 unwind 的 nested `try/except`，以及无提前控制流且 thrown names 可分析的向外 unwind nested `try/except`：内层控制流先自行完成；若 inner unmatched exception 离开内层 try，会先进入外层 finally cleanup，再传播到调用方或同函数外层 handler。带 `return` / `break` / `continue` 的向外 unwind nested `try/finally` / `try/except` 仍保守回退。
 - heap `new Class(...)`、array default constructor、部分 sequence protocol call 已接入 EH-aware call builder。
 - 当所有成员类型都支持 zero-cost fast path 时，受限 `variant[...]` 值可进入 clean ABI；class value variant 的 method dispatch 已接入 EH-aware call builder，active zero-cost `try` 中可生成 caller-side `invoke`。
 - module lifecycle 已有受限 zero-cost 覆盖：simple primitive global 与 plain/destructible class module global 可让 `main`、`__cy_module_init`、`__cy_module_fini` 保持 clean signature；class global constructor 在 init helper 中使用 `invoke`，constructor unwind 进入 cleanup-only landing，回滚已初始化 global 后 `resume` 原异常。
 - 非 vref iterator protocol 已有受限 zero-cost 覆盖：`__next__` 调用不走旧 `iter_exc_state`，而是通过 iterator 专用 landingpad 将 `StopIteration` 分流到 loop merge，其它异常继续进入外层 handler 或 `resume`。这个路径仍应保持独立设计，不能退化成普通 `CALL -> invoke` 替换。
-- runtime `callable[...]`、`vref[...]` 当前仍是显式 ABI 边界；vref dynamic dispatch 可触达的方法实现也必须保守保持 explicit ABI，直到 wrapper / vtable / indirect call ABI 重新设计。
+- `ExceptionRecord` 安全 alias 传给只读 record-view helper 时可保持 clean ABI：callee 参数必须是 `ExceptionRecord`，且只读取 `message` / `type_id`、做 `type(...)` / `isinstance(...)` 视图操作，或在 caller 可证明唯一用户异常 payload 时读取并本地使用 `payload`；多用户 payload 场景下，`record.payload == None` / `None != record.payload` 这类只判空、不解引用的表达式也按 record-view 处理。helper 间链式转调会递归合并 use-kind，安全 record-view source 之间的 alias 重新绑定可继续保留 zero-cost；直接 positional / keyword 传参都可识别为只读视图，但将 record 放入 dict/list/tuple 等容器、传出、返回、重抛、不确定 alias、自递归/循环递归、unsafe payload cast、payload 传给 helper 或多个可能用户 payload 的内容访问仍保守回退。
+- 顶层 runtime `callable[...]` / `vref[...]`，以及顶层 `ref` / `cref` 包裹的 callable/vref-bearing 数据，可作为普通数据穿过 clean ABI；`ref[tuple[vref[T]]]`、`cref[tuple[vref[T]]]` 和 `ref[callable[...]]` 这类未动态调用的地址数据已有回归覆盖。vref vtable 已具备 legacy/clean 双 slot layout；clean vref dynamic call 已打开受限路径：clean caller 中，立即构造且 actual method 可静态解析、target 不创建 cleanup 临时对象的 vref 调用会取 clean slot；`HirNameRef` 且 resolved type 为 `vref[T]` 的参数/局部 receiver 也可取 clean slot；direct `ref[vref[T]]` / `cref[vref[T]]` 名字引用的 nullary deref receiver（如 `x().run()`）可取 clean slot；从 `HirNameRef` 起始的 vref 字段 receiver 链（例如 `self.item.run()` / `box.item.run()` / `self.holder.item.run()`）也可取 clean slot；从 direct `ref` / `cref` 名字引用 nullary deref 起始的 vref 字段 receiver 链（例如 `box().item.run()`）也可取 clean slot；普通 clean function 返回 `vref` / `ref` / `cref` 且不创建 cleanup 临时对象时也可作为 receiver，例如 `make_runner(p).run()` / `make_box(p)().item.run()`；`new Class(...)` 后立即 deref 的字段 receiver 也有窄 clean 路径，要求 heap object、非 placement、非 array、class value 没有显式 `__del__` 或 owned field cleanup、constructor 不向外 unwind、实参不创建 cleanup 临时也不在构造前 unwind；实参可以是普通 clean helper call，例如 `new Box(make_runner(p))().item.run()`。active zero-cost EH region 内会拆出 raw object 与 clean wrapper pointer 并生成 indirect `invoke`，使 clean wrapper 抛出的异常进入本地 landingpad；无 active EH region 但当前函数有 owned local / constructor initialized-field cleanup 时，也会生成 clean indirect `invoke` unwind 到 `function_cleanup_landing`，cleanup 后释放 owned local 并用 LLVM `resume` 继续传播；`finally` body 中的基础 vref 参数 receiver 动态调用也可在旧异常 cleanup 期间生成 clean indirect `invoke`，并在新异常覆盖旧用户异常前清理旧 payload。clean wrapper 可桥接 legacy actual method，局部捕获旧 exception state 并在 flag 置位时 `cy_throw`。explicit caller、nested vref-bearing 数据（如 `ref[tuple[vref[T]]]`）、返回 class value 并形成需要 cleanup 临时对象的函数调用结果字段、class value 需要析构/owned field cleanup、constructor 可能 unwind 或实参需要 cleanup 的 `new` receiver、复杂 receiver 表达式、需要调用实参 cleanup 的 vref target 和更复杂 ownership 场景仍保守，等待 vref receiver 分析与 cleanup landing 设计继续扩展。runtime callable 参数和由 clean target 初始化的局部 callable 变量已可按 clean ABI 间接调用；active EH region 内会拆出 `callable_code` / `callable_env` 并生成 indirect `invoke` 进入本地 handler，函数级 cleanup 场景会 unwind 到 cleanup-only landing；简单 return-through-finally 场景会进入 `zero_finally_cleanup`，执行 `finally` 后释放 callable env / owned local 并继续传播；`finally` body 中的 clean callable 参数调用可用新异常覆盖旧异常并清理旧用户 payload。捕获闭包、legacy target、callable 字段/容器元素、以及和 constructor cleanup / 捕获环境 ownership 组合的动态调用仍保守。普通编译期函数 alias 不应因此被强制保留 callable ABI。
+- 当前补充：vref dynamic method 的普通 value 实参已覆盖 clean helper call，例如 `x.add(seed())`。在 active zero-cost EH region 中，helper call 本身可走 clean `invoke`，随后 vref clean slot indirect `invoke` 仍进入同一 landingpad，caller 不退回 hidden `ExceptionState*`。
+- 当前补充：无本地 handler 但存在 owned local cleanup 时，vref dynamic method 的 helper 实参与 vref call 本身都会接入 function cleanup-only landing。helper 抛出或 vref wrapper 抛出都会先释放当前函数 owned local，再用 LLVM `resume` 继续传播；no-unwind helper 保持普通 `call`。
+- 当前补充：vref dynamic method 的顶层 clean callable 参数已覆盖 function cleanup-only 场景。caller 传 clean callable value，vref wrapper 取 clean slot，actual method 内部 indirect `invoke` callable target 抛出的异常可经 wrapper 传播回 caller cleanup landing，先释放 owned local 再 `resume`。
+- 当前修正：普通 class-as-interface 的 `@interface` method default body 现在允许进入 zero-cost fast-path 判定，避免接口类自身作为 runtime actual 时把 clean callable 参数 metadata 清空；class-as-interface vref clean wrapper 可和 Protocol vref 一样使用 clean callable layout。
+- 简单 return-through-finally 的 runtime callable 调用已接入 clean indirect `invoke`：lowering 阶段保留当前 HIR function 上下文，使 `try: return f(...) finally: mark()` 能识别 `f` 是 clean callable 参数或由 clean target 初始化的局部 callable 变量；`f(...)` unwind 到 `zero_finally_cleanup`，执行 `finally` 后继续传播给外层 handler，caller / target / handler 均不需要 hidden `ExceptionState*` 或 `call_exc_flag`。若没有同函数父 EH region，cleanup landing 会使用进入 try/finally 前保存的 cleanup snapshot，在 `resume` 前释放当前函数 pending owned local / callable env。
+- 受限 zero-cost class 的顶层 callable 字段已迁移到 clean storage：class LLVM layout 会为对应字段使用 clean callable value type，MIR 字段 GEP/load/store/cleanup 会传播 `callable_abi=clean`，`new Class(function)` 生成 clean callable thunk，字段读到局部后可在本地 `try/except` 中生成 clean indirect `invoke`。constructor 中 clean callable 参数写入字段后再抛异常的路径已覆盖，字段 store 会复制 captured env，构造失败 cleanup 会分别释放参数槽和已初始化字段的 owner。容器元素 callable、legacy target 和更复杂 constructor cleanup / ownership 组合仍保守。
+- clean callable thunk 已支持 legacy explicit target bridge：无捕获函数值可以生成 clean callable thunk；若目标函数仍带 hidden `ExceptionState*`，thunk 会分配本地 state 调用目标，检测 flag 后把 state.object 交给 `cy_throw`，让异常重新进入 zero-cost unwinder。同一个 target 可以同时拥有 legacy thunk 和 clean bridge thunk；传入 legacy callable storage 或 explicit callable 参数时仍强制 legacy lowering。
+- owned list/dict/set 本地变量在受限普通 `try/except` 中已可保持 clean ABI：active zero-cost try body 内的 direct raise 只清理当前 try scope，不提前释放 try 外层声明且 handler 仍要读取的容器。
+- 析构函数抛异常策略已先按编译期限制收紧：`__del__` 内直接 `raise`、普通 helper/method/constructor/runtime callable/vref dynamic call 都会被拒绝，避免在 destructor during unwinding 语义和 clean dynamic-dispatch ABI 定义前引入 double-exception 边界。
 - 变体、析构、复杂 cleanup、完整 `finally` 仍是高风险迁移区。
 
 ## 本次性能试验确认的结论
@@ -426,7 +442,7 @@ source raise / throwing call
 
 ```bash
 ./cy ir -O3 fibonacci.cy | rg 'define i64 @fibonacci|tail call i64 @fibonacci|invoke|__cy_exc_state|call_exc_flag|_add_int64_int64|_sub_int64_int64|_mul_int64_int64|_div_|_truncdiv_|_mod_'
-python tools/compare_fibonacci_perf.py --runs 5 --cy-opt=-O3
+python tools/compare_fibonacci_perf.py --runs 5 --cy-opt=-O3 --max-ratio <release-threshold>
 ```
 
 ### A1. 收紧旧显式 ABI 边界
@@ -597,7 +613,7 @@ python tools/compare_fibonacci_perf.py --runs 5 --cy-opt=-O3
 
 ### A7. 迁移高级边界
 
-前因后果：iterator、container、variant、vref、callable、module lifecycle 是旧 ABI 最容易残留的位置。它们涉及动态 dispatch、ownership 或特殊控制流，不能靠简单替换 `CALL -> invoke` 解决。当前非 vref iterator 已经有受限 StopIteration 分流模型；vref/callable 仍是更大的动态 ABI 设计问题。
+前因后果：iterator、container、variant、vref、callable、module lifecycle 是旧 ABI 最容易残留的位置。它们涉及动态 dispatch、ownership 或特殊控制流，不能靠简单替换 `CALL -> invoke` 解决。当前非 vref iterator 已经有受限 StopIteration 分流模型；owned container 的 leaf/no-unwind helper、direct raise、普通 zero-cost `try/except` 中的 direct raise，以及作用域内 zero-cost throwing helper call 已有受限 clean ABI。无 active EH region 的 direct raise 会在 throw 前释放本函数容器；active zero-cost `try/except` 内的 direct raise 只清理当前 try scope，避免提前释放 handler 仍需读取的 try 外层容器；throwing helper call 会通过函数级 cleanup-only landing 清理后 `resume`。vref/callable 仍是更大的动态 ABI 设计问题。
 
 主要修改文件：
 
@@ -617,7 +633,7 @@ python tools/compare_fibonacci_perf.py --runs 5 --cy-opt=-O3
   - `StopIteration` landingpad 分流到 loop merge。
   - 其它异常进入外层 handler 或 `resume`。
   - 测试继续断言 `for_iter_next_eh_stop` 和无旧 `iter_exc_state`，防止回退。
-- callable/vref 先设计 clean dynamic-dispatch ABI，再接入 indirect `invoke`。
+- 顶层 callable / vref 值，以及顶层 ref/cref 包裹的 callable/vref-bearing 数据，先作为普通数据允许通过 clean ABI；真正的 callable call / vref dynamic method call 仍先设计 clean dynamic-dispatch ABI，再接入 indirect `invoke`。
 - variant 继续分阶段迁移：受限 class value member method dispatch 已接入 EH-aware call builder；variant 成员析构、复杂 ownership 和动态 cleanup 仍需单独收敛。
 - module init/fini 需要保证 global constructor/destructor 和 uncaught exception 路径一致。
 - 析构函数抛异常策略必须先定，再迁移 destructor cleanup。
@@ -626,6 +642,7 @@ python tools/compare_fibonacci_perf.py --runs 5 --cy-opt=-O3
 
 - iterator 正常结束不变成 uncaught exception。
 - callable/vref/variant 异常传播不会绕过 handler。
+- 没有实际 dynamic dispatch 的 callable / vref 参数或返回值，以及顶层 ref/cref 包裹的 callable/vref-bearing 数据，不再单独迫使函数回退 explicit ABI。
 - module init/fini 异常下已初始化资源能正确清理。
 - 高级路径 IR 不再追加 hidden `ExceptionState*`，除非文档明确仍处于兼容边界。
 
@@ -721,7 +738,7 @@ python tools/compare_fibonacci_perf.py --runs 5 --cy-opt=-O3
 
 - `try` 内可抛调用生成 `invoke ... unwind landing`。
 - catch body 正常落出和 `return` 都会清理 payload 并 `cy_end_catch()`。
-- unmatched exception 使用 `resume` 继续传播。
+- unmatched exception 已经进入 catch context 时使用 `cy_rethrow` 继续传播；cleanup-only landing 仍使用 LLVM `resume`。
 
 ## 修改边界
 
@@ -739,7 +756,7 @@ python tools/compare_fibonacci_perf.py --runs 5 --cy-opt=-O3
 - **llvmlite 表达能力**：若某些 EH IR 无法直接表达，应封装在 `cyc/codegen/eh.py`，不要散落文本拼接。
 - **析构抛异常**：第一阶段建议限制为 abort 或编译错误，避免 double exception 语义扩散。
 - **iterator `StopIteration`**：非 vref 路径已有专用分流；后续扩展时必须保持 `StopIteration -> loop merge`、其它异常传播的区分，不应简单当普通异常传播。
-- **callable/vref ABI**：当前 wrapper ABI 包含 explicit exception state，需要先设计 clean ABI。
+- **callable/vref ABI**：当前 wrapper ABI 包含 explicit exception state；迁移计划见 `docs/clean-dynamic-dispatch-abi-plan.md`。
 - **混合 ABI**：迁移期必须有明确回退或桥接规则，否则 C++ carrier exception 可能越过旧 flag-based handler。
 
 ## 验证矩阵

@@ -122,11 +122,16 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         kind = meta.get("kind")
         container_type = meta.get("type")
         ptr = self._get_operand(operand)
-        self._emit_container_free_value(ptr, kind, container_type)
+        self._emit_container_free_value(
+            ptr,
+            kind,
+            container_type,
+            elem_callable_abi=meta.get("elem_callable_abi"),
+        )
 
-    def _emit_container_free_value(self, ptr: ll.Value, kind: str, container_type) -> None:
+    def _emit_container_free_value(self, ptr: ll.Value, kind: str, container_type, *, elem_callable_abi: str | None = None) -> None:
         if kind == "list":
-            self._emit_list_element_dtors(ptr, container_type)
+            self._emit_list_element_dtors(ptr, container_type, elem_callable_abi=elem_callable_abi)
             fn_name = "cy_list_free"
         elif kind == "dict":
             self._emit_dict_value_dtors(ptr, container_type)
@@ -138,10 +143,10 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         fn = self._llvm_module.get_global(fn_name)
         self._builder.call(fn, [self._coerce_value_to_type(ptr, ll.PointerType(self._int8))])
 
-    def _emit_list_element_dtors(self, list_ptr: ll.Value, list_type) -> None:
+    def _emit_list_element_dtors(self, list_ptr: ll.Value, list_type, *, elem_callable_abi: str | None = None) -> None:
         if not isinstance(list_type, HirListType):
             return
-        dtor = self._cleanup_fn_for_type(list_type.inner)
+        dtor = self._cleanup_fn_for_type(list_type.inner, callable_abi=elem_callable_abi)
         if dtor is None:
             return
         len_fn = self._llvm_module.get_global("cy_list_len")
@@ -151,7 +156,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             length,
             lambda index: self._builder.call(get_fn, [list_ptr, index], name="list_cleanup_elem"),
             dtor,
-            self._llvm_type(list_type.inner),
+            self._llvm_list_elem_type(list_type.inner, clean_callable=elem_callable_abi == "clean"),
             "list_cleanup",
         )
 
@@ -206,15 +211,16 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             return None
         return self._func_cache.get(f"{class_name}____del__")
 
-    def _cleanup_fn_for_type(self, hir_type):
+    def _cleanup_fn_for_type(self, hir_type, *, callable_abi: str | None = None):
         if isinstance(hir_type, HirFuncType):
-            return self._callable_dtor_for_type(hir_type)
+            return self._callable_dtor_for_type(hir_type, clean=callable_abi == "clean")
         if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_callable_cleanup(hir_type):
             return self._tuple_callable_dtor_for_type(hir_type)
         return self._class_dtor_for_type(hir_type)
 
-    def _callable_dtor_for_type(self, hir_type: HirFuncType):
-        name = f"__cy_callable_dtor_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
+    def _callable_dtor_for_type(self, hir_type: HirFuncType, *, clean: bool = False):
+        suffix = "clean_" if clean else ""
+        name = f"__cy_callable_{suffix}dtor_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
         existing = self._func_cache.get(name)
         if existing is not None:
             return existing
@@ -229,9 +235,13 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         self._builder = ll.IRBuilder(block)
         raw = wrapper.args[0]
         raw.name = "raw"
-        callable_ptr = self._builder.bitcast(raw, ll.PointerType(self._llvm_type(hir_type)), name="callable_ptr")
+        callable_ptr = self._builder.bitcast(
+            raw,
+            ll.PointerType(self._llvm_callable_type_for_abi(hir_type, clean=clean)),
+            name="callable_ptr",
+        )
         callable_value = self._builder.load(callable_ptr, name="callable_value")
-        self._emit_callable_free_value(callable_value, hir_type)
+        self._emit_callable_free_value(callable_value, hir_type, clean=clean)
         if not self._builder.block.is_terminated:
             self._builder.ret_void()
         self._builder = saved_builder

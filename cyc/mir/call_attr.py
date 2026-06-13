@@ -46,10 +46,13 @@ class AttributeCallLoweringMixin:
         return self._lower_class_method_call(expr, obj, method_name)
 
     def _lower_module_attr_call(self, expr: HirCall):
-        lowered_args = []
-        for arg in expr.args:
-            av, _ = self._lower_expr(arg)
-            lowered_args.append(av)
+        call_args = list(expr.args)
+        if expr.resolved_func is not None:
+            call_args = self._complete_call_args(expr.resolved_func, call_args, expr.kwargs)
+        lowered_args = self._lower_attr_call_args_with_callable_abi(
+            call_args,
+            expr.resolved_func,
+        )
         callee_name = expr.resolved_func.name
         uses_exception_abi = self._append_exception_abi_args_for_call(
             expr.resolved_func,
@@ -58,6 +61,7 @@ class AttributeCallLoweringMixin:
         )
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
+        self._mark_attr_call_callable_return_abi(v, expr.resolved_func)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind='const', value=callee_name),
             args=lowered_args,
@@ -81,10 +85,10 @@ class AttributeCallLoweringMixin:
             else f"{owner_cls_name}__{resolved_method.name}"
         )
         method_args = self._complete_call_args(resolved_method, list(expr.args), expr.kwargs)
-        lowered_args = []
-        for arg in method_args:
-            av, _ = self._lower_expr(arg)
-            lowered_args.append(av)
+        lowered_args = self._lower_attr_call_args_with_callable_abi(
+            method_args,
+            resolved_method,
+        )
         uses_exception_abi = self._append_exception_abi_args_for_call(
             resolved_method,
             mangled,
@@ -92,6 +96,7 @@ class AttributeCallLoweringMixin:
         )
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
+        self._mark_attr_call_callable_return_abi(v, resolved_method)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
@@ -107,20 +112,66 @@ class AttributeCallLoweringMixin:
         resolved_method = getattr(expr, 'resolved_func', None)
         if resolved_method is None:
             raise NotImplementedError(f"unresolved vref method call: {method_name}")
+        clean_vref_call = self._exc_state is None and self._vref_dynamic_call_can_use_clean_abi(expr)
+        if clean_vref_call:
+            obj_var.vref_abi = "clean"
         method_args = self._complete_call_args(resolved_method, list(expr.args), expr.kwargs, skip_self=True)
-        lowered_args = []
-        for arg in method_args:
-            av, _ = self._lower_expr(arg)
-            lowered_args.append(av)
-        uses_exception_abi = self._exc_state is not None
+        lowered_args = self._lower_attr_call_args_with_callable_abi(
+            method_args,
+            resolved_method,
+            param_offset=1,
+            allow_clean_callable_arg=False,
+            clean_callable_param_indices=(
+                getattr(resolved_method, "_vref_clean_callable_param_indices", set())
+                if clean_vref_call
+                else set()
+            ),
+            load_class_value_args=True,
+        )
+        uses_exception_abi = self._exc_state is not None and not clean_vref_call
         meta = {
             "method": resolved_method,
             "args": lowered_args,
         }
+        if clean_vref_call:
+            meta["vref_abi"] = "clean"
         if uses_exception_abi:
             meta["exception_state"] = self._exc_state
         v = self._current_func.new_var("vcall")
         v.type = expr.resolved_type
+        active_unwind_label = self._active_zero_cost_unwind_label() if clean_vref_call else None
+        cleanup_unwind_label = None
+        if active_unwind_label is None and self._clean_vref_call_may_unwind_for_function_cleanup(clean_vref_call):
+            cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label()
+        clean_invoke_unwind_label = active_unwind_label or cleanup_unwind_label
+        if clean_invoke_unwind_label is not None:
+            raw_obj = self._current_func.new_var("vref_obj")
+            raw_obj.type = HirUrefType()
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VREF_CALL,
+                dest=raw_obj,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='const', value={"extract_raw_object": True}),
+            ))
+            fn_var = self._current_func.new_var("vref_fn")
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VREF_CALL,
+                dest=fn_var,
+                lhs=MirOperand(kind='var', value=obj_var),
+                rhs=MirOperand(kind='const', value={
+                    "extract_method_ptr": True,
+                    "method": resolved_method,
+                    "vref_abi": "clean",
+                }),
+            ))
+            self._emit_zero_cost_invoke_call(
+                callee=MirOperand(kind='var', value=fn_var),
+                args=[raw_obj, *lowered_args],
+                dest=v,
+                return_type=expr.resolved_type,
+                unwind_label=clean_invoke_unwind_label,
+            )
+            return v, expr.resolved_type
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.VREF_CALL,
             dest=v,
@@ -130,6 +181,17 @@ class AttributeCallLoweringMixin:
         if uses_exception_abi:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
+
+    def _clean_vref_call_may_unwind_for_function_cleanup(self, clean_vref_call: bool) -> bool:
+        if not clean_vref_call:
+            return False
+        if self._active_zero_cost_unwind_label() is not None:
+            return False
+        if getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)() is not None:
+            return False
+        return bool(getattr(self, "_cleanup_vars", None)) or bool(
+            getattr(self, "_constructor_cleanup_has_initialized_fields", lambda: False)()
+        )
 
     def _lower_primitive_method_call(self, expr: HirCall, obj, method_name: str):
         primitive_target = self._primitive_method_target(obj.resolved_type, method_name)
@@ -286,9 +348,11 @@ class AttributeCallLoweringMixin:
         method_args = list(expr.args)
         if resolved_method is not None:
             method_args = self._complete_call_args(resolved_method, method_args, expr.kwargs, skip_self=binds_receiver)
-        for arg in method_args:
-            av, _ = self._lower_expr(arg)
-            lowered_args.append(av)
+        lowered_args.extend(self._lower_attr_call_args_with_callable_abi(
+            method_args,
+            resolved_method,
+            param_offset=1 if binds_receiver else 0,
+        ))
         uses_exception_abi = self._append_exception_abi_args_for_call(
             resolved_method,
             mangled,
@@ -296,6 +360,7 @@ class AttributeCallLoweringMixin:
         )
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
+        self._mark_attr_call_callable_return_abi(v, resolved_method)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind='const', value=mangled),
             args=lowered_args,
@@ -305,6 +370,71 @@ class AttributeCallLoweringMixin:
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
+
+    def _lower_attr_call_args_with_callable_abi(
+        self,
+        args: list[HirExpression],
+        resolved_func: HirFunction | None,
+        *,
+        param_offset: int = 0,
+        allow_clean_callable_arg: bool | None = None,
+        clean_callable_param_indices: set[int] | None = None,
+        load_class_value_args: bool = False,
+    ) -> list:
+        params = list(getattr(resolved_func, "params", [])) if resolved_func is not None else []
+        if allow_clean_callable_arg is None:
+            allow_clean_callable_arg = (
+                resolved_func is None
+                or self._function_supports_zero_cost_fast_path(resolved_func)
+            )
+        lowered = []
+        for index, arg in enumerate(args):
+            if getattr(arg, "_pass_lvalue_addr", False):
+                av = self._lower_lvalue_addr(arg)
+            else:
+                param_index = index + param_offset
+                expected_type = (
+                    params[param_index].type_annotation
+                    if param_index < len(params)
+                    else getattr(arg, "resolved_type", None)
+                )
+                allow_clean = (
+                    param_index in clean_callable_param_indices
+                    if clean_callable_param_indices is not None
+                    else allow_clean_callable_arg
+                )
+                av, _ = self._lower_expr_with_callable_abi_context(
+                    arg,
+                    expected_type=expected_type,
+                    allow_clean_callable=allow_clean,
+                )
+                if load_class_value_args:
+                    av = self._load_closed_class_value_arg(av, expected_type)
+            lowered.append(av)
+        return lowered
+
+    def _load_closed_class_value_arg(self, arg_var, expected_type):
+        expected_type = self._canonical_type(expected_type)
+        if not isinstance(expected_type, HirUnresolvedType):
+            return arg_var
+        if expected_type.name not in getattr(self, "_classes", {}):
+            return arg_var
+        if not getattr(arg_var, "type_hint", None):
+            return arg_var
+        loaded = self._current_func.new_var("class_arg")
+        loaded.type = expected_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=loaded,
+            lhs=MirOperand(kind="var", value=arg_var),
+        ))
+        return loaded
+
+    def _mark_attr_call_callable_return_abi(self, result, resolved_func) -> None:
+        if not isinstance(self._canonical_type(getattr(result, "type", None)), HirFuncType):
+            return
+        if isinstance(resolved_func, HirFunction) and self._function_returns_clean_callable_value(resolved_func):
+            result.callable_abi = "clean"
 
     def _method_binds_receiver(self, method) -> bool:
         return method is None or not decorators_mark_staticmethod(getattr(method, "decorator_calls", []))

@@ -42,6 +42,16 @@ def _samples(cmd: list[str], runs: int) -> list[float]:
     return [_reported_time(_run(cmd)) for _ in range(runs)]
 
 
+def ratio_limit_violation(ratio: float, max_ratio: float | None) -> str | None:
+    if max_ratio is None:
+        return None
+    if max_ratio <= 0:
+        raise ValueError("--max-ratio must be positive")
+    if ratio > max_ratio:
+        return f"Cy/C++ best ratio {ratio:.3f}x exceeds max allowed {max_ratio:.3f}x"
+    return None
+
+
 def extract_ir_function(ir: str, name: str) -> str:
     for match in FUNCTION_HEADER_RE.finditer(ir):
         if match.group(1) != name:
@@ -168,10 +178,20 @@ def main() -> int:
         action="store_true",
         help="Skip the native fibonacci assembly direct-call check.",
     )
+    parser.add_argument(
+        "--max-ratio",
+        type=float,
+        default=None,
+        help="Fail if the best reported Cy time divided by the best reported C++ time exceeds this value.",
+    )
     args = parser.parse_args()
 
     if args.runs <= 0:
         raise SystemExit("--runs must be positive")
+    try:
+        ratio_limit_violation(1.0, args.max_ratio)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
 
     if not args.skip_ir_guard:
         _run_ir_guard(args.ir_guard_opt)
@@ -195,6 +215,10 @@ def main() -> int:
     print(f"Cy/C++ best ratio: {ratio:.3f}x")
     print(f"C++ median: {statistics.median(cpp):.6f}s")
     print(f"Cy median: {statistics.median(cy):.6f}s")
+    violation = ratio_limit_violation(ratio, args.max_ratio)
+    if violation is not None:
+        print(violation, file=sys.stderr)
+        return 1
     return 0
 
 

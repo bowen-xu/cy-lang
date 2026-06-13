@@ -27,8 +27,10 @@ from cyc.hir.nodes import (
     HirTry,
     HirTupleLiteral,
     HirUnaryOp,
+    HirUnsafeCastExpr,
     HirVariantConsExpr,
     HirVarDecl,
+    HirVrefExpr,
     HirWhile,
 )
 
@@ -116,6 +118,10 @@ def direct_hir_children(node) -> list:
         return [node.value]
     if isinstance(node, HirCrefLoadExpr):
         return [node.source]
+    if isinstance(node, HirUnsafeCastExpr):
+        return [node.value]
+    if isinstance(node, HirVrefExpr):
+        return [node.target]
     if isinstance(node, (HirTupleLiteral, HirListLiteral, HirSetLiteral)):
         return list(node.elements)
     if isinstance(node, HirDictLiteral):

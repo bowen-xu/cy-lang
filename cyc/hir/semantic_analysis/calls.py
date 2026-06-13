@@ -4,10 +4,14 @@ from __future__ import annotations
 
 from cyc.hir.nodes import (
     HirAttr,
+    HirArrayType,
     HirCall,
     HirClass,
+    HirConstType,
     HirCrefType,
+    HirDictType,
     HirExpression,
+    HirFuncType,
     HirFunction,
     HirGenericParam,
     HirIListType,
@@ -19,9 +23,13 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirRefExpr,
     HirRefType,
+    HirSetType,
     HirType,
+    HirTupleType,
     HirUnresolvedType,
     HirVariantConsExpr,
+    HirVariantType,
+    HirVrefType,
     PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.call_resolution import (
@@ -175,6 +183,81 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
 
         call.args = completed
         call.kwargs = {}
+
+    def _check_interface_call_args_closed_abi(self, call: HirCall, func: HirFunction, *, skip_self: bool = False) -> None:
+        param_offset = 1 if skip_self and func.params and func.params[0].name == 'self' else 0
+        params = [p for p in self._callable_params(func, param_offset=param_offset) if not p.is_args and not p.is_kwargs]
+        for param, arg in zip(params, call.args):
+            if param.type_annotation is None or getattr(arg, "resolved_type", None) is None:
+                continue
+            expected = self._resolve_type(param.type_annotation)
+            actual = self._resolve_type(arg.resolved_type)
+            reason = self._closed_interface_value_mismatch(expected, actual)
+            if reason is None:
+                continue
+            source_name = func.source_name or func.name
+            raise self._type_error_cls(
+                f"Interface method {source_name} parameter {param.name} has closed ABI type {expected}; "
+                f"cannot pass {actual}: {reason}"
+            )
+
+    def _closed_interface_value_mismatch(self, expected: HirType, actual: HirType) -> str | None:
+        expected = self._resolve_type(expected)
+        actual = self._resolve_type(actual)
+        if isinstance(expected, HirConstType):
+            return self._closed_interface_value_mismatch(expected.inner, actual)
+        if isinstance(actual, HirConstType):
+            return self._closed_interface_value_mismatch(expected, actual.inner)
+        if isinstance(expected, HirUnresolvedType) and expected.name in getattr(self, "_classes", {}):
+            if isinstance(actual, HirUnresolvedType) and actual.name in getattr(self, "_classes", {}):
+                if expected.name != actual.name:
+                    return "by-value class interface parameters require exact class storage; use vref/ref/cref or variant for derived values"
+            return None
+        if isinstance(expected, (HirRefType, HirCrefType, HirVrefType, HirFuncType)):
+            return None
+        if isinstance(expected, (HirListType, HirIListType)) and isinstance(actual, (HirListType, HirIListType)):
+            if isinstance(actual.inner, HirUnresolvedType) and actual.inner.name == "?":
+                return None
+            return self._closed_interface_value_mismatch(expected.inner, actual.inner)
+        if isinstance(expected, HirSetType) and isinstance(actual, HirSetType):
+            if isinstance(actual.inner, HirUnresolvedType) and actual.inner.name == "?":
+                return None
+            return self._closed_interface_value_mismatch(expected.inner, actual.inner)
+        if isinstance(expected, HirDictType) and isinstance(actual, HirDictType):
+            if isinstance(actual.key, HirUnresolvedType) and actual.key.name == "?":
+                return None
+            key_reason = self._closed_interface_value_mismatch(expected.key, actual.key)
+            if key_reason is not None:
+                return key_reason
+            return self._closed_interface_value_mismatch(expected.value, actual.value)
+        if isinstance(expected, HirTupleType) and isinstance(actual, HirTupleType):
+            if len(expected.elements) != len(actual.elements):
+                return None
+            for expected_element, actual_element in zip(expected.elements, actual.elements):
+                reason = self._closed_interface_value_mismatch(expected_element, actual_element)
+                if reason is not None:
+                    return reason
+            return None
+        if isinstance(expected, HirArrayType) and isinstance(actual, HirArrayType):
+            return self._closed_interface_value_mismatch(expected.inner, actual.inner)
+        if isinstance(expected, HirVariantType):
+            if isinstance(actual, HirVariantType):
+                if len(expected.members) != len(actual.members):
+                    return None
+                for expected_member, actual_member in zip(expected.members, actual.members):
+                    reason = self._closed_interface_value_mismatch(expected_member, actual_member)
+                    if reason is not None:
+                        return reason
+                return None
+            for member in expected.members:
+                try:
+                    self._check_assignable(member, actual)
+                except Exception:
+                    continue
+                if self._closed_interface_value_mismatch(member, actual) is None:
+                    return None
+            return "variant interface parameters require the selected member to have exact closed storage"
+        return None
 
     def _callable_params(self, func: HirFunction, *, param_offset: int = 0) -> list[HirParam]:
         params = func.params[param_offset:]

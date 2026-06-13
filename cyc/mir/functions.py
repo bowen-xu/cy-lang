@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import fields, is_dataclass
-
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.decorators import decorators_mark_const_method, decorators_mark_overload, decorators_mark_staticmethod
-from cyc.hir.class_layout import direct_nominal_base_names
+from cyc.hir.class_layout import class_linearization, direct_nominal_base_names
 from cyc.hir.class_layout import ordered_class_field_names
 from cyc.hir.nodes import (
     HirAssign,
@@ -15,6 +13,7 @@ from cyc.hir.nodes import (
     HirAttr,
     HirClass,
     HirConstType,
+    HirConstrainedProtocolType,
     HirCall,
     HirExpression,
     HirFor,
@@ -28,6 +27,7 @@ from cyc.hir.nodes import (
     HirParam,
     HirProtocol,
     HirPrimitiveType,
+    PrimitiveKind,
     HirRaise,
     HirReturn,
     HirListLiteral,
@@ -37,6 +37,7 @@ from cyc.hir.nodes import (
     HirDictType,
     HirSetLiteral,
     HirSetType,
+    HirSubscript,
     HirType,
     HirTypeObjectType,
     HirRefType,
@@ -48,10 +49,12 @@ from cyc.hir.nodes import (
     HirUrefType,
     HirVariantType,
     HirVarDecl,
+    HirVrefExpr,
     HirVrefType,
     HirWhile,
 )
 from cyc.hir.protocol_defaults import protocol_default_function
+from cyc.hir.traversal import direct_hir_children
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirCatchClause,
@@ -121,8 +124,11 @@ class FunctionLoweringMixin:
         self._lowered_protocol_default_names = set()
         self._module_global_decls = self._collect_module_global_decls(hir_module)
         self._zero_cost_exceptions_enabled = self._module_supports_zero_cost_fast_path(hir_module)
+        self._mark_clean_callable_field_storage(hir_module)
+        self._prepare_vref_callable_param_abi_metadata(hir_module)
         self._runtime_callable_function_names = self._collect_runtime_callable_function_names(hir_module)
         self._runtime_vref_method_names = self._collect_runtime_vref_method_names(hir_module)
+        self._runtime_vref_reachable_method_names = self._collect_runtime_vref_reachable_method_names(hir_module)
         self._exception_abi_function_names = self._collect_exception_abi_function_names(hir_module)
         mir = MirModule(name=hir_module.name)
         mir.global_vars.extend(self._collect_module_globals(hir_module))
@@ -138,7 +144,11 @@ class FunctionLoweringMixin:
                     continue
                 if self._is_union_param_template(decl):
                     continue
+                if self._is_class_constraint_param_template(decl):
+                    continue
                 if self._is_duck_param_template(decl):
+                    continue
+                if self._is_signature_only_interface(decl):
                     continue
                 mir_func = self._lower_function(decl)
                 mir.functions.append(mir_func)
@@ -181,7 +191,11 @@ class FunctionLoweringMixin:
                             continue
                         if self._is_union_param_template(member):
                             continue
+                        if self._is_class_constraint_param_template(member):
+                            continue
                         if self._is_duck_param_template(member):
+                            continue
+                        if self._is_signature_only_interface(member):
                             continue
                         if self._function_exception_lowering_mode(member) == ExceptionLoweringMode.ZERO_COST:
                             continue
@@ -217,7 +231,11 @@ class FunctionLoweringMixin:
                 continue
             if self._is_union_param_template(decl):
                 continue
+            if self._is_class_constraint_param_template(decl):
+                continue
             if self._is_duck_param_template(decl):
+                continue
+            if self._is_signature_only_interface(decl):
                 continue
             names.add(decl.name)
             functions.append(decl)
@@ -236,12 +254,161 @@ class FunctionLoweringMixin:
         names: set[str] = set()
         for target in self._collect_runtime_vref_target_names(hir_module):
             if target in getattr(self, "_classes", {}):
+                target_cls = self._classes[target]
                 for cls in self._vref_runtime_classes_for_target(target):
-                    for method in self._vref_class_interface_methods(cls):
-                        names.add(self._lowered_function_name(method))
+                    for method in self._vref_class_interface_methods(target_cls):
+                        resolved = self._vref_runtime_class_actual_method(cls, method)
+                        if resolved is not None and self._vref_method_requires_legacy_actual_abi(resolved):
+                            names.add(self._lowered_function_name(resolved))
         for protocol in getattr(self, "_protocols", {}).values():
             self._collect_runtime_vref_methods_for_protocol(protocol, names)
         return names
+
+    def _collect_runtime_vref_reachable_method_names(self, hir_module: HirModule) -> set[str]:
+        names: set[str] = set()
+        for target in self._collect_runtime_vref_target_names(hir_module):
+            if target in getattr(self, "_classes", {}):
+                target_cls = self._classes[target]
+                for cls in self._vref_runtime_classes_for_target(target):
+                    for method in self._vref_class_interface_methods(target_cls):
+                        resolved = self._vref_runtime_class_actual_method(cls, method)
+                        if resolved is not None:
+                            names.add(self._lowered_function_name(resolved))
+        for protocol in getattr(self, "_protocols", {}).values():
+            self._collect_runtime_vref_reachable_methods_for_protocol(protocol, names)
+        return names
+
+    def _prepare_vref_callable_param_abi_metadata(self, hir_module: HirModule) -> None:
+        self._clear_vref_callable_param_abi_metadata(hir_module)
+        for target in self._collect_runtime_vref_target_names(hir_module):
+            if target in getattr(self, "_classes", {}):
+                target_cls = self._classes[target]
+                for method in self._vref_class_interface_methods(target_cls):
+                    actuals = []
+                    for cls in self._vref_runtime_classes_for_target(target):
+                        resolved = self._vref_runtime_class_actual_method(cls, method)
+                        if resolved is None:
+                            continue
+                        if cls.name == target and getattr(resolved, "is_interface_abi", False):
+                            continue
+                        actuals.append(resolved)
+                    self._update_vref_callable_param_abi_metadata(method, actuals)
+        for protocol in getattr(self, "_protocols", {}).values():
+            protocol_type = HirUnresolvedType(name=protocol.name)
+            runtime_class_names = set(getattr(protocol, "_runtime_class_names", []) or [])
+            for keyed_names in (getattr(protocol, "_runtime_class_names_by_key", {}) or {}).values():
+                runtime_class_names.update(keyed_names)
+            for method in getattr(protocol, "_all_methods", protocol.methods):
+                actuals = []
+                for class_name in runtime_class_names:
+                    cls = getattr(self, "_classes", {}).get(class_name)
+                    if cls is None:
+                        continue
+                    resolved = self._runtime_vref_requirement_method(cls, protocol, method, protocol_type)
+                    if resolved is not None:
+                        actuals.append(resolved)
+                self._update_vref_callable_param_abi_metadata(method, actuals)
+
+    def _clear_vref_callable_param_abi_metadata(self, hir_module: HirModule) -> None:
+        for decl in hir_module.declarations:
+            if isinstance(decl, HirClass):
+                for method in self._vref_class_interface_methods(decl):
+                    if hasattr(method, "_vref_clean_callable_param_indices"):
+                        delattr(method, "_vref_clean_callable_param_indices")
+            elif isinstance(decl, HirProtocol):
+                for method in getattr(decl, "_all_methods", decl.methods):
+                    if hasattr(method, "_vref_clean_callable_param_indices"):
+                        delattr(method, "_vref_clean_callable_param_indices")
+
+    def _update_vref_callable_param_abi_metadata(
+        self,
+        interface_method: HirFunction,
+        actual_methods: list[HirFunction],
+    ) -> None:
+        callable_indices = {
+            index
+            for index, param in enumerate(interface_method.params)
+            if index != 0
+            and not getattr(param, "is_args", False)
+            and not getattr(param, "is_kwargs", False)
+            and isinstance(self._canonical_type(param.type_annotation), HirFuncType)
+        }
+        if not callable_indices:
+            return
+        clean_indices = set(callable_indices)
+        if not actual_methods:
+            clean_indices.clear()
+        for actual in actual_methods:
+            if not self._function_supports_zero_cost_fast_path(actual):
+                clean_indices.clear()
+                break
+            for index in list(clean_indices):
+                if index >= len(actual.params) or not isinstance(
+                    self._canonical_type(actual.params[index].type_annotation),
+                    HirFuncType,
+                ):
+                    clean_indices.discard(index)
+        current = getattr(interface_method, "_vref_clean_callable_param_indices", None)
+        if current is None:
+            interface_method._vref_clean_callable_param_indices = clean_indices
+        else:
+            interface_method._vref_clean_callable_param_indices = set(current) & clean_indices
+
+    def _vref_method_param_uses_clean_callable_abi(self, method: HirFunction, param_index: int) -> bool:
+        return param_index in (getattr(method, "_vref_clean_callable_param_indices", None) or set())
+
+    def _vref_method_requires_legacy_actual_abi(self, method: HirFunction) -> bool:
+        if not self._function_supports_zero_cost_fast_path(method):
+            return True
+        if self._vref_method_has_top_level_callable_param(method):
+            return False
+        return self._function_may_unwind_in_zero_cost_context(method, set())
+
+    def _vref_method_has_top_level_callable_param(self, method: HirFunction) -> bool:
+        params = method.params[1:] if method.params and method.params[0].name == "self" else method.params
+        return any(
+            isinstance(self._canonical_type(param.type_annotation), HirFuncType)
+            for param in params
+            if not getattr(param, "is_args", False) and not getattr(param, "is_kwargs", False)
+        )
+
+    def _vref_runtime_class_actual_method(
+        self,
+        actual_cls: HirClass,
+        interface_method: HirFunction,
+    ) -> HirFunction | None:
+        impls_by_actual = getattr(interface_method, "_vref_impls_by_actual", {})
+        resolved = impls_by_actual.get(actual_cls.name)
+        if isinstance(resolved, HirFunction):
+            return resolved
+        source = interface_method.source_name or interface_method.name
+        candidates: list[HirFunction] = []
+        for current in class_linearization(actual_cls, getattr(self, "_classes", {})):
+            if current.scope is not None:
+                overloads = current.scope.overloads.get(source)
+                if overloads is not None:
+                    candidates.extend(overloads.funcs)
+            candidates.extend(
+                member for member in getattr(current, "members", [])
+                if (
+                    isinstance(member, HirFunction)
+                    and getattr(member, "_interface_slot_instance", False)
+                    and (member.source_name or member.name) == source
+                )
+            )
+        for candidate in reversed(candidates):
+            if getattr(candidate, "is_ellipsis_body", False):
+                continue
+            if (
+                getattr(candidate, "_duck_param_template", False)
+                or getattr(candidate, "_generic_template", False)
+                or getattr(candidate, "_class_constraint_param_template", False)
+                or getattr(candidate, "_union_param_template", False)
+            ):
+                continue
+            if self._vref_method_accepts_interface_call(candidate, interface_method):
+                return candidate
+        return None
 
     def _collect_runtime_vref_target_names(self, hir_module: HirModule) -> set[str]:
         names: set[str] = set()
@@ -285,6 +452,10 @@ class FunctionLoweringMixin:
             inner = self._canonical_type(typ.inner)
             if isinstance(inner, HirUnresolvedType):
                 names.add(inner.name)
+            elif isinstance(inner, HirConstrainedProtocolType):
+                key = self._protocol_runtime_key(inner)
+                if key is not None:
+                    names.add(key)
             self._collect_runtime_vref_target_names_from_type(inner, names)
             return
         if isinstance(typ, HirTypeObjectType):
@@ -363,6 +534,20 @@ class FunctionLoweringMixin:
         return ordered
 
     def _collect_runtime_vref_methods_for_protocol(self, protocol: HirProtocol, names: set[str]) -> None:
+        protocol_type = HirUnresolvedType(name=protocol.name)
+        runtime_class_names = set(getattr(protocol, "_runtime_class_names", []) or [])
+        for keyed_names in (getattr(protocol, "_runtime_class_names_by_key", {}) or {}).values():
+            runtime_class_names.update(keyed_names)
+        for class_name in runtime_class_names:
+            cls = getattr(self, "_classes", {}).get(class_name)
+            if cls is None:
+                continue
+            for method in getattr(protocol, "_all_methods", protocol.methods):
+                resolved = self._runtime_vref_requirement_method(cls, protocol, method, protocol_type)
+                if resolved is not None and self._vref_method_requires_legacy_actual_abi(resolved):
+                    names.add(self._lowered_function_name(resolved))
+
+    def _collect_runtime_vref_reachable_methods_for_protocol(self, protocol: HirProtocol, names: set[str]) -> None:
         protocol_type = HirUnresolvedType(name=protocol.name)
         runtime_class_names = set(getattr(protocol, "_runtime_class_names", []) or [])
         for keyed_names in (getattr(protocol, "_runtime_class_names_by_key", {}) or {}).values():
@@ -547,6 +732,7 @@ class FunctionLoweringMixin:
         names: set[str],
         *,
         expected_type: HirType | None = None,
+        allow_clean_callable: bool = True,
     ) -> None:
         expected_type = self._canonical_type(expected_type)
         callable_context = isinstance(expected_type, HirFuncType)
@@ -558,17 +744,20 @@ class FunctionLoweringMixin:
                 elif isinstance(expr.resolved_def, HirVarDecl):
                     target = getattr(expr.resolved_def, "_function_alias", None)
             if isinstance(target, HirFunction):
-                names.add(self._lowered_function_name(target))
+                if not self._callable_target_can_use_clean_abi(target):
+                    names.add(self._lowered_function_name(target))
         expr_type = self._canonical_type(getattr(expr, "resolved_type", None))
         if expected_type is None:
             expected_type = expr_type
         if isinstance(expr, HirListLiteral):
             element_expected = expected_type.inner if isinstance(expected_type, (HirListType, HirSetType)) else None
+            element_allow_clean = allow_clean_callable and isinstance(self._canonical_type(element_expected), HirFuncType)
             for element in expr.elements:
                 self._collect_runtime_callable_function_names_from_expr(
                     element,
                     names,
                     expected_type=element_expected,
+                    allow_clean_callable=element_allow_clean,
                 )
             return
         if isinstance(expr, HirTupleLiteral):
@@ -578,6 +767,7 @@ class FunctionLoweringMixin:
                     element,
                     names,
                     expected_type=expected_elements[index] if index < len(expected_elements) else None,
+                    allow_clean_callable=False,
                 )
             return
         if isinstance(expr, HirSetLiteral):
@@ -587,21 +777,30 @@ class FunctionLoweringMixin:
                     element,
                     names,
                     expected_type=element_expected,
+                    allow_clean_callable=False,
                 )
             return
         if isinstance(expr, HirDictLiteral):
             key_expected = expected_type.key if isinstance(expected_type, HirDictType) else None
             value_expected = expected_type.value if isinstance(expected_type, HirDictType) else None
             for key, value in expr.entries:
-                self._collect_runtime_callable_function_names_from_expr(key, names, expected_type=key_expected)
+                self._collect_runtime_callable_function_names_from_expr(
+                    key,
+                    names,
+                    expected_type=key_expected,
+                    allow_clean_callable=False,
+                )
                 self._collect_runtime_callable_function_names_from_expr(
                     value,
                     names,
                     expected_type=value_expected,
+                    allow_clean_callable=False,
                 )
             return
         if isinstance(expr, HirCall):
             self._collect_runtime_callable_function_names_from_call(expr, names)
+        if isinstance(expr, HirNewExpr):
+            self._collect_runtime_callable_function_names_from_new(expr, names)
         if callable_context:
             return
         for node in self._walk_expressions(expr):
@@ -610,20 +809,36 @@ class FunctionLoweringMixin:
             self._collect_runtime_callable_function_names_from_expr(node, names)
 
     def _collect_runtime_callable_function_names_from_call(self, expr: HirCall, names: set[str]) -> None:
+        if self._collect_runtime_callable_function_names_from_vref_call(expr, names):
+            return
         resolved = self._call_target_function(expr)
+        skip_self = False
+        if not isinstance(resolved, HirFunction):
+            resolved = self._resolved_constructor_for_call(expr)
+            skip_self = isinstance(resolved, HirFunction)
         if not isinstance(resolved, HirFunction):
             return
+        allow_clean_callable = self._function_supports_zero_cost_fast_path(resolved)
         params = [
             param for param in getattr(resolved, "params", [])
             if not getattr(param, "is_args", False) and not getattr(param, "is_kwargs", False)
         ]
-        receiver_offset = 1 if params and getattr(params[0], "name", None) == "self" and len(params) == len(expr.args) + 1 else 0
+        receiver_offset = 1 if (
+            params
+            and getattr(params[0], "name", None) == "self"
+            and (skip_self or len(params) == len(expr.args) + 1)
+        ) else 0
         supplied_param_indices: set[int] = set()
         for index, arg in enumerate(expr.args):
             param_index = index + receiver_offset
             supplied_param_indices.add(param_index)
             expected = params[param_index].type_annotation if param_index < len(params) else None
-            self._collect_runtime_callable_function_names_from_expr(arg, names, expected_type=expected)
+            self._collect_runtime_callable_function_names_from_expr(
+                arg,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
         kwargs = expr.kwargs or {}
         for name, arg in kwargs.items():
             expected = next(
@@ -634,7 +849,12 @@ class FunctionLoweringMixin:
                 ),
                 None,
             )
-            self._collect_runtime_callable_function_names_from_expr(arg, names, expected_type=expected)
+            self._collect_runtime_callable_function_names_from_expr(
+                arg,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
         for param_index, param in enumerate(params):
             if param_index in supplied_param_indices or param.name in kwargs:
                 continue
@@ -645,7 +865,229 @@ class FunctionLoweringMixin:
                 param.default,
                 names,
                 expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
             )
+
+    def _collect_runtime_callable_function_names_from_vref_call(self, expr: HirCall, names: set[str]) -> bool:
+        callee = getattr(expr, "callee", None)
+        if not isinstance(callee, HirAttr):
+            return False
+        receiver_type = self._canonical_type(getattr(callee.obj, "resolved_type", None))
+        if not isinstance(receiver_type, HirVrefType):
+            return False
+        method = getattr(expr, "resolved_func", None)
+        if not isinstance(method, HirFunction):
+            return True
+        params = [
+            param for param in getattr(method, "params", [])
+            if not getattr(param, "is_args", False) and not getattr(param, "is_kwargs", False)
+        ]
+        receiver_offset = 1 if params and getattr(params[0], "name", None) == "self" else 0
+        supplied_param_indices: set[int] = set()
+        for index, arg in enumerate(expr.args):
+            param_index = index + receiver_offset
+            supplied_param_indices.add(param_index)
+            expected = params[param_index].type_annotation if param_index < len(params) else None
+            allow_clean_callable = (
+                self._vref_dynamic_call_can_use_clean_abi(expr)
+                and self._vref_method_param_uses_clean_callable_abi(method, param_index)
+            )
+            self._collect_runtime_callable_function_names_from_expr(
+                arg,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+        kwargs = expr.kwargs or {}
+        for name, arg in kwargs.items():
+            expected = next(
+                (
+                    (index, param.type_annotation or getattr(param, "resolved_type", None))
+                    for index, param in enumerate(params)
+                    if param.name == name
+                ),
+                (None, None),
+            )
+            param_index, expected = expected
+            allow_clean_callable = (
+                param_index is not None
+                and self._vref_dynamic_call_can_use_clean_abi(expr)
+                and self._vref_method_param_uses_clean_callable_abi(method, param_index)
+            )
+            self._collect_runtime_callable_function_names_from_expr(
+                arg,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+        for param_index, param in enumerate(params):
+            if param_index < receiver_offset:
+                continue
+            if param_index in supplied_param_indices or param.name in kwargs:
+                continue
+            if param.default is None:
+                continue
+            expected = param.type_annotation or getattr(param, "resolved_type", None)
+            allow_clean_callable = (
+                self._vref_dynamic_call_can_use_clean_abi(expr)
+                and self._vref_method_param_uses_clean_callable_abi(method, param_index)
+            )
+            self._collect_runtime_callable_function_names_from_expr(
+                param.default,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+        return True
+
+    def _collect_runtime_callable_function_names_from_new(self, expr: HirNewExpr, names: set[str]) -> None:
+        ctor = getattr(expr, "resolved_ctor", None)
+        if not isinstance(ctor, HirFunction):
+            return
+        allow_clean_callable = self._function_supports_zero_cost_fast_path(ctor)
+        params = [
+            param for param in getattr(ctor, "params", [])
+            if not getattr(param, "is_args", False) and not getattr(param, "is_kwargs", False)
+        ]
+        receiver_offset = 1 if params and getattr(params[0], "name", None) == "self" else 0
+        supplied_param_indices: set[int] = set()
+        for index, arg in enumerate(expr.args):
+            param_index = index + receiver_offset
+            supplied_param_indices.add(param_index)
+            expected = params[param_index].type_annotation if param_index < len(params) else None
+            self._collect_runtime_callable_function_names_from_expr(
+                arg,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+        kwargs = expr.kwargs or {}
+        for name, arg in kwargs.items():
+            expected = next(
+                (
+                    param.type_annotation or getattr(param, "resolved_type", None)
+                    for param in params
+                    if param.name == name
+                ),
+                None,
+            )
+            self._collect_runtime_callable_function_names_from_expr(
+                arg,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+        for param_index, param in enumerate(params):
+            if param_index < receiver_offset:
+                continue
+            if param_index in supplied_param_indices or param.name in kwargs:
+                continue
+            if param.default is None:
+                continue
+            expected = param.type_annotation or getattr(param, "resolved_type", None)
+            self._collect_runtime_callable_function_names_from_expr(
+                param.default,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+
+    def _callable_target_can_use_clean_abi(self, target: HirFunction | None) -> bool:
+        if not isinstance(target, HirFunction):
+            return False
+        if getattr(self, "_force_legacy_callable_value_stack", None):
+            return False
+        if not self._captured_values_support_zero_cost_fast_path(target):
+            return False
+        return getattr(self, "_zero_cost_exceptions_enabled", False)
+
+    def _captured_values_support_zero_cost_fast_path(self, func: HirFunction) -> bool:
+        if getattr(func, "captured_by_ref", None):
+            return False
+        for captured in getattr(func, "captured_vars", []) or []:
+            captured_type = captured.type_annotation or getattr(captured, "resolved_type", None)
+            if not self._type_supports_zero_cost_fast_path(captured_type):
+                return False
+        return True
+
+    def _function_returns_clean_callable_value(self, func: HirFunction) -> bool:
+        if not isinstance(func.return_type, HirFuncType):
+            return False
+        if self._function_exception_lowering_mode(func) != ExceptionLoweringMode.ZERO_COST:
+            return False
+        clean_locals: set[str] = self._clean_callable_param_names(func)
+        saw_return = False
+        for stmt in self._walk_statements(func.body):
+            if isinstance(stmt, HirVarDecl):
+                decl_type = stmt.type_annotation or getattr(stmt, "resolved_type", None)
+                if isinstance(self._canonical_type(decl_type), HirFuncType):
+                    if self._expr_is_clean_callable_value(stmt.initializer, clean_locals):
+                        clean_locals.add(stmt.name)
+                    else:
+                        clean_locals.discard(stmt.name)
+            elif isinstance(stmt, HirAssign):
+                target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
+                if target_name in clean_locals and not self._expr_is_clean_callable_value(stmt.value, clean_locals):
+                    clean_locals.discard(target_name)
+            elif isinstance(stmt, HirReturn) and stmt.value is not None:
+                saw_return = True
+                if not self._expr_is_clean_callable_value(stmt.value, clean_locals):
+                    return False
+        return saw_return
+
+    def _expr_is_clean_callable_value(self, expr: HirExpression | None, clean_locals: set[str] | None = None) -> bool:
+        if expr is None:
+            return False
+        if isinstance(expr, HirNameRef):
+            if clean_locals is not None and expr.name in clean_locals:
+                return True
+            target = expr.resolved_def if isinstance(expr.resolved_def, HirFunction) else getattr(expr, "_function_value_target", None)
+            if self._callable_target_can_use_clean_abi(target):
+                return True
+            if isinstance(expr.resolved_def, HirVarDecl):
+                target = getattr(expr.resolved_def, "_function_alias", None)
+                return self._callable_target_can_use_clean_abi(target)
+        if isinstance(expr, HirAttr):
+            return self._class_field_uses_clean_callable_storage(
+                self._class_hint_for_expr(expr.obj),
+                expr.name,
+                self._class_field_type_for_attr(expr) or getattr(expr, "resolved_type", None),
+            )
+        if isinstance(expr, HirCall):
+            resolved = self._call_target_function(expr)
+            return isinstance(resolved, HirFunction) and self._function_returns_clean_callable_value(resolved)
+        return False
+
+    def _list_decl_uses_clean_callable_storage(self, stmt: HirVarDecl, clean_locals: set[str] | None = None) -> bool:
+        typ = self._canonical_type(stmt.type_annotation or getattr(stmt, "resolved_type", None))
+        if not isinstance(typ, HirListType) or not isinstance(self._canonical_type(typ.inner), HirFuncType):
+            return False
+        return self._expr_is_clean_callable_list_value(stmt.initializer, clean_locals)
+
+    def _expr_is_clean_callable_list_value(self, expr: HirExpression | None, clean_locals: set[str] | None = None) -> bool:
+        if not isinstance(expr, HirListLiteral) or not expr.elements:
+            return False
+        return all(self._expr_is_clean_callable_value(element, clean_locals) for element in expr.elements)
+
+    def _expr_is_clean_callable_list_element(
+        self,
+        expr: HirExpression | None,
+        clean_list_names: set[str] | None = None,
+    ) -> bool:
+        if not isinstance(expr, HirSubscript):
+            return False
+        if not isinstance(self._canonical_type(getattr(expr, "resolved_type", None)), HirFuncType):
+            return False
+        return isinstance(expr.obj, HirNameRef) and expr.obj.name in (clean_list_names or set())
+
+    def _clean_callable_param_names(self, func: HirFunction | None) -> set[str]:
+        if not isinstance(func, HirFunction):
+            return set()
+        return {
+            param.name
+            for param in getattr(func, "params", [])
+            if isinstance(param.type_annotation or getattr(param, "resolved_type", None), HirFuncType)
+        }
 
     def _close_exception_abi_call_graph(
         self,
@@ -717,10 +1159,10 @@ class FunctionLoweringMixin:
                                 called.append(ctor)
                     if not isinstance(node, HirCall):
                         continue
-                    resolved = self._call_target_function(node)
-                    if isinstance(resolved, HirFunction) and id(resolved) not in called_ids:
-                        called_ids.add(id(resolved))
-                        called.append(resolved)
+                    for resolved in self._call_target_functions(node):
+                        if isinstance(resolved, HirFunction) and id(resolved) not in called_ids:
+                            called_ids.add(id(resolved))
+                            called.append(resolved)
         return called
 
     def _is_varargs_template(self, func: HirFunction) -> bool:
@@ -749,6 +1191,17 @@ class FunctionLoweringMixin:
             and not getattr(func, "_duck_param_instance", False)
         )
 
+    def _is_class_constraint_param_template(self, func: HirFunction) -> bool:
+        """Class-constraint calls are lowered through concrete instances."""
+        return (
+            getattr(func, "_class_constraint_param_template", False)
+            and not getattr(func, "_class_constraint_param_instance", False)
+        )
+
+    def _is_signature_only_interface(self, func: HirFunction) -> bool:
+        """@interface + ... declarations describe ABI but define no function body."""
+        return bool(getattr(func, "is_interface_abi", False) and getattr(func, "is_ellipsis_body", False))
+
     def _is_generic_class_template(self, cls: HirClass) -> bool:
         return bool(cls.generic_params) and not getattr(cls, "_generic_class_instance", False)
 
@@ -763,13 +1216,20 @@ class FunctionLoweringMixin:
         """Lower class methods as functions with mangled names."""
         for member in cls.members:
             if isinstance(member, HirFunction):
-                if self._is_generic_function_template(member):
+                lower_for_vref = self._lowered_function_name(member) in getattr(
+                    self, "_runtime_vref_reachable_method_names", set()
+                )
+                if self._is_generic_function_template(member) and not lower_for_vref:
                     continue
-                if self._is_kwargs_template(member):
+                if self._is_kwargs_template(member) and not lower_for_vref:
                     continue
-                if self._is_union_param_template(member):
+                if self._is_union_param_template(member) and not lower_for_vref:
                     continue
-                if self._is_duck_param_template(member):
+                if self._is_class_constraint_param_template(member) and not lower_for_vref:
+                    continue
+                if self._is_duck_param_template(member) and not lower_for_vref:
+                    continue
+                if self._is_signature_only_interface(member):
                     continue
                 member.name = f"{cls.name}__{member.name}"
                 mir_func = self._lower_method(member, cls)
@@ -784,6 +1244,8 @@ class FunctionLoweringMixin:
         self._cleanup_vars = []
         self._by_ref_capture_names = set()
         mf = MirFunction(name=func.name, return_type=func.return_type)
+        if self._function_returns_clean_callable_value(func):
+            mf.return_callable_abi = "clean"
         mf.is_method = True
         mf.binds_receiver = self._method_binds_receiver(func)
         mf.uses_exception_abi = method_uses_exception_abi(func)
@@ -811,35 +1273,66 @@ class FunctionLoweringMixin:
         )
         if field_init_tracking:
             self._constructor_initialized_fields_stack.append(set())
+            self._push_constructor_cleanup_context(cls.name)
         try:
-            for stmt in func.body:
-                if self._current_block.terminator is not None:
-                    break
-                self._lower_stmt(stmt)
+            if getattr(func, "is_ellipsis_body", False):
+                self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
+            else:
+                for stmt in func.body:
+                    if self._current_block.terminator is not None:
+                        break
+                    self._lower_stmt(stmt)
         finally:
             if field_init_tracking:
+                self._constructor_cleanup_context_stack.pop()
                 self._constructor_initialized_fields_stack.pop()
 
         if self._current_block.terminator is None:
             self._emit_function_exit_cleanups()
 
         self._terminate_open_function_block()
+        self._configure_exception_lowering(mf)
 
         self._exc_state = prev_exc_state
         self._current_function_origin_module = prev_origin_module
         return mf
 
+    def _push_constructor_cleanup_context(self, class_name: str) -> None:
+        self_var = self._var_map.get("self")
+        field_flags: dict[str, MirVar] = {}
+        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        for field_name in self._class_fields.get(class_name, {}):
+            flag = self._current_func.new_var(f"{field_name}_initialized")
+            flag.type = bool_type
+            field_flags[field_name] = flag
+            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=flag))
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="const", value=False, type=bool_type),
+                rhs=MirOperand(kind="var", value=flag),
+            ))
+        self._constructor_cleanup_context_stack.append({
+            "class_name": class_name,
+            "self_var": self_var,
+            "field_flags": field_flags,
+            "initialized_fields": set(),
+        })
+
     def _lower_function(self, func: HirFunction) -> MirFunction:
         prev_grounding = self._grounding
         prev_exc_state = self._exc_state
         prev_origin_module = self._current_function_origin_module
+        prev_hir_func = getattr(self, "_current_hir_func", None)
         self._current_function_origin_module = getattr(func, "_origin_module_name", None)
+        self._current_hir_func = func
         if func.name.startswith('print__va_'):
             self._grounding = grounding_for_module(func.name)
         self._var_map = {}
         self._cleanup_vars = []
         self._by_ref_capture_names = set()
         mf = MirFunction(name=func.name, return_type=func.return_type)
+        if self._function_returns_clean_callable_value(func):
+            mf.return_callable_abi = "clean"
         mf.uses_exception_abi = function_uses_exception_abi(func)
         mf.exception_lowering_mode = self._function_exception_lowering_mode(func)
         self._configure_exception_lowering(mf)
@@ -859,7 +1352,9 @@ class FunctionLoweringMixin:
             func.name == "main"
             and mf.exception_lowering_mode == ExceptionLoweringMode.ZERO_COST
         ) else None
-        if top_level_eh is not None:
+        if getattr(func, "is_ellipsis_body", False):
+            self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
+        elif top_level_eh is not None:
             with self._zero_cost_eh_region(top_level_eh):
                 self._emit_module_lifecycle_call(MODULE_INIT_FUNCTION_NAME)
                 for stmt in func.body:
@@ -878,9 +1373,11 @@ class FunctionLoweringMixin:
             self._emit_function_exit_cleanups()
 
         self._terminate_open_function_block()
+        self._configure_exception_lowering(mf)
         self._grounding = prev_grounding
         self._exc_state = prev_exc_state
         self._current_function_origin_module = prev_origin_module
+        self._current_hir_func = prev_hir_func
         return mf
 
     def _build_zero_cost_main_uncaught_region(self) -> MirEHRegion | None:
@@ -972,7 +1469,43 @@ class FunctionLoweringMixin:
 
     def _class_fields_support_zero_cost_fast_path(self, cls: HirClass) -> bool:
         fields = getattr(cls, "_field_types", {}) or getattr(cls, "_direct_field_types", {}) or {}
-        return all(self._type_supports_zero_cost_fast_path(field_type) for field_type in fields.values())
+        return all(self._class_field_supports_zero_cost_fast_path(field_type) for field_type in fields.values())
+
+    def _class_field_supports_zero_cost_fast_path(self, typ: HirType | None) -> bool:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirFuncType):
+            return True
+        return (
+            not self._type_contains_runtime_callable_storage(typ)
+            and self._type_supports_zero_cost_fast_path(typ)
+        )
+
+    def _type_contains_runtime_callable_storage(self, typ: HirType | None) -> bool:
+        typ = self._canonical_type(typ)
+        if typ is None:
+            return False
+        if isinstance(typ, HirFuncType):
+            return True
+        if isinstance(typ, HirConstType):
+            return self._type_contains_runtime_callable_storage(typ.inner)
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType)):
+            return self._type_contains_runtime_callable_storage(typ.inner)
+        if isinstance(typ, HirArrayType):
+            return self._type_contains_runtime_callable_storage(typ.inner)
+        if isinstance(typ, HirListType):
+            return self._type_contains_runtime_callable_storage(typ.inner)
+        if isinstance(typ, HirDictType):
+            return (
+                self._type_contains_runtime_callable_storage(typ.key)
+                or self._type_contains_runtime_callable_storage(typ.value)
+            )
+        if isinstance(typ, HirSetType):
+            return self._type_contains_runtime_callable_storage(typ.inner)
+        if isinstance(typ, HirTupleType):
+            return any(self._type_contains_runtime_callable_storage(element) for element in typ.elements)
+        if isinstance(typ, (HirVariantType, HirUnionType)):
+            return any(self._type_contains_runtime_callable_storage(member) for member in typ.members)
+        return False
 
     def _exception_class_matches_builtin_base(self, cls_name: str) -> bool:
         seen: set[str] = set()
@@ -1022,8 +1555,7 @@ class FunctionLoweringMixin:
             return False
         if (
             func.generic_params
-            or getattr(func, "captured_vars", None)
-            or getattr(func, "captured_by_ref", None)
+            or not self._captured_values_support_zero_cost_fast_path(func)
             or not self._function_decorators_support_zero_cost_fast_path(func)
         ):
             return False
@@ -1036,6 +1568,8 @@ class FunctionLoweringMixin:
             return False
         visiting: set[int] = set()
         zero_cost_try_raise_ids = self._zero_cost_try_nested_raise_ids(func.body, func, visiting)
+        clean_callable_names = self._clean_callable_param_names(func)
+        clean_callable_list_names: set[str] = set()
         for stmt in self._walk_statements(func.body):
             if (
                 self._stmt_uses_iterator_protocol_lowering(stmt)
@@ -1055,11 +1589,35 @@ class FunctionLoweringMixin:
             ):
                 return False
             if isinstance(stmt, HirFunction):
-                return False
+                if not self._function_supports_zero_cost_fast_path(stmt):
+                    return False
+                continue
             if isinstance(stmt, HirVarDecl):
                 if not self._local_var_decl_supports_zero_cost_fast_path(stmt, func):
                     return False
-            if self._stmt_uses_dynamic_exception_abi_call(stmt):
+                decl_type = stmt.type_annotation or getattr(stmt, "resolved_type", None)
+                if self._list_decl_uses_clean_callable_storage(stmt, clean_callable_names):
+                    clean_callable_list_names.add(stmt.name)
+                else:
+                    clean_callable_list_names.discard(stmt.name)
+                if isinstance(self._canonical_type(decl_type), HirFuncType):
+                    if self._expr_is_clean_callable_value(stmt.initializer, clean_callable_names):
+                        clean_callable_names.add(stmt.name)
+                    else:
+                        clean_callable_names.discard(stmt.name)
+            if isinstance(stmt, HirAssign):
+                target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
+                if target_name in clean_callable_names and not self._expr_is_clean_callable_value(stmt.value, clean_callable_names):
+                    clean_callable_names.discard(target_name)
+                if target_name in clean_callable_list_names and not self._expr_is_clean_callable_list_value(stmt.value, clean_callable_names):
+                    clean_callable_list_names.discard(target_name)
+            if self._stmt_uses_dynamic_exception_abi_call(
+                stmt,
+                current_func=func,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                allow_clean_vref_dispatch=True,
+            ):
                 return False
             if self._stmt_calls_explicit_exception_abi_function(stmt, func):
                 return False
@@ -1106,9 +1664,49 @@ class FunctionLoweringMixin:
             return False
         if self._exception_class_matches_builtin_base(class_name):
             return True
+        if self._class_has_unsupported_runtime_callable_storage(cls):
+            return False
         if func.name == "__del__":
             return False
         return True
+
+    def _class_has_unsupported_runtime_callable_storage(self, cls: HirClass) -> bool:
+        fields = getattr(cls, "_field_types", {}) or getattr(cls, "_direct_field_types", {}) or {}
+        return any(
+            self._type_contains_runtime_callable_storage(field_type)
+            and not isinstance(self._canonical_type(field_type), HirFuncType)
+            for field_type in fields.values()
+        )
+
+    def _mark_clean_callable_field_storage(self, hir_module: HirModule) -> None:
+        for decl in hir_module.declarations:
+            if not isinstance(decl, HirClass):
+                continue
+            clean_fields: set[str] = set()
+            if (
+                not self._is_generic_class_template(decl)
+                and self._zero_cost_exceptions_enabled
+                and self._class_supports_zero_cost_fast_path(decl)
+            ):
+                fields = getattr(decl, "_field_types", {}) or getattr(decl, "_direct_field_types", {}) or {}
+                clean_fields = {
+                    name
+                    for name, field_type in fields.items()
+                    if isinstance(self._canonical_type(field_type), HirFuncType)
+                }
+            decl._clean_callable_field_names = clean_fields
+
+    def _class_field_uses_clean_callable_storage(
+        self,
+        class_name: str | None,
+        field_name: str,
+        field_type: HirType | None,
+    ) -> bool:
+        field_type = self._canonical_type(field_type)
+        if not isinstance(field_type, HirFuncType) or class_name is None:
+            return False
+        cls = getattr(self, "_classes", {}).get(class_name)
+        return field_name in (getattr(cls, "_clean_callable_field_names", set()) if cls is not None else set())
 
     def _zero_cost_try_nested_raise_ids(
         self,
@@ -1158,6 +1756,8 @@ class FunctionLoweringMixin:
         typ = self._canonical_type(typ)
         if not isinstance(typ, (HirListType, HirDictType, HirSetType)):
             return False
+        if self._list_decl_uses_clean_callable_storage(stmt, self._clean_callable_param_names(current_func)):
+            return self._function_allows_owned_runtime_container_fast_path(current_func)
         if self._type_contains_explicit_dynamic_exception_abi(typ):
             return False
         return self._function_allows_owned_runtime_container_fast_path(current_func)
@@ -1185,24 +1785,58 @@ class FunctionLoweringMixin:
     ) -> bool:
         if not self._function_signature_supports_no_unwind_container_fast_path(func):
             return False
+        clean_callable_names = self._clean_callable_param_names(func)
+        clean_callable_list_names: set[str] = set()
         for stmt in self._walk_statements(func.body):
-            if isinstance(stmt, (HirTry, HirRaise)):
-                return False
+            if isinstance(stmt, HirTry):
+                if not self._try_supports_zero_cost_fast_path(
+                    stmt,
+                    current_func=func,
+                    visiting=visiting,
+                ):
+                    return False
+                continue
+            if isinstance(stmt, HirRaise):
+                if not self._raise_supports_zero_cost_fast_path(stmt, visiting):
+                    return False
+                continue
             if isinstance(stmt, HirVarDecl):
                 typ = stmt.type_annotation or stmt.resolved_type
                 canonical_type = self._canonical_type(typ)
                 if (
                     isinstance(canonical_type, (HirListType, HirDictType, HirSetType))
                     and self._type_contains_explicit_dynamic_exception_abi(canonical_type)
+                    and not self._list_decl_uses_clean_callable_storage(stmt, clean_callable_names)
                 ):
                     return False
+                if self._list_decl_uses_clean_callable_storage(stmt, clean_callable_names):
+                    clean_callable_list_names.add(stmt.name)
+                else:
+                    clean_callable_list_names.discard(stmt.name)
                 if (
                     not isinstance(canonical_type, (HirListType, HirDictType, HirSetType))
                     and not self._type_supports_zero_cost_fast_path(typ)
                 ):
                     return False
+                if isinstance(self._canonical_type(typ), HirFuncType):
+                    if self._expr_is_clean_callable_value(stmt.initializer, clean_callable_names):
+                        clean_callable_names.add(stmt.name)
+                    else:
+                        clean_callable_names.discard(stmt.name)
+            if isinstance(stmt, HirAssign):
+                target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
+                if target_name in clean_callable_names and not self._expr_is_clean_callable_value(stmt.value, clean_callable_names):
+                    clean_callable_names.discard(target_name)
+                if target_name in clean_callable_list_names and not self._expr_is_clean_callable_list_value(stmt.value, clean_callable_names):
+                    clean_callable_list_names.discard(target_name)
             for expr in self._stmt_expressions(stmt):
-                if self._expr_uses_dynamic_exception_abi_call(expr):
+                if self._expr_uses_dynamic_exception_abi_call(
+                    expr,
+                    current_func=func,
+                    clean_callable_names=clean_callable_names,
+                    clean_callable_list_names=clean_callable_list_names,
+                    allow_clean_vref_dispatch=True,
+                ):
                     return False
                 for node in self._walk_expressions(expr):
                     if isinstance(node, HirNewExpr):
@@ -1214,6 +1848,8 @@ class FunctionLoweringMixin:
                         ):
                             return False
                     if isinstance(node, HirCall):
+                        if self._vref_dynamic_call_can_use_clean_abi(node):
+                            continue
                         resolved = self._call_target_function(node)
                         if (
                             isinstance(resolved, HirFunction)
@@ -1237,8 +1873,7 @@ class FunctionLoweringMixin:
             return False
         if (
             func.generic_params
-            or getattr(func, "captured_vars", None)
-            or getattr(func, "captured_by_ref", None)
+            or not self._captured_values_support_zero_cost_fast_path(func)
             or not self._function_decorators_support_zero_cost_fast_path(func)
         ):
             return False
@@ -1261,19 +1896,54 @@ class FunctionLoweringMixin:
                 return True
         return False
 
-    def _stmt_uses_dynamic_exception_abi_call(self, stmt) -> bool:
+    def _stmt_uses_dynamic_exception_abi_call(
+        self,
+        stmt,
+        *,
+        current_func: HirFunction | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        allow_clean_vref_dispatch: bool = False,
+    ) -> bool:
         for expr in self._stmt_expressions(stmt):
-            if self._expr_uses_dynamic_exception_abi_call(expr):
+            if self._expr_uses_dynamic_exception_abi_call(
+                expr,
+                current_func=current_func,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                allow_clean_vref_dispatch=allow_clean_vref_dispatch,
+            ):
                 return True
         return False
 
-    def _expr_uses_dynamic_exception_abi_call(self, expr: HirExpression) -> bool:
+    def _expr_uses_dynamic_exception_abi_call(
+        self,
+        expr: HirExpression,
+        *,
+        current_func: HirFunction | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        allow_clean_vref_dispatch: bool = False,
+    ) -> bool:
         return (
-            self._expr_uses_vref_dynamic_method_call(expr)
-            or self._expr_uses_runtime_callable_call(expr)
+            self._expr_uses_vref_dynamic_method_call(
+                expr,
+                allow_clean_dispatch=allow_clean_vref_dispatch,
+            )
+            or self._expr_uses_runtime_callable_call(
+                expr,
+                current_func=current_func,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+            )
         )
 
-    def _expr_uses_vref_dynamic_method_call(self, expr: HirExpression) -> bool:
+    def _expr_uses_vref_dynamic_method_call(
+        self,
+        expr: HirExpression,
+        *,
+        allow_clean_dispatch: bool = False,
+    ) -> bool:
         for node in self._walk_expressions(expr):
             if not isinstance(node, HirCall):
                 continue
@@ -1282,18 +1952,208 @@ class FunctionLoweringMixin:
                 continue
             receiver_type = self._canonical_type(getattr(callee.obj, "resolved_type", None))
             if isinstance(receiver_type, HirVrefType):
+                if allow_clean_dispatch and self._vref_dynamic_call_can_use_clean_abi(node):
+                    continue
                 return True
         return False
 
-    def _expr_uses_runtime_callable_call(self, expr: HirExpression) -> bool:
+    def _vref_dynamic_call_can_use_clean_abi(self, call: HirCall) -> bool:
+        callee = getattr(call, "callee", None)
+        if not isinstance(callee, HirAttr):
+            return False
+        interface_method = getattr(call, "resolved_func", None)
+        if not isinstance(interface_method, HirFunction):
+            return False
+        receiver_type = self._canonical_type(getattr(callee.obj, "resolved_type", None))
+        if isinstance(receiver_type, HirVrefType):
+            if self._vref_receiver_expr_can_use_clean_abi(callee.obj):
+                return True
+        if not isinstance(callee.obj, HirVrefExpr):
+            return False
+        if self._expr_creates_cleanup_temporary(callee.obj.target):
+            return False
+        actual_cls = self._vref_expr_actual_class(callee.obj)
+        actual_method = self._find_vref_clean_actual_method(actual_cls, interface_method)
+        return isinstance(actual_method, HirFunction)
+
+    def _vref_receiver_expr_can_use_clean_abi(self, expr: HirExpression) -> bool:
+        if isinstance(expr, HirNameRef):
+            return True
+        if self._vref_receiver_is_direct_ref_deref(expr):
+            return True
+        if self._vref_receiver_is_clean_function_call_result(expr):
+            return True
+        if isinstance(expr, HirAttr):
+            if self._vref_receiver_is_direct_ref_deref_path(expr.obj):
+                return True
+            if self._expr_creates_cleanup_temporary(expr.obj):
+                return False
+            return self._vref_receiver_expr_can_use_clean_abi(expr.obj)
+        return False
+
+    def _vref_receiver_is_clean_function_call_result(self, expr: HirExpression) -> bool:
+        if not isinstance(expr, HirCall):
+            return False
+        resolved = getattr(expr, "resolved_func", None)
+        if not isinstance(resolved, HirFunction):
+            return False
+        if self._expr_creates_cleanup_temporary(expr):
+            return False
+        if any(self._expr_creates_cleanup_temporary(arg) for arg in list(expr.args) + list((expr.kwargs or {}).values())):
+            return False
+        return self._function_supports_zero_cost_fast_path(resolved)
+
+    def _vref_receiver_is_direct_ref_deref_path(self, expr: HirExpression) -> bool:
+        if self._vref_receiver_is_direct_ref_deref(expr):
+            return True
+        if isinstance(expr, HirAttr):
+            return self._vref_receiver_is_direct_ref_deref_path(expr.obj)
+        return False
+
+    def _vref_receiver_is_direct_ref_deref(self, expr: HirExpression) -> bool:
+        if not isinstance(expr, HirCall) or expr.args or expr.kwargs:
+            return False
+        callee_type = self._canonical_type(getattr(expr.callee, "resolved_type", None))
+        if not isinstance(callee_type, (HirRefType, HirCrefType)):
+            return False
+        if isinstance(expr.callee, HirNameRef):
+            return True
+        if self._vref_receiver_is_clean_new_ref(expr.callee):
+            return True
+        if self._expr_creates_cleanup_temporary(expr.callee):
+            return False
+        return self._vref_receiver_is_clean_function_call_result(expr.callee)
+
+    def _vref_receiver_is_clean_new_ref(self, expr: HirExpression) -> bool:
+        if not isinstance(expr, HirNewExpr):
+            return False
+        if expr.placement is not None:
+            return False
+        target_type = self._canonical_type(expr.target_type)
+        if isinstance(target_type, HirArrayType):
+            return False
+        if self._new_receiver_class_value_requires_cleanup(target_type):
+            return False
+        ctor = getattr(expr, "resolved_ctor", None)
+        if isinstance(ctor, HirFunction):
+            if not self._function_supports_zero_cost_fast_path(ctor):
+                return False
+            if self._function_may_unwind_in_zero_cost_context(ctor, set()):
+                return False
+        args = list(expr.args) + list((expr.kwargs or {}).values())
+        for arg in args:
+            if self._expr_creates_cleanup_temporary(arg):
+                return False
+            if self._expr_may_unwind_before_assignment_completes(arg, set()):
+                return False
+        return True
+
+    def _new_receiver_class_value_requires_cleanup(self, target_type: HirType) -> bool:
+        target_type = self._canonical_type(target_type)
+        if not isinstance(target_type, HirUnresolvedType):
+            return self._type_needs_cleanup(target_type)
+        cls = getattr(self, "_classes", {}).get(target_type.name)
+        if cls is None:
+            return self._type_needs_cleanup(target_type)
+        if getattr(cls, "_method_defs", {}).get("__del__") is not None:
+            return True
+        fields = getattr(cls, "_field_types", {}) or getattr(cls, "_direct_field_types", {}) or {}
+        return any(self._type_needs_cleanup(field_type) for field_type in fields.values())
+
+    def _vref_expr_actual_class(self, expr: HirVrefExpr) -> HirClass | None:
+        typ = getattr(expr.target, "resolved_type", None)
+        typ = self._canonical_type(typ)
+        if isinstance(typ, (HirRefType, HirCrefType)):
+            typ = self._canonical_type(typ.inner)
+        if isinstance(typ, HirConstType):
+            typ = self._canonical_type(typ.inner)
+        if isinstance(typ, HirUnresolvedType):
+            return getattr(self, "_classes", {}).get(typ.name)
+        return None
+
+    def _find_vref_clean_actual_method(
+        self,
+        actual_cls: HirClass | None,
+        interface_method: HirFunction,
+    ) -> HirFunction | None:
+        if actual_cls is None:
+            return None
+        source = interface_method.source_name or interface_method.name
+        candidates: list[HirFunction] = []
+        for current in class_linearization(actual_cls, self._classes):
+            if current.scope is None:
+                continue
+            overloads = current.scope.overloads.get(source)
+            if overloads is not None:
+                candidates.extend(overloads.funcs)
+        for candidate in reversed(candidates):
+            if getattr(candidate, "is_ellipsis_body", False):
+                continue
+            if self._vref_method_accepts_interface_call(candidate, interface_method):
+                return candidate
+        return None
+
+    def _vref_method_accepts_interface_call(
+        self,
+        candidate: HirFunction,
+        interface_method: HirFunction,
+    ) -> bool:
+        if (candidate.source_name or candidate.name) != (interface_method.source_name or interface_method.name):
+            return False
+        actual_params = self._vref_method_value_params(candidate)
+        interface_params = self._vref_method_value_params(interface_method)
+        if len(interface_params) > len(actual_params):
+            return False
+        for actual, expected in zip(actual_params, interface_params):
+            if not self._vref_param_type_matches(actual.type_annotation, expected.type_annotation):
+                return False
+        for actual in actual_params[len(interface_params):]:
+            if actual.default is None:
+                return False
+        return True
+
+    def _vref_method_value_params(self, method: HirFunction):
+        if method.params and method.params[0].name == "self":
+            return method.params[1:]
+        return method.params
+
+    def _vref_param_type_matches(self, actual, expected) -> bool:
+        if actual is None or expected is None:
+            return actual is expected
+        return repr(self._normalize_vref_type_for_key(actual)) == repr(self._normalize_vref_type_for_key(expected))
+
+    def _normalize_vref_type_for_key(self, typ):
+        if isinstance(typ, HirRefType):
+            return HirRefType(self._normalize_vref_type_for_key(typ.inner))
+        if isinstance(typ, HirCrefType):
+            return HirCrefType(self._normalize_vref_type_for_key(typ.inner))
+        if isinstance(typ, HirVrefType):
+            return HirVrefType(self._normalize_vref_type_for_key(typ.inner))
+        return typ
+
+    def _expr_uses_runtime_callable_call(
+        self,
+        expr: HirExpression,
+        *,
+        current_func: HirFunction | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+    ) -> bool:
         for node in self._walk_expressions(expr):
             if not isinstance(node, HirCall):
                 continue
-            if isinstance(self._call_target_function(node), HirFunction):
+            if self._call_target_functions(node):
                 continue
             callee = getattr(node, "callee", None)
             callee_type = self._canonical_type(getattr(callee, "resolved_type", None))
             if isinstance(callee_type, HirFuncType):
+                names = set(clean_callable_names or set())
+                names.update(self._clean_callable_param_names(current_func))
+                if (
+                    self._expr_is_clean_callable_value(callee, names)
+                    or self._expr_is_clean_callable_list_element(callee, clean_callable_list_names)
+                ):
+                    continue
                 return True
         return False
 
@@ -1309,40 +2169,20 @@ class FunctionLoweringMixin:
                     return True
             if not isinstance(node, HirCall):
                 continue
-            resolved = self._call_target_function(node)
-            if not isinstance(resolved, HirFunction) or resolved is current_func:
+            if self._vref_dynamic_call_can_use_clean_abi(node):
                 continue
-            if not function_uses_exception_abi(resolved):
-                continue
-            if self._function_supports_zero_cost_fast_path(resolved):
-                continue
-            return True
+            for resolved in self._call_target_functions(node):
+                if not isinstance(resolved, HirFunction) or resolved is current_func:
+                    continue
+                if not function_uses_exception_abi(resolved):
+                    continue
+                if self._function_supports_zero_cost_fast_path(resolved):
+                    continue
+                return True
         return False
 
     def _stmt_expressions(self, stmt) -> list[HirExpression]:
-        result: list[HirExpression] = []
-        for name in (
-            "initializer",
-            "value",
-            "expr",
-            "target",
-            "cond",
-            "iterable",
-            "subject",
-        ):
-            value = getattr(stmt, name, None)
-            if isinstance(value, HirExpression):
-                result.append(value)
-        if isinstance(stmt, HirIf):
-            for cond, _ in stmt.elif_clauses:
-                result.append(cond)
-        if isinstance(stmt, HirMatch):
-            for case in stmt.cases:
-                if isinstance(case.pattern_expr, HirExpression):
-                    result.append(case.pattern_expr)
-                if isinstance(case.guard, HirExpression):
-                    result.append(case.guard)
-        return result
+        return [child for child in direct_hir_children(stmt) if isinstance(child, HirExpression)]
 
     def _walk_expressions(self, expr):
         stack = [expr]
@@ -1353,20 +2193,7 @@ class FunctionLoweringMixin:
                 continue
             seen.add(id(node))
             yield node
-            if not is_dataclass(node):
-                continue
-            for field in fields(node):
-                if field.name in {"resolved_def", "resolved_func", "resolved_class", "scope"}:
-                    continue
-                value = getattr(node, field.name, None)
-                if isinstance(value, HirExpression):
-                    stack.append(value)
-                elif isinstance(value, list):
-                    stack.extend(item for item in value if isinstance(item, HirExpression))
-                elif isinstance(value, dict):
-                    stack.extend(item for item in value.values() if isinstance(item, HirExpression))
-                elif isinstance(value, tuple):
-                    stack.extend(item for item in value if isinstance(item, HirExpression))
+            stack.extend(child for child in direct_hir_children(node) if isinstance(child, HirExpression))
 
     def _type_supports_zero_cost_fast_path(
         self,
@@ -1431,6 +2258,12 @@ class FunctionLoweringMixin:
             inner = self._canonical_type(typ.inner)
             if isinstance(inner, HirUnresolvedType) and inner.name in getattr(self, "_classes", {}):
                 return self._class_ref_supports_zero_cost_fast_path(self._classes[inner.name])
+            if allow_top_level_dynamic_data and self._type_contains_explicit_dynamic_exception_abi(typ.inner):
+                # A top-level reference to callable/vref-bearing data is still
+                # just address data. Actual runtime callable or vref dispatch is
+                # rejected by the expression scanner until indirect invoke has a
+                # clean ABI.
+                return True
             return not self._type_contains_explicit_dynamic_exception_abi(typ.inner)
         if isinstance(typ, HirArrayType):
             return self._type_supports_zero_cost_fast_path(
@@ -1548,17 +2381,35 @@ class FunctionLoweringMixin:
         return True
 
     def _call_target_function(self, expr: HirCall) -> HirFunction | None:
+        targets = self._call_target_functions(expr)
+        if targets:
+            return targets[0]
+        return None
+
+    def _call_target_functions(self, expr: HirCall) -> list[HirFunction]:
+        targets: list[HirFunction] = []
         resolved = getattr(expr, "resolved_func", None)
         if isinstance(resolved, HirFunction):
-            return resolved
+            targets.append(resolved)
+        for case in getattr(expr, "_variant_method_cases", []) or []:
+            if len(case) >= 3 and isinstance(case[2], HirFunction):
+                targets.append(case[2])
         resolved = getattr(expr, "resolved_ctor", None)
         if isinstance(resolved, HirFunction):
-            return resolved
+            targets.append(resolved)
         if isinstance(getattr(expr, "callee", None), HirNameRef):
             resolved = getattr(expr.callee, "resolved_def", None)
             if isinstance(resolved, HirFunction):
-                return resolved
-        return None
+                targets.append(resolved)
+        seen: set[int] = set()
+        unique: list[HirFunction] = []
+        for target in targets:
+            target_id = id(target)
+            if target_id in seen:
+                continue
+            seen.add(target_id)
+            unique.append(target)
+        return unique
 
     def _module_global_class_initializer_is_zero_cost_safe(self, decl: HirVarDecl, class_name: str) -> bool:
         cls = self._classes.get(class_name)

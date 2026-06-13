@@ -650,6 +650,67 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
         self.assertIn("@staticmethod decorator is not supported on local function foo", str(err.exception))
 
+    def test_interface_decorator_is_rejected_on_module_function(self):
+        source = textwrap.dedent("""
+            @interface
+            def foo(x: int64) -> int64:
+                return x
+
+            def main() -> int64:
+                return foo(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "interface_module_function.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@interface decorator is not supported on module function foo", str(err.exception))
+
+    def test_interface_decorator_is_rejected_on_local_function(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                @interface
+                def foo(x: int64) -> int64:
+                    return x
+                return foo(1)
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "interface_local_function.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@interface decorator is not supported on local function foo", str(err.exception))
+
+    def test_interface_decorator_is_rejected_on_class(self):
+        source = textwrap.dedent("""
+            @interface
+            class Box:
+                def __init__(self):
+                    self.value = 1
+
+            def main() -> int64:
+                b = Box()
+                return b.value
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "interface_class_decorator.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("@interface decorator is not supported on class Box", str(err.exception))
+
     def test_staticmethod_instance_call_does_not_bind_self(self):
         source = textwrap.dedent("""
             class Box:

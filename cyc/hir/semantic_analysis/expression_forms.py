@@ -97,6 +97,7 @@ class ExpressionFormInferenceMixin:
     def _infer_vref_expr(self, expr: HirVrefExpr):
         self._infer_expr(expr.target)
         target_type = self._resolve_type(expr.target_type)
+        target_type = self._normalize_class_interface_target_type(target_type)
         source_type = expr.target.resolved_type
         if isinstance(source_type, HirRefType):
             source_type = source_type.inner
@@ -106,6 +107,26 @@ class ExpressionFormInferenceMixin:
                 source_resolved = self._resolve_type(source_type)
                 if not isinstance(source_resolved, HirUnresolvedType) or not self._class_satisfies_protocol_runtime(source_resolved, target_type):
                     raise self._type_error_cls(f"Cannot construct vref[{target_type.name}] from {source_type}")
+            elif self._is_class_interface_type(target_type):
+                source_resolved = self._resolve_type(source_type)
+                if not isinstance(source_resolved, HirUnresolvedType) or source_resolved.name not in self._classes:
+                    raise self._type_error_cls(f"Cannot construct vref[{target_type.name}] from {source_type}")
+                target_cls = self._classes[target_type.name]
+                source_cls = self._classes[source_resolved.name]
+                self._ensure_class_interface_can_be_runtime_vref(target_type)
+                self._infer_class(target_cls)
+                self._infer_class(source_cls)
+                has_interface_surface = bool(self._class_interface_methods_for_type(target_type))
+                if has_interface_surface:
+                    missing = self._class_missing_interface_methods_for_type(target_type, source_cls)
+                    if missing and getattr(target_cls, "_is_hard_protocol", False):
+                        names = ", ".join(method.source_name or method.name for method in missing)
+                        raise self._type_error_cls(
+                            f"{source_resolved.name} does not implement hard interface requirement(s) {names}"
+                        )
+                else:
+                    self._check_assignable(target_type, source_resolved)
+                self._ensure_concrete_class(source_cls, f"vref[{target_type.name}]")
             else:
                 self._check_assignable(target_type, source_type)
         expr.target_type = target_type

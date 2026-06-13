@@ -60,6 +60,10 @@ class VariableLoweringMixin:
         storage_type = self._dict_view_storage_type(decl_type)
         struct_hint = self._class_name_from_type(storage_type)
         alloc_var = MirVar(name=f"%{decl.name}_addr", type=storage_type, type_hint=struct_hint)
+        if isinstance(self._canonical_type(decl_type), HirFuncType):
+            initializer_target = getattr(decl.initializer, "resolved_def", None) if decl.initializer is not None else None
+            if self._callable_target_can_use_clean_abi(initializer_target):
+                alloc_var.callable_abi = "clean"
         mf.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.ALLOCA, dest=alloc_var,
@@ -88,6 +92,12 @@ class VariableLoweringMixin:
                 alloc_var.type_hint = val.type_hint
             if alloc_var.type is None:
                 alloc_var.type = val_type
+            if (
+                isinstance(self._canonical_type(decl_type or alloc_var.type), HirFuncType)
+                and getattr(val, "callable_abi", None) == "clean"
+            ):
+                alloc_var.callable_abi = "clean"
+            alloc_var.list_elem_callable_abi = getattr(val, "list_elem_callable_abi", None)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind='var', value=val),
@@ -120,6 +130,8 @@ class VariableLoweringMixin:
     def _lower_runtime_function_alias_decl(self, decl: HirVarDecl) -> None:
         decl_type = decl.resolved_type
         alloc_var = MirVar(name=f"%{decl.name}_addr", type=decl_type)
+        if self._callable_target_can_use_clean_abi(decl._function_alias):
+            alloc_var.callable_abi = "clean"
         self._current_func.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
         self._var_map[decl.name] = alloc_var
@@ -127,6 +139,8 @@ class VariableLoweringMixin:
         target = decl._function_alias
         value = self._current_func.new_var("function_ptr")
         value.type = decl_type
+        if self._callable_target_can_use_clean_abi(target):
+            value.callable_abi = "clean"
         captured_args = []
         if getattr(target, "captured_vars", None):
             by_ref_ids = {id(captured) for captured in getattr(target, "captured_by_ref", [])}

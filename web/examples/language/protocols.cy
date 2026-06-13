@@ -1,7 +1,8 @@
-protocol Speaker:
-    def speak(self) -> str
+class Speaker(Protocol):
+    @interface
+    def speak(self) -> str: ...
 
-class Dog:
+class Dog(Speaker):
     def __init__(self, name: str):
         self.name = name
 
@@ -13,6 +14,11 @@ def say(speaker: Speaker) -> int64:
     print(text)
     return len(text)
 
+def say_dyn(speaker: vref[Speaker]) -> int64:
+    text = speaker.speak()
+    print(text)
+    return len(text)
+
 def main() -> int64:
     dog = Dog("cy")
-    return say(dog)
+    return say(dog) + say_dyn(vref[Speaker](dog))

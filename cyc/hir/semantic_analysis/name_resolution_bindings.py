@@ -110,6 +110,7 @@ class TopLevelNameBindingMixin:
             for marker in (
                 "_monomorphized",
                 "_duck_param_instance",
+                "_class_constraint_param_instance",
                 "_union_param_instance",
                 "_varargs_instance",
                 "_kwargs_instance",

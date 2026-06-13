@@ -48,9 +48,32 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         arg_types.append(self._llvm_type(exception_state_param_type()))
         return ll.FunctionType(ret_type, arg_types)
 
+    def _llvm_clean_function_type(self, hir_type: HirFuncType) -> ll.FunctionType:
+        ret_type = self._llvm_type(hir_type.return_type)
+        if isinstance(ret_type, ll.VoidType):
+            ret_type = ll.VoidType()
+        arg_types = [ll.PointerType(self._int8)]
+        arg_types.extend(self._llvm_param_type(param) for param in hir_type.params)
+        return ll.FunctionType(ret_type, arg_types)
+
     def _llvm_callable_type(self, hir_type: HirFuncType) -> ll.Type:
         code_ptr = ll.PointerType(self._llvm_function_type(hir_type))
         return ll.LiteralStructType([code_ptr, ll.PointerType(self._int8)])
+
+    def _llvm_clean_callable_type(self, hir_type: HirFuncType) -> ll.Type:
+        code_ptr = ll.PointerType(self._llvm_clean_function_type(hir_type))
+        return ll.LiteralStructType([code_ptr, ll.PointerType(self._int8)])
+
+    def _llvm_callable_type_for_abi(self, hir_type: HirFuncType, *, clean: bool = False) -> ll.Type:
+        return self._llvm_clean_callable_type(hir_type) if clean else self._llvm_callable_type(hir_type)
+
+    def _callable_value_uses_clean_abi(self, value) -> bool:
+        return getattr(value, "callable_abi", None) == "clean"
+
+    def _llvm_type_for_mir_var(self, var) -> ll.Type:
+        if isinstance(getattr(var, "type", None), HirFuncType):
+            return self._llvm_callable_type_for_abi(var.type, clean=self._callable_value_uses_clean_abi(var))
+        return self._llvm_type(var.type)
 
     def _llvm_slice_type(self) -> ll.Type:
         return ll.LiteralStructType([

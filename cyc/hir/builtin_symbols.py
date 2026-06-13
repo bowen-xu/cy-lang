@@ -16,6 +16,7 @@ GLOBAL_BUILTIN_FUNCTIONS = frozenset({
 
 GLOBAL_BUILTIN_CLASSES = frozenset({
     "range",
+    "Protocol",
     *BUILTIN_EXCEPTIONS,
 })
 

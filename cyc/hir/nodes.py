@@ -736,6 +736,8 @@ class HirFunction(HirNode):
     decorators: list[str] = field(default_factory=list)  # @decorator names
     decorator_calls: list[Any] = field(default_factory=list)
     scope: Any = None  # HirScope
+    is_ellipsis_body: bool = False
+    is_interface_abi: bool = False
 
     def __post_init__(self):
         self.source_name = self.name

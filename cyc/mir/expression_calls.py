@@ -20,7 +20,12 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         if deref_call is not None:
             return deref_call
 
-        if isinstance(expr.callee, HirAttr):
+        attr_callable_value_call = (
+            isinstance(expr.callee, HirAttr)
+            and getattr(expr, "resolved_func", None) is None
+            and isinstance(self._canonical_type(getattr(expr.callee, "resolved_type", None)), HirFuncType)
+        )
+        if isinstance(expr.callee, HirAttr) and not attr_callable_value_call:
             return self._lower_attr_call_expr(expr)
 
         variant_ctor = self._lower_variant_type_object_constructor_call(expr)
@@ -103,14 +108,30 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             args = self._complete_call_args(resolved_func, args, {})
     
         lowered_args = []
-        for arg in args:
+        callee_params = list(getattr(resolved_func, "params", [])) if resolved_func is not None else []
+        allow_clean_callable_arg = (
+            resolved_func is None
+            or self._function_supports_zero_cost_fast_path(resolved_func)
+        )
+        for index, arg in enumerate(args):
             if getattr(arg, "_pass_lvalue_addr", False):
                 av = self._lower_lvalue_addr(arg)
             else:
-                av, _ = self._lower_expr(arg)
+                expected_type = (
+                    callee_params[index].type_annotation
+                    if index < len(callee_params)
+                    else getattr(arg, "resolved_type", None)
+                )
+                av, _ = self._lower_expr_with_callable_abi_context(
+                    arg,
+                    expected_type=expected_type,
+                    allow_clean_callable=allow_clean_callable_arg,
+                )
             lowered_args.append(av)
+        clean_callable_call = False
         if callee_value is not None:
-            uses_exception_abi = self._exc_state is not None
+            clean_callable_call = getattr(callee_value, "callable_abi", None) == "clean"
+            uses_exception_abi = self._exc_state is not None and not clean_callable_call
             if uses_exception_abi:
                 append_exception_state_args(lowered_args, self._exc_state)
         else:
@@ -124,6 +145,8 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         v.type = expr.resolved_type
         if isinstance(self._canonical_type(expr.resolved_type), HirFuncType):
             v._callable_env_owned = True
+            if isinstance(resolved_func, HirFunction) and self._function_returns_clean_callable_value(resolved_func):
+                v.callable_abi = "clean"
         elif isinstance(self._canonical_type(expr.resolved_type), HirListType):
             v._list_owned = True
         elif self._tuple_needs_cleanup(expr.resolved_type):
@@ -138,6 +161,10 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             args=lowered_args,
             dest=v,
             return_type=expr.resolved_type,
+            may_unwind_for_cleanup=(
+                self._call_may_unwind_for_function_cleanup(resolved_func, uses_exception_abi)
+                or self._clean_callable_call_may_unwind_for_function_cleanup(clean_callable_call)
+            ),
         )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
@@ -218,10 +245,13 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         dest,
         return_type,
         unwind_label: str | None = None,
+        may_unwind_for_cleanup: bool = False,
     ) -> bool:
         if unwind_label is None:
             catch_cleanup_label = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
             unwind_label = catch_cleanup_label or self._active_zero_cost_unwind_label()
+        if unwind_label is None and may_unwind_for_cleanup:
+            unwind_label = self._zero_cost_function_cleanup_unwind_label()
         if unwind_label is None:
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.CALL,
@@ -238,3 +268,33 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             unwind_label=unwind_label,
         )
         return True
+
+    def _call_may_unwind_for_function_cleanup(
+        self,
+        resolved_func: HirFunction | None,
+        uses_exception_abi: bool,
+    ) -> bool:
+        if uses_exception_abi or not isinstance(resolved_func, HirFunction):
+            return False
+        if self._active_zero_cost_unwind_label() is not None:
+            return False
+        if getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)() is not None:
+            return False
+        has_function_cleanup = bool(getattr(self, "_cleanup_vars", None))
+        has_constructor_cleanup = bool(
+            getattr(self, "_constructor_cleanup_has_initialized_fields", lambda: False)()
+        )
+        if not has_function_cleanup and not has_constructor_cleanup:
+            return False
+        return self._function_may_unwind_in_zero_cost_context(resolved_func, set())
+
+    def _clean_callable_call_may_unwind_for_function_cleanup(self, clean_callable_call: bool) -> bool:
+        if not clean_callable_call:
+            return False
+        if self._active_zero_cost_unwind_label() is not None:
+            return False
+        if getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)() is not None:
+            return False
+        return bool(getattr(self, "_cleanup_vars", None)) or bool(
+            getattr(self, "_constructor_cleanup_has_initialized_fields", lambda: False)()
+        )

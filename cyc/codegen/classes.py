@@ -5,6 +5,7 @@ from __future__ import annotations
 import llvmlite.ir as ll
 
 from cyc.hir.class_layout import ordered_class_field_names, ordered_class_field_types
+from cyc.hir.nodes import HirFuncType
 
 
 class ClassTypeCodegenMixin:
@@ -12,10 +13,16 @@ class ClassTypeCodegenMixin:
 
     def _declare_class_type(self, cls):
         """Declare LLVM struct type for a class. Also handles inheritance."""
-        field_types = [
-            self._llvm_type(field_type)
-            for field_type in self._ordered_class_field_types(cls)
-        ]
+        field_names = self._ordered_class_field_names(cls)
+        field_types_by_name = ordered_class_field_types(cls, self._hir_class_map)
+        clean_callable_fields = getattr(cls, "_clean_callable_field_names", set())
+        field_types = []
+        for field_name in field_names:
+            field_type = field_types_by_name.get(field_name)
+            if isinstance(field_type, HirFuncType) and field_name in clean_callable_fields:
+                field_types.append(self._llvm_callable_type_for_abi(field_type, clean=True))
+            else:
+                field_types.append(self._llvm_type(field_type))
 
         if not field_types:
             field_types = [self._int64]

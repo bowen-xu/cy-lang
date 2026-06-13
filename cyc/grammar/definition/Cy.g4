@@ -93,7 +93,7 @@ decorated_top_level_stmt
 decorated_top_level_target
     : 'import' dotted_name ('as' NAME)? NEWLINE
     | 'from' dotted_name 'import' import_items NEWLINE
-    | 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? ':' NEWLINE block
+    | 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? ':' (NEWLINE block | '...' NEWLINE)
     ;
 
 // --- Imports ---
@@ -125,7 +125,7 @@ const_decl
 // --- Functions ---
 
 func_def
-    : (decorator NEWLINE)* 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? ':' NEWLINE block
+    : (decorator NEWLINE)* 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? ':' (NEWLINE block | '...' NEWLINE)
     ;
 
 decorator
@@ -185,7 +185,7 @@ protocol_block
 
 protocol_member
     : associated_type_decl
-    | 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? (':' NEWLINE block | NEWLINE)
+    | 'def' NAME generic_params? LPAREN params? RPAREN ('->' return_type)? (':' (NEWLINE block | '...' NEWLINE) | NEWLINE)
     ;
 
 associated_type_decl

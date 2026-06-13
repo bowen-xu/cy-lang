@@ -151,6 +151,12 @@ class LvalueLoweringMixin:
             field_type = self._class_field_type_for_attr(expr) or expr.resolved_type
             gep_var.type = field_type
             gep_var.type_hint = self._class_name_from_type(field_type)
+            if self._class_field_uses_clean_callable_storage(
+                self._class_hint_for_expr(expr.obj),
+                expr.name,
+                field_type,
+            ):
+                gep_var.callable_abi = "clean"
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.GEP, dest=gep_var,
                 lhs=MirOperand(kind='var', value=obj_var),
@@ -239,6 +245,7 @@ class LvalueLoweringMixin:
             idx_var, _ = self._lower_expr(expr.index)
             elem_addr = self._current_func.new_var("list_elem")
             elem_addr.type = obj_type.inner
+            elem_addr.callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_GET_ADDR,
                 dest=elem_addr,
@@ -246,6 +253,7 @@ class LvalueLoweringMixin:
                 rhs=MirOperand(kind='const', value={
                     "elem_type": obj_type.inner,
                     "index": idx_var,
+                    "elem_callable_abi": getattr(obj_var, "list_elem_callable_abi", None),
                 }),
             ))
             return elem_addr

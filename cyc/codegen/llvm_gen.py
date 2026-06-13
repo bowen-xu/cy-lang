@@ -53,6 +53,7 @@ class LLVMCodeGen(
         self._block_cache: dict[str, ll.Block] = {}
         self._func_cache: dict[str, ll.Function] = {}
         self._global_var_cache: dict[str, ll.Value] = {}
+        self._extra_personality_functions: dict[str, str] = {}
         self._class_types: dict[str, ll.Type] = {}
         self._hir_classes: list[HirClass] = []
         self._hir_class_map: dict[str, HirClass] = {}
@@ -73,8 +74,13 @@ class LLVMCodeGen(
         # str type: {i8*, i64}
         self._str_type = ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
         self._vfn_ptr_type = ll.PointerType(self._int8)
-        # vtable: { erased function slots, slot count, concrete runtime type id }
-        self._vtable_type = ll.LiteralStructType([ll.PointerType(self._vfn_ptr_type), self._int64, self._int64])
+        # vtable: { legacy erased function slots, clean erased function slots, slot count, concrete runtime type id }
+        self._vtable_type = ll.LiteralStructType([
+            ll.PointerType(self._vfn_ptr_type),
+            ll.PointerType(self._vfn_ptr_type),
+            self._int64,
+            self._int64,
+        ])
         self._vref_type = ll.LiteralStructType([ll.PointerType(self._int8), ll.PointerType(self._vtable_type)])
         
         self._declare_externs()
