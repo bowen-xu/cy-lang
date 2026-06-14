@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from cyc.hir.nodes import (
     HirCall,
+    HirFuncType,
     HirFunction,
     HirClass,
     HirNameRef,
@@ -28,6 +29,14 @@ class VariantLoweringMixin:
 
         type_object_value, _ = self._lower_expr(expr.callee)
         result_type = expr.resolved_type
+        target_name = getattr(expr, "_interface_type_object_constructor_target_name", None)
+        table_symbol = None
+        if target_name is not None:
+            table_symbol = self._register_type_object_constructor_table(target_name=target_name, cases=cases)
+            expr._interface_type_object_constructor_table_symbol = table_symbol
+        if self._can_emit_interface_type_object_constructor_table_call(expr, cases, table_symbol):
+            return self._emit_interface_type_object_constructor_table_call(expr, type_object_value, cases, table_symbol, result_type)
+
         result_slot = self._current_func.new_var("interface_type_ctor_result_addr")
         result_slot.type = result_type
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
@@ -35,11 +44,6 @@ class VariantLoweringMixin:
         merge_block = self._current_func.new_block("interface_type_ctor_merge")
         case_blocks = [self._current_func.new_block(f"interface_type_ctor_case{index}") for index, _ in enumerate(cases)]
         trap_block = self._current_func.new_block("interface_type_ctor_bad_type")
-        target_name = getattr(expr, "_interface_type_object_constructor_target_name", None)
-        table_symbol = None
-        if target_name is not None:
-            table_symbol = self._register_type_object_constructor_table(target_name=target_name, cases=cases)
-            expr._interface_type_object_constructor_table_symbol = table_symbol
         self._emit_interface_type_object_constructor_dispatch(type_object_value, cases, case_blocks, trap_block, table_symbol)
 
         for case_block, case in zip(case_blocks, cases):
@@ -101,6 +105,85 @@ class VariantLoweringMixin:
             lhs=MirOperand(kind="var", value=result_slot),
         ))
         return result_var, result_type
+
+    def _can_emit_interface_type_object_constructor_table_call(self, expr: HirCall, cases, table_symbol: str | None) -> bool:
+        if table_symbol is None:
+            return False
+        if getattr(expr, "kwargs", None):
+            return False
+        if self._active_zero_cost_unwind_label() is not None:
+            return False
+        active_cleanup = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
+        if active_cleanup is not None:
+            return False
+        if getattr(self, "_zero_cost_function_cleanup_unwind_label", lambda: None)() is not None:
+            return False
+        provided_arg_count = len(getattr(expr, "args", []) or [])
+        for case in cases:
+            ctor = case.get("ctor")
+            class_obj = case.get("class")
+            if not isinstance(class_obj, HirClass):
+                return False
+            if ctor is None:
+                if provided_arg_count != 0:
+                    return False
+                continue
+            if not isinstance(ctor, HirFunction):
+                return False
+            class_name = class_obj.name
+            callee = self._constructor_name(class_name, ctor)
+            if self._should_use_exception_abi_for_call(ctor, callee):
+                return False
+            params = list(getattr(ctor, "params", []) or [])[1:]
+            if len(params) != provided_arg_count:
+                return False
+            for arg, param in zip(getattr(expr, "args", []) or [], params):
+                arg_type = getattr(arg, "resolved_type", None)
+                param_type = getattr(param, "type_annotation", None)
+                if repr(self._canonical_type(arg_type)) != repr(self._canonical_type(param_type)):
+                    return False
+        return True
+
+    def _emit_interface_type_object_constructor_table_call(
+        self,
+        expr: HirCall,
+        type_object_value: MirVar,
+        cases,
+        table_symbol: str | None,
+        result_type,
+    ):
+        lowered_args = []
+        for arg in list(expr.args):
+            av, _ = self._lower_expr(arg)
+            lowered_args.append(av)
+        result = self._current_func.new_var("interface_type_ctor_table_call")
+        result.type = result_type
+        constructor_arg_types = None
+        for case in cases:
+            ctor = case.get("ctor")
+            if isinstance(ctor, HirFunction) and constructor_arg_types is None:
+                constructor_arg_types = tuple(getattr(param, "type_annotation", None) for param in list(ctor.params)[1:])
+        if constructor_arg_types is None:
+            constructor_arg_types = tuple(getattr(arg, "resolved_type", None) for arg in list(expr.args))
+        if table_symbol is not None:
+            self._enable_type_object_constructor_table_helpers(
+                table_symbol=table_symbol,
+                cases=cases,
+                arg_types=tuple(constructor_arg_types),
+            )
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.TYPE_OBJECT_CONSTRUCTOR_CALL,
+            dest=result,
+            lhs=MirOperand(kind="var", value=type_object_value),
+            rhs=MirOperand(kind="const", value={
+                "table_symbol": table_symbol,
+                "case_count": len(cases),
+                "args": lowered_args,
+                "arg_types": constructor_arg_types,
+                "variant_type": result_type,
+            }),
+        ))
+        return result, result_type
 
     def _emit_interface_type_object_constructor_dispatch(self, type_object_value: MirVar, cases, case_blocks, trap_block, table_symbol: str | None = None) -> None:
         if table_symbol is not None:
@@ -332,16 +415,6 @@ class VariantLoweringMixin:
             raise NotImplementedError("type object static method call has no resolved cases")
         type_object_value, _ = self._lower_expr(expr.callee.obj)
         result_type = expr.resolved_type
-        needs_result_slot = result_type is not None and not self._is_none_type(result_type)
-        result_slot = None
-        if needs_result_slot:
-            result_slot = self._current_func.new_var("type_object_static_result_addr")
-            result_slot.type = result_type
-            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
-
-        merge_block = self._current_func.new_block("type_object_static_merge")
-        case_blocks = [self._current_func.new_block(f"type_object_static_case{index}") for index, _ in cases]
-        trap_block = self._current_func.new_block("type_object_static_bad_type")
         target_name = getattr(expr, "_type_object_static_target_name", None)
         requirement = getattr(expr, "_type_object_static_requirement", None)
         method_name = getattr(requirement, "source_name", None) or getattr(requirement, "name", None)
@@ -353,6 +426,19 @@ class VariantLoweringMixin:
                 cases=cases,
             )
             expr._type_object_static_witness_table_symbol = table_symbol
+        if self._can_emit_type_object_static_table_call(expr, cases, table_symbol):
+            return self._emit_type_object_static_table_call(expr, type_object_value, cases, table_symbol, result_type)
+
+        needs_result_slot = result_type is not None and not self._is_none_type(result_type)
+        result_slot = None
+        if needs_result_slot:
+            result_slot = self._current_func.new_var("type_object_static_result_addr")
+            result_slot.type = result_type
+            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
+
+        merge_block = self._current_func.new_block("type_object_static_merge")
+        case_blocks = [self._current_func.new_block(f"type_object_static_case{index}") for index, _ in cases]
+        trap_block = self._current_func.new_block("type_object_static_bad_type")
         self._emit_type_object_static_dispatch(type_object_value, cases, case_blocks, trap_block, table_symbol)
 
         for case_block, (_actual_type, method) in zip(case_blocks, cases):
@@ -388,6 +474,78 @@ class VariantLoweringMixin:
             lhs=MirOperand(kind="var", value=result_slot),
         ))
         return result_var, result_type
+
+    def _can_emit_type_object_static_table_call(self, expr: HirCall, cases, table_symbol: str | None) -> bool:
+        if table_symbol is None:
+            return False
+        requirement = getattr(expr, "_type_object_static_requirement", None)
+        if not isinstance(requirement, HirFunction):
+            return False
+        if self._active_zero_cost_unwind_label() is not None:
+            return False
+        active_cleanup = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
+        if active_cleanup is not None:
+            return False
+        if getattr(self, "_zero_cost_function_cleanup_unwind_label", lambda: None)() is not None:
+            return False
+        for _actual_type, method in cases:
+            mangled = self._type_object_static_method_symbol(method)
+            if self._should_use_exception_abi_for_call(method, mangled):
+                return False
+            if not self._type_object_static_method_has_exact_slot_abi(method, requirement):
+                return False
+        return True
+
+    def _emit_type_object_static_table_call(
+        self,
+        expr: HirCall,
+        type_object_value: MirVar,
+        cases,
+        table_symbol: str | None,
+        result_type,
+    ):
+        requirement = getattr(expr, "_type_object_static_requirement", None)
+        method_args = self._complete_call_args(requirement, list(expr.args), expr.kwargs)
+        lowered_args = []
+        for arg in method_args:
+            av, _ = self._lower_expr(arg)
+            lowered_args.append(av)
+        result = self._current_func.new_var("type_object_static_table_call")
+        result.type = result_type
+        result.callable_abi = getattr(expr, "_callable_result_abi", None)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.TYPE_OBJECT_STATIC_CALL,
+            dest=result,
+            lhs=MirOperand(kind="var", value=type_object_value),
+            rhs=MirOperand(kind="const", value={
+                "table_symbol": table_symbol,
+                "case_count": len(cases),
+                "args": lowered_args,
+                "function_type": HirFuncType(
+                    params=tuple(getattr(param, "type_annotation", None) for param in requirement.params),
+                    return_type=result_type,
+                ),
+            }),
+        ))
+        return result, result_type
+
+    def _type_object_static_method_symbol(self, method: HirFunction) -> str:
+        owner_cls_name = getattr(method, "_owner_class_name", None)
+        if owner_cls_name is None or method.name.startswith(f"{owner_cls_name}__"):
+            return method.name
+        return f"{owner_cls_name}__{method.name}"
+
+    def _type_object_static_method_has_exact_slot_abi(self, method: HirFunction, requirement: HirFunction) -> bool:
+        actual_params = list(method.params)
+        required_params = list(requirement.params)
+        if len(actual_params) != len(required_params):
+            return False
+        for actual, required in zip(actual_params, required_params):
+            actual_type = getattr(actual, "type_annotation", None)
+            required_type = getattr(required, "type_annotation", None)
+            if repr(self._canonical_type(actual_type)) != repr(self._canonical_type(required_type)):
+                return False
+        return repr(self._canonical_type(method.return_type)) == repr(self._canonical_type(requirement.return_type))
 
     def _emit_type_object_static_dispatch(self, type_object_value: MirVar, cases, case_blocks, trap_block, table_symbol: str | None = None) -> None:
         if table_symbol is not None:

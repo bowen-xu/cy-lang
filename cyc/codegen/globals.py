@@ -30,8 +30,11 @@ class GlobalCodegenMixin:
         if isinstance(llvm_type, ll.VoidType):
             raise TypeError(f"Cannot declare global variable {global_var.name} with void type")
         storage = ll.GlobalVariable(self._llvm_module, llvm_type, name=name)
-        storage.linkage = "internal"
-        storage.initializer = ll.Constant(llvm_type, None)
+        if global_var.is_external_declaration:
+            storage.linkage = "external"
+        else:
+            storage.linkage = "internal"
+            storage.initializer = ll.Constant(llvm_type, None)
         self._var_cache[global_var.symbol] = storage
 
     def _declare_global_vars(self, global_vars: list[MirGlobalVar]) -> None:

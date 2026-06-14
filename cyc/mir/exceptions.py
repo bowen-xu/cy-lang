@@ -34,6 +34,7 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTry,
     HirTypeExpr,
+    HirTupleType,
     HirVarDecl,
     HirVrefType,
     HirWhile,
@@ -1300,17 +1301,27 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 nested.type_annotation or nested.resolved_type
             ):
                 return True
-            if self._stmt_uses_dynamic_exception_abi_call(nested):
+            if self._stmt_uses_dynamic_exception_abi_call(
+                nested,
+                clean_callable_names=self._clean_callable_param_names(current_func),
+                allow_clean_vref_dispatch=True,
+            ):
                 return True
             if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
                 return True
             if (
                 self._stmt_contains_call_expr(nested)
                 and not self._stmt_calls_only_zero_cost_no_unwind_functions(nested, visiting)
-                and not self._stmt_call_unwinds_are_caught_by_except_clauses(nested, stmt.except_clauses, visiting)
+                and not self._stmt_call_unwinds_are_caught_by_except_clauses(
+                    nested,
+                    stmt.except_clauses,
+                    visiting,
+                    current_func=current_func,
+                )
             ):
                 return True
         for _, _, except_body in stmt.except_clauses:
+            clean_callable_names = set(self._clean_callable_param_names(current_func))
             for nested in self._walk_statements_skipping_supported_nested_try(
                 except_body,
                 current_func=current_func,
@@ -1334,12 +1345,17 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     nested.type_annotation or nested.resolved_type
                 ):
                     return True
-                if self._stmt_uses_dynamic_exception_abi_call(nested, allow_clean_vref_dispatch=True):
+                if self._stmt_uses_dynamic_exception_abi_call(
+                    nested,
+                    clean_callable_names=clean_callable_names,
+                    allow_clean_vref_dispatch=True,
+                ):
                     return True
                 if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
                     return True
                 if self._stmt_contains_call_expr(nested) and not self._stmt_calls_only_zero_cost_no_unwind_functions(nested, visiting):
                     return True
+                self._update_clean_callable_names_from_stmt(nested, clean_callable_names)
         return False
 
     def _walk_try_body_statements_skipping_caught_nested_try(
@@ -1501,7 +1517,18 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         )
         return thrown_names is not None and bool(thrown_names)
 
-    def _stmt_call_unwinds_are_caught_by_except_clauses(self, stmt, except_clauses, visiting: set[int]) -> bool:
+    def _stmt_call_unwinds_are_caught_by_except_clauses(
+        self,
+        stmt,
+        except_clauses,
+        visiting: set[int],
+        *,
+        current_func: HirFunction | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+    ) -> bool:
         saw_call = False
         for expr in self._stmt_expressions(stmt):
             for node in self._walk_expressions(expr):
@@ -1509,9 +1536,18 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     continue
                 saw_call = True
                 target = self._call_target_function(node)
-                if not isinstance(target, HirFunction):
-                    return False
-                thrown_names = self._function_unwind_exception_names_in_zero_cost_context(target, visiting)
+                if isinstance(target, HirFunction):
+                    thrown_names = self._function_unwind_exception_names_in_zero_cost_context(target, visiting)
+                else:
+                    thrown_names = self._clean_callable_call_unwind_exception_names(
+                        node,
+                        current_func=current_func,
+                        visiting=visiting,
+                        clean_callable_names=clean_callable_names,
+                        clean_callable_list_names=clean_callable_list_names,
+                        clean_callable_dict_names=clean_callable_dict_names,
+                        clean_callable_tuple_names=clean_callable_tuple_names,
+                    )
                 if thrown_names is None:
                     return False
                 if not all(
@@ -1541,13 +1577,36 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         body,
         current_func: HirFunction,
         visiting: set[int],
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
     ) -> set[str] | None:
         names: set[str] = set()
+        clean_callable_names = set(clean_callable_names or self._clean_callable_param_names(current_func))
+        clean_callable_list_names = set(clean_callable_list_names or self._clean_callable_list_param_names(current_func))
+        clean_callable_dict_names = set(clean_callable_dict_names or self._clean_callable_dict_param_names(current_func))
+        clean_callable_tuple_names = set(clean_callable_tuple_names or self._clean_callable_tuple_param_names(current_func))
         for stmt in body:
-            stmt_names = self._stmt_unwind_exception_names_in_zero_cost_context(stmt, current_func, visiting)
+            stmt_names = self._stmt_unwind_exception_names_in_zero_cost_context(
+                stmt,
+                current_func,
+                visiting,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+            )
             if stmt_names is None:
                 return None
             names.update(stmt_names)
+            self._update_clean_callable_context_from_stmt(
+                stmt,
+                clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+            )
         return names
 
     def _zero_cost_try_body_thrown_names(
@@ -1567,7 +1626,16 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         stmt,
         current_func: HirFunction,
         visiting: set[int],
+        *,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
     ) -> set[str] | None:
+        clean_callable_names = clean_callable_names or self._clean_callable_param_names(current_func)
+        clean_callable_list_names = clean_callable_list_names or self._clean_callable_list_param_names(current_func)
+        clean_callable_dict_names = clean_callable_dict_names or self._clean_callable_dict_param_names(current_func)
+        clean_callable_tuple_names = clean_callable_tuple_names or self._clean_callable_tuple_param_names(current_func)
         if isinstance(stmt, HirRaise):
             if not self._raise_supports_zero_cost_fast_path(stmt, visiting=visiting):
                 return None
@@ -1584,46 +1652,154 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if self._try_finally_supports_zero_cost_no_unwind_control_flow(stmt, current_func, visiting):
                 return set()
             return self._try_unwind_exception_names_in_zero_cost_context(stmt, current_func, visiting)
-        if self._stmt_uses_dynamic_exception_abi_call(stmt, allow_clean_vref_dispatch=True):
+        if self._stmt_uses_dynamic_exception_abi_call(
+            stmt,
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+            allow_clean_vref_dispatch=True,
+        ):
             return None
         if self._stmt_calls_explicit_exception_abi_function(stmt, current_func):
             return None
-        expr_names = self._stmt_call_unwind_exception_names(stmt, visiting)
+        expr_names = self._stmt_call_unwind_exception_names(
+            stmt,
+            visiting,
+            current_func=current_func,
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+        )
         if expr_names is None:
             return None
         names = set(expr_names)
         if isinstance(stmt, HirIf):
-            branch_names = self._body_unwind_exception_names_in_zero_cost_context(stmt.then_body, current_func, visiting)
+            incoming_clean_callable_names = set(clean_callable_names)
+            incoming_clean_callable_list_names = set(clean_callable_list_names)
+            incoming_clean_callable_dict_names = set(clean_callable_dict_names)
+            incoming_clean_callable_tuple_names = set(clean_callable_tuple_names)
+            branch_clean_callable_names: list[set[str]] = []
+            branch_clean_callable_list_names: list[set[str]] = []
+            branch_clean_callable_dict_names: list[set[str]] = []
+            branch_clean_callable_tuple_names: list[set[str]] = []
+            then_clean_callable_names = set(incoming_clean_callable_names)
+            then_clean_callable_list_names = set(incoming_clean_callable_list_names)
+            then_clean_callable_dict_names = set(incoming_clean_callable_dict_names)
+            then_clean_callable_tuple_names = set(incoming_clean_callable_tuple_names)
+            branch_names = self._body_unwind_exception_names_in_zero_cost_context(
+                stmt.then_body,
+                current_func,
+                visiting,
+                then_clean_callable_names,
+                then_clean_callable_list_names,
+                then_clean_callable_dict_names,
+                then_clean_callable_tuple_names,
+            )
             if branch_names is None:
                 return None
             names.update(branch_names)
+            branch_clean_callable_names.append(then_clean_callable_names)
+            branch_clean_callable_list_names.append(then_clean_callable_list_names)
+            branch_clean_callable_dict_names.append(then_clean_callable_dict_names)
+            branch_clean_callable_tuple_names.append(then_clean_callable_tuple_names)
             for _, elif_body in stmt.elif_clauses:
-                branch_names = self._body_unwind_exception_names_in_zero_cost_context(elif_body, current_func, visiting)
-                if branch_names is None:
-                    return None
-                names.update(branch_names)
-            if stmt.else_body:
+                elif_clean_callable_names = set(incoming_clean_callable_names)
+                elif_clean_callable_list_names = set(incoming_clean_callable_list_names)
+                elif_clean_callable_dict_names = set(incoming_clean_callable_dict_names)
+                elif_clean_callable_tuple_names = set(incoming_clean_callable_tuple_names)
                 branch_names = self._body_unwind_exception_names_in_zero_cost_context(
-                    stmt.else_body,
+                    elif_body,
                     current_func,
                     visiting,
+                    elif_clean_callable_names,
+                    elif_clean_callable_list_names,
+                    elif_clean_callable_dict_names,
+                    elif_clean_callable_tuple_names,
                 )
                 if branch_names is None:
                     return None
                 names.update(branch_names)
+                branch_clean_callable_names.append(elif_clean_callable_names)
+                branch_clean_callable_list_names.append(elif_clean_callable_list_names)
+                branch_clean_callable_dict_names.append(elif_clean_callable_dict_names)
+                branch_clean_callable_tuple_names.append(elif_clean_callable_tuple_names)
+            if stmt.else_body:
+                else_clean_callable_names = set(incoming_clean_callable_names)
+                else_clean_callable_list_names = set(incoming_clean_callable_list_names)
+                else_clean_callable_dict_names = set(incoming_clean_callable_dict_names)
+                else_clean_callable_tuple_names = set(incoming_clean_callable_tuple_names)
+                branch_names = self._body_unwind_exception_names_in_zero_cost_context(
+                    stmt.else_body,
+                    current_func,
+                    visiting,
+                    else_clean_callable_names,
+                    else_clean_callable_list_names,
+                    else_clean_callable_dict_names,
+                    else_clean_callable_tuple_names,
+                )
+                if branch_names is None:
+                    return None
+                names.update(branch_names)
+                branch_clean_callable_names.append(else_clean_callable_names)
+                branch_clean_callable_list_names.append(else_clean_callable_list_names)
+                branch_clean_callable_dict_names.append(else_clean_callable_dict_names)
+                branch_clean_callable_tuple_names.append(else_clean_callable_tuple_names)
+            else:
+                branch_clean_callable_names.append(set(incoming_clean_callable_names))
+                branch_clean_callable_list_names.append(set(incoming_clean_callable_list_names))
+                branch_clean_callable_dict_names.append(set(incoming_clean_callable_dict_names))
+                branch_clean_callable_tuple_names.append(set(incoming_clean_callable_tuple_names))
+            if branch_clean_callable_names:
+                clean_callable_names.clear()
+                clean_callable_names.update(set.intersection(*branch_clean_callable_names))
+                clean_callable_list_names.clear()
+                clean_callable_list_names.update(set.intersection(*branch_clean_callable_list_names))
+                clean_callable_dict_names.clear()
+                clean_callable_dict_names.update(set.intersection(*branch_clean_callable_dict_names))
+                clean_callable_tuple_names.clear()
+                clean_callable_tuple_names.update(set.intersection(*branch_clean_callable_tuple_names))
         elif isinstance(stmt, HirMatch):
             for case in stmt.cases:
-                branch_names = self._body_unwind_exception_names_in_zero_cost_context(case.body, current_func, visiting)
+                case_clean_callable_list_names = set(clean_callable_list_names)
+                case_clean_callable_dict_names = set(clean_callable_dict_names)
+                case_clean_callable_tuple_names = set(clean_callable_tuple_names)
+                branch_names = self._body_unwind_exception_names_in_zero_cost_context(
+                    case.body,
+                    current_func,
+                    visiting,
+                    set(clean_callable_names),
+                    case_clean_callable_list_names,
+                    case_clean_callable_dict_names,
+                    case_clean_callable_tuple_names,
+                )
                 if branch_names is None:
                     return None
                 names.update(branch_names)
         elif isinstance(stmt, HirWhile):
-            body_names = self._body_unwind_exception_names_in_zero_cost_context(stmt.body, current_func, visiting)
+            body_names = self._body_unwind_exception_names_in_zero_cost_context(
+                stmt.body,
+                current_func,
+                visiting,
+                set(clean_callable_names),
+                set(clean_callable_list_names),
+                set(clean_callable_dict_names),
+                set(clean_callable_tuple_names),
+            )
             if body_names is None:
                 return None
             names.update(body_names)
         elif isinstance(stmt, HirFor):
-            body_names = self._body_unwind_exception_names_in_zero_cost_context(stmt.body, current_func, visiting)
+            body_names = self._body_unwind_exception_names_in_zero_cost_context(
+                stmt.body,
+                current_func,
+                visiting,
+                set(clean_callable_names),
+                set(clean_callable_list_names),
+                set(clean_callable_dict_names),
+                set(clean_callable_tuple_names),
+            )
             if body_names is None:
                 return None
             names.update(body_names)
@@ -1689,7 +1865,17 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return None
         return body_names | finally_names
 
-    def _stmt_call_unwind_exception_names(self, stmt, visiting: set[int]) -> set[str] | None:
+    def _stmt_call_unwind_exception_names(
+        self,
+        stmt,
+        visiting: set[int],
+        *,
+        current_func: HirFunction | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+    ) -> set[str] | None:
         names: set[str] = set()
         for expr in self._stmt_expressions(stmt):
             for node in self._walk_expressions(expr):
@@ -1700,13 +1886,185 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     names.update(vref_names)
                     continue
                 target = self._call_target_function(node)
-                if not isinstance(target, HirFunction):
-                    return None
-                thrown_names = self._function_unwind_exception_names_in_zero_cost_context(target, visiting)
+                if isinstance(target, HirFunction):
+                    thrown_names = self._function_unwind_exception_names_in_zero_cost_context(target, visiting)
+                else:
+                    thrown_names = self._clean_callable_call_unwind_exception_names(
+                        node,
+                        current_func=current_func,
+                        visiting=visiting,
+                        clean_callable_names=clean_callable_names,
+                        clean_callable_list_names=clean_callable_list_names,
+                        clean_callable_dict_names=clean_callable_dict_names,
+                        clean_callable_tuple_names=clean_callable_tuple_names,
+                    )
                 if thrown_names is None:
                     return None
                 names.update(thrown_names)
         return names
+
+    def _clean_callable_call_unwind_exception_names(
+        self,
+        call: HirCall,
+        *,
+        current_func: HirFunction | None,
+        visiting: set[int],
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+    ) -> set[str] | None:
+        if current_func is None:
+            return None
+        callee = getattr(call, "callee", None)
+        callee_type = self._canonical_type(getattr(callee, "resolved_type", None))
+        if not isinstance(callee_type, HirFuncType):
+            return None
+        if not self._expr_is_clean_callable_value_or_storage_element(
+            callee,
+            clean_callable_names=clean_callable_names or self._clean_callable_param_names(current_func),
+            clean_callable_list_names=clean_callable_list_names or self._clean_callable_list_param_names(current_func),
+            clean_callable_dict_names=clean_callable_dict_names or self._clean_callable_dict_param_names(current_func),
+            clean_callable_tuple_names=clean_callable_tuple_names or self._clean_callable_tuple_param_names(current_func),
+        ):
+            return None
+        target = self._clean_callable_static_target(callee)
+        if isinstance(target, HirFunction):
+            return self._function_unwind_exception_names_in_zero_cost_context(target, visiting)
+        # Callable values do not carry a throws set today. Treat a clean
+        # callable dynamic call as potentially throwing any Cy exception; this
+        # keeps BaseException/catch-all paths clean without pretending that a
+        # narrower catch is statically proven.
+        return {"BaseException"}
+
+    def _clean_callable_static_target(self, expr: HirExpression | None) -> HirFunction | None:
+        if not isinstance(expr, HirNameRef):
+            return None
+        if isinstance(expr.resolved_def, HirFunction):
+            return expr.resolved_def
+        target = getattr(expr, "_function_value_target", None)
+        if isinstance(target, HirFunction):
+            return target
+        if isinstance(expr.resolved_def, HirVarDecl):
+            target = getattr(expr.resolved_def, "_function_alias", None)
+            if isinstance(target, HirFunction):
+                return target
+        return None
+
+    def _update_clean_callable_names_from_stmt(
+        self,
+        stmt,
+        clean_callable_names: set[str],
+        *,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+    ) -> None:
+        target_name = None
+        value = None
+        if isinstance(stmt, HirVarDecl):
+            target_name = stmt.name
+            value = stmt.initializer
+            target_type = stmt.type_annotation or getattr(stmt, "resolved_type", None)
+        elif isinstance(stmt, HirAssign) and isinstance(stmt.target, HirNameRef):
+            target_name = stmt.target.name
+            value = stmt.value
+            target_type = getattr(stmt.target, "resolved_type", None)
+        else:
+            return
+        if target_name is None:
+            return
+        if not isinstance(self._canonical_type(target_type), HirFuncType):
+            clean_callable_names.discard(target_name)
+            return
+        if self._expr_is_clean_callable_value_or_storage_element(
+            value,
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+        ):
+            clean_callable_names.add(target_name)
+        else:
+            clean_callable_names.discard(target_name)
+
+    def _update_clean_callable_context_from_stmt(
+        self,
+        stmt,
+        clean_callable_names: set[str],
+        *,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+    ) -> None:
+        if clean_callable_list_names is not None and isinstance(stmt, HirVarDecl):
+            if self._list_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_names,
+                clean_callable_list_names,
+                clean_callable_tuple_names,
+            ):
+                clean_callable_list_names.add(stmt.name)
+            else:
+                clean_callable_list_names.discard(stmt.name)
+        if clean_callable_dict_names is not None and isinstance(stmt, HirVarDecl):
+            if self._dict_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_names,
+                clean_callable_dict_names,
+                clean_callable_tuple_names,
+            ):
+                clean_callable_dict_names.add(stmt.name)
+            else:
+                clean_callable_dict_names.discard(stmt.name)
+        if clean_callable_tuple_names is not None and isinstance(stmt, HirVarDecl):
+            if self._tuple_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_names,
+                clean_callable_tuple_names,
+            ):
+                clean_callable_tuple_names.add(stmt.name)
+            else:
+                clean_callable_tuple_names.discard(stmt.name)
+        if isinstance(stmt, HirAssign) and isinstance(stmt.target, HirNameRef):
+            target_name = stmt.target.name
+            target_type = self._canonical_type(getattr(stmt.target, "resolved_type", None))
+            if clean_callable_list_names is not None and isinstance(target_type, HirListType):
+                if self._expr_is_clean_callable_list_value(
+                    stmt.value,
+                    clean_callable_names,
+                    clean_callable_list_names,
+                    clean_callable_tuple_names,
+                ):
+                    clean_callable_list_names.add(target_name)
+                else:
+                    clean_callable_list_names.discard(target_name)
+            if clean_callable_dict_names is not None and isinstance(target_type, HirDictType):
+                if self._expr_is_clean_callable_dict_value(
+                    stmt.value,
+                    clean_callable_names,
+                    clean_callable_dict_names,
+                    clean_callable_tuple_names,
+                ):
+                    clean_callable_dict_names.add(target_name)
+                else:
+                    clean_callable_dict_names.discard(target_name)
+            if clean_callable_tuple_names is not None and isinstance(target_type, HirTupleType):
+                if self._expr_is_clean_callable_tuple_value(
+                    stmt.value,
+                    clean_callable_names,
+                    clean_callable_tuple_names,
+                ):
+                    clean_callable_tuple_names.add(target_name)
+                else:
+                    clean_callable_tuple_names.discard(target_name)
+        self._update_clean_callable_names_from_stmt(
+            stmt,
+            clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+        )
 
     def _vref_call_unwind_exception_names(self, call: HirCall, visiting: set[int]) -> set[str] | None:
         if not self._vref_dynamic_call_can_use_clean_abi(call):
@@ -1851,6 +2209,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         raise NotImplementedError("zero-cost user exception raise requires class constructor call or class name")
 
     def _lower_try(self, stmt: HirTry):
+        current_func = getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
+        clean_context = self._clean_callable_context_before_try(stmt, current_func)
         if self._try_except_finally_supports_zero_cost_fast_path(stmt):
             self._lower_try(self._desugar_try_except_finally(stmt))
             return
@@ -1872,10 +2232,233 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if self._try_finally_supports_zero_cost_unwind_cleanup(stmt):
             self._lower_zero_cost_finally_unwind_cleanup(stmt)
             return
-        if self._try_supports_zero_cost_fast_path(stmt):
+        if self._try_supports_zero_cost_fast_path(stmt, current_func=current_func, **clean_context):
             self._lower_zero_cost_try(stmt)
             return
         self._lower_explicit_state_try(stmt)
+
+    def _clean_callable_context_before_try(
+        self,
+        target: HirTry,
+        current_func: HirFunction | None,
+    ) -> dict[str, set[str]]:
+        def make_context() -> dict[str, set[str]]:
+            return {
+                "clean_callable_names": self._clean_callable_param_names(current_func),
+                "clean_callable_list_names": self._clean_callable_list_param_names(current_func),
+                "clean_callable_dict_names": self._clean_callable_dict_param_names(current_func),
+                "clean_callable_set_names": self._clean_callable_set_param_names(current_func),
+                "clean_callable_tuple_names": self._clean_callable_tuple_param_names(current_func),
+                "clean_callable_tuple_iterator_names": set(),
+                "clean_callable_dict_view_iterator_names": set(),
+            }
+
+        def copy_context(context: dict[str, set[str]]) -> dict[str, set[str]]:
+            return {key: set(value) for key, value in context.items()}
+
+        def support_context(context: dict[str, set[str]]) -> dict[str, set[str]]:
+            return {
+                "clean_callable_names": set(context["clean_callable_names"]),
+                "clean_callable_list_names": set(context["clean_callable_list_names"]),
+                "clean_callable_dict_names": set(context["clean_callable_dict_names"]),
+                "clean_callable_set_names": set(context["clean_callable_set_names"]),
+                "clean_callable_tuple_names": set(context["clean_callable_tuple_names"]),
+            }
+
+        def update_context_for_stmt(stmt, context: dict[str, set[str]]) -> None:
+            clean_callable_names = context["clean_callable_names"]
+            clean_callable_list_names = context["clean_callable_list_names"]
+            clean_callable_dict_names = context["clean_callable_dict_names"]
+            clean_callable_set_names = context["clean_callable_set_names"]
+            clean_callable_tuple_names = context["clean_callable_tuple_names"]
+            clean_callable_tuple_iterator_names = context["clean_callable_tuple_iterator_names"]
+            clean_callable_dict_view_iterator_names = context["clean_callable_dict_view_iterator_names"]
+            if isinstance(stmt, HirFor):
+                clean_callable_names.update(
+                    self._clean_callable_targets_from_dict_view_loop(stmt, clean_callable_dict_names)
+                )
+                clean_callable_tuple_names.update(
+                    self._clean_callable_tuple_targets_from_dict_items_loop(stmt, clean_callable_dict_names)
+                )
+                clean_callable_names.update(
+                    self._clean_callable_targets_from_set_loop(stmt, clean_callable_set_names)
+                )
+                clean_callable_names.update(
+                    self._clean_callable_targets_from_tuple_loop(stmt, clean_callable_tuple_names)
+                )
+                clean_callable_names.update(
+                    self._clean_callable_targets_from_tuple_iterator_loop(stmt, clean_callable_tuple_iterator_names)
+                )
+                clean_callable_names.update(
+                    self._clean_callable_targets_from_dict_view_iterator_loop(stmt, clean_callable_dict_view_iterator_names)
+                )
+                clean_callable_tuple_names.update(
+                    self._clean_callable_tuple_targets_from_dict_items_iterator_loop(
+                        stmt,
+                        clean_callable_dict_view_iterator_names,
+                    )
+                )
+                return
+            if isinstance(stmt, HirVarDecl):
+                decl_type = stmt.type_annotation or getattr(stmt, "resolved_type", None)
+                if self._list_decl_uses_clean_callable_storage(
+                    stmt,
+                    clean_callable_names,
+                    clean_callable_list_names,
+                    clean_callable_tuple_names,
+                ):
+                    clean_callable_list_names.add(stmt.name)
+                else:
+                    clean_callable_list_names.discard(stmt.name)
+                if self._dict_decl_uses_clean_callable_storage(
+                    stmt,
+                    clean_callable_names,
+                    clean_callable_dict_names,
+                    clean_callable_tuple_names,
+                ):
+                    clean_callable_dict_names.add(stmt.name)
+                else:
+                    clean_callable_dict_names.discard(stmt.name)
+                if self._set_decl_uses_clean_callable_storage(
+                    stmt,
+                    clean_callable_names,
+                    clean_callable_set_names,
+                ):
+                    clean_callable_set_names.add(stmt.name)
+                else:
+                    clean_callable_set_names.discard(stmt.name)
+                if self._tuple_decl_uses_clean_callable_storage(
+                    stmt,
+                    clean_callable_names,
+                    clean_callable_tuple_names,
+                ):
+                    clean_callable_tuple_names.add(stmt.name)
+                else:
+                    clean_callable_tuple_names.discard(stmt.name)
+                if isinstance(self._canonical_type(decl_type), HirFuncType):
+                    if self._expr_is_clean_callable_value_or_storage_element(
+                        stmt.initializer,
+                        clean_callable_names=clean_callable_names,
+                        clean_callable_list_names=clean_callable_list_names,
+                        clean_callable_dict_names=clean_callable_dict_names,
+                        clean_callable_tuple_names=clean_callable_tuple_names,
+                    ):
+                        clean_callable_names.add(stmt.name)
+                    else:
+                        clean_callable_names.discard(stmt.name)
+                if self._tuple_iterator_decl_uses_clean_callable_storage(
+                    stmt,
+                    clean_callable_tuple_names,
+                    clean_callable_tuple_iterator_names,
+                ):
+                    clean_callable_tuple_iterator_names.add(stmt.name)
+                else:
+                    clean_callable_tuple_iterator_names.discard(stmt.name)
+                if self._dict_view_iterator_decl_uses_clean_callable_storage(
+                    stmt,
+                    clean_callable_dict_names,
+                    clean_callable_dict_view_iterator_names,
+                ):
+                    clean_callable_dict_view_iterator_names.add(stmt.name)
+                else:
+                    clean_callable_dict_view_iterator_names.discard(stmt.name)
+                return
+            if isinstance(stmt, HirAssign):
+                target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
+                if target_name in clean_callable_names and not self._expr_is_clean_callable_value_or_storage_element(
+                    stmt.value,
+                    clean_callable_names=clean_callable_names,
+                    clean_callable_list_names=clean_callable_list_names,
+                    clean_callable_dict_names=clean_callable_dict_names,
+                    clean_callable_tuple_names=clean_callable_tuple_names,
+                ):
+                    clean_callable_names.discard(target_name)
+                if target_name in clean_callable_list_names and not self._expr_is_clean_callable_list_value(
+                    stmt.value,
+                    clean_callable_names,
+                    clean_callable_list_names,
+                    clean_callable_tuple_names,
+                ):
+                    clean_callable_list_names.discard(target_name)
+                if target_name in clean_callable_dict_names and not self._expr_is_clean_callable_dict_value(
+                    stmt.value,
+                    clean_callable_names,
+                    clean_callable_dict_names,
+                    clean_callable_tuple_names,
+                ):
+                    clean_callable_dict_names.discard(target_name)
+                if target_name in clean_callable_set_names and not self._expr_is_clean_callable_set_value(
+                    stmt.value,
+                    clean_callable_names,
+                    clean_callable_set_names,
+                ):
+                    clean_callable_set_names.discard(target_name)
+                if target_name in clean_callable_tuple_names and not self._expr_is_clean_callable_tuple_value(
+                    stmt.value,
+                    clean_callable_names,
+                    clean_callable_tuple_names,
+                ):
+                    clean_callable_tuple_names.discard(target_name)
+
+        def visit_body(body, context: dict[str, set[str]]) -> dict[str, set[str]] | None:
+            for stmt in body:
+                if stmt is target:
+                    return support_context(context)
+                if isinstance(stmt, HirIf):
+                    found = visit_body(stmt.then_body, copy_context(context))
+                    if found is not None:
+                        return found
+                    for _, elif_body in stmt.elif_clauses:
+                        found = visit_body(elif_body, copy_context(context))
+                        if found is not None:
+                            return found
+                    if stmt.else_body:
+                        found = visit_body(stmt.else_body, copy_context(context))
+                        if found is not None:
+                            return found
+                    update_context_for_stmt(stmt, context)
+                    continue
+                if isinstance(stmt, HirMatch):
+                    for case in stmt.cases:
+                        found = visit_body(case.body, copy_context(context))
+                        if found is not None:
+                            return found
+                    update_context_for_stmt(stmt, context)
+                    continue
+                if isinstance(stmt, HirFor):
+                    loop_context = copy_context(context)
+                    update_context_for_stmt(stmt, loop_context)
+                    found = visit_body(stmt.body, loop_context)
+                    if found is not None:
+                        return found
+                    update_context_for_stmt(stmt, context)
+                    continue
+                if isinstance(stmt, HirWhile):
+                    found = visit_body(stmt.body, copy_context(context))
+                    if found is not None:
+                        return found
+                    update_context_for_stmt(stmt, context)
+                    continue
+                if isinstance(stmt, HirTry):
+                    found = visit_body(stmt.body, copy_context(context))
+                    if found is not None:
+                        return found
+                    for _, _, except_body in stmt.except_clauses:
+                        found = visit_body(except_body, copy_context(context))
+                        if found is not None:
+                            return found
+                    found = visit_body(stmt.finally_body, copy_context(context))
+                    if found is not None:
+                        return found
+                    update_context_for_stmt(stmt, context)
+                    continue
+                update_context_for_stmt(stmt, context)
+            return None
+
+        context = make_context()
+        if current_func is None:
+            return support_context(context)
+        return visit_body(getattr(current_func, "body", []), context) or support_context(context)
 
     def _lower_explicit_state_try(self, stmt: HirTry):
         mf = self._current_func
@@ -1933,6 +2516,11 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         stmt: HirTry,
         current_func: HirFunction | None = None,
         visiting: set[int] | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
     ) -> bool:
         current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
         if visiting is None:
@@ -1970,6 +2558,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         if getattr(stmt, "finally_body", None):
             return False
         thrown_names = self._zero_cost_try_body_thrown_names(stmt, current_func, visiting)
+        clean_callable_names = set(clean_callable_names or self._clean_callable_param_names(current_func))
         for nested in self._walk_try_body_statements_skipping_zero_cost_nested_try(
             stmt.body,
             current_func,
@@ -1982,6 +2571,16 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     return False
                 continue
             if isinstance(nested, HirReturn):
+                if self._stmt_uses_dynamic_exception_abi_call(
+                    nested,
+                    clean_callable_names=clean_callable_names,
+                    clean_callable_list_names=clean_callable_list_names,
+                    clean_callable_dict_names=clean_callable_dict_names,
+                    clean_callable_set_names=clean_callable_set_names,
+                    clean_callable_tuple_names=clean_callable_tuple_names,
+                    allow_clean_vref_dispatch=True,
+                ):
+                    return False
                 continue
             if isinstance(nested, HirTry):
                 if not self._nested_try_can_be_lowered_in_zero_cost_try_body(
@@ -1995,6 +2594,23 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 continue
             if self._stmt_has_unwind_call_with_cleanup_temporary(nested, current_func, visiting):
                 return False
+            if self._stmt_uses_dynamic_exception_abi_call(
+                nested,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_set_names=clean_callable_set_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+                allow_clean_vref_dispatch=True,
+            ):
+                return False
+            self._update_clean_callable_names_from_stmt(
+                nested,
+                clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+            )
         for caught_name, as_name, body in stmt.except_clauses:
             if caught_name not in BUILTIN_EXCEPTIONS and caught_name not in getattr(self, "_class_fields", {}):
                 return False
@@ -2012,66 +2628,297 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if as_name
                 else set()
             )
-            for nested in self._walk_statements_skipping_supported_nested_try(
+            clean_callable_names = set(self._clean_callable_param_names(current_func))
+            clean_callable_list_names = set(self._clean_callable_list_param_names(current_func))
+            clean_callable_dict_names = set(self._clean_callable_dict_param_names(current_func))
+            clean_callable_tuple_names = set(self._clean_callable_tuple_param_names(current_func))
+            if not self._zero_cost_catch_body_supports_fast_path(
                 body,
+                caught_name=caught_name,
+                as_name=as_name,
+                thrown_names=thrown_names,
+                record_view_aliases=record_view_aliases,
                 current_func=current_func,
                 visiting=visiting,
-                skip_zero_cost_try_except=True,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
             ):
-                if isinstance(nested, HirRaise):
-                    if nested.expr is None:
-                        continue
-                    if self._is_exception_record_raise(nested):
-                        continue
-                    if (
-                        as_name
-                        and isinstance(nested.expr, HirNameRef)
-                        and nested.expr.name == as_name
-                    ):
-                        continue
-                    if (
-                        isinstance(nested.expr, HirNameRef)
-                        and nested.expr.name in record_view_aliases
-                    ):
-                        continue
-                    if self._is_user_exception_object_raise(nested):
-                        continue
-                    if self._zero_cost_catch_new_exception_raise_supported(
-                        nested,
-                        current_func=current_func,
-                        visiting=visiting,
-                    ):
-                        continue
-                    return False
-                if isinstance(nested, HirReturn):
-                    if self._zero_cost_catch_return_is_supported(caught_name, as_name, body, thrown_names):
-                        continue
-                    return False
-                if isinstance(nested, HirTry):
-                    if not self._nested_try_does_not_unwind_in_zero_cost_context(
-                        nested,
-                        current_func,
-                        visiting,
-                    ) and not self._nested_try_unwind_can_leave_zero_cost_catch_body(
-                        nested,
-                        current_func,
-                        visiting,
-                    ):
-                        return False
-                    continue
-                if isinstance(nested, (HirBreak, HirContinue)):
-                    return False
-                if isinstance(nested, HirVarDecl) and not self._type_supports_zero_cost_fast_path(
-                    nested.type_annotation or nested.resolved_type
+                return False
+        return True
+
+    def _zero_cost_catch_body_supports_fast_path(
+        self,
+        body,
+        *,
+        caught_name: str | None,
+        as_name: str | None,
+        thrown_names: set[str] | None,
+        record_view_aliases: set[str],
+        current_func: HirFunction | None,
+        visiting: set[int],
+        clean_callable_names: set[str],
+        clean_callable_list_names: set[str],
+        clean_callable_dict_names: set[str],
+        clean_callable_tuple_names: set[str],
+    ) -> bool:
+        for nested in body:
+            if isinstance(nested, HirIf):
+                if not self._zero_cost_catch_stmt_supports_fast_path(
+                    nested,
+                    caught_name=caught_name,
+                    as_name=as_name,
+                    body=body,
+                    thrown_names=thrown_names,
+                    record_view_aliases=record_view_aliases,
+                    current_func=current_func,
+                    visiting=visiting,
+                    clean_callable_names=clean_callable_names,
+                    clean_callable_list_names=clean_callable_list_names,
+                    clean_callable_dict_names=clean_callable_dict_names,
+                    clean_callable_tuple_names=clean_callable_tuple_names,
                 ):
                     return False
-                if self._stmt_has_unwind_call_with_cleanup_temporary(nested, current_func, visiting):
+                incoming = {
+                    "names": set(clean_callable_names),
+                    "lists": set(clean_callable_list_names),
+                    "dicts": set(clean_callable_dict_names),
+                    "tuples": set(clean_callable_tuple_names),
+                }
+                branch_sets: list[dict[str, set[str]]] = []
+                then_context = {key: set(value) for key, value in incoming.items()}
+                if not self._zero_cost_catch_body_supports_fast_path(
+                    nested.then_body,
+                    caught_name=caught_name,
+                    as_name=as_name,
+                    thrown_names=thrown_names,
+                    record_view_aliases=record_view_aliases,
+                    current_func=current_func,
+                    visiting=visiting,
+                    clean_callable_names=then_context["names"],
+                    clean_callable_list_names=then_context["lists"],
+                    clean_callable_dict_names=then_context["dicts"],
+                    clean_callable_tuple_names=then_context["tuples"],
+                ):
                     return False
-                if self._stmt_uses_dynamic_exception_abi_call(nested, allow_clean_vref_dispatch=True):
+                branch_sets.append(then_context)
+                for _, elif_body in nested.elif_clauses:
+                    elif_context = {key: set(value) for key, value in incoming.items()}
+                    if not self._zero_cost_catch_body_supports_fast_path(
+                        elif_body,
+                        caught_name=caught_name,
+                        as_name=as_name,
+                        thrown_names=thrown_names,
+                        record_view_aliases=record_view_aliases,
+                        current_func=current_func,
+                        visiting=visiting,
+                        clean_callable_names=elif_context["names"],
+                        clean_callable_list_names=elif_context["lists"],
+                        clean_callable_dict_names=elif_context["dicts"],
+                        clean_callable_tuple_names=elif_context["tuples"],
+                    ):
+                        return False
+                    branch_sets.append(elif_context)
+                if nested.else_body:
+                    else_context = {key: set(value) for key, value in incoming.items()}
+                    if not self._zero_cost_catch_body_supports_fast_path(
+                        nested.else_body,
+                        caught_name=caught_name,
+                        as_name=as_name,
+                        thrown_names=thrown_names,
+                        record_view_aliases=record_view_aliases,
+                        current_func=current_func,
+                        visiting=visiting,
+                        clean_callable_names=else_context["names"],
+                        clean_callable_list_names=else_context["lists"],
+                        clean_callable_dict_names=else_context["dicts"],
+                        clean_callable_tuple_names=else_context["tuples"],
+                    ):
+                        return False
+                    branch_sets.append(else_context)
+                else:
+                    branch_sets.append({key: set(value) for key, value in incoming.items()})
+                clean_callable_names.clear()
+                clean_callable_names.update(set.intersection(*(branch["names"] for branch in branch_sets)))
+                clean_callable_list_names.clear()
+                clean_callable_list_names.update(set.intersection(*(branch["lists"] for branch in branch_sets)))
+                clean_callable_dict_names.clear()
+                clean_callable_dict_names.update(set.intersection(*(branch["dicts"] for branch in branch_sets)))
+                clean_callable_tuple_names.clear()
+                clean_callable_tuple_names.update(set.intersection(*(branch["tuples"] for branch in branch_sets)))
+                continue
+            if isinstance(nested, HirMatch):
+                if not self._zero_cost_catch_stmt_supports_fast_path(
+                    nested,
+                    caught_name=caught_name,
+                    as_name=as_name,
+                    body=body,
+                    thrown_names=thrown_names,
+                    record_view_aliases=record_view_aliases,
+                    current_func=current_func,
+                    visiting=visiting,
+                    clean_callable_names=clean_callable_names,
+                    clean_callable_list_names=clean_callable_list_names,
+                    clean_callable_dict_names=clean_callable_dict_names,
+                    clean_callable_tuple_names=clean_callable_tuple_names,
+                ):
                     return False
-                if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
-                    return False
+                for case in nested.cases:
+                    case_names = set(clean_callable_names)
+                    case_list_names = set(clean_callable_list_names)
+                    case_dict_names = set(clean_callable_dict_names)
+                    case_tuple_names = set(clean_callable_tuple_names)
+                    if not self._zero_cost_catch_body_supports_fast_path(
+                        case.body,
+                        caught_name=caught_name,
+                        as_name=as_name,
+                        thrown_names=thrown_names,
+                        record_view_aliases=record_view_aliases,
+                        current_func=current_func,
+                        visiting=visiting,
+                        clean_callable_names=case_names,
+                        clean_callable_list_names=case_list_names,
+                        clean_callable_dict_names=case_dict_names,
+                        clean_callable_tuple_names=case_tuple_names,
+                    ):
+                        return False
+                continue
+            if not self._zero_cost_catch_stmt_supports_fast_path(
+                nested,
+                caught_name=caught_name,
+                as_name=as_name,
+                body=body,
+                thrown_names=thrown_names,
+                record_view_aliases=record_view_aliases,
+                current_func=current_func,
+                visiting=visiting,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+            ):
+                return False
+            self._update_clean_callable_context_from_stmt(
+                nested,
+                clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+            )
         return True
+
+    def _zero_cost_catch_stmt_supports_fast_path(
+        self,
+        nested,
+        *,
+        caught_name: str | None,
+        as_name: str | None,
+        body,
+        thrown_names: set[str] | None,
+        record_view_aliases: set[str],
+        current_func: HirFunction | None,
+        visiting: set[int],
+        clean_callable_names: set[str],
+        clean_callable_list_names: set[str],
+        clean_callable_dict_names: set[str],
+        clean_callable_tuple_names: set[str],
+    ) -> bool:
+        if isinstance(nested, HirRaise):
+            if nested.expr is None:
+                return True
+            if self._is_exception_record_raise(nested):
+                return True
+            if as_name and isinstance(nested.expr, HirNameRef) and nested.expr.name == as_name:
+                return True
+            if isinstance(nested.expr, HirNameRef) and nested.expr.name in record_view_aliases:
+                return True
+            if self._is_user_exception_object_raise(nested):
+                return True
+            return self._zero_cost_catch_new_exception_raise_supported(
+                nested,
+                current_func=current_func,
+                visiting=visiting,
+            )
+        if isinstance(nested, HirReturn):
+            if self._stmt_uses_dynamic_exception_abi_call(
+                nested,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+                allow_clean_vref_dispatch=True,
+            ):
+                return False
+            if current_func is not None and self._stmt_calls_explicit_exception_abi_function(nested, current_func):
+                return False
+            return self._zero_cost_catch_return_is_supported(caught_name, as_name, body, thrown_names)
+        if isinstance(nested, HirTry):
+            return self._nested_try_does_not_unwind_in_zero_cost_context(
+                nested,
+                current_func,
+                visiting,
+            ) or self._nested_try_unwind_can_leave_zero_cost_catch_body(
+                nested,
+                current_func,
+                visiting,
+            )
+        if isinstance(nested, (HirBreak, HirContinue)):
+            return False
+        if isinstance(nested, HirVarDecl) and not self._zero_cost_catch_var_decl_supports_fast_path(
+            nested,
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+        ):
+            return False
+        if self._stmt_has_unwind_call_with_cleanup_temporary(nested, current_func, visiting):
+            return False
+        if self._stmt_uses_dynamic_exception_abi_call(
+            nested,
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+            allow_clean_vref_dispatch=True,
+        ):
+            return False
+        if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
+            return False
+        return True
+
+    def _zero_cost_catch_var_decl_supports_fast_path(
+        self,
+        stmt: HirVarDecl,
+        *,
+        clean_callable_names: set[str],
+        clean_callable_list_names: set[str],
+        clean_callable_dict_names: set[str],
+        clean_callable_tuple_names: set[str],
+    ) -> bool:
+        typ = stmt.type_annotation or stmt.resolved_type
+        if self._type_supports_zero_cost_fast_path(typ):
+            return True
+        return (
+            self._list_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_names,
+                clean_callable_list_names,
+                clean_callable_tuple_names,
+            )
+            or self._dict_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_names,
+                clean_callable_dict_names,
+                clean_callable_tuple_names,
+            )
+            or self._tuple_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_names,
+                clean_callable_tuple_names,
+            )
+        )
 
     def _try_except_finally_supports_zero_cost_fast_path(
         self,

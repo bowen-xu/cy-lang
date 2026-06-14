@@ -491,6 +491,23 @@ class ExpressionLoweringMixin:
             return narrowed, expr.resolved_type
         v = self._current_func.new_var("match_narrow_load")
         v.type = expr.resolved_type or narrowed.type
+        if isinstance(self._canonical_type(v.type), HirFuncType):
+            v.callable_abi = getattr(narrowed, "callable_abi", None)
+        if isinstance(self._canonical_type(v.type), HirListType):
+            v.list_elem_callable_abi = getattr(narrowed, "list_elem_callable_abi", None)
+            v.list_elem_tuple_elem_callable_abis = getattr(narrowed, "list_elem_tuple_elem_callable_abis", None)
+        if isinstance(self._canonical_type(v.type), HirDictType):
+            v.dict_value_callable_abi = getattr(narrowed, "dict_value_callable_abi", None)
+            v.dict_value_tuple_elem_callable_abis = getattr(narrowed, "dict_value_tuple_elem_callable_abis", None)
+        if self._is_dict_view_iterator_type(self._canonical_type(v.type)):
+            v.dict_value_callable_abi = getattr(narrowed, "dict_value_callable_abi", None)
+            v.dict_value_tuple_elem_callable_abis = getattr(narrowed, "dict_value_tuple_elem_callable_abis", None)
+        if isinstance(self._canonical_type(v.type), HirSetType):
+            v.set_elem_callable_abi = getattr(narrowed, "set_elem_callable_abi", None)
+        if isinstance(self._canonical_type(v.type), HirTupleType):
+            v.tuple_elem_callable_abis = getattr(narrowed, "tuple_elem_callable_abis", None)
+        elif getattr(narrowed, "tuple_elem_callable_abis", None) is not None:
+            v.tuple_elem_callable_abis = getattr(narrowed, "tuple_elem_callable_abis", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=v,

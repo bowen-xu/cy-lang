@@ -55,7 +55,7 @@ class AttributeCallLoweringMixin:
             call_args,
             expr.resolved_func,
         )
-        callee_name = expr.resolved_func.name
+        callee_name = self._external_dependency_abi_function_name(expr.resolved_func, expr.resolved_func.name)
         uses_exception_abi = self._append_exception_abi_args_for_call(
             expr.resolved_func,
             callee_name,
@@ -79,6 +79,12 @@ class AttributeCallLoweringMixin:
         if resolved_method is None:
             raise NotImplementedError(f"unresolved staticmethod call: {expr.callee.name}")
         owner_cls_name = getattr(resolved_method, "_owner_class_name", None)
+        if owner_cls_name is None and isinstance(expr.callee.obj, HirNameRef):
+            target = expr.callee.obj.resolved_def
+            if isinstance(target, HirVarDecl) and isinstance(getattr(target, "_class_alias", None), HirClass):
+                target = target._class_alias
+            if isinstance(target, HirClass):
+                owner_cls_name = target.name
         if owner_cls_name is None:
             raise NotImplementedError(f"staticmethod without owner class: {expr.callee.name}")
         mangled = (
@@ -86,6 +92,7 @@ class AttributeCallLoweringMixin:
             if resolved_method.name.startswith(f"{owner_cls_name}__")
             else f"{owner_cls_name}__{resolved_method.name}"
         )
+        mangled = self._external_dependency_abi_function_name(resolved_method, mangled)
         method_args = self._complete_call_args(resolved_method, list(expr.args), expr.kwargs)
         lowered_args = self._lower_attr_call_args_with_callable_abi(
             method_args,
@@ -359,8 +366,10 @@ class AttributeCallLoweringMixin:
         else:
             owner_cls_name = receiver_cls_name
             mangled = f"{receiver_cls_name}__{method_name}"
-        if mangled not in self._class_methods.get(owner_cls_name, set()):
+        unqualified_mangled = mangled
+        if unqualified_mangled not in self._class_methods.get(owner_cls_name, set()):
             raise TypeError(f"unknown method {receiver_cls_name}.{method_name}")
+        mangled = self._external_dependency_abi_function_name(resolved_method, mangled)
         binds_receiver = self._method_binds_receiver(resolved_method)
         lowered_args = []
         if binds_receiver:

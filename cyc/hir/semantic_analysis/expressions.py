@@ -25,7 +25,7 @@ class ExpressionInferenceMixin:
             if generic_type_object is not None:
                 expr.resolved_type = HirTypeObjectType(inner=generic_type_object)
             elif expr.resolved_def and isinstance(expr.resolved_def, HirVarDecl):
-                if expr.name not in self._assigned:
+                if not getattr(expr.resolved_def, "is_global", False) and expr.name not in self._assigned:
                     raise self._type_error_cls(f"Variable used before assignment: {expr.name}")
                 expr.resolved_type = expr.resolved_def.resolved_type
                 if expr.resolved_type is None:

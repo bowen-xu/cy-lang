@@ -210,6 +210,14 @@ class VrefIntegrationTests(unittest.TestCase):
         )
         self.assertRegex(
             ir,
+            r'@"__cy_module_case_interface_abi_manifest" = constant '
+            r'\{i64, i64, i64, i8\*, i64, i8\*, i64, i8\*\} '
+            r'\{i64 1, i64 \d+, i64 2, i8\* bitcast '
+            r'\(\[2 x \{i64, i64, i64, i8\*\*, i8\*\*\}\*\]\* @"__cy_module_case_vref_witness_descriptors" to i8\*\), '
+            r'i64 0, i8\* null, i64 0, i8\* null\}',
+        )
+        self.assertRegex(
+            ir,
             r'@"__cy_vtable_Counter_as_Counter_descriptor" = internal constant \{i64, i64, i64, i8\*\*, i8\*\*\} \{i64 1, i64 1, i64 -?\d+,',
         )
         counter_add_ir = ir_function(ir, "Counter__add")
@@ -627,7 +635,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn("interface_type_ctor_case", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 42)
 
@@ -662,7 +670,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return item.get()
         """)
 
-        self.assertIn("interface_type_ctor_case", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
         self.assertNotIn("StrBox_ctor", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 7)
@@ -689,7 +697,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return item.speak()
         """)
 
-        self.assertIn("interface_type_ctor_case", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
         self.assertNotIn("Speaker_ctor", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 5)

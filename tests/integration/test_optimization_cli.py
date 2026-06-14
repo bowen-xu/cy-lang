@@ -18,6 +18,7 @@ from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.grounding.grounded import GroundedFunctionKind, InlinePolicy
 from cyc.grounding.grounding_space import all_grounded_functions
 from cyc.hir.modules import load_semantic_hir
+from cyc.interface_abi import collect_interface_abi_manifests
 from cyc.mir.ir import Opcode
 from cyc.mir.lower import MirLowerer
 from cyc.optimization import (
@@ -26,7 +27,7 @@ from cyc.optimization import (
     optimize_ir,
     parse_optimization_level,
 )
-from cyc.support import ensure_support_ir, ir_needs_native_eh_execution, link_support_into_module, rename_main_for_native_runner
+from cyc.support import emit_object, ensure_support_ir, ir_needs_native_eh_execution, link_support_into_module, rename_main_for_native_runner
 from tests.integration.ref_model_helpers import ir_function
 from tools.compare_fibonacci_perf import assert_clean_fibonacci_hot_path
 
@@ -1338,6 +1339,1078 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertIn("define", ir_result.stdout)
         self.assertIn("Built:", build_result.stdout)
         self.assertIn("42", exe_result.stdout)
+
+    def test_cli_interface_abi_ir_input_is_validated(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                return 0
+        """).lstrip()
+        bad_abi_ir = textwrap.dedent("""
+            @"__cy_module_bad_interface_abi_manifest" = constant {i64, i64, i64, i8*, i64, i8*, i64, i8*} {i64 1, i64 77, i64 1, i8* bitcast ([1 x {i64, i64, i64, i8**, i8**}*]* @"__cy_module_bad_vref_witness_descriptors" to i8*), i64 0, i8* null, i64 0, i8* null}
+            @"__cy_module_bad_vref_witness_descriptors" = constant [1 x {i64, i64, i64, i8**, i8**}*] [{i64, i64, i64, i8**, i8**}* @"__cy_vtable_A_as_I_descriptor"]
+            @"__cy_vtable_A_as_I_descriptor" = internal constant {i64, i64, i64, i8**, i8**} {i64 99, i64 1, i64 1, i8** null, i8** null}
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            abi_path = os.path.join(tmpdir, "bad.ll")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(abi_path, "w") as f:
+                f.write(bad_abi_ir)
+
+            result = subprocess.run(
+                [CY, "ir", "-O3", "--interface-abi-ir", abi_path, path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unsupported vref witness descriptor version", result.stderr)
+
+    def test_cli_dependency_ir_materializes_static_type_object_entry(self):
+        source = textwrap.dedent("""
+            class Versioned:
+                @staticmethod
+                @interface
+                def version(x: int64) -> int64: ...
+
+            class A:
+                @staticmethod
+                def version(x: int64) -> int64:
+                    return x + 1
+
+            def call(t: type[Versioned]) -> int64:
+                return t.version(5)
+
+            def main() -> int64:
+                t: type[Versioned] = A
+                return call(t)
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            base_ir = compile_file(path, search_paths=[tmpdir, ROOT])
+            collection = collect_interface_abi_manifests([base_ir])
+            header = collection.static_table_headers[0]
+            dep_ir = textwrap.dedent(f"""
+                define i64 @"B__version"(i64 %".1") {{
+                entry:
+                  %"result" = add i64 %".1", 7
+                  ret i64 %"result"
+                }}
+
+                @"__cy_module_dep_interface_abi_manifest" = constant {{ i64, i64, i64, ptr, i64, ptr, i64, ptr }} {{ i64 1, i64 2, i64 0, ptr null, i64 1, ptr @"__cy_module_dep_type_object_static_witness_tables", i64 0, ptr null }}
+                @"__cy_module_dep_type_object_static_witness_tables" = constant [1 x ptr] [ptr @"__cy_type_object_static_witness_Dep_version_0"]
+                @"__cy_type_object_static_witness_Dep_version_0" = internal constant {{ i64, i64, i64, i64, ptr }} {{ i64 1, i64 {header.target_key_hash}, i64 {header.member_key_hash}, i64 1, ptr @"__cy_type_object_static_witness_Dep_version_0_entries" }}
+                @"__cy_type_object_static_witness_Dep_version_0_entries" = internal constant [1 x {{ i64, ptr }}] [{{ i64, ptr }} {{ i64 202, ptr @"B__version" }}]
+            """).lstrip()
+            dep_path = os.path.join(tmpdir, "dep.ll")
+            with open(dep_path, "w") as f:
+                f.write(dep_ir)
+
+            result = subprocess.run(
+                [CY, "ir", "-O0", "--dependency-ir", dep_path, path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ptr @B__version", result.stdout)
+        self.assertRegex(result.stdout, r'@"?__cy_type_object_static_witness_Versioned_version_0_entries"? = internal constant \[2 x')
+        self.assertIn("{ i64, ptr } { i64 202, ptr @B__version }", result.stdout)
+
+    def test_cli_dependency_object_sidecar_materializes_static_type_object_entry(self):
+        source = textwrap.dedent("""
+            class Versioned:
+                @staticmethod
+                @interface
+                def version(x: int64) -> int64: ...
+
+            class A:
+                @staticmethod
+                def version(x: int64) -> int64:
+                    return x + 1
+
+            def call(t: type[Versioned]) -> int64:
+                return t.version(5)
+
+            def main() -> int64:
+                t: type[Versioned] = A
+                return call(t)
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            base_ir = compile_file(path, search_paths=[tmpdir, ROOT])
+            collection = collect_interface_abi_manifests([base_ir])
+            header = collection.static_table_headers[0]
+            obj_path = os.path.join(tmpdir, "dep.o")
+            with open(obj_path, "wb") as f:
+                f.write(b"")
+            sidecar_path = obj_path + ".interface.ll"
+            sidecar_ir = textwrap.dedent(f"""
+                declare i64 @"B__version"(i64)
+
+                @"__cy_module_dep_interface_abi_manifest" = constant {{ i64, i64, i64, ptr, i64, ptr, i64, ptr }} {{ i64 1, i64 2, i64 0, ptr null, i64 1, ptr @"__cy_module_dep_type_object_static_witness_tables", i64 0, ptr null }}
+                @"__cy_module_dep_type_object_static_witness_tables" = constant [1 x ptr] [ptr @"__cy_type_object_static_witness_Dep_version_0"]
+                @"__cy_type_object_static_witness_Dep_version_0" = internal constant {{ i64, i64, i64, i64, ptr }} {{ i64 1, i64 {header.target_key_hash}, i64 {header.member_key_hash}, i64 1, ptr @"__cy_type_object_static_witness_Dep_version_0_entries" }}
+                @"__cy_type_object_static_witness_Dep_version_0_entries" = internal constant [1 x {{ i64, ptr }}] [{{ i64, ptr }} {{ i64 202, ptr @"B__version" }}]
+            """).lstrip()
+            with open(sidecar_path, "w") as f:
+                f.write(sidecar_ir)
+
+            result = subprocess.run(
+                [CY, "ir", "-O0", "--dependency-object", obj_path, path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ptr @B__version", result.stdout)
+        self.assertRegex(result.stdout, r'@"?__cy_type_object_static_witness_Versioned_version_0_entries"? = internal constant \[2 x')
+        self.assertIn("{ i64, ptr } { i64 202, ptr @B__version }", result.stdout)
+
+    def test_cli_dependency_object_requires_interface_abi_sidecar(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                return 0
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            obj_path = os.path.join(tmpdir, "dep.o")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(obj_path, "wb") as f:
+                f.write(b"")
+
+            result = subprocess.run(
+                [CY, "ir", "-O0", "--dependency-object", obj_path, path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("requires an interface ABI sidecar", result.stderr)
+
+    def test_cli_build_links_dependency_object_discovered_from_sidecar(self):
+        source = textwrap.dedent("""
+            class Versioned:
+                @staticmethod
+                @interface
+                def version(x: int64) -> int64: ...
+
+            class A:
+                @staticmethod
+                def version(x: int64) -> int64:
+                    return x + 1
+
+            def call(t: type[Versioned]) -> int64:
+                return t.version(5)
+
+            def main() -> int64:
+                t: type[Versioned] = A
+                print(call(t))
+                return 0
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            base_ir = compile_file(path, search_paths=[tmpdir, ROOT])
+            collection = collect_interface_abi_manifests([base_ir])
+            header = collection.static_table_headers[0]
+            obj_path = os.path.join(tmpdir, "dep.o")
+            emit_object(textwrap.dedent("""
+                define i64 @"B__version"(i64 %".1") {
+                entry:
+                  %"result" = add i64 %".1", 7
+                  ret i64 %"result"
+                }
+            """).lstrip(), obj_path)
+            sidecar_path = obj_path + ".interface.ll"
+            sidecar_ir = textwrap.dedent(f"""
+                declare i64 @"B__version"(i64)
+
+                @"__cy_module_dep_interface_abi_manifest" = constant {{ i64, i64, i64, ptr, i64, ptr, i64, ptr }} {{ i64 1, i64 2, i64 0, ptr null, i64 1, ptr @"__cy_module_dep_type_object_static_witness_tables", i64 0, ptr null }}
+                @"__cy_module_dep_type_object_static_witness_tables" = constant [1 x ptr] [ptr @"__cy_type_object_static_witness_Dep_version_0"]
+                @"__cy_type_object_static_witness_Dep_version_0" = internal constant {{ i64, i64, i64, i64, ptr }} {{ i64 1, i64 {header.target_key_hash}, i64 {header.member_key_hash}, i64 1, ptr @"__cy_type_object_static_witness_Dep_version_0_entries" }}
+                @"__cy_type_object_static_witness_Dep_version_0_entries" = internal constant [1 x {{ i64, ptr }}] [{{ i64, ptr }} {{ i64 202, ptr @"B__version" }}]
+            """).lstrip()
+            with open(sidecar_path, "w") as f:
+                f.write(sidecar_ir)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-object", obj_path, path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertIn("6", run_result.stdout)
+
+    def test_cli_dependency_source_materializes_static_type_object_entry(self):
+        source = textwrap.dedent("""
+            class Versioned:
+                @staticmethod
+                @interface
+                def version(x: int64) -> int64: ...
+
+            class A:
+                @staticmethod
+                def version(x: int64) -> int64:
+                    return x + 1
+
+            def call(t: type[Versioned]) -> int64:
+                return t.version(5)
+
+            def main() -> int64:
+                t: type[Versioned] = A
+                return call(t)
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Versioned:
+                @staticmethod
+                @interface
+                def version(x: int64) -> int64: ...
+
+            class B:
+                @staticmethod
+                def version(x: int64) -> int64:
+                    return x + 7
+
+            def init_bonus() -> int64:
+                print(99)
+                return 99
+
+            bonus: int64 = init_bonus()
+
+            def dep_call(t: type[Versioned]) -> int64:
+                return t.version(5)
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+            dep_ir = compile_file(
+                dep_path,
+                search_paths=[tmpdir, ROOT],
+                include_entry_declarations=False,
+            )
+            dep_collection = collect_interface_abi_manifests([dep_ir])
+            dep_entry = dep_collection.static_entries[0]
+
+            result = subprocess.run(
+                [CY, "ir", "-O0", "--dependency-source", dep_path, path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("B__version", result.stdout)
+        self.assertRegex(result.stdout, r'@"?__cy_type_object_static_witness_Versioned_version_0_entries"? = internal constant \[2 x')
+        self.assertIn(f"{{ i64, ptr }} {{ i64 {dep_entry.actual_type_id}, ptr @{dep_entry.function_symbol} }}", result.stdout)
+
+    def test_cli_build_links_dependency_source_object(self):
+        source = textwrap.dedent("""
+            class Versioned:
+                @staticmethod
+                @interface
+                def version(x: int64) -> int64: ...
+
+            class A:
+                @staticmethod
+                def version(x: int64) -> int64:
+                    return x + 1
+
+            def call(t: type[Versioned]) -> int64:
+                return t.version(5)
+
+            def main() -> int64:
+                t: type[Versioned] = A
+                print(call(t))
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Versioned:
+                @staticmethod
+                @interface
+                def version(x: int64) -> int64: ...
+
+            class B:
+                @staticmethod
+                def version(x: int64) -> int64:
+                    return x + 7
+
+            def init_bonus() -> int64:
+                print(99)
+                return 99
+
+            bonus: int64 = init_bonus()
+
+            def dep_call(t: type[Versioned]) -> int64:
+                return t.version(5)
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source", dep_path, path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertIn("99", run_result.stdout)
+        self.assertIn("6", run_result.stdout)
+
+    def test_dependency_source_imports_discovers_direct_import_sidecar(self):
+        source = textwrap.dedent("""
+            from dep import dep_call
+
+            def main() -> int64:
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Versioned:
+                @staticmethod
+                @interface
+                def version(x: int64) -> int64: ...
+
+            class B:
+                @staticmethod
+                def version(x: int64) -> int64:
+                    return x + 7
+
+            def dep_call(t: type[Versioned]) -> int64:
+                return t.version(5)
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            from cyc.main import (
+                LinkInputPaths,
+                _dependency_source_import_abi_irs,
+                _discover_direct_import_source_paths,
+            )
+            discovered = _discover_direct_import_source_paths(path)
+            abi_irs = _dependency_source_import_abi_irs(
+                path,
+                LinkInputPaths(discover_dependency_source_imports=True),
+                opt_level=0,
+            )
+
+        self.assertEqual(discovered, (os.path.abspath(dep_path),))
+        self.assertEqual(len(abi_irs), 1)
+        collection = collect_interface_abi_manifests(abi_irs)
+        self.assertEqual(collection.static_count, 1)
+        self.assertTrue(collection.static_entries)
+
+    def test_dependency_source_imports_discovers_transitive_import_sidecars(self):
+        source = textwrap.dedent("""
+            import mid
+
+            def main() -> int64:
+                return 0
+        """).lstrip()
+        mid_source = textwrap.dedent("""
+            from leaf import Versioned
+            from leaf import dep_call
+
+            def mid_call(t: type[Versioned]) -> int64:
+                return dep_call(t)
+        """).lstrip()
+        leaf_source = textwrap.dedent("""
+            class Versioned:
+                @staticmethod
+                @interface
+                def version(x: int64) -> int64: ...
+
+            class B:
+                @staticmethod
+                def version(x: int64) -> int64:
+                    return x + 7
+
+            def dep_call(t: type[Versioned]) -> int64:
+                return t.version(5)
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            mid_path = os.path.join(tmpdir, "mid.cy")
+            leaf_path = os.path.join(tmpdir, "leaf.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(mid_path, "w") as f:
+                f.write(mid_source)
+            with open(leaf_path, "w") as f:
+                f.write(leaf_source)
+
+            from cyc.main import (
+                LinkInputPaths,
+                _dependency_source_import_abi_irs,
+                _discover_import_source_paths,
+            )
+            discovered = _discover_import_source_paths(path)
+            abi_irs = _dependency_source_import_abi_irs(
+                path,
+                LinkInputPaths(discover_dependency_source_imports=True),
+                opt_level=0,
+            )
+
+        self.assertEqual(discovered, (os.path.abspath(mid_path), os.path.abspath(leaf_path)))
+        self.assertEqual(len(abi_irs), 2)
+        collection = collect_interface_abi_manifests(abi_irs)
+        self.assertEqual(collection.static_count, 2)
+        self.assertTrue(collection.static_entries)
+        self.assertEqual(len(collection.merged_static_tables), 1)
+        self.assertEqual(len(collection.merged_static_tables[0].entries), 1)
+
+    def test_namespace_import_static_type_object_witness_lowers_imported_class_method(self):
+        source = textwrap.dedent("""
+            import dep
+
+            class Versioned:
+                @staticmethod
+                @interface
+                def version(x: int64) -> int64: ...
+
+            class A:
+                @staticmethod
+                def version(x: int64) -> int64:
+                    return x + 1
+
+            def call(t: type[Versioned]) -> int64:
+                return t.version(5)
+
+            def main() -> int64:
+                t: type[Versioned] = A
+                return call(t)
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class B:
+                @staticmethod
+                def version(x: int64) -> int64:
+                    return x + 7
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            result = subprocess.run(
+                [CY, "ir", "-O0", path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('@"B__version"', result.stdout)
+        self.assertRegex(result.stdout, r'@"?__cy_type_object_static_witness_Versioned_version_0_entries"? = internal constant \[2 x')
+
+    def test_cli_build_dependency_source_imports_does_not_duplicate_import_lifecycle(self):
+        source = textwrap.dedent("""
+            from dep import get
+
+            def main() -> int64:
+                print(get())
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            def init_bonus() -> int64:
+                print(77)
+                return 99
+
+            bonus: int64 = init_bonus()
+
+            def get() -> int64:
+                return bonus
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertEqual(run_result.stdout.count("77"), 1)
+        self.assertEqual(run_result.stdout.count("99"), 1)
+
+    def test_externalized_import_dependency_is_declared_not_defined(self):
+        source = textwrap.dedent("""
+            from dep import get
+
+            def main() -> int64:
+                return get()
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            def get() -> int64:
+                return 3
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            ir = compile_file(
+                path,
+                search_paths=[tmpdir, ROOT],
+                externalize_imported_dependencies=True,
+            )
+
+        self.assertIn('declare i64 @"dep__get"()', ir)
+        self.assertNotIn('define i64 @"dep__get"()', ir)
+
+    def test_externalized_import_global_is_declared_not_defined(self):
+        source = textwrap.dedent("""
+            from dep import bonus
+
+            def main() -> int64:
+                return bonus
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            bonus: int64 = 3
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            ir = compile_file(
+                path,
+                search_paths=[tmpdir, ROOT],
+                externalize_imported_dependencies=True,
+            )
+
+        self.assertIn('@"dep__bonus" = external global i64', ir)
+        self.assertNotIn('@"dep__bonus" = internal global i64', ir)
+
+    def test_cli_build_dependency_source_imports_links_transitive_objects(self):
+        source = textwrap.dedent("""
+            from mid import mid_get
+
+            def main() -> int64:
+                print(mid_get())
+                return 0
+        """).lstrip()
+        mid_source = textwrap.dedent("""
+            from leaf import get
+
+            def mid_get() -> int64:
+                return get()
+        """).lstrip()
+        leaf_source = textwrap.dedent("""
+            def init_bonus() -> int64:
+                print(71)
+                return 99
+
+            bonus: int64 = init_bonus()
+
+            def get() -> int64:
+                return bonus
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            mid_path = os.path.join(tmpdir, "mid.cy")
+            leaf_path = os.path.join(tmpdir, "leaf.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(mid_path, "w") as f:
+                f.write(mid_source)
+            with open(leaf_path, "w") as f:
+                f.write(leaf_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertEqual(run_result.stdout.count("71"), 1)
+        self.assertEqual(run_result.stdout.count("99"), 1)
+
+    def test_cli_build_dependency_source_imports_links_imported_global_once(self):
+        source = textwrap.dedent("""
+            from dep import bonus
+
+            def main() -> int64:
+                print(bonus)
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            def init_bonus() -> int64:
+                print(71)
+                return 99
+
+            bonus: int64 = init_bonus()
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertEqual(run_result.stdout.count("71"), 1)
+        self.assertEqual(run_result.stdout.count("99"), 1)
+
+    def test_cli_build_dependency_source_imports_links_imported_class_methods(self):
+        source = textwrap.dedent("""
+            from dep import Box
+
+            def main() -> int64:
+                box = Box(4)
+                print(box.value())
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Box:
+                def __init__(self, x: int64):
+                    self.x = x
+
+                def value(self) -> int64:
+                    return self.x
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertEqual(run_result.stdout.count("4"), 1)
+
+    def test_cli_build_dependency_source_imports_links_imported_staticmethods(self):
+        source = textwrap.dedent("""
+            from dep import Box
+
+            def main() -> int64:
+                print(Box.value(5))
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Box:
+                @staticmethod
+                def value(x: int64) -> int64:
+                    return x + 8
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertEqual(run_result.stdout.count("13"), 1)
+
+    def test_cli_build_dependency_source_imports_links_imported_overloaded_function(self):
+        source = textwrap.dedent("""
+            from dep import choose
+
+            def main() -> int64:
+                print(choose(5))
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            @overload
+            def choose(x: int64) -> int64:
+                return x + 2
+
+            @overload
+            def choose(x: str) -> int64:
+                return len(x)
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertEqual(run_result.stdout.count("7"), 1)
+
+    def test_cli_build_dependency_source_imports_links_imported_overloaded_class_methods(self):
+        source = textwrap.dedent("""
+            from dep import Box
+
+            def main() -> int64:
+                box = Box()
+                print(box.read(5))
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Box:
+                def __init__(self):
+                    pass
+
+                @overload
+                def read(self, x: int64) -> int64:
+                    return x + 1
+
+                @overload
+                def read(self, x: str) -> int64:
+                    return len(x)
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertEqual(run_result.stdout.count("6"), 1)
+
+    def test_cli_build_dependency_source_imports_constructs_known_imported_type_object_actual(self):
+        source = textwrap.dedent("""
+            from dep import B
+
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            def make(t: type[Speaker]) -> variant[A, B]:
+                return t()
+
+            def main() -> int64:
+                t: type[Speaker] = B
+                value = make(t)
+                if isinstance(value, B):
+                    print(value.speak())
+                    return 0
+                return 1
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class B:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 2
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertEqual(run_result.stdout.count("2"), 1)
+
+    def test_cli_dependency_ir_ignores_unrepresentable_constructor_actual(self):
+        source = textwrap.dedent("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            def make(t: type[Speaker]) -> variant[A]:
+                return t()
+
+            def main() -> int64:
+                t: type[Speaker] = A
+                value = make(t)
+                if isinstance(value, A):
+                    return value.speak()
+                return 0
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            base_ir = compile_file(path, search_paths=[tmpdir, ROOT])
+            collection = collect_interface_abi_manifests([base_ir])
+            header = collection.constructor_table_headers[0]
+            dep_ir = textwrap.dedent(f"""
+                @"__cy_module_dep_interface_abi_manifest" = constant {{i64, i64, i64, i8*, i64, i8*, i64, i8*}} {{i64 1, i64 2, i64 0, i8* null, i64 0, i8* null, i64 1, i8* bitcast ([1 x {{i64, i64, i64, i64, i8*}}*]* @"__cy_module_dep_type_object_constructor_tables" to i8*)}}
+                @"__cy_module_dep_type_object_constructor_tables" = constant [1 x {{i64, i64, i64, i64, i8*}}*] [{{i64, i64, i64, i64, i8*}}* @"__cy_type_object_constructor_witness_Dep_0"]
+                @"__cy_type_object_constructor_witness_Dep_0" = internal constant {{i64, i64, i64, i64, i8*}} {{i64 1, i64 {header.target_key_hash}, i64 0, i64 1, i8* bitcast ([1 x {{i64, i64, i8*}}]* @"__cy_type_object_constructor_witness_Dep_0_entries" to i8*)}}
+                @"__cy_type_object_constructor_witness_Dep_0_entries" = internal constant [1 x {{i64, i64, i8*}}] [{{i64, i64, i8*}} {{i64 302, i64 1, i8* bitcast (void (i64*, i8*, i64)* @"__cy_type_object_constructor_box_dep_B_noargs" to i8*)}}]
+                declare void @"__cy_type_object_constructor_box_dep_B_noargs"(i64*, i8*, i64)
+            """).lstrip()
+            dep_path = os.path.join(tmpdir, "dep.ll")
+            with open(dep_path, "w") as f:
+                f.write(dep_ir)
+
+            result = subprocess.run(
+                [CY, "ir", "-O0", "--dependency-ir", dep_path, path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        main_entries = re.search(
+            r'@__cy_type_object_constructor_witness_Speaker_0_entries = internal constant \[1 x [^\n]+',
+            result.stdout,
+        )
+        self.assertIsNotNone(main_entries)
+        self.assertNotIn("i64 302, i64", main_entries.group(0))
+
+    def test_cli_dependency_source_ignores_unrepresentable_constructor_actual(self):
+        source = textwrap.dedent("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            def make(t: type[Speaker]) -> variant[A]:
+                return t()
+
+            def main() -> int64:
+                t: type[Speaker] = A
+                value = make(t)
+                if isinstance(value, A):
+                    return value.speak()
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class B:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 2
+
+            def dep_make(t: type[Speaker]) -> variant[B]:
+                return t()
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+            result = subprocess.run(
+                [CY, "ir", "-O0", "--dependency-source", dep_path, path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("__cy_type_object_constructor_witness_Speaker_0_entries", result.stdout)
+        self.assertNotIn("__cy_type_object_constructor_box_dep_B_noargs", result.stdout)
 
     @unittest.skipUnless(platform.system() == "Darwin", "Mach-O assembly shape is Darwin-specific")
     def test_build_uses_direct_calls_for_same_module_recursion_on_darwin(self):

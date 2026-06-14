@@ -17,23 +17,35 @@ class GlobalVariableLoweringMixin:
         self._global_var_map = {}
         globals_: list[MirGlobalVar] = []
         for decl in self._module_global_decls:
-            storage_type = decl.resolved_type or decl.type_annotation
-            module_name = self._global_origin_name(decl, hir_module.name)
-            mir_var = MirVar(
-                name=f"@{module_name}__{decl.name}",
-                type=storage_type,
-                type_hint=self._class_name_from_type(storage_type),
-            )
-            callable_abi = self._module_global_callable_abi(decl)
-            mir_var.callable_abi = callable_abi
-            self._global_var_map[self._global_key(decl)] = mir_var
-            globals_.append(MirGlobalVar(
-                name=decl.name,
-                symbol=mir_var.name,
-                type=storage_type,
-                callable_abi=callable_abi,
-            ))
+            globals_.append(self._register_module_global_decl(decl, hir_module, is_external=False))
+        for decl in self._collect_external_module_global_decls(hir_module):
+            globals_.append(self._register_module_global_decl(decl, hir_module, is_external=True))
         return globals_
+
+    def _register_module_global_decl(
+        self,
+        decl: HirVarDecl,
+        hir_module: HirModule,
+        *,
+        is_external: bool,
+    ) -> MirGlobalVar:
+        storage_type = decl.resolved_type or decl.type_annotation
+        module_name = self._global_origin_name(decl, hir_module.name)
+        mir_var = MirVar(
+            name=f"@{module_name}__{decl.name}",
+            type=storage_type,
+            type_hint=self._class_name_from_type(storage_type),
+        )
+        callable_abi = self._module_global_callable_abi(decl)
+        mir_var.callable_abi = callable_abi
+        self._global_var_map[self._global_key(decl)] = mir_var
+        return MirGlobalVar(
+            name=decl.name,
+            symbol=mir_var.name,
+            type=storage_type,
+            callable_abi=callable_abi,
+            is_external_declaration=is_external,
+        )
 
     def _module_global_callable_abi(self, decl: HirVarDecl) -> str | None:
         if not isinstance(self._canonical_type(decl.resolved_type or decl.type_annotation), HirFuncType):
@@ -50,6 +62,8 @@ class GlobalVariableLoweringMixin:
 
         def add(decl: HirVarDecl) -> None:
             if not self._is_lowerable_module_global(decl):
+                return
+            if self._should_externalize_imported_dependency(decl):
                 return
             key = self._global_key(decl)
             if key in seen:
@@ -81,6 +95,42 @@ class GlobalVariableLoweringMixin:
         ))
         return result
 
+    def _collect_external_module_global_decls(self, hir_module: HirModule) -> list[HirVarDecl]:
+        if not getattr(self, "_externalize_imported_dependencies", False):
+            return []
+        seen: set[tuple[str, str]] = {
+            self._global_key(decl)
+            for decl in self._module_global_decls
+        }
+        result: list[HirVarDecl] = []
+
+        def add(decl: HirVarDecl) -> None:
+            if not self._is_lowerable_module_global(decl):
+                return
+            if not self._should_externalize_imported_dependency(decl):
+                return
+            key = self._global_key(decl)
+            if key in seen:
+                return
+            seen.add(key)
+            result.append(decl)
+
+        for func in self._iter_lowered_functions(hir_module):
+            for decl in self._walk_global_refs(func.body):
+                add(decl)
+        for decl in self._module_global_decls:
+            if decl.initializer is None:
+                continue
+            for dep in self._walk_global_refs([decl.initializer]):
+                add(dep)
+
+        result.sort(key=lambda decl: (
+            self._global_origin_name(decl, hir_module.name),
+            getattr(decl, "_module_order", 0),
+            decl.name,
+        ))
+        return result
+
     def _is_lowerable_module_global(self, decl) -> bool:
         if not isinstance(decl, HirVarDecl):
             return False
@@ -101,6 +151,8 @@ class GlobalVariableLoweringMixin:
     def _iter_lowered_functions(self, hir_module: HirModule):
         for decl in hir_module.declarations:
             if isinstance(decl, HirFunction):
+                if self._should_externalize_imported_dependency(decl):
+                    continue
                 if getattr(decl, "_owner_class_name", None) or self._is_class_member_alias(decl):
                     continue
                 if self._is_varargs_template(decl):
@@ -117,6 +169,8 @@ class GlobalVariableLoweringMixin:
                     continue
                 yield decl
             elif isinstance(decl, HirClass):
+                if self._should_externalize_imported_dependency(decl):
+                    continue
                 for member in decl.members:
                     if isinstance(member, HirFunction):
                         if self._is_generic_function_template(member):

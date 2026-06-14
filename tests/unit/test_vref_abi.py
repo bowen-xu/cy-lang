@@ -1,6 +1,9 @@
 import unittest
 
 from cyc.vref_abi import (
+    INTERFACE_ABI_MANIFEST_COUNT_SYMBOL,
+    INTERFACE_ABI_MANIFEST_INDEX_SYMBOL,
+    INTERFACE_ABI_MODULE_MANIFEST_VERSION,
     TYPE_OBJECT_CONSTRUCTOR_TABLE_COUNT_SYMBOL,
     TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION,
     TYPE_OBJECT_CONSTRUCTOR_TABLE_INDEX_SYMBOL,
@@ -11,12 +14,17 @@ from cyc.vref_abi import (
     VREF_WITNESS_DESCRIPTOR_ABI_VERSION,
     VREF_WITNESS_DESCRIPTOR_INDEX_SYMBOL,
     abi_identity_hash,
+    module_interface_abi_manifest_count_symbol,
+    module_interface_abi_manifest_index_symbol,
+    module_interface_abi_manifest_symbol,
     module_type_object_constructor_table_count_symbol,
     module_type_object_constructor_table_index_symbol,
     module_type_object_static_witness_table_count_symbol,
     module_type_object_static_witness_table_index_symbol,
     module_vref_witness_descriptor_count_symbol,
     module_vref_witness_descriptor_index_symbol,
+    type_object_constructor_argument_key,
+    type_object_constructor_helper_symbol,
     type_object_constructor_table_symbol,
     type_object_static_witness_table_symbol,
     vref_symbol_component,
@@ -57,8 +65,35 @@ class VrefAbiSymbolTests(unittest.TestCase):
             type_object_constructor_table_symbol(target_name="Readable[Item = int64]", ordinal=3),
             "__cy_type_object_constructor_witness_Readable_Item___int64__3",
         )
+        self.assertEqual(
+            type_object_constructor_argument_key(("str", "int64")),
+            f"args_{abi_identity_hash(repr('str') + '|' + repr('int64')):016x}",
+        )
+        self.assertEqual(
+            type_object_constructor_helper_symbol(
+                module_name="my.mod",
+                actual_name="Box[Item = int64]",
+                arg_key=type_object_constructor_argument_key(("str", "int64")),
+            ),
+            f"__cy_type_object_constructor_box_my_mod_Box_Item___int64__args_{abi_identity_hash(repr('str') + '|' + repr('int64')):016x}",
+        )
 
     def test_module_qualified_descriptor_index_symbols_are_exportable(self):
+        self.assertEqual(INTERFACE_ABI_MODULE_MANIFEST_VERSION, 1)
+        self.assertEqual(INTERFACE_ABI_MANIFEST_INDEX_SYMBOL, "__cy_interface_abi_manifests")
+        self.assertEqual(INTERFACE_ABI_MANIFEST_COUNT_SYMBOL, "__cy_interface_abi_manifest_count")
+        self.assertEqual(
+            module_interface_abi_manifest_symbol("my.mod"),
+            "__cy_module_my_mod_interface_abi_manifest",
+        )
+        self.assertEqual(
+            module_interface_abi_manifest_index_symbol("my.mod"),
+            "__cy_module_my_mod_interface_abi_manifests",
+        )
+        self.assertEqual(
+            module_interface_abi_manifest_count_symbol("my.mod"),
+            "__cy_module_my_mod_interface_abi_manifest_count",
+        )
         self.assertEqual(
             module_vref_witness_descriptor_index_symbol("my.mod"),
             "__cy_module_my_mod_vref_witness_descriptors",

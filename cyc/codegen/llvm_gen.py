@@ -108,6 +108,16 @@ class LLVMCodeGen(
             self._int64,
             ll.PointerType(self._int8),
         ])
+        self._interface_abi_module_manifest_type = ll.LiteralStructType([
+            self._int64,  # manifest ABI version
+            self._int64,  # module identity hash
+            self._int64,  # vref witness descriptor count
+            ll.PointerType(self._int8),
+            self._int64,  # static witness table descriptor count
+            ll.PointerType(self._int8),
+            self._int64,  # constructor table descriptor count
+            ll.PointerType(self._int8),
+        ])
         self._vref_type = ll.LiteralStructType([ll.PointerType(self._int8), ll.PointerType(self._vtable_type)])
         
         self._declare_externs()
@@ -130,8 +140,11 @@ class LLVMCodeGen(
         self._emit_type_object_dispatch_tables(mir)
         # Pass 2: generate function bodies
         for func in mir.functions:
+            if getattr(func, "is_external_declaration", False):
+                continue
             self._generate_function(func)
         self._emit_vref_witness_descriptor_index()
+        self._emit_interface_abi_module_manifest()
         return self._llvm_module
 
     def generate_ir(self, mir: MirModule) -> str:
@@ -254,6 +267,12 @@ class LLVMCodeGen(
 
         elif instr.opcode == Opcode.TYPE_OBJECT_TABLE_DISPATCH:
             self._emit_type_object_table_dispatch(instr)
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_STATIC_CALL:
+            self._emit_type_object_static_call(instr)
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_CONSTRUCTOR_CALL:
+            self._emit_type_object_constructor_call(instr)
 
         else:
             raise NotImplementedError(f"Unsupported MIR opcode during LLVM codegen: {instr.opcode}")

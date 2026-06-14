@@ -2,20 +2,38 @@
 """Cy compiler command-line entry point.
 
 Usage:
-    python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] <file.cy>
-    python -m cyc.main build [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] <file.cy> [-o output]
-    python -m cyc.main ir [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] <file.cy>
+    python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--dependency-ir FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
+    python -m cyc.main build [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy> [-o output]
+    python -m cyc.main ir [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
+import re
 import sys
+from dataclasses import dataclass
 
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
+
+
+@dataclass(frozen=True)
+class LinkInputPaths:
+    dependency_ir_paths: tuple[str, ...] = ()
+    dependency_object_paths: tuple[str, ...] = ()
+    dependency_source_paths: tuple[str, ...] = ()
+    discover_dependency_source_imports: bool = False
+    interface_abi_ir_paths: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class DependencySourceArtifacts:
+    object_paths: tuple[str, ...] = ()
+    interface_abi_irs: tuple[str, ...] = ()
 
 
 def _parse_common_args(args: list[str]):
@@ -27,6 +45,11 @@ def _parse_common_args(args: list[str]):
     profile_enabled = os.environ.get("CY_PROFILE") == "1"
     profile_dir = os.environ.get("CY_PROFILE_DIR", ".cy-profile")
     profile_snapshots = os.environ.get("CY_PROFILE_SNAPSHOTS", "summary")
+    dependency_ir_paths: list[str] = []
+    dependency_object_paths: list[str] = []
+    dependency_source_paths: list[str] = []
+    discover_dependency_source_imports = False
+    interface_abi_ir_paths: list[str] = []
     i = 0
     while i < len(args):
         arg = args[i]
@@ -50,6 +73,36 @@ def _parse_common_args(args: list[str]):
             profile_snapshots = args[i]
         elif arg.startswith("--profile-snapshots="):
             profile_snapshots = arg.split("=", 1)[1]
+        elif arg == "--dependency-ir":
+            i += 1
+            if i >= len(args):
+                _usage_error("--dependency-ir expects an LLVM IR file")
+            dependency_ir_paths.append(args[i])
+        elif arg.startswith("--dependency-ir="):
+            dependency_ir_paths.append(arg.split("=", 1)[1])
+        elif arg == "--dependency-object":
+            i += 1
+            if i >= len(args):
+                _usage_error("--dependency-object expects a native object file")
+            dependency_object_paths.append(args[i])
+        elif arg.startswith("--dependency-object="):
+            dependency_object_paths.append(arg.split("=", 1)[1])
+        elif arg == "--dependency-source":
+            i += 1
+            if i >= len(args):
+                _usage_error("--dependency-source expects a Cy source file")
+            dependency_source_paths.append(args[i])
+        elif arg.startswith("--dependency-source="):
+            dependency_source_paths.append(arg.split("=", 1)[1])
+        elif arg == "--dependency-source-imports":
+            discover_dependency_source_imports = True
+        elif arg == "--interface-abi-ir":
+            i += 1
+            if i >= len(args):
+                _usage_error("--interface-abi-ir expects an LLVM IR file")
+            interface_abi_ir_paths.append(args[i])
+        elif arg.startswith("--interface-abi-ir="):
+            interface_abi_ir_paths.append(arg.split("=", 1)[1])
         else:
             remaining.append(arg)
         i += 1
@@ -60,7 +113,403 @@ def _parse_common_args(args: list[str]):
         output_dir=profile_dir,
         snapshots=profile_snapshots,
     )
-    return remaining, opt_level, profile_config
+    return remaining, opt_level, profile_config, LinkInputPaths(
+        dependency_ir_paths=tuple(dependency_ir_paths),
+        dependency_object_paths=tuple(dependency_object_paths),
+        dependency_source_paths=tuple(dependency_source_paths),
+        discover_dependency_source_imports=discover_dependency_source_imports,
+        interface_abi_ir_paths=tuple(interface_abi_ir_paths),
+    )
+
+
+def _read_ir_inputs(paths: tuple[str, ...], *, label: str) -> list[str]:
+    modules = []
+    for path in paths:
+        try:
+            with open(path) as f:
+                modules.append(f.read())
+        except OSError as e:
+            raise RuntimeError(f"failed to read {label} IR file {path}: {e}") from e
+    return modules
+
+
+def _discover_dependency_object_abi_sidecars(paths: tuple[str, ...]) -> tuple[str, ...]:
+    sidecars = []
+    for path in paths:
+        abs_path = os.path.abspath(path)
+        if not os.path.exists(abs_path):
+            raise RuntimeError(f"dependency object file not found: {abs_path}")
+        candidates = (
+            abs_path + ".interface.ll",
+            abs_path + ".cyabi.ll",
+            os.path.splitext(abs_path)[0] + ".interface.ll",
+            os.path.splitext(abs_path)[0] + ".cyabi.ll",
+        )
+        for candidate in candidates:
+            if os.path.exists(candidate):
+                sidecars.append(candidate)
+                break
+        else:
+            expected = ", ".join(candidates)
+            raise RuntimeError(
+                f"dependency object {abs_path} requires an interface ABI sidecar; "
+                f"looked for {expected}"
+            )
+    return tuple(sidecars)
+
+
+def _dependency_object_abi_irs(link_inputs: LinkInputPaths) -> list[str]:
+    sidecars = _discover_dependency_object_abi_sidecars(link_inputs.dependency_object_paths)
+    return _read_ir_inputs(sidecars, label="dependency object interface ABI")
+
+
+def _dependency_source_artifacts(
+    link_inputs: LinkInputPaths,
+    *,
+    opt_level: int,
+    profiler=None,
+    externalize_imports: bool = False,
+    qualify_public_functions: bool = False,
+) -> DependencySourceArtifacts:
+    if not link_inputs.dependency_source_paths:
+        return DependencySourceArtifacts()
+
+    from cyc.compiler import compile_file
+    from cyc.support import _cy_cache_root, emit_object
+
+    object_paths = []
+    sidecar_irs = []
+    for path in link_inputs.dependency_source_paths:
+        abs_path = os.path.abspath(path)
+        if not os.path.exists(abs_path):
+            raise RuntimeError(f"dependency source file not found: {abs_path}")
+        dependency_ir = compile_file(
+            abs_path,
+            search_paths=[os.path.dirname(abs_path), PROJECT_ROOT],
+            compiled={},
+            include_entry_declarations=False,
+            externalize_imported_dependencies=externalize_imports,
+            opt_level=opt_level,
+            profiler=profiler,
+        )
+        module_name = os.path.splitext(os.path.basename(abs_path))[0]
+        extra_exports: set[str] = set()
+        if qualify_public_functions:
+            public_symbols = _dependency_source_public_function_symbols(abs_path)
+            dependency_ir, qualified = _qualify_dependency_source_public_functions(
+                dependency_ir,
+                module_name=module_name,
+                public_symbols=public_symbols,
+            )
+            extra_exports.update(qualified)
+            dependency_ir = _export_dependency_source_public_globals(
+                dependency_ir,
+                module_name=module_name,
+                public_symbols=_dependency_source_public_global_symbols(abs_path),
+            )
+        dependency_ir = _prepare_dependency_source_ir(dependency_ir, module_name=module_name)
+        dependency_ir = _internalize_dependency_source_non_abi_definitions(
+            dependency_ir,
+            extra_exported_symbols=extra_exports,
+        )
+        digest = hashlib.sha256()
+        digest.update(abs_path.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(dependency_ir.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(f"O{opt_level}".encode("utf-8"))
+        artifact_dir = os.path.join(_cy_cache_root(), "dependency-objects", digest.hexdigest())
+        os.makedirs(artifact_dir, exist_ok=True)
+        object_path = os.path.join(artifact_dir, f"{module_name}.o")
+        sidecar_path = object_path + ".interface.ll"
+        emit_object(dependency_ir, object_path, opt_level=opt_level)
+        with open(sidecar_path, "w") as f:
+            f.write(dependency_ir)
+        object_paths.append(object_path)
+        sidecar_irs.append(dependency_ir)
+    return DependencySourceArtifacts(
+        object_paths=tuple(object_paths),
+        interface_abi_irs=tuple(sidecar_irs),
+    )
+
+
+def _dependency_source_import_artifacts(
+    filepath: str,
+    link_inputs: LinkInputPaths,
+    *,
+    opt_level: int,
+    profiler=None,
+) -> DependencySourceArtifacts:
+    if not link_inputs.discover_dependency_source_imports:
+        return DependencySourceArtifacts()
+    import_paths = _discover_import_source_paths(filepath, exclude=link_inputs.dependency_source_paths)
+    if not import_paths:
+        return DependencySourceArtifacts()
+    return _dependency_source_artifacts(
+        LinkInputPaths(dependency_source_paths=import_paths),
+        opt_level=opt_level,
+        profiler=profiler,
+        externalize_imports=True,
+        qualify_public_functions=True,
+    )
+
+
+def _dependency_source_import_abi_irs(
+    filepath: str,
+    link_inputs: LinkInputPaths,
+    *,
+    opt_level: int,
+    profiler=None,
+) -> list[str]:
+    if not link_inputs.discover_dependency_source_imports:
+        return []
+    import_paths = _discover_import_source_paths(filepath, exclude=link_inputs.dependency_source_paths)
+    if not import_paths:
+        return []
+
+    from cyc.compiler import compile_file
+
+    abi_irs = []
+    for path in import_paths:
+        abs_path = os.path.abspath(path)
+        dependency_ir = compile_file(
+            abs_path,
+            search_paths=[
+                os.path.dirname(abs_path),
+                os.path.dirname(os.path.abspath(filepath)),
+                os.getcwd(),
+                PROJECT_ROOT,
+            ],
+            compiled={},
+            include_entry_declarations=False,
+            opt_level=opt_level,
+            profiler=profiler,
+        )
+        abi_irs.append(dependency_ir)
+    return abi_irs
+
+
+def _discover_import_source_paths(filepath: str, *, exclude: tuple[str, ...] = ()) -> tuple[str, ...]:
+    from cyc.hir.modules import BUILTINS_DIR, ModuleLoadError, _build_hir, find_module
+
+    abs_path = os.path.abspath(filepath)
+    builtin_root = os.path.abspath(BUILTINS_DIR)
+    excluded = {os.path.abspath(path) for path in exclude}
+    discovered: list[str] = []
+    seen: set[str] = {abs_path, *excluded}
+
+    def visit(path: str) -> None:
+        search_paths = [os.path.dirname(path), os.path.dirname(abs_path), os.getcwd(), PROJECT_ROOT]
+        try:
+            hir_module, _builder = _build_hir(path)
+        except ModuleLoadError as e:
+            raise RuntimeError(str(e)) from e
+        for imp in hir_module.imports:
+            module_file = find_module(imp.module, search_paths)
+            if not module_file:
+                raise RuntimeError(f"Import module not found: {imp.module}")
+            module_file = os.path.abspath(module_file)
+            if module_file.startswith(builtin_root + os.sep):
+                continue
+            if module_file in seen:
+                continue
+            seen.add(module_file)
+            discovered.append(module_file)
+            visit(module_file)
+
+    visit(abs_path)
+    return tuple(discovered)
+
+
+def _discover_direct_import_source_paths(filepath: str, *, exclude: tuple[str, ...] = ()) -> tuple[str, ...]:
+    from cyc.hir.modules import BUILTINS_DIR, ModuleLoadError, _build_hir, find_module
+
+    abs_path = os.path.abspath(filepath)
+    search_paths = [os.path.dirname(abs_path), os.getcwd(), PROJECT_ROOT]
+    try:
+        hir_module, _builder = _build_hir(abs_path)
+    except ModuleLoadError as e:
+        raise RuntimeError(str(e)) from e
+
+    builtin_root = os.path.abspath(BUILTINS_DIR)
+    excluded = {os.path.abspath(path) for path in exclude}
+    discovered: list[str] = []
+    seen: set[str] = {abs_path, *excluded}
+    for imp in hir_module.imports:
+        module_file = find_module(imp.module, search_paths)
+        if not module_file:
+            raise RuntimeError(f"Import module not found: {imp.module}")
+        module_file = os.path.abspath(module_file)
+        if module_file.startswith(builtin_root + os.sep):
+            continue
+        if module_file in seen:
+            continue
+        seen.add(module_file)
+        discovered.append(module_file)
+    return tuple(discovered)
+
+
+def _prepare_dependency_source_ir(ir: str, *, module_name: str) -> str:
+    from cyc.vref_abi import module_abi_symbol_component
+
+    component = module_abi_symbol_component(module_name)
+    init_symbol = f"__cy_module_{component}_init"
+    fini_symbol = f"__cy_module_{component}_fini"
+    has_init = _has_global_function_definition(ir, "__cy_module_init")
+    has_fini = _has_global_function_definition(ir, "__cy_module_fini")
+    ir = _rename_global_symbol(ir, "__cy_module_init", init_symbol)
+    ir = _rename_global_symbol(ir, "__cy_module_fini", fini_symbol)
+    lifecycle_globals = []
+    if has_init:
+        lifecycle_globals.append(_llvm_global_lifecycle_array("ctors", init_symbol))
+    if has_fini:
+        lifecycle_globals.append(_llvm_global_lifecycle_array("dtors", fini_symbol))
+    if lifecycle_globals:
+        ir = ir.rstrip() + "\n\n" + "\n".join(lifecycle_globals) + "\n"
+    return ir
+
+
+def _has_global_function_definition(ir: str, symbol: str) -> bool:
+    quoted = rf'@"{re.escape(symbol)}"'
+    bare = rf'@{re.escape(symbol)}\b'
+    return re.search(rf'\bdefine\b[^\n@]*(?:{quoted}|{bare})\s*\(', ir) is not None
+
+
+def _rename_global_symbol(ir: str, old: str, new: str) -> str:
+    ir = re.sub(rf'@"{re.escape(old)}"', f'@"{new}"', ir)
+    return re.sub(rf'@{re.escape(old)}\b', f'@{new}', ir)
+
+
+def _llvm_global_lifecycle_array(kind: str, symbol: str) -> str:
+    return (
+        f'@llvm.global_{kind} = appending global [1 x {{ i32, ptr, ptr }}] '
+        f'[{{ i32, ptr, ptr }} {{ i32 65535, ptr @"{symbol}", ptr null }}]'
+    )
+
+
+def _dependency_source_public_function_symbols(path: str) -> set[str]:
+    from cyc.hir.modules import ModuleLoadError, _build_hir
+    from cyc.hir.nodes import HirClass, HirFunction
+    from cyc.hir.semantic_analysis import NameResolver
+
+    try:
+        hir_module, _builder = _build_hir(path)
+    except ModuleLoadError as e:
+        raise RuntimeError(str(e)) from e
+    NameResolver()._prepare_overload_metadata(hir_module)
+    symbols = {
+        decl.name
+        for decl in hir_module.declarations
+        if isinstance(decl, HirFunction)
+        and (decl.source_name or decl.name) != "main"
+        and not (decl.source_name or decl.name).startswith("_")
+    }
+    for decl in hir_module.declarations:
+        if not isinstance(decl, HirClass):
+            continue
+        for member in decl.members:
+            if not isinstance(member, HirFunction):
+                continue
+            source_name = member.source_name or member.name
+            if source_name == "__init__" or not source_name.startswith("_"):
+                symbols.add(f"{decl.name}__{member.name}")
+    return symbols
+
+
+def _dependency_source_public_global_symbols(path: str) -> set[str]:
+    from cyc.hir.modules import ModuleLoadError, _build_hir
+    from cyc.hir.nodes import HirVarDecl
+
+    try:
+        hir_module, _builder = _build_hir(path)
+    except ModuleLoadError as e:
+        raise RuntimeError(str(e)) from e
+    return {
+        decl.name
+        for decl in hir_module.declarations
+        if isinstance(decl, HirVarDecl)
+        and not decl.name.startswith("_")
+    }
+
+
+def _qualify_dependency_source_public_functions(
+    ir: str,
+    *,
+    module_name: str,
+    public_symbols: set[str],
+) -> tuple[str, set[str]]:
+    qualified = set()
+    for symbol in sorted(public_symbols, key=len, reverse=True):
+        new_symbol = f"{module_name}__{symbol}"
+        if symbol == new_symbol:
+            continue
+        if not _has_global_function_definition(ir, symbol):
+            continue
+        ir = _rename_global_symbol(ir, symbol, new_symbol)
+        qualified.add(new_symbol)
+    return ir, qualified
+
+
+def _export_dependency_source_public_globals(
+    ir: str,
+    *,
+    module_name: str,
+    public_symbols: set[str],
+) -> str:
+    for symbol in sorted(public_symbols, key=len, reverse=True):
+        qualified = f"{module_name}__{symbol}"
+        ir = re.sub(
+            rf'@"{re.escape(qualified)}"\s*=\s*internal\s+global',
+            f'@"{qualified}" = global',
+            ir,
+        )
+        ir = re.sub(
+            rf'@{re.escape(qualified)}\s*=\s*internal\s+global',
+            f'@{qualified} = global',
+            ir,
+        )
+    return ir
+
+
+def _internalize_dependency_source_non_abi_definitions(
+    ir: str,
+    *,
+    extra_exported_symbols: set[str] | None = None,
+) -> str:
+    from cyc.interface_abi import collect_interface_abi_manifests
+
+    collection = collect_interface_abi_manifests([ir])
+    exported = {
+        entry.function_symbol
+        for entry in collection.static_entries
+        if entry.function_symbol is not None
+    }
+    exported.update(
+        entry.boxed_constructor_helper_symbol
+        for entry in collection.constructor_entries
+        if entry.boxed_constructor_helper_symbol is not None
+    )
+    exported.update(_dependency_lifecycle_symbols(ir))
+    exported.update(extra_exported_symbols or set())
+
+    def replace(match: re.Match) -> str:
+        symbol = match.group("quoted") or match.group("bare")
+        if symbol in exported:
+            return match.group(0)
+        return f'define internal {match.group("body")}'
+
+    return re.sub(
+        r'\bdefine\s+(?!internal\b)(?P<body>[^@\n]*@(?:"(?P<quoted>[^"]+)"|(?P<bare>[A-Za-z_.$][\w.$]*))\s*\()',
+        replace,
+        ir,
+    )
+
+
+def _dependency_lifecycle_symbols(ir: str) -> set[str]:
+    return {
+        match.group("symbol")
+        for match in re.finditer(r'@llvm\.global_(?:ctors|dtors).*?ptr @"(?P<symbol>[^"]+)"', ir)
+    }
 
 
 def _usage_error(message: str) -> None:
@@ -69,7 +518,7 @@ def _usage_error(message: str) -> None:
     sys.exit(1)
 
 
-def run_file(filepath: str, *, opt_level: int = 0, profile_config=None) -> None:
+def run_file(filepath: str, *, opt_level: int = 0, profile_config=None, link_inputs: LinkInputPaths | None = None) -> None:
     from cyc.compiler import CompileError, compile_file
     from cyc.profiler import create_compiler_profiler
     from cyc.support import execute_linked_ir, link_support_into_module
@@ -82,10 +531,29 @@ def run_file(filepath: str, *, opt_level: int = 0, profile_config=None) -> None:
     )
     print(f"Compiling {filepath}...", file=sys.stderr)
     try:
+        link_inputs = link_inputs or LinkInputPaths()
+        if link_inputs.dependency_object_paths or link_inputs.dependency_source_paths:
+            raise RuntimeError(
+                "--dependency-object and --dependency-source are only supported by `build` and `ir`; "
+                "`run` uses JIT execution"
+            )
         ir_str = compile_file(filepath, opt_level=opt_level, profiler=profiler)
-        linked_ir = link_support_into_module(ir_str, opt_level=opt_level, profiler=profiler)
+        dependency_source_import_abi_irs = _dependency_source_import_abi_irs(
+            filepath,
+            link_inputs,
+            opt_level=opt_level,
+            profiler=profiler,
+        )
+        linked_ir = link_support_into_module(
+            ir_str,
+            dependency_ir_modules=_read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency"),
+            linkable_interface_abi_ir_modules=dependency_source_import_abi_irs,
+            interface_abi_ir_modules=_read_ir_inputs(link_inputs.interface_abi_ir_paths, label="interface ABI"),
+            opt_level=opt_level,
+            profiler=profiler,
+        )
         result = execute_linked_ir(linked_ir, os.path.basename(filepath), opt_level=opt_level, profiler=profiler)
-    except (CompileError, RuntimeError) as e:
+    except (CompileError, RuntimeError, ValueError) as e:
         profiler.finish(status="error", error=str(e))
         print(str(e), file=sys.stderr)
         sys.exit(1)
@@ -94,7 +562,7 @@ def run_file(filepath: str, *, opt_level: int = 0, profile_config=None) -> None:
     print(f"exit code: {result}", file=sys.stderr)
 
 
-def emit_ir(filepath: str, *, opt_level: int = 0, profile_config=None) -> None:
+def emit_ir(filepath: str, *, opt_level: int = 0, profile_config=None, link_inputs: LinkInputPaths | None = None) -> None:
     from cyc.compiler import CompileError, compile_file
     from cyc.profiler import create_compiler_profiler
     from cyc.support import link_support_into_module
@@ -106,18 +574,52 @@ def emit_ir(filepath: str, *, opt_level: int = 0, profile_config=None) -> None:
         config=profile_config,
     )
     try:
+        link_inputs = link_inputs or LinkInputPaths()
         ir_str = compile_file(filepath, opt_level=opt_level, profiler=profiler)
-        if opt_level:
-            ir_str = link_support_into_module(ir_str, opt_level=opt_level, profiler=profiler)
+        dependency_irs = _read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency")
+        dependency_source_artifacts = _dependency_source_artifacts(
+            link_inputs,
+            opt_level=opt_level,
+            profiler=profiler,
+        )
+        dependency_object_abi_irs = _dependency_object_abi_irs(link_inputs)
+        dependency_source_import_abi_irs = _dependency_source_import_abi_irs(
+            filepath,
+            link_inputs,
+            opt_level=opt_level,
+            profiler=profiler,
+        )
+        abi_only_irs = _read_ir_inputs(link_inputs.interface_abi_ir_paths, label="interface ABI")
+        linkable_abi_irs = [
+            *dependency_object_abi_irs,
+            *dependency_source_artifacts.interface_abi_irs,
+            *dependency_source_import_abi_irs,
+        ]
+        if opt_level or dependency_irs or linkable_abi_irs or abi_only_irs:
+            ir_str = link_support_into_module(
+                ir_str,
+                dependency_ir_modules=dependency_irs,
+                linkable_interface_abi_ir_modules=linkable_abi_irs,
+                interface_abi_ir_modules=abi_only_irs,
+                opt_level=opt_level,
+                profiler=profiler,
+            )
         profiler.finish()
         print(ir_str)
-    except CompileError as e:
+    except (CompileError, RuntimeError, ValueError) as e:
         profiler.finish(status="error", error=str(e))
         print(str(e), file=sys.stderr)
         sys.exit(1)
 
 
-def build_file(filepath: str, output: str | None = None, *, opt_level: int = 0, profile_config=None) -> None:
+def build_file(
+    filepath: str,
+    output: str | None = None,
+    *,
+    opt_level: int = 0,
+    profile_config=None,
+    link_inputs: LinkInputPaths | None = None,
+) -> None:
     from cyc.compiler import CompileError
     from cyc.profiler import create_compiler_profiler
     from cyc.support import compile_to_exe
@@ -129,8 +631,47 @@ def build_file(filepath: str, output: str | None = None, *, opt_level: int = 0, 
         config=profile_config,
     )
     try:
-        exe = compile_to_exe(filepath, output, opt_level=opt_level, profiler=profiler)
-    except (CompileError, RuntimeError) as e:
+        link_inputs = link_inputs or LinkInputPaths()
+        from cyc.compiler import compile_file
+
+        dependency_source_import_artifacts = _dependency_source_import_artifacts(
+            filepath,
+            link_inputs,
+            opt_level=opt_level,
+            profiler=profiler,
+        )
+        ir_str = compile_file(
+            filepath,
+            externalize_imported_dependencies=bool(dependency_source_import_artifacts.object_paths),
+            opt_level=opt_level,
+            profiler=profiler,
+        )
+        dependency_source_artifacts = _dependency_source_artifacts(
+            link_inputs,
+            opt_level=opt_level,
+            profiler=profiler,
+        )
+        dependency_object_paths = (
+            *link_inputs.dependency_object_paths,
+            *dependency_source_artifacts.object_paths,
+            *dependency_source_import_artifacts.object_paths,
+        )
+        exe = compile_to_exe(
+            filepath,
+            output,
+            main_ir=ir_str,
+            dependency_ir_modules=_read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency"),
+            linkable_interface_abi_ir_modules=[
+                *_dependency_object_abi_irs(link_inputs),
+                *dependency_source_artifacts.interface_abi_irs,
+                *dependency_source_import_artifacts.interface_abi_irs,
+            ],
+            interface_abi_ir_modules=_read_ir_inputs(link_inputs.interface_abi_ir_paths, label="interface ABI"),
+            dependency_object_paths=dependency_object_paths,
+            opt_level=opt_level,
+            profiler=profiler,
+        )
+    except (CompileError, RuntimeError, ValueError) as e:
         profiler.finish(status="error", error=str(e))
         print(str(e), file=sys.stderr)
         sys.exit(1)
@@ -145,19 +686,19 @@ def main() -> None:
 
     command = sys.argv[1]
     if command == "run" and len(sys.argv) >= 3:
-        args, opt_level, profile_config = _parse_common_args(sys.argv[2:])
+        args, opt_level, profile_config, link_inputs = _parse_common_args(sys.argv[2:])
         if len(args) != 1:
             _usage_error("run expects exactly one input file")
-        run_file(args[0], opt_level=opt_level, profile_config=profile_config)
+        run_file(args[0], opt_level=opt_level, profile_config=profile_config, link_inputs=link_inputs)
         return
     if command == "ir" and len(sys.argv) >= 3:
-        args, opt_level, profile_config = _parse_common_args(sys.argv[2:])
+        args, opt_level, profile_config, link_inputs = _parse_common_args(sys.argv[2:])
         if len(args) != 1:
             _usage_error("ir expects exactly one input file")
-        emit_ir(args[0], opt_level=opt_level, profile_config=profile_config)
+        emit_ir(args[0], opt_level=opt_level, profile_config=profile_config, link_inputs=link_inputs)
         return
     if command == "build" and len(sys.argv) >= 3:
-        args, opt_level, profile_config = _parse_common_args(sys.argv[2:])
+        args, opt_level, profile_config, link_inputs = _parse_common_args(sys.argv[2:])
         output = None
         if "-o" in args:
             idx = args.index("-o")
@@ -167,7 +708,7 @@ def main() -> None:
             args = args[:idx] + args[idx + 2:]
         if len(args) != 1:
             _usage_error("build expects exactly one input file")
-        build_file(args[0], output, opt_level=opt_level, profile_config=profile_config)
+        build_file(args[0], output, opt_level=opt_level, profile_config=profile_config, link_inputs=link_inputs)
         return
 
     print(f"Unknown command: {command}")

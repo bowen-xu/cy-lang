@@ -14,6 +14,11 @@ import tempfile
 from contextlib import suppress
 
 from cyc.compiler import compile_file
+from cyc.interface_abi import (
+    collect_interface_abi_manifests,
+    materialize_linked_type_object_constructor_tables,
+    materialize_linked_type_object_static_tables,
+)
 from cyc.optimization import assert_no_inline_primitive_calls, optimize_ir, parse_optimization_level
 from cyc.profiler import NULL_COMPILER_PROFILER
 
@@ -30,9 +35,55 @@ CY_RUN_NATIVE_CACHE_VERSION = "cy-run-native-eh-v1"
 CY_BUILD_NATIVE_CACHE_VERSION = "cy-build-native-v1"
 
 
-def link_support_into_module(main_ir: str, *, opt_level: str | int | None = 0, profiler=None) -> str:
+def link_support_into_module(
+    main_ir: str,
+    *,
+    dependency_ir_modules: list[str] | tuple[str, ...] | None = None,
+    linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
+    interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
+    opt_level: str | int | None = 0,
+    profiler=None,
+) -> str:
     profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
+    dependency_irs = list(dependency_ir_modules or ())
+    linkable_abi_irs = list(linkable_interface_abi_ir_modules or ())
+    abi_only_irs = list(interface_abi_ir_modules or ())
+    with profiler.stage("support.interface_abi.validate"):
+        interface_abi_inputs = [main_ir, *dependency_irs, *linkable_abi_irs, *abi_only_irs]
+        interface_abi = collect_interface_abi_manifests(interface_abi_inputs)
+        profiler.event(
+            "support.interface_abi.manifests",
+            manifest_count=len(interface_abi.manifests),
+            vref_count=interface_abi.vref_count,
+            static_count=interface_abi.static_count,
+            constructor_count=interface_abi.constructor_count,
+            merged_static_count=len(interface_abi.merged_static_tables),
+            merged_constructor_count=len(interface_abi.merged_constructor_tables),
+            dependency_ir_count=len(dependency_irs),
+            linkable_abi_ir_count=len(linkable_abi_irs),
+            abi_only_ir_count=len(abi_only_irs),
+        )
+        if dependency_irs or linkable_abi_irs:
+            main_interface_abi = collect_interface_abi_manifests([main_ir])
+            linkable_interface_abi = collect_interface_abi_manifests([main_ir, *dependency_irs, *linkable_abi_irs])
+            materialized_main_ir = materialize_linked_type_object_static_tables(
+                main_ir,
+                main_collection=main_interface_abi,
+                linkable_collection=linkable_interface_abi,
+            )
+            materialized_main_ir = materialize_linked_type_object_constructor_tables(
+                materialized_main_ir,
+                main_collection=main_interface_abi,
+                linkable_collection=linkable_interface_abi,
+            )
+            if materialized_main_ir != main_ir:
+                profiler.event(
+                    "support.interface_abi.materialized_type_object_tables",
+                    merged_static_count=len(linkable_interface_abi.merged_static_tables),
+                    merged_constructor_count=len(linkable_interface_abi.merged_constructor_tables),
+                )
+                main_ir = materialized_main_ir
     support_ll = ensure_support_ir(profiler=profiler)
     with profiler.stage("support.read_ir", path=support_ll):
         with open(support_ll) as f:
@@ -45,7 +96,11 @@ def link_support_into_module(main_ir: str, *, opt_level: str | int | None = 0, p
 
     with profiler.stage("support.parse_ir"):
         main_mod = llvm.parse_assembly(main_ir)
+        dependency_mods = [llvm.parse_assembly(ir) for ir in dependency_irs]
         support_mod = llvm.parse_assembly(support_ir)
+    for index, dependency_mod in enumerate(dependency_mods):
+        with profiler.stage("support.link_dependency_ir", index=index):
+            main_mod.link_in(dependency_mod)
     with profiler.stage("support.link_ir"):
         main_mod.link_in(support_mod)
 
@@ -216,6 +271,7 @@ def _native_executable_cache_key(
     *,
     opt_level: int,
     cache_version: str,
+    extra_input_paths: list[str] | tuple[str, ...] | None = None,
     profiler=None,
 ) -> str:
     import llvmlite.binding as llvm
@@ -234,6 +290,13 @@ def _native_executable_cache_key(
         hasher.update(value.encode("utf-8"))
         hasher.update(b"\0")
     hasher.update(ir_str.encode("utf-8"))
+    for path in sorted(os.path.abspath(path) for path in (extra_input_paths or ())):
+        with open(path, "rb") as f:
+            data = f.read()
+        hasher.update(b"\0extra-input\0")
+        hasher.update(path.encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(hashlib.sha256(data).digest())
     return hasher.hexdigest()
 
 
@@ -252,12 +315,19 @@ def native_eh_cache_exe_path(ir_str: str, *, opt_level: str | int | None = 0, pr
     return os.path.join(_cy_cache_root(), "run", key, "program")
 
 
-def native_build_cache_exe_path(ir_str: str, *, opt_level: str | int | None = 0, profiler=None) -> str:
+def native_build_cache_exe_path(
+    ir_str: str,
+    *,
+    opt_level: str | int | None = 0,
+    dependency_object_paths: list[str] | tuple[str, ...] | None = None,
+    profiler=None,
+) -> str:
     normalized_opt_level = parse_optimization_level(opt_level)
     key = _native_executable_cache_key(
         ir_str,
         opt_level=normalized_opt_level,
         cache_version=CY_BUILD_NATIVE_CACHE_VERSION,
+        extra_input_paths=dependency_object_paths,
         profiler=profiler,
     )
     return os.path.join(_cy_cache_root(), "build", key, "program")
@@ -359,17 +429,42 @@ def execute_linked_ir(ir_str: str, module_name: str, *, opt_level: str | int | N
     return int(line.strip())
 
 
-def compile_to_exe(filepath: str, output: str | None = None, *, opt_level: str | int | None = 0, profiler=None) -> str:
+def compile_to_exe(
+    filepath: str,
+    output: str | None = None,
+    *,
+    main_ir: str | None = None,
+    dependency_ir_modules: list[str] | tuple[str, ...] | None = None,
+    linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
+    interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
+    dependency_object_paths: list[str] | tuple[str, ...] | None = None,
+    opt_level: str | int | None = 0,
+    profiler=None,
+) -> str:
     profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
-    ir_str = compile_file(filepath, opt_level=normalized_opt_level, profiler=profiler)
-    linked_ir = link_support_into_module(ir_str, opt_level=normalized_opt_level, profiler=profiler)
+    dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
+    for path in dependency_objects:
+        if not os.path.exists(path):
+            raise RuntimeError(f"dependency object file not found: {path}")
+    ir_str = main_ir
+    if ir_str is None:
+        ir_str = compile_file(filepath, opt_level=normalized_opt_level, profiler=profiler)
+    linked_ir = link_support_into_module(
+        ir_str,
+        dependency_ir_modules=dependency_ir_modules,
+        linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+        interface_abi_ir_modules=interface_abi_ir_modules,
+        opt_level=normalized_opt_level,
+        profiler=profiler,
+    )
 
     exe_file = os.path.abspath(output or filepath.replace(".cy", ""))
     with profiler.stage("build.cache_lookup", opt_level=normalized_opt_level):
         cached_exe = native_build_cache_exe_path(
             linked_ir,
             opt_level=normalized_opt_level,
+            dependency_object_paths=dependency_objects,
             profiler=profiler,
         )
         cache_hit = os.path.exists(cached_exe)
@@ -390,7 +485,7 @@ def compile_to_exe(filepath: str, output: str | None = None, *, opt_level: str |
         with profiler.stage("build.emit_object", output=obj_file, opt_level=normalized_opt_level):
             emit_object(linked_ir, obj_file, opt_level=normalized_opt_level)
         with profiler.stage("build.link_exe", output=built_exe):
-            link_exe(obj_file, built_exe)
+            link_exe(obj_file, built_exe, extra_objects=list(dependency_objects))
         with profiler.stage("build.store_cache", executable=cached_exe):
             try:
                 os.replace(built_exe, cached_exe)
@@ -415,8 +510,14 @@ def emit_object(ir_str: str, output_path: str, *, opt_level: str | int | None = 
         f.write(target_machine.emit_object(mod))
 
 
-def link_exe(obj_path: str, exe_path: str, *, extra_sources: list[str] | None = None) -> None:
-    inputs = [obj_path] + list(extra_sources or [])
+def link_exe(
+    obj_path: str,
+    exe_path: str,
+    *,
+    extra_sources: list[str] | None = None,
+    extra_objects: list[str] | None = None,
+) -> None:
+    inputs = [obj_path] + list(extra_objects or []) + list(extra_sources or [])
     if platform.system() == "Darwin":
         subprocess.run(["clang++", *inputs, "-o", exe_path], check=True)
     else:

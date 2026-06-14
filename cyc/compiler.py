@@ -6,6 +6,7 @@ import hashlib
 import os
 
 from cyc.codegen.llvm_gen import LLVMCodeGen
+from cyc.hir.module_dependencies import append_resolved_import_dependencies
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.semantic_analysis import NameResolutionError, NameResolver, TypeInferrer, TypeInferError
 from cyc.hir.semantic_analysis.const_eval import ConstEvaluator
@@ -24,6 +25,8 @@ def compile_file(
     *,
     search_paths: list[str] | None = None,
     compiled: dict | None = None,
+    include_entry_declarations: bool = True,
+    externalize_imported_dependencies: bool = False,
     opt_level: str | int | None = 0,
     profiler=None,
 ) -> str:
@@ -37,7 +40,10 @@ def compile_file(
     abs_path = os.path.abspath(filepath)
     source_hash = _source_hash(filepath)
     normalized_opt_level = parse_optimization_level(opt_level)
-    cache_key = f"llvm:{abs_path}:{source_hash}:O{normalized_opt_level}"
+    cache_key = (
+        f"llvm:{abs_path}:{source_hash}:entry={include_entry_declarations}:"
+        f"external_imports={externalize_imported_dependencies}:O{normalized_opt_level}"
+    )
     with profiler.stage("compile.cache.lookup", cache_key=cache_key):
         if cache_key in compiled:
             profiler.event("compile.cache_hit", cache_key=cache_key)
@@ -51,7 +57,7 @@ def compile_file(
                 filepath,
                 search_paths=search_paths,
                 compiled=compiled,
-                include_entry_declarations=True,
+                include_entry_declarations=include_entry_declarations,
                 profiler=profiler,
             )
         profiler.snapshot("hir.after_load_semantic", hir_module, kind="hir")
@@ -63,12 +69,14 @@ def compile_file(
 
     try:
         with profiler.stage("mir.lower", module=module_name):
-            mir_module = MirLowerer().lower_module(hir_module)
+            lowerer = MirLowerer()
+            lowerer._externalize_imported_dependencies = externalize_imported_dependencies
+            mir_module = lowerer.lower_module(hir_module)
         profiler.snapshot("mir.after_lowering", mir_module, kind="mir")
     except (TypeError, NotImplementedError, ValueError) as e:
         raise CompileError(str(e)) from e
     codegen = LLVMCodeGen(module_name)
-    codegen.set_hir_classes([d for d in hir_module.declarations if hasattr(d, "members")])
+    codegen.set_hir_classes(_module_class_declarations(hir_module))
     codegen.set_hir_protocols([d for d in hir_module.declarations if hasattr(d, "methods")])
     with profiler.stage("llvm.codegen", module=module_name):
         raw_ir = codegen.generate_ir(mir_module)
@@ -102,7 +110,26 @@ def _run_post_inference_hir_passes(hir_module, *, profiler=None):
             hir_module = TypeInferrer().infer(hir_module)
     except TypeInferError as e:
         raise CompileError(f"Type error: {e}") from e
+    with profiler.stage("hir.post_inference.import_dependencies.attach"):
+        append_resolved_import_dependencies(hir_module)
     return hir_module
+
+
+def _module_class_declarations(hir_module):
+    classes = []
+    top_level_names = set()
+    for decl in hir_module.declarations:
+        if hasattr(decl, "members"):
+            classes.append(decl)
+            top_level_names.add(decl.name)
+        if hasattr(decl, "declarations"):
+            classes.extend(
+                nested
+                for nested in decl.declarations
+                if hasattr(nested, "members")
+                and nested.name not in top_level_names
+            )
+    return classes
 
 
 def _source_hash(filepath: str) -> str:

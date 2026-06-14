@@ -245,6 +245,9 @@ def walk_resolved_calls(nodes):
         for case in getattr(node, "_variant_method_cases", []) or []:
             if len(case) >= 3 and isinstance(case[2], HirFunction):
                 yield case[2]
+        for case in getattr(node, "_type_object_static_method_cases", []) or []:
+            if len(case) >= 2 and isinstance(case[1], HirFunction):
+                yield case[1]
         for case in getattr(node, "_interface_type_object_constructor_cases", []) or []:
             ctor = case.get("ctor") if isinstance(case, dict) else None
             if isinstance(ctor, HirFunction):
@@ -260,6 +263,28 @@ def walk_resolved_classes(nodes, modules_by_name: dict[str, HirModule]):
                 if isinstance(getattr(ref, "resolved_def", None), HirClass):
                     yield ref.resolved_def
         if isinstance(node, HirCall):
+            for case in getattr(node, "_type_object_static_method_cases", []) or []:
+                if len(case) >= 1 and isinstance(case[0], HirClass):
+                    yield case[0]
+                    continue
+                method = case[1] if len(case) >= 2 and isinstance(case[1], HirFunction) else None
+                class_name = None
+                actual_type = case[0] if len(case) >= 1 else None
+                if isinstance(actual_type, HirUnresolvedType):
+                    resolved = getattr(actual_type, "resolved_def", None)
+                    if isinstance(resolved, HirClass):
+                        yield resolved
+                        continue
+                    class_name = actual_type.name
+                if class_name is None and method is not None:
+                    class_name = getattr(method, "_owner_class_name", None)
+                if class_name:
+                    module = modules_by_name.get(getattr(method, "_origin_module_name", None)) if method is not None else None
+                    found = _class_from_module(class_name, module) if module is not None else None
+                    if found is None:
+                        found = _class_from_any_module(class_name, modules_by_name)
+                    if isinstance(found, HirClass):
+                        yield found
             for attr_name in (
                 "_type_alias_constructor_class",
                 "_type_object_constructor_class",

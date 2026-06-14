@@ -120,6 +120,7 @@ class AssignmentLoweringMixin:
                 if isinstance(stmt.value, HirBinOp) and stmt.value.op in ('+', '-') and hasattr(alloc, 'type_hint') and alloc.type_hint == 'ref':
                     self._lower_ref_ptr_arith(stmt, alloc, val)
                     return
+                self._sync_assignment_callable_storage_metadata(alloc, val)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind='var', value=val),
@@ -278,6 +279,7 @@ class AssignmentLoweringMixin:
             alloc = self._assign_target_alloc(target)
             if not alloc:
                 raise NameError(f"Unknown assignment target: {target.name}")
+            self._sync_assignment_callable_storage_metadata(alloc, val)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind='var', value=val),
@@ -333,6 +335,15 @@ class AssignmentLoweringMixin:
             raise TypeError("subscript assignment target is not addressable")
 
         raise TypeError(f"unsupported assignment target: {type(target).__name__}")
+
+    def _sync_assignment_callable_storage_metadata(self, alloc: MirVar, val: MirVar) -> None:
+        alloc.callable_abi = getattr(val, "callable_abi", None)
+        alloc.list_elem_callable_abi = getattr(val, "list_elem_callable_abi", None)
+        alloc.list_elem_tuple_elem_callable_abis = getattr(val, "list_elem_tuple_elem_callable_abis", None)
+        alloc.set_elem_callable_abi = getattr(val, "set_elem_callable_abi", None)
+        alloc.dict_value_callable_abi = getattr(val, "dict_value_callable_abi", None)
+        alloc.dict_value_tuple_elem_callable_abis = getattr(val, "dict_value_tuple_elem_callable_abis", None)
+        alloc.tuple_elem_callable_abis = getattr(val, "tuple_elem_callable_abis", None)
 
     def _is_slice_assignment_target(self, target: HirSubscript) -> bool:
         return isinstance(target.index, HirSlice) or bool(getattr(target, "_slice_value_subscript", False))

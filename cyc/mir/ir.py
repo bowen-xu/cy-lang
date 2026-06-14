@@ -107,6 +107,8 @@ class Opcode(Enum):
     VREF_CONSTRUCT = auto()
     VREF_CALL = auto()
     TYPE_OBJECT_TABLE_DISPATCH = auto()
+    TYPE_OBJECT_STATIC_CALL = auto()
+    TYPE_OBJECT_CONSTRUCTOR_CALL = auto()
     # I/O
     PRINT_STR = auto()
 
@@ -174,6 +176,7 @@ class MirFunction:
     blocks: dict[str, MirBasicBlock] = field(default_factory=dict)
     locals: list[MirVar] = field(default_factory=list)
     attributes: set[str] = field(default_factory=set)
+    is_external_declaration: bool = False
     
     def new_block(self, label: str) -> MirBasicBlock:
         if label in self.blocks:
@@ -199,6 +202,7 @@ class MirGlobalVar:
     symbol: str
     type: Any = None
     callable_abi: str | None = None
+    is_external_declaration: bool = False
 
 
 @dataclass
@@ -223,6 +227,9 @@ class MirTypeObjectConstructorEntry:
     actual_type_id: int
     result_index: int
     constructor_name: str | None = None
+    class_name: str | None = None
+    helper_name: str | None = None
+    arg_types: tuple[Any, ...] = ()
 
 
 @dataclass

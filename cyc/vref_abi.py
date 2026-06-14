@@ -14,6 +14,9 @@ VREF_PROTOCOL_METHOD_NAMES = frozenset({
 })
 
 VREF_WITNESS_DESCRIPTOR_ABI_VERSION = 1
+INTERFACE_ABI_MODULE_MANIFEST_VERSION = 1
+INTERFACE_ABI_MANIFEST_INDEX_SYMBOL = "__cy_interface_abi_manifests"
+INTERFACE_ABI_MANIFEST_COUNT_SYMBOL = "__cy_interface_abi_manifest_count"
 VREF_WITNESS_DESCRIPTOR_INDEX_SYMBOL = "__cy_vref_witness_descriptors"
 VREF_WITNESS_DESCRIPTOR_COUNT_SYMBOL = "__cy_vref_witness_descriptor_count"
 TYPE_OBJECT_STATIC_WITNESS_TABLE_ABI_VERSION = 1
@@ -70,6 +73,20 @@ def type_object_constructor_table_symbol(*, target_name: str, ordinal: int) -> s
     return f"__cy_type_object_constructor_witness_{target}_{ordinal}"
 
 
+def type_object_constructor_argument_key(arg_types) -> str:
+    arg_text = "|".join(repr(arg_type) for arg_type in arg_types)
+    if not arg_text:
+        return "noargs"
+    return f"args_{abi_identity_hash(arg_text):016x}"
+
+
+def type_object_constructor_helper_symbol(*, module_name: str, actual_name: str, arg_key: str) -> str:
+    module = module_abi_symbol_component(module_name)
+    actual = vref_symbol_component(actual_name)
+    args = vref_symbol_component(arg_key or "noargs")
+    return f"__cy_type_object_constructor_box_{module}_{actual}_{args}"
+
+
 def module_vref_witness_descriptor_index_symbol(module_name: str) -> str:
     return f"__cy_module_{module_abi_symbol_component(module_name)}_vref_witness_descriptors"
 
@@ -92,6 +109,18 @@ def module_type_object_constructor_table_index_symbol(module_name: str) -> str:
 
 def module_type_object_constructor_table_count_symbol(module_name: str) -> str:
     return f"__cy_module_{module_abi_symbol_component(module_name)}_type_object_constructor_table_count"
+
+
+def module_interface_abi_manifest_symbol(module_name: str) -> str:
+    return f"__cy_module_{module_abi_symbol_component(module_name)}_interface_abi_manifest"
+
+
+def module_interface_abi_manifest_index_symbol(module_name: str) -> str:
+    return f"__cy_module_{module_abi_symbol_component(module_name)}_interface_abi_manifests"
+
+
+def module_interface_abi_manifest_count_symbol(module_name: str) -> str:
+    return f"__cy_module_{module_abi_symbol_component(module_name)}_interface_abi_manifest_count"
 
 
 def vref_wrapper_symbol(*, actual_name: str, owner_name: str, method_name: str, clean: bool) -> str:

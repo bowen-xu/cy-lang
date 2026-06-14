@@ -2716,6 +2716,97 @@ class CodegenEHTests(unittest.TestCase):
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
 
+    def test_list_callable_local_copy_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply(values: list[callable[[int64], int64]]) -> int64:
+                        copy: list[callable[[int64], int64]] = values
+                        try:
+                            return copy[0](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply([fail])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        fail_ir = ir_function(ir, "fail")
+        apply_ir = ir_function(ir, "apply")
+        self.assertNotIn('__cy_exc_state', fail_ir)
+        self.assertIn('define i64 @"apply"(i8* %"values") personality', apply_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+        self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
+        self.assertNotIn('__cy_exc_state', apply_ir)
+        self.assertNotIn('call_exc_flag', apply_ir)
+        self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+        self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_list_callable_rebind_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply(values: list[callable[[int64], int64]]) -> int64:
+                        copy: list[callable[[int64], int64]] = []
+                        copy = values
+                        try:
+                            return copy[0](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply([fail])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"(i8* %"values") personality', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
     def test_list_callable_slice_preserves_clean_callable_storage(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -3068,6 +3159,201 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
+    def test_dict_callable_value_local_copy_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def consume(values: dict[int64, callable[[int64], int64]], key: int64) -> int64:
+                        copy: dict[int64, callable[[int64], int64]] = values
+                        try:
+                            return copy[key](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return consume({1: fail}, 1)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            consume_ir = ir_function(ir, "consume")
+            main_ir = ir_function(ir, "main")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"consume"(i8* %"values", i64 %"key") personality', consume_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
+            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('call_exc_flag', consume_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            self.assertIn('invoke i64 @"consume"(i8*', main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_dict_callable_value_rebind_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def consume(values: dict[int64, callable[[int64], int64]], key: int64) -> int64:
+                        copy: dict[int64, callable[[int64], int64]] = {0: fail}
+                        copy = values
+                        try:
+                            return copy[key](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return consume({1: fail}, 1)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            consume_ir = ir_function(ir, "consume")
+            main_ir = ir_function(ir, "main")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"consume"(i8* %"values", i64 %"key") personality', consume_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
+            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('call_exc_flag', consume_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            self.assertIn('invoke i64 @"consume"(i8*', main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_list_tuple_callable_rebind_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply(values: list[tuple[callable[[int64], int64], callable[[int64], int64]]], idx: int64) -> int64:
+                        copy: list[tuple[callable[[int64], int64], callable[[int64], int64]]] = []
+                        copy = values
+                        try:
+                            return copy[0][idx](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply([(fail, fail)], 1)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            main_ir = ir_function(ir, "main")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"(i8* %"values", i64 %"idx") personality', apply_ir)
+            self.assertIn('tuple_dyn_case0:', apply_ir)
+            self.assertIn('tuple_dyn_case1:', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            self.assertIn('invoke i64 @"apply"(i8*', main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_dict_tuple_callable_rebind_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply(values: dict[int64, tuple[callable[[int64], int64], callable[[int64], int64]]], idx: int64) -> int64:
+                        copy: dict[int64, tuple[callable[[int64], int64], callable[[int64], int64]]] = {0: (fail, fail)}
+                        copy = values
+                        try:
+                            return copy[1][idx](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply({1: (fail, fail)}, 1)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            main_ir = ir_function(ir, "main")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"(i8* %"values", i64 %"idx") personality', apply_ir)
+            self.assertIn('tuple_dyn_case0:', apply_ir)
+            self.assertIn('tuple_dyn_case1:', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            self.assertIn('invoke i64 @"apply"(i8*', main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
     def test_dict_values_callable_loop_preserves_clean_callable_storage(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -3400,6 +3686,114 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
+    def test_returned_list_tuple_callable_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def make_values() -> list[tuple[callable[[int64], int64], callable[[int64], int64]]]:
+                        pair: tuple[callable[[int64], int64], callable[[int64], int64]] = (fail, fail)
+                        return [pair]
+
+                    def apply(idx: int64) -> int64:
+                        values = make_values()
+                        try:
+                            return values[0][idx](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply(1)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            make_ir = ir_function(ir, "make_values")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i8* @"make_values"()', make_ir)
+            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertIn('define i64 @"apply"(i64 %"idx") personality', apply_ir)
+            self.assertIn('tuple_dyn_case0:', apply_ir)
+            self.assertIn('tuple_dyn_case1:', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_returned_dict_tuple_callable_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def make_values() -> dict[int64, tuple[callable[[int64], int64], callable[[int64], int64]]]:
+                        pair: tuple[callable[[int64], int64], callable[[int64], int64]] = (fail, fail)
+                        return {1: pair}
+
+                    def apply(idx: int64) -> int64:
+                        values = make_values()
+                        try:
+                            return values[1][idx](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply(1)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            make_ir = ir_function(ir, "make_values")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i8* @"make_values"()', make_ir)
+            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertIn('define i64 @"apply"(i64 %"idx") personality', apply_ir)
+            self.assertIn('tuple_dyn_case0:', apply_ir)
+            self.assertIn('tuple_dyn_case1:', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
     def test_tuple_callable_param_uses_clean_callable_storage(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -3510,6 +3904,54 @@ class CodegenEHTests(unittest.TestCase):
 
                     def apply(values: tuple[callable[[int64], int64], callable[[int64], int64]], idx: int64) -> int64:
                         copy: tuple[callable[[int64], int64], callable[[int64], int64]] = values
+                        try:
+                            return copy[idx](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply((fail, fail), 1)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"({{i64 (i8*, i64)*, i8*}, {i64 (i8*, i64)*, i8*}} %"values", i64 %"idx") personality', apply_ir)
+            self.assertIn('tuple_dyn_case0:', apply_ir)
+            self.assertIn('tuple_dyn_case1:', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_tuple_callable_rebind_preserves_clean_callable_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply(values: tuple[callable[[int64], int64], callable[[int64], int64]], idx: int64) -> int64:
+                        copy: tuple[callable[[int64], int64], callable[[int64], int64]] = (fail, fail)
+                        copy = values
                         try:
                             return copy[idx](1)
                         except ValueError:
@@ -4234,6 +4676,541 @@ class CodegenEHTests(unittest.TestCase):
             link_exe(obj_path, exe_path)
             result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
 
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_vref_call_unwinds_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Runner(Protocol):
+                        @interface
+                        def recover(self) -> int64: ...
+
+                    class Impl(Runner):
+                        def recover(self) -> int64:
+                            raise RuntimeError
+                            return 7
+
+                    def handle(runner: vref[Runner]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return runner.recover()
+                        except RuntimeError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        impl = Impl()
+                        runner: vref[Runner] = vref[Runner](impl)
+                        return handle(runner)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"({i8*, {i8**, i8**, i64, i64}*} %"runner") personality', handle_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', handle_ir)
+        self.assertIn('invoke i64 %"vref_fn', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_callable_call_unwinds_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(f: callable[[int64], int64]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return f(1)
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle(fail)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"({i64 (i8*, i64)*, i8*} %"f") personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_callable_list_element_call_unwinds_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: list[callable[[int64], int64]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0](1)
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle([fail])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_callable_list_element_alias_call_unwinds_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: list[callable[[int64], int64]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                f = values[0]
+                                return f(1)
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle([fail])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_callable_list_local_copy_call_unwinds_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: list[callable[[int64], int64]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                copy = values
+                                return copy[0](1)
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle([fail])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertIn('zero_try_0_catch_cleanup_landing:', handle_ir)
+        self.assertIn('call void @"cy_list_free"', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_callable_dict_local_copy_call_unwinds_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, callable[[int64], int64]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                copy = values
+                                return copy[1](1)
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle({1: fail})
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertIn('zero_try_0_catch_cleanup_landing:', handle_ir)
+        self.assertIn('call void @"cy_dict_free"', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_callable_tuple_local_copy_call_unwinds_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: tuple[callable[[int64], int64]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                copy = values
+                                return copy[0](1)
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle((fail,))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"({{i64 (i8*, i64)*, i8*}} %"values") personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertIn('zero_try_0_catch_cleanup_landing:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_callable_alias_call_unwinds_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(f: callable[[int64], int64]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                g = f
+                                return g(1)
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle(fail)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"({i64 (i8*, i64)*, i8*} %"f") personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_static_callable_alias_uses_precise_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle() -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                g: callable[[int64], int64] = fail
+                                return g(1)
+                        except RuntimeError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"() personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_static_callable_list_uses_precise_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle() -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                values: list[callable[[int64], int64]] = [fail]
+                                return values[0](1)
+                        except RuntimeError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"() personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_callable_alias_assignment_in_if_branches_unwinds_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(f: callable[[int64], int64], flag: bool) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                g = f
+                                if flag:
+                                    g = f
+                                else:
+                                    g = f
+                                return g(1)
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle(fail, True)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"({i64 (i8*, i64)*, i8*} %"f", i1 %"flag") personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_callable_alias_if_branch_var_decl_call_uses_clean_gate(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(f: callable[[int64], int64], flag: bool) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                g = f
+                                if flag:
+                                    g = f
+                                else:
+                                    g = f
+                                value = g(1)
+                                return value
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle(fail, True)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"({i64 (i8*, i64)*, i8*} %"f", i1 %"flag") personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_class_vref_clean_slot_to_clean_tuple_callable_storage_uses_clean_callable_value(self):
@@ -5523,6 +6500,547 @@ class CodegenEHTests(unittest.TestCase):
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
 
+    def test_try_function_with_list_vref_dynamic_index_uses_clean_indirect_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Base:
+                        def __init__(self):
+                            pass
+
+                        @interface
+                        def fail(self) -> int64:
+                            raise ValueError
+                            return 0
+
+                    def dyn_slot(items: list[vref[Base]], idx: int64) -> int64:
+                        try:
+                            return items[idx].fail()
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        p: ref[Base] = new Base()
+                        item: vref[Base] = vref[Base](p)
+                        return dyn_slot([item, item], 1)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        dyn_ir = ir_function(ir, "dyn_slot")
+        self.assertIn('define i64 @"dyn_slot"(i8* %"items", i64 %"idx") personality', dyn_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('call_exc_flag', dyn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_try_function_with_returned_list_vref_local_uses_clean_indirect_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Base:
+                        def __init__(self):
+                            pass
+
+                        @interface
+                        def fail(self) -> int64:
+                            raise ValueError
+                            return 0
+
+                    def make_items(p: ref[Base]) -> list[vref[Base]]:
+                        item: vref[Base] = vref[Base](p)
+                        return [item, item]
+
+                    def dyn_slot(p: ref[Base], idx: int64) -> int64:
+                        try:
+                            items: list[vref[Base]] = make_items(p)
+                            return items[idx].fail()
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        p: ref[Base] = new Base()
+                        return dyn_slot(p, 1)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        make_ir = ir_function(ir, "make_items")
+        dyn_ir = ir_function(ir, "dyn_slot")
+        self.assertIn('define i8* @"make_items"({i64}* %"p")', make_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', make_ir)
+        self.assertIn('define i64 @"dyn_slot"({i64}* %"p", i64 %"idx") personality', dyn_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('call_exc_flag', dyn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_try_function_with_dict_vref_value_uses_clean_indirect_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Base:
+                        def __init__(self):
+                            pass
+
+                        @interface
+                        def fail(self) -> int64:
+                            raise ValueError
+                            return 0
+
+                    def dyn_slot(items: dict[int64, vref[Base]], key: int64) -> int64:
+                        try:
+                            return items[key].fail()
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        p: ref[Base] = new Base()
+                        item: vref[Base] = vref[Base](p)
+                        return dyn_slot({1: item}, 1)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        dyn_ir = ir_function(ir, "dyn_slot")
+        self.assertIn('define i64 @"dyn_slot"(i8* %"items", i64 %"key") personality', dyn_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('call_exc_flag', dyn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_try_function_with_returned_dict_vref_value_uses_clean_indirect_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Base:
+                        def __init__(self):
+                            pass
+
+                        @interface
+                        def fail(self) -> int64:
+                            raise ValueError
+                            return 0
+
+                    def make_items(p: ref[Base]) -> dict[int64, vref[Base]]:
+                        item: vref[Base] = vref[Base](p)
+                        return {1: item}
+
+                    def dyn_slot(p: ref[Base], key: int64) -> int64:
+                        try:
+                            items: dict[int64, vref[Base]] = make_items(p)
+                            return items[key].fail()
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        p: ref[Base] = new Base()
+                        return dyn_slot(p, 1)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        make_ir = ir_function(ir, "make_items")
+        dyn_ir = ir_function(ir, "dyn_slot")
+        self.assertIn('define i8* @"make_items"({i64}* %"p")', make_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', make_ir)
+        self.assertIn('define i64 @"dyn_slot"({i64}* %"p", i64 %"key") personality', dyn_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('call_exc_flag', dyn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_try_function_with_list_vref_loop_target_uses_clean_indirect_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Base:
+                        def __init__(self):
+                            pass
+
+                        @interface
+                        def fail(self) -> int64:
+                            raise ValueError
+                            return 0
+
+                    def dyn_loop(items: list[vref[Base]]) -> int64:
+                        try:
+                            for item in items:
+                                return item.fail()
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        p: ref[Base] = new Base()
+                        item: vref[Base] = vref[Base](p)
+                        return dyn_loop([item])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        dyn_ir = ir_function(ir, "dyn_loop")
+        self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('call_exc_flag', dyn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_try_function_with_dict_vref_values_loop_target_uses_clean_indirect_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Base:
+                        def __init__(self):
+                            pass
+
+                        @interface
+                        def fail(self) -> int64:
+                            raise ValueError
+                            return 0
+
+                    def dyn_loop(items: dict[int64, vref[Base]]) -> int64:
+                        try:
+                            for item in items.values():
+                                return item.fail()
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        p: ref[Base] = new Base()
+                        item: vref[Base] = vref[Base](p)
+                        return dyn_loop({1: item})
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        dyn_ir = ir_function(ir, "dyn_loop")
+        self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('call_exc_flag', dyn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_try_function_with_list_vref_enumerate_target_uses_clean_indirect_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Base:
+                        def __init__(self):
+                            pass
+
+                        @interface
+                        def fail(self) -> int64:
+                            raise ValueError
+                            return 0
+
+                    def dyn_loop(items: list[vref[Base]]) -> int64:
+                        try:
+                            for idx, item in enumerate(items):
+                                return item.fail()
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        p: ref[Base] = new Base()
+                        item: vref[Base] = vref[Base](p)
+                        return dyn_loop([item])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        dyn_ir = ir_function(ir, "dyn_loop")
+        self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('call_exc_flag', dyn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_try_function_with_dict_vref_items_loop_target_uses_clean_indirect_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Base:
+                        def __init__(self):
+                            pass
+
+                        @interface
+                        def fail(self) -> int64:
+                            raise ValueError
+                            return 0
+
+                    def dyn_loop(items: dict[int64, vref[Base]]) -> int64:
+                        try:
+                            for key, item in items.items():
+                                return item.fail()
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        p: ref[Base] = new Base()
+                        item: vref[Base] = vref[Base](p)
+                        return dyn_loop({1: item})
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        dyn_ir = ir_function(ir, "dyn_loop")
+        self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('call_exc_flag', dyn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_try_function_with_saved_list_vref_iterator_uses_clean_indirect_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Base:
+                        def __init__(self):
+                            pass
+
+                        @interface
+                        def fail(self) -> int64:
+                            raise ValueError
+                            return 0
+
+                    def dyn_loop(items: list[vref[Base]]) -> int64:
+                        it = iter(items)
+                        try:
+                            for item in it:
+                                return item.fail()
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        p: ref[Base] = new Base()
+                        item: vref[Base] = vref[Base](p)
+                        return dyn_loop([item])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        dyn_ir = ir_function(ir, "dyn_loop")
+        self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('call_exc_flag', dyn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_try_function_with_saved_dict_vref_values_iterator_uses_clean_indirect_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Base:
+                        def __init__(self):
+                            pass
+
+                        @interface
+                        def fail(self) -> int64:
+                            raise ValueError
+                            return 0
+
+                    def dyn_loop(items: dict[int64, vref[Base]]) -> int64:
+                        it = iter(items.values())
+                        try:
+                            for item in it:
+                                return item.fail()
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        p: ref[Base] = new Base()
+                        item: vref[Base] = vref[Base](p)
+                        return dyn_loop({1: item})
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        dyn_ir = ir_function(ir, "dyn_loop")
+        self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('call_exc_flag', dyn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_try_function_with_saved_dict_vref_items_iterator_uses_clean_indirect_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Base:
+                        def __init__(self):
+                            pass
+
+                        @interface
+                        def fail(self) -> int64:
+                            raise ValueError
+                            return 0
+
+                    def dyn_loop(items: dict[int64, vref[Base]]) -> int64:
+                        it = iter(items.items())
+                        try:
+                            for key, item in it:
+                                return item.fail()
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        p: ref[Base] = new Base()
+                        item: vref[Base] = vref[Base](p)
+                        return dyn_loop({1: item})
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        dyn_ir = ir_function(ir, "dyn_loop")
+        self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('call_exc_flag', dyn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
     def test_try_function_with_returned_tuple_vref_local_uses_clean_indirect_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -6596,7 +8114,7 @@ class CodegenEHTests(unittest.TestCase):
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_try_function_with_cleanup_new_ref_vref_field_dynamic_call_stays_explicit(self):
+    def test_try_function_with_cleanup_new_ref_vref_field_dynamic_call_uses_clean_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -6627,17 +8145,92 @@ class CodegenEHTests(unittest.TestCase):
                         except ValueError:
                             return 42
                         return 0
+
+                    def main() -> int64:
+                        p: ref[Impl] = new Impl()
+                        return dyn_slot(p)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
 
         dyn_ir = ir_function(ir, "dyn_slot")
-        self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
-        self.assertIn('call i64 %"vref_fn"', dyn_ir)
-        self.assertIn("call_exc_flag", dyn_ir)
-        self.assertNotIn('invoke i64 %"vref_fn', dyn_ir)
-        self.assertNotIn('define i64 @"dyn_slot"({i64}* %"p") personality', dyn_ir)
+        self.assertIn('define i64 @"dyn_slot"({i64}* %"p") personality', dyn_ir)
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn("call_exc_flag", dyn_ir)
         llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_try_function_with_throwing_ctor_new_ref_vref_field_dynamic_call_uses_clean_invoke(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Runner:
+                        @interface
+                        def run(self) -> int64:
+                            return 0
+
+                    class Impl(Runner):
+                        def run(self) -> int64:
+                            raise ValueError("method")
+                            return 0
+
+                    class Box:
+                        item: vref[Runner]
+
+                        def __init__(self, item: vref[Runner], fail_ctor: bool):
+                            if fail_ctor:
+                                raise ValueError("ctor")
+                            self.item = item
+
+                    def dyn_slot(p: ref[Impl], fail_ctor: bool) -> int64:
+                        try:
+                            return new Box(vref[Runner](p), fail_ctor)().item.run()
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        p: ref[Impl] = new Impl()
+                        return dyn_slot(p, False) + dyn_slot(p, True)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        dyn_ir = ir_function(ir, "dyn_slot")
+        box_init_ir = ir_function(ir, "Box____init__")
+        self.assertIn('define i64 @"dyn_slot"({i64}* %"p", i1 %"fail_ctor") personality', dyn_ir)
+        self.assertIn('define void @"Box____init__"({{i8*, {i8**, i8**, i64, i64}*}}* %"self", {i8*, {i8**, i8**, i64, i64}*} %"item", i1 %"fail_ctor")', box_init_ir)
+        self.assertIn('call void @"__cy_throw_ValueError_', box_init_ir)
+        self.assertIn('invoke void @"Box____init__"', dyn_ir)
+        self.assertIn('unwind label %"payload_ctor_cleanup_landing"', dyn_ir)
+        self.assertIn('payload_ctor_cleanup_landing:', dyn_ir)
+        self.assertIn('call void @"cy_dealloc"', dyn_ir)
+        self.assertIn('invoke void @"cy_throw"', dyn_ir)
+        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
+        self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn("call_exc_flag", dyn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 84)
 
     def test_new_ref_vref_field_dynamic_call_with_owned_local_uses_cleanup_landing(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

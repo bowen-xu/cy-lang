@@ -5,11 +5,115 @@ import unittest
 
 from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError
+from cyc.interface_abi import collect_interface_abi_manifests
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.ref_model_helpers import ROOT, compile_source
 
 
 class ReflectionIntegrationTests(unittest.TestCase):
+    def test_support_link_can_link_dependency_ir_module(self):
+        main_ir = '''
+declare i64 @"dep_value"()
+
+define i64 @"main"() {
+entry:
+  %"value" = call i64 @"dep_value"()
+  ret i64 %"value"
+}
+'''
+        dependency_ir = '''
+define i64 @"dep_value"() {
+entry:
+  ret i64 73
+}
+'''
+
+        linked = link_support_into_module(main_ir, dependency_ir_modules=[dependency_ir])
+        self.assertEqual(jit_execute(linked, "dependency_ir_module"), 73)
+
+    def _dependency_static_type_object_ir(self):
+        main_ir = '''
+define i64 @"A__version"(i64 %"x") {
+entry:
+  %"result" = add i64 %"x", 1
+  ret i64 %"result"
+}
+
+define i64 @"call_version"(i64 %"type_id", i64 %"x") {
+entry:
+  %"table" = load {i64, i64, i64, i64, i8*}, {i64, i64, i64, i64, i8*}* @"__cy_type_object_static_witness_Versioned_version_0"
+  %"entry_count" = extractvalue {i64, i64, i64, i64, i8*} %"table", 3
+  %"entries_raw" = extractvalue {i64, i64, i64, i64, i8*} %"table", 4
+  %"entries" = bitcast i8* %"entries_raw" to {i64, i8*}*
+  br label %"scan"
+scan:
+  %"index" = phi i64 [0, %"entry"], [%"next_index", %"next"]
+  %"has_entry" = icmp ult i64 %"index", %"entry_count"
+  br i1 %"has_entry", label %"check", label %"missing"
+check:
+  %"entry_ptr" = getelementptr {i64, i8*}, {i64, i8*}* %"entries", i64 %"index"
+  %"entry_value" = load {i64, i8*}, {i64, i8*}* %"entry_ptr"
+  %"actual_type_id" = extractvalue {i64, i8*} %"entry_value", 0
+  %"function_raw" = extractvalue {i64, i8*} %"entry_value", 1
+  %"match" = icmp eq i64 %"type_id", %"actual_type_id"
+  br i1 %"match", label %"call", label %"next"
+next:
+  %"next_index" = add i64 %"index", 1
+  br label %"scan"
+call:
+  %"fn" = bitcast i8* %"function_raw" to i64 (i64)*
+  %"result" = call i64 %"fn"(i64 %"x")
+  ret i64 %"result"
+missing:
+  ret i64 -1
+}
+
+define i64 @"main"() {
+entry:
+  %"result" = call i64 @"call_version"(i64 202, i64 5)
+  ret i64 %"result"
+}
+
+@"__cy_type_object_static_witness_Versioned_version_0_entries" = internal constant [1 x {i64, i8*}] [{i64, i8*} {i64 101, i8* bitcast (i64 (i64)* @"A__version" to i8*)}]
+@"__cy_type_object_static_witness_Versioned_version_0" = internal constant {i64, i64, i64, i64, i8*} {i64 1, i64 11, i64 12, i64 1, i8* bitcast ([1 x {i64, i8*}]* @"__cy_type_object_static_witness_Versioned_version_0_entries" to i8*)}
+@"__cy_module_main_type_object_static_witness_tables" = constant [1 x {i64, i64, i64, i64, i8*}*] [{i64, i64, i64, i64, i8*}* @"__cy_type_object_static_witness_Versioned_version_0"]
+@"__cy_module_main_interface_abi_manifest" = constant {i64, i64, i64, i8*, i64, i8*, i64, i8*} {i64 1, i64 1, i64 0, i8* null, i64 1, i8* bitcast ([1 x {i64, i64, i64, i64, i8*}*]* @"__cy_module_main_type_object_static_witness_tables" to i8*), i64 0, i8* null}
+'''
+        dependency_ir = '''
+define i64 @"B__version"(i64 %"x") {
+entry:
+  %"result" = add i64 %"x", 7
+  ret i64 %"result"
+}
+
+@"__cy_type_object_static_witness_DepVersioned_version_0_entries" = internal constant [1 x {i64, i8*}] [{i64, i8*} {i64 202, i8* bitcast (i64 (i64)* @"B__version" to i8*)}]
+@"__cy_type_object_static_witness_DepVersioned_version_0" = internal constant {i64, i64, i64, i64, i8*} {i64 1, i64 11, i64 12, i64 1, i8* bitcast ([1 x {i64, i8*}]* @"__cy_type_object_static_witness_DepVersioned_version_0_entries" to i8*)}
+@"__cy_module_dep_type_object_static_witness_tables" = constant [1 x {i64, i64, i64, i64, i8*}*] [{i64, i64, i64, i64, i8*}* @"__cy_type_object_static_witness_DepVersioned_version_0"]
+@"__cy_module_dep_interface_abi_manifest" = constant {i64, i64, i64, i8*, i64, i8*, i64, i8*} {i64 1, i64 2, i64 0, i8* null, i64 1, i8* bitcast ([1 x {i64, i64, i64, i64, i8*}*]* @"__cy_module_dep_type_object_static_witness_tables" to i8*), i64 0, i8* null}
+'''
+        return main_ir, dependency_ir
+
+    def test_support_link_materializes_dependency_static_type_object_entries(self):
+        main_ir, dependency_ir = self._dependency_static_type_object_ir()
+        linked = link_support_into_module(main_ir, dependency_ir_modules=[dependency_ir])
+        self.assertEqual(jit_execute(linked, "dependency_static_type_object_entries"), 12)
+
+    def test_support_link_does_not_materialize_abi_only_static_type_object_entries(self):
+        main_ir, dependency_ir = self._dependency_static_type_object_ir()
+        linked = link_support_into_module(main_ir, interface_abi_ir_modules=[dependency_ir])
+        self.assertEqual(jit_execute(linked, "abi_only_static_type_object_entries"), -1)
+
+    def test_support_link_materializes_linkable_sidecar_static_type_object_entries(self):
+        main_ir, dependency_ir = self._dependency_static_type_object_ir()
+        linked = link_support_into_module(
+            main_ir,
+            linkable_interface_abi_ir_modules=[dependency_ir],
+        )
+
+        self.assertIn('declare i64 @B__version(i64)', linked)
+        self.assertIn('{ i64, ptr } { i64 202, ptr @B__version }', linked)
+        self.assertIn('i64 2, ptr @__cy_type_object_static_witness_Versioned_version_0_entries', linked)
+
     def test_static_isinstance_accepts_subclass_as_base(self):
         module, ir = compile_source("""
             class Base:
@@ -211,7 +315,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                 return first + call(t)
         """)
 
-        self.assertIn("type_object_static_case", ir)
+        self.assertIn("type_object_static_call_fn", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_protocol_type_object_static_dispatch"), 7)
 
@@ -244,7 +348,9 @@ class ReflectionIntegrationTests(unittest.TestCase):
 
         self.assertIn("__cy_type_object_static_witness_Versioned_version_0", ir)
         self.assertIn("type_object_dispatch_entries_raw", ir)
-        self.assertIn("type_object_dispatch_entry0_type", ir)
+        self.assertIn("type_object_dispatch_entry_count", ir)
+        self.assertIn("type_object_dispatch_entry_type", ir)
+        self.assertIn("type_object_dispatch_entry_function", ir)
         self.assertRegex(ir, r'bitcast i8\* %"type_object_dispatch_entries_raw" to \{i64, i8\*\}\*')
         self.assertRegex(
             ir,
@@ -260,14 +366,61 @@ class ReflectionIntegrationTests(unittest.TestCase):
             r'\(\[2 x \{i64, i8\*\}\]\* @"__cy_type_object_static_witness_Versioned_version_0_entries" to i8\*\)\}',
         )
         self.assertIn('@"__cy_type_object_static_witness_table_count" = internal constant i64 1', ir)
+        self.assertIn('@"__cy_module_case_type_object_static_witness_table_count" = constant i64 1', ir)
         self.assertRegex(
             ir,
             r'@"__cy_type_object_static_witness_tables" = internal constant '
             r'\[1 x \{i64, i64, i64, i64, i8\*\}\*\] \['
             r'\{i64, i64, i64, i64, i8\*\}\* @"__cy_type_object_static_witness_Versioned_version_0"\]',
         )
+        self.assertRegex(
+            ir,
+            r'@"__cy_module_case_type_object_static_witness_tables" = constant '
+            r'\[1 x \{i64, i64, i64, i64, i8\*\}\*\] \['
+            r'\{i64, i64, i64, i64, i8\*\}\* @"__cy_type_object_static_witness_Versioned_version_0"\]',
+        )
+        self.assertRegex(
+            ir,
+            r'@"__cy_module_case_interface_abi_manifest" = constant '
+            r'\{i64, i64, i64, i8\*, i64, i8\*, i64, i8\*\} '
+            r'\{i64 1, i64 \d+, i64 0, i8\* null, i64 1, i8\* bitcast '
+            r'\(\[1 x \{i64, i64, i64, i64, i8\*\}\*\]\* @"__cy_module_case_type_object_static_witness_tables" to i8\*\), '
+            r'i64 0, i8\* null\}',
+        )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "soft_interface_type_object_static_dispatch"), 7)
+
+    def test_type_object_static_witness_direct_call_passes_closed_args(self):
+        module, ir = compile_source("""
+            class Scaler:
+                @staticmethod
+                @interface
+                def bump(x: int64) -> int64: ...
+
+            class Dog:
+                @staticmethod
+                def bump(x: int64) -> int64:
+                    return x + 3
+
+            class Cat:
+                @staticmethod
+                def bump(x: int64) -> int64:
+                    return x + 4
+
+            def call(t: type[Scaler], x: int64) -> int64:
+                return t.bump(x)
+
+            def main() -> int64:
+                t: type[Scaler] = Dog
+                first = call(t, 4)
+                t = Cat
+                return first + call(t, 5)
+        """)
+
+        self.assertIn("type_object_static_call_fn", ir)
+        self.assertRegex(ir, r'bitcast i8\* %"type_object_dispatch_entry_function" to i64 \(i64\)\*')
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "type_object_static_witness_direct_call_args"), 16)
 
     def test_imported_type_object_static_dispatch_sees_hidden_actual_class(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -306,7 +459,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                     f.write(textwrap.dedent(source).lstrip())
             ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("type_object_static_case", ir)
+        self.assertIn("type_object_static_call_fn", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "imported_type_object_static_dispatch"), 13)
 
@@ -351,7 +504,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                     f.write(textwrap.dedent(source).lstrip())
             ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("interface_type_ctor_case", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "imported_type_object_dynamic_construction"), 19)
 
@@ -403,7 +556,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                     f.write(textwrap.dedent(source).lstrip())
             ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("interface_type_ctor_case", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "transitive_imported_type_object_dynamic_construction"), 41)
 
@@ -455,7 +608,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                     f.write(textwrap.dedent(source).lstrip())
             ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("interface_type_ctor_case", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "namespace_imported_type_object_dynamic_construction"), 43)
 
@@ -496,7 +649,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                     f.write(textwrap.dedent(source).lstrip())
             ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("type_object_static_case", ir)
+        self.assertIn("type_object_static_call_fn", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "imported_hard_protocol_type_object_static_dispatch"), 17)
 
@@ -539,7 +692,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                     f.write(textwrap.dedent(source).lstrip())
             ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("interface_type_ctor_case", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
         self.assertNotIn("Speaker_ctor", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "imported_hard_protocol_type_object_dynamic_construction"), 29)
@@ -592,7 +745,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                     f.write(textwrap.dedent(source).lstrip())
             ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("type_object_static_case", ir)
+        self.assertIn("type_object_static_call_fn", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "imported_constrained_type_object_static_dispatch"), 21)
 
@@ -644,7 +797,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                     f.write(textwrap.dedent(source).lstrip())
             ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("interface_type_ctor_case", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
         self.assertNotIn("StrBox_ctor", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "imported_constrained_type_object_dynamic_construction"), 33)
@@ -697,7 +850,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                     f.write(textwrap.dedent(source).lstrip())
             ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("type_object_static_case", ir)
+        self.assertIn("type_object_static_call_fn", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "imported_constrained_hard_protocol_type_object_static_dispatch"), 23)
 
@@ -745,7 +898,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                     f.write(textwrap.dedent(source).lstrip())
             ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("type_object_static_case", ir)
+        self.assertIn("type_object_static_call_fn", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "transitive_imported_type_object_static_dispatch"), 31)
 
@@ -793,7 +946,7 @@ class ReflectionIntegrationTests(unittest.TestCase):
                     f.write(textwrap.dedent(source).lstrip())
             ir = compile_file(os.path.join(tmpdir, "main.cy"), search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("type_object_static_case", ir)
+        self.assertIn("type_object_static_call_fn", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "namespace_imported_type_object_static_dispatch"), 37)
 
@@ -988,19 +1141,28 @@ class ReflectionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn("interface_type_ctor_case", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
         self.assertIn("__cy_type_object_constructor_witness_Speaker_0", ir)
         self.assertIn("type_object_dispatch_entries_raw", ir)
-        self.assertIn("type_object_dispatch_entry0_type", ir)
+        self.assertIn("type_object_dispatch_entry_count", ir)
+        self.assertIn("type_object_dispatch_entry_type", ir)
+        self.assertIn("type_object_dispatch_entry_result_index", ir)
+        self.assertIn("type_object_dispatch_entry_constructor", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
+        self.assertIn("type_object_ctor_variant_tag", ir)
+        self.assertRegex(ir, r'bitcast i8\* %"type_object_dispatch_entry_constructor" to void \(i64\*, i8\*, i64\)\*')
         self.assertRegex(ir, r'bitcast i8\* %"type_object_dispatch_entries_raw" to \{i64, i64, i8\*\}\*')
         self.assertRegex(
             ir,
             r'@"__cy_type_object_constructor_witness_Speaker_0_entries" = internal constant '
             r'\[2 x \{i64, i64, i8\*\}\] \['
             r'\{i64, i64, i8\*\} \{i64 -?\d+, i64 0, i8\* bitcast '
-            r'\(void \(\{i64\}\*\)\* @"Dog____init__" to i8\*\)\}, '
-            r'\{i64, i64, i8\*\} \{i64 -?\d+, i64 1, i8\* null\}\]',
+            r'\(void \(i64\*, i8\*, i64\)\* @"__cy_type_object_constructor_box_case_Dog_noargs" to i8\*\)\}, '
+            r'\{i64, i64, i8\*\} \{i64 -?\d+, i64 1, i8\* bitcast '
+            r'\(void \(i64\*, i8\*, i64\)\* @"__cy_type_object_constructor_box_case_Speaker_noargs" to i8\*\)\}\]',
         )
+        self.assertIn('define void @"__cy_type_object_constructor_box_case_Dog_noargs"', ir)
+        self.assertNotIn('define internal void @"__cy_type_object_constructor_box_case_Dog_noargs"', ir)
         self.assertRegex(
             ir,
             r'@"__cy_type_object_constructor_witness_Speaker_0" = internal constant '
@@ -1008,14 +1170,182 @@ class ReflectionIntegrationTests(unittest.TestCase):
             r'\(\[2 x \{i64, i64, i8\*\}\]\* @"__cy_type_object_constructor_witness_Speaker_0_entries" to i8\*\)\}',
         )
         self.assertIn('@"__cy_type_object_constructor_table_count" = internal constant i64 1', ir)
+        self.assertIn('@"__cy_module_case_type_object_constructor_table_count" = constant i64 1', ir)
         self.assertRegex(
             ir,
             r'@"__cy_type_object_constructor_tables" = internal constant '
             r'\[1 x \{i64, i64, i64, i64, i8\*\}\*\] \['
             r'\{i64, i64, i64, i64, i8\*\}\* @"__cy_type_object_constructor_witness_Speaker_0"\]',
         )
+        self.assertRegex(
+            ir,
+            r'@"__cy_module_case_type_object_constructor_tables" = constant '
+            r'\[1 x \{i64, i64, i64, i64, i8\*\}\*\] \['
+            r'\{i64, i64, i64, i64, i8\*\}\* @"__cy_type_object_constructor_witness_Speaker_0"\]',
+        )
+        self.assertRegex(
+            ir,
+            r'@"__cy_module_case_interface_abi_manifest" = constant '
+            r'\{i64, i64, i64, i8\*, i64, i8\*, i64, i8\*\} '
+            r'\{i64 1, i64 \d+, i64 0, i8\* null, i64 0, i8\* null, i64 1, i8\* bitcast '
+            r'\(\[1 x \{i64, i64, i64, i64, i8\*\}\*\]\* @"__cy_module_case_type_object_constructor_tables" to i8\*\)\}',
+        )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "interface_type_object_dynamic_construct"), 3)
+
+    def test_repeated_interface_type_object_constructors_share_boxed_helper_identity(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog(Speaker):
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 3
+
+            def make_a(t: type[Speaker]):
+                return t()
+
+            def make_b(t: type[Speaker]):
+                return t()
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                a = make_a(t)
+                b = make_b(t)
+                return 0
+        """)
+        collection = collect_interface_abi_manifests([ir])
+
+        self.assertEqual(collection.constructor_count, 2)
+        self.assertEqual(len(collection.merged_constructor_tables), 1)
+        helpers = [
+            entry.boxed_constructor_helper_symbol
+            for entry in collection.merged_constructor_tables[0].entries
+        ]
+        self.assertIn("__cy_type_object_constructor_box_case_Dog_noargs", helpers)
+        self.assertIn("__cy_type_object_constructor_box_case_Speaker_noargs", helpers)
+
+    def test_interface_abi_manifest_indexes_vref_static_and_constructor_tables(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Versioned:
+                @staticmethod
+                @interface
+                def version() -> int64: ...
+
+            class Dog:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 3
+
+                @staticmethod
+                def version() -> int64:
+                    return 5
+
+            def speak_dyn(speaker: vref[Speaker]) -> int64:
+                return speaker.speak()
+
+            def version_dyn(t: type[Versioned]) -> int64:
+                return t.version()
+
+            def make_dyn(t: type[Speaker]) -> variant[Dog, Speaker]:
+                return t()
+
+            def main() -> int64:
+                speaker_type: type[Speaker] = Dog
+                versioned_type: type[Versioned] = Dog
+                made = make_dyn(speaker_type)
+                total = speak_dyn(vref[Speaker](Dog())) + version_dyn(versioned_type)
+                if isinstance(made, Dog):
+                    total = total + made.speak()
+                return total
+        """)
+
+        self.assertIn('@"__cy_module_case_vref_witness_descriptor_count" = constant i64 1', ir)
+        self.assertIn('@"__cy_module_case_type_object_static_witness_table_count" = constant i64 1', ir)
+        self.assertIn('@"__cy_module_case_type_object_constructor_table_count" = constant i64 1', ir)
+        self.assertRegex(
+            ir,
+            r'@"__cy_module_case_interface_abi_manifest" = constant '
+            r'\{i64, i64, i64, i8\*, i64, i8\*, i64, i8\*\} '
+            r'\{i64 1, i64 \d+, i64 1, i8\* bitcast '
+            r'\(\[1 x \{i64, i64, i64, i8\*\*, i8\*\*\}\*\]\* @"__cy_module_case_vref_witness_descriptors" to i8\*\), '
+            r'i64 1, i8\* bitcast '
+            r'\(\[1 x \{i64, i64, i64, i64, i8\*\}\*\]\* @"__cy_module_case_type_object_static_witness_tables" to i8\*\), '
+            r'i64 1, i8\* bitcast '
+            r'\(\[1 x \{i64, i64, i64, i64, i8\*\}\*\]\* @"__cy_module_case_type_object_constructor_tables" to i8\*\)\}',
+        )
+        self.assertIn('@"__cy_interface_abi_manifest_count" = internal constant i64 1', ir)
+        self.assertIn('@"__cy_module_case_interface_abi_manifest_count" = constant i64 1', ir)
+        self.assertRegex(
+            ir,
+            r'@"__cy_interface_abi_manifests" = internal constant '
+            r'\[1 x \{i64, i64, i64, i8\*, i64, i8\*, i64, i8\*\}\*\] '
+            r'\[\{i64, i64, i64, i8\*, i64, i8\*, i64, i8\*\}\* @"__cy_module_case_interface_abi_manifest"\]',
+        )
+        self.assertRegex(
+            ir,
+            r'@"__cy_module_case_interface_abi_manifests" = constant '
+            r'\[1 x \{i64, i64, i64, i8\*, i64, i8\*, i64, i8\*\}\*\] '
+            r'\[\{i64, i64, i64, i8\*, i64, i8\*, i64, i8\*\}\* @"__cy_module_case_interface_abi_manifest"\]',
+        )
+        collection = collect_interface_abi_manifests([ir])
+        self.assertEqual(len(collection.manifests), 1)
+        self.assertEqual(collection.vref_count, 1)
+        self.assertEqual(collection.static_count, 1)
+        self.assertEqual(collection.constructor_count, 1)
+        self.assertEqual(collection.manifests[0].module_component, "case")
+        self.assertEqual(collection.vref_descriptors, ("__cy_vtable_Dog_as_Speaker_descriptor",))
+        self.assertEqual(collection.static_tables, ("__cy_type_object_static_witness_Versioned_version_0",))
+        self.assertEqual(collection.constructor_tables, ("__cy_type_object_constructor_witness_Speaker_0",))
+        self.assertEqual(collection.vref_descriptor_headers[0].slot_count, 1)
+        self.assertGreater(collection.vref_descriptor_headers[0].actual_type_id, 0)
+        self.assertEqual(collection.static_table_headers[0].entry_count, 1)
+        self.assertGreater(collection.static_table_headers[0].member_key_hash, 0)
+        self.assertEqual(collection.constructor_table_headers[0].entry_count, 2)
+        self.assertEqual(collection.constructor_table_headers[0].member_key_hash, 0)
+        self.assertEqual(len(collection.merged_static_tables), 1)
+        self.assertEqual(
+            collection.merged_static_tables[0].target_key_hash,
+            collection.static_table_headers[0].target_key_hash,
+        )
+        self.assertEqual(
+            collection.merged_static_tables[0].member_key_hash,
+            collection.static_table_headers[0].member_key_hash,
+        )
+        self.assertEqual(len(collection.merged_static_tables[0].entries), 1)
+        self.assertEqual(len(collection.merged_constructor_tables), 1)
+        self.assertEqual(
+            collection.merged_constructor_tables[0].target_key_hash,
+            collection.constructor_table_headers[0].target_key_hash,
+        )
+        self.assertEqual(len(collection.merged_constructor_tables[0].entries), 2)
+        self.assertEqual(len(collection.static_entries), 1)
+        self.assertTrue(collection.static_entries[0].function_symbol.startswith("Dog__version"))
+        self.assertEqual(len(collection.constructor_entries), 2)
+        constructor_symbols = [
+            entry.boxed_constructor_helper_symbol
+            for entry in collection.constructor_entries
+        ]
+        self.assertTrue(constructor_symbols[0].startswith("__cy_type_object_constructor_box_"))
+        self.assertEqual(constructor_symbols[0], "__cy_type_object_constructor_box_case_Dog_noargs")
+        self.assertTrue(constructor_symbols[1].startswith("__cy_type_object_constructor_box_"))
+        self.assertEqual(constructor_symbols[1], "__cy_type_object_constructor_box_case_Speaker_noargs")
+        self.assertEqual(
+            [entry.result_index for entry in collection.constructor_entries],
+            [0, 1],
+        )
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "interface_abi_manifest_combined"), 11)
 
     def test_static_class_type_object_value_can_construct_objects(self):
         module, ir = compile_source("""
