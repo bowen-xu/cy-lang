@@ -231,7 +231,10 @@ class AssignmentLoweringMixin:
         ctor_class = self._constructor_class_for_call(stmt.value)
         if ctor_class is None:
             return False
-        target_type = self._canonical_type(getattr(stmt.target, "resolved_type", None))
+        target_hint = getattr(stmt.target, "resolved_type", None)
+        if self._class_name_from_type(target_hint) is None and isinstance(stmt.target, HirAttr):
+            target_hint = self._class_field_type_for_attr(stmt.target)
+        target_type = self._canonical_type(target_hint)
         if not isinstance(target_type, HirUnresolvedType) or target_type.name != ctor_class.name:
             return False
 
@@ -407,6 +410,43 @@ class AssignmentLoweringMixin:
                 }),
             ))
             return
+        if isinstance(self._canonical_type(typ), HirDictType):
+            value_var = self._current_func.new_var("dict_cleanup")
+            value_var.type = typ
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=value_var,
+                lhs=MirOperand(kind="var", value=addr),
+            ))
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CONTAINER_FREE,
+                lhs=MirOperand(kind="var", value=value_var),
+                rhs=MirOperand(kind="const", value={
+                    "kind": "dict",
+                    "type": self._canonical_type(typ),
+                    "value_callable_abi": getattr(addr, "dict_value_callable_abi", None),
+                    "value_tuple_elem_callable_abis": getattr(addr, "dict_value_tuple_elem_callable_abis", None),
+                }),
+            ))
+            return
+        if isinstance(self._canonical_type(typ), HirSetType):
+            value_var = self._current_func.new_var("set_cleanup")
+            value_var.type = typ
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LOAD,
+                dest=value_var,
+                lhs=MirOperand(kind="var", value=addr),
+            ))
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CONTAINER_FREE,
+                lhs=MirOperand(kind="var", value=value_var),
+                rhs=MirOperand(kind="const", value={
+                    "kind": "set",
+                    "type": self._canonical_type(typ),
+                    "elem_callable_abi": getattr(addr, "set_elem_callable_abi", None),
+                }),
+            ))
+            return
         if isinstance(self._canonical_type(typ), HirFuncType):
             value_var = self._current_func.new_var("callable_cleanup")
             value_var.type = typ
@@ -425,16 +465,7 @@ class AssignmentLoweringMixin:
         cls_name = self._class_name_from_type(typ)
         if cls_name is None:
             return
-        mangled_dtor = f"{cls_name}____del__"
-        if mangled_dtor not in self._class_methods.get(cls_name, set()):
-            return
-        dtor_call = self._current_func.new_var("dtor")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL,
-            dest=dtor_call,
-            lhs=MirOperand(kind='const', value=mangled_dtor),
-            rhs=MirOperand(kind='const', value=[addr]),
-        ))
+        self._emit_class_destructor_for_addr(addr, cls_name)
 
     def _lower_tuple_destructure(self, stmt: HirAssign, val: MirVar, val_type):
         if not isinstance(stmt.target, HirTupleLiteral):

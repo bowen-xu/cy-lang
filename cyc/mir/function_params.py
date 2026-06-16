@@ -99,6 +99,7 @@ class FunctionParamLoweringMixin:
             return
         if isinstance(param.type_annotation, HirFuncType):
             self._register_owned_callable(param.name, param.type_annotation)
+        self._register_owned_container(param.name, param.type_annotation)
         self._register_owned_tuple(param.name, param.type_annotation)
         self._register_owned_variant(param.name, param.type_annotation)
 

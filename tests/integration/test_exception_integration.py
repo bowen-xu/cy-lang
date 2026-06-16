@@ -2059,8 +2059,12 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("new_obj_copy", ir)
+        holder_init_ir = ir_function(ir, "Holder____init__")
+        run_ir = ir_function(ir, "run")
+        self.assertNotIn('call void @"MyError____del__"', holder_init_ir)
+        self.assertEqual(run_ir.count('call void @"MyError____del__"'), 2)
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "destructible_exception_owned_field_copy"), 2160)
+        self.assertEqual(jit_execute(linked, "destructible_exception_owned_field_copy"), 2060)
 
     def test_raise_destructible_exception_owned_list_element_heap_copies_without_moving_source(self):
         module, ir = compile_source("""
@@ -4106,6 +4110,47 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("__cy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_new_array_constructor_failure_cleans_constructed_prefix_only(self):
+        module, ir = compile_source("""
+            constructed: int64 = 0
+            destroyed: int64 = 0
+
+            class Counter:
+                def __init__(self):
+                    global constructed
+                    constructed = constructed + 1
+                    if constructed == 2:
+                        raise ValueError("bad")
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            def make() -> int64:
+                values: ref[array[Counter, 3]] = new array[Counter, 3]()
+                del values
+                return 100
+
+            def main() -> int64:
+                try:
+                    return make()
+                except ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        make_ir = ir_function(ir, "make")
+        cleanup_ir = make_ir[make_ir.index("array_ctor_cleanup_landing:"):]
+        self.assertIn('invoke void @"Counter____init__"', make_ir)
+        self.assertIn('unwind label %"array_ctor_cleanup_landing"', make_ir)
+        self.assertIn('landingpad {i8*, i32} cleanup', cleanup_ir)
+        self.assertIn('call void @"Counter____del__"', cleanup_ir)
+        self.assertIn("new_array_ctor_failed_ptr", cleanup_ir)
+        self.assertIn('resume {i8*, i32}', cleanup_ir)
+        self.assertNotIn("__cy_exc_state", make_ir)
+        self.assertNotIn("call_exc_flag", make_ir)
+        self.assertEqual(execute_linked_main(ir), 1)
 
     def test_uncaught_constructor_exception_in_main_lowers_to_trap_after_call(self):
         module, ir = compile_source("""

@@ -363,7 +363,14 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         if struct_type is None:
             raise TypeError(f"type-object constructor helper {helper_name} missing class layout for {class_name}")
         arg_types = tuple(getattr(entry, "arg_types", ()) or ())
-        llvm_arg_types = [self._llvm_param_type(arg_type) for arg_type in arg_types]
+        arg_callable_abis = tuple(getattr(entry, "arg_callable_abis", ()) or ())
+        llvm_arg_types = [
+            self._llvm_type_object_static_param_type(
+                arg_type,
+                arg_callable_abis[index] if index < len(arg_callable_abis) else None,
+            )
+            for index, arg_type in enumerate(arg_types)
+        ]
         helper_type = ll.FunctionType(
             ll.VoidType(),
             [
@@ -687,6 +694,7 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         table_symbol = meta.get("table_symbol")
         args_raw = list(meta.get("args") or [])
         hir_func_type = meta.get("function_type")
+        callable_param_abis = tuple(meta.get("callable_param_abis") or ())
         if not table_symbol or hir_func_type is None:
             raise TypeError("TYPE_OBJECT_STATIC_CALL requires table symbol and function type")
         descriptor = self._llvm_module.globals.get(table_symbol)
@@ -696,7 +704,13 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         ret_type = self._llvm_type(hir_func_type.return_type)
         fn_type = ll.FunctionType(
             ll.VoidType() if isinstance(ret_type, ll.VoidType) else ret_type,
-            [self._llvm_param_type(param) for param in hir_func_type.params],
+            [
+                self._llvm_type_object_static_param_type(
+                    param,
+                    callable_param_abis[index] if index < len(callable_param_abis) else None,
+                )
+                for index, param in enumerate(hir_func_type.params)
+            ],
         )
         fn_ptr_type = ll.PointerType(fn_type)
         result_slot = None
@@ -780,12 +794,18 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             result = self._builder.load(result_slot, name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, result)
 
+    def _llvm_type_object_static_param_type(self, hir_type, callable_abi: str | None) -> ll.Type:
+        if callable_abi == "clean":
+            return self._llvm_callable_type_for_abi(hir_type, clean=True)
+        return self._llvm_param_type(hir_type)
+
     def _emit_type_object_constructor_call(self, instr) -> None:
         type_id = self._get_operand(instr.lhs)
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         table_symbol = meta.get("table_symbol")
         args_raw = list(meta.get("args") or [])
         arg_types = list(meta.get("arg_types") or [])
+        arg_callable_abis = tuple(meta.get("arg_callable_abis") or ())
         variant_type = meta.get("variant_type") or getattr(instr.dest, "type", None)
         result_address = meta.get("result_address")
         unwind_label = meta.get("unwind_label")
@@ -902,7 +922,13 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             ll.PointerType(self._int8),
             self._int64,
         ]
-        helper_arg_types.extend(self._llvm_param_type(arg_type) for arg_type in arg_types)
+        helper_arg_types.extend(
+            self._llvm_type_object_static_param_type(
+                arg_type,
+                arg_callable_abis[index] if index < len(arg_callable_abis) else None,
+            )
+            for index, arg_type in enumerate(arg_types)
+        )
         helper_type = ll.FunctionType(ll.VoidType(), helper_arg_types)
         helper_ptr = self._builder.bitcast(
             constructor_raw,

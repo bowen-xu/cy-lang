@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFor, HirPrimitiveType, HirType, PrimitiveKind
+from cyc.hir.nodes import HirFor, HirFuncType, HirPrimitiveType, HirTupleType, HirType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -47,8 +47,22 @@ class ListIteratorLoopLoweringMixin:
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
-        for target_name, target_type, _ in target_specs:
+        elem_callable_abi = getattr(iter_var, "list_elem_callable_abi", None)
+        elem_tuple_elem_callable_abis = getattr(iter_var, "list_elem_tuple_elem_callable_abis", None)
+        for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            if (
+                source == "value"
+                and elem_callable_abi == "clean"
+                and isinstance(self._canonical_type(target_type), HirFuncType)
+            ):
+                alloc.callable_abi = "clean"
+            if (
+                source == "value"
+                and elem_tuple_elem_callable_abis is not None
+                and isinstance(self._canonical_type(target_type), HirTupleType)
+            ):
+                alloc.tuple_elem_callable_abis = elem_tuple_elem_callable_abis
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
 
@@ -79,6 +93,8 @@ class ListIteratorLoopLoweringMixin:
         list_addr = self._list_iterator_list_slot(iter_var, iterator_type)
         list_var = mf.new_var("list_iter_list")
         list_var.type = self._list_iterator_list_type(iterator_type)
+        list_var.list_elem_callable_abi = elem_callable_abi
+        list_var.list_elem_tuple_elem_callable_abis = elem_tuple_elem_callable_abis
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=list_var,
@@ -126,6 +142,8 @@ class ListIteratorLoopLoweringMixin:
 
         elem_addr = mf.new_var("list_iter_elem")
         elem_addr.type = elem_type
+        elem_addr.callable_abi = elem_callable_abi
+        elem_addr.tuple_elem_callable_abis = elem_tuple_elem_callable_abis
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LIST_GET_ADDR,
             dest=elem_addr,
@@ -133,10 +151,14 @@ class ListIteratorLoopLoweringMixin:
             rhs=MirOperand(kind='const', value={
                 "elem_type": elem_type,
                 "index": idx_val,
+                "elem_callable_abi": elem_callable_abi,
+                "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
             }),
         ))
         elem_val = mf.new_var("list_iter_value")
         elem_val.type = elem_type
+        elem_val.callable_abi = elem_callable_abi
+        elem_val.tuple_elem_callable_abis = elem_tuple_elem_callable_abis
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=elem_val,

@@ -39,6 +39,20 @@ class ClassAssignLoweringMixin:
 
     def _emit_class_assign_call(self, assign_func: HirFunction, args: list[MirVar]) -> bool:
         callee = self._class_assign_callee(assign_func)
+        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
+            assign_func,
+            callee,
+            args,
+        )
+        if legacy_bridge_state is not None:
+            self._emit_call_with_zero_cost_legacy_bridge(
+                callee=MirOperand(kind="const", value=callee),
+                args=args,
+                dest=None,
+                return_type=None,
+                state=legacy_bridge_state,
+            )
+            return True
         uses_exception_abi = self._append_exception_abi_args_for_call(assign_func, callee, args)
         call_var = self._current_func.new_var("assign")
         emitted_invoke = self._emit_call_or_invoke(

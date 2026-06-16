@@ -94,7 +94,7 @@ class CleanupLoweringMixin:
             cls_name = metadata
             if cls_name is None:
                 return False
-            return f"{cls_name}____del__" in self._class_methods.get(cls_name, set())
+            return self._class_has_cleanup_effect(cls_name)
         return kind in {
             "variant",
             "tuple",
@@ -134,14 +134,42 @@ class CleanupLoweringMixin:
         if cls_name is None:
             return
         mangled_dtor = f"{cls_name}____del__"
-        if mangled_dtor not in self._class_methods.get(cls_name, set()):
-            return
-        dtor_call = self._current_func.new_var("dtor")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL, dest=dtor_call,
-            lhs=MirOperand(kind='const', value=mangled_dtor),
-            rhs=MirOperand(kind='const', value=[alloc]),
-        ))
+        if mangled_dtor in self._class_methods.get(cls_name, set()):
+            dtor_call = self._current_func.new_var("dtor")
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CALL, dest=dtor_call,
+                lhs=MirOperand(kind='const', value=mangled_dtor),
+                rhs=MirOperand(kind='const', value=[alloc]),
+            ))
+        if self._class_fields_have_cleanup_effect(cls_name):
+            self._emit_class_fields_cleanup_for_addr(alloc, cls_name)
+
+    def _class_has_cleanup_effect(self, cls_name: str, visiting: set[str] | None = None) -> bool:
+        if f"{cls_name}____del__" in self._class_methods.get(cls_name, set()):
+            return True
+        return self._class_fields_have_cleanup_effect(cls_name, visiting)
+
+    def _class_fields_have_cleanup_effect(self, cls_name: str, visiting: set[str] | None = None) -> bool:
+        if visiting is None:
+            visiting = set()
+        if cls_name in visiting:
+            return False
+        visiting.add(cls_name)
+        cls = getattr(self, "_classes", {}).get(cls_name)
+        fields = getattr(cls, "_field_types", {}) if cls is not None else {}
+        return any(self._type_cleanup_has_effect(field_type, visiting) for field_type in fields.values())
+
+    def _type_cleanup_has_effect(self, typ, visiting: set[str]) -> bool:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, (HirListType, HirDictType, HirSetType, HirFuncType)):
+            return True
+        if isinstance(typ, HirTupleType):
+            return any(self._type_cleanup_has_effect(element, visiting) for element in typ.elements)
+        if isinstance(typ, HirVariantType):
+            return any(self._type_cleanup_has_effect(member, visiting) for member in typ.members)
+        if isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_classes", {}):
+            return self._class_has_cleanup_effect(typ.name, visiting)
+        return False
 
     def _emit_container_free(self, var_name: str, kind: str, container_type):
         alloc = self._alloc_for_name(var_name)

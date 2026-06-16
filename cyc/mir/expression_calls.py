@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import *
-from cyc.mir.exception_abi import append_exception_state_args
-from cyc.mir.eh import MirInvokeTerminator
+from cyc.mir.exception_abi import ExceptionStateSlots, append_exception_state_args
+from cyc.mir.eh import MirInvokeTerminator, MirThrowTerminator
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 from cyc.mir.call_attr import AttributeCallLoweringMixin
 from cyc.mir.call_builtins import BuiltinCallLoweringMixin
@@ -12,6 +12,16 @@ from cyc.mir.call_builtins import BuiltinCallLoweringMixin
 
 class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLoweringMixin):
     """Lower direct calls, method calls, constructors, and call-like deref."""
+
+    def _call_site_uses_clean_value_param_abi(self, func: HirFunction | None) -> bool:
+        if func is None:
+            return True
+        if hasattr(self, "_call_site_should_use_explicit_exception_abi"):
+            return not self._call_site_should_use_explicit_exception_abi(
+                func,
+                self._lowered_function_name(func),
+            )
+        return bool(getattr(self, "_function_supports_zero_cost_fast_path", lambda _func: False)(func))
 
     def _lower_call_expr(self, expr: HirCall):
         self._lower_call_unpack_temps(expr)
@@ -113,10 +123,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
     
         lowered_args = []
         callee_params = list(getattr(resolved_func, "params", [])) if resolved_func is not None else []
-        allow_clean_callable_arg = (
-            resolved_func is None
-            or self._function_supports_zero_cost_fast_path(resolved_func)
-        )
+        allow_clean_callable_arg = self._call_site_uses_clean_value_param_abi(resolved_func)
         for index, arg in enumerate(args):
             if getattr(arg, "_pass_lvalue_addr", False):
                 av = self._lower_lvalue_addr(arg)
@@ -133,49 +140,89 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 )
             lowered_args.append(av)
         clean_callable_call = False
+        legacy_direct_bridge_state: ExceptionStateSlots | None = None
         if callee_value is not None:
             clean_callable_call = getattr(callee_value, "callable_abi", None) == "clean"
             uses_exception_abi = self._exc_state is not None and not clean_callable_call
+            if clean_callable_call:
+                lowered_args = self._materialize_owned_call_args(
+                    lowered_args,
+                    args,
+                    callee_params,
+                    clean_callable_params=True,
+                )
             if uses_exception_abi:
                 append_exception_state_args(lowered_args, self._exc_state)
         else:
-            uses_exception_abi = self._append_exception_abi_args_for_call(
+            direct_call_uses_clean_params = self._call_site_uses_clean_value_param_abi(resolved_func)
+            if getattr(self, "_uses_zero_cost_exceptions", lambda: False)() and self._exc_state is None:
+                lowered_args = self._materialize_owned_call_args(
+                    lowered_args,
+                    args,
+                    callee_params,
+                    clean_callable_params=direct_call_uses_clean_params,
+                )
+            legacy_direct_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
                 resolved_func,
                 callee_name,
                 lowered_args,
             )
+            uses_exception_abi = legacy_direct_bridge_state is not None
+            if legacy_direct_bridge_state is None:
+                uses_exception_abi = self._append_exception_abi_args_for_call(
+                    resolved_func,
+                    callee_name,
+                    lowered_args,
+                )
     
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
+        result_targets = self._call_result_static_targets(expr, resolved_func)
         if isinstance(self._canonical_type(expr.resolved_type), HirFuncType):
             v._callable_env_owned = True
-            if isinstance(resolved_func, HirFunction) and self._function_returns_clean_callable_value(resolved_func):
+            if self._call_result_targets_all_return(
+                result_targets,
+                self._function_returns_clean_callable_value,
+            ):
                 v.callable_abi = "clean"
         elif isinstance(self._canonical_type(expr.resolved_type), HirListType):
             v._list_owned = True
-            if isinstance(resolved_func, HirFunction) and self._function_returns_clean_callable_list_value(resolved_func):
+            returns_clean_list = self._call_result_targets_all_return(
+                result_targets,
+                self._function_returns_clean_callable_list_value,
+            )
+            if returns_clean_list:
                 v.list_elem_callable_abi = "clean"
-            if isinstance(resolved_func, HirFunction):
+            if returns_clean_list:
                 v.list_elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(
                     expr.resolved_type
                 )
         elif isinstance(self._canonical_type(expr.resolved_type), HirDictType):
             v._dict_owned = True
-            if isinstance(resolved_func, HirFunction) and self._function_returns_clean_callable_dict_value(resolved_func):
+            returns_clean_dict = self._call_result_targets_all_return(
+                result_targets,
+                self._function_returns_clean_callable_dict_value,
+            )
+            if returns_clean_dict:
                 v.dict_value_callable_abi = "clean"
-            if isinstance(resolved_func, HirFunction):
+            if returns_clean_dict:
                 v.dict_value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(
                     expr.resolved_type
                 )
         elif isinstance(self._canonical_type(expr.resolved_type), HirSetType):
             v._set_owned = True
-            if isinstance(resolved_func, HirFunction) and self._function_returns_clean_callable_set_value(resolved_func):
+            if self._call_result_targets_all_return(
+                result_targets,
+                self._function_returns_clean_callable_set_value,
+            ):
                 v.set_elem_callable_abi = "clean"
         elif isinstance(self._canonical_type(expr.resolved_type), HirTupleType):
             v.tuple_elem_callable_abis = (
                 self._tuple_type_callable_abis_for_clean_signature(expr.resolved_type)
-                if isinstance(resolved_func, HirFunction)
-                and self._function_returns_clean_callable_tuple_value(resolved_func)
+                if self._call_result_targets_all_return(
+                    result_targets,
+                    self._function_returns_clean_callable_tuple_value,
+                )
                 else None
             )
             if self._tuple_needs_cleanup(expr.resolved_type):
@@ -187,6 +234,15 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             if callee_value is not None
             else MirOperand(kind='const', value=callee_name)
         )
+        if legacy_direct_bridge_state is not None:
+            self._emit_call_with_zero_cost_legacy_bridge(
+                callee=call_callee,
+                args=lowered_args,
+                dest=v,
+                return_type=expr.resolved_type,
+                state=legacy_direct_bridge_state,
+            )
+            return v, expr.resolved_type
         emitted_invoke = self._emit_call_or_invoke(
             callee=call_callee,
             args=lowered_args,
@@ -200,6 +256,148 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
+
+    def _materialize_owned_call_args(
+        self,
+        lowered_args: list,
+        arg_exprs: list,
+        params: list,
+        *,
+        param_offset: int = 0,
+        clean_callable_params: bool = True,
+        clean_callable_param_indices: set[int] | None = None,
+    ) -> list:
+        materialized_args = []
+        for index, (arg_var, arg_expr) in enumerate(zip(lowered_args, arg_exprs)):
+            param_index = index + param_offset
+            param_type = self._call_param_type_at(params, param_index)
+            if clean_callable_param_indices is not None:
+                param_uses_clean_callable = param_index in clean_callable_param_indices
+            else:
+                param_uses_clean_callable = clean_callable_params
+            transfer_callable_ownership = isinstance(param_type, HirFuncType) and (
+                not param_uses_clean_callable or getattr(arg_var, "callable_abi", None) == "clean"
+            )
+            materialized_args.append(
+                self._materialize_owned_subscript_source(
+                    arg_var,
+                    getattr(arg_expr, "resolved_type", None) or getattr(arg_expr, "type", None),
+                    transfer_callable_ownership=transfer_callable_ownership,
+                    transfer_tuple_ownership=isinstance(param_type, HirTupleType),
+                )
+            )
+        return materialized_args
+
+    def _call_param_type_at(self, params: list, param_index: int):
+        if param_index < 0 or param_index >= len(params):
+            return None
+        param = params[param_index]
+        if hasattr(param, "type_annotation"):
+            return self._canonical_type(param.type_annotation)
+        return self._canonical_type(param)
+
+    def _call_has_runtime_kwargs_unpack(self, call: HirCall) -> bool:
+        return bool(getattr(call, "_runtime_kwarg_sources", None) or getattr(call, "kw_unpack_args", None))
+
+    def _call_result_static_targets(self, expr: HirCall, resolved_func: HirFunction | None) -> list[HirFunction]:
+        if self._call_has_runtime_kwargs_unpack(expr):
+            return []
+        targets = self._call_target_functions(expr)
+        if targets:
+            return targets
+        if isinstance(resolved_func, HirFunction):
+            return [resolved_func]
+        return []
+
+    def _call_result_targets_all_return(self, targets: list[HirFunction], predicate) -> bool:
+        return bool(targets) and all(predicate(target) for target in targets)
+
+    def _prepare_zero_cost_legacy_call_bridge(
+        self,
+        func: HirFunction | None,
+        callee_name: str,
+        args: list,
+    ) -> ExceptionStateSlots | None:
+        if not self._uses_zero_cost_exceptions() or self._exc_state is not None:
+            return None
+        if not self._call_site_should_use_explicit_exception_abi(func, callee_name):
+            return None
+        state = self._alloc_exception_state("legacy_call_exc_state")
+        append_exception_state_args(args, state)
+        return state
+
+    def _emit_call_with_zero_cost_legacy_bridge(
+        self,
+        *,
+        callee: MirOperand,
+        args: list,
+        dest,
+        return_type,
+        state: ExceptionStateSlots,
+        unwind_label: str | None = None,
+    ) -> None:
+        self._emit_call_or_invoke(
+            callee=callee,
+            args=args,
+            dest=dest,
+            return_type=return_type,
+            unwind_label=unwind_label,
+            may_unwind_for_cleanup=True,
+        )
+        self._emit_zero_cost_legacy_call_exception_bridge(state, unwind_label=unwind_label)
+
+    def _emit_zero_cost_legacy_call_exception_bridge(
+        self,
+        state: ExceptionStateSlots,
+        *,
+        unwind_label: str | None = None,
+    ) -> None:
+        """Turn a legacy explicit-ABI call result into a zero-cost throw edge."""
+
+        if self._current_block.terminator is not None:
+            return
+        mf = self._current_func
+        flag_value = self._load_int64(state.flag, "legacy_call_exc_flag")
+        has_exception = mf.new_var("legacy_call_has_exception")
+        has_exception.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_NE,
+            dest=has_exception,
+            lhs=MirOperand(kind="var", value=flag_value),
+            rhs=MirOperand(kind="const", value=0),
+        ))
+
+        throw_block = mf.new_block("legacy_call_exception")
+        normal_block = mf.new_block("legacy_call_no_exception")
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=has_exception),
+            rhs=MirOperand(kind="const", value=(throw_block.label, normal_block.label)),
+        )
+
+        self._current_block = throw_block
+        active_unwind_label = unwind_label
+        if active_unwind_label is None:
+            active_unwind_label = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
+        if active_unwind_label is None:
+            active_unwind_label = self._active_zero_cost_unwind_label()
+        if active_unwind_label is None:
+            self._emit_pending_destructors()
+            self._emit_constructor_initialized_fields_cleanup()
+            if self._current_block.terminator is None:
+                self._current_block.terminator = MirInstr(
+                    opcode=Opcode.THROW,
+                    lhs=MirOperand(kind="var", value=state.object),
+                )
+        else:
+            self._emit_current_scope_cleanups_for_exception()
+            if self._current_block.terminator is None:
+                self._current_block.terminator = MirThrowTerminator(
+                    exception_object=state.object,
+                    unwind_label=active_unwind_label,
+                )
+
+        self._current_block = normal_block
 
     def _lower_call_unpack_temps(self, expr: HirCall) -> None:
         for temp in getattr(expr, "_unpack_temps", []) or []:
@@ -279,16 +477,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         may_unwind_for_cleanup: bool = False,
     ) -> bool:
         if unwind_label is None:
-            catch_cleanup_label = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
-            if catch_cleanup_label is not None:
-                unwind_label = catch_cleanup_label
-            else:
-                active_unwind_label = self._active_zero_cost_unwind_label()
-                if active_unwind_label is not None:
-                    if getattr(self, "_active_zero_cost_region_handles_scope_cleanup", lambda: False)():
-                        unwind_label = active_unwind_label
-                    else:
-                        unwind_label = self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
+            unwind_label = self._active_zero_cost_call_unwind_label()
         if unwind_label is None and may_unwind_for_cleanup:
             unwind_label = self._zero_cost_function_cleanup_unwind_label()
         if unwind_label is None:
@@ -307,6 +496,17 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             unwind_label=unwind_label,
         )
         return True
+
+    def _active_zero_cost_call_unwind_label(self) -> str | None:
+        catch_cleanup_label = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
+        if catch_cleanup_label is not None:
+            return self._zero_cost_scope_cleanup_rethrow_unwind_label(catch_cleanup_label)
+        active_unwind_label = self._active_zero_cost_unwind_label()
+        if active_unwind_label is None:
+            return None
+        if getattr(self, "_active_zero_cost_region_handles_scope_cleanup", lambda: False)():
+            return active_unwind_label
+        return self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
 
     def _call_may_unwind_for_function_cleanup(
         self,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFor, HirListType, HirPrimitiveType, HirType, PrimitiveKind
+from cyc.hir.nodes import HirFor, HirFuncType, HirListType, HirPrimitiveType, HirTupleType, HirType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -46,8 +46,22 @@ class ListIndexLoopLoweringMixin:
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
-        for target_name, target_type, _ in target_specs:
+        elem_callable_abi = getattr(list_var, "list_elem_callable_abi", None)
+        elem_tuple_elem_callable_abis = getattr(list_var, "list_elem_tuple_elem_callable_abis", None)
+        for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            if (
+                source == "value"
+                and elem_callable_abi == "clean"
+                and isinstance(self._canonical_type(target_type), HirFuncType)
+            ):
+                alloc.callable_abi = "clean"
+            if (
+                source == "value"
+                and elem_tuple_elem_callable_abis is not None
+                and isinstance(self._canonical_type(target_type), HirTupleType)
+            ):
+                alloc.tuple_elem_callable_abis = elem_tuple_elem_callable_abis
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
         len_var = mf.new_var("list_len")
@@ -111,6 +125,8 @@ class ListIndexLoopLoweringMixin:
                 ))
         elem_addr = mf.new_var("list_iter_elem")
         elem_addr.type = list_type.inner
+        elem_addr.callable_abi = elem_callable_abi
+        elem_addr.tuple_elem_callable_abis = elem_tuple_elem_callable_abis
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LIST_GET_ADDR,
             dest=elem_addr,
@@ -118,10 +134,14 @@ class ListIndexLoopLoweringMixin:
             rhs=MirOperand(kind='const', value={
                 "elem_type": list_type.inner,
                 "index": idx_val,
+                "elem_callable_abi": elem_callable_abi,
+                "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
             }),
         ))
         elem_val = mf.new_var("list_iter_value")
         elem_val.type = list_type.inner
+        elem_val.callable_abi = elem_callable_abi
+        elem_val.tuple_elem_callable_abis = elem_tuple_elem_callable_abis
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=elem_val,

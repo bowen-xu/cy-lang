@@ -1,6 +1,21 @@
 import unittest
 
-from cyc.hir.nodes import HirClass, HirPrimitiveType, HirUnresolvedType, PrimitiveKind
+from cyc.hir.nodes import (
+    HirCall,
+    HirClass,
+    HirFuncType,
+    HirFunction,
+    HirListType,
+    HirNameRef,
+    HirNewExpr,
+    HirParam,
+    HirPrimitiveType,
+    HirRaise,
+    HirTry,
+    HirTupleType,
+    HirUnresolvedType,
+    PrimitiveKind,
+)
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirBeginCatchInstr,
@@ -21,10 +36,11 @@ from cyc.mir.eh import (
     build_try_catch_layout,
 )
 from cyc.mir.exception_abi import ExceptionLoweringMode
-from cyc.mir.exceptions import ExceptionLoweringMixin
+from cyc.mir.exceptions import ExceptionLoweringMixin, _ExceptBindingUseKind
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
 from cyc.mir.functions import FunctionLoweringMixin
 from cyc.mir.type_helpers import MirTypeHelperMixin
+from cyc.mir.variants import VariantLoweringMixin
 from cyc.mir.ir import MirFunction, MirOperand, MirVar
 
 
@@ -240,6 +256,1113 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._configure_exception_lowering(func)
 
         self.assertEqual(func.personality, DEFAULT_EH_PERSONALITY)
+
+    def test_module_global_initializer_scanner_checks_all_static_call_targets(self):
+        clean_target = HirFunction(name="clean")
+        legacy_target = HirFunction(name="legacy")
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+
+        class Lowerer(FunctionLoweringMixin):
+            def _walk_expressions(self, expr):
+                return [expr]
+
+            def _expr_uses_dynamic_exception_abi_call(self, expr):
+                return False
+
+            def _call_target_functions(self, expr):
+                return [clean_target, legacy_target]
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return func is clean_target
+
+            def _static_call_can_use_zero_cost_legacy_bridge(self, call, resolved):
+                return False
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._module_global_initializer_is_zero_cost_safe(call))
+
+    def test_call_target_functions_includes_type_object_constructor_cases(self):
+        interface_ctor = HirFunction(name="Dog__init__")
+        variant_ctor = HirFunction(name="Cat__init__")
+        call = HirCall(callee=HirNameRef("construct"), args=[])
+        call._interface_type_object_constructor_cases = [
+            {"ctor": interface_ctor},
+            {"ctor": interface_ctor},
+            {"ctor": None},
+        ]
+        call._variant_type_object_constructor_cases = [
+            {"ctor": variant_ctor},
+        ]
+
+        lowerer = FunctionLoweringMixin()
+
+        self.assertEqual(
+            lowerer._call_target_functions(call),
+            [interface_ctor, variant_ctor],
+        )
+
+    def test_explicit_abi_scanner_allows_bridgeable_type_object_constructor_case(self):
+        legacy_ctor = HirFunction(name="Box__init__")
+        current = HirFunction(name="caller")
+        call = HirCall(callee=HirNameRef("construct"), args=[])
+        call._interface_type_object_constructor_cases = [{"ctor": legacy_ctor}]
+
+        class Lowerer(FunctionLoweringMixin):
+            def _walk_expressions(self, expr):
+                return [expr]
+
+            def _vref_dynamic_call_can_use_clean_abi(self, expr):
+                return False
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return False
+
+            def _lowered_function_name(self, func):
+                return func.name
+
+            def _call_site_should_use_explicit_exception_abi(self, func, name):
+                return True
+
+        lowerer = Lowerer()
+
+        self.assertFalse(
+            lowerer._expr_calls_explicit_exception_abi_function(call, current)
+        )
+
+    def test_explicit_abi_scanner_rejects_unbridgeable_type_object_constructor_case(self):
+        legacy_ctor = HirFunction(name="Box__init__")
+        current = HirFunction(name="caller")
+        call = HirCall(callee=HirNameRef("construct"), args=[])
+        call.kw_unpack_args = [HirNameRef("kwargs")]
+        call._interface_type_object_constructor_cases = [{"ctor": legacy_ctor}]
+
+        class Lowerer(FunctionLoweringMixin):
+            def _walk_expressions(self, expr):
+                return [expr]
+
+            def _vref_dynamic_call_can_use_clean_abi(self, expr):
+                return False
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return False
+
+            def _lowered_function_name(self, func):
+                return func.name
+
+            def _call_site_should_use_explicit_exception_abi(self, func, name):
+                return True
+
+        lowerer = Lowerer()
+
+        self.assertTrue(
+            lowerer._expr_calls_explicit_exception_abi_function(call, current)
+        )
+
+    def test_explicit_abi_scanner_rejects_runtime_kwargs_type_object_constructor_case(self):
+        legacy_ctor = HirFunction(name="Box__init__")
+        current = HirFunction(name="caller")
+        call = HirCall(callee=HirNameRef("construct"), args=[])
+        call._runtime_kwarg_sources = [HirNameRef("kwargs")]
+        call._interface_type_object_constructor_cases = [{"ctor": legacy_ctor}]
+
+        class Lowerer(FunctionLoweringMixin):
+            def _walk_expressions(self, expr):
+                return [expr]
+
+            def _vref_dynamic_call_can_use_clean_abi(self, expr):
+                return False
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return False
+
+            def _lowered_function_name(self, func):
+                return func.name
+
+            def _call_site_should_use_explicit_exception_abi(self, func, name):
+                return True
+
+        lowerer = Lowerer()
+
+        self.assertTrue(
+            lowerer._expr_calls_explicit_exception_abi_function(call, current)
+        )
+
+    def test_clean_callable_storage_source_checks_all_static_call_targets(self):
+        clean_target = HirFunction(name="clean")
+        legacy_target = HirFunction(name="legacy")
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+
+        class Lowerer(FunctionLoweringMixin):
+            def _call_target_functions(self, expr):
+                return [clean_target, legacy_target]
+
+            def _function_returns_clean_callable_value(self, func):
+                return func is clean_target
+
+            def _function_returns_clean_callable_list_value(self, func, require_zero_cost_mode=True):
+                return func is clean_target
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._expr_is_clean_callable_value(call))
+        self.assertFalse(lowerer._expr_is_clean_callable_list_value(call))
+
+    def test_clean_callable_storage_source_rejects_runtime_kwargs_call(self):
+        clean_target = HirFunction(name="clean")
+        call = HirCall(
+            callee=HirNameRef("dispatch"),
+            args=[],
+            resolved_func=clean_target,
+        )
+        call.kw_unpack_args = [HirNameRef("kwargs")]
+
+        class Lowerer(FunctionLoweringMixin):
+            def _call_target_functions(self, expr):
+                return [clean_target]
+
+            def _function_returns_clean_callable_value(self, func):
+                return True
+
+            def _function_returns_clean_callable_list_value(self, func, require_zero_cost_mode=True):
+                return True
+
+            def _function_returns_clean_callable_dict_value(self, func, require_zero_cost_mode=True):
+                return True
+
+            def _function_returns_clean_callable_set_value(self, func, require_zero_cost_mode=True):
+                return True
+
+            def _function_returns_clean_callable_tuple_value(self, func, require_zero_cost_mode=True):
+                return True
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._expr_is_clean_callable_value(call))
+        self.assertFalse(lowerer._expr_is_clean_callable_list_value(call))
+        self.assertFalse(lowerer._expr_is_clean_callable_dict_value(call))
+        self.assertFalse(lowerer._expr_is_clean_callable_set_value(call))
+        self.assertFalse(lowerer._expr_is_clean_callable_tuple_value(call))
+
+    def test_call_result_clean_callable_metadata_checks_all_static_targets(self):
+        clean_target = HirFunction(name="clean")
+        legacy_target = HirFunction(name="legacy")
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        list_tuple_type = HirListType(HirTupleType([callable_type]))
+
+        class Grounding:
+            def is_function(self, name):
+                return False
+
+        class Lowerer(CallExpressionLoweringMixin):
+            def __init__(self):
+                self._grounding = Grounding()
+                self._current_func = MirFunction(name="caller")
+                self._current_block = self._current_func.new_block("entry")
+                self._exc_state = None
+                self.targets = [clean_target, legacy_target]
+
+            def _lower_call_unpack_temps(self, expr):
+                return None
+
+            def _lower_explicit_deref_call(self, expr):
+                return None
+
+            def _lower_interface_type_object_constructor_call(self, expr):
+                return None
+
+            def _lower_variant_type_object_constructor_call(self, expr):
+                return None
+
+            def _constructor_class_for_call(self, expr):
+                return None
+
+            def _canonical_type(self, typ):
+                return typ
+
+            def _lowered_function_name(self, func):
+                return func.name
+
+            def _call_target_functions(self, expr):
+                return self.targets
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return func is clean_target
+
+            def _prepare_zero_cost_legacy_call_bridge(self, resolved_func, callee_name, lowered_args):
+                return None
+
+            def _append_exception_abi_args_for_call(self, resolved_func, callee_name, lowered_args):
+                return False
+
+            def _emit_call_or_invoke(self, **kwargs):
+                return False
+
+            def _call_may_unwind_for_function_cleanup(self, resolved_func, uses_exception_abi):
+                return False
+
+            def _clean_callable_call_may_unwind_for_function_cleanup(self, clean_callable_call):
+                return False
+
+            def _function_returns_clean_callable_value(self, func):
+                return func is clean_target
+
+            def _function_returns_clean_callable_list_value(self, func):
+                return func is clean_target
+
+            def _function_returns_clean_callable_dict_value(self, func):
+                return func is clean_target
+
+            def _function_returns_clean_callable_set_value(self, func):
+                return func is clean_target
+
+            def _function_returns_clean_callable_tuple_value(self, func):
+                return func is clean_target
+
+            def _list_elem_tuple_callable_abis_for_clean_signature(self, typ):
+                return ("clean",)
+
+            def _dict_value_tuple_callable_abis_for_clean_signature(self, typ):
+                return ("clean",)
+
+            def _tuple_type_callable_abis_for_clean_signature(self, typ):
+                return ("clean",)
+
+            def _tuple_needs_cleanup(self, typ):
+                return False
+
+        lowerer = Lowerer()
+        callable_call = HirCall(
+            callee=HirNameRef("dispatch", resolved_def=clean_target),
+            args=[],
+            resolved_func=clean_target,
+        )
+        callable_call.resolved_type = callable_type
+        result, _ = lowerer._lower_call_expr(callable_call)
+
+        self.assertIsNone(getattr(result, "callable_abi", None))
+
+        list_call = HirCall(
+            callee=HirNameRef("dispatch", resolved_def=clean_target),
+            args=[],
+            resolved_func=clean_target,
+        )
+        list_call.resolved_type = list_tuple_type
+        result, _ = lowerer._lower_call_expr(list_call)
+
+        self.assertIsNone(getattr(result, "list_elem_tuple_elem_callable_abis", None))
+
+        lowerer.targets = [clean_target]
+        result, _ = lowerer._lower_call_expr(list_call)
+
+        self.assertEqual(getattr(result, "list_elem_tuple_elem_callable_abis", None), ("clean",))
+
+    def test_call_result_clean_callable_metadata_rejects_runtime_kwargs_call(self):
+        clean_target = HirFunction(name="clean")
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+
+        class Grounding:
+            def is_function(self, name):
+                return False
+
+        class Lowerer(CallExpressionLoweringMixin):
+            def __init__(self):
+                self._grounding = Grounding()
+                self._current_func = MirFunction(name="caller")
+                self._current_block = self._current_func.new_block("entry")
+                self._exc_state = None
+
+            def _lower_call_unpack_temps(self, expr):
+                return None
+
+            def _lower_explicit_deref_call(self, expr):
+                return None
+
+            def _lower_interface_type_object_constructor_call(self, expr):
+                return None
+
+            def _lower_variant_type_object_constructor_call(self, expr):
+                return None
+
+            def _constructor_class_for_call(self, expr):
+                return None
+
+            def _canonical_type(self, typ):
+                return typ
+
+            def _lowered_function_name(self, func):
+                return func.name
+
+            def _call_target_functions(self, expr):
+                return [clean_target]
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+            def _prepare_zero_cost_legacy_call_bridge(self, resolved_func, callee_name, lowered_args):
+                return None
+
+            def _append_exception_abi_args_for_call(self, resolved_func, callee_name, lowered_args):
+                return False
+
+            def _emit_call_or_invoke(self, **kwargs):
+                return False
+
+            def _call_may_unwind_for_function_cleanup(self, resolved_func, uses_exception_abi):
+                return False
+
+            def _clean_callable_call_may_unwind_for_function_cleanup(self, clean_callable_call):
+                return False
+
+            def _function_returns_clean_callable_value(self, func):
+                return True
+
+            def _tuple_needs_cleanup(self, typ):
+                return False
+
+        lowerer = Lowerer()
+        call = HirCall(
+            callee=HirNameRef("dispatch", resolved_def=clean_target),
+            args=[],
+            resolved_func=clean_target,
+        )
+        call.kw_unpack_args = [HirNameRef("kwargs")]
+        call.resolved_type = callable_type
+
+        result, _ = lowerer._lower_call_expr(call)
+
+        self.assertIsNone(getattr(result, "callable_abi", None))
+
+    def test_owned_runtime_container_fast_path_checks_all_static_call_targets(self):
+        clean_target = HirFunction(name="clean")
+        legacy_target = HirFunction(name="legacy")
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+        stmt = object()
+        subject = HirFunction(name="subject", body=[stmt])
+
+        class Lowerer(FunctionLoweringMixin):
+            def _function_signature_supports_no_unwind_container_fast_path(self, func):
+                return func is not legacy_target
+
+            def _clean_callable_param_names(self, func):
+                return set()
+
+            def _clean_callable_list_param_names(self, func):
+                return set()
+
+            def _clean_callable_dict_param_names(self, func):
+                return set()
+
+            def _clean_callable_set_param_names(self, func):
+                return set()
+
+            def _clean_callable_tuple_param_names(self, func):
+                return set()
+
+            def _walk_statements(self, body):
+                return body
+
+            def _stmt_expressions(self, node):
+                return [call] if node is stmt else []
+
+            def _expr_uses_dynamic_exception_abi_call(self, *args, **kwargs):
+                return False
+
+            def _walk_expressions(self, expr):
+                return [expr]
+
+            def _vref_dynamic_call_can_use_clean_abi(self, expr):
+                return False
+
+            def _call_target_functions(self, expr):
+                return [clean_target, legacy_target]
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._function_allows_owned_runtime_container_fast_path(subject))
+
+    def test_unwind_name_analysis_unions_all_static_call_targets(self):
+        left_target = HirFunction(name="left")
+        right_target = HirFunction(name="right")
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+
+        class Lowerer(ExceptionLoweringMixin):
+            def _walk_expressions(self, expr):
+                return [expr]
+
+            def _call_target_functions(self, expr):
+                return [left_target, right_target]
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+            def _function_unwind_exception_names_in_zero_cost_context(self, func, visiting):
+                if func is left_target:
+                    return {"ValueError"}
+                if func is right_target:
+                    return {"RuntimeError"}
+                return set()
+
+        lowerer = Lowerer()
+
+        self.assertEqual(
+            lowerer._expr_call_unwind_exception_names(call, set()),
+            {"ValueError", "RuntimeError"},
+        )
+
+    def test_only_zero_cost_function_analysis_checks_all_static_call_targets(self):
+        clean_target = HirFunction(name="clean")
+        legacy_target = HirFunction(name="legacy")
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+
+        class Lowerer(ExceptionLoweringMixin):
+            def _walk_expressions(self, expr):
+                return [expr]
+
+            def _call_target_functions(self, expr):
+                return [clean_target, legacy_target]
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return func is clean_target
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._expr_calls_only_zero_cost_functions(call))
+
+    def test_stmt_call_unwind_analysis_unions_all_static_call_targets(self):
+        left_target = HirFunction(name="left")
+        right_target = HirFunction(name="right")
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+        stmt = object()
+
+        class Lowerer(ExceptionLoweringMixin):
+            def _stmt_expressions(self, node):
+                return [call] if node is stmt else []
+
+            def _walk_expressions(self, expr):
+                return [expr]
+
+            def _call_is_known_no_unwind_runtime_method(self, node):
+                return False
+
+            def _call_is_known_no_unwind_clean_callable_iter(self, *args, **kwargs):
+                return False
+
+            def _vref_call_unwind_exception_names(self, node, visiting):
+                return None
+
+            def _call_target_functions(self, expr):
+                return [left_target, right_target]
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+            def _function_unwind_exception_names_in_zero_cost_context(self, func, visiting):
+                if func is left_target:
+                    return {"ValueError"}
+                if func is right_target:
+                    return {"RuntimeError"}
+                return set()
+
+        lowerer = Lowerer()
+
+        self.assertEqual(
+            lowerer._stmt_call_unwind_exception_names(stmt, set()),
+            {"ValueError", "RuntimeError"},
+        )
+        self.assertFalse(
+            lowerer._stmt_call_unwinds_are_caught_by_except_clauses(
+                stmt,
+                [("ValueError", None, None)],
+                set(),
+            )
+        )
+
+    def test_zero_cost_finally_no_unwind_scan_checks_all_static_call_targets(self):
+        clean_target = HirFunction(name="clean")
+        throwing_target = HirFunction(name="throwing")
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+        nested_stmt = object()
+        try_stmt = HirTry(body=[], except_clauses=[], finally_body=[])
+
+        class Lowerer(ExceptionLoweringMixin):
+            def _try_finally_supports_zero_cost_return_cleanup(self, *args, **kwargs):
+                return True
+
+            def _try_finally_supports_zero_cost_loop_exit_cleanup(self, *args, **kwargs):
+                return False
+
+            def _walk_statements_skipping_supported_nested_try(self, body, **kwargs):
+                return [nested_stmt]
+
+            def _stmt_uses_dynamic_exception_abi_call(self, *args, **kwargs):
+                return False
+
+            def _stmt_calls_explicit_exception_abi_function(self, *args, **kwargs):
+                return False
+
+            def _stmt_expressions(self, stmt):
+                return [call] if stmt is nested_stmt else []
+
+            def _walk_expressions(self, expr):
+                return [expr]
+
+            def _call_target_functions(self, expr):
+                return [clean_target, throwing_target]
+
+            def _function_may_unwind_in_zero_cost_context(self, func, visiting=None):
+                return func is throwing_target
+
+        lowerer = Lowerer()
+
+        self.assertFalse(
+            lowerer._try_finally_supports_zero_cost_no_unwind_control_flow(
+                try_stmt,
+                current_func=HirFunction(name="current"),
+                visiting=set(),
+            )
+        )
+
+    def test_user_exception_ctor_builtin_raise_message_checks_all_static_call_targets(self):
+        clean_target = HirFunction(name="clean")
+        legacy_target = HirFunction(name="legacy")
+        message_call = HirCall(callee=HirNameRef("message"), args=[])
+        stmt = HirRaise(HirCall(callee=HirNameRef("ValueError"), args=[message_call]))
+
+        class Lowerer(ExceptionLoweringMixin):
+            def _zero_cost_raise_exact_exception_name(self, stmt):
+                return "ValueError"
+
+            def _exception_class_matches_builtin_base(self, name):
+                return name == "ValueError"
+
+            def _expr_uses_dynamic_exception_abi_call(self, expr, **kwargs):
+                return False
+
+            def _expr_calls_explicit_exception_abi_function(self, expr, current_func, **kwargs):
+                return False
+
+            def _walk_expressions(self, expr):
+                return [expr]
+
+            def _call_target_functions(self, expr):
+                return [clean_target, legacy_target]
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return func is clean_target
+
+        lowerer = Lowerer()
+
+        self.assertFalse(
+            lowerer._zero_cost_builtin_raise_supported_in_user_exception_ctor(
+                stmt,
+                ctor=None,
+                visiting=set(),
+            )
+        )
+
+    def test_cleanup_temporary_unwind_scan_checks_all_static_call_targets(self):
+        clean_target = HirFunction(name="clean")
+        throwing_target = HirFunction(name="throwing")
+        cleanup_arg = HirNameRef("owned")
+        call = HirCall(callee=HirNameRef("dispatch"), args=[cleanup_arg])
+        stmt = object()
+
+        class Lowerer(ExceptionLoweringMixin):
+            def _stmt_expressions(self, node):
+                return [call] if node is stmt else []
+
+            def _walk_expressions(self, expr):
+                return [expr]
+
+            def _call_target_functions(self, expr):
+                return [clean_target, throwing_target]
+
+            def _function_may_unwind_in_zero_cost_context(self, func, visiting=None):
+                return func is throwing_target
+
+            def _expr_creates_cleanup_temporary(self, expr):
+                return expr is cleanup_arg
+
+        lowerer = Lowerer()
+
+        self.assertTrue(
+            lowerer._stmt_has_unwind_call_with_cleanup_temporary(
+                stmt,
+                current_func=HirFunction(name="current"),
+                visiting=set(),
+            )
+        )
+
+    def test_exception_record_view_call_checks_all_static_call_targets(self):
+        record_type = HirUnresolvedType("ExceptionRecord")
+        view_target = HirFunction(
+            name="view",
+            params=[HirParam("e", type_annotation=record_type)],
+        )
+        payload_target = HirFunction(
+            name="payload",
+            params=[HirParam("e", type_annotation=record_type)],
+        )
+        call = HirCall(callee=HirNameRef("dispatch"), args=[HirNameRef("err")])
+
+        class Lowerer(ExceptionLoweringMixin):
+            def _walk_expressions(self, expr):
+                return [expr]
+
+            def _call_target_functions(self, expr):
+                return [view_target, payload_target]
+
+            def _exception_record_param_use_kind(self, func, param, visiting=None):
+                if func is view_target:
+                    return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+                if func is payload_target:
+                    return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                return _ExceptBindingUseKind.UNUSED
+
+        lowerer = Lowerer()
+
+        self.assertIs(
+            lowerer._expr_exception_record_view_call_use_kind({"err"}, call),
+            _ExceptBindingUseKind.DYNAMIC_PAYLOAD,
+        )
+
+    def test_runtime_callable_collection_checks_all_static_call_targets(self):
+        callable_target = HirFunction(name="legacy_callable")
+        int_target = HirFunction(
+            name="takes_int",
+            params=[HirParam("x", type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64))],
+        )
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        callable_param_target = HirFunction(
+            name="takes_callable",
+            params=[HirParam("f", type_annotation=callable_type)],
+        )
+        arg = HirNameRef("legacy_callable", resolved_def=callable_target)
+        call = HirCall(callee=HirNameRef("dispatch"), args=[arg])
+
+        class Lowerer(FunctionLoweringMixin):
+            def _collect_runtime_callable_function_names_from_vref_call(self, expr, names):
+                return False
+
+            def _call_target_functions(self, expr):
+                return [int_target, callable_param_target]
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return False
+
+            def _canonical_type(self, typ):
+                return typ
+
+            def _callable_target_can_use_clean_abi(self, target):
+                return False
+
+            def _lowered_function_name(self, func):
+                return func.name
+
+            def _walk_expressions(self, expr):
+                return [expr]
+
+        lowerer = Lowerer()
+        names: set[str] = set()
+        lowerer._collect_runtime_callable_function_names_from_call(call, names)
+
+        self.assertEqual(names, {"legacy_callable"})
+
+    def test_clean_vref_receiver_function_call_result_checks_all_static_targets(self):
+        clean_target = HirFunction(name="clean_receiver")
+        legacy_target = HirFunction(name="legacy_receiver")
+        call = HirCall(
+            callee=HirNameRef("dispatch"),
+            args=[],
+            resolved_func=clean_target,
+        )
+
+        class Lowerer(FunctionLoweringMixin):
+            def _call_target_functions(self, expr):
+                return [clean_target, legacy_target]
+
+            def _expr_creates_cleanup_temporary(self, expr):
+                return False
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return func is clean_target
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._vref_receiver_is_clean_function_call_result(call))
+
+    def test_clean_vref_receiver_function_call_result_rejects_runtime_kwargs(self):
+        clean_target = HirFunction(name="clean_receiver")
+        call = HirCall(
+            callee=HirNameRef("make"),
+            args=[],
+            resolved_func=clean_target,
+        )
+        call.kw_unpack_args = [HirNameRef("kwargs")]
+
+        class Lowerer(FunctionLoweringMixin):
+            def _call_target_functions(self, expr):
+                return [clean_target]
+
+            def _expr_creates_cleanup_temporary(self, expr):
+                return False
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._vref_receiver_is_clean_function_call_result(call))
+
+    def test_clean_new_ref_receiver_rejects_runtime_kwargs(self):
+        ctor = HirFunction(name="Box__init__")
+        expr = HirNewExpr(target_type=HirUnresolvedType("Box"), resolved_ctor=ctor)
+        expr.kw_unpack_args = [HirNameRef("kwargs")]
+
+        class Lowerer(FunctionLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+            def _expr_creates_cleanup_temporary(self, expr):
+                return False
+
+            def _expr_may_unwind_before_assignment_completes(self, expr, visiting):
+                return False
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._vref_receiver_is_clean_new_ref(expr))
+
+    def test_variant_member_method_call_uses_callable_abi_context_for_args(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        method = HirFunction(
+            name="call_with_callback",
+            params=[
+                HirParam("self", type_annotation=HirUnresolvedType(name="Box")),
+                HirParam("f", type_annotation=callable_type),
+            ],
+        )
+        method._owner_class_name = "Box"
+        callback = HirNameRef("callback")
+        call = HirCall(callee=HirNameRef("dispatch"), args=[callback])
+        receiver = MirVar("%receiver", type=HirUnresolvedType(name="Box"))
+
+        class Lowerer(VariantLoweringMixin):
+            def __init__(self):
+                self._current_func = MirFunction(name="caller")
+                self._current_block = self._current_func.new_block("entry")
+                self.calls = []
+
+            def _complete_call_args(self, resolved, args, kwargs, skip_self=False):
+                return args
+
+            def _lower_attr_call_args_with_callable_abi(self, args, resolved_func, *, param_offset=0, **kwargs):
+                self.calls.append((list(args), resolved_func, param_offset))
+                return [MirVar("%callback")]
+
+            def _prepare_zero_cost_legacy_call_bridge(self, method, mangled, lowered_args):
+                return None
+
+            def _append_exception_abi_args_for_call(self, method, mangled, lowered_args):
+                return False
+
+            def _emit_call_or_invoke(self, **kwargs):
+                return False
+
+            def _call_may_unwind_for_function_cleanup(self, method, uses_exception_abi):
+                return False
+
+        lowerer = Lowerer()
+        lowerer._emit_variant_member_method_call(call, receiver, method, HirPrimitiveType(kind=PrimitiveKind.INT64))
+
+        self.assertEqual(lowerer.calls, [([callback], method, 1)])
+
+    def test_variant_member_staticmethod_call_uses_callable_abi_context_for_args(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        method = HirFunction(
+            name="call_with_callback",
+            params=[HirParam("f", type_annotation=callable_type)],
+        )
+        callback = HirNameRef("callback")
+        call = HirCall(callee=HirNameRef("dispatch"), args=[callback])
+
+        class Lowerer(VariantLoweringMixin):
+            def __init__(self):
+                self._current_func = MirFunction(name="caller")
+                self._current_block = self._current_func.new_block("entry")
+                self.calls = []
+
+            def _complete_call_args(self, resolved, args, kwargs):
+                return args
+
+            def _lower_attr_call_args_with_callable_abi(self, args, resolved_func, *, param_offset=0, **kwargs):
+                self.calls.append((list(args), resolved_func, param_offset))
+                return [MirVar("%callback")]
+
+            def _prepare_zero_cost_legacy_call_bridge(self, method, mangled, lowered_args):
+                return None
+
+            def _append_exception_abi_args_for_call(self, method, mangled, lowered_args):
+                return False
+
+            def _emit_call_or_invoke(self, **kwargs):
+                return False
+
+            def _call_may_unwind_for_function_cleanup(self, method, uses_exception_abi):
+                return False
+
+        lowerer = Lowerer()
+        lowerer._emit_variant_member_staticmethod_call(call, method, HirPrimitiveType(kind=PrimitiveKind.INT64))
+
+        self.assertEqual(lowerer.calls, [([callback], method, 0)])
+
+    def test_dispatch_callable_result_metadata_checks_all_case_targets(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        clean_target = HirFunction(name="clean", return_type=callable_type)
+        legacy_target = HirFunction(name="legacy", return_type=callable_type)
+
+        class Lowerer(VariantLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _function_returns_clean_callable_value(self, func):
+                return func is clean_target
+
+        lowerer = Lowerer()
+        clean_result = MirVar("%clean_result", type=callable_type)
+        mixed_result = MirVar("%mixed_result", type=callable_type)
+
+        lowerer._mark_dispatch_call_result_abi(clean_result, callable_type, [clean_target])
+        lowerer._mark_dispatch_call_result_abi(mixed_result, callable_type, [clean_target, legacy_target])
+
+        self.assertEqual(getattr(clean_result, "callable_abi", None), "clean")
+        self.assertTrue(getattr(clean_result, "_callable_env_owned", False))
+        self.assertIsNone(getattr(mixed_result, "callable_abi", None))
+        self.assertTrue(getattr(mixed_result, "_callable_env_owned", False))
+
+    def test_dispatch_callable_list_result_metadata_checks_all_case_targets(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        list_type = HirListType(callable_type)
+        clean_target = HirFunction(name="clean", return_type=list_type)
+        legacy_target = HirFunction(name="legacy", return_type=list_type)
+
+        class Lowerer(VariantLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _function_returns_clean_callable_list_value(self, func):
+                return func is clean_target
+
+            def _list_elem_tuple_callable_abis_for_clean_signature(self, typ):
+                return None
+
+        lowerer = Lowerer()
+        clean_result = MirVar("%clean_result", type=list_type)
+        mixed_result = MirVar("%mixed_result", type=list_type)
+
+        lowerer._mark_dispatch_call_result_abi(clean_result, list_type, [clean_target])
+        lowerer._mark_dispatch_call_result_abi(mixed_result, list_type, [clean_target, legacy_target])
+
+        self.assertEqual(getattr(clean_result, "list_elem_callable_abi", None), "clean")
+        self.assertTrue(getattr(clean_result, "_list_owned", False))
+        self.assertIsNone(getattr(mixed_result, "list_elem_callable_abi", None))
+        self.assertTrue(getattr(mixed_result, "_list_owned", False))
+
+    def test_type_object_static_table_call_allows_clean_callable_params(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        requirement = HirFunction(
+            name="run",
+            params=[HirParam("f", type_annotation=callable_type)],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        method = HirFunction(
+            name="Impl__run",
+            params=[HirParam("f", type_annotation=callable_type)],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+        call._type_object_static_requirement = requirement
+
+        class Lowerer(VariantLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _type_contains_runtime_callable_storage(self, typ):
+                return isinstance(typ, HirFuncType)
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+            def _active_zero_cost_unwind_label(self):
+                return None
+
+            def _zero_cost_function_cleanup_unwind_label(self):
+                return None
+
+            def _call_site_should_use_explicit_exception_abi(self, func, mangled):
+                return False
+
+        lowerer = Lowerer()
+
+        self.assertTrue(lowerer._can_emit_type_object_static_table_call(
+            call,
+            [("Impl", method)],
+            "__cy_table",
+        ))
+
+    def test_type_object_static_table_call_rejects_legacy_callable_params(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        requirement = HirFunction(
+            name="run",
+            params=[HirParam("f", type_annotation=callable_type)],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        method = HirFunction(
+            name="Impl__run",
+            params=[HirParam("f", type_annotation=callable_type)],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+        call._type_object_static_requirement = requirement
+
+        class Lowerer(VariantLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _type_contains_runtime_callable_storage(self, typ):
+                return isinstance(typ, HirFuncType)
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return False
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._can_emit_type_object_static_table_call(
+            call,
+            [("Impl", method)],
+            "__cy_table",
+        ))
+
+    def test_type_object_constructor_table_call_allows_clean_callable_args(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        ctor = HirFunction(
+            name="Box__init__",
+            params=[
+                HirParam("self", type_annotation=HirUnresolvedType(name="Box")),
+                HirParam("f", type_annotation=callable_type),
+            ],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.VOID),
+        )
+        class_obj = HirClass(name="Box")
+        callback = HirNameRef("callback")
+        callback.resolved_type = callable_type
+        call = HirCall(callee=HirNameRef("dispatch"), args=[callback])
+
+        class Lowerer(VariantLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _interface_type_object_constructor_table_args(self, expr, cases):
+                return [callback], (callable_type,)
+
+            def _interface_type_object_constructor_cases_may_unwind(self, cases):
+                return False
+
+            def _interface_type_object_constructor_uses_owned_result(self, expr, result_type):
+                return False
+
+            def _type_contains_runtime_callable_storage(self, typ):
+                return isinstance(typ, HirFuncType)
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+        lowerer = Lowerer()
+
+        self.assertTrue(lowerer._can_emit_interface_type_object_constructor_table_call(
+            call,
+            [{"class": class_obj, "ctor": ctor}],
+            "__cy_ctor_table",
+        ))
+
+    def test_type_object_constructor_table_call_rejects_legacy_callable_args(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        ctor = HirFunction(
+            name="Box__init__",
+            params=[
+                HirParam("self", type_annotation=HirUnresolvedType(name="Box")),
+                HirParam("f", type_annotation=callable_type),
+            ],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.VOID),
+        )
+        class_obj = HirClass(name="Box")
+        callback = HirNameRef("callback")
+        callback.resolved_type = callable_type
+        call = HirCall(callee=HirNameRef("dispatch"), args=[callback])
+
+        class Lowerer(VariantLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _interface_type_object_constructor_table_args(self, expr, cases):
+                return [callback], (callable_type,)
+
+            def _interface_type_object_constructor_cases_may_unwind(self, cases):
+                return False
+
+            def _interface_type_object_constructor_uses_owned_result(self, expr, result_type):
+                return False
+
+            def _type_contains_runtime_callable_storage(self, typ):
+                return isinstance(typ, HirFuncType)
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return False
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._can_emit_interface_type_object_constructor_table_call(
+            call,
+            [{"class": class_obj, "ctor": ctor}],
+            "__cy_ctor_table",
+        ))
 
     def test_zero_cost_invoke_call_helper_terminates_current_block_and_continues_normal_path(self):
         class Lowerer(CallExpressionLoweringMixin):

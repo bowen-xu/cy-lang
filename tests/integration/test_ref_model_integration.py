@@ -3904,6 +3904,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         alias = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "f")
         self.assertEqual([decl.name for decl in alias._function_alias.captured_vars], ["z"])
         self.assertEqual([decl.name for decl in alias._function_alias.captured_by_ref], ["z"])
+        lambda_ir = ir_function(ir, "__lambda_case_0")
+        self.assertNotIn('%"z_addr"', lambda_ir)
+        self.assertIn('%"z"', lambda_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "lambda_ref_capture"), 1121)
 
@@ -4239,6 +4242,13 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return first * 100 + second
         """)
 
+        apply_ir = ir_function(ir, "apply")
+        main_ir = ir_function(ir, "main")
+        self.assertNotIn("__cy_exc_state", apply_ir)
+        self.assertNotIn("call_exc_flag", apply_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertIn("invoke i64 @\"apply\"({i64 (i8*, i64)*, i8*}", main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "ref_capturing_local_function_runtime_arg_live_scope"), 1121)
 
@@ -4641,6 +4651,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return apply(make(), 1)
         """)
 
+        self.assertNotIn("tuple_temp_cleanup_addr", ir_function(ir, "main"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_returned_tuple_arg"), 11)
 
@@ -5199,8 +5210,131 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return apply(score)
         """)
 
+        self.assertNotIn("__cy_exc_state", ir_function(ir, "apply"))
+        self.assertNotIn("callable_temp_cleanup_addr", ir_function(ir, "main"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "callable_union_captured_local"), 78)
+
+    def test_method_callable_parameter_moves_clean_captured_local_function_to_callee(self):
+        module, ir = compile_source("""
+            class Runner:
+                def apply(self, f: callable[[int64 | float64], int64]) -> int64:
+                    return f(1) * 10 + f(2.5)
+
+            def main() -> int64:
+                base = 3
+                def score(value: int64 | float64) -> int64:
+                    if isinstance(value, int64):
+                        return base + 4
+                    return base + 5
+                runner = Runner()
+                return runner.apply(score)
+        """)
+
+        self.assertNotIn("__cy_exc_state", ir_function(ir, "Runner__apply"))
+        self.assertNotIn("callable_temp_cleanup_addr", ir_function(ir, "main"))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "method_callable_clean_captured_local"), 78)
+
+    def test_method_callable_parameter_adapts_ref_capturing_local_function(self):
+        module, ir = compile_source("""
+            class Runner:
+                def apply(self, f: callable[[int64], int64], value: int64) -> int64:
+                    return f(value)
+
+            def main() -> int64:
+                base = 10
+                def add(x: int64) -> int64:
+                    return x + ref(base)()
+                runner = Runner()
+                first = runner.apply(add, 1)
+                base = 20
+                second = runner.apply(add, 1)
+                return first * 100 + second
+        """)
+
+        apply_ir = ir_function(ir, "Runner__apply")
+        main_ir = ir_function(ir, "main")
+        self.assertNotIn("__cy_exc_state", apply_ir)
+        self.assertNotIn("call_exc_flag", apply_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "method_callable_ref_captured_local"), 1121)
+
+    def test_constructor_callable_parameter_adapts_ref_capturing_local_function(self):
+        module, ir = compile_source("""
+            class Box:
+                value: int64
+
+                def __init__(self, f: callable[[int64], int64], value: int64):
+                    self.value = f(value)
+
+            def main() -> int64:
+                base = 10
+                def add(x: int64) -> int64:
+                    return x + ref(base)()
+                first = Box(add, 1).value
+                base = 20
+                second = Box(add, 1).value
+                return first * 100 + second
+        """)
+
+        init_ir = ir_function(ir, "Box____init__")
+        main_ir = ir_function(ir, "main")
+        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("call_exc_flag", init_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "constructor_callable_ref_captured_local"), 1121)
+
+    def test_operator_callable_parameter_moves_clean_captured_local_function_to_callee(self):
+        module, ir = compile_source("""
+            class Runner:
+                def __add__(self, f: callable[[int64 | float64], int64]) -> int64:
+                    return f(1) * 10 + f(2.5)
+
+            def main() -> int64:
+                base = 3
+                def score(value: int64 | float64) -> int64:
+                    if isinstance(value, int64):
+                        return base + 4
+                    return base + 5
+                runner = Runner()
+                return runner + score
+        """)
+
+        self.assertNotIn("__cy_exc_state", ir_function(ir, "Runner____add__"))
+        self.assertNotIn("callable_temp_cleanup_addr", ir_function(ir, "main"))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "operator_callable_clean_captured_local"), 78)
+
+    def test_operator_callable_parameter_adapts_ref_capturing_local_function(self):
+        module, ir = compile_source("""
+            class Runner:
+                def __add__(self, f: callable[[int64], int64]) -> int64:
+                    return f(1)
+
+            def main() -> int64:
+                base = 10
+                def add(x: int64) -> int64:
+                    return x + ref(base)()
+                runner = Runner()
+                first = runner + add
+                base = 20
+                second = runner + add
+                return first * 10 + second
+        """)
+
+        add_ir = ir_function(ir, "Runner____add__")
+        main_ir = ir_function(ir, "main")
+        self.assertNotIn("__cy_exc_state", add_ir)
+        self.assertNotIn("call_exc_flag", add_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "operator_callable_ref_captured_local"), 131)
 
     def test_callable_union_parameter_rejects_function_that_does_not_cover_all_members(self):
         with self.assertRaisesRegex(ModuleLoadError, "Cannot assign float64 to int64"):

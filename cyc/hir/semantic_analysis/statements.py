@@ -318,11 +318,12 @@ class StatementInferenceMixin:
                 self._check_assignable(target_type, existing_type)
             target.resolved_type = target_type
         if isinstance(target.index, HirSlice) or self._is_slice_type(self._resolve_type(target.index.resolved_type)):
-            target_type = self._resolve_type(target.resolved_type)
+            target_type = self._resolve_type(obj_type if isinstance(obj_type, HirListType) else target.resolved_type)
             value_type = self._resolve_type(value.resolved_type)
             if not isinstance(target_type, HirListType) or not isinstance(value_type, HirListType):
                 raise self._type_error_cls("Slice assignment currently requires list[T] = list[T]")
             self._check_assignable(target_type, value_type)
+            target.resolved_type = target_type
             if isinstance(target.index, HirSlice):
                 self._check_simple_slice_assignment(target.index)
             return value

@@ -17,13 +17,14 @@ class ConstructorExpressionLoweringMixin:
         if isinstance(expr, HirTupleLiteral):
             # Lower tuple literal to an alloca + stores; return pointer for now.
             tuple_type = self._canonical_type(expr.resolved_type)
+            force_legacy_callable = self._force_legacy_callable_value_active()
             tuple_elem_callable_abis = (
                 self._tuple_literal_callable_abis(expr, tuple_type)
-                if isinstance(tuple_type, HirTupleType)
+                if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
                 else None
             )
             expected_tuple_stack = getattr(self, "_expected_tuple_elem_callable_abis_stack", [])
-            if expected_tuple_stack:
+            if expected_tuple_stack and not force_legacy_callable:
                 tuple_elem_callable_abis = expected_tuple_stack[-1]
             tmp_var = mf.new_var("tuple")
             tmp_var.type = expr.resolved_type
@@ -69,8 +70,16 @@ class ConstructorExpressionLoweringMixin:
             if not isinstance(list_type, HirListType):
                 raise TypeError(f"Expected list type, got {list_type}")
             values = []
-            allow_clean_elements = isinstance(self._canonical_type(list_type.inner), HirFuncType)
-            elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(list_type)
+            force_legacy_callable = self._force_legacy_callable_value_active()
+            allow_clean_elements = (
+                not force_legacy_callable
+                and isinstance(self._canonical_type(list_type.inner), HirFuncType)
+            )
+            elem_tuple_elem_callable_abis = (
+                None
+                if force_legacy_callable
+                else self._list_elem_tuple_callable_abis_for_clean_signature(list_type)
+            )
             for element in expr.elements:
                 elem_val, _ = self._lower_expr_with_callable_abi_context(
                     element,
@@ -113,8 +122,16 @@ class ConstructorExpressionLoweringMixin:
             if not isinstance(dict_type, HirDictType):
                 raise TypeError(f"Expected dict type, got {dict_type}")
             entries = []
-            allow_clean_values = isinstance(self._canonical_type(dict_type.value), HirFuncType)
-            value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(dict_type)
+            force_legacy_callable = self._force_legacy_callable_value_active()
+            allow_clean_values = (
+                not force_legacy_callable
+                and isinstance(self._canonical_type(dict_type.value), HirFuncType)
+            )
+            value_tuple_elem_callable_abis = (
+                None
+                if force_legacy_callable
+                else self._dict_value_tuple_callable_abis_for_clean_signature(dict_type)
+            )
             for key, value in expr.entries:
                 key_val, _ = self._lower_expr_with_callable_abi_context(
                     key,

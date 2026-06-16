@@ -126,6 +126,9 @@ class ExpressionHelperMixin:
             self._expected_clean_callable_type_stack = expected_stack
             self._force_legacy_callable_value_stack = legacy_stack
 
+    def _force_legacy_callable_value_active(self) -> bool:
+        return bool(getattr(self, "_force_legacy_callable_value_stack", []))
+
     def _expected_clean_callable_value_type(self) -> HirFuncType | None:
         stack = getattr(self, "_expected_clean_callable_type_stack", [])
         if not stack:

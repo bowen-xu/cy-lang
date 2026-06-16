@@ -370,7 +370,7 @@ class VrefWrapperCodegenMixin:
         return self._builder.insert_value(clean_value, raw, 1, name=f"{name}_clean_callable")
 
     def _legacy_callable_adapter_copy_fn(self, hir_type: HirFuncType) -> ll.Function:
-        name = f"__cy_vref_legacy_callable_adapter_copy_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
+        name = f"__cy_legacy_callable_adapter_copy_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
         existing = self._func_cache.get(name)
         if isinstance(existing, ll.Function):
             return existing
@@ -406,7 +406,7 @@ class VrefWrapperCodegenMixin:
         return fn
 
     def _legacy_callable_adapter_release_fn(self, hir_type: HirFuncType) -> ll.Function:
-        name = f"__cy_vref_legacy_callable_adapter_release_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
+        name = f"__cy_legacy_callable_adapter_release_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
         existing = self._func_cache.get(name)
         if isinstance(existing, ll.Function):
             return existing
@@ -430,7 +430,7 @@ class VrefWrapperCodegenMixin:
         return fn
 
     def _legacy_callable_clean_adapter_fn(self, hir_type: HirFuncType) -> ll.Value:
-        name = f"__cy_vref_legacy_callable_clean_adapter_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
+        name = f"__cy_legacy_callable_clean_adapter_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
         existing = self._func_cache.get(name)
         if isinstance(existing, ll.Function):
             return existing

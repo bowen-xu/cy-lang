@@ -178,6 +178,14 @@ class MemoryCodegenMixin:
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_list")
             copied = self._emit_list_copy_value(element, element_type, "tuple_copy_list")
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
+        if isinstance(element_type, HirDictType):
+            element = self._builder.extract_value(tuple_value, index, name="tuple_copy_dict")
+            copied = self._emit_dict_copy_value(element, element_type, "tuple_copy_dict")
+            return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
+        if isinstance(element_type, HirSetType):
+            element = self._builder.extract_value(tuple_value, index, name="tuple_copy_set")
+            copied = self._emit_set_copy_value(element, element_type, "tuple_copy_set")
+            return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
         if isinstance(element_type, HirTupleType):
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_nested")
             copied = self._emit_tuple_copy_value(element, element_type)

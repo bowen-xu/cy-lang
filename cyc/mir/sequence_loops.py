@@ -230,6 +230,20 @@ class SequenceLoopLoweringMixin:
             return
         lowered_args = [obj_var, *args]
         mangled = self._mangle_method_name(method)
+        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
+            method,
+            mangled,
+            lowered_args,
+        )
+        if legacy_bridge_state is not None:
+            self._emit_call_with_zero_cost_legacy_bridge(
+                callee=MirOperand(kind='const', value=mangled),
+                args=lowered_args,
+                dest=result,
+                return_type=result.type,
+                state=legacy_bridge_state,
+            )
+            return
         uses_exception_abi = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind='const', value=mangled),
@@ -244,7 +258,7 @@ class SequenceLoopLoweringMixin:
     def _sequence_vref_call_uses_clean_abi(self, method) -> bool:
         if not self._uses_zero_cost_exceptions():
             return False
-        return not self._should_use_exception_abi_for_call(method, self._mangle_method_name(method))
+        return not self._call_site_should_use_explicit_exception_abi(method, self._mangle_method_name(method))
 
     def _emit_clean_vref_sequence_method_invoke(
         self,
@@ -253,9 +267,7 @@ class SequenceLoopLoweringMixin:
         args: list[MirVar],
         result: MirVar,
     ) -> bool:
-        active_unwind_label = self._active_zero_cost_unwind_label()
-        if active_unwind_label is not None:
-            active_unwind_label = self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
+        active_unwind_label = self._active_zero_cost_call_unwind_label()
         cleanup_unwind_label = None
         if active_unwind_label is None and self._zero_cost_function_needs_cleanup():
             cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)

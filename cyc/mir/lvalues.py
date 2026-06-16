@@ -19,6 +19,64 @@ class LvalueLoweringMixin:
             return isinstance(getattr(expr, "resolved_type", None), HirRefType)
         return False
 
+    def _materialize_owned_subscript_source(
+        self,
+        value: MirVar,
+        typ,
+        *,
+        transfer_callable_ownership: bool = False,
+        transfer_tuple_ownership: bool = False,
+    ) -> MirVar:
+        typ = self._canonical_type(typ)
+        kind = None
+        if isinstance(typ, HirListType) and getattr(value, "_list_owned", False):
+            kind = "list"
+        elif isinstance(typ, HirDictType) and getattr(value, "_dict_owned", False):
+            kind = "dict"
+        elif isinstance(typ, HirSetType) and getattr(value, "_set_owned", False):
+            kind = "set"
+        elif isinstance(typ, HirTupleType) and getattr(value, "_tuple_env_owned", False):
+            kind = "tuple"
+        elif isinstance(typ, HirFuncType) and getattr(value, "_callable_env_owned", False):
+            kind = "callable"
+        if kind is None:
+            return value
+        if kind == "callable" and transfer_callable_ownership:
+            return value
+        if kind == "tuple" and transfer_tuple_ownership:
+            return value
+
+        slot = self._current_func.new_var(f"{kind}_temp_cleanup_addr")
+        slot.type = typ
+        slot.callable_abi = getattr(value, "callable_abi", None)
+        slot.list_elem_callable_abi = getattr(value, "list_elem_callable_abi", None)
+        slot.list_elem_tuple_elem_callable_abis = getattr(value, "list_elem_tuple_elem_callable_abis", None)
+        slot.dict_value_callable_abi = getattr(value, "dict_value_callable_abi", None)
+        slot.dict_value_tuple_elem_callable_abis = getattr(value, "dict_value_tuple_elem_callable_abis", None)
+        slot.set_elem_callable_abi = getattr(value, "set_elem_callable_abi", None)
+        slot.tuple_elem_callable_abis = getattr(value, "tuple_elem_callable_abis", None)
+        entry_block = getattr(self._current_func, "entry_block", None) or self._current_block
+        alloca_instr = MirInstr(opcode=Opcode.ALLOCA, dest=slot)
+        insert_at = 0
+        while (
+            insert_at < len(entry_block.instructions)
+            and getattr(entry_block.instructions[insert_at], "opcode", None) == Opcode.ALLOCA
+        ):
+            insert_at += 1
+        entry_block.instructions.insert(insert_at, alloca_instr)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=value),
+            rhs=MirOperand(kind="var", value=slot),
+        ))
+        if kind in {"list", "dict", "set"}:
+            self._cleanup_vars.append((kind, slot.name, typ))
+        elif kind == "tuple":
+            self._cleanup_vars.append(("tuple", slot.name, typ))
+        else:
+            self._cleanup_vars.append(("callable", slot.name, typ))
+        return value
+
     def _lower_slice_subscript(self, expr: HirSubscript) -> tuple[MirVar, Any]:
         obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
         if not isinstance(obj_type, HirListType):
@@ -26,9 +84,11 @@ class LvalueLoweringMixin:
         list_var, _ = self._lower_expr(expr.obj)
         slice_meta = self._lower_slice_index_parts(expr.index)
         elem_callable_abi = getattr(list_var, "list_elem_callable_abi", None)
+        elem_tuple_elem_callable_abis = getattr(list_var, "list_elem_tuple_elem_callable_abis", None)
         v = self._current_func.new_var("list_slice")
         v.type = expr.resolved_type
         v.list_elem_callable_abi = elem_callable_abi
+        v.list_elem_tuple_elem_callable_abis = elem_tuple_elem_callable_abis
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LIST_SLICE,
             dest=v,
@@ -37,6 +97,7 @@ class LvalueLoweringMixin:
                 **slice_meta,
                 "elem_type": obj_type.inner,
                 "elem_callable_abi": elem_callable_abi,
+                "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
             }),
         ))
         v._list_owned = True
@@ -156,14 +217,35 @@ class LvalueLoweringMixin:
             field_type = self._class_field_type_for_attr(expr) or expr.resolved_type
             gep_var.type = field_type
             gep_var.type_hint = self._class_name_from_type(field_type)
+            class_hint = self._class_hint_for_expr(expr.obj)
             if self._class_field_uses_clean_callable_storage(
-                self._class_hint_for_expr(expr.obj),
+                class_hint,
                 expr.name,
                 field_type,
             ):
                 gep_var.callable_abi = "clean"
             gep_var.tuple_elem_callable_abis = self._class_field_clean_callable_tuple_abis(
-                self._class_hint_for_expr(expr.obj),
+                class_hint,
+                expr.name,
+                field_type,
+            )
+            gep_var.list_elem_callable_abi = self._class_field_clean_callable_list_elem_abi(
+                class_hint,
+                expr.name,
+                field_type,
+            )
+            gep_var.list_elem_tuple_elem_callable_abis = self._class_field_clean_callable_list_tuple_abis(
+                class_hint,
+                expr.name,
+                field_type,
+            )
+            gep_var.dict_value_callable_abi = self._class_field_clean_callable_dict_value_abi(
+                class_hint,
+                expr.name,
+                field_type,
+            )
+            gep_var.dict_value_tuple_elem_callable_abis = self._class_field_clean_callable_dict_tuple_abis(
+                class_hint,
                 expr.name,
                 field_type,
             )
@@ -252,6 +334,7 @@ class LvalueLoweringMixin:
 
         if isinstance(obj_type, HirListType):
             obj_var, _ = self._lower_expr(expr.obj)
+            obj_var = self._materialize_owned_subscript_source(obj_var, obj_type)
             idx_var, _ = self._lower_expr(expr.index)
             elem_addr = self._current_func.new_var("list_elem")
             elem_addr.type = obj_type.inner
@@ -272,6 +355,7 @@ class LvalueLoweringMixin:
 
         if isinstance(obj_type, HirDictType):
             obj_var, _ = self._lower_expr(expr.obj)
+            obj_var = self._materialize_owned_subscript_source(obj_var, obj_type)
             key_var, _ = self._lower_expr(expr.index)
             value_addr = self._current_func.new_var("dict_value")
             value_addr.type = obj_type.value

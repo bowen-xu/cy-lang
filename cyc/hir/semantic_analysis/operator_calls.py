@@ -51,6 +51,22 @@ class OperatorInferenceMixin:
         if selected is None:
             raise self._type_error_cls(f"No overload of {cls.name}.{method_name} matches operator {expr.op}")
 
+        if self._operator_overload_has_closed_class_params(selected, [expr.right]):
+            selected._class_constraint_param_instance = True
+            self._infer_function_with_owner_class(selected, cls)
+        elif self._function_has_class_constraint_params(selected, skip_self=True):
+            selected = (
+                self._monomorphize_class_constraint_params(
+                    selected,
+                    [expr.right],
+                    {},
+                    skip_self=True,
+                    owner_class=cls,
+                )
+                or selected
+            )
+            self._infer_function_with_owner_class(selected, cls)
+
         expr.resolved_func = selected
         expr._operator_args = self._complete_operator_args(expr, selected)
         result_type = self._resolve_type(selected.return_type) if selected.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
@@ -70,6 +86,41 @@ class OperatorInferenceMixin:
                 break
             completed.append(self._coerce_argument_for_param(param.default, param, generic_params=func.generic_params))
         return completed
+
+    def _operator_overload_has_closed_class_params(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+    ) -> bool:
+        """Treat fixed concrete class operator operands as direct method bodies.
+
+        The generic class-constraint machinery is still needed for interface-like
+        class surfaces, but `def __add__(self, other: Num)` is already closed:
+        cloning it as a class-constraint instance only creates a duplicate symbol
+        and can deep-copy the surrounding class graph.
+        """
+        params = func.params[1:] if func.params and func.params[0].name == "self" else func.params
+        params = [param for param in params if not param.is_args and not param.is_kwargs]
+        found_closed_class_param = False
+        for param, arg in zip(params, args):
+            if param.type_annotation is None:
+                continue
+            annotation = self._resolve_type(param.type_annotation)
+            if not isinstance(annotation, HirUnresolvedType):
+                if self._class_interface_target_has_surface(annotation):
+                    return False
+                continue
+            if annotation.name not in getattr(self, "_classes", {}):
+                continue
+            if getattr(arg, "resolved_type", None) is None:
+                self._infer_expr(arg)
+            arg_type = self._resolve_type(getattr(arg, "resolved_type", None))
+            if not isinstance(arg_type, HirUnresolvedType):
+                return False
+            if arg_type.name != annotation.name:
+                return False
+            found_closed_class_param = True
+        return found_closed_class_param
 
     def _class_for_operator_receiver(self, typ: HirType) -> HirClass | None:
         typ = self._resolve_type(typ)

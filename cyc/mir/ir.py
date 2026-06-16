@@ -206,6 +206,7 @@ class MirGlobalVar:
     symbol: str
     type: Any = None
     callable_abi: str | None = None
+    tuple_elem_callable_abis: tuple[str | None, ...] | None = None
     is_external_declaration: bool = False
 
 
@@ -234,6 +235,7 @@ class MirTypeObjectConstructorEntry:
     class_name: str | None = None
     helper_name: str | None = None
     arg_types: tuple[Any, ...] = ()
+    arg_callable_abis: tuple[str | None, ...] = ()
 
 
 @dataclass

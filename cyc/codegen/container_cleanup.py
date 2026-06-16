@@ -273,9 +273,47 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
     ):
         if isinstance(hir_type, HirFuncType):
             return self._callable_dtor_for_type(hir_type, clean=callable_abi == "clean")
-        if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_callable_cleanup(hir_type):
-            return self._tuple_callable_dtor_for_type(hir_type, tuple_elem_callable_abis=tuple_elem_callable_abis)
+        if isinstance(hir_type, (HirListType, HirDictType, HirSetType)):
+            return self._container_dtor_for_type(hir_type)
+        if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_owned_cleanup(hir_type):
+            return self._tuple_owned_dtor_for_type(hir_type, tuple_elem_callable_abis=tuple_elem_callable_abis)
         return self._class_dtor_for_type(hir_type)
+
+    def _container_dtor_for_type(self, hir_type):
+        if isinstance(hir_type, HirListType):
+            kind = "list"
+        elif isinstance(hir_type, HirDictType):
+            kind = "dict"
+        elif isinstance(hir_type, HirSetType):
+            kind = "set"
+        else:
+            return None
+        name = f"__cy_{kind}_dtor_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
+        existing = self._func_cache.get(name)
+        if existing is not None:
+            return existing
+        i8_ptr = ll.PointerType(self._int8)
+        fn_type = ll.FunctionType(self._void, [i8_ptr])
+        wrapper = ll.Function(self._llvm_module, fn_type, name)
+        wrapper.linkage = "internal"
+        self._func_cache[name] = wrapper
+
+        saved_builder = self._builder
+        block = wrapper.append_basic_block("entry")
+        self._builder = ll.IRBuilder(block)
+        raw = wrapper.args[0]
+        raw.name = "raw"
+        container_ptr = self._builder.bitcast(
+            raw,
+            ll.PointerType(self._llvm_type(hir_type)),
+            name=f"{kind}_slot",
+        )
+        container = self._builder.load(container_ptr, name=f"{kind}_value")
+        self._emit_container_free_value(container, kind, hir_type)
+        if not self._builder.block.is_terminated:
+            self._builder.ret_void()
+        self._builder = saved_builder
+        return wrapper
 
     def _callable_dtor_for_type(self, hir_type: HirFuncType, *, clean: bool = False):
         suffix = "clean_" if clean else ""
@@ -306,7 +344,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         self._builder = saved_builder
         return wrapper
 
-    def _tuple_callable_dtor_for_type(
+    def _tuple_owned_dtor_for_type(
         self,
         hir_type: HirTupleType,
         *,
@@ -314,7 +352,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
     ):
         abi_key = "_".join(abi or "legacy" for abi in tuple_elem_callable_abis or ())
         suffix = f"_{abi_key}" if abi_key else ""
-        name = f"__cy_tuple_callable_dtor_{abs(hash(repr(hir_type) + suffix)) & 0xffffffff:x}"
+        name = f"__cy_tuple_dtor_{abs(hash(repr(hir_type) + suffix)) & 0xffffffff:x}"
         existing = self._func_cache.get(name)
         if existing is not None:
             return existing
@@ -337,7 +375,6 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         self._emit_tuple_destroy_for_ptr(
             tuple_ptr,
             hir_type,
-            callable_only=True,
             tuple_elem_callable_abis=tuple_elem_callable_abis,
         )
         if not self._builder.block.is_terminated:

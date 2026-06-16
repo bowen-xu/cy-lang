@@ -176,7 +176,13 @@ class ExpressionFormInferenceMixin:
         if isinstance(expr.obj, HirNameRef) and isinstance(expr.obj.resolved_def, HirModule):
             target = lookup_module_decl(expr.obj.resolved_def, expr.name)
             if isinstance(target, HirFunction):
-                expr.resolved_type = HirUnresolvedType(name='function')
+                self._ensure_function_inferred(target)
+                expr._function_value_target = target
+                expr.resolved_type = HirFuncType(
+                    params=[param.type_annotation or HirUnresolvedType(name="?") for param in target.params],
+                    return_type=self._function_effective_return_type(target)
+                    or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
+                )
                 return
             if isinstance(target, HirVarDecl):
                 expr.resolved_type = target.resolved_type or target.type_annotation

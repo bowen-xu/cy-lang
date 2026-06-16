@@ -71,7 +71,11 @@ class EHCodegenMixin:
         if not isinstance(terminator, MirInvokeTerminator):
             return False
         callee, fn_type, leading_args = self._resolve_invoke_callee(terminator)
-        args = [*leading_args, *[self._get_invoke_arg(arg) for arg in terminator.args]]
+        args = [*leading_args]
+        for index, arg in enumerate(terminator.args):
+            target_index = len(args)
+            target_type = fn_type.args[target_index] if target_index < len(fn_type.args) else None
+            args.append(self._get_invoke_arg(arg, target_type=target_type))
         coerced_args = [
             self._coerce_value_to_type(arg, fn_type.args[idx])
             for idx, arg in enumerate(args)
@@ -321,13 +325,19 @@ class EHCodegenMixin:
             return callee, callee.function_type, []
         raise TypeError(f"Unsupported invoke callee operand kind: {terminator.callee.kind}")
 
-    def _get_invoke_arg(self, arg) -> ll.Value:
+    def _get_invoke_arg(self, arg, *, target_type: ll.Type | None = None) -> ll.Value:
         if isinstance(arg, ll.Value):
             return arg
         if hasattr(arg, "kind"):
             return self._get_operand(arg)
         value = self._lookup_mir_var(arg)
-        if isinstance(getattr(arg, "type", None), HirFuncType):
+        if self._call_arg_needs_legacy_to_clean_callable_adapter(arg, target_type):
+            value = self._emit_legacy_callable_to_clean_callable_value(
+                value,
+                arg.type,
+                f"{arg.name.strip('%')}_invoke_arg",
+            )
+        elif isinstance(getattr(arg, "type", None), HirFuncType):
             if bool(getattr(arg, "_callable_env_owned", False)):
                 arg._callable_env_moved = True
             else:

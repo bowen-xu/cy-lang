@@ -182,8 +182,8 @@ class IteratorLoopLoweringMixin:
             return False
         mangled = self._mangle_method_name(next_method)
         if self._is_vref_type(iter_obj.type):
-            return not self._should_use_exception_abi_for_call(next_method, mangled)
-        return not self._should_use_exception_abi_for_call(next_method, mangled)
+            return not self._call_site_should_use_explicit_exception_abi(next_method, mangled)
+        return not self._call_site_should_use_explicit_exception_abi(next_method, mangled)
 
     def _emit_zero_cost_iterator_next(
         self,
@@ -334,9 +334,17 @@ class IteratorLoopLoweringMixin:
 
         lowered_args = [obj_var, *args]
         mangled = self._mangle_method_name(method)
-        uses_exception_abi = self._should_use_exception_abi_for_call(method, mangled)
+        uses_exception_abi = self._call_site_should_use_explicit_exception_abi(method, mangled)
+        legacy_bridge_state = None
         if uses_exception_abi:
-            append_exception_state_args(lowered_args, exc_state)
+            if exc_state is None:
+                legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
+                    method,
+                    mangled,
+                    lowered_args,
+                )
+            else:
+                append_exception_state_args(lowered_args, exc_state)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
@@ -344,13 +352,15 @@ class IteratorLoopLoweringMixin:
             return_type=result.type,
             may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_exception_abi),
         )
-        if check_after and uses_exception_abi and not emitted_invoke:
+        if legacy_bridge_state is not None:
+            self._emit_zero_cost_legacy_call_exception_bridge(legacy_bridge_state)
+        elif check_after and uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
 
     def _iterator_vref_call_uses_clean_abi(self, method) -> bool:
         if not self._uses_zero_cost_exceptions():
             return False
-        return not self._should_use_exception_abi_for_call(method, self._mangle_method_name(method))
+        return not self._call_site_should_use_explicit_exception_abi(method, self._mangle_method_name(method))
 
     def _emit_clean_vref_iterator_method_invoke(
         self,
@@ -359,9 +369,7 @@ class IteratorLoopLoweringMixin:
         args: list[MirVar],
         result: MirVar,
     ) -> bool:
-        active_unwind_label = self._active_zero_cost_unwind_label()
-        if active_unwind_label is not None:
-            active_unwind_label = self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
+        active_unwind_label = self._active_zero_cost_call_unwind_label()
         cleanup_unwind_label = None
         if active_unwind_label is None and self._zero_cost_function_needs_cleanup():
             cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)

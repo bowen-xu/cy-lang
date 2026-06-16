@@ -134,12 +134,24 @@ class BuiltinCallLoweringMixin:
     def _lower_list_iter_call(self, expr: HirCall, obj_var, owns_source: bool = False):
         iterator_var = self._current_func.new_var("list_iter")
         iterator_var.type = self._list_iterator_storage_type(expr.resolved_type)
+        iterator_var.list_elem_callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
+        iterator_var.list_elem_tuple_elem_callable_abis = getattr(
+            obj_var,
+            "list_elem_tuple_elem_callable_abis",
+            None,
+        )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.ALLOCA,
             dest=iterator_var,
         ))
 
         list_slot = self._list_iterator_list_slot(iterator_var, expr.resolved_type)
+        list_slot.list_elem_callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
+        list_slot.list_elem_tuple_elem_callable_abis = getattr(
+            obj_var,
+            "list_elem_tuple_elem_callable_abis",
+            None,
+        )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind='var', value=obj_var),

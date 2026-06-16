@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from cyc.hir.nodes import (
     HirCall,
+    HirDictType,
     HirFuncType,
     HirFunction,
     HirClass,
+    HirListType,
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
     HirRefType,
+    HirSetType,
+    HirTupleType,
     HirType,
     HirTypeObjectType,
     HirUnresolvedType,
@@ -49,6 +53,7 @@ class VariantLoweringMixin:
 
         for case_block, case in zip(case_blocks, cases):
             self._current_block = case_block
+            case_cleanup_start = len(getattr(self, "_cleanup_vars", []))
             class_obj = case["class"]
             class_name = class_obj.name if isinstance(class_obj, HirClass) else str(class_obj)
             class_type = HirUnresolvedType(name=class_name)
@@ -70,6 +75,9 @@ class VariantLoweringMixin:
                 ctor=ctor,
                 args=self._lower_constructor_arg_exprs(ctor, case_call),
             )
+            if self._current_block.terminator is not None:
+                self._discard_variant_case_cleanup(case_cleanup_start)
+                continue
             boxed = self._current_func.new_var("interface_type_ctor_boxed")
             boxed.type = result_type
             self._discard_class_cleanup_for_var(struct_var)
@@ -88,6 +96,7 @@ class VariantLoweringMixin:
                 lhs=MirOperand(kind="var", value=boxed),
                 rhs=MirOperand(kind="var", value=result_slot),
             ))
+            self._emit_and_discard_variant_case_cleanup(case_cleanup_start)
             if self._current_block.terminator is None:
                 self._current_block.terminator = MirInstr(
                     opcode=Opcode.BR,
@@ -126,6 +135,15 @@ class VariantLoweringMixin:
         if constructor_may_unwind and (not owned_result or not self._uses_zero_cost_exceptions()):
             return False
         _, expected_arg_types = table_args
+        clean_callable_arg_indices = self._interface_type_object_constructor_clean_callable_arg_indices(cases, expected_arg_types)
+        if clean_callable_arg_indices is None:
+            return False
+        for index, arg_type in enumerate(expected_arg_types or ()):
+            if (
+                index not in clean_callable_arg_indices
+                and self._type_contains_runtime_callable_storage(arg_type)
+            ):
+                return False
         for case in cases:
             ctor = case.get("ctor")
             class_obj = case.get("class")
@@ -139,6 +157,29 @@ class VariantLoweringMixin:
             if not self._function_supports_zero_cost_fast_path(ctor):
                 return False
         return expected_arg_types is not None
+
+    def _interface_type_object_constructor_clean_callable_arg_indices(self, cases, expected_arg_types) -> set[int] | None:
+        clean_indices: set[int] = set()
+        for index, expected_type in enumerate(expected_arg_types or ()):
+            expected_type = self._canonical_type(expected_type)
+            if not isinstance(expected_type, HirFuncType):
+                continue
+            for case in cases:
+                ctor = case.get("ctor")
+                if not isinstance(ctor, HirFunction):
+                    return None
+                if not self._function_supports_zero_cost_fast_path(ctor):
+                    return None
+                params = list(getattr(ctor, "params", []) or [])
+                param_offset = 1 if params and getattr(params[0], "name", None) == "self" else 0
+                param_index = param_offset + index
+                if param_index >= len(params):
+                    return None
+                actual_type = self._canonical_type(getattr(params[param_index], "type_annotation", None))
+                if repr(actual_type) != repr(expected_type):
+                    return None
+            clean_indices.add(index)
+        return clean_indices
 
     def _interface_type_object_constructor_table_args(self, expr: HirCall, cases):
         """Return the single positional ABI argument list usable by a table call.
@@ -241,10 +282,27 @@ class VariantLoweringMixin:
         if table_args is None:
             raise ValueError("interface type-object constructor table call has no shared ABI argument list")
         arg_exprs, constructor_arg_types = table_args
+        clean_callable_arg_indices = self._interface_type_object_constructor_clean_callable_arg_indices(
+            cases,
+            constructor_arg_types,
+        ) or set()
         lowered_args = []
-        for arg in arg_exprs:
-            av, _ = self._lower_expr(arg)
+        for index, arg in enumerate(arg_exprs):
+            expected_type = constructor_arg_types[index] if index < len(constructor_arg_types) else getattr(arg, "resolved_type", None)
+            av, _ = self._lower_expr_with_callable_abi_context(
+                arg,
+                expected_type=expected_type,
+                allow_clean_callable=index in clean_callable_arg_indices,
+            )
             lowered_args.append(av)
+        if self._type_object_constructor_call_needs_owned_arg_cleanup():
+            lowered_args = self._materialize_owned_call_args(
+                lowered_args,
+                arg_exprs,
+                constructor_arg_types,
+                clean_callable_params=False,
+                clean_callable_param_indices=clean_callable_arg_indices,
+            )
         result = self._current_func.new_var("interface_type_ctor_table_call")
         owned_result = self._interface_type_object_constructor_uses_owned_result(expr, result_type)
         if owned_result:
@@ -255,17 +313,17 @@ class VariantLoweringMixin:
                 table_symbol=table_symbol,
                 cases=cases,
                 arg_types=tuple(constructor_arg_types),
+                arg_callable_abis=tuple(
+                    "clean" if index in clean_callable_arg_indices else None
+                    for index, _ in enumerate(constructor_arg_types)
+                ),
             )
         unwind_label = None
         if owned_result and result_address is not None:
             if not any(kind == "type_object_owned_result" and name == result_address.name for kind, name, _ in self._cleanup_vars):
                 self._cleanup_vars.append(("type_object_owned_result", result_address.name, None))
             if self._interface_type_object_constructor_cases_may_unwind(cases):
-                active_unwind_label = self._active_zero_cost_unwind_label()
-                if active_unwind_label is not None:
-                    active_unwind_label = self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
-                active_cleanup = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
-                unwind_label = active_cleanup or active_unwind_label
+                unwind_label = self._active_zero_cost_call_unwind_label()
                 if unwind_label is None:
                     unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)
         self._current_block.instructions.append(MirInstr(
@@ -277,6 +335,10 @@ class VariantLoweringMixin:
                 "case_count": len(cases),
                 "args": lowered_args,
                 "arg_types": constructor_arg_types,
+                "arg_callable_abis": tuple(
+                    "clean" if index in clean_callable_arg_indices else None
+                    for index, _ in enumerate(constructor_arg_types)
+                ),
                 "variant_type": result_type,
                 "result_kind": "owned" if owned_result else "variant",
                 "result_address": result_address,
@@ -332,6 +394,12 @@ class VariantLoweringMixin:
             return True
         result_type = self._canonical_type(result_type)
         return isinstance(result_type, HirUnresolvedType) and result_type.name == "__cy_type_object_owned_result"
+
+    def _type_object_constructor_call_needs_owned_arg_cleanup(self) -> bool:
+        return (
+            getattr(self, "_uses_zero_cost_exceptions", lambda: False)()
+            and getattr(self, "_exc_state", None) is None
+        )
 
     def _emit_interface_type_object_constructor_dispatch(self, type_object_value: MirVar, cases, case_blocks, trap_block, table_symbol: str | None = None) -> None:
         if table_symbol is not None:
@@ -391,6 +459,7 @@ class VariantLoweringMixin:
 
         for case_block, case in zip(case_blocks, cases):
             self._current_block = case_block
+            case_cleanup_start = len(getattr(self, "_cleanup_vars", []))
             class_obj = case["class"]
             class_name = class_obj.name if isinstance(class_obj, HirClass) else str(class_obj)
             class_type = HirUnresolvedType(name=class_name)
@@ -412,6 +481,9 @@ class VariantLoweringMixin:
                 ctor=ctor,
                 args=self._lower_constructor_arg_exprs(ctor, case_call),
             )
+            if self._current_block.terminator is not None:
+                self._discard_variant_case_cleanup(case_cleanup_start)
+                continue
             boxed = self._current_func.new_var("variant_type_ctor_boxed")
             boxed.type = result_type
             self._discard_class_cleanup_for_var(struct_var)
@@ -430,6 +502,7 @@ class VariantLoweringMixin:
                 lhs=MirOperand(kind="var", value=boxed),
                 rhs=MirOperand(kind="var", value=result_slot),
             ))
+            self._emit_and_discard_variant_case_cleanup(case_cleanup_start)
             if self._current_block.terminator is None:
                 self._current_block.terminator = MirInstr(
                     opcode=Opcode.BR,
@@ -515,6 +588,7 @@ class VariantLoweringMixin:
 
         for case_block, (member_index, member_type, method) in zip(case_blocks, cases):
             self._current_block = case_block
+            case_cleanup_start = len(getattr(self, "_cleanup_vars", []))
             if decorators_mark_staticmethod(getattr(method, "decorator_calls", [])):
                 call_result = self._emit_variant_member_staticmethod_call(expr, method, result_type)
             else:
@@ -527,6 +601,7 @@ class VariantLoweringMixin:
                 )
                 call_result = self._emit_variant_member_method_call(expr, receiver, method, result_type, member_type)
             if self._current_block.terminator is not None:
+                self._discard_variant_case_cleanup(case_cleanup_start)
                 continue
             if needs_result_slot:
                 self._current_block.instructions.append(MirInstr(
@@ -534,6 +609,7 @@ class VariantLoweringMixin:
                     lhs=MirOperand(kind="var", value=call_result),
                     rhs=MirOperand(kind="var", value=result_slot),
                 ))
+            self._emit_and_discard_variant_case_cleanup(case_cleanup_start)
             if self._current_block.terminator is None:
                 self._current_block.terminator = MirInstr(
                     opcode=Opcode.BR,
@@ -555,7 +631,25 @@ class VariantLoweringMixin:
             dest=result_var,
             lhs=MirOperand(kind="var", value=result_slot),
         ))
+        self._mark_dispatch_call_result_abi(
+            result_var,
+            result_type,
+            [method for _, _, method in cases],
+        )
         return result_var, result_type
+
+    def _discard_variant_case_cleanup(self, start: int) -> None:
+        cleanup_vars = getattr(self, "_cleanup_vars", [])
+        if len(cleanup_vars) > start:
+            del cleanup_vars[start:]
+
+    def _emit_and_discard_variant_case_cleanup(self, start: int) -> None:
+        cleanup_vars = getattr(self, "_cleanup_vars", [])
+        end = len(cleanup_vars)
+        if end <= start:
+            return
+        self._emit_cleanup_range(start, end)
+        del cleanup_vars[start:end]
 
     def _lower_type_object_static_method_call(self, expr: HirCall):
         cases = getattr(expr, "_type_object_static_method_cases", None) or []
@@ -591,8 +685,10 @@ class VariantLoweringMixin:
 
         for case_block, (_actual_type, method) in zip(case_blocks, cases):
             self._current_block = case_block
+            case_cleanup_start = len(getattr(self, "_cleanup_vars", []))
             call_result = self._emit_variant_member_staticmethod_call(expr, method, result_type)
             if self._current_block.terminator is not None:
+                self._discard_variant_case_cleanup(case_cleanup_start)
                 continue
             if needs_result_slot:
                 self._current_block.instructions.append(MirInstr(
@@ -600,6 +696,7 @@ class VariantLoweringMixin:
                     lhs=MirOperand(kind="var", value=call_result),
                     rhs=MirOperand(kind="var", value=result_slot),
                 ))
+            self._emit_and_discard_variant_case_cleanup(case_cleanup_start)
             if self._current_block.terminator is None:
                 self._current_block.terminator = MirInstr(
                     opcode=Opcode.BR,
@@ -621,6 +718,11 @@ class VariantLoweringMixin:
             dest=result_var,
             lhs=MirOperand(kind="var", value=result_slot),
         ))
+        self._mark_dispatch_call_result_abi(
+            result_var,
+            result_type,
+            [method for _, method in cases],
+        )
         return result_var, result_type
 
     def _can_emit_type_object_static_table_call(self, expr: HirCall, cases, table_symbol: str | None) -> bool:
@@ -629,20 +731,56 @@ class VariantLoweringMixin:
         requirement = getattr(expr, "_type_object_static_requirement", None)
         if not isinstance(requirement, HirFunction):
             return False
+        clean_callable_param_indices = self._type_object_static_clean_callable_param_indices(requirement, cases)
+        if clean_callable_param_indices is None:
+            return False
+        for index, param in enumerate(getattr(requirement, "params", []) or []):
+            if (
+                index not in clean_callable_param_indices
+                and self._type_contains_runtime_callable_storage(getattr(param, "type_annotation", None))
+            ):
+                return False
         if self._active_zero_cost_unwind_label() is not None:
             return False
         active_cleanup = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
         if active_cleanup is not None:
             return False
-        if getattr(self, "_zero_cost_function_cleanup_unwind_label", lambda: None)() is not None:
+        cases_may_unwind = self._type_object_static_cases_may_unwind(cases)
+        if getattr(self, "_zero_cost_function_needs_cleanup", lambda: False)() and cases_may_unwind:
+            return False
+        if (
+            self._type_object_static_call_args_may_need_owned_cleanup(requirement)
+            and cases_may_unwind
+        ):
             return False
         for _actual_type, method in cases:
             mangled = self._type_object_static_method_symbol(method)
-            if self._should_use_exception_abi_for_call(method, mangled):
+            if self._call_site_should_use_explicit_exception_abi(method, mangled):
                 return False
             if not self._type_object_static_method_has_exact_slot_abi(method, requirement):
                 return False
         return True
+
+    def _type_object_static_clean_callable_param_indices(self, requirement: HirFunction, cases) -> set[int] | None:
+        clean_indices: set[int] = set()
+        required_params = list(getattr(requirement, "params", []) or [])
+        for index, required in enumerate(required_params):
+            required_type = self._canonical_type(getattr(required, "type_annotation", None))
+            if not isinstance(required_type, HirFuncType):
+                continue
+            for _actual_type, method in cases:
+                if not isinstance(method, HirFunction):
+                    return None
+                if not self._function_supports_zero_cost_fast_path(method):
+                    return None
+                actual_params = list(getattr(method, "params", []) or [])
+                if index >= len(actual_params):
+                    return None
+                actual_type = self._canonical_type(getattr(actual_params[index], "type_annotation", None))
+                if repr(actual_type) != repr(required_type):
+                    return None
+            clean_indices.add(index)
+        return clean_indices
 
     def _emit_type_object_static_table_call(
         self,
@@ -654,13 +792,25 @@ class VariantLoweringMixin:
     ):
         requirement = getattr(expr, "_type_object_static_requirement", None)
         method_args = self._complete_call_args(requirement, list(expr.args), expr.kwargs)
-        lowered_args = []
-        for arg in method_args:
-            av, _ = self._lower_expr(arg)
-            lowered_args.append(av)
+        clean_callable_param_indices = self._type_object_static_clean_callable_param_indices(requirement, cases) or set()
+        lowered_args = self._lower_attr_call_args_with_callable_abi(
+            method_args,
+            requirement,
+            clean_callable_param_indices=clean_callable_param_indices,
+        )
+        lowered_args = self._materialize_owned_type_object_static_args(
+            lowered_args,
+            method_args,
+            requirement,
+            clean_callable_param_indices=clean_callable_param_indices,
+        )
         result = self._current_func.new_var("type_object_static_table_call")
         result.type = result_type
-        result.callable_abi = getattr(expr, "_callable_result_abi", None)
+        self._mark_dispatch_call_result_abi(
+            result,
+            result_type,
+            [method for _, method in cases],
+        )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.TYPE_OBJECT_STATIC_CALL,
             dest=result,
@@ -673,9 +823,102 @@ class VariantLoweringMixin:
                     params=tuple(getattr(param, "type_annotation", None) for param in requirement.params),
                     return_type=result_type,
                 ),
+                "callable_param_abis": tuple(
+                    "clean" if index in clean_callable_param_indices else None
+                    for index, _ in enumerate(requirement.params)
+                ),
             }),
         ))
         return result, result_type
+
+    def _type_object_static_call_args_may_need_owned_cleanup(self, requirement: HirFunction | None) -> bool:
+        type_needs_cleanup = getattr(self, "_type_needs_cleanup", None)
+        if type_needs_cleanup is None:
+            return False
+        return any(
+            type_needs_cleanup(getattr(param, "type_annotation", None))
+            for param in getattr(requirement, "params", []) or []
+        )
+
+    def _type_object_static_cases_may_unwind(self, cases) -> bool:
+        may_unwind = getattr(self, "_function_may_unwind_in_zero_cost_context", None)
+        for _actual_type, method in cases:
+            if not isinstance(method, HirFunction):
+                return True
+            if may_unwind is None or may_unwind(method, set()):
+                return True
+        return False
+
+    def _materialize_owned_type_object_static_args(
+        self,
+        lowered_args: list,
+        arg_exprs: list,
+        requirement: HirFunction | None,
+        *,
+        clean_callable_param_indices: set[int] | None = None,
+    ) -> list:
+        if not self._type_object_constructor_call_needs_owned_arg_cleanup():
+            return lowered_args
+        return self._materialize_owned_call_args(
+            lowered_args,
+            arg_exprs,
+            list(getattr(requirement, "params", [])) if requirement is not None else [],
+            clean_callable_params=False,
+            clean_callable_param_indices=clean_callable_param_indices,
+        )
+
+    def _materialize_owned_variant_call_args(
+        self,
+        lowered_args: list,
+        arg_exprs: list,
+        method: HirFunction | None,
+        *,
+        param_offset: int = 0,
+    ) -> list:
+        needs_cleanup = getattr(self, "_type_object_constructor_call_needs_owned_arg_cleanup", lambda: False)
+        if not needs_cleanup():
+            return lowered_args
+        return self._materialize_owned_call_args(
+            lowered_args,
+            arg_exprs,
+            list(getattr(method, "params", [])) if method is not None else [],
+            param_offset=param_offset,
+            clean_callable_params=self._call_site_uses_clean_value_param_abi(method),
+        )
+
+    def _mark_dispatch_call_result_abi(self, result: MirVar, result_type, methods: list[HirFunction]) -> None:
+        result_type = self._canonical_type(result_type)
+        if isinstance(result_type, HirFuncType):
+            result._callable_env_owned = True
+            if methods and all(self._function_returns_clean_callable_value(method) for method in methods):
+                result.callable_abi = "clean"
+            return
+        if isinstance(result_type, HirListType):
+            result._list_owned = True
+            if methods and all(self._function_returns_clean_callable_list_value(method) for method in methods):
+                result.list_elem_callable_abi = "clean"
+                result.list_elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(
+                    result_type
+                )
+            return
+        if isinstance(result_type, HirDictType):
+            result._dict_owned = True
+            if methods and all(self._function_returns_clean_callable_dict_value(method) for method in methods):
+                result.dict_value_callable_abi = "clean"
+                result.dict_value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(
+                    result_type
+                )
+            return
+        if isinstance(result_type, HirSetType):
+            result._set_owned = True
+            if methods and all(self._function_returns_clean_callable_set_value(method) for method in methods):
+                result.set_elem_callable_abi = "clean"
+            return
+        if isinstance(result_type, HirTupleType):
+            if methods and all(self._function_returns_clean_callable_tuple_value(method) for method in methods):
+                result.tuple_elem_callable_abis = self._tuple_type_callable_abis_for_clean_signature(result_type)
+            if self._tuple_needs_cleanup(result_type):
+                result._tuple_env_owned = True
 
     def _type_object_static_method_symbol(self, method: HirFunction) -> str:
         owner_cls_name = getattr(method, "_owner_class_name", None)
@@ -755,13 +998,36 @@ class VariantLoweringMixin:
     ) -> MirVar:
         lowered_args = [receiver]
         method_args = self._complete_call_args(method, list(expr.args), expr.kwargs, skip_self=True)
-        for arg in method_args:
-            av, _ = self._lower_expr(arg)
-            lowered_args.append(av)
+        lowered_method_args = self._lower_attr_call_args_with_callable_abi(
+            method_args,
+            method,
+            param_offset=1,
+        )
+        lowered_method_args = self._materialize_owned_variant_call_args(
+            lowered_method_args,
+            method_args,
+            method,
+            param_offset=1,
+        )
+        lowered_args.extend(lowered_method_args)
         result = self._current_func.new_var("variant_method_call")
         result.type = result_type
         owner_cls_name = getattr(method, "_owner_class_name", None) or self._variant_method_receiver_class(member_type)
         mangled = method.name if owner_cls_name is None or method.name.startswith(f"{owner_cls_name}__") else f"{owner_cls_name}__{method.name}"
+        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
+            method,
+            mangled,
+            lowered_args,
+        )
+        if legacy_bridge_state is not None:
+            self._emit_call_with_zero_cost_legacy_bridge(
+                callee=MirOperand(kind="const", value=mangled),
+                args=lowered_args,
+                dest=result,
+                return_type=result_type,
+                state=legacy_bridge_state,
+            )
+            return result
         uses_exception_abi = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
@@ -776,14 +1042,29 @@ class VariantLoweringMixin:
 
     def _emit_variant_member_staticmethod_call(self, expr: HirCall, method: HirFunction, result_type) -> MirVar:
         method_args = self._complete_call_args(method, list(expr.args), expr.kwargs)
-        lowered_args = []
-        for arg in method_args:
-            av, _ = self._lower_expr(arg)
-            lowered_args.append(av)
+        lowered_args = self._lower_attr_call_args_with_callable_abi(
+            method_args,
+            method,
+        )
+        lowered_args = self._materialize_owned_variant_call_args(lowered_args, method_args, method)
         result = self._current_func.new_var("variant_static_call")
         result.type = result_type
         owner_cls_name = getattr(method, "_owner_class_name", None)
         mangled = method.name if owner_cls_name is None or method.name.startswith(f"{owner_cls_name}__") else f"{owner_cls_name}__{method.name}"
+        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
+            method,
+            mangled,
+            lowered_args,
+        )
+        if legacy_bridge_state is not None:
+            self._emit_call_with_zero_cost_legacy_bridge(
+                callee=MirOperand(kind="const", value=mangled),
+                args=lowered_args,
+                dest=result,
+                return_type=result_type,
+                state=legacy_bridge_state,
+            )
+            return result
         uses_exception_abi = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),

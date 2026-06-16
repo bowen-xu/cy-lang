@@ -196,9 +196,9 @@ class VariableLoweringMixin:
             return False
         if getattr(target, "captured_vars", None):
             return True
-        if decl.type_annotation is None and self._function_alias_has_duck_params(target):
+        if decl.type_annotation is None:
             return False
-        return isinstance(getattr(decl, "resolved_type", None), HirFuncType)
+        return isinstance(self._canonical_type(decl.type_annotation), HirFuncType)
 
     def _function_alias_has_duck_params(self, target: HirFunction) -> bool:
         return any(
@@ -262,8 +262,6 @@ class VariableLoweringMixin:
         ctor_class = self._constructor_class_for_call(call)
         class_name = ctor_class.name if ctor_class is not None else call.callee.name
 
-        self._cleanup_vars.append(("class", decl.name, class_name))
-
         alloc_var = MirVar(name=f"%{decl.name}_addr", type_hint=class_name)
         mf.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(
@@ -278,3 +276,5 @@ class VariableLoweringMixin:
             ctor=ctor,
             args=self._lower_constructor_arg_exprs(ctor, call),
         )
+        if self._current_block.terminator is None:
+            self._cleanup_vars.append(("class", decl.name, class_name))

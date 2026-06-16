@@ -38,12 +38,15 @@ class GlobalVariableLoweringMixin:
         )
         callable_abi = self._module_global_callable_abi(decl)
         mir_var.callable_abi = callable_abi
+        tuple_elem_callable_abis = self._module_global_tuple_elem_callable_abis(decl)
+        mir_var.tuple_elem_callable_abis = tuple_elem_callable_abis
         self._global_var_map[self._global_key(decl)] = mir_var
         return MirGlobalVar(
             name=decl.name,
             symbol=mir_var.name,
             type=storage_type,
             callable_abi=callable_abi,
+            tuple_elem_callable_abis=tuple_elem_callable_abis,
             is_external_declaration=is_external,
         )
 
@@ -54,6 +57,9 @@ class GlobalVariableLoweringMixin:
         if isinstance(target, HirFunction) and self._callable_target_can_use_clean_abi(target):
             return "clean"
         return None
+
+    def _module_global_tuple_elem_callable_abis(self, decl: HirVarDecl) -> tuple[str | None, ...] | None:
+        return self._tuple_type_callable_abis_for_clean_signature(decl.resolved_type or decl.type_annotation)
 
     def _collect_module_global_decls(self, hir_module: HirModule) -> list[HirVarDecl]:
         seen: set[tuple[str, str]] = set()
@@ -258,22 +264,29 @@ class GlobalVariableLoweringMixin:
             if self._variant_needs_cleanup(decl_type):
                 self._emit_variant_destructor_for_addr(target, decl_type)
                 continue
+            if self._tuple_needs_cleanup(decl_type):
+                self._emit_destructor_for_address(target, decl_type)
+                continue
             class_name = self._class_name_from_type(decl_type)
             if class_name is None:
                 continue
             self._emit_class_destructor_for_addr(target, class_name)
 
     def _mark_module_global_initialized(self, decl: HirVarDecl, target: MirVar) -> None:
-        class_name = self._class_name_from_type(decl.resolved_type or decl.type_annotation)
-        if class_name is None:
+        decl_type = self._canonical_type(decl.resolved_type or decl.type_annotation)
+        if not self._type_needs_cleanup(decl_type):
             return
-        self._global_init_stack.append((target, class_name))
+        self._global_init_stack.append((target, decl_type))
 
     def _emit_module_global_init_rollback(self) -> None:
         if not getattr(self, "_global_init_stack", None):
             return
-        for target, class_name in reversed(self._global_init_stack):
-            self._emit_class_destructor_for_addr(target, class_name)
+        for target, decl_type in reversed(self._global_init_stack):
+            class_name = self._class_name_from_type(decl_type)
+            if class_name is not None:
+                self._emit_class_destructor_for_addr(target, class_name)
+            else:
+                self._emit_destructor_for_address(target, decl_type)
 
     def _build_zero_cost_module_global_ctor_cleanup_landing(self):
         cleanup_block = self._current_func.new_block("module_global_ctor_cleanup_landing")

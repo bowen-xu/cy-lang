@@ -55,15 +55,34 @@ class AttributeCallLoweringMixin:
             call_args,
             expr.resolved_func,
         )
+        lowered_args = self._materialize_owned_attr_call_args(
+            lowered_args,
+            call_args,
+            expr.resolved_func,
+        )
         callee_name = self._external_dependency_abi_function_name(expr.resolved_func, expr.resolved_func.name)
+        v = self._current_func.new_var("call")
+        v.type = expr.resolved_type
+        self._mark_attr_call_callable_return_abi(v, expr.resolved_func)
+        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
+            expr.resolved_func,
+            callee_name,
+            lowered_args,
+        )
+        if legacy_bridge_state is not None:
+            self._emit_call_with_zero_cost_legacy_bridge(
+                callee=MirOperand(kind='const', value=callee_name),
+                args=lowered_args,
+                dest=v,
+                return_type=expr.resolved_type,
+                state=legacy_bridge_state,
+            )
+            return v, expr.resolved_type
         uses_exception_abi = self._append_exception_abi_args_for_call(
             expr.resolved_func,
             callee_name,
             lowered_args,
         )
-        v = self._current_func.new_var("call")
-        v.type = expr.resolved_type
-        self._mark_attr_call_callable_return_abi(v, expr.resolved_func)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind='const', value=callee_name),
             args=lowered_args,
@@ -99,14 +118,33 @@ class AttributeCallLoweringMixin:
             method_args,
             resolved_method,
         )
+        lowered_args = self._materialize_owned_attr_call_args(
+            lowered_args,
+            method_args,
+            resolved_method,
+        )
+        v = self._current_func.new_var("call")
+        v.type = expr.resolved_type
+        self._mark_attr_call_callable_return_abi(v, resolved_method)
+        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
+            resolved_method,
+            mangled,
+            lowered_args,
+        )
+        if legacy_bridge_state is not None:
+            self._emit_call_with_zero_cost_legacy_bridge(
+                callee=MirOperand(kind="const", value=mangled),
+                args=lowered_args,
+                dest=v,
+                return_type=expr.resolved_type,
+                state=legacy_bridge_state,
+            )
+            return v, expr.resolved_type
         uses_exception_abi = self._append_exception_abi_args_for_call(
             resolved_method,
             mangled,
             lowered_args,
         )
-        v = self._current_func.new_var("call")
-        v.type = expr.resolved_type
-        self._mark_attr_call_callable_return_abi(v, resolved_method)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
@@ -140,6 +178,14 @@ class AttributeCallLoweringMixin:
             load_class_value_args=True,
         )
         uses_exception_abi = self._exc_state is not None and not clean_vref_call
+        if clean_vref_call:
+            lowered_args = self._materialize_owned_attr_call_args(
+                lowered_args,
+                method_args,
+                resolved_method,
+                param_offset=1,
+                clean_callable_param_indices=getattr(resolved_method, "_vref_clean_callable_param_indices", set()),
+            )
         meta = {
             "method": resolved_method,
             "args": lowered_args,
@@ -151,9 +197,7 @@ class AttributeCallLoweringMixin:
             meta["exception_state"] = self._exc_state
         v = self._current_func.new_var("vcall")
         v.type = expr.resolved_type
-        active_unwind_label = self._active_zero_cost_unwind_label() if clean_vref_call else None
-        if active_unwind_label is not None:
-            active_unwind_label = self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
+        active_unwind_label = self._active_zero_cost_call_unwind_label() if clean_vref_call else None
         cleanup_unwind_label = None
         if active_unwind_label is None and self._clean_vref_call_may_unwind_for_function_cleanup(clean_vref_call):
             cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)
@@ -382,19 +426,40 @@ class AttributeCallLoweringMixin:
         method_args = list(expr.args)
         if resolved_method is not None:
             method_args = self._complete_call_args(resolved_method, method_args, expr.kwargs, skip_self=binds_receiver)
-        lowered_args.extend(self._lower_attr_call_args_with_callable_abi(
+        lowered_method_args = self._lower_attr_call_args_with_callable_abi(
             method_args,
             resolved_method,
             param_offset=1 if binds_receiver else 0,
-        ))
+        )
+        lowered_method_args = self._materialize_owned_attr_call_args(
+            lowered_method_args,
+            method_args,
+            resolved_method,
+            param_offset=1 if binds_receiver else 0,
+        )
+        lowered_args.extend(lowered_method_args)
+        v = self._current_func.new_var("call")
+        v.type = expr.resolved_type
+        self._mark_attr_call_callable_return_abi(v, resolved_method)
+        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
+            resolved_method,
+            mangled,
+            lowered_args,
+        )
+        if legacy_bridge_state is not None:
+            self._emit_call_with_zero_cost_legacy_bridge(
+                callee=MirOperand(kind='const', value=mangled),
+                args=lowered_args,
+                dest=v,
+                return_type=expr.resolved_type,
+                state=legacy_bridge_state,
+            )
+            return v, expr.resolved_type
         uses_exception_abi = self._append_exception_abi_args_for_call(
             resolved_method,
             mangled,
             lowered_args,
         )
-        v = self._current_func.new_var("call")
-        v.type = expr.resolved_type
-        self._mark_attr_call_callable_return_abi(v, resolved_method)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind='const', value=mangled),
             args=lowered_args,
@@ -452,10 +517,7 @@ class AttributeCallLoweringMixin:
     ) -> list:
         params = list(getattr(resolved_func, "params", [])) if resolved_func is not None else []
         if allow_clean_callable_arg is None:
-            allow_clean_callable_arg = (
-                resolved_func is None
-                or self._function_supports_zero_cost_fast_path(resolved_func)
-            )
+            allow_clean_callable_arg = self._call_site_uses_clean_value_param_abi(resolved_func)
         lowered = []
         for index, arg in enumerate(args):
             if getattr(arg, "_pass_lvalue_addr", False):
@@ -482,6 +544,32 @@ class AttributeCallLoweringMixin:
             lowered.append(av)
         return lowered
 
+    def _materialize_owned_attr_call_args(
+        self,
+        lowered_args: list,
+        arg_exprs: list,
+        resolved_func: HirFunction | None,
+        *,
+        param_offset: int = 0,
+        clean_callable_param_indices: set[int] | None = None,
+    ) -> list:
+        if not self._attr_call_needs_owned_arg_cleanup():
+            return lowered_args
+        return self._materialize_owned_call_args(
+            lowered_args,
+            arg_exprs,
+            list(getattr(resolved_func, "params", [])) if resolved_func is not None else [],
+            param_offset=param_offset,
+            clean_callable_params=self._call_site_uses_clean_value_param_abi(resolved_func),
+            clean_callable_param_indices=clean_callable_param_indices,
+        )
+
+    def _attr_call_needs_owned_arg_cleanup(self) -> bool:
+        return (
+            getattr(self, "_uses_zero_cost_exceptions", lambda: False)()
+            and getattr(self, "_exc_state", None) is None
+        )
+
     def _load_closed_class_value_arg(self, arg_var, expected_type):
         expected_type = self._canonical_type(expected_type)
         if not isinstance(expected_type, HirUnresolvedType):
@@ -500,10 +588,46 @@ class AttributeCallLoweringMixin:
         return loaded
 
     def _mark_attr_call_callable_return_abi(self, result, resolved_func) -> None:
-        if not isinstance(self._canonical_type(getattr(result, "type", None)), HirFuncType):
+        result_type = self._canonical_type(getattr(result, "type", None))
+        if not isinstance(resolved_func, HirFunction):
             return
-        if isinstance(resolved_func, HirFunction) and self._function_returns_clean_callable_value(resolved_func):
-            result.callable_abi = "clean"
+        if isinstance(result_type, HirFuncType):
+            result._callable_env_owned = True
+            if self._function_returns_clean_callable_value(resolved_func):
+                result.callable_abi = "clean"
+            return
+        if isinstance(result_type, HirListType):
+            result._list_owned = True
+            if self._function_returns_clean_callable_list_value(resolved_func):
+                result.list_elem_callable_abi = "clean"
+                result.list_elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(
+                    result_type
+                )
+            return
+        if isinstance(result_type, HirDictType):
+            result._dict_owned = True
+            if self._function_returns_clean_callable_dict_value(resolved_func):
+                result.dict_value_callable_abi = "clean"
+                result.dict_value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(
+                    result_type
+                )
+            return
+        if isinstance(result_type, HirSetType):
+            result._set_owned = True
+            if self._function_returns_clean_callable_set_value(resolved_func):
+                result.set_elem_callable_abi = "clean"
+            return
+        if isinstance(result_type, HirTupleType):
+            result.tuple_elem_callable_abis = (
+                self._tuple_type_callable_abis_for_clean_signature(result_type)
+                if self._function_returns_clean_callable_tuple_value(resolved_func)
+                else None
+            )
+            if self._tuple_needs_cleanup(result_type):
+                result._tuple_env_owned = True
+            return
+        if self._tuple_needs_cleanup(result_type):
+            result._tuple_env_owned = True
 
     def _method_binds_receiver(self, method) -> bool:
         return method is None or not decorators_mark_staticmethod(getattr(method, "decorator_calls", []))

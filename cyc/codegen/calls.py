@@ -561,9 +561,16 @@ class CallCodegenMixin:
     def _emit_llvm_function_call(self, instr, fn: ll.Function, args_raw: list) -> None:
         args = []
         for idx, arg in enumerate(args_raw):
+            target_type = fn.function_type.args[idx] if idx < len(fn.function_type.args) else None
             if isinstance(arg, MirVar):
                 value = self._get_operand(MirOperand(kind="var", value=arg))
-                if isinstance(getattr(arg, "type", None), HirFuncType):
+                if self._call_arg_needs_legacy_to_clean_callable_adapter(arg, target_type):
+                    value = self._emit_legacy_callable_to_clean_callable_value(
+                        value,
+                        arg.type,
+                        f"{arg.name.strip('%')}_arg",
+                    )
+                elif isinstance(getattr(arg, "type", None), HirFuncType):
                     if bool(getattr(arg, "_callable_env_owned", False)):
                         arg._callable_env_moved = True
                     else:
@@ -582,8 +589,8 @@ class CallCodegenMixin:
                     value = self._retain_tuple_for_value_boundary(value, arg.type, arg)
             else:
                 value = self._get_operand(arg)
-            if idx < len(fn.function_type.args):
-                value = self._coerce_value_to_type(value, fn.function_type.args[idx])
+            if target_type is not None:
+                value = self._coerce_value_to_type(value, target_type)
             args.append(value)
         if isinstance(fn.function_type.return_type, ll.VoidType):
             self._builder.call(fn, args)
@@ -600,6 +607,15 @@ class CallCodegenMixin:
                 instr.dest._set_owned = True
             elif isinstance(getattr(instr.dest, "type", None), HirTupleType):
                 instr.dest._tuple_env_owned = True
+
+    def _call_arg_needs_legacy_to_clean_callable_adapter(self, arg: MirVar, target_type: ll.Type | None) -> bool:
+        hir_type = getattr(arg, "type", None)
+        if target_type is None or not isinstance(hir_type, HirFuncType):
+            return False
+        if self._callable_value_uses_clean_abi(arg):
+            return False
+        clean_type = self._llvm_callable_type_for_abi(hir_type, clean=True)
+        return str(target_type) == str(clean_type)
 
     def _emit_function_ptr_value(self, instr, args_raw: list) -> None:
         if not args_raw:

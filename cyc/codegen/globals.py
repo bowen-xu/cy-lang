@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirFuncType
+from cyc.hir.nodes import HirFuncType, HirTupleType
 from cyc.mir.ir import MirGlobalVar
 
 
@@ -24,6 +24,14 @@ class GlobalCodegenMixin:
             llvm_type = self._llvm_callable_type_for_abi(
                 global_var.type,
                 clean=global_var.callable_abi == "clean",
+            )
+        elif (
+            isinstance(global_var.type, HirTupleType)
+            and getattr(global_var, "tuple_elem_callable_abis", None) is not None
+        ):
+            llvm_type = self._llvm_tuple_type_for_abi(
+                global_var.type,
+                elem_callable_abis=getattr(global_var, "tuple_elem_callable_abis", None),
             )
         else:
             llvm_type = self._llvm_type(global_var.type)

@@ -37,6 +37,10 @@ inline_primitive_prefixes = (
     "_ge_",
 )
 
+# User-visible primitive operators must enter through this generated
+# grounding metadata first. If a new primitive symbol is meant to inline,
+# also add its LLVM body to cyc/codegen/inline_builtins.py and cover both
+# the O0 grounded call and the O1+ residual-call checker.
 
 def grounding_call(
     method: str,

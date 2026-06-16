@@ -238,6 +238,9 @@ class VariableInferenceMixin:
         return rewritten
 
     def _function_alias_target(self, expr: HirExpression) -> HirFunction | None:
+        target = getattr(expr, "_function_value_target", None)
+        if isinstance(target, HirFunction):
+            return target
         if isinstance(expr, HirNameRef) and isinstance(expr.resolved_def, HirFunction):
             return expr.resolved_def
         return None

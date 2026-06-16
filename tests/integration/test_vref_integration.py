@@ -1009,6 +1009,90 @@ class VrefIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(execute_linked_ir(linked, "owned_result_vref_throwing_ctor_cleanup"), 0)
 
+    def test_interface_type_object_owned_vref_cleans_owned_constructor_arg_when_constructor_raises(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, values: list[int64], fail: bool):
+                    if fail:
+                        raise ValueError("bad dog")
+                    self.value = len(values)
+
+                def speak(self) -> int64:
+                    return self.value
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                try:
+                    item = vref[Speaker](t([1, 2], True))
+                    return item.speak()
+                except ValueError:
+                    return 42
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
+        self.assertIn("cy_type_object_owned_result_destroy", cleanup_ir)
+        self.assertIn("cy_list_free", cleanup_ir)
+        self.assertLess(cleanup_ir.index("cy_type_object_owned_result_destroy"), cleanup_ir.index("cy_list_free"))
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(execute_linked_ir(linked, "owned_result_vref_throwing_ctor_arg_cleanup"), 42)
+
+    def test_catch_body_type_object_owned_vref_constructor_cleans_user_payload_before_outer_handler(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class MyError(Exception):
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, values: list[int64], fail: bool):
+                    if fail:
+                        raise RuntimeError("bad dog")
+                    self.value = len(values)
+
+                def speak(self) -> int64:
+                    return self.value
+
+            def handle() -> int64:
+                global destroyed
+                t: type[Speaker] = Dog
+                destroyed = 0
+                try:
+                    try:
+                        raise MyError
+                    except MyError:
+                        return vref[Speaker](t([1, 2], True)).speak()
+                except RuntimeError:
+                    return destroyed
+                return 99
+
+            def main() -> int64:
+                return handle()
+        """)
+
+        handle_ir = ir_function(ir, "handle")
+        cleanup_ir = ir_block(handle_ir, "call_exception_cleanup")
+        self.assertIn("cy_type_object_owned_result_destroy", cleanup_ir)
+        self.assertIn("cy_list_free", cleanup_ir)
+        self.assertIn('call void @"MyError____del__"', handle_ir)
+        self.assertNotIn("__cy_exc_state", handle_ir)
+        self.assertNotIn("call_exc_flag", handle_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(execute_linked_ir(linked, "catch_body_type_object_ctor_payload_cleanup"), 1)
+
     def test_interface_type_object_owned_vref_cleans_hidden_result_when_method_raises(self):
         module, ir = compile_source("""
             destroyed: int64 = 0

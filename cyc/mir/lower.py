@@ -93,7 +93,7 @@ class MirLowerer(
         self._by_ref_capture_names: set[str] = set()
         self._global_var_map: dict[str, MirVar] = {}
         self._module_global_decls: list[HirVarDecl] = []
-        self._global_init_stack: list[tuple[MirVar, str]] = []
+        self._global_init_stack: list[tuple[MirVar, HirType]] = []
         self._current_function_origin_module: str | None = None
         self._cleanup_vars: list[tuple[str, str, str | None]] = []  # (kind, var_name, metadata)
         self._scope_stack: list[int] = []  # lengths of _cleanup_vars at scope entry

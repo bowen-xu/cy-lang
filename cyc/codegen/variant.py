@@ -231,7 +231,7 @@ class VariantCodegenMixin:
         return False
 
     def _tuple_member_needs_owned_cleanup(self, member_type) -> bool:
-        if isinstance(member_type, (HirFuncType, HirListType)):
+        if isinstance(member_type, (HirFuncType, HirListType, HirDictType, HirSetType)):
             return True
         if isinstance(member_type, HirTupleType):
             return any(self._tuple_member_needs_owned_cleanup(element) for element in member_type.elements)

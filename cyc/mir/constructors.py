@@ -94,8 +94,33 @@ class ConstructorCallLoweringMixin:
             if args:
                 raise TypeError(f"{class_name} has no constructor accepting arguments")
             return
+        if self._constructor_call_needs_owned_arg_cleanup():
+            params = list(getattr(ctor, "params", [])) if ctor is not None else []
+            param_offset = 1 if params and getattr(params[0], "name", None) == "self" else 0
+            args = self._materialize_owned_call_args(
+                args,
+                args,
+                params,
+                param_offset=param_offset,
+                clean_callable_params=self._call_site_uses_clean_value_param_abi(ctor),
+            )
         lowered_args = [self_var, *args]
         callee = self._constructor_name(class_name, ctor)
+        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
+            ctor,
+            callee,
+            lowered_args,
+        )
+        if legacy_bridge_state is not None:
+            self._emit_call_with_zero_cost_legacy_bridge(
+                callee=MirOperand(kind="const", value=callee),
+                args=lowered_args,
+                dest=None,
+                return_type=None,
+                state=legacy_bridge_state,
+                unwind_label=unwind_label,
+            )
+            return
         uses_exception_abi = self._append_exception_abi_args_for_call(ctor, callee, lowered_args)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=callee),
@@ -107,6 +132,12 @@ class ConstructorCallLoweringMixin:
         )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
+
+    def _constructor_call_needs_owned_arg_cleanup(self) -> bool:
+        return (
+            getattr(self, "_uses_zero_cost_exceptions", lambda: False)()
+            and getattr(self, "_exc_state", None) is None
+        )
 
     def _constructor_exception_meta(self, ctor: HirFunction | None, callee_name: str) -> dict | None:
         if not self._should_use_exception_abi_for_call(ctor, callee_name):

@@ -571,6 +571,50 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertNotIn("_sub_int64_int64", math_o3)
         self.assertNotIn("_mul_int64_int64", math_o3)
 
+    def test_imported_module_primitive_operators_use_inline_grounded_builtins(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            with open(dep_path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def scale(x: int64) -> int64:
+                        return (x + 1) * (x - 2)
+                """).lstrip())
+
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    from dep import scale
+
+                    def local(y: int64) -> int64:
+                        return scale(y) + (y % 5)
+
+                    def main() -> int64:
+                        return local(8)
+                """).lstrip())
+
+            ir_o0 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=0)
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        dep_o0 = ir_function(ir_o0, "dep__scale")
+        local_o0 = ir_function(ir_o0, "local")
+        self.assertIn('call i64 @"_add_int64_int64"', dep_o0)
+        self.assertIn('call i64 @"_sub_int64_int64"', dep_o0)
+        self.assertIn('call i64 @"_mul_int64_int64"', dep_o0)
+        self.assertIn('call i64 @"_add_int64_int64"', local_o0)
+        self.assertIn('call i64 @"_mod_int64_int64"', local_o0)
+
+        assert_no_inline_primitive_calls(ir_o3, 3)
+        dep_o3 = ir_function(ir_o3, "dep__scale")
+        local_o3 = ir_function(ir_o3, "local")
+        for symbol in (
+            "_add_int64_int64",
+            "_sub_int64_int64",
+            "_mul_int64_int64",
+            "_mod_int64_int64",
+        ):
+            self.assertNotIn(symbol, dep_o3)
+            self.assertNotIn(symbol, local_o3)
+
     def test_primitive_unary_negation_uses_inline_grounded_builtin(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -707,6 +751,251 @@ class OptimizationCliTests(unittest.TestCase):
 
         assert_clean_fibonacci_hot_path(ir_o3)
 
+    def test_zero_cost_exception_mainline_matrix_stays_clean(self):
+        cases = {
+            "direct_try_except": (
+                """
+                def fail() -> int64:
+                    raise ValueError("bad")
+                    return 0
+
+                def main() -> int64:
+                    try:
+                        return fail()
+                    except ValueError:
+                        return 1
+                """,
+                ("fail", "main"),
+            ),
+            "user_exception_payload": (
+                """
+                class MyError(Exception):
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def fail() -> int64:
+                    raise MyError(7)
+                    return 0
+
+                def main() -> int64:
+                    try:
+                        return fail()
+                    except MyError as e:
+                        return e.code
+                """,
+                ("MyError____init__", "fail", "main"),
+            ),
+            "callable_try_except": (
+                """
+                def fail(x: int64) -> int64:
+                    raise ValueError("bad")
+                    return x
+
+                def apply(f: callable[[int64], int64]) -> int64:
+                    return f(1)
+
+                def main() -> int64:
+                    try:
+                        return apply(fail)
+                    except ValueError:
+                        return 1
+                """,
+                ("fail", "apply", "main"),
+            ),
+            "vref_try_except": (
+                """
+                class Runner:
+                    @interface
+                    def run(self) -> int64: ...
+
+                class Dog:
+                    def run(self) -> int64:
+                        raise ValueError("bad")
+                        return 0
+
+                def main() -> int64:
+                    d = Dog()
+                    item = vref[Runner](d)
+                    try:
+                        return item.run()
+                    except ValueError:
+                        return 1
+                """,
+                ("Dog__run", "main"),
+            ),
+            "type_object_static_try_except": (
+                """
+                class Runner:
+                    @interface
+                    @staticmethod
+                    def run(x: int64) -> int64: ...
+
+                class Dog:
+                    @staticmethod
+                    def run(x: int64) -> int64:
+                        if x < 0:
+                            raise ValueError("bad")
+                        return x
+
+                def main() -> int64:
+                    t: type[Runner] = Dog
+                    try:
+                        return t.run(-1)
+                    except ValueError:
+                        return 1
+                """,
+                ("Dog__run", "main"),
+            ),
+            "type_object_constructor_variant_try_except": (
+                """
+                class Runner:
+                    @interface
+                    def run(self) -> int64: ...
+
+                class Dog:
+                    def __init__(self, x: int64):
+                        if x < 0:
+                            raise ValueError("bad")
+                        self.x = x
+
+                    def run(self) -> int64:
+                        return self.x
+
+                def main() -> int64:
+                    t: type[Runner] = Dog
+                    try:
+                        item = t(-1)
+                        return 0
+                    except ValueError:
+                        return 1
+                """,
+                ("Dog____init__", "main"),
+            ),
+            "type_object_owned_result_vref_try_except": (
+                """
+                class Runner:
+                    @interface
+                    def run(self) -> int64: ...
+
+                class Dog:
+                    def __init__(self, values: list[int64], fail: bool):
+                        if fail:
+                            raise ValueError("bad")
+                        self.value = len(values)
+
+                    def run(self) -> int64:
+                        return self.value
+
+                def main() -> int64:
+                    t: type[Runner] = Dog
+                    try:
+                        return vref[Runner](t([1, 2], True)).run()
+                    except ValueError:
+                        return 1
+                """,
+                ("Dog____init__", "Dog__run", "main"),
+            ),
+            "module_global_class_lifecycle": (
+                """
+                class Box:
+                    value: int64
+
+                    def __init__(self):
+                        self.value = 41
+
+                    def __del__(self):
+                        pass
+
+                box: Box = Box()
+
+                def main() -> int64:
+                    try:
+                        return box.value + 1
+                    except ValueError:
+                        return 0
+                """,
+                ("Box____init__", "Box____del__", "__cy_module_init", "__cy_module_fini", "main"),
+            ),
+            "module_global_class_lifecycle_with_storage_base": (
+                """
+                class Base:
+                    value: int64
+
+                class Child(Base):
+                    extra: int64
+
+                    def __init__(self, value: int64):
+                        self.value = value
+                        self.extra = value + 1
+
+                    def get(self) -> int64:
+                        return self.value + self.extra
+
+                child: Child = Child(41)
+
+                def main() -> int64:
+                    try:
+                        return child.get()
+                    except ValueError:
+                        return 0
+                """,
+                ("Child____init__", "Child__get", "__cy_module_init", "__cy_module_fini", "main"),
+            ),
+            "module_global_class_lifecycle_with_callable_storage_base": (
+                """
+                class Base:
+                    f: callable[[int64], int64]
+
+                class Child(Base):
+                    value: int64
+
+                    def __init__(self, f: callable[[int64], int64], value: int64):
+                        self.f = f
+                        self.value = value
+
+                    def run(self) -> int64:
+                        return self.value
+
+                def inc(x: int64) -> int64:
+                    return x + 1
+
+                child: Child = Child(inc, 41)
+
+                def main() -> int64:
+                    try:
+                        return child.run()
+                    except ValueError:
+                        return 0
+                """,
+                ("Child____init__", "Child__run", "inc", "__cy_module_init", "__cy_module_fini", "main"),
+            ),
+            "module_global_owned_container_lifecycle": (
+                """
+                values: list[int64] = [1, 2, 3]
+
+                def main() -> int64:
+                    try:
+                        return len(values)
+                    except ValueError:
+                        return 0
+                """,
+                ("__cy_module_init", "__cy_module_fini", "main"),
+            ),
+        }
+
+        for case_name, (source, functions) in cases.items():
+            with self.subTest(case=case_name):
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    path = os.path.join(tmpdir, "case.cy")
+                    with open(path, "w") as f:
+                        f.write(textwrap.dedent(source).lstrip())
+                    ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+                for function_name in functions:
+                    with self.subTest(case=case_name, function=function_name):
+                        fn_ir = ir_function(ir_o3, function_name)
+                        self.assertNotIn("__cy_exc_state", fn_ir)
+                        self.assertNotIn("call_exc_flag", fn_ir)
+
     def test_unrelated_generic_class_does_not_disable_clean_hot_function_abi(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -796,6 +1085,74 @@ class OptimizationCliTests(unittest.TestCase):
             ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
 
         for name in ("normalize", "Box____init__", "Box__get", "make", "main"):
+            with self.subTest(function=name):
+                fn_ir = ir_function(ir_o3, name)
+                self.assertNotIn("__cy_exc_state", fn_ir)
+                self.assertNotIn("call_exc_flag", fn_ir)
+
+    def test_destructible_class_value_return_and_param_stay_clean_abi(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Box:
+                        value: int64
+
+                        def __init__(self, value: int64):
+                            self.value = value
+
+                        def __del__(self):
+                            pass
+
+                    def make_box(value: int64) -> Box:
+                        return Box(value)
+
+                    def read_box(box: Box) -> int64:
+                        return box.value + 1
+
+                    def main() -> int64:
+                        return read_box(make_box(41))
+                """).lstrip())
+
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        for name in ("Box____init__", "Box____del__", "make_box", "read_box__class_box_Box", "main"):
+            with self.subTest(function=name):
+                fn_ir = ir_function(ir_o3, name)
+                self.assertNotIn("__cy_exc_state", fn_ir)
+                self.assertNotIn("call_exc_flag", fn_ir)
+
+    def test_inherited_clean_callable_field_class_value_stays_clean_abi(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Base:
+                        f: callable[[int64], int64]
+
+                    class Child(Base):
+                        value: int64
+
+                        def __init__(self, f: callable[[int64], int64], value: int64):
+                            self.f = f
+                            self.value = value
+
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def make_child(value: int64) -> Child:
+                        return Child(inc, value)
+
+                    def read_child(child: Child) -> int64:
+                        return child.value
+
+                    def main() -> int64:
+                        return read_child(make_child(41))
+                """).lstrip())
+
+            ir_o3 = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
+
+        for name in ("Child____init__", "inc", "make_child", "read_child__class_child_Child", "main"):
             with self.subTest(function=name):
                 fn_ir = ir_function(ir_o3, name)
                 self.assertNotIn("__cy_exc_state", fn_ir)

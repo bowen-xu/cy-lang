@@ -134,6 +134,27 @@ class ExpressionLoweringMixin:
             v._callable_env_owned = bool(captured_args)
             return v, expr.resolved_type
 
+        alloc = self._var_map.get(expr.name)
+        if (
+            alloc is None
+            and isinstance(resolved, HirVarDecl)
+            and isinstance(getattr(resolved, "_function_alias", None), HirFunction)
+        ):
+            target = resolved._function_alias
+            v = self._current_func.new_var("function_ptr")
+            target_type = expr.resolved_type
+            if self._callable_target_can_use_clean_abi(target):
+                target_type = self._expected_clean_callable_value_type() or target_type
+                v.callable_abi = "clean"
+            v.type = target_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CALL,
+                dest=v,
+                lhs=MirOperand(kind="const", value="_function_ptr"),
+                rhs=MirOperand(kind="const", value=[self._lowered_function_name(target), target]),
+            ))
+            return v, expr.resolved_type
+
         if (
             isinstance(self._canonical_type(expr.resolved_type), HirTypeObjectType)
             and (
@@ -143,7 +164,6 @@ class ExpressionLoweringMixin:
         ):
             return self._lower_type_object_value(getattr(expr, "_type_object_actual_type", None) or expr.resolved_type)
 
-        alloc = self._var_map.get(expr.name)
         if getattr(alloc, "type_hint", None) and self._class_name_from_type(expr.resolved_type or getattr(alloc, "type", None)) is not None:
             return alloc, None
 
@@ -182,6 +202,9 @@ class ExpressionLoweringMixin:
         if isinstance(self._canonical_type(v.type), HirFuncType):
             v.callable_abi = getattr(alloc, "callable_abi", None)
         if isinstance(self._canonical_type(v.type), HirListType):
+            v.list_elem_callable_abi = getattr(alloc, "list_elem_callable_abi", None)
+            v.list_elem_tuple_elem_callable_abis = getattr(alloc, "list_elem_tuple_elem_callable_abis", None)
+        if self._is_list_iterator_type(self._canonical_type(v.type)):
             v.list_elem_callable_abi = getattr(alloc, "list_elem_callable_abi", None)
             v.list_elem_tuple_elem_callable_abis = getattr(alloc, "list_elem_tuple_elem_callable_abis", None)
         if isinstance(self._canonical_type(v.type), HirDictType):
@@ -332,32 +355,104 @@ class ExpressionLoweringMixin:
         receiver = self._lower_lvalue_addr(expr.left) if self._is_lowerable_lvalue_expr(expr.left) else self._lower_expr(expr.left)[0]
         resolved_func = expr.resolved_func
         completed_args = [receiver] + list(getattr(expr, "_operator_args", [expr.right]))
+        params = list(getattr(resolved_func, "params", [])) if resolved_func is not None else []
+        allow_clean_callable_arg = self._call_site_uses_clean_value_param_abi(resolved_func)
 
         lowered_args = []
-        for arg in completed_args:
+        for index, arg in enumerate(completed_args):
             if isinstance(arg, MirVar):
                 lowered_args.append(arg)
             else:
-                lowered_args.append(self._lower_expr(arg)[0])
+                expected_type = (
+                    params[index].type_annotation
+                    if index < len(params)
+                    else getattr(arg, "resolved_type", None)
+                )
+                lowered_args.append(
+                    self._lower_expr_with_callable_abi_context(
+                        arg,
+                        expected_type=expected_type,
+                        allow_clean_callable=allow_clean_callable_arg,
+                    )[0]
+                )
+        operator_args_need_cleanup = False
+        if getattr(self, "_uses_zero_cost_exceptions", lambda: False)() and self._exc_state is None:
+            cleanup_vars = getattr(self, "_cleanup_vars", [])
+            cleanup_count = len(cleanup_vars)
+            materialized_args = [lowered_args[0]]
+            if len(lowered_args) > 1:
+                materialized_args.extend(
+                    self._materialize_owned_call_args(
+                        lowered_args[1:],
+                        completed_args[1:],
+                        params,
+                        param_offset=1,
+                        clean_callable_params=allow_clean_callable_arg,
+                    )
+                )
+            for _arg_var in materialized_args:
+                if len(cleanup_vars) != cleanup_count:
+                    operator_args_need_cleanup = True
+                    cleanup_count = len(cleanup_vars)
+            lowered_args = [
+                *materialized_args,
+            ]
 
-        uses_exception_abi = self._append_exception_abi_args_for_call(
-            resolved_func,
-            self._lowered_function_name(resolved_func),
-            lowered_args,
-        )
+        callee_name = self._lowered_function_name(resolved_func)
 
         v = self._current_func.new_var("opcall")
         v.type = expr.resolved_type
-        emitted_invoke = self._emit_call_or_invoke(
-            callee=MirOperand(kind="const", value=self._lowered_function_name(resolved_func)),
-            args=lowered_args,
-            dest=v,
-            return_type=expr.resolved_type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_func, uses_exception_abi),
+        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
+            resolved_func,
+            callee_name,
+            lowered_args,
         )
+        if legacy_bridge_state is not None:
+            self._emit_call_with_zero_cost_legacy_bridge(
+                callee=MirOperand(kind="const", value=callee_name),
+                args=lowered_args,
+                dest=v,
+                return_type=expr.resolved_type,
+                state=legacy_bridge_state,
+            )
+            return v, expr.resolved_type
+        uses_exception_abi = self._append_exception_abi_args_for_call(
+            resolved_func,
+            callee_name,
+            lowered_args,
+        )
+        operator_may_unwind = self._operator_call_may_unwind_in_zero_cost_context(resolved_func)
+        if (
+            not uses_exception_abi
+            and not operator_args_need_cleanup
+            and not operator_may_unwind
+        ):
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CALL,
+                dest=v,
+                lhs=MirOperand(kind="const", value=callee_name),
+                rhs=MirOperand(kind="const", value=lowered_args),
+            ))
+            emitted_invoke = False
+        else:
+            emitted_invoke = self._emit_call_or_invoke(
+                callee=MirOperand(kind="const", value=callee_name),
+                args=lowered_args,
+                dest=v,
+                return_type=expr.resolved_type,
+                may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_func, uses_exception_abi),
+            )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
         return v, expr.resolved_type
+
+    def _operator_call_may_unwind_in_zero_cost_context(self, resolved_func) -> bool:
+        if resolved_func is None:
+            return True
+        may_unwind = getattr(self, "_function_may_unwind_in_zero_cost_context", None)
+        if may_unwind is None:
+            return True
+        return may_unwind(resolved_func, set())
 
     def _lower_unary_expr(self, expr: HirUnaryOp) -> tuple[MirVar, Any]:
         ov, _ = self._lower_expr(expr.operand)
@@ -394,6 +489,25 @@ class ExpressionLoweringMixin:
         return ov, expr.resolved_type
 
     def _lower_attr_expr(self, expr: HirAttr) -> tuple[MirVar, Any]:
+        function_target = getattr(expr, "_function_value_target", None)
+        if isinstance(function_target, HirFunction):
+            v = self._current_func.new_var("function_ptr")
+            target_type = expr.resolved_type
+            if self._callable_target_can_use_clean_abi(function_target):
+                target_type = self._expected_clean_callable_value_type() or target_type
+                v.callable_abi = "clean"
+            v.type = target_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CALL,
+                dest=v,
+                lhs=MirOperand(kind="const", value="_function_ptr"),
+                rhs=MirOperand(kind="const", value=[
+                    self._lowered_function_name(function_target),
+                    function_target,
+                ]),
+            ))
+            return v, expr.resolved_type
+
         narrowed = self._match_narrowed_expr_var(expr)
         if narrowed is not None:
             if getattr(narrowed, "type_hint", None) and self._class_name_from_type(expr.resolved_type or getattr(narrowed, "type", None)) is not None:
@@ -429,13 +543,54 @@ class ExpressionLoweringMixin:
         gep_var = self._current_func.new_var("gep")
         field_type = self._class_field_type_for_attr(expr) or expr.resolved_type
         gep_var.type = field_type
+        class_hint = self._class_hint_for_expr(expr.obj)
         if self._class_field_uses_clean_callable_storage(
-            self._class_hint_for_expr(expr.obj),
+            class_hint,
             expr.name,
             field_type,
         ):
             gep_var.callable_abi = "clean"
             v.callable_abi = "clean"
+        tuple_abis = self._class_field_clean_callable_tuple_abis(
+            class_hint,
+            expr.name,
+            field_type,
+        )
+        if tuple_abis is not None:
+            gep_var.tuple_elem_callable_abis = tuple_abis
+            v.tuple_elem_callable_abis = tuple_abis
+        list_elem_callable_abi = self._class_field_clean_callable_list_elem_abi(
+            class_hint,
+            expr.name,
+            field_type,
+        )
+        if list_elem_callable_abi is not None:
+            gep_var.list_elem_callable_abi = list_elem_callable_abi
+            v.list_elem_callable_abi = list_elem_callable_abi
+        list_tuple_abis = self._class_field_clean_callable_list_tuple_abis(
+            class_hint,
+            expr.name,
+            field_type,
+        )
+        if list_tuple_abis is not None:
+            gep_var.list_elem_tuple_elem_callable_abis = list_tuple_abis
+            v.list_elem_tuple_elem_callable_abis = list_tuple_abis
+        dict_value_callable_abi = self._class_field_clean_callable_dict_value_abi(
+            class_hint,
+            expr.name,
+            field_type,
+        )
+        if dict_value_callable_abi is not None:
+            gep_var.dict_value_callable_abi = dict_value_callable_abi
+            v.dict_value_callable_abi = dict_value_callable_abi
+        dict_tuple_abis = self._class_field_clean_callable_dict_tuple_abis(
+            class_hint,
+            expr.name,
+            field_type,
+        )
+        if dict_tuple_abis is not None:
+            gep_var.dict_value_tuple_elem_callable_abis = dict_tuple_abis
+            v.dict_value_tuple_elem_callable_abis = dict_tuple_abis
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=gep_var,

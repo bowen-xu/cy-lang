@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirPrimitiveType, PrimitiveKind
+from cyc.mir.eh import MirThrowTerminator
 from cyc.mir.exception_abi import ExceptionStateSlots, exception_state_value_slot
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
@@ -56,5 +57,23 @@ class IteratorExceptionLoweringMixin:
                 self._current_block.terminator = self._default_exception_return()
             else:
                 self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
+            return
+        if self._uses_zero_cost_exceptions():
+            active_unwind_label = self._active_zero_cost_unwind_label()
+            if active_unwind_label is None:
+                self._emit_pending_destructors()
+                self._emit_constructor_initialized_fields_cleanup()
+                if self._current_block.terminator is None:
+                    self._current_block.terminator = MirInstr(
+                        opcode=Opcode.THROW,
+                        lhs=MirOperand(kind="var", value=state.object),
+                    )
+                return
+            self._emit_current_scope_cleanups_for_exception()
+            if self._current_block.terminator is None:
+                self._current_block.terminator = MirThrowTerminator(
+                    exception_object=state.object,
+                    unwind_label=active_unwind_label,
+                )
             return
         self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)

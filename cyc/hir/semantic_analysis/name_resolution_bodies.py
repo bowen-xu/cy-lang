@@ -53,6 +53,10 @@ class BodyNameResolutionMixin:
 
         for param in func.params:
             self._resolve_type_exprs(param.type_annotation)
+            if param.default is not None:
+                self._resolve_expr(param.default)
+
+        for param in func.params:
             decl = HirVarDecl(name=param.name, type_annotation=param.type_annotation)
             decl.resolved_type = param.type_annotation
             decl._param_decl = param

@@ -29,6 +29,16 @@ def execute_linked_main_value(ir: str) -> int:
 
 
 class ClassAssignIntegrationTests(unittest.TestCase):
+    def irFunctionWithPrefix(self, ir: str, name: str) -> str:
+        pattern = re.compile(rf'define\s+.*@"{re.escape(name)}(?:__[^"]*)?"')
+        match = pattern.search(ir)
+        if match is None:
+            self.fail(f"missing function with prefix {name}")
+        next_define = ir.find("\ndefine ", match.end())
+        if next_define == -1:
+            return ir[match.start():]
+        return ir[match.start():next_define]
+
     def assertAssignCall(self, ir: str, target: str, source: str):
         assign_lines = [
             line.strip()
@@ -567,15 +577,15 @@ class ClassAssignIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        make_ir = ir_function(ir, "assign_then_fail")
+        make_ir = self.irFunctionWithPrefix(ir, "assign_then_fail")
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
         self.assertIn('define void @"Box____assign__"', assign_ir)
         self.assertNotIn("__cy_exc_state", assign_ir)
-        self.assertIn('define void @"assign_then_fail"', make_ir)
+        self.assertRegex(make_ir, r'define void @"assign_then_fail(?:__[^"]*)?"')
         self.assertNotIn("__cy_exc_state", make_ir)
         self.assertIn('call void @"Box____assign__"', make_ir)
-        self.assertIn('invoke void @"assign_then_fail"', main_ir)
+        self.assertRegex(main_ir, r'invoke void @"assign_then_fail(?:__[^"]*)?"')
         self.assertEqual(execute_linked_main_value(ir), 42)
 
     def test_class_value_parameter_is_copied_with_assign_method(self):
@@ -598,7 +608,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
                 return copied + a.value
         """)
 
-        take_ir = ir[ir.index('define i64 @"take"'):]
+        take_ir = self.irFunctionWithPrefix(ir, "take")
         self.assertAssignCall(take_ir, '%"x_addr"', '%"x"')
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_value_parameter"), 32)
