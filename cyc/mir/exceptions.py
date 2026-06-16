@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirContinue,
+    HirDel,
     HirExpression,
     HirExprStmt,
     HirFor,
@@ -29,13 +30,18 @@ from cyc.hir.nodes import (
     HirMatch,
     HirNameRef,
     HirNewExpr,
+    HirNonlocal,
+    HirPass,
+    HirGlobal,
     HirPrimitiveType,
     HirRaise,
     HirReturn,
     HirRefType,
     HirSetType,
+    HirSubscript,
     HirTry,
     HirTypeExpr,
+    HirTypeAlias,
     HirTupleType,
     HirVarDecl,
     HirVrefType,
@@ -60,6 +66,7 @@ from cyc.mir.exception_abi import (
     exception_state_value_field,
     exception_state_value_slot,
     exception_state_values,
+    function_uses_explicit_exception_abi_without_zero_cost_support,
     function_uses_exception_abi,
     set_except_binding_state,
 )
@@ -483,6 +490,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> bool:
         if stmt.expr is None:
             return False
@@ -511,6 +519,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_bridge_names=legacy_callable_bridge_names,
             )
         return self._zero_cost_builtin_raise_supported_before_catch_cleanup(
             stmt,
@@ -523,6 +532,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             clean_callable_list_iterator_names=clean_callable_list_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_bridge_names=legacy_callable_bridge_names,
         )
 
     def _zero_cost_catch_user_exception_constructor_raise_supported(
@@ -539,6 +549,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> bool:
         if not isinstance(expr.callee, HirNameRef):
             return False
@@ -558,6 +569,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_bridge_names=legacy_callable_bridge_names,
             ):
                 return False
             if current_func is not None and self._expr_calls_explicit_exception_abi_function(
@@ -571,6 +583,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_bridge_names=legacy_callable_bridge_names,
             ):
                 return False
         return self._zero_cost_user_exception_ctor_is_trivial(
@@ -748,6 +761,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> bool:
         expr = stmt.expr
         if isinstance(expr, HirNameRef):
@@ -771,6 +785,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             clean_callable_list_iterator_names=clean_callable_list_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_bridge_names=legacy_callable_bridge_names,
         ):
             return False
         current_func = current_func or self._current_func
@@ -785,6 +800,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             clean_callable_list_iterator_names=clean_callable_list_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_bridge_names=legacy_callable_bridge_names,
         ):
             return False
         for node in self._walk_expressions(message_expr):
@@ -794,11 +810,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if not targets:
                 return False
             for target in targets:
-                if self._function_supports_zero_cost_fast_path(target):
-                    continue
-                if self._static_call_can_use_zero_cost_legacy_bridge(node, target):
-                    continue
-                return False
+                if self._call_target_uses_unbridgeable_explicit_exception_abi(node, target):
+                    return False
         return True
 
     def _build_zero_cost_builtin_cold_throw_helper_function(
@@ -1348,6 +1361,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
 
     def _expr_may_unwind_before_assignment_completes(self, expr, visiting: set[int]) -> bool:
         for node in self._walk_expressions(expr):
+            if self._metadata_expr_may_unwind_in_zero_cost_context(node, visiting):
+                return True
             if not isinstance(node, HirCall):
                 continue
             targets = self._call_target_functions(node)
@@ -1367,11 +1382,17 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return False
         visiting.add(id(func))
         try:
-            if function_uses_exception_abi(func) and not self._function_supports_zero_cost_fast_path(func):
+            if self._function_uses_explicit_exception_abi_without_zero_cost_support(func):
                 return True
             return self._body_may_unwind_in_zero_cost_context(getattr(func, "body", []), func, visiting)
         finally:
             visiting.remove(id(func))
+
+    def _function_uses_explicit_exception_abi_without_zero_cost_support(self, resolved) -> bool:
+        return function_uses_explicit_exception_abi_without_zero_cost_support(
+            resolved,
+            self._function_supports_zero_cost_fast_path,
+        )
 
     def _body_may_unwind_in_zero_cost_context(
         self,
@@ -1402,8 +1423,12 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return True
         if self._stmt_calls_explicit_exception_abi_function(stmt, current_func):
             return True
+        if self._metadata_stmt_may_unwind_in_zero_cost_context(stmt, visiting):
+            return True
         for expr in self._stmt_expressions(stmt):
             for node in self._walk_expressions(expr):
+                if self._metadata_expr_may_unwind_in_zero_cost_context(node, visiting):
+                    return True
                 if not isinstance(node, HirCall):
                     continue
                 targets = self._call_target_functions(node)
@@ -1436,6 +1461,64 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             return self._body_may_unwind_in_zero_cost_context(stmt.body, current_func, visiting)
         return False
 
+    def _metadata_expr_may_unwind_in_zero_cost_context(self, expr, visiting: set[int]) -> bool:
+        return any(
+            self._function_may_unwind_in_zero_cost_context(target, visiting)
+            for target in self._metadata_expr_target_functions(expr)
+        )
+
+    def _metadata_stmt_may_unwind_in_zero_cost_context(self, stmt, visiting: set[int]) -> bool:
+        return any(
+            self._function_may_unwind_in_zero_cost_context(target, visiting)
+            for target in self._metadata_stmt_target_functions(stmt)
+        )
+
+    def _metadata_expr_target_functions(self, expr) -> list[HirFunction]:
+        targets: list[HirFunction] = []
+        if isinstance(expr, HirBinOp):
+            resolved = getattr(expr, "resolved_func", None)
+            if isinstance(resolved, HirFunction):
+                targets.append(resolved)
+            for attr in ("_sequence_len_func", "_sequence_getitem_func"):
+                func = getattr(expr, attr, None)
+                if isinstance(func, HirFunction):
+                    targets.append(func)
+        elif isinstance(expr, HirSubscript):
+            resolved = getattr(expr, "resolved_func", None)
+            if isinstance(resolved, HirFunction):
+                targets.append(resolved)
+        return self._unique_metadata_targets(targets)
+
+    def _metadata_stmt_target_functions(self, stmt) -> list[HirFunction]:
+        targets: list[HirFunction] = []
+        if isinstance(stmt, HirAssign):
+            assign_func = getattr(stmt, "_assign_func", None)
+            if isinstance(assign_func, HirFunction):
+                targets.append(assign_func)
+            target_walker = getattr(self, "_assignment_targets_with_resolved_setitem", None)
+            if target_walker is not None:
+                for target in target_walker(getattr(stmt, "target", None)):
+                    setitem = getattr(target, "resolved_setitem", None)
+                    if isinstance(setitem, HirFunction):
+                        targets.append(setitem)
+        elif isinstance(stmt, HirFor):
+            for attr in ("_iterator_iter_func", "_sequence_len_func", "_sequence_getitem_func"):
+                func = getattr(stmt, attr, None)
+                if isinstance(func, HirFunction):
+                    targets.append(func)
+        return self._unique_metadata_targets(targets)
+
+    def _unique_metadata_targets(self, targets: list[HirFunction]) -> list[HirFunction]:
+        seen: set[int] = set()
+        unique: list[HirFunction] = []
+        for target in targets:
+            target_id = id(target)
+            if target_id in seen:
+                continue
+            seen.add(target_id)
+            unique.append(target)
+        return unique
+
     def _call_is_known_no_unwind_runtime_method(self, call: HirCall) -> bool:
         callee = getattr(call, "callee", None)
         if not isinstance(callee, HirAttr):
@@ -1465,6 +1548,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> bool:
         callee = getattr(call, "callee", None)
         if not (
@@ -1697,6 +1781,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_bridge_names=legacy_callable_bridge_names,
             ):
                 return True
             if (
@@ -2023,7 +2108,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
     ) -> set[str] | None:
         if id(func) in visiting:
             return None
-        if function_uses_exception_abi(func) and not self._function_supports_zero_cost_fast_path(func):
+        if self._function_uses_explicit_exception_abi_without_zero_cost_support(func):
             return None
         visiting.add(id(func))
         try:
@@ -2044,6 +2129,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> set[str] | None:
         names: set[str] = set()
         clean_callable_names = set(clean_callable_names or self._clean_callable_param_names(current_func))
@@ -2054,6 +2140,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names = set(clean_callable_list_iterator_names or set())
         clean_callable_tuple_iterator_names = set(clean_callable_tuple_iterator_names or set())
         clean_callable_dict_view_iterator_names = set(clean_callable_dict_view_iterator_names or set())
+        legacy_callable_bridge_names = set(legacy_callable_bridge_names or set())
         for stmt in body:
             if isinstance(stmt, HirFor):
                 clean_callable_names.update(
@@ -2108,6 +2195,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_bridge_names=legacy_callable_bridge_names,
             )
             if stmt_names is None:
                 return None
@@ -2123,7 +2211,34 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
+            self._update_legacy_callable_bridge_context_from_stmt(stmt, legacy_callable_bridge_names)
         return names
+
+    def _update_legacy_callable_bridge_context_from_stmt(
+        self,
+        stmt,
+        legacy_callable_bridge_names: set[str],
+    ) -> None:
+        if isinstance(stmt, HirVarDecl):
+            decl_type = stmt.type_annotation or getattr(stmt, "resolved_type", None)
+            if not isinstance(self._canonical_type(decl_type), HirFuncType):
+                return
+            if self._expr_is_legacy_callable_bridge_source(stmt.initializer):
+                legacy_callable_bridge_names.add(stmt.name)
+            else:
+                legacy_callable_bridge_names.discard(stmt.name)
+            return
+        if isinstance(stmt, HirAssign):
+            target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
+            if not target_name:
+                return
+            target_type = self._canonical_type(getattr(stmt.target, "resolved_type", None))
+            if not isinstance(target_type, HirFuncType):
+                return
+            if self._expr_is_legacy_callable_bridge_source(stmt.value):
+                legacy_callable_bridge_names.add(target_name)
+            else:
+                legacy_callable_bridge_names.discard(target_name)
 
     def _zero_cost_try_body_thrown_names(
         self,
@@ -2138,6 +2253,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> set[str] | None:
         return self._body_unwind_exception_names_in_zero_cost_context(
             stmt.body,
@@ -2151,6 +2267,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             clean_callable_list_iterator_names=clean_callable_list_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_bridge_names=legacy_callable_bridge_names,
         )
 
     def _stmt_unwind_exception_names_in_zero_cost_context(
@@ -2167,6 +2284,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> set[str] | None:
         clean_callable_names = clean_callable_names or self._clean_callable_param_names(current_func)
         clean_callable_list_names = clean_callable_list_names or self._clean_callable_list_param_names(current_func)
@@ -2176,6 +2294,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names = clean_callable_list_iterator_names or set()
         clean_callable_tuple_iterator_names = clean_callable_tuple_iterator_names or set()
         clean_callable_dict_view_iterator_names = clean_callable_dict_view_iterator_names or set()
+        legacy_callable_bridge_names = legacy_callable_bridge_names or set()
         if isinstance(stmt, HirRaise):
             if not self._raise_supports_zero_cost_fast_path(stmt, visiting=visiting):
                 return None
@@ -2206,6 +2325,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             clean_callable_list_iterator_names=clean_callable_list_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_bridge_names=legacy_callable_bridge_names,
             allow_clean_vref_dispatch=True,
         ):
             return None
@@ -2234,6 +2354,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             clean_callable_list_iterator_names=clean_callable_list_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_bridge_names=legacy_callable_bridge_names,
         )
         if expr_names is None:
             return None
@@ -2478,6 +2599,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> set[str] | None:
         if not self._try_finally_supports_zero_cost_unwind_cleanup(
             stmt,
@@ -2533,10 +2655,27 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> set[str] | None:
         names: set[str] = set()
+        metadata_names = self._metadata_stmt_unwind_exception_names(
+            stmt,
+            visiting,
+            current_func=current_func,
+        )
+        if metadata_names is None:
+            return None
+        names.update(metadata_names)
         for expr in self._stmt_expressions(stmt):
             for node in self._walk_expressions(expr):
+                metadata_expr_names = self._metadata_expr_unwind_exception_names(
+                    node,
+                    visiting,
+                    current_func=current_func,
+                )
+                if metadata_expr_names is None:
+                    return None
+                names.update(metadata_expr_names)
                 if not isinstance(node, HirCall):
                     continue
                 if self._call_is_known_no_unwind_builtin_name(node):
@@ -2569,10 +2708,57 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                     clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                     clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                    legacy_callable_bridge_names=legacy_callable_bridge_names,
                 )
                 if thrown_names is None:
                     return None
                 names.update(thrown_names)
+        return names
+
+    def _metadata_stmt_unwind_exception_names(
+        self,
+        stmt,
+        visiting: set[int],
+        *,
+        current_func: HirFunction | None = None,
+    ) -> set[str] | None:
+        return self._metadata_targets_unwind_exception_names(
+            self._metadata_stmt_target_functions(stmt),
+            visiting,
+            current_func=current_func,
+        )
+
+    def _metadata_expr_unwind_exception_names(
+        self,
+        expr,
+        visiting: set[int],
+        *,
+        current_func: HirFunction | None = None,
+    ) -> set[str] | None:
+        return self._metadata_targets_unwind_exception_names(
+            self._metadata_expr_target_functions(expr),
+            visiting,
+            current_func=current_func,
+        )
+
+    def _metadata_targets_unwind_exception_names(
+        self,
+        targets: list[HirFunction],
+        visiting: set[int],
+        *,
+        current_func: HirFunction | None = None,
+    ) -> set[str] | None:
+        names: set[str] = set()
+        for target in targets:
+            thrown_names = self._call_target_unwind_exception_names_in_zero_cost_context(
+                target,
+                visiting,
+                call=None,
+                current_func=current_func,
+            )
+            if thrown_names is None:
+                return None
+            names.update(thrown_names)
         return names
 
     def _call_unwind_exception_names_in_zero_cost_context(
@@ -2589,6 +2775,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> set[str] | None:
         type_object_ctor_names = self._type_object_constructor_call_unwind_exception_names(
             call,
@@ -2623,6 +2810,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             clean_callable_list_iterator_names=clean_callable_list_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_bridge_names=legacy_callable_bridge_names,
         )
 
     def _type_object_constructor_call_unwind_exception_names(
@@ -2676,19 +2864,13 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         call: HirCall | None,
         current_func: HirFunction | None,
     ) -> set[str] | None:
-        if not function_uses_exception_abi(target) or self._function_supports_zero_cost_fast_path(target):
-            return self._call_target_body_unwind_exception_names_in_zero_cost_context(
-                target,
-                visiting,
-                call=call,
-                current_func=current_func,
-            )
-        if (
-            call is None
-            or current_func is None
-            or not self._static_call_can_use_zero_cost_legacy_bridge(call, target)
-        ):
-            return None
+        if self._function_uses_explicit_exception_abi_without_zero_cost_support(target):
+            if (
+                call is None
+                or current_func is None
+                or self._call_target_uses_unbridgeable_explicit_exception_abi(call, target)
+            ):
+                return None
         return self._call_target_body_unwind_exception_names_in_zero_cost_context(
             target,
             visiting,
@@ -2778,6 +2960,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> set[str] | None:
         if current_func is None:
             return None
@@ -2792,7 +2975,9 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             clean_callable_dict_names=clean_callable_dict_names or self._clean_callable_dict_param_names(current_func),
             clean_callable_tuple_names=clean_callable_tuple_names or self._clean_callable_tuple_param_names(current_func),
         ):
-            return None
+            if not self._expr_is_top_level_legacy_callable_bridge_value(callee, legacy_callable_bridge_names):
+                return None
+            return {"BaseException"}
         target = self._clean_callable_static_target(callee)
         if isinstance(target, HirFunction):
             return self._function_unwind_exception_names_in_zero_cost_context(target, visiting)
@@ -3135,6 +3320,14 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
     ) -> set[str] | None:
         names: set[str] = set()
         for node in self._walk_expressions(expr):
+            metadata_names = self._metadata_expr_unwind_exception_names(
+                node,
+                visiting,
+                current_func=current_func,
+            )
+            if metadata_names is None:
+                return None
+            names.update(metadata_names)
             if not isinstance(node, HirCall):
                 continue
             targets = self._call_target_functions(node)
@@ -3188,7 +3381,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             if not targets:
                 return False
             for resolved in targets:
-                if function_uses_exception_abi(resolved) and not self._function_supports_zero_cost_fast_path(resolved):
+                if self._function_uses_explicit_exception_abi_without_zero_cost_support(resolved):
                     return False
         return True
 
@@ -3596,6 +3789,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> bool:
         current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
         if visiting is None:
@@ -3650,6 +3844,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names = set(clean_callable_list_iterator_names or set())
         clean_callable_tuple_iterator_names = set(clean_callable_tuple_iterator_names or set())
         clean_callable_dict_view_iterator_names = set(clean_callable_dict_view_iterator_names or set())
+        legacy_callable_bridge_names = set(legacy_callable_bridge_names or set())
         base_clean_callable_names = set(clean_callable_names)
         base_clean_callable_list_names = set(clean_callable_list_names)
         base_clean_callable_dict_names = set(clean_callable_dict_names)
@@ -3658,6 +3853,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         base_clean_callable_list_iterator_names = set(clean_callable_list_iterator_names)
         base_clean_callable_tuple_iterator_names = set(clean_callable_tuple_iterator_names)
         base_clean_callable_dict_view_iterator_names = set(clean_callable_dict_view_iterator_names)
+        base_legacy_callable_bridge_names = set(legacy_callable_bridge_names)
         thrown_names = self._zero_cost_try_body_thrown_names(
             stmt,
             current_func,
@@ -3670,6 +3866,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             clean_callable_list_iterator_names=clean_callable_list_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_bridge_names=legacy_callable_bridge_names,
         )
         for nested in self._walk_try_body_statements_skipping_zero_cost_nested_try(
             stmt.body,
@@ -3693,6 +3890,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                     clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                     clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                    legacy_callable_bridge_names=legacy_callable_bridge_names,
                     allow_clean_vref_dispatch=True,
                 ):
                     return False
@@ -3707,6 +3905,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 continue
             if isinstance(nested, (HirBreak, HirContinue)):
                 continue
+            if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
+                return False
             if self._stmt_has_unwind_call_with_cleanup_temporary(nested, current_func, visiting):
                 return False
             if self._stmt_uses_dynamic_exception_abi_call(
@@ -3719,6 +3919,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_bridge_names=legacy_callable_bridge_names,
                 allow_clean_vref_dispatch=True,
             ):
                 return False
@@ -3733,6 +3934,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
+            self._update_legacy_callable_bridge_context_from_stmt(nested, legacy_callable_bridge_names)
         for caught_name, as_name, body in stmt.except_clauses:
             if caught_name not in BUILTIN_EXCEPTIONS and caught_name not in getattr(self, "_class_fields", {}):
                 return False
@@ -3758,6 +3960,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             clean_callable_list_iterator_names = set(base_clean_callable_list_iterator_names)
             clean_callable_tuple_iterator_names = set(base_clean_callable_tuple_iterator_names)
             clean_callable_dict_view_iterator_names = set(base_clean_callable_dict_view_iterator_names)
+            legacy_callable_bridge_names = set(base_legacy_callable_bridge_names)
             if not self._zero_cost_catch_body_supports_fast_path(
                 body,
                 caught_name=caught_name,
@@ -3774,6 +3977,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_bridge_names=legacy_callable_bridge_names,
             ):
                 return False
         return True
@@ -3796,7 +4000,9 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str],
         clean_callable_tuple_iterator_names: set[str],
         clean_callable_dict_view_iterator_names: set[str],
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> bool:
+        legacy_callable_bridge_names = legacy_callable_bridge_names or set()
         for nested in body:
             if isinstance(nested, HirFor):
                 clean_callable_names.update(
@@ -3855,6 +4061,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     clean_callable_list_iterator_names=set(clean_callable_list_iterator_names),
                     clean_callable_tuple_iterator_names=set(clean_callable_tuple_iterator_names),
                     clean_callable_dict_view_iterator_names=set(clean_callable_dict_view_iterator_names),
+                    legacy_callable_bridge_names=set(legacy_callable_bridge_names),
                 ):
                     return False
             if isinstance(nested, HirWhile):
@@ -3874,6 +4081,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     clean_callable_list_iterator_names=set(clean_callable_list_iterator_names),
                     clean_callable_tuple_iterator_names=set(clean_callable_tuple_iterator_names),
                     clean_callable_dict_view_iterator_names=set(clean_callable_dict_view_iterator_names),
+                    legacy_callable_bridge_names=set(legacy_callable_bridge_names),
                 ):
                     return False
             if isinstance(nested, HirIf):
@@ -3894,6 +4102,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                     clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                     clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                    legacy_callable_bridge_names=legacy_callable_bridge_names,
                 ):
                     return False
                 incoming = {
@@ -3905,6 +4114,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     "list_iterators": set(clean_callable_list_iterator_names),
                     "tuple_iterators": set(clean_callable_tuple_iterator_names),
                     "dict_view_iterators": set(clean_callable_dict_view_iterator_names),
+                    "legacy_callable_bridge": set(legacy_callable_bridge_names),
                 }
                 branch_sets: list[dict[str, set[str]]] = []
                 then_context = {key: set(value) for key, value in incoming.items()}
@@ -3917,15 +4127,16 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     current_func=current_func,
                     visiting=visiting,
                     clean_callable_names=then_context["names"],
-                        clean_callable_list_names=then_context["lists"],
-                        clean_callable_dict_names=then_context["dicts"],
-                        clean_callable_set_names=then_context["sets"],
-                        clean_callable_tuple_names=then_context["tuples"],
-                        clean_callable_list_iterator_names=then_context["list_iterators"],
-                        clean_callable_tuple_iterator_names=then_context["tuple_iterators"],
-                        clean_callable_dict_view_iterator_names=then_context["dict_view_iterators"],
-                    ):
-                        return False
+                    clean_callable_list_names=then_context["lists"],
+                    clean_callable_dict_names=then_context["dicts"],
+                    clean_callable_set_names=then_context["sets"],
+                    clean_callable_tuple_names=then_context["tuples"],
+                    clean_callable_list_iterator_names=then_context["list_iterators"],
+                    clean_callable_tuple_iterator_names=then_context["tuple_iterators"],
+                    clean_callable_dict_view_iterator_names=then_context["dict_view_iterators"],
+                    legacy_callable_bridge_names=then_context["legacy_callable_bridge"],
+                ):
+                    return False
                 branch_sets.append(then_context)
                 for _, elif_body in nested.elif_clauses:
                     elif_context = {key: set(value) for key, value in incoming.items()}
@@ -3938,15 +4149,16 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                         current_func=current_func,
                         visiting=visiting,
                         clean_callable_names=elif_context["names"],
-                            clean_callable_list_names=elif_context["lists"],
-                            clean_callable_dict_names=elif_context["dicts"],
-                            clean_callable_set_names=elif_context["sets"],
-                            clean_callable_tuple_names=elif_context["tuples"],
-                            clean_callable_list_iterator_names=elif_context["list_iterators"],
-                            clean_callable_tuple_iterator_names=elif_context["tuple_iterators"],
-                            clean_callable_dict_view_iterator_names=elif_context["dict_view_iterators"],
-                        ):
-                            return False
+                        clean_callable_list_names=elif_context["lists"],
+                        clean_callable_dict_names=elif_context["dicts"],
+                        clean_callable_set_names=elif_context["sets"],
+                        clean_callable_tuple_names=elif_context["tuples"],
+                        clean_callable_list_iterator_names=elif_context["list_iterators"],
+                        clean_callable_tuple_iterator_names=elif_context["tuple_iterators"],
+                        clean_callable_dict_view_iterator_names=elif_context["dict_view_iterators"],
+                        legacy_callable_bridge_names=elif_context["legacy_callable_bridge"],
+                    ):
+                        return False
                     branch_sets.append(elif_context)
                 if nested.else_body:
                     else_context = {key: set(value) for key, value in incoming.items()}
@@ -3966,6 +4178,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                         clean_callable_list_iterator_names=else_context["list_iterators"],
                         clean_callable_tuple_iterator_names=else_context["tuple_iterators"],
                         clean_callable_dict_view_iterator_names=else_context["dict_view_iterators"],
+                        legacy_callable_bridge_names=else_context["legacy_callable_bridge"],
                     ):
                         return False
                     branch_sets.append(else_context)
@@ -3993,6 +4206,10 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_dict_view_iterator_names.update(
                     set.intersection(*(branch["dict_view_iterators"] for branch in branch_sets))
                 )
+                legacy_callable_bridge_names.clear()
+                legacy_callable_bridge_names.update(
+                    set.intersection(*(branch["legacy_callable_bridge"] for branch in branch_sets))
+                )
                 continue
             if isinstance(nested, HirMatch):
                 if not self._zero_cost_catch_stmt_supports_fast_path(
@@ -4012,6 +4229,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                     clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                     clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                    legacy_callable_bridge_names=legacy_callable_bridge_names,
                 ):
                     return False
                 for case in nested.cases:
@@ -4023,6 +4241,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                     case_list_iterator_names = set(clean_callable_list_iterator_names)
                     case_tuple_iterator_names = set(clean_callable_tuple_iterator_names)
                     case_dict_view_iterator_names = set(clean_callable_dict_view_iterator_names)
+                    case_legacy_callable_bridge_names = set(legacy_callable_bridge_names)
                     if not self._zero_cost_catch_body_supports_fast_path(
                         case.body,
                         caught_name=caught_name,
@@ -4039,6 +4258,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                         clean_callable_list_iterator_names=case_list_iterator_names,
                         clean_callable_tuple_iterator_names=case_tuple_iterator_names,
                         clean_callable_dict_view_iterator_names=case_dict_view_iterator_names,
+                        legacy_callable_bridge_names=case_legacy_callable_bridge_names,
                     ):
                         return False
                 continue
@@ -4059,6 +4279,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_bridge_names=legacy_callable_bridge_names,
             ):
                 return False
             self._update_clean_callable_context_from_stmt(
@@ -4072,6 +4293,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
+            self._update_legacy_callable_bridge_context_from_stmt(nested, legacy_callable_bridge_names)
         return True
 
     def _zero_cost_catch_stmt_supports_fast_path(
@@ -4093,7 +4315,9 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_list_iterator_names: set[str],
         clean_callable_tuple_iterator_names: set[str],
         clean_callable_dict_view_iterator_names: set[str],
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> bool:
+        legacy_callable_bridge_names = legacy_callable_bridge_names or set()
         if isinstance(nested, HirRaise):
             if nested.expr is None:
                 return True
@@ -4129,6 +4353,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_bridge_names=legacy_callable_bridge_names,
                 allow_clean_vref_dispatch=True,
             ):
                 return False
@@ -4158,6 +4383,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             )
         if isinstance(nested, (HirBreak, HirContinue)):
             return False
+        if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
+            return False
         if isinstance(nested, HirVarDecl) and not self._zero_cost_catch_var_decl_supports_fast_path(
             nested,
             clean_callable_names=clean_callable_names,
@@ -4182,6 +4409,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             clean_callable_list_iterator_names=clean_callable_list_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_bridge_names=legacy_callable_bridge_names,
             allow_clean_vref_dispatch=True,
         ):
             return False
@@ -4774,6 +5002,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         record_names: set[str],
         visiting: set[tuple[int, str]],
     ) -> bool:
+        if isinstance(stmt, (HirTypeAlias, HirFunction, HirPass, HirGlobal, HirNonlocal)):
+            return True
         if not isinstance(stmt, (HirVarDecl, HirAssign, HirExprStmt)):
             return False
         for name in record_names:
@@ -5438,7 +5668,10 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
             for target in targets:
                 if self._function_supports_zero_cost_fast_path(target):
                     continue
-                if ctor is not None and self._static_call_can_use_zero_cost_legacy_bridge(node, target):
+                if (
+                    ctor is not None
+                    and not self._call_target_uses_unbridgeable_explicit_exception_abi(node, target)
+                ):
                     continue
                 return False
         return True
@@ -5629,6 +5862,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 current_func,
             ):
                 return False
+            if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
+                return False
             if (
                 self._stmt_contains_call_expr(nested)
                 and not self._stmt_calls_only_zero_cost_no_unwind_functions(nested, visiting)
@@ -5718,6 +5953,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_set_names=clean_context["clean_callable_set_names"],
                 clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
             ):
+                return False
+            if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
                 return False
             if self._stmt_calls_explicit_exception_abi_function(
                 nested,
@@ -5952,6 +6189,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_tuple_names=clean_callable_tuple_names,
             ):
                 return False, saw_return
+            if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
+                return False, saw_return
             self._update_clean_callable_context_from_stmt(
                 nested,
                 clean_callable_names,
@@ -6063,6 +6302,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_tuple_names=clean_callable_tuple_names,
             ):
                 return False, saw_loop_exit
+            if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
+                return False, saw_loop_exit
             self._update_clean_callable_context_from_stmt(
                 nested,
                 clean_callable_names,
@@ -6164,6 +6405,8 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
             ):
+                return False
+            if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
                 return False
             if self._stmt_contains_call_expr(nested):
                 if allow_calls and self._stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
@@ -6427,8 +6670,18 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
 
     def _stmt_calls_only_zero_cost_direct_functions(self, stmt) -> bool:
         saw_call = False
+        metadata_targets = self._metadata_stmt_target_functions(stmt)
+        if metadata_targets:
+            saw_call = True
+            if not self._metadata_targets_are_zero_cost(metadata_targets):
+                return False
         for expr in self._stmt_expressions(stmt):
             for node in self._walk_expressions(expr):
+                metadata_targets = self._metadata_expr_target_functions(node)
+                if metadata_targets:
+                    saw_call = True
+                    if not self._metadata_targets_are_zero_cost(metadata_targets):
+                        return False
                 if not isinstance(node, HirCall):
                     continue
                 saw_call = True
@@ -6438,7 +6691,7 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if not targets:
                     return False
                 for resolved in targets:
-                    if function_uses_exception_abi(resolved) and not self._function_supports_zero_cost_fast_path(resolved):
+                    if self._function_uses_explicit_exception_abi_without_zero_cost_support(resolved):
                         return False
         return saw_call
 
@@ -6454,8 +6707,28 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         clean_callable_tuple_names: set[str] | None = None,
     ) -> bool:
         saw_call = False
+        if self._stmt_calls_explicit_exception_abi_function(
+            stmt,
+            current_func,
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_set_names=clean_callable_set_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+        ):
+            return False
+        metadata_targets = self._metadata_stmt_target_functions(stmt)
+        if metadata_targets:
+            saw_call = True
+            if not self._metadata_targets_are_zero_cost_or_bridgeable(metadata_targets):
+                return False
         for expr in self._stmt_expressions(stmt):
             for node in self._walk_expressions(expr):
+                metadata_targets = self._metadata_expr_target_functions(node)
+                if metadata_targets:
+                    saw_call = True
+                    if not self._metadata_targets_are_zero_cost_or_bridgeable(metadata_targets):
+                        return False
                 if not isinstance(node, HirCall):
                     continue
                 saw_call = True
@@ -6468,10 +6741,9 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if targets:
                     all_supported = True
                     for resolved in targets:
-                        if function_uses_exception_abi(resolved) and not self._function_supports_zero_cost_fast_path(resolved):
-                            if not self._static_call_can_use_zero_cost_legacy_bridge(node, resolved):
-                                all_supported = False
-                                break
+                        if self._call_target_uses_unbridgeable_explicit_exception_abi(node, resolved):
+                            all_supported = False
+                            break
                     if all_supported:
                         continue
                     return False
@@ -6492,8 +6764,18 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         saw_call = False
         if visiting is None:
             visiting = set()
+        metadata_targets = self._metadata_stmt_target_functions(stmt)
+        if metadata_targets:
+            saw_call = True
+            if not self._metadata_targets_are_zero_cost_no_unwind(metadata_targets, visiting):
+                return False
         for expr in self._stmt_expressions(stmt):
             for node in self._walk_expressions(expr):
+                metadata_targets = self._metadata_expr_target_functions(node)
+                if metadata_targets:
+                    saw_call = True
+                    if not self._metadata_targets_are_zero_cost_no_unwind(metadata_targets, visiting):
+                        return False
                 if not isinstance(node, HirCall):
                     continue
                 saw_call = True
@@ -6503,11 +6785,35 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
                 if not targets:
                     return False
                 for resolved in targets:
-                    if function_uses_exception_abi(resolved) and not self._function_supports_zero_cost_fast_path(resolved):
+                    if self._function_uses_explicit_exception_abi_without_zero_cost_support(resolved):
                         return False
                     if self._function_may_unwind_in_zero_cost_context(resolved, visiting):
                         return False
         return saw_call
+
+    def _metadata_targets_are_zero_cost(self, targets: list[HirFunction]) -> bool:
+        return all(
+            not self._function_uses_explicit_exception_abi_without_zero_cost_support(target)
+            for target in targets
+        )
+
+    def _metadata_targets_are_zero_cost_or_bridgeable(self, targets: list[HirFunction]) -> bool:
+        for target in targets:
+            if self._static_function_uses_unbridgeable_explicit_exception_abi(target):
+                return False
+        return True
+
+    def _metadata_targets_are_zero_cost_no_unwind(
+        self,
+        targets: list[HirFunction],
+        visiting: set[int],
+    ) -> bool:
+        for target in targets:
+            if self._function_uses_explicit_exception_abi_without_zero_cost_support(target):
+                return False
+            if self._function_may_unwind_in_zero_cost_context(target, visiting):
+                return False
+        return True
 
     def _finally_body_needs_active_eh_region_after_pending_exception(self, body) -> bool:
         if any(isinstance(nested, HirRaise) for nested in self._walk_statements(body)):
@@ -6520,8 +6826,10 @@ class ExceptionLoweringMixin(ScalarSlotLoweringMixin):
         return self._body_may_unwind_in_zero_cost_context(body, current_func, set())
 
     def _stmt_contains_call_expr(self, stmt) -> bool:
+        if self._metadata_stmt_target_functions(stmt):
+            return True
         return any(
-            isinstance(node, HirCall)
+            isinstance(node, HirCall) or bool(self._metadata_expr_target_functions(node))
             for expr in self._stmt_expressions(stmt)
             for node in self._walk_expressions(expr)
         )

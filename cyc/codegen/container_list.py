@@ -41,6 +41,7 @@ class ListContainerCodegenMixin:
             ], name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, list_ptr)
             instr.dest.list_elem_callable_abi = meta.get("elem_callable_abi")
+            instr.dest.list_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
             for value_var in meta.get("values", []):
                 value = self._get_operand(MirOperand(kind="var", value=value_var))
                 value = self._retain_value_for_container_boundary(
@@ -272,9 +273,19 @@ class ListContainerCodegenMixin:
                 return value
             return self._emit_callable_copy_value(value, hir_type, clean=clean_callable)
         if isinstance(hir_type, HirListType):
-            return self._retain_list_for_value_boundary(value, hir_type, source_var)
+            return self._retain_list_for_value_boundary(
+                value,
+                hir_type,
+                source_var,
+                elem_tuple_elem_callable_abis=tuple_elem_callable_abis,
+            )
         if isinstance(hir_type, HirDictType):
-            return self._retain_dict_for_value_boundary(value, hir_type, source_var)
+            return self._retain_dict_for_value_boundary(
+                value,
+                hir_type,
+                source_var,
+                value_tuple_elem_callable_abis=tuple_elem_callable_abis,
+            )
         if isinstance(hir_type, HirSetType):
             return self._retain_set_for_value_boundary(value, hir_type, source_var)
         if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_owned_cleanup(hir_type):
@@ -295,7 +306,14 @@ class ListContainerCodegenMixin:
             or (isinstance(hir_type, HirTupleType) and self._tuple_member_needs_owned_cleanup(hir_type))
         )
 
-    def _retain_list_for_value_boundary(self, list_ptr: ll.Value, list_type: HirListType, source_var=None) -> ll.Value:
+    def _retain_list_for_value_boundary(
+        self,
+        list_ptr: ll.Value,
+        list_type: HirListType,
+        source_var=None,
+        *,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> ll.Value:
         if bool(getattr(source_var, "_list_owned", False)):
             source_var._list_moved = True
             return list_ptr
@@ -304,7 +322,10 @@ class ListContainerCodegenMixin:
             list_type,
             "list_retain",
             elem_callable_abi=getattr(source_var, "list_elem_callable_abi", None),
-            elem_tuple_elem_callable_abis=getattr(source_var, "list_elem_tuple_elem_callable_abis", None),
+            elem_tuple_elem_callable_abis=(
+                elem_tuple_elem_callable_abis
+                or getattr(source_var, "list_elem_tuple_elem_callable_abis", None)
+            ),
         )
 
     def _emit_list_copy_value(

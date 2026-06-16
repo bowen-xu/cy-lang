@@ -5336,6 +5336,102 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "operator_callable_ref_captured_local"), 131)
 
+    def test_staticmethod_callable_parameter_adapts_ref_capturing_local_function(self):
+        module, ir = compile_source("""
+            class Runner:
+                @staticmethod
+                def apply(f: callable[[int64], int64], value: int64) -> int64:
+                    return f(value)
+
+            def main() -> int64:
+                base = 10
+                def add(x: int64) -> int64:
+                    return x + ref(base)()
+                first = Runner.apply(add, 1)
+                base = 20
+                second = Runner.apply(add, 1)
+                return first * 100 + second
+        """)
+
+        apply_ir = ir_function(ir, "Runner__apply")
+        main_ir = ir_function(ir, "main")
+        self.assertNotIn("__cy_exc_state", apply_ir)
+        self.assertNotIn("call_exc_flag", apply_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "staticmethod_callable_ref_captured_local"), 1121)
+
+    def test_module_qualified_callable_parameter_adapts_ref_capturing_local_function(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            with open(dep_path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def run(f: callable[[int64], int64], value: int64) -> int64:
+                        return f(value)
+                """).lstrip())
+
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    import dep
+
+                    def main() -> int64:
+                        base = 10
+                        def add(x: int64) -> int64:
+                            return x + ref(base)()
+                        first = dep.run(add, 1)
+                        base = 20
+                        second = dep.run(add, 1)
+                        return first * 100 + second
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=0)
+
+        run_ir = ir_function(ir, "run")
+        main_ir = ir_function(ir, "main")
+        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("call_exc_flag", run_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "module_qualified_callable_ref_captured_local"), 1121)
+
+    def test_imported_callable_parameter_adapts_ref_capturing_local_function(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            with open(dep_path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def run(f: callable[[int64], int64], value: int64) -> int64:
+                        return f(value)
+                """).lstrip())
+
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    from dep import run
+
+                    def main() -> int64:
+                        base = 10
+                        def add(x: int64) -> int64:
+                            return x + ref(base)()
+                        first = run(add, 1)
+                        base = 20
+                        second = run(add, 1)
+                        return first * 100 + second
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=0)
+
+        run_ir = ir_function(ir, "dep__run")
+        main_ir = ir_function(ir, "main")
+        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("call_exc_flag", run_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "imported_callable_ref_captured_local"), 1121)
+
     def test_callable_union_parameter_rejects_function_that_does_not_cover_all_members(self):
         with self.assertRaisesRegex(ModuleLoadError, "Cannot assign float64 to int64"):
             compile_source("""

@@ -214,7 +214,14 @@ class DictContainerCodegenMixin:
             return self._llvm_tuple_type_for_abi(hir_type, elem_callable_abis=tuple_elem_callable_abis)
         return self._llvm_type(hir_type)
 
-    def _retain_dict_for_value_boundary(self, dict_ptr: ll.Value, dict_type: HirDictType, source_var=None) -> ll.Value:
+    def _retain_dict_for_value_boundary(
+        self,
+        dict_ptr: ll.Value,
+        dict_type: HirDictType,
+        source_var=None,
+        *,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> ll.Value:
         if bool(getattr(source_var, "_dict_owned", False)):
             source_var._dict_moved = True
             return dict_ptr
@@ -223,7 +230,10 @@ class DictContainerCodegenMixin:
             dict_type,
             "dict_retain",
             value_callable_abi=getattr(source_var, "dict_value_callable_abi", None),
-            value_tuple_elem_callable_abis=getattr(source_var, "dict_value_tuple_elem_callable_abis", None),
+            value_tuple_elem_callable_abis=(
+                value_tuple_elem_callable_abis
+                or getattr(source_var, "dict_value_tuple_elem_callable_abis", None)
+            ),
         )
 
     def _emit_dict_copy_value(

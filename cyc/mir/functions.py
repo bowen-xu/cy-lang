@@ -17,10 +17,13 @@ from cyc.hir.nodes import (
     HirArrayType,
     HirAttr,
     HirBinOp,
+    HirBreak,
     HirClass,
     HirConstType,
     HirConstrainedProtocolType,
     HirCall,
+    HirContinue,
+    HirDel,
     HirExpression,
     HirFor,
     HirFuncType,
@@ -82,6 +85,7 @@ from cyc.mir.exception_abi import (
     append_hidden_exception_params,
     exception_state_slots,
     exception_state_value_type,
+    function_uses_explicit_exception_abi_without_zero_cost_support,
     function_uses_exception_abi,
     hidden_exception_param_vars,
     method_uses_exception_abi,
@@ -336,13 +340,21 @@ class FunctionLoweringMixin:
             mf.return_callable_abi = "clean"
         if self._function_returns_clean_callable_tuple_value(func):
             mf.return_tuple_elem_callable_abis = self._tuple_type_callable_abis_for_clean_signature(return_type)
+        mf.exception_lowering_mode = self._function_exception_lowering_mode(func)
         if cls is not None:
             mf.is_method = True
             mf.binds_receiver = self._method_binds_receiver(func)
-            mf.uses_exception_abi = method_uses_exception_abi(func)
+            mf.uses_exception_abi = self._hir_function_uses_explicit_exception_abi_for_mode(
+                func,
+                mf.exception_lowering_mode,
+                is_method=True,
+            )
         else:
-            mf.uses_exception_abi = function_uses_exception_abi(func)
-        mf.exception_lowering_mode = self._function_exception_lowering_mode(func)
+            mf.uses_exception_abi = self._hir_function_uses_explicit_exception_abi_for_mode(
+                func,
+                mf.exception_lowering_mode,
+                is_method=False,
+            )
         self._current_func = mf
         if cls is not None:
             if mf.binds_receiver:
@@ -1128,7 +1140,13 @@ class FunctionLoweringMixin:
             expected_type = expr_type
         if isinstance(expr, HirListLiteral):
             element_expected = expected_type.inner if isinstance(expected_type, (HirListType, HirSetType)) else None
-            element_allow_clean = allow_clean_callable and isinstance(self._canonical_type(element_expected), HirFuncType)
+            element_allow_clean = allow_clean_callable and (
+                isinstance(self._canonical_type(element_expected), HirFuncType)
+                or (
+                    isinstance(expected_type, HirListType)
+                    and self._list_elem_tuple_callable_abis_for_clean_signature(expected_type) is not None
+                )
+            )
             for element in expr.elements:
                 self._collect_runtime_callable_function_names_from_expr(
                     element,
@@ -1171,7 +1189,10 @@ class FunctionLoweringMixin:
             value_expected = expected_type.value if isinstance(expected_type, HirDictType) else None
             value_allow_clean = (
                 isinstance(expected_type, HirDictType)
-                and self._dict_value_callable_abi_for_clean_signature(expected_type) == "clean"
+                and (
+                    self._dict_value_callable_abi_for_clean_signature(expected_type) == "clean"
+                    or self._dict_value_tuple_callable_abis_for_clean_signature(expected_type) is not None
+                )
                 and allow_clean_callable
             )
             for key, value in expr.entries:
@@ -1409,11 +1430,19 @@ class FunctionLoweringMixin:
             return False
         return True
 
-    def _captured_values_support_zero_cost_fast_path(self, func: HirFunction) -> bool:
-        if getattr(func, "captured_by_ref", None):
+    def _captured_values_support_zero_cost_fast_path(
+        self,
+        func: HirFunction,
+        *,
+        allow_by_ref: bool = False,
+    ) -> bool:
+        by_ref_ids = {id(captured) for captured in getattr(func, "captured_by_ref", [])}
+        if by_ref_ids and not allow_by_ref:
             return False
         for captured in getattr(func, "captured_vars", []) or []:
             captured_type = captured.type_annotation or getattr(captured, "resolved_type", None)
+            if id(captured) in by_ref_ids:
+                captured_type = HirRefType(inner=captured_type)
             if (
                 self._type_is_top_level_callable_list(captured_type)
                 or self._type_is_top_level_callable_tuple(captured_type)
@@ -1725,6 +1754,19 @@ class FunctionLoweringMixin:
             return bool(targets) and all(self._function_returns_clean_callable_value(resolved) for resolved in targets)
         return False
 
+    def _expr_is_legacy_callable_bridge_source(self, expr: HirExpression | None) -> bool:
+        if not isinstance(expr, HirCall):
+            return False
+        if self._call_has_runtime_kwargs_unpack(expr):
+            return False
+        result_type = self._canonical_type(getattr(expr, "resolved_type", None))
+        if not isinstance(result_type, HirFuncType):
+            return False
+        targets = self._call_target_functions(expr)
+        if not targets:
+            return False
+        return not all(self._function_returns_clean_callable_value(resolved) for resolved in targets)
+
     def _expr_is_clean_callable_value_or_storage_element(
         self,
         expr: HirExpression | None,
@@ -1822,6 +1864,7 @@ class FunctionLoweringMixin:
         clean_locals: set[str] | None = None,
         clean_list_names: set[str] | None = None,
         clean_tuple_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
     ) -> bool:
         if isinstance(expr, HirNameRef):
             return expr.name in (clean_list_names or set())
@@ -1845,7 +1888,33 @@ class FunctionLoweringMixin:
             targets = self._call_target_functions(expr)
             return bool(targets) and all(self._function_returns_clean_callable_list_value(resolved) for resolved in targets)
         if isinstance(expr, HirSubscript):
+            result_type = self._canonical_type(getattr(expr, "resolved_type", None))
             obj_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
+            if (
+                isinstance(result_type, HirListType)
+                and isinstance(obj_type, HirListType)
+                and self._list_elem_tuple_callable_abis_for_clean_signature(obj_type) is not None
+                and self._list_elem_tuple_callable_abis_for_clean_signature(result_type) is not None
+            ):
+                return self._expr_is_clean_callable_list_value(
+                    expr.obj,
+                    clean_locals,
+                    clean_list_names,
+                    clean_tuple_names,
+                    clean_dict_names,
+                )
+            if (
+                isinstance(result_type, HirListType)
+                and isinstance(obj_type, HirDictType)
+                and self._dict_value_tuple_callable_abis_for_clean_signature(obj_type) is not None
+                and self._list_elem_tuple_callable_abis_for_clean_signature(result_type) is not None
+            ):
+                return self._expr_is_clean_callable_dict_value(
+                    expr.obj,
+                    clean_locals,
+                    clean_dict_names=clean_dict_names,
+                    clean_tuple_names=clean_tuple_names,
+                )
             if (
                 not isinstance(obj_type, HirListType)
                 or (
@@ -1871,8 +1940,20 @@ class FunctionLoweringMixin:
             ):
                 return False
             return (
-                self._expr_is_clean_callable_list_value(expr.left, clean_locals, clean_list_names, clean_tuple_names)
-                and self._expr_is_clean_callable_list_value(expr.right, clean_locals, clean_list_names, clean_tuple_names)
+                self._expr_is_clean_callable_list_value(
+                    expr.left,
+                    clean_locals,
+                    clean_list_names,
+                    clean_tuple_names,
+                    clean_dict_names,
+                )
+                and self._expr_is_clean_callable_list_value(
+                    expr.right,
+                    clean_locals,
+                    clean_list_names,
+                    clean_tuple_names,
+                    clean_dict_names,
+                )
             )
         if not isinstance(expr, HirListLiteral):
             return False
@@ -1884,6 +1965,17 @@ class FunctionLoweringMixin:
         if isinstance(self._canonical_type(list_type.inner), HirFuncType):
             return all(self._expr_is_clean_callable_value(element, clean_locals) for element in expr.elements)
         if self._list_elem_tuple_callable_abis_for_clean_signature(list_type) is not None:
+            if isinstance(self._canonical_type(list_type.inner), HirListType):
+                return all(
+                    self._expr_is_clean_callable_list_value(
+                        element,
+                        clean_locals,
+                        clean_list_names,
+                        clean_tuple_names,
+                        clean_dict_names,
+                    )
+                    for element in expr.elements
+                )
             return all(
                 self._expr_is_clean_callable_tuple_value(element, clean_locals, clean_tuple_names)
                 for element in expr.elements
@@ -1940,6 +2032,16 @@ class FunctionLoweringMixin:
         if self._dict_value_callable_abi_for_clean_signature(dict_type) == "clean":
             return all(self._expr_is_clean_callable_value(value, clean_locals) for _, value in expr.entries)
         if self._dict_value_tuple_callable_abis_for_clean_signature(dict_type) is not None:
+            if isinstance(self._canonical_type(dict_type.value), HirListType):
+                return all(
+                    self._expr_is_clean_callable_list_value(
+                        value,
+                        clean_locals,
+                        clean_list_names=None,
+                        clean_tuple_names=clean_tuple_names,
+                    )
+                    for _, value in expr.entries
+                )
             return all(
                 self._expr_is_clean_callable_tuple_value(value, clean_locals, clean_tuple_names)
                 for _, value in expr.entries
@@ -1995,6 +2097,7 @@ class FunctionLoweringMixin:
                     expr.obj,
                     clean_list_names=clean_list_names,
                     clean_tuple_names=clean_tuple_names,
+                    clean_dict_names=clean_dict_names,
                 )
             if (
                 isinstance(obj_type, HirDictType)
@@ -2240,10 +2343,7 @@ class FunctionLoweringMixin:
             return False
         if not function_uses_exception_abi(func):
             return False
-        if (
-            self._function_exception_lowering_mode(func) == ExceptionLoweringMode.ZERO_COST
-            and not self._function_may_unwind_in_zero_cost_context(func)
-        ):
+        if self._function_exception_lowering_mode(func) == ExceptionLoweringMode.ZERO_COST:
             return False
         return True
 
@@ -2386,8 +2486,12 @@ class FunctionLoweringMixin:
             mf.return_tuple_elem_callable_abis = self._tuple_type_callable_abis_for_clean_signature(return_type)
         mf.is_method = True
         mf.binds_receiver = self._method_binds_receiver(func)
-        mf.uses_exception_abi = method_uses_exception_abi(func)
         mf.exception_lowering_mode = self._function_exception_lowering_mode(func)
+        mf.uses_exception_abi = self._hir_function_uses_explicit_exception_abi_for_mode(
+            func,
+            mf.exception_lowering_mode,
+            is_method=True,
+        )
         self._configure_exception_lowering(mf)
         self._current_func = mf
 
@@ -2477,8 +2581,12 @@ class FunctionLoweringMixin:
             mf.return_callable_abi = "clean"
         if self._function_returns_clean_callable_tuple_value(func):
             mf.return_tuple_elem_callable_abis = self._tuple_type_callable_abis_for_clean_signature(return_type)
-        mf.uses_exception_abi = function_uses_exception_abi(func)
         mf.exception_lowering_mode = self._function_exception_lowering_mode(func)
+        mf.uses_exception_abi = self._hir_function_uses_explicit_exception_abi_for_mode(
+            func,
+            mf.exception_lowering_mode,
+            is_method=False,
+        )
         self._configure_exception_lowering(mf)
         self._current_func = mf
 
@@ -2580,6 +2688,19 @@ class FunctionLoweringMixin:
             return ExceptionLoweringMode.ZERO_COST
         return ExceptionLoweringMode.EXPLICIT_STATE
 
+    def _hir_function_uses_explicit_exception_abi_for_mode(
+        self,
+        func: HirFunction,
+        mode: ExceptionLoweringMode,
+        *,
+        is_method: bool,
+    ) -> bool:
+        if mode == ExceptionLoweringMode.ZERO_COST:
+            return False
+        if is_method:
+            return method_uses_exception_abi(func)
+        return function_uses_exception_abi(func)
+
     def _module_lifecycle_supports_zero_cost_fast_path(self, hir_module: HirModule) -> bool:
         for decl in hir_module.declarations:
             if getattr(decl, "_builtin_module", None):
@@ -2598,6 +2719,7 @@ class FunctionLoweringMixin:
                 continue
             if isinstance(decl, HirModule):
                 continue
+            return False
         return self._module_lifecycle_is_zero_cost_main_safe()
 
     def _class_value_storage_supports_zero_cost_fast_path(self, cls: HirClass) -> bool:
@@ -2729,7 +2851,7 @@ class FunctionLoweringMixin:
             return False
         if (
             self._is_generic_function_template(func)
-            or not self._captured_values_support_zero_cost_fast_path(func)
+            or not self._captured_values_support_zero_cost_fast_path(func, allow_by_ref=True)
             or not self._function_decorators_support_zero_cost_fast_path(func)
         ):
             return False
@@ -2763,306 +2885,584 @@ class FunctionLoweringMixin:
             return False
         visiting: set[int] = set()
         zero_cost_try_raise_ids = self._zero_cost_try_nested_raise_ids(func.body, func, visiting)
-        clean_callable_names = self._clean_callable_param_names(func)
-        clean_callable_list_names: set[str] = self._clean_callable_list_param_names(func)
-        clean_callable_dict_names: set[str] = self._clean_callable_dict_param_names(func)
-        clean_callable_set_names: set[str] = self._clean_callable_set_param_names(func)
-        clean_callable_tuple_names: set[str] = self._clean_callable_tuple_param_names(func)
-        clean_callable_list_iterator_names: set[str] = set()
-        clean_callable_tuple_iterator_names: set[str] = set()
-        clean_callable_dict_view_iterator_names: set[str] = set()
-        clean_vref_list_iterator_names: set[str] = set()
-        clean_vref_dict_view_iterator_names: set[str] = set()
-        for stmt in self._walk_function_support_statements(func.body, func, visiting):
-            if (
-                self._stmt_uses_iterator_protocol_lowering(stmt)
-                and not self._iterator_protocol_stmt_supports_zero_cost_fast_path(stmt)
+        clean_context = self._zero_cost_support_clean_context_from_function(func)
+        return self._function_body_supports_zero_cost_fast_path(
+            func.body,
+            func,
+            visiting,
+            zero_cost_try_raise_ids,
+            clean_context,
+        )
+
+    def _zero_cost_support_clean_context_from_function(self, func: HirFunction) -> dict[str, set[str]]:
+        return {
+            "callable": self._clean_callable_param_names(func),
+            "callable_list": self._clean_callable_list_param_names(func),
+            "callable_dict": self._clean_callable_dict_param_names(func),
+            "callable_set": self._clean_callable_set_param_names(func),
+            "callable_tuple": self._clean_callable_tuple_param_names(func),
+            "callable_list_iterator": set(),
+            "callable_tuple_iterator": set(),
+            "callable_dict_view_iterator": set(),
+            "legacy_callable_bridge": set(),
+            "vref_list_iterator": set(),
+            "vref_dict_view_iterator": set(),
+        }
+
+    def _copy_zero_cost_support_clean_context(self, context: dict[str, set[str]]) -> dict[str, set[str]]:
+        return {name: set(values) for name, values in context.items()}
+
+    def _merge_zero_cost_support_clean_context(
+        self,
+        target: dict[str, set[str]],
+        fallthrough_contexts: list[dict[str, set[str]]],
+    ) -> None:
+        if not fallthrough_contexts:
+            return
+        for name in target:
+            target[name] = set.intersection(*(set(context[name]) for context in fallthrough_contexts))
+
+    def _function_body_supports_zero_cost_fast_path(
+        self,
+        body,
+        func: HirFunction,
+        visiting: set[int],
+        zero_cost_try_raise_ids: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool:
+        for stmt in body:
+            if not self._function_stmt_supports_zero_cost_fast_path(
+                stmt,
+                func,
+                visiting,
+                zero_cost_try_raise_ids,
+                clean_context,
             ):
                 return False
-            if isinstance(stmt, HirTry) and not self._try_supports_zero_cost_fast_path(
+            if not self._function_support_stmt_can_fallthrough(stmt):
+                return True
+        return True
+
+    def _function_stmt_supports_zero_cost_fast_path(
+        self,
+        stmt,
+        func: HirFunction,
+        visiting: set[int],
+        zero_cost_try_raise_ids: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool:
+        if not self._function_stmt_base_supports_zero_cost_fast_path(
+            stmt,
+            func,
+            visiting,
+            zero_cost_try_raise_ids,
+            clean_context,
+        ):
+            return False
+        if isinstance(stmt, HirTry):
+            return True
+        if isinstance(stmt, HirIf):
+            return self._function_if_supports_zero_cost_fast_path(
+                stmt,
+                func,
+                visiting,
+                zero_cost_try_raise_ids,
+                clean_context,
+            )
+        if isinstance(stmt, HirMatch):
+            return self._function_match_supports_zero_cost_fast_path(
+                stmt,
+                func,
+                visiting,
+                zero_cost_try_raise_ids,
+                clean_context,
+            )
+        if isinstance(stmt, HirWhile):
+            if not self._function_stmt_expressions_support_zero_cost_fast_path(stmt, func, clean_context):
+                return False
+            body_context = self._copy_zero_cost_support_clean_context(clean_context)
+            return self._function_body_supports_zero_cost_fast_path(
+                stmt.body,
+                func,
+                visiting,
+                zero_cost_try_raise_ids,
+                body_context,
+            )
+        if isinstance(stmt, HirFor):
+            if not self._function_stmt_expressions_support_zero_cost_fast_path(stmt, func, clean_context):
+                return False
+            body_context = self._copy_zero_cost_support_clean_context(clean_context)
+            self._update_zero_cost_support_context_from_for_targets(stmt, body_context)
+            return self._function_body_supports_zero_cost_fast_path(
+                stmt.body,
+                func,
+                visiting,
+                zero_cost_try_raise_ids,
+                body_context,
+            )
+        if isinstance(stmt, (HirFunction, HirTypeAlias)):
+            return True
+        self._update_zero_cost_support_context_from_linear_stmt(stmt, func, clean_context)
+        return self._function_stmt_expressions_support_zero_cost_fast_path(stmt, func, clean_context)
+
+    def _function_stmt_base_supports_zero_cost_fast_path(
+        self,
+        stmt,
+        func: HirFunction,
+        visiting: set[int],
+        zero_cost_try_raise_ids: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool:
+        if (
+            self._stmt_uses_sequence_protocol_lowering(stmt)
+            and not self._sequence_protocol_stmt_supports_zero_cost_fast_path(stmt)
+        ):
+            return False
+        if (
+            self._stmt_uses_iterator_protocol_lowering(stmt)
+            and not self._iterator_protocol_stmt_supports_zero_cost_fast_path(stmt)
+        ):
+            return False
+        if isinstance(stmt, HirTry):
+            return self._try_supports_zero_cost_fast_path(
                 stmt,
                 current_func=func,
                 visiting=visiting,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-            ):
-                return False
-            if isinstance(stmt, HirTry):
-                continue
-            if (
-                isinstance(stmt, HirRaise)
-                and id(stmt) not in zero_cost_try_raise_ids
-                and not self._raise_supports_zero_cost_fast_path(stmt, visiting=visiting)
-            ):
-                return False
-            if isinstance(stmt, HirFunction):
-                # A nested function declaration is not executed on the outer
-                # hot path. Calls, callable returns, and storage escapes are
-                # checked through their actual expression sites.
-                continue
-            if isinstance(stmt, HirFor):
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_dict_view_loop(stmt, clean_callable_dict_names)
-                )
-                clean_callable_tuple_names.update(
-                    self._clean_callable_tuple_targets_from_dict_items_loop(stmt, clean_callable_dict_names)
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_set_loop(stmt, clean_callable_set_names)
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_tuple_loop(stmt, clean_callable_tuple_names)
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_list_iterator_loop(stmt, clean_callable_list_iterator_names)
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_tuple_iterator_loop(
-                        stmt,
-                        clean_callable_tuple_names,
-                        clean_callable_tuple_iterator_names,
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_dict_view_iterator_loop(
-                        stmt,
-                        clean_callable_dict_names,
-                        clean_callable_dict_view_iterator_names,
-                    )
-                )
-                clean_callable_tuple_names.update(
-                    self._clean_callable_tuple_targets_from_dict_items_iterator_loop(
-                        stmt,
-                        clean_callable_dict_names,
-                        clean_callable_dict_view_iterator_names,
-                    )
-                )
-            if isinstance(stmt, HirVarDecl):
-                if not self._local_var_decl_supports_zero_cost_fast_path(
-                    stmt,
-                    func,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                    clean_vref_list_iterator_names=clean_vref_list_iterator_names,
-                    clean_vref_dict_view_iterator_names=clean_vref_dict_view_iterator_names,
-                ):
-                    return False
-                decl_type = stmt.type_annotation or getattr(stmt, "resolved_type", None)
-                if self._list_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_names,
-                    clean_callable_list_names,
-                    clean_callable_tuple_names,
-                ):
-                    clean_callable_list_names.add(stmt.name)
-                else:
-                    clean_callable_list_names.discard(stmt.name)
-                if self._dict_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_names,
-                    clean_callable_dict_names,
-                    clean_callable_tuple_names,
-                ):
-                    clean_callable_dict_names.add(stmt.name)
-                else:
-                    clean_callable_dict_names.discard(stmt.name)
-                if self._set_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_names,
-                    clean_callable_set_names,
-                ):
-                    clean_callable_set_names.add(stmt.name)
-                else:
-                    clean_callable_set_names.discard(stmt.name)
-                if self._tuple_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_names,
-                    clean_callable_tuple_names,
-                ):
-                    clean_callable_tuple_names.add(stmt.name)
-                else:
-                    clean_callable_tuple_names.discard(stmt.name)
-                if self._tuple_iterator_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_tuple_names,
-                    clean_callable_tuple_iterator_names,
-                ):
-                    clean_callable_tuple_iterator_names.add(stmt.name)
-                else:
-                    clean_callable_tuple_iterator_names.discard(stmt.name)
-                if self._list_iterator_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_list_names,
-                    clean_callable_list_iterator_names,
-                ):
-                    clean_callable_list_iterator_names.add(stmt.name)
-                else:
-                    clean_callable_list_iterator_names.discard(stmt.name)
-                if self._dict_view_iterator_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_dict_names,
-                    clean_callable_dict_view_iterator_names,
-                ):
-                    clean_callable_dict_view_iterator_names.add(stmt.name)
-                else:
-                    clean_callable_dict_view_iterator_names.discard(stmt.name)
-                if self._list_iterator_decl_uses_clean_vref_storage(stmt, clean_vref_list_iterator_names):
-                    clean_vref_list_iterator_names.add(stmt.name)
-                else:
-                    clean_vref_list_iterator_names.discard(stmt.name)
-                if self._dict_view_iterator_decl_uses_clean_vref_storage(stmt, clean_vref_dict_view_iterator_names):
-                    clean_vref_dict_view_iterator_names.add(stmt.name)
-                else:
-                    clean_vref_dict_view_iterator_names.discard(stmt.name)
-                if isinstance(self._canonical_type(decl_type), HirFuncType):
-                    if self._expr_is_clean_callable_value_or_storage_element(
-                        stmt.initializer,
-                        clean_callable_names=clean_callable_names,
-                        clean_callable_list_names=clean_callable_list_names,
-                        clean_callable_dict_names=clean_callable_dict_names,
-                        clean_callable_tuple_names=clean_callable_tuple_names,
-                    ):
-                        clean_callable_names.add(stmt.name)
-                    else:
-                        clean_callable_names.discard(stmt.name)
-            if isinstance(stmt, HirAssign):
-                target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
-                target_type = self._canonical_type(getattr(stmt.target, "resolved_type", None)) if target_name else None
-                if target_name and isinstance(target_type, HirFuncType):
-                    if self._expr_is_clean_callable_value_or_storage_element(
-                        stmt.value,
-                        clean_callable_names=clean_callable_names,
-                        clean_callable_list_names=clean_callable_list_names,
-                        clean_callable_dict_names=clean_callable_dict_names,
-                        clean_callable_tuple_names=clean_callable_tuple_names,
-                    ):
-                        clean_callable_names.add(target_name)
-                    else:
-                        clean_callable_names.discard(target_name)
-                if target_name and isinstance(target_type, HirListType):
-                    if self._expr_is_clean_callable_list_value(
-                        stmt.value,
-                        clean_callable_names,
-                        clean_callable_list_names,
-                        clean_callable_tuple_names,
-                    ):
-                        clean_callable_list_names.add(target_name)
-                    else:
-                        clean_callable_list_names.discard(target_name)
-                if target_name and isinstance(target_type, HirDictType):
-                    if self._expr_is_clean_callable_dict_value(
-                        stmt.value,
-                        clean_callable_names,
-                        clean_callable_dict_names,
-                        clean_callable_tuple_names,
-                    ):
-                        clean_callable_dict_names.add(target_name)
-                    else:
-                        clean_callable_dict_names.discard(target_name)
-                if target_name and isinstance(target_type, HirSetType):
-                    if self._expr_is_clean_callable_set_value(
-                        stmt.value,
-                        clean_callable_names,
-                        clean_callable_set_names,
-                    ):
-                        clean_callable_set_names.add(target_name)
-                    else:
-                        clean_callable_set_names.discard(target_name)
-                if target_name and isinstance(target_type, HirTupleType):
-                    if self._expr_is_clean_callable_tuple_value(
-                        stmt.value,
-                        clean_callable_names,
-                        clean_callable_tuple_names,
-                    ):
-                        clean_callable_tuple_names.add(target_name)
-                    else:
-                        clean_callable_tuple_names.discard(target_name)
-                if target_name and self._is_tuple_iterator_type(target_type):
-                    if self._expr_is_clean_callable_tuple_iterator_value(
-                        stmt.value,
-                        clean_callable_tuple_names,
-                        clean_callable_tuple_iterator_names,
-                    ):
-                        clean_callable_tuple_iterator_names.add(target_name)
-                    else:
-                        clean_callable_tuple_iterator_names.discard(target_name)
-                if target_name and self._is_list_iterator_type(target_type):
-                    if self._expr_is_clean_callable_list_iterator_value(
-                        stmt.value,
-                        clean_callable_list_names,
-                        clean_callable_list_iterator_names,
-                    ):
-                        clean_callable_list_iterator_names.add(target_name)
-                    else:
-                        clean_callable_list_iterator_names.discard(target_name)
-                if target_name and self._is_dict_view_iterator_type(target_type):
-                    if self._expr_is_clean_callable_dict_view_iterator_value(
-                        stmt.value,
-                        clean_callable_dict_names,
-                        clean_callable_dict_view_iterator_names,
-                    ):
-                        clean_callable_dict_view_iterator_names.add(target_name)
-                    else:
-                        clean_callable_dict_view_iterator_names.discard(target_name)
-                if target_name in clean_vref_list_iterator_names and not self._expr_is_clean_vref_list_iterator_value(
-                    stmt.value,
-                    clean_vref_list_iterator_names,
-                ):
-                    clean_vref_list_iterator_names.discard(target_name)
-                if target_name in clean_vref_dict_view_iterator_names and not self._expr_is_clean_vref_dict_view_iterator_value(
-                    stmt.value,
-                    clean_vref_dict_view_iterator_names,
-                ):
-                    clean_vref_dict_view_iterator_names.discard(target_name)
-            self._update_clean_callable_context_from_stmt(
-                stmt,
-                clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                clean_callable_names=clean_context["callable"],
+                clean_callable_list_names=clean_context["callable_list"],
+                clean_callable_dict_names=clean_context["callable_dict"],
+                clean_callable_set_names=clean_context["callable_set"],
+                clean_callable_tuple_names=clean_context["callable_tuple"],
+                clean_callable_list_iterator_names=clean_context["callable_list_iterator"],
+                clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
+                clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
             )
-            if self._stmt_uses_dynamic_exception_abi_call(
-                stmt,
-                current_func=func,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                allow_clean_vref_dispatch=True,
-            ):
-                return False
-            if self._stmt_calls_explicit_exception_abi_function(
+        if (
+            isinstance(stmt, HirRaise)
+            and id(stmt) not in zero_cost_try_raise_ids
+            and not self._raise_supports_zero_cost_fast_path(stmt, visiting=visiting)
+        ):
+            return False
+        if isinstance(stmt, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(stmt):
+            return False
+        if isinstance(stmt, HirVarDecl):
+            return self._local_var_decl_supports_zero_cost_fast_path(
                 stmt,
                 func,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                clean_callable_list_names=clean_context["callable_list"],
+                clean_callable_dict_names=clean_context["callable_dict"],
+                clean_callable_set_names=clean_context["callable_set"],
+                clean_callable_tuple_names=clean_context["callable_tuple"],
+                clean_callable_list_iterator_names=clean_context["callable_list_iterator"],
+                clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
+                clean_vref_list_iterator_names=clean_context["vref_list_iterator"],
+                clean_vref_dict_view_iterator_names=clean_context["vref_dict_view_iterator"],
+            )
+        return True
+
+    def _function_if_supports_zero_cost_fast_path(
+        self,
+        stmt: HirIf,
+        func: HirFunction,
+        visiting: set[int],
+        zero_cost_try_raise_ids: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool:
+        if not self._function_stmt_expressions_support_zero_cost_fast_path(stmt, func, clean_context):
+            return False
+        incoming = self._copy_zero_cost_support_clean_context(clean_context)
+        fallthrough_contexts: list[dict[str, set[str]]] = []
+        branch_bodies = [stmt.then_body, *(body for _cond, body in stmt.elif_clauses)]
+        for body in branch_bodies:
+            branch_context = self._copy_zero_cost_support_clean_context(incoming)
+            if not self._function_body_supports_zero_cost_fast_path(
+                body,
+                func,
+                visiting,
+                zero_cost_try_raise_ids,
+                branch_context,
             ):
                 return False
+            if self._function_support_body_can_fallthrough(body):
+                fallthrough_contexts.append(branch_context)
+        if stmt.else_body:
+            else_context = self._copy_zero_cost_support_clean_context(incoming)
+            if not self._function_body_supports_zero_cost_fast_path(
+                stmt.else_body,
+                func,
+                visiting,
+                zero_cost_try_raise_ids,
+                else_context,
+            ):
+                return False
+            if self._function_support_body_can_fallthrough(stmt.else_body):
+                fallthrough_contexts.append(else_context)
+        else:
+            fallthrough_contexts.append(incoming)
+        self._merge_zero_cost_support_clean_context(clean_context, fallthrough_contexts)
         return True
+
+    def _function_match_supports_zero_cost_fast_path(
+        self,
+        stmt: HirMatch,
+        func: HirFunction,
+        visiting: set[int],
+        zero_cost_try_raise_ids: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool:
+        if not self._function_stmt_expressions_support_zero_cost_fast_path(stmt, func, clean_context):
+            return False
+        incoming = self._copy_zero_cost_support_clean_context(clean_context)
+        fallthrough_contexts: list[dict[str, set[str]]] = []
+        has_unguarded_wildcard = False
+        for case in stmt.cases:
+            case_context = self._copy_zero_cost_support_clean_context(incoming)
+            if not self._function_body_supports_zero_cost_fast_path(
+                case.body,
+                func,
+                visiting,
+                zero_cost_try_raise_ids,
+                case_context,
+            ):
+                return False
+            if self._function_support_body_can_fallthrough(case.body):
+                fallthrough_contexts.append(case_context)
+            if case.kind == "wildcard" and case.guard is None:
+                has_unguarded_wildcard = True
+        if not has_unguarded_wildcard:
+            fallthrough_contexts.append(incoming)
+        self._merge_zero_cost_support_clean_context(clean_context, fallthrough_contexts)
+        return True
+
+    def _function_stmt_expressions_support_zero_cost_fast_path(
+        self,
+        stmt,
+        func: HirFunction,
+        clean_context: dict[str, set[str]],
+    ) -> bool:
+        if self._stmt_uses_dynamic_exception_abi_call(
+            stmt,
+            current_func=func,
+            clean_callable_names=clean_context["callable"],
+            clean_callable_list_names=clean_context["callable_list"],
+            clean_callable_dict_names=clean_context["callable_dict"],
+            clean_callable_set_names=clean_context["callable_set"],
+            clean_callable_tuple_names=clean_context["callable_tuple"],
+            clean_callable_list_iterator_names=clean_context["callable_list_iterator"],
+            clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
+            clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
+            legacy_callable_bridge_names=clean_context["legacy_callable_bridge"],
+            allow_clean_vref_dispatch=True,
+        ):
+            return False
+        return not self._stmt_calls_explicit_exception_abi_function(
+            stmt,
+            func,
+            clean_callable_names=clean_context["callable"],
+            clean_callable_list_names=clean_context["callable_list"],
+            clean_callable_dict_names=clean_context["callable_dict"],
+            clean_callable_set_names=clean_context["callable_set"],
+            clean_callable_tuple_names=clean_context["callable_tuple"],
+            clean_callable_list_iterator_names=clean_context["callable_list_iterator"],
+            clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
+            clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
+        )
+
+    def _update_zero_cost_support_context_from_for_targets(
+        self,
+        stmt: HirFor,
+        clean_context: dict[str, set[str]],
+    ) -> None:
+        clean_context["callable"].update(
+            self._clean_callable_targets_from_dict_view_loop(stmt, clean_context["callable_dict"])
+        )
+        clean_context["callable_tuple"].update(
+            self._clean_callable_tuple_targets_from_dict_items_loop(stmt, clean_context["callable_dict"])
+        )
+        clean_context["callable"].update(
+            self._clean_callable_targets_from_set_loop(stmt, clean_context["callable_set"])
+        )
+        clean_context["callable"].update(
+            self._clean_callable_targets_from_tuple_loop(stmt, clean_context["callable_tuple"])
+        )
+        clean_context["callable"].update(
+            self._clean_callable_targets_from_list_iterator_loop(stmt, clean_context["callable_list_iterator"])
+        )
+        clean_context["callable"].update(
+            self._clean_callable_targets_from_tuple_iterator_loop(
+                stmt,
+                clean_context["callable_tuple"],
+                clean_context["callable_tuple_iterator"],
+            )
+        )
+        clean_context["callable"].update(
+            self._clean_callable_targets_from_dict_view_iterator_loop(
+                stmt,
+                clean_context["callable_dict"],
+                clean_context["callable_dict_view_iterator"],
+            )
+        )
+        clean_context["callable_tuple"].update(
+            self._clean_callable_tuple_targets_from_dict_items_iterator_loop(
+                stmt,
+                clean_context["callable_dict"],
+                clean_context["callable_dict_view_iterator"],
+            )
+        )
+
+    def _update_zero_cost_support_context_from_linear_stmt(
+        self,
+        stmt,
+        func: HirFunction,
+        clean_context: dict[str, set[str]],
+    ) -> None:
+        if isinstance(stmt, HirFor):
+            self._update_zero_cost_support_context_from_for_targets(stmt, clean_context)
+        if isinstance(stmt, HirVarDecl):
+            self._update_zero_cost_support_context_from_var_decl(stmt, func, clean_context)
+        if isinstance(stmt, HirAssign):
+            self._update_zero_cost_support_context_from_assign(stmt, clean_context)
+        self._update_clean_callable_context_from_stmt(
+            stmt,
+            clean_context["callable"],
+            clean_callable_list_names=clean_context["callable_list"],
+            clean_callable_dict_names=clean_context["callable_dict"],
+            clean_callable_set_names=clean_context["callable_set"],
+            clean_callable_tuple_names=clean_context["callable_tuple"],
+            clean_callable_list_iterator_names=clean_context["callable_list_iterator"],
+            clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
+            clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
+        )
+
+    def _update_zero_cost_support_context_from_var_decl(
+        self,
+        stmt: HirVarDecl,
+        func: HirFunction,
+        clean_context: dict[str, set[str]],
+    ) -> None:
+        decl_type = stmt.type_annotation or getattr(stmt, "resolved_type", None)
+        if self._list_decl_uses_clean_callable_storage(
+            stmt,
+            clean_context["callable"],
+            clean_context["callable_list"],
+            clean_context["callable_tuple"],
+        ):
+            clean_context["callable_list"].add(stmt.name)
+        else:
+            clean_context["callable_list"].discard(stmt.name)
+        if self._dict_decl_uses_clean_callable_storage(
+            stmt,
+            clean_context["callable"],
+            clean_context["callable_dict"],
+            clean_context["callable_tuple"],
+        ):
+            clean_context["callable_dict"].add(stmt.name)
+        else:
+            clean_context["callable_dict"].discard(stmt.name)
+        if self._set_decl_uses_clean_callable_storage(
+            stmt,
+            clean_context["callable"],
+            clean_context["callable_set"],
+        ):
+            clean_context["callable_set"].add(stmt.name)
+        else:
+            clean_context["callable_set"].discard(stmt.name)
+        if self._tuple_decl_uses_clean_callable_storage(
+            stmt,
+            clean_context["callable"],
+            clean_context["callable_tuple"],
+        ):
+            clean_context["callable_tuple"].add(stmt.name)
+        else:
+            clean_context["callable_tuple"].discard(stmt.name)
+        if self._tuple_iterator_decl_uses_clean_callable_storage(
+            stmt,
+            clean_context["callable_tuple"],
+            clean_context["callable_tuple_iterator"],
+        ):
+            clean_context["callable_tuple_iterator"].add(stmt.name)
+        else:
+            clean_context["callable_tuple_iterator"].discard(stmt.name)
+        if self._list_iterator_decl_uses_clean_callable_storage(
+            stmt,
+            clean_context["callable_list"],
+            clean_context["callable_list_iterator"],
+        ):
+            clean_context["callable_list_iterator"].add(stmt.name)
+        else:
+            clean_context["callable_list_iterator"].discard(stmt.name)
+        if self._dict_view_iterator_decl_uses_clean_callable_storage(
+            stmt,
+            clean_context["callable_dict"],
+            clean_context["callable_dict_view_iterator"],
+        ):
+            clean_context["callable_dict_view_iterator"].add(stmt.name)
+        else:
+            clean_context["callable_dict_view_iterator"].discard(stmt.name)
+        if self._list_iterator_decl_uses_clean_vref_storage(stmt, clean_context["vref_list_iterator"]):
+            clean_context["vref_list_iterator"].add(stmt.name)
+        else:
+            clean_context["vref_list_iterator"].discard(stmt.name)
+        if self._dict_view_iterator_decl_uses_clean_vref_storage(stmt, clean_context["vref_dict_view_iterator"]):
+            clean_context["vref_dict_view_iterator"].add(stmt.name)
+        else:
+            clean_context["vref_dict_view_iterator"].discard(stmt.name)
+        if isinstance(self._canonical_type(decl_type), HirFuncType):
+            if self._expr_is_clean_callable_value_or_storage_element(
+                stmt.initializer,
+                clean_callable_names=clean_context["callable"],
+                clean_callable_list_names=clean_context["callable_list"],
+                clean_callable_dict_names=clean_context["callable_dict"],
+                clean_callable_tuple_names=clean_context["callable_tuple"],
+            ):
+                clean_context["callable"].add(stmt.name)
+            else:
+                clean_context["callable"].discard(stmt.name)
+            if self._expr_is_legacy_callable_bridge_source(stmt.initializer):
+                clean_context["legacy_callable_bridge"].add(stmt.name)
+            else:
+                clean_context["legacy_callable_bridge"].discard(stmt.name)
+
+    def _update_zero_cost_support_context_from_assign(
+        self,
+        stmt: HirAssign,
+        clean_context: dict[str, set[str]],
+    ) -> None:
+        target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
+        target_type = self._canonical_type(getattr(stmt.target, "resolved_type", None)) if target_name else None
+        if target_name and isinstance(target_type, HirFuncType):
+            if self._expr_is_clean_callable_value_or_storage_element(
+                stmt.value,
+                clean_callable_names=clean_context["callable"],
+                clean_callable_list_names=clean_context["callable_list"],
+                clean_callable_dict_names=clean_context["callable_dict"],
+                clean_callable_tuple_names=clean_context["callable_tuple"],
+            ):
+                clean_context["callable"].add(target_name)
+            else:
+                clean_context["callable"].discard(target_name)
+            if self._expr_is_legacy_callable_bridge_source(stmt.value):
+                clean_context["legacy_callable_bridge"].add(target_name)
+            else:
+                clean_context["legacy_callable_bridge"].discard(target_name)
+        if target_name and isinstance(target_type, HirListType):
+            if self._expr_is_clean_callable_list_value(
+                stmt.value,
+                clean_context["callable"],
+                clean_context["callable_list"],
+                clean_context["callable_tuple"],
+            ):
+                clean_context["callable_list"].add(target_name)
+            else:
+                clean_context["callable_list"].discard(target_name)
+        if target_name and isinstance(target_type, HirDictType):
+            if self._expr_is_clean_callable_dict_value(
+                stmt.value,
+                clean_context["callable"],
+                clean_context["callable_dict"],
+                clean_context["callable_tuple"],
+            ):
+                clean_context["callable_dict"].add(target_name)
+            else:
+                clean_context["callable_dict"].discard(target_name)
+        if target_name and isinstance(target_type, HirSetType):
+            if self._expr_is_clean_callable_set_value(
+                stmt.value,
+                clean_context["callable"],
+                clean_context["callable_set"],
+            ):
+                clean_context["callable_set"].add(target_name)
+            else:
+                clean_context["callable_set"].discard(target_name)
+        if target_name and isinstance(target_type, HirTupleType):
+            if self._expr_is_clean_callable_tuple_value(
+                stmt.value,
+                clean_context["callable"],
+                clean_context["callable_tuple"],
+            ):
+                clean_context["callable_tuple"].add(target_name)
+            else:
+                clean_context["callable_tuple"].discard(target_name)
+        if target_name and self._is_tuple_iterator_type(target_type):
+            if self._expr_is_clean_callable_tuple_iterator_value(
+                stmt.value,
+                clean_context["callable_tuple"],
+                clean_context["callable_tuple_iterator"],
+            ):
+                clean_context["callable_tuple_iterator"].add(target_name)
+            else:
+                clean_context["callable_tuple_iterator"].discard(target_name)
+        if target_name and self._is_list_iterator_type(target_type):
+            if self._expr_is_clean_callable_list_iterator_value(
+                stmt.value,
+                clean_context["callable_list"],
+                clean_context["callable_list_iterator"],
+            ):
+                clean_context["callable_list_iterator"].add(target_name)
+            else:
+                clean_context["callable_list_iterator"].discard(target_name)
+        if target_name and self._is_dict_view_iterator_type(target_type):
+            if self._expr_is_clean_callable_dict_view_iterator_value(
+                stmt.value,
+                clean_context["callable_dict"],
+                clean_context["callable_dict_view_iterator"],
+            ):
+                clean_context["callable_dict_view_iterator"].add(target_name)
+            else:
+                clean_context["callable_dict_view_iterator"].discard(target_name)
+        if target_name in clean_context["vref_list_iterator"] and not self._expr_is_clean_vref_list_iterator_value(
+            stmt.value,
+            clean_context["vref_list_iterator"],
+        ):
+            clean_context["vref_list_iterator"].discard(target_name)
+        if target_name in clean_context["vref_dict_view_iterator"] and not self._expr_is_clean_vref_dict_view_iterator_value(
+            stmt.value,
+            clean_context["vref_dict_view_iterator"],
+        ):
+            clean_context["vref_dict_view_iterator"].discard(target_name)
+
+    def _function_support_body_can_fallthrough(self, body) -> bool:
+        for stmt in body:
+            if not self._function_support_stmt_can_fallthrough(stmt):
+                return False
+        return True
+
+    def _function_support_stmt_can_fallthrough(self, stmt) -> bool:
+        if isinstance(stmt, (HirReturn, HirRaise, HirBreak, HirContinue)):
+            return False
+        if isinstance(stmt, HirIf):
+            branch_bodies = [stmt.then_body, *(body for _cond, body in stmt.elif_clauses)]
+            if not stmt.else_body:
+                return True
+            return any(
+                self._function_support_body_can_fallthrough(body)
+                for body in [*branch_bodies, stmt.else_body]
+            )
+        if isinstance(stmt, HirMatch):
+            if any(case.kind == "wildcard" and case.guard is None for case in stmt.cases):
+                return any(self._function_support_body_can_fallthrough(case.body) for case in stmt.cases)
+            return True
+        if isinstance(stmt, HirWhile):
+            return True
+        if isinstance(stmt, HirTry):
+            if stmt.finally_body and not self._function_support_body_can_fallthrough(stmt.finally_body):
+                return False
+            return True
+        return True
+
+    def _del_stmt_supports_zero_cost_fast_path(self, stmt: HirDel) -> bool:
+        target_type = self._canonical_type(getattr(stmt.target, "resolved_type", None))
+        if not isinstance(target_type, HirRefType):
+            return False
+        inner = self._canonical_type(target_type.inner)
+        if isinstance(inner, HirArrayType):
+            return self._type_supports_zero_cost_fast_path(
+                inner.inner,
+                allow_top_level_dynamic_data=False,
+            )
+        if isinstance(inner, HirUnresolvedType) and inner.name in getattr(self, "_classes", {}):
+            return self._class_ref_supports_zero_cost_fast_path(self._classes[inner.name])
+        return False
 
     def _function_decorators_support_zero_cost_fast_path(self, func: HirFunction) -> bool:
         calls = getattr(func, "decorator_calls", None) or []
@@ -3365,16 +3765,133 @@ class FunctionLoweringMixin:
             and getattr(stmt, "_iterator_next_func", None) is not None
         )
 
+    def _stmt_uses_sequence_protocol_lowering(self, stmt) -> bool:
+        return (
+            isinstance(stmt, HirFor)
+            and getattr(stmt, "_sequence_len_func", None) is not None
+            and getattr(stmt, "_sequence_getitem_func", None) is not None
+        )
+
+    def _sequence_protocol_stmt_supports_zero_cost_fast_path(self, stmt) -> bool:
+        len_method = getattr(stmt, "_sequence_len_func", None)
+        getitem_method = getattr(stmt, "_sequence_getitem_func", None)
+        receiver = self._sequence_protocol_stmt_receiver_expr(stmt)
+        allow_legacy_bridge = not isinstance(
+            self._canonical_type(getattr(receiver, "resolved_type", None)),
+            HirVrefType,
+        )
+        return self._sequence_protocol_methods_support_zero_cost_fast_path(
+            len_method,
+            getitem_method,
+            allow_legacy_bridge=allow_legacy_bridge,
+        )
+
+    def _sequence_protocol_stmt_receiver_expr(self, stmt):
+        receiver = getattr(stmt, "_cref_protocol_receiver", None)
+        if receiver is not None:
+            return receiver
+        iterable = getattr(stmt, "iterable", None)
+        if (
+            isinstance(iterable, HirCall)
+            and isinstance(iterable.callee, HirNameRef)
+            and iterable.callee.name == "enumerate"
+            and iterable.args
+        ):
+            return iterable.args[0]
+        return iterable
+
+    def _sequence_protocol_methods_support_zero_cost_fast_path(
+        self,
+        len_method,
+        getitem_method,
+        *,
+        allow_legacy_bridge: bool,
+    ) -> bool:
+        return (
+            self._sequence_protocol_method_supports_zero_cost_fast_path(
+                len_method,
+                allow_legacy_bridge=allow_legacy_bridge,
+            )
+            and self._sequence_protocol_method_supports_zero_cost_fast_path(
+                getitem_method,
+                allow_legacy_bridge=allow_legacy_bridge,
+            )
+        )
+
+    def _sequence_protocol_method_supports_zero_cost_fast_path(
+        self,
+        method,
+        *,
+        allow_legacy_bridge: bool,
+    ) -> bool:
+        if not isinstance(method, HirFunction):
+            return False
+        if not function_uses_exception_abi(method):
+            return True
+        if self._function_supports_zero_cost_fast_path(method):
+            return True
+        return allow_legacy_bridge and self._static_function_can_use_zero_cost_legacy_bridge(method)
+
     def _iterator_protocol_stmt_supports_zero_cost_fast_path(self, stmt) -> bool:
         iter_method = getattr(stmt, "_iterator_iter_func", None)
         next_method = getattr(stmt, "_iterator_next_func", None)
         if not isinstance(iter_method, HirFunction) or not isinstance(next_method, HirFunction):
             return False
-        if not self._function_supports_zero_cost_fast_path(iter_method):
+        receiver = self._iterator_protocol_stmt_receiver_expr(stmt)
+        allow_iter_legacy_bridge = not isinstance(
+            self._canonical_type(getattr(receiver, "resolved_type", None)),
+            HirVrefType,
+        )
+        if not self._iterator_iter_method_supports_zero_cost_fast_path(
+            iter_method,
+            allow_legacy_bridge=allow_iter_legacy_bridge,
+        ):
             return False
-        if not self._function_supports_zero_cost_fast_path(next_method):
+        if not self._iterator_next_method_supports_zero_cost_fast_path(
+            next_method,
+            allow_legacy_bridge=allow_iter_legacy_bridge,
+        ):
             return False
         return True
+
+    def _iterator_protocol_stmt_receiver_expr(self, stmt):
+        iterable = getattr(stmt, "iterable", None)
+        if (
+            isinstance(iterable, HirCall)
+            and isinstance(iterable.callee, HirNameRef)
+            and iterable.callee.name == "enumerate"
+            and iterable.args
+        ):
+            return iterable.args[0]
+        return iterable
+
+    def _iterator_iter_method_supports_zero_cost_fast_path(
+        self,
+        method,
+        *,
+        allow_legacy_bridge: bool,
+    ) -> bool:
+        if not isinstance(method, HirFunction):
+            return False
+        if not function_uses_exception_abi(method):
+            return True
+        if self._function_supports_zero_cost_fast_path(method):
+            return True
+        return allow_legacy_bridge and self._static_function_can_use_zero_cost_legacy_bridge(method)
+
+    def _iterator_next_method_supports_zero_cost_fast_path(
+        self,
+        method,
+        *,
+        allow_legacy_bridge: bool,
+    ) -> bool:
+        if not isinstance(method, HirFunction):
+            return False
+        if not function_uses_exception_abi(method):
+            return True
+        if self._function_supports_zero_cost_fast_path(method):
+            return True
+        return allow_legacy_bridge and self._static_function_can_use_zero_cost_legacy_bridge(method)
 
     def _local_var_decl_supports_zero_cost_fast_path(
         self,
@@ -3502,325 +4019,234 @@ class FunctionLoweringMixin:
     ) -> bool:
         if not self._function_signature_supports_no_unwind_container_fast_path(func):
             return False
-        clean_callable_names = self._clean_callable_param_names(func)
-        clean_callable_list_names: set[str] = self._clean_callable_list_param_names(func)
-        clean_callable_dict_names: set[str] = self._clean_callable_dict_param_names(func)
-        clean_callable_set_names: set[str] = self._clean_callable_set_param_names(func)
-        clean_callable_tuple_names: set[str] = self._clean_callable_tuple_param_names(func)
-        clean_callable_list_iterator_names: set[str] = set()
-        clean_callable_tuple_iterator_names: set[str] = set()
-        clean_callable_dict_view_iterator_names: set[str] = set()
-        clean_vref_list_iterator_names: set[str] = set()
-        clean_vref_dict_view_iterator_names: set[str] = set()
-        for stmt in self._walk_statements(func.body):
-            if isinstance(stmt, HirTry):
-                if not self._try_supports_zero_cost_fast_path(
-                    stmt,
-                    current_func=func,
-                    visiting=visiting,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                ):
-                    return False
-                continue
-            if isinstance(stmt, HirRaise):
-                if not self._raise_supports_zero_cost_fast_path(stmt, visiting):
-                    return False
-                continue
-            if isinstance(stmt, HirFor):
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_dict_view_loop(stmt, clean_callable_dict_names)
-                )
-                clean_callable_tuple_names.update(
-                    self._clean_callable_tuple_targets_from_dict_items_loop(stmt, clean_callable_dict_names)
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_set_loop(stmt, clean_callable_set_names)
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_tuple_loop(stmt, clean_callable_tuple_names)
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_list_iterator_loop(stmt, clean_callable_list_iterator_names)
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_tuple_iterator_loop(
-                        stmt,
-                        clean_callable_tuple_names,
-                        clean_callable_tuple_iterator_names,
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_dict_view_iterator_loop(
-                        stmt,
-                        clean_callable_dict_names,
-                        clean_callable_dict_view_iterator_names,
-                    )
-                )
-                clean_callable_tuple_names.update(
-                    self._clean_callable_tuple_targets_from_dict_items_iterator_loop(
-                        stmt,
-                        clean_callable_dict_names,
-                        clean_callable_dict_view_iterator_names,
-                    )
-                )
-            if isinstance(stmt, HirVarDecl):
-                typ = stmt.type_annotation or stmt.resolved_type
-                canonical_type = self._canonical_type(typ)
-                if (
-                    isinstance(canonical_type, (HirListType, HirDictType, HirSetType))
-                    and self._type_contains_explicit_dynamic_exception_abi(canonical_type)
-                    and not self._list_decl_uses_clean_callable_storage(
-                        stmt,
-                        clean_callable_names,
-                        clean_callable_list_names,
-                        clean_callable_tuple_names,
-                    )
-                    and not self._dict_decl_uses_clean_callable_storage(
-                        stmt,
-                        clean_callable_names,
-                        clean_callable_dict_names,
-                        clean_callable_tuple_names,
-                    )
-                    and not self._set_decl_uses_clean_callable_storage(
-                        stmt,
-                        clean_callable_names,
-                        clean_callable_set_names,
-                    )
-                    and not self._type_is_top_level_vref_list(canonical_type)
-                    and not self._type_is_top_level_vref_dict_value(canonical_type)
-                    and not self._type_is_clean_vref_storage_container(canonical_type)
-                ):
-                    return False
-                if self._list_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_names,
-                    clean_callable_list_names,
-                    clean_callable_tuple_names,
-                ):
-                    clean_callable_list_names.add(stmt.name)
-                else:
-                    clean_callable_list_names.discard(stmt.name)
-                if self._dict_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_names,
-                    clean_callable_dict_names,
-                    clean_callable_tuple_names,
-                ):
-                    clean_callable_dict_names.add(stmt.name)
-                else:
-                    clean_callable_dict_names.discard(stmt.name)
-                if self._set_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_names,
-                    clean_callable_set_names,
-                ):
-                    clean_callable_set_names.add(stmt.name)
-                else:
-                    clean_callable_set_names.discard(stmt.name)
-                if self._tuple_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_names,
-                    clean_callable_tuple_names,
-                ):
-                    clean_callable_tuple_names.add(stmt.name)
-                else:
-                    clean_callable_tuple_names.discard(stmt.name)
-                if self._tuple_iterator_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_tuple_names,
-                    clean_callable_tuple_iterator_names,
-                ):
-                    clean_callable_tuple_iterator_names.add(stmt.name)
-                else:
-                    clean_callable_tuple_iterator_names.discard(stmt.name)
-                if self._list_iterator_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_list_names,
-                    clean_callable_list_iterator_names,
-                ):
-                    clean_callable_list_iterator_names.add(stmt.name)
-                else:
-                    clean_callable_list_iterator_names.discard(stmt.name)
-                if self._dict_view_iterator_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_dict_names,
-                    clean_callable_dict_view_iterator_names,
-                ):
-                    clean_callable_dict_view_iterator_names.add(stmt.name)
-                else:
-                    clean_callable_dict_view_iterator_names.discard(stmt.name)
-                if self._list_iterator_decl_uses_clean_vref_storage(stmt, clean_vref_list_iterator_names):
-                    clean_vref_list_iterator_names.add(stmt.name)
-                else:
-                    clean_vref_list_iterator_names.discard(stmt.name)
-                if self._dict_view_iterator_decl_uses_clean_vref_storage(stmt, clean_vref_dict_view_iterator_names):
-                    clean_vref_dict_view_iterator_names.add(stmt.name)
-                else:
-                    clean_vref_dict_view_iterator_names.discard(stmt.name)
-                if (
-                    not isinstance(canonical_type, (HirListType, HirDictType, HirSetType))
-                    and not self._type_supports_zero_cost_fast_path(typ)
-                    and not self._tuple_decl_uses_clean_callable_storage(
-                        stmt,
-                        clean_callable_names,
-                        clean_callable_tuple_names,
-                    )
-                    and not self._dict_view_iterator_decl_uses_clean_callable_storage(
-                        stmt,
-                        clean_callable_dict_names,
-                        clean_callable_dict_view_iterator_names,
-                    )
-                    and not self._list_iterator_decl_uses_clean_callable_storage(
-                        stmt,
-                        clean_callable_list_names,
-                        clean_callable_list_iterator_names,
-                    )
-                    and not self._list_iterator_decl_uses_clean_vref_storage(
-                        stmt,
-                        clean_vref_list_iterator_names,
-                    )
-                    and not self._dict_view_iterator_decl_uses_clean_vref_storage(
-                        stmt,
-                        clean_vref_dict_view_iterator_names,
-                    )
-                    and not (
-                        isinstance(canonical_type, HirFuncType)
-                        and self._expr_is_clean_callable_value_or_storage_element(
-                            stmt.initializer,
-                            clean_callable_names=clean_callable_names,
-                            clean_callable_list_names=clean_callable_list_names,
-                            clean_callable_dict_names=clean_callable_dict_names,
-                            clean_callable_tuple_names=clean_callable_tuple_names,
-                        )
-                    )
-                ):
-                    return False
-                if isinstance(self._canonical_type(typ), HirFuncType):
-                    if self._expr_is_clean_callable_value_or_storage_element(
-                        stmt.initializer,
-                        clean_callable_names=clean_callable_names,
-                        clean_callable_list_names=clean_callable_list_names,
-                        clean_callable_dict_names=clean_callable_dict_names,
-                        clean_callable_tuple_names=clean_callable_tuple_names,
-                    ):
-                        clean_callable_names.add(stmt.name)
-                    else:
-                        clean_callable_names.discard(stmt.name)
-            if isinstance(stmt, HirAssign):
-                target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
-                if target_name in clean_callable_names and not self._expr_is_clean_callable_value_or_storage_element(
-                    stmt.value,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                ):
-                    clean_callable_names.discard(target_name)
-                if target_name in clean_callable_list_names and not self._expr_is_clean_callable_list_value(
-                    stmt.value,
-                    clean_callable_names,
-                    clean_callable_list_names,
-                    clean_callable_tuple_names,
-                ):
-                    clean_callable_list_names.discard(target_name)
-                if target_name in clean_callable_dict_names and not self._expr_is_clean_callable_dict_value(
-                    stmt.value,
-                    clean_callable_names,
-                    clean_callable_dict_names,
-                    clean_callable_tuple_names,
-                ):
-                    clean_callable_dict_names.discard(target_name)
-                if target_name in clean_callable_set_names and not self._expr_is_clean_callable_set_value(
-                    stmt.value,
-                    clean_callable_names,
-                    clean_callable_set_names,
-                ):
-                    clean_callable_set_names.discard(target_name)
-                if target_name in clean_callable_tuple_names and not self._expr_is_clean_callable_tuple_value(
-                    stmt.value,
-                    clean_callable_names,
-                    clean_callable_tuple_names,
-                ):
-                    clean_callable_tuple_names.discard(target_name)
-                if target_name in clean_callable_tuple_iterator_names and not self._expr_is_clean_callable_tuple_iterator_value(
-                    stmt.value,
-                    clean_callable_tuple_names,
-                    clean_callable_tuple_iterator_names,
-                ):
-                    clean_callable_tuple_iterator_names.discard(target_name)
-                if target_name in clean_callable_list_iterator_names and not self._expr_is_clean_callable_list_iterator_value(
-                    stmt.value,
-                    clean_callable_list_names,
-                    clean_callable_list_iterator_names,
-                ):
-                    clean_callable_list_iterator_names.discard(target_name)
-                if target_name in clean_callable_dict_view_iterator_names and not self._expr_is_clean_callable_dict_view_iterator_value(
-                    stmt.value,
-                    clean_callable_dict_names,
-                    clean_callable_dict_view_iterator_names,
-                ):
-                    clean_callable_dict_view_iterator_names.discard(target_name)
-                if target_name in clean_vref_list_iterator_names and not self._expr_is_clean_vref_list_iterator_value(
-                    stmt.value,
-                    clean_vref_list_iterator_names,
-                ):
-                    clean_vref_list_iterator_names.discard(target_name)
-                if target_name in clean_vref_dict_view_iterator_names and not self._expr_is_clean_vref_dict_view_iterator_value(
-                    stmt.value,
-                    clean_vref_dict_view_iterator_names,
-                ):
-                    clean_vref_dict_view_iterator_names.discard(target_name)
-            self._update_clean_callable_context_from_stmt(
+        clean_context = self._zero_cost_support_clean_context_from_function(func)
+        return self._owned_runtime_container_body_allows_fast_path(func.body, func, visiting, clean_context)
+
+    def _owned_runtime_container_body_allows_fast_path(
+        self,
+        body,
+        func: HirFunction,
+        visiting: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool:
+        for stmt in body:
+            if not self._owned_runtime_container_stmt_allows_fast_path(stmt, func, visiting, clean_context):
+                return False
+            if not self._function_support_stmt_can_fallthrough(stmt):
+                return True
+        return True
+
+    def _owned_runtime_container_stmt_allows_fast_path(
+        self,
+        stmt,
+        func: HirFunction,
+        visiting: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool:
+        if isinstance(stmt, HirTry):
+            return self._try_supports_zero_cost_fast_path(
                 stmt,
-                clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                current_func=func,
+                visiting=visiting,
+                clean_callable_names=clean_context["callable"],
+                clean_callable_list_names=clean_context["callable_list"],
+                clean_callable_dict_names=clean_context["callable_dict"],
+                clean_callable_set_names=clean_context["callable_set"],
+                clean_callable_tuple_names=clean_context["callable_tuple"],
+                clean_callable_list_iterator_names=clean_context["callable_list_iterator"],
+                clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
+                clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
             )
-            for expr in self._stmt_expressions(stmt):
-                if self._expr_uses_dynamic_exception_abi_call(
-                    expr,
-                    current_func=func,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                    allow_clean_vref_dispatch=True,
-                ):
-                    return False
-                for node in self._walk_expressions(expr):
-                    if isinstance(node, HirNewExpr):
-                        elem_ctor = getattr(node, "resolved_elem_ctor", None)
+        if isinstance(stmt, HirRaise):
+            return self._raise_supports_zero_cost_fast_path(stmt, visiting)
+        if isinstance(stmt, HirIf):
+            return self._owned_runtime_container_if_allows_fast_path(stmt, func, visiting, clean_context)
+        if isinstance(stmt, HirMatch):
+            return self._owned_runtime_container_match_allows_fast_path(stmt, func, visiting, clean_context)
+        if isinstance(stmt, HirWhile):
+            if not self._owned_runtime_container_stmt_expressions_allow_fast_path(stmt, func, visiting, clean_context):
+                return False
+            body_context = self._copy_zero_cost_support_clean_context(clean_context)
+            return self._owned_runtime_container_body_allows_fast_path(stmt.body, func, visiting, body_context)
+        if isinstance(stmt, HirFor):
+            if not self._owned_runtime_container_stmt_expressions_allow_fast_path(stmt, func, visiting, clean_context):
+                return False
+            body_context = self._copy_zero_cost_support_clean_context(clean_context)
+            self._update_zero_cost_support_context_from_for_targets(stmt, body_context)
+            return self._owned_runtime_container_body_allows_fast_path(stmt.body, func, visiting, body_context)
+        if isinstance(stmt, (HirFunction, HirTypeAlias)):
+            return True
+        if isinstance(stmt, HirVarDecl) and not self._owned_runtime_container_var_decl_allows_fast_path(
+            stmt,
+            func,
+            clean_context,
+        ):
+            return False
+        self._update_zero_cost_support_context_from_linear_stmt(stmt, func, clean_context)
+        return self._owned_runtime_container_stmt_expressions_allow_fast_path(stmt, func, visiting, clean_context)
+
+    def _owned_runtime_container_if_allows_fast_path(
+        self,
+        stmt: HirIf,
+        func: HirFunction,
+        visiting: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool:
+        if not self._owned_runtime_container_stmt_expressions_allow_fast_path(stmt, func, visiting, clean_context):
+            return False
+        incoming = self._copy_zero_cost_support_clean_context(clean_context)
+        fallthrough_contexts: list[dict[str, set[str]]] = []
+        branch_bodies = [stmt.then_body, *(body for _cond, body in stmt.elif_clauses)]
+        for body in branch_bodies:
+            branch_context = self._copy_zero_cost_support_clean_context(incoming)
+            if not self._owned_runtime_container_body_allows_fast_path(body, func, visiting, branch_context):
+                return False
+            if self._function_support_body_can_fallthrough(body):
+                fallthrough_contexts.append(branch_context)
+        if stmt.else_body:
+            else_context = self._copy_zero_cost_support_clean_context(incoming)
+            if not self._owned_runtime_container_body_allows_fast_path(stmt.else_body, func, visiting, else_context):
+                return False
+            if self._function_support_body_can_fallthrough(stmt.else_body):
+                fallthrough_contexts.append(else_context)
+        else:
+            fallthrough_contexts.append(incoming)
+        self._merge_zero_cost_support_clean_context(clean_context, fallthrough_contexts)
+        return True
+
+    def _owned_runtime_container_match_allows_fast_path(
+        self,
+        stmt: HirMatch,
+        func: HirFunction,
+        visiting: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool:
+        if not self._owned_runtime_container_stmt_expressions_allow_fast_path(stmt, func, visiting, clean_context):
+            return False
+        incoming = self._copy_zero_cost_support_clean_context(clean_context)
+        fallthrough_contexts: list[dict[str, set[str]]] = []
+        has_unguarded_wildcard = False
+        for case in stmt.cases:
+            case_context = self._copy_zero_cost_support_clean_context(incoming)
+            if not self._owned_runtime_container_body_allows_fast_path(case.body, func, visiting, case_context):
+                return False
+            if self._function_support_body_can_fallthrough(case.body):
+                fallthrough_contexts.append(case_context)
+            if case.kind == "wildcard" and case.guard is None:
+                has_unguarded_wildcard = True
+        if not has_unguarded_wildcard:
+            fallthrough_contexts.append(incoming)
+        self._merge_zero_cost_support_clean_context(clean_context, fallthrough_contexts)
+        return True
+
+    def _owned_runtime_container_var_decl_allows_fast_path(
+        self,
+        stmt: HirVarDecl,
+        func: HirFunction,
+        clean_context: dict[str, set[str]],
+    ) -> bool:
+        typ = stmt.type_annotation or stmt.resolved_type
+        canonical_type = self._canonical_type(typ)
+        if (
+            isinstance(canonical_type, (HirListType, HirDictType, HirSetType))
+            and self._type_contains_explicit_dynamic_exception_abi(canonical_type)
+            and not self._list_decl_uses_clean_callable_storage(
+                stmt,
+                clean_context["callable"],
+                clean_context["callable_list"],
+                clean_context["callable_tuple"],
+            )
+            and not self._dict_decl_uses_clean_callable_storage(
+                stmt,
+                clean_context["callable"],
+                clean_context["callable_dict"],
+                clean_context["callable_tuple"],
+            )
+            and not self._set_decl_uses_clean_callable_storage(
+                stmt,
+                clean_context["callable"],
+                clean_context["callable_set"],
+            )
+            and not self._type_is_top_level_vref_list(canonical_type)
+            and not self._type_is_top_level_vref_dict_value(canonical_type)
+            and not self._type_is_clean_vref_storage_container(canonical_type)
+        ):
+            return False
+        if isinstance(canonical_type, (HirListType, HirDictType, HirSetType)):
+            return True
+        if self._type_supports_zero_cost_fast_path(typ):
+            return True
+        if self._tuple_decl_uses_clean_callable_storage(
+            stmt,
+            clean_context["callable"],
+            clean_context["callable_tuple"],
+        ):
+            return True
+        if self._dict_view_iterator_decl_uses_clean_callable_storage(
+            stmt,
+            clean_context["callable_dict"],
+            clean_context["callable_dict_view_iterator"],
+        ):
+            return True
+        if self._list_iterator_decl_uses_clean_callable_storage(
+            stmt,
+            clean_context["callable_list"],
+            clean_context["callable_list_iterator"],
+        ):
+            return True
+        if self._list_iterator_decl_uses_clean_vref_storage(stmt, clean_context["vref_list_iterator"]):
+            return True
+        if self._dict_view_iterator_decl_uses_clean_vref_storage(stmt, clean_context["vref_dict_view_iterator"]):
+            return True
+        return isinstance(canonical_type, HirFuncType) and self._expr_is_clean_callable_value_or_storage_element(
+            stmt.initializer,
+            clean_callable_names=clean_context["callable"],
+            clean_callable_list_names=clean_context["callable_list"],
+            clean_callable_dict_names=clean_context["callable_dict"],
+            clean_callable_tuple_names=clean_context["callable_tuple"],
+        )
+
+    def _owned_runtime_container_stmt_expressions_allow_fast_path(
+        self,
+        stmt,
+        func: HirFunction,
+        visiting: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool:
+        for expr in self._stmt_expressions(stmt):
+            if self._expr_uses_dynamic_exception_abi_call(
+                expr,
+                current_func=func,
+                clean_callable_names=clean_context["callable"],
+                clean_callable_list_names=clean_context["callable_list"],
+                clean_callable_dict_names=clean_context["callable_dict"],
+                clean_callable_set_names=clean_context["callable_set"],
+                clean_callable_tuple_names=clean_context["callable_tuple"],
+                clean_callable_list_iterator_names=clean_context["callable_list_iterator"],
+                clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
+                clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
+                legacy_callable_bridge_names=clean_context["legacy_callable_bridge"],
+                allow_clean_vref_dispatch=True,
+            ):
+                return False
+            for node in self._walk_expressions(expr):
+                if isinstance(node, HirNewExpr):
+                    elem_ctor = getattr(node, "resolved_elem_ctor", None)
+                    if (
+                        isinstance(elem_ctor, HirFunction)
+                        and elem_ctor is not func
+                        and not self._function_allows_owned_runtime_container_fast_path_closure(elem_ctor, visiting)
+                    ):
+                        return False
+                if isinstance(node, HirCall):
+                    if self._vref_dynamic_call_can_use_clean_abi(node):
+                        continue
+                    for resolved in self._call_target_functions(node):
                         if (
-                            isinstance(elem_ctor, HirFunction)
-                            and elem_ctor is not func
-                            and not self._function_allows_owned_runtime_container_fast_path_closure(elem_ctor, visiting)
+                            resolved is not func
+                            and not self._function_allows_owned_runtime_container_fast_path_closure(resolved, visiting)
                         ):
                             return False
-                    if isinstance(node, HirCall):
-                        if self._vref_dynamic_call_can_use_clean_abi(node):
-                            continue
-                        for resolved in self._call_target_functions(node):
-                            if (
-                                resolved is not func
-                                and not self._function_allows_owned_runtime_container_fast_path_closure(resolved, visiting)
-                            ):
-                                return False
         return True
 
     def _function_signature_supports_no_unwind_container_fast_path(self, func: HirFunction) -> bool:
@@ -3837,7 +4263,7 @@ class FunctionLoweringMixin:
             return False
         if (
             self._is_generic_function_template(func)
-            or not self._captured_values_support_zero_cost_fast_path(func)
+            or not self._captured_values_support_zero_cost_fast_path(func, allow_by_ref=True)
             or not self._function_decorators_support_zero_cost_fast_path(func)
         ):
             return False
@@ -3894,7 +4320,12 @@ class FunctionLoweringMixin:
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> bool:
+        if self._assign_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt):
+            return True
+        if self._setitem_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt):
+            return True
         for expr in self._stmt_expressions(stmt):
             if self._expr_calls_explicit_exception_abi_function(
                 expr,
@@ -3910,6 +4341,29 @@ class FunctionLoweringMixin:
             ):
                 return True
         return False
+
+    def _assign_stmt_calls_unbridgeable_explicit_exception_abi_function(self, stmt) -> bool:
+        if not isinstance(stmt, HirAssign):
+            return False
+        assign_func = getattr(stmt, "_assign_func", None)
+        return self._static_function_uses_unbridgeable_explicit_exception_abi(assign_func)
+
+    def _setitem_stmt_calls_unbridgeable_explicit_exception_abi_function(self, stmt) -> bool:
+        if not isinstance(stmt, HirAssign):
+            return False
+        for target in self._assignment_targets_with_resolved_setitem(getattr(stmt, "target", None)):
+            setitem = getattr(target, "resolved_setitem", None)
+            if self._static_function_uses_unbridgeable_explicit_exception_abi(setitem):
+                return True
+        return False
+
+    def _assignment_targets_with_resolved_setitem(self, target):
+        if isinstance(target, HirTupleLiteral):
+            for element in target.elements:
+                yield from self._assignment_targets_with_resolved_setitem(element)
+            return
+        if getattr(target, "resolved_setitem", None) is not None:
+            yield target
 
     def _stmt_uses_vref_dynamic_method_call(self, stmt) -> bool:
         for expr in self._stmt_expressions(stmt):
@@ -3930,6 +4384,7 @@ class FunctionLoweringMixin:
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
         allow_clean_vref_dispatch: bool = False,
     ) -> bool:
         for expr in self._stmt_expressions(stmt):
@@ -3944,6 +4399,7 @@ class FunctionLoweringMixin:
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_bridge_names=legacy_callable_bridge_names,
                 allow_clean_vref_dispatch=allow_clean_vref_dispatch,
             ):
                 return True
@@ -4824,6 +5280,7 @@ class FunctionLoweringMixin:
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
         allow_clean_vref_dispatch: bool = False,
     ) -> bool:
         return (
@@ -4842,6 +5299,7 @@ class FunctionLoweringMixin:
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_bridge_names=legacy_callable_bridge_names,
             )
         )
 
@@ -5357,6 +5815,7 @@ class FunctionLoweringMixin:
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> bool:
         for node in self._walk_expressions(expr):
             if not isinstance(node, HirCall):
@@ -5380,8 +5839,24 @@ class FunctionLoweringMixin:
                     )
                 ):
                     continue
+                if self._expr_is_top_level_legacy_callable_bridge_value(callee, legacy_callable_bridge_names):
+                    continue
                 return True
         return False
+
+    def _expr_is_top_level_legacy_callable_bridge_value(
+        self,
+        expr: HirExpression | None,
+        legacy_callable_bridge_names: set[str] | None = None,
+    ) -> bool:
+        if not isinstance(expr, HirNameRef):
+            return False
+        if expr.name in (legacy_callable_bridge_names or set()):
+            return True
+        resolved = getattr(expr, "resolved_def", None)
+        return isinstance(resolved, HirVarDecl) and self._expr_is_legacy_callable_bridge_source(
+            getattr(resolved, "initializer", None)
+        )
 
     def _expr_calls_explicit_exception_abi_function(
         self,
@@ -5396,17 +5871,25 @@ class FunctionLoweringMixin:
         clean_callable_list_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_bridge_names: set[str] | None = None,
     ) -> bool:
         for node in self._walk_expressions(expr):
+            if (
+                isinstance(node, HirBinOp)
+                and self._sequence_protocol_expr_calls_unbridgeable_explicit_exception_abi_function(node)
+            ):
+                return True
+            if (
+                isinstance(node, HirBinOp)
+                and self._operator_expr_calls_unbridgeable_explicit_exception_abi_function(node)
+            ):
+                return True
+            if self._protocol_method_expr_calls_unbridgeable_explicit_exception_abi_function(node):
+                return True
             if isinstance(node, HirNewExpr):
                 elem_ctor = getattr(node, "resolved_elem_ctor", None)
-                if (
-                    isinstance(elem_ctor, HirFunction)
-                    and function_uses_exception_abi(elem_ctor)
-                    and not self._function_supports_zero_cost_fast_path(elem_ctor)
-                ):
-                    if not self._static_function_can_use_zero_cost_legacy_bridge(elem_ctor):
-                        return True
+                if self._static_function_uses_unbridgeable_explicit_exception_abi(elem_ctor):
+                    return True
             if not isinstance(node, HirCall):
                 continue
             callee = getattr(node, "callee", None)
@@ -5429,17 +5912,81 @@ class FunctionLoweringMixin:
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             ):
                 continue
+            if self._expr_is_top_level_legacy_callable_bridge_value(callee, legacy_callable_bridge_names):
+                continue
             for resolved in self._call_target_functions(node):
                 if not isinstance(resolved, HirFunction) or resolved is current_func:
                     continue
-                if not function_uses_exception_abi(resolved):
-                    continue
-                if self._function_supports_zero_cost_fast_path(resolved):
-                    continue
-                if self._static_call_can_use_zero_cost_legacy_bridge(node, resolved):
-                    continue
-                return True
+                if self._call_target_uses_unbridgeable_explicit_exception_abi(node, resolved):
+                    return True
         return False
+
+    def _sequence_protocol_expr_calls_unbridgeable_explicit_exception_abi_function(self, expr) -> bool:
+        len_method = getattr(expr, "_sequence_len_func", None)
+        getitem_method = getattr(expr, "_sequence_getitem_func", None)
+        if len_method is None and getitem_method is None:
+            return False
+        receiver = getattr(expr, "_cref_membership_receiver", getattr(expr, "right", None))
+        allow_legacy_bridge = not isinstance(
+            self._canonical_type(getattr(receiver, "resolved_type", None)),
+            HirVrefType,
+        )
+        return not self._sequence_protocol_methods_support_zero_cost_fast_path(
+            len_method,
+            getitem_method,
+            allow_legacy_bridge=allow_legacy_bridge,
+        )
+
+    def _operator_expr_calls_unbridgeable_explicit_exception_abi_function(self, expr) -> bool:
+        resolved = getattr(expr, "resolved_func", None)
+        return self._static_function_uses_unbridgeable_explicit_exception_abi(resolved)
+
+    def _static_function_uses_unbridgeable_explicit_exception_abi(self, resolved) -> bool:
+        if not self._function_uses_explicit_exception_abi_without_zero_cost_support(resolved):
+            return False
+        return not self._static_function_can_use_zero_cost_legacy_bridge(resolved)
+
+    def _function_uses_explicit_exception_abi_without_zero_cost_support(self, resolved) -> bool:
+        return function_uses_explicit_exception_abi_without_zero_cost_support(
+            resolved,
+            self._function_supports_zero_cost_fast_path,
+        )
+
+    def _call_target_uses_unbridgeable_explicit_exception_abi(
+        self,
+        call: HirCall,
+        resolved,
+    ) -> bool:
+        if not self._function_uses_explicit_exception_abi_without_zero_cost_support(resolved):
+            return False
+        return not self._static_call_can_use_zero_cost_legacy_bridge(call, resolved)
+
+    def _protocol_method_expr_calls_unbridgeable_explicit_exception_abi_function(self, expr) -> bool:
+        method = None
+        receiver = None
+        if isinstance(expr, HirSubscript):
+            method = getattr(expr, "resolved_func", None)
+            if method is None:
+                return False
+            receiver = getattr(expr, "obj", None)
+        elif (
+            isinstance(expr, HirCall)
+            and isinstance(getattr(expr, "callee", None), HirNameRef)
+            and expr.callee.name in {"len", "iter"}
+            and getattr(expr, "resolved_func", None) is not None
+        ):
+            method = getattr(expr, "resolved_func", None)
+            receiver = getattr(expr, "_cref_protocol_receiver", expr.args[0] if expr.args else None)
+        else:
+            return False
+        allow_legacy_bridge = not isinstance(
+            self._canonical_type(getattr(receiver, "resolved_type", None)),
+            HirVrefType,
+        )
+        return not self._sequence_protocol_method_supports_zero_cost_fast_path(
+            method,
+            allow_legacy_bridge=allow_legacy_bridge,
+        )
 
     def _static_function_can_use_zero_cost_legacy_bridge(self, resolved: HirFunction) -> bool:
         origin_module = getattr(resolved, "_origin_module_name", None)
@@ -5797,11 +6344,7 @@ class FunctionLoweringMixin:
                     continue
                 return False
             for resolved in targets:
-                if (
-                    function_uses_exception_abi(resolved)
-                    and not self._function_supports_zero_cost_fast_path(resolved)
-                    and not self._static_call_can_use_zero_cost_legacy_bridge(node, resolved)
-                ):
+                if self._call_target_uses_unbridgeable_explicit_exception_abi(node, resolved):
                     return False
         return True
 
@@ -5823,12 +6366,6 @@ class FunctionLoweringMixin:
         if not self._class_value_storage_supports_zero_cost_fast_path(target):
             return False
         return True
-
-    def _call_target_function(self, expr: HirCall) -> HirFunction | None:
-        targets = self._call_target_functions(expr)
-        if targets:
-            return targets[0]
-        return None
 
     def _call_target_functions(self, expr: HirCall) -> list[HirFunction]:
         targets: list[HirFunction] = []
@@ -5877,10 +6414,7 @@ class FunctionLoweringMixin:
             return True
         assign_func = getattr(decl, "_assign_func", None)
         if isinstance(assign_func, HirFunction):
-            if (
-                not self._function_supports_zero_cost_fast_path(assign_func)
-                and not self._static_function_can_use_zero_cost_legacy_bridge(assign_func)
-            ):
+            if self._static_function_uses_unbridgeable_explicit_exception_abi(assign_func):
                 return False
             return self._module_global_initializer_is_zero_cost_safe(initializer)
         if not isinstance(initializer, HirCall) or not isinstance(initializer.callee, HirNameRef):
@@ -5891,11 +6425,7 @@ class FunctionLoweringMixin:
         if not isinstance(target, HirClass) or target.name != class_name:
             return False
         ctor = self._resolved_constructor_for_call(initializer)
-        if (
-            ctor is not None
-            and not self._function_supports_zero_cost_fast_path(ctor)
-            and not self._static_function_can_use_zero_cost_legacy_bridge(ctor)
-        ):
+        if self._static_function_uses_unbridgeable_explicit_exception_abi(ctor):
             return False
         return self._module_global_initializer_is_zero_cost_safe(initializer)
 
@@ -6151,42 +6681,6 @@ class FunctionLoweringMixin:
                 for _, _, except_body in stmt.except_clauses:
                     yield from self._walk_statements(except_body)
                 yield from self._walk_statements(stmt.finally_body)
-
-    def _walk_function_support_statements(
-        self,
-        body,
-        current_func: HirFunction,
-        visiting: set[int],
-    ):
-        for stmt in body:
-            yield stmt
-            if isinstance(stmt, HirTry):
-                clean_context = self._clean_callable_context_before_try(stmt, current_func)
-                if self._try_supports_zero_cost_fast_path(
-                    stmt,
-                    current_func=current_func,
-                    visiting=visiting,
-                    **clean_context,
-                ):
-                    continue
-            if isinstance(stmt, HirIf):
-                yield from self._walk_function_support_statements(stmt.then_body, current_func, visiting)
-                for _, elif_body in stmt.elif_clauses:
-                    yield from self._walk_function_support_statements(elif_body, current_func, visiting)
-                if stmt.else_body:
-                    yield from self._walk_function_support_statements(stmt.else_body, current_func, visiting)
-            elif isinstance(stmt, HirMatch):
-                for case in stmt.cases:
-                    yield from self._walk_function_support_statements(case.body, current_func, visiting)
-            elif isinstance(stmt, HirWhile):
-                yield from self._walk_function_support_statements(stmt.body, current_func, visiting)
-            elif isinstance(stmt, HirFor):
-                yield from self._walk_function_support_statements(stmt.body, current_func, visiting)
-            elif isinstance(stmt, HirTry):
-                yield from self._walk_function_support_statements(stmt.body, current_func, visiting)
-                for _, _, except_body in stmt.except_clauses:
-                    yield from self._walk_function_support_statements(except_body, current_func, visiting)
-                yield from self._walk_function_support_statements(stmt.finally_body, current_func, visiting)
 
     def _walk_top_level_statements(self, body):
         yield from body

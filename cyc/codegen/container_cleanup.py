@@ -274,12 +274,20 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         if isinstance(hir_type, HirFuncType):
             return self._callable_dtor_for_type(hir_type, clean=callable_abi == "clean")
         if isinstance(hir_type, (HirListType, HirDictType, HirSetType)):
-            return self._container_dtor_for_type(hir_type)
+            return self._container_dtor_for_type(
+                hir_type,
+                tuple_elem_callable_abis=tuple_elem_callable_abis,
+            )
         if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_owned_cleanup(hir_type):
             return self._tuple_owned_dtor_for_type(hir_type, tuple_elem_callable_abis=tuple_elem_callable_abis)
         return self._class_dtor_for_type(hir_type)
 
-    def _container_dtor_for_type(self, hir_type):
+    def _container_dtor_for_type(
+        self,
+        hir_type,
+        *,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+    ):
         if isinstance(hir_type, HirListType):
             kind = "list"
         elif isinstance(hir_type, HirDictType):
@@ -288,7 +296,9 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             kind = "set"
         else:
             return None
-        name = f"__cy_{kind}_dtor_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
+        abi_key = "_".join(abi or "legacy" for abi in tuple_elem_callable_abis or ())
+        suffix = f"_{abi_key}" if abi_key else ""
+        name = f"__cy_{kind}_dtor_{abs(hash(repr(hir_type) + suffix)) & 0xffffffff:x}"
         existing = self._func_cache.get(name)
         if existing is not None:
             return existing
@@ -309,7 +319,22 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             name=f"{kind}_slot",
         )
         container = self._builder.load(container_ptr, name=f"{kind}_value")
-        self._emit_container_free_value(container, kind, hir_type)
+        if kind == "list":
+            self._emit_container_free_value(
+                container,
+                kind,
+                hir_type,
+                elem_tuple_elem_callable_abis=tuple_elem_callable_abis,
+            )
+        elif kind == "dict":
+            self._emit_container_free_value(
+                container,
+                kind,
+                hir_type,
+                value_tuple_elem_callable_abis=tuple_elem_callable_abis,
+            )
+        else:
+            self._emit_container_free_value(container, kind, hir_type)
         if not self._builder.block.is_terminated:
             self._builder.ret_void()
         self._builder = saved_builder

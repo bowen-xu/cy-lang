@@ -339,7 +339,11 @@ class LvalueLoweringMixin:
             elem_addr = self._current_func.new_var("list_elem")
             elem_addr.type = obj_type.inner
             elem_addr.callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
-            elem_addr.tuple_elem_callable_abis = getattr(obj_var, "list_elem_tuple_elem_callable_abis", None)
+            elem_tuple_abis = getattr(obj_var, "list_elem_tuple_elem_callable_abis", None)
+            if isinstance(self._canonical_type(obj_type.inner), HirListType):
+                elem_addr.list_elem_tuple_elem_callable_abis = elem_tuple_abis
+            else:
+                elem_addr.tuple_elem_callable_abis = elem_tuple_abis
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_GET_ADDR,
                 dest=elem_addr,
@@ -360,7 +364,11 @@ class LvalueLoweringMixin:
             value_addr = self._current_func.new_var("dict_value")
             value_addr.type = obj_type.value
             value_addr.callable_abi = getattr(obj_var, "dict_value_callable_abi", None)
-            value_addr.tuple_elem_callable_abis = getattr(obj_var, "dict_value_tuple_elem_callable_abis", None)
+            value_tuple_abis = getattr(obj_var, "dict_value_tuple_elem_callable_abis", None)
+            if isinstance(self._canonical_type(obj_type.value), HirListType):
+                value_addr.list_elem_tuple_elem_callable_abis = value_tuple_abis
+            else:
+                value_addr.tuple_elem_callable_abis = value_tuple_abis
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.DICT_GET_ADDR,
                 dest=value_addr,

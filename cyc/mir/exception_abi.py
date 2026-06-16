@@ -409,6 +409,17 @@ def function_uses_exception_abi(func: HirFunction) -> bool:
     return True
 
 
+def function_uses_explicit_exception_abi_without_zero_cost_support(
+    func,
+    supports_zero_cost,
+) -> bool:
+    return (
+        isinstance(func, HirFunction)
+        and function_uses_exception_abi(func)
+        and not supports_zero_cost(func)
+    )
+
+
 def method_uses_exception_abi(func: HirFunction) -> bool:
     return method_public_name(func) not in EXCLUDED_METHOD_NAMES
 
@@ -438,7 +449,7 @@ def patch_exception_abi_calls(functions) -> None:
         state = exception_state_param_from_hidden_params(func.params).slots
         for block in func.blocks.values():
             for instr in block.instructions:
-                if instr.opcode != Opcode.CALL:
+                if getattr(instr, "opcode", None) != Opcode.CALL:
                     continue
                 if instr.lhs is None or instr.lhs.kind != "const":
                     continue

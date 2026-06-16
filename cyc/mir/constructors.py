@@ -121,6 +121,20 @@ class ConstructorCallLoweringMixin:
                 unwind_label=unwind_label,
             )
             return
+        explicit_clean_bridge_state = getattr(
+            self,
+            "_prepare_explicit_state_clean_call_bridge",
+            lambda _func: None,
+        )(ctor)
+        if explicit_clean_bridge_state is not None:
+            self._emit_call_with_explicit_state_clean_bridge(
+                callee=MirOperand(kind="const", value=callee),
+                args=lowered_args,
+                dest=None,
+                return_type=None,
+                state=explicit_clean_bridge_state,
+            )
+            return
         uses_exception_abi = self._append_exception_abi_args_for_call(ctor, callee, lowered_args)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=callee),

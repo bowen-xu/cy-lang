@@ -301,10 +301,7 @@ class EHCodegenMixin:
         if terminator.callee.kind == "var":
             callee = self._get_operand(terminator.callee)
             mir_var = terminator.callee.value
-            if (
-                isinstance(getattr(mir_var, "type", None), HirFuncType)
-                and self._callable_value_uses_clean_abi(mir_var)
-            ):
+            if isinstance(getattr(mir_var, "type", None), HirFuncType):
                 code = self._builder.extract_value(callee, 0, name="invoke_callable_code")
                 env = self._builder.extract_value(callee, 1, name="invoke_callable_env")
                 pointee = getattr(code.type, "pointee", None)

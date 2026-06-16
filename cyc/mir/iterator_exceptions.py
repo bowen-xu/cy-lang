@@ -44,6 +44,19 @@ class IteratorExceptionLoweringMixin:
         self._current_block = propagate_block
         self._propagate_iterator_exception(state)
 
+    def _emit_iterator_exception_only_dispatch(self, state: ExceptionStateSlots, merge_block) -> None:
+        exc_type_value = self._load_int64(exception_state_value_slot(state, "type_id"), "iter_exc_type_value")
+        is_stop = self._compare_exception_type(exc_type_value, self._exception_type_id("StopIteration"))
+        propagate_block = self._current_func.new_block("for_iter_propagate")
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=is_stop),
+            rhs=MirOperand(kind="const", value=(merge_block.label, propagate_block.label)),
+        )
+
+        self._current_block = propagate_block
+        self._propagate_iterator_exception(state)
+
     def _propagate_iterator_exception(self, state: ExceptionStateSlots) -> None:
         if self._exc_state is not None:
             self._copy_exception_state(state, self._exc_state, "iter_propagate", flag_name="iter_outer_exc_on")

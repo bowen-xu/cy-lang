@@ -21,6 +21,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.decorators import decorators_mark_staticmethod
+from cyc.mir.exception_abi import uses_explicit_exception_state_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -132,6 +133,13 @@ class VariantLoweringMixin:
         constructor_may_unwind = self._interface_type_object_constructor_cases_may_unwind(cases)
         if owned_result is None:
             owned_result = self._interface_type_object_constructor_uses_owned_result(expr, getattr(expr, "resolved_type", None))
+        current_func = getattr(self, "_current_func", None)
+        if (
+            current_func is not None
+            and uses_explicit_exception_state_abi(current_func)
+            and constructor_may_unwind
+        ):
+            return False
         if constructor_may_unwind and (not owned_result or not self._uses_zero_cost_exceptions()):
             return False
         _, expected_arg_types = table_args
@@ -746,6 +754,13 @@ class VariantLoweringMixin:
         if active_cleanup is not None:
             return False
         cases_may_unwind = self._type_object_static_cases_may_unwind(cases)
+        current_func = getattr(self, "_current_func", None)
+        if (
+            current_func is not None
+            and uses_explicit_exception_state_abi(current_func)
+            and cases_may_unwind
+        ):
+            return False
         if getattr(self, "_zero_cost_function_needs_cleanup", lambda: False)() and cases_may_unwind:
             return False
         if (
@@ -1028,6 +1043,20 @@ class VariantLoweringMixin:
                 state=legacy_bridge_state,
             )
             return result
+        explicit_clean_bridge_state = getattr(
+            self,
+            "_prepare_explicit_state_clean_call_bridge",
+            lambda _func: None,
+        )(method)
+        if explicit_clean_bridge_state is not None:
+            self._emit_call_with_explicit_state_clean_bridge(
+                callee=MirOperand(kind="const", value=mangled),
+                args=lowered_args,
+                dest=result,
+                return_type=result_type,
+                state=explicit_clean_bridge_state,
+            )
+            return result
         uses_exception_abi = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
@@ -1063,6 +1092,20 @@ class VariantLoweringMixin:
                 dest=result,
                 return_type=result_type,
                 state=legacy_bridge_state,
+            )
+            return result
+        explicit_clean_bridge_state = getattr(
+            self,
+            "_prepare_explicit_state_clean_call_bridge",
+            lambda _func: None,
+        )(method)
+        if explicit_clean_bridge_state is not None:
+            self._emit_call_with_explicit_state_clean_bridge(
+                callee=MirOperand(kind="const", value=mangled),
+                args=lowered_args,
+                dest=result,
+                return_type=result_type,
+                state=explicit_clean_bridge_state,
             )
             return result
         uses_exception_abi = self._append_exception_abi_args_for_call(method, mangled, lowered_args)

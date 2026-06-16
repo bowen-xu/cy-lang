@@ -3,9 +3,25 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import *
-from cyc.mir.exception_abi import ExceptionStateSlots, append_exception_state_args
-from cyc.mir.eh import MirInvokeTerminator, MirThrowTerminator
-from cyc.mir.ir import MirInstr, MirOperand, Opcode
+from cyc.mir.exception_abi import (
+    ExceptionStateSlots,
+    append_exception_state_args,
+    exception_state_values,
+    uses_explicit_exception_state_abi,
+)
+from cyc.mir.eh import (
+    DEFAULT_EH_PERSONALITY,
+    MirBeginCatchInstr,
+    MirBuildStrValueInstr,
+    MirCatchClause,
+    MirCaughtExceptionField,
+    MirCaughtExceptionFieldInstr,
+    MirEndCatchInstr,
+    MirInvokeTerminator,
+    MirLandingPad,
+    MirThrowTerminator,
+)
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.call_attr import AttributeCallLoweringMixin
 from cyc.mir.call_builtins import BuiltinCallLoweringMixin
 
@@ -141,6 +157,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             lowered_args.append(av)
         clean_callable_call = False
         legacy_direct_bridge_state: ExceptionStateSlots | None = None
+        explicit_clean_bridge_state: ExceptionStateSlots | None = None
         if callee_value is not None:
             clean_callable_call = getattr(callee_value, "callable_abi", None) == "clean"
             uses_exception_abi = self._exc_state is not None and not clean_callable_call
@@ -151,6 +168,16 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                     callee_params,
                     clean_callable_params=True,
                 )
+                if (
+                    self._exc_state is not None
+                    and self._current_func is not None
+                    and uses_explicit_exception_state_abi(self._current_func)
+                ):
+                    explicit_clean_bridge_state = self._exc_state
+            elif self._uses_zero_cost_exceptions() and self._exc_state is None:
+                legacy_direct_bridge_state = self._alloc_exception_state("legacy_callable_exc_state")
+                append_exception_state_args(lowered_args, legacy_direct_bridge_state)
+                uses_exception_abi = True
             if uses_exception_abi:
                 append_exception_state_args(lowered_args, self._exc_state)
         else:
@@ -174,6 +201,8 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                     callee_name,
                     lowered_args,
                 )
+            if not uses_exception_abi:
+                explicit_clean_bridge_state = self._prepare_explicit_state_clean_call_bridge(resolved_func)
     
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
@@ -241,6 +270,15 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 dest=v,
                 return_type=expr.resolved_type,
                 state=legacy_direct_bridge_state,
+            )
+            return v, expr.resolved_type
+        if explicit_clean_bridge_state is not None:
+            self._emit_call_with_explicit_state_clean_bridge(
+                callee=call_callee,
+                args=lowered_args,
+                dest=v,
+                return_type=expr.resolved_type,
+                state=explicit_clean_bridge_state,
             )
             return v, expr.resolved_type
         emitted_invoke = self._emit_call_or_invoke(
@@ -325,6 +363,113 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         state = self._alloc_exception_state("legacy_call_exc_state")
         append_exception_state_args(args, state)
         return state
+
+    def _prepare_explicit_state_clean_call_bridge(
+        self,
+        func: HirFunction | None,
+    ) -> ExceptionStateSlots | None:
+        if self._exc_state is None or not isinstance(func, HirFunction):
+            return None
+        if self._current_func is None or not uses_explicit_exception_state_abi(self._current_func):
+            return None
+        if self._call_site_should_use_explicit_exception_abi(func, self._lowered_function_name(func)):
+            return None
+        if not self._function_may_unwind_in_zero_cost_context(func, set()):
+            return None
+        return self._exc_state
+
+    def _emit_call_with_explicit_state_clean_bridge(
+        self,
+        *,
+        callee: MirOperand,
+        args: list,
+        dest,
+        return_type,
+        state: ExceptionStateSlots,
+    ) -> None:
+        mf = self._current_func
+        landing_block = mf.new_block("clean_call_exception_landing")
+        landing_pad = MirLandingPad(
+            label=landing_block.label,
+            cleanup=True,
+            catches=[MirCatchClause(type_name=None, type_id=None, target_label=landing_block.label)],
+        )
+        landing_pad.result = MirVar(name=f"%{landing_block.label}_lp")
+        mf.locals.append(landing_pad.result)
+        mf.landing_blocks[landing_block.label] = landing_pad
+        if mf.personality is None:
+            mf.personality = DEFAULT_EH_PERSONALITY
+
+        self._emit_call_or_invoke(
+            callee=callee,
+            args=args,
+            dest=dest,
+            return_type=return_type,
+            unwind_label=landing_block.label,
+        )
+        normal_block = self._current_block
+        check_block = mf.new_block("clean_call_exception_check")
+
+        caught_exception = mf.new_var(f"{landing_block.label}_exception")
+        caught_exception.type = HirUrefType()
+        type_id = mf.new_var(f"{landing_block.label}_type")
+        type_id.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        message_ptr = mf.new_var(f"{landing_block.label}_message_ptr")
+        message_ptr.type = HirUrefType()
+        message_len = mf.new_var(f"{landing_block.label}_message_len")
+        message_len.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        payload = mf.new_var(f"{landing_block.label}_payload")
+        payload.type = HirUrefType()
+        message = mf.new_var(f"{landing_block.label}_message")
+        message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        mf.locals.extend([caught_exception, type_id, message_ptr, message_len, payload, message])
+
+        self._current_block = landing_block
+        landing_block.instructions.extend([
+            MirBeginCatchInstr(landing_pad=landing_pad.result, dest=caught_exception),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.TYPE_ID,
+                dest=type_id,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.MESSAGE_PTR,
+                dest=message_ptr,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.MESSAGE_LEN,
+                dest=message_len,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.PAYLOAD,
+                dest=payload,
+            ),
+            MirBuildStrValueInstr(ptr=message_ptr, length=message_len, dest=message),
+        ])
+        self._store_exception_values(
+            state,
+            exception_state_values(
+                type_id=type_id,
+                message=message,
+                payload=payload,
+                payload_class_name=None,
+            ),
+            flag_name="clean_call_exc_on",
+        )
+        landing_block.instructions.append(MirEndCatchInstr())
+        landing_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=check_block.label),
+        )
+
+        self._current_block = check_block
+        self._emit_exception_check_after_call()
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
+        self._current_block = normal_block
 
     def _emit_call_with_zero_cost_legacy_bridge(
         self,

@@ -1,21 +1,35 @@
 import unittest
 
 from cyc.hir.nodes import (
+    HirAssign,
+    HirBinOp,
     HirCall,
     HirClass,
+    HirFor,
     HirFuncType,
     HirFunction,
+    HirIf,
+    HirModule,
     HirListType,
+    HirListLiteral,
+    HirLiteral,
     HirNameRef,
     HirNewExpr,
+    HirNode,
     HirParam,
     HirPrimitiveType,
     HirRaise,
+    HirReturn,
+    HirSubscript,
+    HirTupleLiteral,
     HirTry,
     HirTupleType,
     HirUnresolvedType,
+    HirVarDecl,
+    HirVrefType,
     PrimitiveKind,
 )
+from cyc.mir.lower import MirLowerer
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirBeginCatchInstr,
@@ -45,6 +59,526 @@ from cyc.mir.ir import MirFunction, MirOperand, MirVar
 
 
 class MirEHModelTests(unittest.TestCase):
+    def _external_varargs_helper(self, name: str, return_type=None) -> HirFunction:
+        helper = HirFunction(
+            name=name,
+            params=[
+                HirParam(
+                    name="args",
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    is_args=True,
+                )
+            ],
+            return_type=return_type,
+            body=[],
+        )
+        helper._origin_module_name = "dep"
+        return helper
+
+    def _zero_cost_throwing_helper(self, name: str, exception_name: str = "ValueError") -> HirFunction:
+        return HirFunction(
+            name=name,
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[HirRaise(expr=HirNameRef(name=exception_name))],
+        )
+
+    def test_module_lifecycle_zero_cost_gate_rejects_unknown_declarations(self):
+        lowerer = MirLowerer()
+        module = HirModule(name="case", declarations=[HirNode()])
+
+        self.assertFalse(lowerer._module_lifecycle_supports_zero_cost_fast_path(module))
+
+    def test_assignment_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
+        lowerer = MirLowerer()
+        lowerer._module_name = "case"
+        lowerer._externalize_imported_dependencies = True
+        target = HirNameRef(name="right")
+        value = HirNameRef(name="left")
+        stmt = HirAssign(target=target, value=value)
+        assign_func = HirFunction(
+            name="Box____assign__",
+            params=[
+                HirParam(
+                    name="args",
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    is_args=True,
+                )
+            ],
+            body=[],
+        )
+        assign_func._origin_module_name = "dep"
+        stmt._assign_func = assign_func
+
+        self.assertTrue(lowerer._assign_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt))
+
+    def test_static_unbridgeable_explicit_abi_predicate_ignores_non_exception_abi_helper(self):
+        lowerer = MirLowerer()
+        main_func = HirFunction(
+            name="main",
+            params=[
+                HirParam(
+                    name="args",
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    is_args=True,
+                )
+            ],
+            body=[],
+        )
+
+        self.assertFalse(
+            lowerer._function_uses_explicit_exception_abi_without_zero_cost_support(main_func)
+        )
+        self.assertFalse(lowerer._static_function_uses_unbridgeable_explicit_exception_abi(main_func))
+
+    def test_zero_cost_function_signature_does_not_mark_explicit_exception_abi(self):
+        lowerer = MirLowerer()
+        func = HirFunction(
+            name="leaf",
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[HirReturn(value=HirLiteral(value=0, kind="int"))],
+        )
+
+        mf = lowerer._function_signature(func)
+
+        self.assertEqual(mf.exception_lowering_mode, ExceptionLoweringMode.ZERO_COST)
+        self.assertFalse(mf.uses_exception_abi)
+        self.assertEqual([param.name for param in mf.params], [])
+
+    def test_explicit_function_signature_keeps_exception_abi_marker(self):
+        lowerer = MirLowerer()
+        func = self._external_varargs_helper("legacy")
+
+        mf = lowerer._function_signature(func)
+
+        self.assertEqual(mf.exception_lowering_mode, ExceptionLoweringMode.EXPLICIT_STATE)
+        self.assertTrue(mf.uses_exception_abi)
+        self.assertEqual(mf.params[-1].name, "%__cy_exc_state")
+
+    def test_module_global_class_initializer_ignores_non_exception_abi_assign_helper(self):
+        lowerer = MirLowerer()
+        lowerer._classes = {"Box": HirClass(name="Box")}
+        decl = HirVarDecl(name="box", initializer=HirNameRef(name="value"))
+        decl._assign_func = HirFunction(
+            name="main",
+            params=[
+                HirParam(
+                    name="args",
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    is_args=True,
+                )
+            ],
+            body=[],
+        )
+
+        self.assertTrue(lowerer._module_global_class_initializer_is_zero_cost_safe(decl, "Box"))
+
+    def test_clean_callable_context_does_not_leak_from_single_if_branch(self):
+        lowerer = MirLowerer()
+        callable_type = HirFuncType(params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        clean_target = HirFunction(
+            name="clean",
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[],
+        )
+        local_decl = HirVarDecl(name="g", type_annotation=callable_type)
+        assign_target = HirNameRef(name="g")
+        assign_target.resolved_type = callable_type
+        assign_value = HirNameRef(name="clean")
+        assign_value.resolved_def = clean_target
+        call_callee = HirNameRef(name="g")
+        call_callee.resolved_type = callable_type
+        call = HirCall(callee=call_callee, args=[])
+        call.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        func = HirFunction(
+            name="caller",
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[
+                local_decl,
+                HirIf(
+                    cond=HirLiteral(value=True, kind="bool"),
+                    then_body=[HirAssign(target=assign_target, value=assign_value)],
+                ),
+                HirReturn(value=call),
+            ],
+        )
+
+        self.assertFalse(lowerer._function_supports_zero_cost_fast_path(func))
+
+    def test_clean_callable_context_is_visible_inside_if_branch(self):
+        lowerer = MirLowerer()
+        callable_type = HirFuncType(params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        clean_target = HirFunction(
+            name="clean",
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[],
+        )
+        assign_target = HirNameRef(name="g")
+        assign_target.resolved_type = callable_type
+        assign_value = HirNameRef(name="clean")
+        assign_value.resolved_def = clean_target
+        call_callee = HirNameRef(name="g")
+        call_callee.resolved_type = callable_type
+        call = HirCall(callee=call_callee, args=[])
+        call.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        func = HirFunction(
+            name="caller",
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[
+                HirVarDecl(name="g", type_annotation=callable_type),
+                HirIf(
+                    cond=HirLiteral(value=True, kind="bool"),
+                    then_body=[
+                        HirAssign(target=assign_target, value=assign_value),
+                        HirReturn(value=call),
+                    ],
+                    else_body=[HirReturn(value=HirLiteral(value=0, kind="int"))],
+                ),
+            ],
+        )
+
+        self.assertTrue(lowerer._function_supports_zero_cost_fast_path(func))
+
+    def test_owned_container_fast_path_does_not_leak_clean_callable_context_from_if_branch(self):
+        lowerer = MirLowerer()
+        callable_type = HirFuncType(params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        list_type = HirListType(inner=callable_type)
+        clean_target = HirFunction(
+            name="clean",
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[],
+        )
+        assign_target = HirNameRef(name="g")
+        assign_target.resolved_type = callable_type
+        assign_value = HirNameRef(name="clean")
+        assign_value.resolved_def = clean_target
+        list_value = HirNameRef(name="g")
+        list_value.resolved_type = callable_type
+        list_literal = HirListLiteral(elements=[list_value])
+        list_literal.resolved_type = list_type
+        values_decl = HirVarDecl(
+            name="values",
+            type_annotation=list_type,
+            initializer=list_literal,
+        )
+        values_decl.resolved_type = list_type
+        func = HirFunction(
+            name="subject",
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[
+                HirVarDecl(name="g", type_annotation=callable_type),
+                HirIf(
+                    cond=HirLiteral(value=True, kind="bool"),
+                    then_body=[HirAssign(target=assign_target, value=assign_value)],
+                ),
+                values_decl,
+            ],
+        )
+
+        self.assertFalse(lowerer._function_allows_owned_runtime_container_fast_path(func))
+
+    def test_setitem_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
+        lowerer = MirLowerer()
+        lowerer._module_name = "case"
+        lowerer._externalize_imported_dependencies = True
+        target = HirSubscript(
+            obj=HirNameRef(name="seq"),
+            index=HirLiteral(value=0, kind="int"),
+        )
+        value = HirNameRef(name="value")
+        stmt = HirAssign(target=target, value=value)
+        setitem_func = HirFunction(
+            name="Seq____setitem__",
+            params=[
+                HirParam(
+                    name="args",
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    is_args=True,
+                )
+            ],
+            body=[],
+        )
+        setitem_func._origin_module_name = "dep"
+        target.resolved_setitem = setitem_func
+
+        self.assertTrue(lowerer._setitem_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt))
+
+    def test_destructure_setitem_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
+        lowerer = MirLowerer()
+        lowerer._module_name = "case"
+        lowerer._externalize_imported_dependencies = True
+        subscript_target = HirSubscript(
+            obj=HirNameRef(name="seq"),
+            index=HirLiteral(value=0, kind="int"),
+        )
+        stmt = HirAssign(
+            target=HirTupleLiteral(elements=[HirNameRef(name="head"), subscript_target]),
+            value=HirNameRef(name="pair"),
+        )
+        setitem_func = HirFunction(
+            name="Seq____setitem__",
+            params=[
+                HirParam(
+                    name="args",
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    is_args=True,
+                )
+            ],
+            body=[],
+        )
+        setitem_func._origin_module_name = "dep"
+        subscript_target.resolved_setitem = setitem_func
+
+        self.assertTrue(lowerer._setitem_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt))
+
+    def test_sequence_for_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
+        lowerer = MirLowerer()
+        lowerer._module_name = "case"
+        lowerer._externalize_imported_dependencies = True
+        iterable = HirNameRef(name="seq")
+        iterable.resolved_type = HirUnresolvedType(name="Seq")
+        stmt = HirFor(target="item", iterable=iterable, body=[])
+        stmt._sequence_len_func = self._external_varargs_helper(
+            "Seq____len__",
+            HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        stmt._sequence_getitem_func = self._external_varargs_helper(
+            "Seq____getitem__",
+            HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+
+        self.assertTrue(lowerer._stmt_uses_sequence_protocol_lowering(stmt))
+        self.assertFalse(lowerer._sequence_protocol_stmt_supports_zero_cost_fast_path(stmt))
+
+    def test_sequence_membership_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
+        lowerer = MirLowerer()
+        lowerer._module_name = "case"
+        lowerer._externalize_imported_dependencies = True
+        left = HirNameRef(name="needle")
+        right = HirNameRef(name="seq")
+        right.resolved_type = HirUnresolvedType(name="Seq")
+        expr = HirBinOp(op="in", left=left, right=right)
+        expr._sequence_len_func = self._external_varargs_helper(
+            "Seq____len__",
+            HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        expr._sequence_getitem_func = self._external_varargs_helper(
+            "Seq____getitem__",
+            HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+
+        self.assertTrue(lowerer._sequence_protocol_expr_calls_unbridgeable_explicit_exception_abi_function(expr))
+
+    def test_vref_sequence_helper_gate_rejects_explicit_abi_helper_without_bridge(self):
+        lowerer = MirLowerer()
+        iterable = HirNameRef(name="seq")
+        iterable.resolved_type = HirVrefType(inner=HirUnresolvedType(name="Seq"))
+        stmt = HirFor(target="item", iterable=iterable, body=[])
+        stmt._sequence_len_func = HirFunction(
+            name="Seq____len__",
+            params=[
+                HirParam(
+                    name="args",
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    is_args=True,
+                )
+            ],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[],
+        )
+        stmt._sequence_getitem_func = HirFunction(
+            name="Seq____getitem__",
+            params=[
+                HirParam(
+                    name="args",
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    is_args=True,
+                )
+            ],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[],
+        )
+
+        self.assertFalse(lowerer._sequence_protocol_stmt_supports_zero_cost_fast_path(stmt))
+
+    def test_iterator_iter_helper_allows_static_legacy_bridge_for_class_receiver(self):
+        lowerer = MirLowerer()
+        iterable = HirNameRef(name="items")
+        iterable.resolved_type = HirUnresolvedType(name="Items")
+        stmt = HirFor(target="item", iterable=iterable, body=[])
+        stmt._iterator_iter_func = HirFunction(
+            name="Items____iter__",
+            params=[
+                HirParam(
+                    name="args",
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    is_args=True,
+                )
+            ],
+            return_type=HirUnresolvedType(name="ItemsIterator"),
+            body=[],
+        )
+        stmt._iterator_next_func = HirFunction(
+            name="ItemsIterator____next__",
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[],
+        )
+
+        self.assertTrue(lowerer._stmt_uses_iterator_protocol_lowering(stmt))
+        self.assertTrue(lowerer._iterator_protocol_stmt_supports_zero_cost_fast_path(stmt))
+
+    def test_iterator_next_helper_allows_static_legacy_bridge_for_class_receiver(self):
+        lowerer = MirLowerer()
+        iterable = HirNameRef(name="items")
+        iterable.resolved_type = HirUnresolvedType(name="Items")
+        stmt = HirFor(target="item", iterable=iterable, body=[])
+        stmt._iterator_iter_func = HirFunction(
+            name="Items____iter__",
+            params=[],
+            return_type=HirUnresolvedType(name="ItemsIterator"),
+            body=[],
+        )
+        stmt._iterator_next_func = HirFunction(
+            name="ItemsIterator____next__",
+            params=[
+                HirParam(
+                    name="args",
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    is_args=True,
+                )
+            ],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[],
+        )
+
+        self.assertTrue(lowerer._stmt_uses_iterator_protocol_lowering(stmt))
+        self.assertTrue(lowerer._iterator_protocol_stmt_supports_zero_cost_fast_path(stmt))
+
+    def test_vref_iterator_next_helper_rejects_explicit_abi_helper_without_bridge(self):
+        lowerer = MirLowerer()
+        iterable = HirNameRef(name="items")
+        iterable.resolved_type = HirVrefType(inner=HirUnresolvedType(name="Items"))
+        stmt = HirFor(target="item", iterable=iterable, body=[])
+        stmt._iterator_iter_func = HirFunction(
+            name="Items____iter__",
+            params=[],
+            return_type=HirVrefType(inner=HirUnresolvedType(name="ItemsIterator")),
+            body=[],
+        )
+        stmt._iterator_next_func = HirFunction(
+            name="ItemsIterator____next__",
+            params=[
+                HirParam(
+                    name="args",
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    is_args=True,
+                )
+            ],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[],
+        )
+
+        self.assertTrue(lowerer._stmt_uses_iterator_protocol_lowering(stmt))
+        self.assertFalse(lowerer._iterator_protocol_stmt_supports_zero_cost_fast_path(stmt))
+
+    def test_subscript_getitem_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
+        lowerer = MirLowerer()
+        lowerer._module_name = "case"
+        lowerer._externalize_imported_dependencies = True
+        obj = HirNameRef(name="seq")
+        obj.resolved_type = HirUnresolvedType(name="Seq")
+        expr = HirSubscript(obj=obj, index=HirLiteral(value=0, kind="int"))
+        expr.resolved_func = self._external_varargs_helper(
+            "Seq____getitem__",
+            HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+
+        self.assertTrue(lowerer._protocol_method_expr_calls_unbridgeable_explicit_exception_abi_function(expr))
+
+    def test_vref_len_helper_gate_rejects_explicit_abi_helper_without_bridge(self):
+        lowerer = MirLowerer()
+        obj = HirNameRef(name="seq")
+        obj.resolved_type = HirVrefType(inner=HirUnresolvedType(name="Seq"))
+        expr = HirCall(callee=HirNameRef(name="len"), args=[obj])
+        expr.resolved_func = HirFunction(
+            name="Seq____len__",
+            params=[
+                HirParam(
+                    name="args",
+                    type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    is_args=True,
+                )
+            ],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            body=[],
+        )
+
+        self.assertTrue(lowerer._protocol_method_expr_calls_unbridgeable_explicit_exception_abi_function(expr))
+
+    def test_operator_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
+        lowerer = MirLowerer()
+        lowerer._module_name = "case"
+        lowerer._externalize_imported_dependencies = True
+        expr = HirBinOp(op="+", left=HirNameRef(name="left"), right=HirNameRef(name="right"))
+        expr.resolved_func = self._external_varargs_helper(
+            "Box____add__",
+            HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+
+        self.assertTrue(lowerer._operator_expr_calls_unbridgeable_explicit_exception_abi_function(expr))
+
+    def test_metadata_expr_unwind_analysis_includes_operator_helper(self):
+        lowerer = MirLowerer()
+        current = HirFunction(name="current", params=[], body=[])
+        expr = HirBinOp(op="+", left=HirNameRef(name="left"), right=HirNameRef(name="right"))
+        expr.resolved_func = self._zero_cost_throwing_helper("Box____add__")
+        stmt = HirAssign(target=HirNameRef(name="out"), value=expr)
+
+        self.assertTrue(lowerer._expr_may_unwind_before_assignment_completes(expr, set()))
+        self.assertEqual(
+            lowerer._metadata_expr_unwind_exception_names(expr, set(), current_func=current),
+            {"ValueError"},
+        )
+        self.assertTrue(lowerer._stmt_contains_call_expr(stmt))
+        self.assertFalse(lowerer._stmt_calls_only_zero_cost_no_unwind_functions(stmt, set()))
+
+    def test_metadata_stmt_unwind_analysis_includes_assignment_helper(self):
+        lowerer = MirLowerer()
+        current = HirFunction(name="current", params=[], body=[])
+        stmt = HirAssign(target=HirNameRef(name="right"), value=HirNameRef(name="left"))
+        stmt._assign_func = self._zero_cost_throwing_helper("Box____assign__")
+
+        self.assertTrue(lowerer._metadata_stmt_may_unwind_in_zero_cost_context(stmt, set()))
+        self.assertEqual(
+            lowerer._metadata_stmt_unwind_exception_names(stmt, set(), current_func=current),
+            {"ValueError"},
+        )
+
+    def test_metadata_stmt_unwind_analysis_includes_iterator_iter_helper(self):
+        lowerer = MirLowerer()
+        current = HirFunction(name="current", params=[], body=[])
+        iterable = HirNameRef(name="items")
+        iterable.resolved_type = HirUnresolvedType(name="Items")
+        stmt = HirFor(target="item", iterable=iterable, body=[])
+        stmt._iterator_iter_func = self._zero_cost_throwing_helper("Items____iter__", "ValueError")
+        stmt._iterator_next_func = self._zero_cost_throwing_helper("Items____next__", "StopIteration")
+
+        self.assertEqual(lowerer._metadata_stmt_target_functions(stmt), [stmt._iterator_iter_func])
+        self.assertTrue(lowerer._metadata_stmt_may_unwind_in_zero_cost_context(stmt, set()))
+        self.assertEqual(
+            lowerer._metadata_stmt_unwind_exception_names(stmt, set(), current_func=current),
+            {"ValueError"},
+        )
+        self.assertTrue(lowerer._stmt_contains_call_expr(stmt))
+
     def test_landing_pad_catch_matching_supports_type_name_type_id_and_catch_all(self):
         pad = MirLandingPad(
             label="landing",
@@ -1274,6 +1808,57 @@ class MirEHModelTests(unittest.TestCase):
             "__cy_table",
         ))
 
+    def test_type_object_static_table_call_rejects_may_unwind_case_in_explicit_caller(self):
+        requirement = HirFunction(
+            name="run",
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        method = HirFunction(
+            name="Impl__run",
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+        call._type_object_static_requirement = requirement
+        current_func = MirFunction(
+            name="caller",
+            uses_exception_abi=True,
+            exception_lowering_mode=ExceptionLoweringMode.EXPLICIT_STATE,
+        )
+
+        class Lowerer(VariantLoweringMixin):
+            _current_func = current_func
+
+            def _canonical_type(self, typ):
+                return typ
+
+            def _type_contains_runtime_callable_storage(self, typ):
+                return False
+
+            def _type_object_static_clean_callable_param_indices(self, requirement, cases):
+                return set()
+
+            def _active_zero_cost_unwind_label(self):
+                return None
+
+            def _type_object_static_cases_may_unwind(self, cases):
+                return True
+
+            def _call_site_should_use_explicit_exception_abi(self, func, mangled):
+                return False
+
+            def _type_object_static_method_has_exact_slot_abi(self, method, requirement):
+                return True
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._can_emit_type_object_static_table_call(
+            call,
+            [("Impl", method)],
+            "__cy_table",
+        ))
+
     def test_type_object_constructor_table_call_allows_clean_callable_args(self):
         callable_type = HirFuncType(
             params=[],
@@ -1355,6 +1940,55 @@ class MirEHModelTests(unittest.TestCase):
 
             def _function_supports_zero_cost_fast_path(self, func):
                 return False
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._can_emit_interface_type_object_constructor_table_call(
+            call,
+            [{"class": class_obj, "ctor": ctor}],
+            "__cy_ctor_table",
+        ))
+
+    def test_type_object_constructor_table_call_rejects_may_unwind_case_in_explicit_caller(self):
+        ctor = HirFunction(
+            name="Box__init__",
+            params=[HirParam("self", type_annotation=HirUnresolvedType(name="Box"))],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.VOID),
+        )
+        class_obj = HirClass(name="Box")
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+        current_func = MirFunction(
+            name="caller",
+            uses_exception_abi=True,
+            exception_lowering_mode=ExceptionLoweringMode.EXPLICIT_STATE,
+        )
+
+        class Lowerer(VariantLoweringMixin):
+            _current_func = current_func
+
+            def _canonical_type(self, typ):
+                return typ
+
+            def _interface_type_object_constructor_table_args(self, expr, cases):
+                return [], ()
+
+            def _interface_type_object_constructor_cases_may_unwind(self, cases):
+                return True
+
+            def _interface_type_object_constructor_uses_owned_result(self, expr, result_type):
+                return True
+
+            def _interface_type_object_constructor_clean_callable_arg_indices(self, cases, expected_arg_types):
+                return set()
+
+            def _type_contains_runtime_callable_storage(self, typ):
+                return False
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+            def _uses_zero_cost_exceptions(self):
+                return True
 
         lowerer = Lowerer()
 

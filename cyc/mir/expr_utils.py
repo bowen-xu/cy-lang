@@ -66,7 +66,13 @@ class ExpressionHelperMixin:
         list_type = self._canonical_type(list_type)
         if not isinstance(list_type, HirListType):
             return None
-        return self._tuple_type_callable_abis_for_clean_signature(list_type.inner)
+        direct_tuple_abis = self._tuple_type_callable_abis_for_clean_signature(list_type.inner)
+        if direct_tuple_abis is not None:
+            return direct_tuple_abis
+        inner_list = self._canonical_type(list_type.inner)
+        if isinstance(inner_list, HirListType):
+            return self._list_elem_tuple_callable_abis_for_clean_signature(inner_list)
+        return None
 
     def _dict_value_tuple_callable_abis_for_clean_signature(
         self,
@@ -75,7 +81,13 @@ class ExpressionHelperMixin:
         dict_type = self._canonical_type(dict_type)
         if not isinstance(dict_type, HirDictType):
             return None
-        return self._tuple_type_callable_abis_for_clean_signature(dict_type.value)
+        direct_tuple_abis = self._tuple_type_callable_abis_for_clean_signature(dict_type.value)
+        if direct_tuple_abis is not None:
+            return direct_tuple_abis
+        value_list = self._canonical_type(dict_type.value)
+        if isinstance(value_list, HirListType):
+            return self._list_elem_tuple_callable_abis_for_clean_signature(value_list)
+        return None
 
     def _expr_lowers_to_clean_callable(self, expr: HirExpression | None) -> bool:
         if expr is None:

@@ -416,6 +416,20 @@ class ExpressionLoweringMixin:
                 state=legacy_bridge_state,
             )
             return v, expr.resolved_type
+        explicit_clean_bridge_state = getattr(
+            self,
+            "_prepare_explicit_state_clean_call_bridge",
+            lambda _func: None,
+        )(resolved_func)
+        if explicit_clean_bridge_state is not None:
+            self._emit_call_with_explicit_state_clean_bridge(
+                callee=MirOperand(kind="const", value=callee_name),
+                args=lowered_args,
+                dest=v,
+                return_type=expr.resolved_type,
+                state=explicit_clean_bridge_state,
+            )
+            return v, expr.resolved_type
         uses_exception_abi = self._append_exception_abi_args_for_call(
             resolved_func,
             callee_name,
@@ -754,6 +768,12 @@ class ExpressionLoweringMixin:
             v = self._current_func.new_var("subscript")
             v.type = expr.resolved_type
             v.callable_abi = getattr(elem_addr, "callable_abi", None)
+            v.list_elem_callable_abi = getattr(elem_addr, "list_elem_callable_abi", None)
+            v.list_elem_tuple_elem_callable_abis = getattr(elem_addr, "list_elem_tuple_elem_callable_abis", None)
+            v.dict_value_callable_abi = getattr(elem_addr, "dict_value_callable_abi", None)
+            v.dict_value_tuple_elem_callable_abis = getattr(elem_addr, "dict_value_tuple_elem_callable_abis", None)
+            v.set_elem_callable_abi = getattr(elem_addr, "set_elem_callable_abi", None)
+            v.tuple_elem_callable_abis = getattr(elem_addr, "tuple_elem_callable_abis", None)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LOAD,
                 dest=v,

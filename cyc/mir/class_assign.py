@@ -53,6 +53,20 @@ class ClassAssignLoweringMixin:
                 state=legacy_bridge_state,
             )
             return True
+        explicit_clean_bridge_state = getattr(
+            self,
+            "_prepare_explicit_state_clean_call_bridge",
+            lambda _func: None,
+        )(assign_func)
+        if explicit_clean_bridge_state is not None:
+            self._emit_call_with_explicit_state_clean_bridge(
+                callee=MirOperand(kind="const", value=callee),
+                args=args,
+                dest=None,
+                return_type=None,
+                state=explicit_clean_bridge_state,
+            )
+            return True
         uses_exception_abi = self._append_exception_abi_args_for_call(assign_func, callee, args)
         call_var = self._current_func.new_var("assign")
         emitted_invoke = self._emit_call_or_invoke(
