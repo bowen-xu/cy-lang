@@ -631,6 +631,7 @@ class ProtocolInferenceMixin:
         func.is_ellipsis_body = getattr(method, "is_ellipsis_body", False)
         func._owner_class_name = interface_key
         func._owner_class_base_name = getattr(method, "_owner_class_name", None) or interface_key.split("__", 1)[0]
+        self._validate_closed_interface_signature_defaults(func)
         signatures[interface_key] = func
         return func
 
@@ -796,6 +797,7 @@ class ProtocolInferenceMixin:
         generic_names = {param.name for param in generic_params}
         type_args: dict[str, HirType] = {}
         concrete_types: dict[str, HirType] = {}
+        associated_bindings = getattr(owner_cls, "_associated_type_bindings", {}) or self._class_associated_type_defaults(owner_cls)
         for cand, req in zip(cand_params, req_params):
             if req.type_annotation is None:
                 return None
@@ -805,21 +807,38 @@ class ProtocolInferenceMixin:
                 continue
             if generic_names:
                 self._bind_generic_arg_types(cand.type_annotation, expected, generic_names, type_args)
-            concrete_cand_type = self._interface_slot_candidate_type(cand.type_annotation, type_args)
+            concrete_cand_type = self._interface_slot_candidate_type(
+                cand.type_annotation,
+                type_args,
+                associated_bindings=associated_bindings,
+            )
             if self._protocol_signature_key(concrete_cand_type) != self._protocol_signature_key(expected):
                 return None
         for cand in cand_params[len(req_params):]:
             if cand.default is None or cand.type_annotation is None:
                 return None
-            if self._interface_type_has_unbound_generics(cand.type_annotation, generic_names, type_args):
+            concrete_cand_type = self._interface_slot_candidate_type(
+                cand.type_annotation,
+                type_args,
+                associated_bindings=associated_bindings,
+            )
+            reason = self._interface_slot_extra_default_open_type_reason(concrete_cand_type)
+            if reason is not None:
+                return None
+            if self._interface_type_has_unbound_generics(concrete_cand_type, generic_names, type_args):
                 return None
         uses_default_args = len(cand_params) > len(req_params)
 
         req_return = requirement.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        req_return_is_variant = isinstance(self._resolve_type(req_return), (HirUnionType, HirVariantType))
         if candidate.return_type is not None:
             if generic_names:
                 self._bind_generic_arg_types(candidate.return_type, req_return, generic_names, type_args)
-            concrete_return = self._interface_slot_candidate_type(candidate.return_type, type_args)
+            concrete_return = self._interface_slot_candidate_type(
+                candidate.return_type,
+                type_args,
+                associated_bindings=associated_bindings,
+            )
             if self._protocol_signature_key(concrete_return) == self._protocol_signature_key(req_return):
                 return_type = None
             elif (
@@ -859,6 +878,7 @@ class ProtocolInferenceMixin:
         instance.is_template = False
         instance._interface_slot_instance = True
         instance._interface_slot_template = candidate
+        instance._interface_slot_requires_wrapper = bool(return_type is not None or req_return_is_variant)
         instance._duck_param_instance = True
         instance._monomorphized = bool(type_args)
         instance._owner_class_name = owner_cls.name
@@ -871,9 +891,24 @@ class ProtocolInferenceMixin:
         if type_args:
             instance.return_type = self._substitute_type_args(instance.return_type, type_args) if instance.return_type else None
             instance.body = [self._substitute_type_object_exprs(stmt, type_args) for stmt in instance.body]
+        if associated_bindings and instance.return_type is not None:
+            instance.return_type = self._interface_slot_candidate_type(
+                instance.return_type,
+                {},
+                associated_bindings=associated_bindings,
+            )
         for param in instance.params:
             if type_args and param.type_annotation is not None:
                 param.type_annotation = self._substitute_type_args(param.type_annotation, type_args)
+                if getattr(param, "_var_decl", None) is not None:
+                    param._var_decl.type_annotation = param.type_annotation
+                    param._var_decl.resolved_type = param.type_annotation
+            if associated_bindings and param.type_annotation is not None:
+                param.type_annotation = self._interface_slot_candidate_type(
+                    param.type_annotation,
+                    {},
+                    associated_bindings=associated_bindings,
+                )
                 if getattr(param, "_var_decl", None) is not None:
                     param._var_decl.type_annotation = param.type_annotation
                     param._var_decl.resolved_type = param.type_annotation
@@ -901,9 +936,68 @@ class ProtocolInferenceMixin:
         instance._class_constraint_param_instance = True
         return instance
 
-    def _interface_slot_candidate_type(self, typ: HirType, type_args: dict[str, HirType]) -> HirType:
+    def _interface_slot_candidate_type(
+        self,
+        typ: HirType,
+        type_args: dict[str, HirType],
+        *,
+        associated_bindings: dict[str, HirType] | None = None,
+    ) -> HirType:
         concrete = self._substitute_type_args(typ, type_args) if type_args else typ
+        if associated_bindings:
+            associated_names = set(associated_bindings)
+            mentioned = self._type_unresolved_associated_names(concrete, associated_names)
+            mentioned.update(self._type_associated_type_ref_names(concrete))
+            if mentioned and mentioned <= associated_names:
+                concrete = self._substitute_associated_types(concrete, associated_bindings)
         return self._resolve_type(concrete)
+
+    def _interface_slot_extra_default_open_type_reason(self, typ: HirType | None) -> str | None:
+        if typ is None:
+            return None
+        typ = self._resolve_type(typ)
+        if isinstance(typ, HirUnionType):
+            return "union constraints are not closed ABI types"
+        if isinstance(typ, HirAssociatedTypeRef):
+            return f"associated type {typ.name} is not bound"
+        if isinstance(typ, HirUnresolvedType):
+            cls = getattr(self, "_classes", {}).get(typ.name)
+            if cls is not None and getattr(cls, "generic_params", None):
+                missing = [
+                    param.name
+                    for param in cls.generic_params
+                    if getattr(param, "default", None) is None
+                ]
+                if missing:
+                    return f"generic class {typ.name} requires type arguments for closed ABI"
+            return None
+        if isinstance(typ, HirGenericClassType):
+            for type_arg in typ.type_args:
+                reason = self._interface_slot_extra_default_open_type_reason(type_arg)
+                if reason is not None:
+                    return reason
+            return None
+        if isinstance(typ, HirFuncType):
+            for param in typ.params:
+                reason = self._interface_slot_extra_default_open_type_reason(param)
+                if reason is not None:
+                    return reason
+            return self._interface_slot_extra_default_open_type_reason(typ.return_type)
+        for attr in ("inner", "key", "value"):
+            child = getattr(typ, attr, None)
+            if child is not None:
+                reason = self._interface_slot_extra_default_open_type_reason(child)
+                if reason is not None:
+                    return reason
+        for child in getattr(typ, "elements", []) or []:
+            reason = self._interface_slot_extra_default_open_type_reason(child)
+            if reason is not None:
+                return reason
+        for child in getattr(typ, "members", []) or []:
+            reason = self._interface_slot_extra_default_open_type_reason(child)
+            if reason is not None:
+                return reason
+        return None
 
     def _interface_type_has_unbound_generics(
         self,
@@ -1355,6 +1449,8 @@ class ProtocolInferenceMixin:
 
     def _protocol_runtime_interface_param(self, param, bindings: dict[str, HirType]):
         cloned = copy.copy(param)
+        if cloned.default is not None:
+            cloned.default = copy.deepcopy(cloned.default)
         if cloned.type_annotation is not None and self._type_associated_type_ref_names(cloned.type_annotation) <= set(bindings):
             cloned.type_annotation = self._substitute_associated_types(cloned.type_annotation, bindings)
         return cloned

@@ -8,6 +8,7 @@ from cyc.codegen.vref_tables import VrefTableCodegenMixin
 from cyc.hir.nodes import HirFunction
 from cyc.mir.exception_abi import ExceptionStateSlots
 from cyc.mir.ir import MirOperand, Opcode
+from cyc.vref_abi import abi_identity_hash
 
 
 class VrefCodegenMixin(VrefTableCodegenMixin):
@@ -16,6 +17,9 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
     def _emit_vref_instr(self, instr) -> bool:
         if instr.opcode == Opcode.VREF_CONSTRUCT:
             self._emit_vref_construct(instr)
+            return True
+        if instr.opcode == Opcode.TYPE_OBJECT_OWNED_RESULT_VREF:
+            self._emit_type_object_owned_result_vref(instr)
             return True
         if instr.opcode == Opcode.VREF_CALL:
             self._emit_vref_call(instr)
@@ -34,6 +38,34 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         value = ll.Constant(self._vref_type, None)
         value = self._builder.insert_value(value, obj_ptr, 0, name=f"{instr.dest.name.strip('%')}_obj")
         value = self._builder.insert_value(value, vtable, 1, name=instr.dest.name.strip("%"))
+        self._bind_mir_var(instr.dest, value)
+
+    def _emit_type_object_owned_result_vref(self, instr) -> None:
+        owned_result = self._get_operand(instr.lhs)
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        target_name = self._type_name(meta.get("target_type"))
+        if target_name is None:
+            raise TypeError("owned type-object result vref view requires target type")
+        obj_ptr = self._type_object_owned_result_field_value(
+            owned_result,
+            "data",
+            name=f"{instr.dest.name.strip('%')}_owned_data",
+        )
+        actual_type_id = self._type_object_owned_result_field_value(
+            owned_result,
+            "actual_type_id",
+            name=f"{instr.dest.name.strip('%')}_actual_type_id",
+        )
+        self._trap_if_null(obj_ptr, "null_type_object_owned_result_data")
+        vtable_ptr = self._vtable_pointer_for_target_and_type_id(target_name, actual_type_id)
+        value = ll.Constant(self._vref_type, None)
+        value = self._builder.insert_value(
+            value,
+            self._coerce_value_to_type(obj_ptr, ll.PointerType(self._int8)),
+            0,
+            name=f"{instr.dest.name.strip('%')}_obj",
+        )
+        value = self._builder.insert_value(value, vtable_ptr, 1, name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, value)
 
     def _emit_vref_call(self, instr) -> None:
@@ -167,6 +199,77 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
             )
             result = self._builder.or_(result, next_match, name="vref_cast_type_match_any")
         return result
+
+    def _vtable_pointer_for_target_and_type_id(self, target_name: str, actual_type_id: ll.Value) -> ll.Value:
+        self._populate_vref_witness_lookup_candidates(target_name)
+        vtable_ptr_type = ll.PointerType(self._vtable_type)
+        entry_ptr_global, count_global = self._ensure_vref_witness_lookup_globals()
+        entries = self._builder.load(entry_ptr_global, name="vref_witness_lookup_entries")
+        entry_count = self._builder.load(count_global, name="vref_witness_lookup_count")
+        result_slot = self._builder.alloca(vtable_ptr_type, name="vref_witness_lookup_result")
+        self._builder.store(ll.Constant(vtable_ptr_type, None), result_slot)
+        index_slot = self._builder.alloca(self._int64, name="vref_witness_lookup_index")
+        self._builder.store(ll.Constant(self._int64, 0), index_slot)
+
+        current = self._builder.block
+        fn = current.function
+        scan_block = fn.append_basic_block("vref_witness_lookup_scan")
+        check_block = fn.append_basic_block("vref_witness_lookup_check")
+        next_block = fn.append_basic_block("vref_witness_lookup_next")
+        found_block = fn.append_basic_block("vref_witness_lookup_found")
+        trap_block = fn.append_basic_block("bad_type_object_owned_result_vref")
+        done_block = fn.append_basic_block("vref_witness_lookup_done")
+        self._builder.branch(scan_block)
+
+        self._builder.position_at_end(scan_block)
+        index = self._builder.load(index_slot, name="vref_witness_lookup_index_value")
+        has_entry = self._builder.icmp_unsigned("<", index, entry_count, name="vref_witness_lookup_has_entry")
+        self._builder.cbranch(has_entry, check_block, trap_block)
+
+        self._builder.position_at_end(check_block)
+        entry_ptr = self._builder.gep(entries, [index], name="vref_witness_lookup_entry")
+        entry = self._builder.load(entry_ptr, name="vref_witness_lookup_entry_value")
+        entry_target = self._builder.extract_value(entry, 0, name="vref_witness_lookup_entry_target")
+        entry_actual = self._builder.extract_value(entry, 1, name="vref_witness_lookup_entry_actual")
+        entry_vtable = self._builder.extract_value(entry, 2, name="vref_witness_lookup_entry_vtable")
+        target_match = self._builder.icmp_unsigned(
+            "==",
+            entry_target,
+            ll.Constant(self._int64, abi_identity_hash(target_name)),
+            name="vref_witness_lookup_target_match",
+        )
+        actual_match = self._builder.icmp_unsigned(
+            "==",
+            entry_actual,
+            actual_type_id,
+            name="vref_witness_lookup_actual_match",
+        )
+        match = self._builder.and_(target_match, actual_match, name="vref_witness_lookup_match")
+        self._builder.cbranch(match, found_block, next_block)
+
+        self._builder.position_at_end(next_block)
+        next_index = self._builder.add(index, ll.Constant(self._int64, 1), name="vref_witness_lookup_next_index")
+        self._builder.store(next_index, index_slot)
+        self._builder.branch(scan_block)
+
+        self._builder.position_at_end(found_block)
+        self._builder.store(entry_vtable, result_slot)
+        self._builder.branch(done_block)
+
+        self._builder.position_at_end(trap_block)
+        panic = self._llvm_module.get_global("cy_panic_null_ref")
+        self._builder.call(panic, [])
+        self._builder.unreachable()
+
+        self._builder.position_at_end(done_block)
+        return self._builder.load(result_slot, name=f"owned_result_vref_{target_name}_table")
+
+    def _populate_vref_witness_lookup_candidates(self, target_name: str) -> None:
+        for actual_name in sorted(getattr(self, "_hir_class_map", {})):
+            try:
+                self._vtable_pointer(target_name, actual_name)
+            except Exception:
+                continue
 
     def _adjust_class_pointer_by_type_id(self, ptr: ll.Value, actual_type_id: ll.Value, target_name: str | None) -> ll.Value:
         if target_name is None or target_name not in getattr(self, "_hir_class_map", {}):

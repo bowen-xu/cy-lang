@@ -144,6 +144,7 @@ class VariableLoweringMixin:
             self._register_owned_callable(decl.name, decl_type)
             self._register_owned_iterator(decl.name, decl_type)
             self._register_owned_dict_view(decl.name, decl_type)
+            self._register_owned_type_object_result(decl.name, decl_type)
 
     def _tuple_iterator_decl_callable_abis(self, decl: HirVarDecl, decl_type) -> tuple[str | None, ...] | None:
         iterator_type = self._canonical_type(decl_type)

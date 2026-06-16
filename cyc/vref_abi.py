@@ -13,18 +13,26 @@ VREF_PROTOCOL_METHOD_NAMES = frozenset({
     "__next__",
 })
 
-VREF_WITNESS_DESCRIPTOR_ABI_VERSION = 1
+VREF_WITNESS_DESCRIPTOR_ABI_VERSION = 3
 INTERFACE_ABI_MODULE_MANIFEST_VERSION = 1
 INTERFACE_ABI_MANIFEST_INDEX_SYMBOL = "__cy_interface_abi_manifests"
 INTERFACE_ABI_MANIFEST_COUNT_SYMBOL = "__cy_interface_abi_manifest_count"
 VREF_WITNESS_DESCRIPTOR_INDEX_SYMBOL = "__cy_vref_witness_descriptors"
 VREF_WITNESS_DESCRIPTOR_COUNT_SYMBOL = "__cy_vref_witness_descriptor_count"
+VREF_WITNESS_LOOKUP_INDEX_SYMBOL = "__cy_vref_witness_lookup_entries"
+VREF_WITNESS_LOOKUP_COUNT_SYMBOL = "__cy_vref_witness_lookup_entry_count"
 TYPE_OBJECT_STATIC_WITNESS_TABLE_ABI_VERSION = 1
 TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION = 1
+TYPE_OBJECT_RESULT_LAYOUT_ABI_VERSION = 1
+TYPE_OBJECT_OWNED_RESULT_ABI_VERSION = 1
 TYPE_OBJECT_STATIC_WITNESS_TABLE_INDEX_SYMBOL = "__cy_type_object_static_witness_tables"
 TYPE_OBJECT_STATIC_WITNESS_TABLE_COUNT_SYMBOL = "__cy_type_object_static_witness_table_count"
 TYPE_OBJECT_CONSTRUCTOR_TABLE_INDEX_SYMBOL = "__cy_type_object_constructor_tables"
 TYPE_OBJECT_CONSTRUCTOR_TABLE_COUNT_SYMBOL = "__cy_type_object_constructor_table_count"
+TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL = "__cy_type_object_result_layouts"
+TYPE_OBJECT_RESULT_LAYOUT_COUNT_SYMBOL = "__cy_type_object_result_layout_count"
+TYPE_OBJECT_OWNED_RESULT_ALLOC_SYMBOL = "cy_type_object_owned_result_alloc"
+TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL = "cy_type_object_owned_result_destroy"
 
 
 def is_vref_protocol_method_name(name: str | None) -> bool:
@@ -62,6 +70,11 @@ def vtable_descriptor_symbol(vtable_name: str) -> str:
     return f"{vtable_name}_descriptor"
 
 
+def vtable_handle_symbol(*, module_name: str, target_key_hash: int, actual_type_id: int) -> str:
+    module = module_abi_symbol_component(module_name)
+    return f"__cy_vref_witness_vtable_{module}_{target_key_hash}_{actual_type_id}"
+
+
 def type_object_static_witness_table_symbol(*, target_name: str, method_name: str, ordinal: int) -> str:
     target = vref_symbol_component(target_name)
     method = vref_symbol_component(method_name)
@@ -87,6 +100,18 @@ def type_object_constructor_helper_symbol(*, module_name: str, actual_name: str,
     return f"__cy_type_object_constructor_box_{module}_{actual}_{args}"
 
 
+def type_object_result_layout_symbol(*, module_name: str, actual_name: str) -> str:
+    module = module_abi_symbol_component(module_name)
+    actual = vref_symbol_component(actual_name)
+    return f"__cy_type_object_result_layout_{module}_{actual}"
+
+
+def type_object_result_drop_symbol(*, module_name: str, actual_name: str) -> str:
+    module = module_abi_symbol_component(module_name)
+    actual = vref_symbol_component(actual_name)
+    return f"__cy_type_object_result_drop_{module}_{actual}"
+
+
 def module_vref_witness_descriptor_index_symbol(module_name: str) -> str:
     return f"__cy_module_{module_abi_symbol_component(module_name)}_vref_witness_descriptors"
 
@@ -109,6 +134,14 @@ def module_type_object_constructor_table_index_symbol(module_name: str) -> str:
 
 def module_type_object_constructor_table_count_symbol(module_name: str) -> str:
     return f"__cy_module_{module_abi_symbol_component(module_name)}_type_object_constructor_table_count"
+
+
+def module_type_object_result_layout_index_symbol(module_name: str) -> str:
+    return f"__cy_module_{module_abi_symbol_component(module_name)}_type_object_result_layouts"
+
+
+def module_type_object_result_layout_count_symbol(module_name: str) -> str:
+    return f"__cy_module_{module_abi_symbol_component(module_name)}_type_object_result_layout_count"
 
 
 def module_interface_abi_manifest_symbol(module_name: str) -> str:

@@ -69,6 +69,7 @@ class AttributeCallLoweringMixin:
             args=lowered_args,
             dest=v,
             return_type=expr.resolved_type,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(expr.resolved_func, uses_exception_abi),
         )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
@@ -111,6 +112,7 @@ class AttributeCallLoweringMixin:
             args=lowered_args,
             dest=v,
             return_type=expr.resolved_type,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_method, uses_exception_abi),
         )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
@@ -150,6 +152,8 @@ class AttributeCallLoweringMixin:
         v = self._current_func.new_var("vcall")
         v.type = expr.resolved_type
         active_unwind_label = self._active_zero_cost_unwind_label() if clean_vref_call else None
+        if active_unwind_label is not None:
+            active_unwind_label = self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
         cleanup_unwind_label = None
         if active_unwind_label is None and self._clean_vref_call_may_unwind_for_function_cleanup(clean_vref_call):
             cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)
@@ -200,7 +204,7 @@ class AttributeCallLoweringMixin:
             return False
         if getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)() is not None:
             return False
-        return True
+        return self._zero_cost_function_needs_cleanup()
 
     def _lower_primitive_method_call(self, expr: HirCall, obj, method_name: str):
         primitive_target = self._primitive_method_target(obj.resolved_type, method_name)
@@ -396,6 +400,7 @@ class AttributeCallLoweringMixin:
             args=lowered_args,
             dest=v,
             return_type=expr.resolved_type,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_method, uses_exception_abi),
         )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()

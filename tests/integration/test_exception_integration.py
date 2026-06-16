@@ -2879,11 +2879,13 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertIn("call_exception_cleanup", main_ir)
-        cleanup_ir = main_ir[main_ir.index('call_exception_cleanup:'):main_ir.index('except_dispatch:')]
+        cleanup_start = main_ir.index('call_exception_cleanup', main_ir.index('invoke i64 @"fail"'))
+        cleanup_label_start = main_ir.index(':', cleanup_start) + 1
+        cleanup_end = main_ir.index('invoke_normal', cleanup_label_start)
+        cleanup_ir = main_ir[cleanup_label_start:cleanup_end]
         self.assertIn('call void @"Tracked____del__"', cleanup_ir)
-        self.assertIn('br label %"try_check"', cleanup_ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "cross_function_cleanup"), 3)
+        self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+        self.assertEqual(execute_linked_main(ir), 3)
 
     def test_try_except_handles_builtin_exception_from_method(self):
         module, ir = compile_source("""
@@ -2946,6 +2948,80 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
+    def test_assign_method_exception_cleans_function_scope_before_propagating(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Box:
+                def __init__(self):
+                    pass
+
+                def __assign__(self, other: cref[Box]):
+                    raise ValueError("assign")
+
+            def run() -> int64:
+                guard = Tracked()
+                left = Box()
+                right = Box()
+                right = left
+                return 0
+
+            def main() -> int64:
+                try:
+                    return run()
+                except ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        run_ir = ir_function(ir, "run")
+        self.assertIn('invoke void @"Box____assign__"', run_ir)
+        self.assertIn("function_cleanup_landing", run_ir)
+        self.assertIn('call void @"Tracked____del__"', run_ir)
+        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("call_exc_flag", run_ir)
+        self.assertEqual(execute_linked_main(ir), 1)
+
+    def test_assign_method_without_effective_cleanup_does_not_emit_empty_landingpad(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    pass
+
+                def __assign__(self, other: cref[Box]):
+                    raise ValueError("assign")
+
+            def run() -> int64:
+                left = Box()
+                right = Box()
+                right = left
+                return 0
+
+            def main() -> int64:
+                try:
+                    return run()
+                except ValueError:
+                    return 1
+                return 0
+        """)
+
+        run_ir = ir_function(ir, "run")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('call void @"Box____assign__"', run_ir)
+        self.assertNotIn('invoke void @"Box____assign__"', run_ir)
+        self.assertNotIn("function_cleanup_landing", run_ir)
+        self.assertNotIn("personality", run_ir)
+        self.assertIn('invoke i64 @"run"()', main_ir)
+        self.assertEqual(execute_linked_main(ir), 1)
+
     def test_try_except_handles_builtin_exception_from_operator_overload(self):
         module, ir = compile_source("""
             class Box:
@@ -2973,6 +3049,80 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("__cy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_operator_overload_exception_cleans_function_scope_before_propagating(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Box:
+                def __init__(self):
+                    pass
+
+                def __add__(self, other: cref[Box]) -> int64:
+                    raise ValueError("operator")
+                    return 1
+
+            def run() -> int64:
+                guard = Tracked()
+                left = Box()
+                right = Box()
+                return left + right
+
+            def main() -> int64:
+                try:
+                    return run()
+                except ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        run_ir = ir_function(ir, "run")
+        self.assertIn('invoke i64 @"Box____add__"', run_ir)
+        self.assertIn("function_cleanup_landing", run_ir)
+        self.assertIn('call void @"Tracked____del__"', run_ir)
+        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("call_exc_flag", run_ir)
+        self.assertEqual(execute_linked_main(ir), 1)
+
+    def test_operator_overload_without_effective_cleanup_does_not_emit_empty_landingpad(self):
+        module, ir = compile_source("""
+            class Box:
+                def __init__(self):
+                    pass
+
+                def __add__(self, other: cref[Box]) -> int64:
+                    raise ValueError("operator")
+                    return 1
+
+            def run() -> int64:
+                left = Box()
+                right = Box()
+                return left + right
+
+            def main() -> int64:
+                try:
+                    return run()
+                except ValueError:
+                    return 1
+                return 0
+        """)
+
+        run_ir = ir_function(ir, "run")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('call i64 @"Box____add__"', run_ir)
+        self.assertNotIn('invoke i64 @"Box____add__"', run_ir)
+        self.assertNotIn("function_cleanup_landing", run_ir)
+        self.assertNotIn("personality", run_ir)
+        self.assertIn('invoke i64 @"run"()', main_ir)
+        self.assertEqual(execute_linked_main(ir), 1)
 
     def test_try_except_handles_builtin_exception_from_variant_method(self):
         module, ir = compile_source("""
@@ -3033,6 +3183,43 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("__cy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_value_constructor_exception_cleans_function_scope_before_propagating(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Box:
+                def __init__(self):
+                    raise ValueError("constructor")
+
+            def run() -> int64:
+                guard = Tracked()
+                value = Box()
+                return 0
+
+            def main() -> int64:
+                try:
+                    return run()
+                except ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        run_ir = ir_function(ir, "run")
+        self.assertIn('invoke void @"Box____init__"', run_ir)
+        self.assertIn("function_cleanup_landing", run_ir)
+        self.assertIn('call void @"Tracked____del__"', run_ir)
+        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("call_exc_flag", run_ir)
+        self.assertEqual(execute_linked_main(ir), 1)
 
     def test_try_except_handles_builtin_exception_from_new_constructor(self):
         module, ir = compile_source("""
@@ -4006,11 +4193,14 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        raise_path_start = main_ir.index('call void @"Tracked____init__"')
-        raise_path_ir = main_ir[raise_path_start:main_ir.index('br label %"try_check"', raise_path_start)]
-        self.assertIn('call void @"Tracked____del__"', raise_path_ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "try_cleanup_local"), 1)
+        raise_path_start = main_ir.index('invoke_normal_1:')
+        dtor_index = main_ir.index('call void @"Tracked____del__"', raise_path_start)
+        throw_index = main_ir.index('invoke void @"cy_throw"', raise_path_start)
+        self.assertLess(
+            dtor_index,
+            throw_index,
+        )
+        self.assertEqual(execute_linked_main(ir), 1)
 
     def test_try_outer_local_is_not_cleaned_before_except_dispatch(self):
         module, ir = compile_source("""
@@ -4034,13 +4224,55 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        raise_path_start = main_ir.index('call void @"Tracked____init__"')
-        raise_path_ir = main_ir[raise_path_start:main_ir.index('br label %"try_check"', raise_path_start)]
-        except_return_ir = ir_block(main_ir, "except_ValueError")
+        raise_path_start = main_ir.index('invoke_normal_1:')
+        raise_path_ir = main_ir[raise_path_start:main_ir.index('zero_try_landing:', raise_path_start)]
+        value_call_index = main_ir.index('invoke i64 @"Tracked__value"')
+        dtor_index = main_ir.index('call void @"Tracked____del__"', value_call_index)
+        return_index = main_ir.index('ret i64 %"call', dtor_index)
         self.assertNotIn('call void @"Tracked____del__"', raise_path_ir)
-        self.assertIn('call void @"Tracked____del__"', except_return_ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "try_cleanup_outer"), 4)
+        self.assertLess(dtor_index, return_index)
+        self.assertEqual(execute_linked_main(ir), 4)
+
+    def test_method_call_exception_cleans_function_scope_before_propagating(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Box:
+                def __init__(self):
+                    pass
+
+                def fail(self) -> int64:
+                    raise RuntimeError("method")
+                    return 0
+
+            def run() -> int64:
+                guard = Tracked()
+                box = Box()
+                return box.fail()
+
+            def main() -> int64:
+                try:
+                    return run()
+                except RuntimeError:
+                    return destroyed
+                return 0
+        """)
+
+        run_ir = ir_function(ir, "run")
+        self.assertIn('invoke i64 @"Box__fail"', run_ir)
+        self.assertIn("function_cleanup_landing", run_ir)
+        self.assertIn('call void @"Tracked____del__"', run_ir)
+        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("call_exc_flag", run_ir)
+        self.assertEqual(execute_linked_main(ir), 1)
 
     def test_except_body_local_destructor_runs_before_after_except(self):
         module, ir = compile_source("""
@@ -4291,7 +4523,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             compile_source("""
                 class Failable(Protocol):
                     @interface
-                    def fail(self): ...
+                    def fail(self) -> NoneType: ...
 
                 class Box:
                     def fail(self):

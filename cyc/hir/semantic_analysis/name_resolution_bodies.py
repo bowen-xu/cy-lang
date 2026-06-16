@@ -119,6 +119,10 @@ class BodyNameResolutionMixin:
                 raise self._name_error(
                     f"class {cls.name} interface method {source_name} cannot overload by return type only"
                 )
+            if local_return is not None and local_return == return_signature:
+                raise self._name_error(
+                    f"class {cls.name} interface method {source_name} has duplicate closed ABI signature"
+                )
             local_seen = seen_interface_signatures.setdefault(source_name, set())
             inherited_seen = inherited_interface_signatures.get(source_name, set())
             overload_required = source_name in seen_interface_signatures and bool(local_seen)
@@ -359,6 +363,11 @@ class BodyNameResolutionMixin:
                     f"{label} {source_name} has open parameter {param.name}: {reason}; "
                     f"{closed_member_text} require closed ABI signatures"
                 )
+        if func.return_type is None:
+            raise self._name_error(
+                f"{label} {source_name} has open return type; "
+                f"{closed_member_text} require explicit closed return annotations"
+            )
         func.return_type = self._close_interface_default_generic_type(func.return_type)
         reason = self._interface_open_type_reason(func.return_type)
         if reason is not None:

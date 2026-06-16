@@ -1340,6 +1340,52 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertIn("Built:", build_result.stdout)
         self.assertIn("42", exe_result.stdout)
 
+    def test_cli_runs_protocol_constraint_and_vref_example_at_optimization_levels(self):
+        source = textwrap.dedent("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> str: ...
+
+            class Dog(Speaker):
+                def __init__(self, name: str):
+                    self.name = name
+
+                def speak(self) -> str:
+                    return "woof " + self.name
+
+            def say(speaker: Speaker) -> int64:
+                text = speaker.speak()
+                print(text)
+                return len(text)
+
+            def say_dyn(speaker: vref[Speaker]) -> int64:
+                text = speaker.speak()
+                print(text)
+                return len(text)
+
+            def main() -> int64:
+                dog = Dog("cy")
+                print(say(dog) + say_dyn(vref[Speaker](dog)))
+                return 0
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
+            for opt in ("-O0", "-O3"):
+                with self.subTest(opt=opt):
+                    result = subprocess.run(
+                        [CY, "run", opt, path],
+                        cwd=ROOT,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    )
+                    self.assertEqual(result.stdout, "woof cy\nwoof cy\n14\n")
+                    self.assertIn("exit code: 0", result.stderr)
+
     def test_cli_interface_abi_ir_input_is_validated(self):
         source = textwrap.dedent("""
             def main() -> int64:
@@ -1478,6 +1524,80 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertRegex(result.stdout, r'@"?__cy_type_object_static_witness_Versioned_version_0_entries"? = internal constant \[2 x')
         self.assertIn("{ i64, ptr } { i64 202, ptr @B__version }", result.stdout)
 
+    def test_cli_dependency_object_sidecar_materializes_owned_vref_witness_inputs(self):
+        source = textwrap.dedent("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            def call(t: type[Speaker]) -> int64:
+                speaker = vref[Speaker](t())
+                return speaker.speak()
+
+            def main() -> int64:
+                t: type[Speaker] = A
+                return call(t)
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 7
+
+            def choose() -> type[Speaker]:
+                t: type[Speaker] = Dog
+                return t
+
+            def dep_call(t: type[Speaker]) -> int64:
+                speaker = vref[Speaker](t())
+                return speaker.speak()
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            obj_path = os.path.join(tmpdir, "dep.o")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+            with open(obj_path, "wb") as f:
+                f.write(b"")
+            sidecar_ir = compile_file(
+                dep_path,
+                search_paths=[tmpdir, ROOT],
+                include_entry_declarations=False,
+            )
+            with open(obj_path + ".interface.ll", "w") as f:
+                f.write(sidecar_ir)
+
+            result = subprocess.run(
+                [CY, "ir", "-O0", "--dependency-object", obj_path, path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("__cy_linked_type_object_result_layout_", result.stdout)
+        self.assertIn("__cy_type_object_result_drop_dep_Dog", result.stdout)
+        self.assertIn("__cy_vref_witness_vtable_dep_", result.stdout)
+        self.assertIn("__cy_vref_witness_lookup_entries_data", result.stdout)
+        self.assertIn("__cy_type_object_constructor_witness_Speaker_0_entries", result.stdout)
+
     def test_cli_dependency_object_requires_interface_abi_sidecar(self):
         source = textwrap.dedent("""
             def main() -> int64:
@@ -1501,6 +1621,67 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("requires an interface ABI sidecar", result.stderr)
+
+    def test_cli_run_rejects_native_dependency_artifact_inputs(self):
+        source = textwrap.dedent("""
+            def main() -> int64:
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            def helper() -> int64:
+                return 1
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            obj_path = os.path.join(tmpdir, "dep.o")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+            with open(obj_path, "wb") as f:
+                f.write(b"")
+
+            for args in (
+                ["--dependency-object", obj_path],
+                ["--dependency-source", dep_path],
+            ):
+                with self.subTest(args=args):
+                    result = subprocess.run(
+                        [CY, "run", "-O0", *args, path],
+                        cwd=ROOT,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(
+                        "--dependency-object and --dependency-source are only supported by `build` and `ir`",
+                        result.stderr,
+                    )
+
+    def test_dependency_object_sidecar_discovery_accepts_supported_names(self):
+        from cyc.main import _discover_dependency_object_abi_sidecars
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cases = (
+                ("dep0.o", lambda obj: obj + ".interface.ll"),
+                ("dep1.o", lambda obj: obj + ".cyabi.ll"),
+                ("dep2.o", lambda obj: os.path.splitext(obj)[0] + ".interface.ll"),
+                ("dep3.o", lambda obj: os.path.splitext(obj)[0] + ".cyabi.ll"),
+            )
+            for obj_name, sidecar_for in cases:
+                with self.subTest(obj_name=obj_name):
+                    obj_path = os.path.join(tmpdir, obj_name)
+                    sidecar_path = sidecar_for(obj_path)
+                    with open(obj_path, "wb") as f:
+                        f.write(b"")
+                    with open(sidecar_path, "w") as f:
+                        f.write("; interface ABI sidecar\n")
+
+                    discovered = _discover_dependency_object_abi_sidecars((obj_path,))
+
+                    self.assertEqual(discovered, (os.path.abspath(sidecar_path),))
 
     def test_cli_build_links_dependency_object_discovered_from_sidecar(self):
         source = textwrap.dedent("""
@@ -2298,6 +2479,223 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertEqual(run_result.stdout.count("2"), 1)
 
+    def test_cli_build_dependency_source_imports_constructs_imported_type_object_owned_vref(self):
+        source = textwrap.dedent("""
+            from dep import Dog
+
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            def call(t: type[Speaker]) -> int64:
+                speaker = vref[Speaker](t(41))
+                return speaker.speak()
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                print(call(t))
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Dog:
+                def __init__(self, n: int64):
+                    self.n = n
+
+                def speak(self) -> int64:
+                    return self.n
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertEqual(run_result.stdout.strip(), "41")
+
+    def test_cli_build_dependency_source_imports_constructs_hidden_type_object_owned_vref(self):
+        source = textwrap.dedent("""
+            from dep import Speaker, choose
+
+            def call(t: type[Speaker]) -> int64:
+                speaker = vref[Speaker](t(41))
+                return speaker.speak()
+
+            def main() -> int64:
+                print(call(choose()))
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, n: int64):
+                    self.n = n
+
+                def speak(self) -> int64:
+                    return self.n
+
+            def choose() -> type[Speaker]:
+                t: type[Speaker] = Dog
+                return t
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertEqual(run_result.stdout.strip(), "41")
+
+    def test_cli_ir_dependency_source_imports_keeps_imported_vref_witness_handle(self):
+        source = textwrap.dedent("""
+            from dep import make
+
+            def main() -> int64:
+                return make()
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def speak(self) -> int64:
+                    return 7
+
+            def make() -> int64:
+                return vref[Speaker](Dog()).speak()
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            result = subprocess.run(
+                [CY, "ir", "-O0", "--dependency-source-imports", path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("define i64 @dep__make", result.stdout)
+        self.assertIn("__cy_vref_witness_lookup_entries_data", result.stdout)
+        self.assertIn("__cy_vref_witness_vtable_case_", result.stdout)
+        self.assertRegex(
+            result.stdout,
+            r"@__cy_vtable_Dog_as_Speaker_descriptor = internal constant "
+            r"\{ i64, i64, i64, i64, ptr, ptr, ptr \} "
+            r"\{ i64 3, i64 [0-9]+, i64 1, i64 [0-9]+, ptr @__cy_vtable_Dog_as_Speaker_slots",
+        )
+
+    def test_cli_ir_dependency_source_materializes_owned_vref_witness_inputs(self):
+        source = textwrap.dedent("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            def call(t: type[Speaker]) -> int64:
+                speaker = vref[Speaker](t())
+                return speaker.speak()
+
+            def main() -> int64:
+                t: type[Speaker] = A
+                return call(t)
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 7
+
+            def choose() -> type[Speaker]:
+                t: type[Speaker] = Dog
+                return t
+
+            def dep_call(t: type[Speaker]) -> int64:
+                speaker = vref[Speaker](t())
+                return speaker.speak()
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            result = subprocess.run(
+                [CY, "ir", "-O0", "--dependency-source", dep_path, path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("__cy_linked_type_object_result_layout_", result.stdout)
+        self.assertIn("__cy_type_object_result_drop_dep_Dog", result.stdout)
+        self.assertIn("__cy_vref_witness_vtable_dep_", result.stdout)
+        self.assertIn("__cy_vref_witness_lookup_entries_data", result.stdout)
+        self.assertIn("__cy_type_object_constructor_witness_Speaker_0_entries", result.stdout)
+
     def test_cli_dependency_ir_ignores_unrepresentable_constructor_actual(self):
         source = textwrap.dedent("""
             class Speaker(Protocol):
@@ -2354,6 +2752,97 @@ class OptimizationCliTests(unittest.TestCase):
         )
         self.assertIsNotNone(main_entries)
         self.assertNotIn("i64 302, i64", main_entries.group(0))
+
+    def test_cli_ir_profile_reports_skipped_constructor_actual_with_result_layout(self):
+        source = textwrap.dedent("""
+            class Speaker(Protocol):
+                @interface
+                def speak(self) -> int64: ...
+
+            class A:
+                def __init__(self):
+                    pass
+
+                def speak(self) -> int64:
+                    return 1
+
+            def make(t: type[Speaker]) -> variant[A]:
+                return t()
+
+            def main() -> int64:
+                t: type[Speaker] = A
+                value = make(t)
+                if isinstance(value, A):
+                    return value.speak()
+                return 0
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(source)
+            base_ir = compile_file(path, search_paths=[tmpdir, ROOT])
+            collection = collect_interface_abi_manifests([base_ir])
+            header = collection.constructor_table_headers[0]
+            dep_ir = textwrap.dedent(f"""
+                @"__cy_module_dep_interface_abi_manifest" = constant {{i64, i64, i64, i8*, i64, i8*, i64, i8*}} {{i64 1, i64 2, i64 0, i8* null, i64 0, i8* null, i64 1, i8* bitcast ([1 x {{i64, i64, i64, i64, i8*}}*]* @"__cy_module_dep_type_object_constructor_tables" to i8*)}}
+                @"__cy_module_dep_type_object_constructor_tables" = constant [1 x {{i64, i64, i64, i64, i8*}}*] [{{i64, i64, i64, i64, i8*}}* @"__cy_type_object_constructor_witness_Dep_0"]
+                @"__cy_type_object_constructor_witness_Dep_0" = internal constant {{i64, i64, i64, i64, i8*}} {{i64 1, i64 {header.target_key_hash}, i64 0, i64 1, i8* bitcast ([1 x {{i64, i64, i8*}}]* @"__cy_type_object_constructor_witness_Dep_0_entries" to i8*)}}
+                @"__cy_type_object_constructor_witness_Dep_0_entries" = internal constant [1 x {{i64, i64, i8*}}] [{{i64, i64, i8*}} {{i64 302, i64 1, i8* bitcast (void (i64*, i8*, i64)* @"__cy_type_object_constructor_box_dep_B_noargs" to i8*)}}]
+                @"__cy_module_dep_type_object_result_layout_count" = constant i64 1
+                @"__cy_module_dep_type_object_result_layouts" = constant [1 x {{i64, i64, i64, i64, i8*}}*] [{{i64, i64, i64, i64, i8*}}* @"__cy_type_object_result_layout_dep_B"]
+                @"__cy_type_object_result_layout_dep_B" = internal constant {{i64, i64, i64, i64, i8*}} {{i64 1, i64 302, i64 32, i64 8, i8* bitcast (void (i8*)* @"__cy_type_object_result_drop_dep_B" to i8*)}}
+                declare void @"__cy_type_object_constructor_box_dep_B_noargs"(i64*, i8*, i64)
+                declare void @"__cy_type_object_result_drop_dep_B"(i8*)
+            """).lstrip()
+            dep_path = os.path.join(tmpdir, "dep.ll")
+            profile_dir = os.path.join(tmpdir, "profile")
+            with open(dep_path, "w") as f:
+                f.write(dep_ir)
+
+            result = subprocess.run(
+                [
+                    CY,
+                    "ir",
+                    "-O0",
+                    "--profile",
+                    "--profile-dir",
+                    profile_dir,
+                    "--profile-snapshots",
+                    "off",
+                    "--dependency-ir",
+                    dep_path,
+                    path,
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            profile = self._load_latest_profile(profile_dir)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        manifest_events = [
+            event
+            for event in profile["events"]
+            if event["name"] == "support.interface_abi.manifests"
+        ]
+        skipped_events = [
+            event
+            for event in profile["events"]
+            if event["name"] == "support.interface_abi.skipped_constructor_entries"
+        ]
+        self.assertEqual(len(manifest_events), 1)
+        self.assertEqual(manifest_events[0]["meta"]["result_layout_count"], 2)
+        self.assertEqual(manifest_events[0]["meta"]["merged_result_layout_count"], 2)
+        self.assertEqual(len(skipped_events), 1)
+        self.assertEqual(skipped_events[0]["meta"]["skipped_count"], 1)
+        skipped = skipped_events[0]["meta"]["entries"][0]
+        self.assertEqual(skipped["actual_type_id"], 302)
+        self.assertEqual(skipped["boxed_constructor_helper_symbol"], "__cy_type_object_constructor_box_dep_B_noargs")
+        self.assertEqual(skipped["result_layout_size"], 32)
+        self.assertEqual(skipped["result_layout_align"], 8)
+        self.assertEqual(skipped["result_layout_drop_helper_symbol"], "__cy_type_object_result_drop_dep_B")
+        self.assertEqual(skipped["reason"], "missing_main_result_index")
 
     def test_cli_dependency_source_ignores_unrepresentable_constructor_actual(self):
         source = textwrap.dedent("""

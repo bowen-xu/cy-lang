@@ -165,6 +165,8 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         """Map HIR type to LLVM type."""
         if hir_type is None:
             return self._int64
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "__cy_type_object_owned_result":
+            return self._type_object_owned_result_type
         if isinstance(hir_type, HirPrimitiveType):
             kind = hir_type.kind
             if kind in (PrimitiveKind.INT64, PrimitiveKind.UINT64):

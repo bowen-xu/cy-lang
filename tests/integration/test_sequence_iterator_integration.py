@@ -234,6 +234,41 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_sequence_setitem"), 10)
 
+    def test_vref_sequence_setitem_exception_can_be_caught_cleanly(self):
+        ir, result = compile_source_to_executable_result("""
+            class Base:
+                def __init__(self):
+                    pass
+
+                def __setitem__(self, index: int64, value: int64):
+                    pass
+
+            class Child(Base):
+                def __init__(self):
+                    pass
+
+                def __setitem__(self, index: int64, value: int64):
+                    raise RuntimeError
+
+            def main() -> int64:
+                values = Child()
+                dyn_values: vref[Base] = vref[Base](values)
+                try:
+                    dyn_values[2] = 8
+                    return 1
+                except RuntimeError:
+                    return 7
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable"', main_ir)
+        self.assertIn('invoke void %"vref_fn', main_ir)
+        self.assertIn("zero_try_catch_0_RuntimeError", main_ir)
+        self.assertNotIn('%"vref_exc_state"', main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(result.returncode, 7)
+
     def test_sequence_setitem_exception_can_be_caught(self):
         ir, result = compile_source_to_executable_result("""
             class Seq:
@@ -453,6 +488,97 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         self.assertEqual(result.returncode, 11)
 
+    def test_sequence_len_exception_cleans_function_scope_before_propagating(self):
+        ir, result = compile_source_to_executable_result("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Seq:
+                def __init__(self):
+                    pass
+
+                def __len__(self) -> int64:
+                    raise ValueError("len")
+                    return 3
+
+                def __getitem__(self, index: int64) -> int64:
+                    return index
+
+            def run() -> int64:
+                guard = Tracked()
+                values = Seq()
+                return len(values)
+
+            def main() -> int64:
+                try:
+                    return run()
+                except ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        run_ir = ir_function(ir, "run")
+        self.assertIn('invoke i64 @"Seq____len__"', run_ir)
+        self.assertIn("function_cleanup_landing", run_ir)
+        self.assertIn('call void @"Tracked____del__"', run_ir)
+        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("call_exc_flag", run_ir)
+        self.assertEqual(result.returncode, 1)
+
+    def test_sequence_getitem_exception_cleans_function_scope_before_propagating(self):
+        ir, result = compile_source_to_executable_result("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Seq:
+                def __init__(self):
+                    pass
+
+                def __len__(self) -> int64:
+                    return 2
+
+                def __getitem__(self, index: int64) -> int64:
+                    raise RuntimeError("item")
+                    return index
+
+            def run() -> int64:
+                guard = Tracked()
+                values = Seq()
+                total = 0
+                for item in values:
+                    total = total + item
+                return total
+
+            def main() -> int64:
+                try:
+                    return run()
+                except RuntimeError:
+                    return destroyed
+                return 0
+        """)
+
+        run_ir = ir_function(ir, "run")
+        self.assertIn('invoke i64 @"Seq____getitem__"', run_ir)
+        self.assertIn("function_cleanup_landing", run_ir)
+        self.assertIn('call void @"Tracked____del__"', run_ir)
+        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("call_exc_flag", run_ir)
+        self.assertEqual(result.returncode, 1)
+
     def test_for_loop_can_iterate_class_sequence_protocol(self):
         module, ir = compile_source("""
             class Seq:
@@ -623,6 +749,11 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
+        main_ir = ir_function(ir, "main")
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable"', main_ir)
+        self.assertIn('invoke i64 %"vref_fn', main_ir)
+        self.assertNotIn('%"vref_exc_state"', main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
         self.assertIn("__cy_vref_wrap_ChildSeq_as_BaseSeq_BaseSeq____getitem__", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_sequence_membership"), 11)
@@ -662,6 +793,12 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
+        main_ir = ir_function(ir, "main")
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable"', main_ir)
+        self.assertIn('invoke i64 %"vref_fn', main_ir)
+        self.assertIn("zero_try_catch_0_RuntimeError", main_ir)
+        self.assertNotIn('%"vref_exc_state"', main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(result.returncode, 7)
 
     def test_class_sequence_for_handles_getitem_exception(self):
@@ -891,6 +1028,84 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertNotIn('%"iter_exc_state"', ir)
         self.assertEqual(result.returncode, 4)
 
+    def test_iterator_protocol_non_stop_exception_cleans_try_scope_before_handler(self):
+        ir, result = compile_source_to_executable_result("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Iter:
+                def __iter__(self) -> ref[Iter]:
+                    return ref(self)
+
+                def __next__(self) -> int64:
+                    raise ValueError("done")
+
+            def main() -> int64:
+                values = Iter()
+                try:
+                    guard = Tracked()
+                    for item in values:
+                        pass
+                except ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn("for_iter_next_eh_unmatched", main_ir)
+        self.assertIn("call_exception_cleanup", main_ir)
+        self.assertIn('call void @"Tracked____del__"', main_ir)
+        self.assertNotIn('%"iter_exc_state"', main_ir)
+        self.assertEqual(result.returncode, 1)
+
+    def test_iterator_protocol_non_stop_exception_cleans_function_scope_before_propagating(self):
+        ir, result = compile_source_to_executable_result("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Iter:
+                def __iter__(self) -> ref[Iter]:
+                    return ref(self)
+
+                def __next__(self) -> int64:
+                    raise ValueError("done")
+
+            def run() -> int64:
+                values = Iter()
+                guard = Tracked()
+                for item in values:
+                    pass
+                return 0
+
+            def main() -> int64:
+                try:
+                    return run()
+                except ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        run_ir = ir_function(ir, "run")
+        self.assertIn("for_iter_next_eh_unmatched", run_ir)
+        self.assertIn("function_cleanup_landing", run_ir)
+        self.assertIn('call void @"Tracked____del__"', run_ir)
+        self.assertNotIn('%"iter_exc_state"', run_ir)
+        self.assertEqual(result.returncode, 1)
+
     def test_iterator_protocol_zero_cost_propagates_iter_exception(self):
         ir, result = compile_source_to_executable_result("""
             class Iter:
@@ -916,6 +1131,88 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertNotIn('%"iter_exc_state"', ir)
         self.assertNotIn('define {i64}* @"Iter____iter__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
         self.assertEqual(result.returncode, 3)
+
+    def test_iterator_protocol_iter_exception_cleans_try_scope_before_handler(self):
+        ir, result = compile_source_to_executable_result("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Iter:
+                def __iter__(self) -> ref[Iter]:
+                    raise ValueError("iter")
+                    return ref(self)
+
+                def __next__(self) -> int64:
+                    raise StopIteration
+                    return 0
+
+            def main() -> int64:
+                values = Iter()
+                try:
+                    guard = Tracked()
+                    for item in values:
+                        pass
+                except ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('invoke {i64}* @"Iter____iter__"', main_ir)
+        self.assertIn("call_exception_cleanup", main_ir)
+        self.assertIn('call void @"Tracked____del__"', main_ir)
+        self.assertNotIn('%"iter_exc_state"', main_ir)
+        self.assertEqual(result.returncode, 1)
+
+    def test_iterator_protocol_iter_exception_cleans_function_scope_before_propagating(self):
+        ir, result = compile_source_to_executable_result("""
+            destroyed: int64 = 0
+
+            class Tracked:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Iter:
+                def __iter__(self) -> ref[Iter]:
+                    raise ValueError("iter")
+                    return ref(self)
+
+                def __next__(self) -> int64:
+                    raise StopIteration
+                    return 0
+
+            def run() -> int64:
+                guard = Tracked()
+                values = Iter()
+                for item in values:
+                    pass
+                return 0
+
+            def main() -> int64:
+                try:
+                    return run()
+                except ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        run_ir = ir_function(ir, "run")
+        self.assertIn('invoke {i64}* @"Iter____iter__"', run_ir)
+        self.assertIn("function_cleanup_landing", run_ir)
+        self.assertIn('call void @"Tracked____del__"', run_ir)
+        self.assertNotIn('%"iter_exc_state"', run_ir)
+        self.assertEqual(result.returncode, 1)
 
     def test_raise_stop_iteration_breaks_iterator_protocol_for_loop_body(self):
         ir, result = compile_source_to_executable_result("""
@@ -1325,7 +1622,56 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('__cy_vref_wrap_ChildIter_as_BaseIter_BaseIter____iter__', ir)
+        main_ir = ir_function(ir, "main")
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable"', main_ir)
+        self.assertIn('invoke {i8*, {i8**, i8**, i64, i64}*} %"vref_fn', main_ir)
+        self.assertNotIn('%"vref_exc_state"', main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(result.returncode, 6)
+
+    def test_vref_iterator_iter_exception_can_be_caught_cleanly(self):
+        ir, result = compile_source_to_executable_result("""
+            class BaseIter:
+                def __init__(self):
+                    pass
+
+                def __iter__(self) -> vref[BaseIter]:
+                    return vref[BaseIter](self)
+
+                def __next__(self) -> int64:
+                    raise StopIteration
+                    return 0
+
+            class ChildIter(BaseIter):
+                def __init__(self):
+                    pass
+
+                def __iter__(self) -> vref[BaseIter]:
+                    raise RuntimeError
+                    return vref[BaseIter](self)
+
+                def __next__(self) -> int64:
+                    raise StopIteration
+                    return 0
+
+            def main() -> int64:
+                values = ChildIter()
+                dyn_values: vref[BaseIter] = vref[BaseIter](values)
+                try:
+                    it = iter(dyn_values)
+                    return 1
+                except RuntimeError:
+                    return 7
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable"', main_ir)
+        self.assertIn('invoke {i8*, {i8**, i8**, i64, i64}*} %"vref_fn', main_ir)
+        self.assertIn("zero_try_catch_0_RuntimeError", main_ir)
+        self.assertNotIn('%"vref_exc_state"', main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(result.returncode, 7)
 
     def test_saved_vref_iterator_protocol_object_can_be_enumerated(self):
         ir, result = compile_source_to_executable_result("""
@@ -1364,6 +1710,12 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('__cy_vref_wrap_ChildIter_as_BaseIter_BaseIter____next__', ir)
+        main_ir = ir_function(ir, "main")
+        self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable"', main_ir)
+        self.assertIn('invoke {i8*, {i8**, i8**, i64, i64}*} %"vref_fn', main_ir)
+        self.assertIn('invoke i64 %"vref_fn', main_ir)
+        self.assertNotIn('%"vref_exc_state"', main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(result.returncode, 12)
 
     def test_for_loop_can_iterate_cref_iterator_protocol(self):

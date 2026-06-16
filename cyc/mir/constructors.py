@@ -103,6 +103,7 @@ class ConstructorCallLoweringMixin:
             dest=None,
             return_type=None,
             unwind_label=unwind_label,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(ctor, uses_exception_abi),
         )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()

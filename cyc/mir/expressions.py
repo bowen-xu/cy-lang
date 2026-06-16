@@ -353,6 +353,7 @@ class ExpressionLoweringMixin:
             args=lowered_args,
             dest=v,
             return_type=expr.resolved_type,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_func, uses_exception_abi),
         )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()

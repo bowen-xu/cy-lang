@@ -60,8 +60,10 @@ class LLVMCodeGen(
         self._hir_class_map: dict[str, HirClass] = {}
         self._hir_protocol_map: dict[str, object] = {}
         self._vref_witness_descriptors: dict[str, ll.GlobalVariable] = {}
+        self._vref_witness_lookup_entries: dict[tuple[int, int], ll.GlobalVariable] = {}
         self._type_object_static_witness_table_descriptors: dict[str, ll.GlobalVariable] = {}
         self._type_object_constructor_table_descriptors: dict[str, ll.GlobalVariable] = {}
+        self._type_object_result_layout_descriptors: dict[str, ll.GlobalVariable] = {}
         self._builder: ll.IRBuilder | None = None
         self._global_strs: list = []
         self._unsigned_values: set[str] = set()
@@ -86,11 +88,18 @@ class LLVMCodeGen(
             self._int64,
         ])
         self._vref_witness_descriptor_type = ll.LiteralStructType([
-            self._int64,
-            self._int64,
-            self._int64,
+            self._int64,  # ABI version
+            self._int64,  # target interface key hash
+            self._int64,  # slot count
+            self._int64,  # concrete runtime type id
             ll.PointerType(self._vfn_ptr_type),
             ll.PointerType(self._vfn_ptr_type),
+            ll.PointerType(self._vtable_type),
+        ])
+        self._vref_witness_lookup_entry_type = ll.LiteralStructType([
+            self._int64,  # target interface key hash
+            self._int64,  # concrete runtime type id
+            ll.PointerType(self._vtable_type),
         ])
         self._type_object_static_witness_entry_type = ll.LiteralStructType([
             self._int64,
@@ -107,6 +116,18 @@ class LLVMCodeGen(
             self._int64,
             self._int64,
             ll.PointerType(self._int8),
+        ])
+        self._type_object_result_layout_descriptor_type = ll.LiteralStructType([
+            self._int64,  # layout ABI version
+            self._int64,  # actual type id
+            self._int64,  # ABI size in bytes
+            self._int64,  # ABI alignment in bytes
+            ll.PointerType(self._int8),  # void(i8*) drop-value helper
+        ])
+        self._type_object_owned_result_type = ll.LiteralStructType([
+            self._int64,  # actual type id
+            ll.PointerType(self._int8),  # owned erased data pointer
+            ll.PointerType(self._type_object_result_layout_descriptor_type),  # layout descriptor
         ])
         self._interface_abi_module_manifest_type = ll.LiteralStructType([
             self._int64,  # manifest ABI version
@@ -143,6 +164,7 @@ class LLVMCodeGen(
             if getattr(func, "is_external_declaration", False):
                 continue
             self._generate_function(func)
+        self._emit_vref_witness_lookup_index()
         self._emit_vref_witness_descriptor_index()
         self._emit_interface_abi_module_manifest()
         return self._llvm_module
@@ -273,6 +295,18 @@ class LLVMCodeGen(
 
         elif instr.opcode == Opcode.TYPE_OBJECT_CONSTRUCTOR_CALL:
             self._emit_type_object_constructor_call(instr)
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_RESULT_LAYOUT_LOOKUP:
+            self._emit_type_object_result_layout_lookup(instr)
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_OWNED_RESULT_FIELD:
+            self._emit_type_object_owned_result_field(instr)
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_OWNED_RESULT_VREF:
+            self._emit_type_object_owned_result_vref(instr)
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_OWNED_RESULT_DESTROY:
+            self._emit_type_object_owned_result_destroy(instr)
 
         else:
             raise NotImplementedError(f"Unsupported MIR opcode during LLVM codegen: {instr.opcode}")

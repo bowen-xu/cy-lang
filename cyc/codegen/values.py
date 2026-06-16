@@ -103,6 +103,12 @@ class LLVMValueCodegenMixin:
             slot = self._builder.alloca(target_type.pointee, name="by_value_arg")
             self._builder.store(value, slot)
             return slot
+        if (
+            hasattr(value.type, "pointee")
+            and isinstance(target_type, (ll.ArrayType, ll.LiteralStructType))
+            and str(value.type.pointee) == str(target_type)
+        ):
+            return self._builder.load(value, name="by_value_arg")
         source_unsigned = self._is_unsigned(value)
         primitive_conversion = self._emit_inline_primitive_conversion(
             value,

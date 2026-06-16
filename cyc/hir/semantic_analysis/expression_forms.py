@@ -99,6 +99,12 @@ class ExpressionFormInferenceMixin:
         target_type = self._resolve_type(expr.target_type)
         target_type = self._normalize_class_interface_target_type(target_type)
         source_type = expr.target.resolved_type
+        if self._vref_target_is_interface_type_object_constructor(expr, target_type):
+            expr.target._interface_type_object_constructor_result_kind = "owned"
+            expr._type_object_owned_result_vref = True
+            expr.target_type = target_type
+            expr.resolved_type = HirVrefType(inner=target_type)
+            return
         if isinstance(source_type, HirRefType):
             source_type = source_type.inner
         if source_type is not None:
@@ -138,6 +144,22 @@ class ExpressionFormInferenceMixin:
                 self._check_assignable(target_type, source_type)
         expr.target_type = target_type
         expr.resolved_type = HirVrefType(inner=target_type)
+
+    def _vref_target_is_interface_type_object_constructor(self, expr: HirVrefExpr, target_type) -> bool:
+        target = expr.target
+        cases = getattr(target, "_interface_type_object_constructor_cases", None)
+        if not cases:
+            return False
+        if self._is_protocol_type(target_type):
+            self._ensure_protocol_can_be_runtime_vref(target_type)
+            return True
+        if self._is_class_interface_type(target_type):
+            self._ensure_class_interface_can_be_runtime_vref(target_type)
+            target_cls = self._classes.get(target_type.name)
+            if target_cls is not None:
+                self._infer_class(target_cls)
+            return True
+        return False
 
     def _infer_unsafe_cast_expr(self, expr: HirUnsafeCastExpr):
         self._infer_expr(expr.value)

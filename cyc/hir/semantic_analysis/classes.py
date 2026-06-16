@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+
 from cyc.hir.class_layout import (
     class_init_functions,
     class_linearization,
@@ -17,7 +19,9 @@ from cyc.hir.nodes import (
     HirConstrainedProtocolType,
     HirFunction,
     HirNameRef,
+    HirPass,
     HirType,
+    HirTypeAlias,
     HirVarDecl,
 )
 
@@ -120,6 +124,9 @@ class ClassInferenceMixin:
             associated_types[member.name] = resolved
             member.type_annotation = resolved
 
+        cls._associated_type_bindings = associated_types
+        self._close_concrete_class_method_associated_types(cls, associated_types)
+
         inherited_field_types = self._inherited_field_types(base_classes)
         self._collect_declared_field_types(cls, fields)
         cls._direct_field_types = fields
@@ -135,11 +142,55 @@ class ClassInferenceMixin:
         cls._method_defs = methods
         cls._associated_type_bindings = associated_types
         for member in functions:
+            if getattr(member, "is_interface_abi", False) and getattr(member, "is_ellipsis_body", False):
+                self._validate_interface_signature_defaults(cls, member)
+        for member in functions:
             if member not in init_members:
                 self._infer_function(member)
         self._current_class = prev_class
         self._inferring_classes.discard(id(cls))
         self._inferred_classes.add(id(cls))
+
+    def _close_concrete_class_method_associated_types(self, cls: HirClass, bindings: dict[str, HirType]) -> None:
+        if not bindings:
+            return
+        associated_names = set(bindings)
+        for member in cls.members:
+            if not isinstance(member, HirFunction):
+                continue
+            if getattr(member, "is_interface_abi", False):
+                continue
+            for param in getattr(member, "params", []) or []:
+                if param.type_annotation is None:
+                    continue
+                param.type_annotation = self._close_type_with_class_associated_bindings(
+                    param.type_annotation,
+                    associated_names,
+                    bindings,
+                )
+                if getattr(param, "_var_decl", None) is not None:
+                    param._var_decl.type_annotation = param.type_annotation
+                    param._var_decl.resolved_type = param.type_annotation
+            if member.return_type is not None:
+                member.return_type = self._close_type_with_class_associated_bindings(
+                    member.return_type,
+                    associated_names,
+                    bindings,
+                )
+
+    def _close_type_with_class_associated_bindings(
+        self,
+        typ: HirType,
+        associated_names: set[str],
+        bindings: dict[str, HirType],
+    ) -> HirType:
+        mentioned = self._type_unresolved_associated_names(typ, associated_names)
+        mentioned.update(self._type_associated_type_ref_names(typ))
+        if not mentioned:
+            return typ
+        if not mentioned <= set(bindings):
+            return typ
+        return self._substitute_associated_types(typ, bindings)
 
     def _validate_hard_protocol_class(self, cls: HirClass, base_classes: list[HirClass]) -> None:
         if not getattr(cls, "_is_hard_protocol", False):
@@ -150,15 +201,68 @@ class ClassInferenceMixin:
                     f"hard protocol class {cls.name} cannot inherit non-protocol base {base_cls.name}"
                 )
         for member in cls.members:
+            if isinstance(member, (HirAssociatedTypeDecl, HirPass)):
+                continue
+            if isinstance(member, HirTypeAlias):
+                raise self._type_error_cls(f"hard protocol class {cls.name} cannot declare type alias {member.name}")
             if isinstance(member, HirVarDecl):
                 raise self._type_error_cls(f"hard protocol class {cls.name} cannot declare field {member.name}")
             if not isinstance(member, HirFunction):
-                continue
+                member_name = getattr(member, "name", type(member).__name__)
+                raise self._type_error_cls(f"hard protocol class {cls.name} cannot declare member {member_name}")
             source_name = member.source_name or member.name
             if not getattr(member, "is_interface_abi", False):
                 raise self._type_error_cls(f"hard protocol class {cls.name} method {source_name} must be marked @interface")
             if not getattr(member, "is_ellipsis_body", False):
                 raise self._type_error_cls(f"hard protocol class {cls.name} cannot define default method {source_name}")
+
+    def _validate_interface_signature_defaults(self, cls: HirClass, method: HirFunction) -> None:
+        for param in getattr(method, "params", []) or []:
+            if param.default is None or getattr(param, "name", None) == "self":
+                continue
+            if param.type_annotation is None:
+                continue
+            self._infer_expr(param.default)
+            param_type = self._interface_signature_default_param_type(cls, param.type_annotation)
+            if param_type is None:
+                continue
+            self._validate_interface_default_against_type(param, param_type)
+
+    def _validate_interface_default_against_type(self, param, param_type: HirType) -> None:
+        if param.default is None:
+            return
+        self._infer_expr(param.default)
+        param_type = self._resolve_type(param_type)
+        protocol_type = param_type if self._is_protocol_type(param_type) else None
+        if protocol_type is not None:
+            param.default = self._coerce_protocol_value(protocol_type, param.default)
+            param_type = self._resolve_type(self._protocol_storage_type(protocol_type))
+        param.default = self._coerce_argument_expr(param.default, param_type)
+        self._check_assignable(param_type, param.default.resolved_type)
+
+    def _validate_closed_interface_signature_defaults(self, method: HirFunction) -> None:
+        for param in getattr(method, "params", []) or []:
+            if param.default is None or getattr(param, "name", None) == "self":
+                continue
+            if param.type_annotation is None:
+                continue
+            param_type = self._resolve_type(param.type_annotation)
+            protocol_type = param_type if self._is_protocol_type(param_type) else None
+            if protocol_type is not None:
+                param_type = self._resolve_type(self._protocol_storage_type(protocol_type))
+            self._validate_interface_default_against_type(param, param_type)
+
+    def _interface_signature_default_param_type(self, cls: HirClass, typ: HirType) -> HirType | None:
+        typ = self._resolve_type(typ)
+        associated_names = {decl.name for decl in self._class_associated_type_decls(cls)}
+        mentioned = self._type_unresolved_associated_names(typ, associated_names)
+        mentioned.update(self._type_associated_type_ref_names(typ))
+        if not mentioned:
+            return typ
+        bindings = getattr(cls, "_associated_type_bindings", {}) or self._class_associated_type_defaults(cls)
+        if not mentioned <= set(bindings):
+            return None
+        return self._substitute_associated_types(copy.deepcopy(typ), bindings)
 
     def _inherited_field_types(self, base_classes: list[HirClass]) -> dict[str, HirType]:
         fields: dict[str, HirType] = {}

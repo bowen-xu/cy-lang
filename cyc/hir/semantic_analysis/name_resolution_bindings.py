@@ -1,7 +1,8 @@
 """Top-level declaration and overload binding helpers for name resolution."""
 
 from cyc.hir.builtin_symbols import GLOBAL_BUILTIN_NAMES
-from cyc.hir.decorators import decorators_mark_overload, function_decorator_binding_mode
+from cyc.hir.decorators import decorators_mark_interface, decorators_mark_overload, function_decorator_binding_mode
+from cyc.hir.interface_keys import interface_type_signature_key
 from cyc.hir.nodes import *
 from cyc.hir.overloader import ImportBinding, ScopeBinding, apply_binding_to_scope
 
@@ -72,10 +73,43 @@ class TopLevelNameBindingMixin:
         if self._is_generated_function_instance(func):
             return
         self._validate_function_decorators(func, context=context)
+        func._interface_context = context
         source_name = func.source_name or func.name
         mode = function_decorator_binding_mode(getattr(func, "decorator_calls", []))
+        if context == "module function" and mode == "append":
+            self._validate_module_interface_overload_binding(scope, func, source_name)
         apply_binding_to_scope(scope, ScopeBinding(source_name, mode, func))
         scope.define(source_name, func)
+
+    def _validate_module_interface_overload_binding(
+        self,
+        scope: HirScope,
+        func: HirFunction,
+        source_name: str,
+    ) -> None:
+        if not decorators_mark_interface(getattr(func, "decorator_calls", [])):
+            return
+        overloads = scope.lookup_overloads(source_name)
+        if overloads is None:
+            return
+        call_signature = self._module_interface_call_signature_key(func)
+        return_signature = interface_type_signature_key(func.return_type)
+        for existing in overloads.funcs:
+            if not decorators_mark_interface(getattr(existing, "decorator_calls", [])):
+                continue
+            if self._module_interface_call_signature_key(existing) != call_signature:
+                continue
+            existing_return = interface_type_signature_key(existing.return_type)
+            if existing_return != return_signature:
+                raise self._name_error(
+                    f"Interface function {source_name} cannot overload by return type only"
+                )
+            raise self._name_error(
+                f"Interface function {source_name} has duplicate closed ABI signature"
+            )
+
+    def _module_interface_call_signature_key(self, func: HirFunction) -> tuple:
+        return tuple(interface_type_signature_key(param.type_annotation) for param in func.params)
 
     def _build_global_scope(self) -> HirScope:
         """Create the prelude/global scope used as every module scope parent."""

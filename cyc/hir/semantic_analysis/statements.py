@@ -58,8 +58,9 @@ class StatementInferenceMixin:
                                 reason = reason.replace("parameters", "values", 1)
                             source_name = getattr(getattr(self, "_current_function", None), "source_name", None)
                             source_name = source_name or getattr(getattr(self, "_current_function", None), "name", "<function>")
+                            source_label = self._interface_callable_label(getattr(self, "_current_function", None))
                             raise self._type_error_cls(
-                                f"Interface method {source_name} return type has closed ABI type {self._current_return_type}; "
+                                f"{source_label} {source_name} return type has closed ABI type {self._current_return_type}; "
                                 f"got {closed_actual_type}: {reason}"
                             )
                         value_type = self._resolve_type(stmt.value.resolved_type)

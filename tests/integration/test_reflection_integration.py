@@ -7,6 +7,7 @@ from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError
 from cyc.interface_abi import collect_interface_abi_manifests
 from cyc.support import jit_execute, link_support_into_module
+from cyc.vref_abi import abi_identity_hash
 from tests.integration.ref_model_helpers import ROOT, compile_source
 
 
@@ -30,6 +31,84 @@ entry:
 
         linked = link_support_into_module(main_ir, dependency_ir_modules=[dependency_ir])
         self.assertEqual(jit_execute(linked, "dependency_ir_module"), 73)
+
+    def test_support_link_exposes_type_object_owned_result_helpers(self):
+        main_ir = '''
+declare ptr @"cy_type_object_owned_result_alloc"(ptr, ptr)
+declare void @"cy_type_object_owned_result_destroy"(ptr)
+
+@"drop_count" = global i64 0
+@"layout" = constant {i64, i64, i64, i64, ptr} {i64 1, i64 777, i64 8, i64 64, ptr @"drop_owned"}
+
+define void @"drop_owned"(ptr %".1") {
+entry:
+  %"value" = load i64, ptr %".1"
+  store i64 %"value", ptr @"drop_count"
+  ret void
+}
+
+define i64 @"main"() {
+entry:
+  %"result" = alloca {i64, ptr, ptr}
+  %"data" = call ptr @"cy_type_object_owned_result_alloc"(ptr %"result", ptr @"layout")
+  %"data_addr" = ptrtoint ptr %"data" to i64
+  %"alignment_mod" = urem i64 %"data_addr", 64
+  store i64 5, ptr %"data"
+  store i64 777, ptr %"result"
+  %"actual_type_id" = load i64, ptr %"result"
+  call void @"cy_type_object_owned_result_destroy"(ptr %"result")
+  %"dropped" = load i64, ptr @"drop_count"
+  %"subtotal" = add i64 %"actual_type_id", %"dropped"
+  %"sum" = add i64 %"subtotal", %"alignment_mod"
+  ret i64 %"sum"
+}
+'''
+
+        linked = link_support_into_module(main_ir)
+        self.assertEqual(jit_execute(linked, "type_object_owned_result_helpers"), 782)
+
+    def test_type_object_owned_result_alloc_rejects_unsupported_layout_version(self):
+        main_ir = '''
+declare ptr @"cy_type_object_owned_result_alloc"(ptr, ptr)
+
+@"bad_layout" = constant {i64, i64, i64, i64, ptr} {i64 99, i64 777, i64 8, i64 8, ptr null}
+
+define i64 @"main"() {
+entry:
+  %"result" = alloca {i64, ptr, ptr}
+  store i64 123, ptr %"result"
+  %"data_field" = getelementptr inbounds {i64, ptr, ptr}, ptr %"result", i32 0, i32 1
+  store ptr @"bad_layout", ptr %"data_field"
+  %"layout_field" = getelementptr inbounds {i64, ptr, ptr}, ptr %"result", i32 0, i32 2
+  store ptr @"bad_layout", ptr %"layout_field"
+  %"data" = call ptr @"cy_type_object_owned_result_alloc"(ptr %"result", ptr @"bad_layout")
+  %"is_null" = icmp eq ptr %"data", null
+  %"actual_type_id" = load i64, ptr %"result"
+  %"stored_data" = load ptr, ptr %"data_field"
+  %"stored_layout" = load ptr, ptr %"layout_field"
+  %"data_cleared" = icmp eq ptr %"stored_data", null
+  %"layout_cleared" = icmp eq ptr %"stored_layout", null
+  %"null_score" = zext i1 %"is_null" to i64
+  %"data_score" = zext i1 %"data_cleared" to i64
+  %"layout_score" = zext i1 %"layout_cleared" to i64
+  %"score1" = add i64 %"null_score", %"data_score"
+  %"score2" = add i64 %"score1", %"layout_score"
+  %"score" = add i64 %"score2", %"actual_type_id"
+  ret i64 %"score"
+}
+'''
+
+        linked = link_support_into_module(main_ir)
+        self.assertEqual(jit_execute(linked, "type_object_owned_result_bad_layout_version"), 3)
+
+    def test_codegen_declares_type_object_owned_result_helpers(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                return 0
+        """)
+
+        self.assertIn('declare i8* @"cy_type_object_owned_result_alloc"', ir)
+        self.assertIn('declare void @"cy_type_object_owned_result_destroy"', ir)
 
     def _dependency_static_type_object_ir(self):
         main_ir = '''
@@ -1130,7 +1209,7 @@ entry:
                 def speak(self) -> int64:
                     return 3
 
-            def make(t: type[Speaker]) -> variant[Dog, Speaker]:
+            def make(t: type[Speaker]) -> variant[Dog]:
                 return t()
 
             def main() -> int64:
@@ -1155,19 +1234,17 @@ entry:
         self.assertRegex(
             ir,
             r'@"__cy_type_object_constructor_witness_Speaker_0_entries" = internal constant '
-            r'\[2 x \{i64, i64, i8\*\}\] \['
+            r'\[1 x \{i64, i64, i8\*\}\] \['
             r'\{i64, i64, i8\*\} \{i64 -?\d+, i64 0, i8\* bitcast '
-            r'\(void \(i64\*, i8\*, i64\)\* @"__cy_type_object_constructor_box_case_Dog_noargs" to i8\*\)\}, '
-            r'\{i64, i64, i8\*\} \{i64 -?\d+, i64 1, i8\* bitcast '
-            r'\(void \(i64\*, i8\*, i64\)\* @"__cy_type_object_constructor_box_case_Speaker_noargs" to i8\*\)\}\]',
+            r'\(void \(i64\*, i8\*, i64\)\* @"__cy_type_object_constructor_box_case_Dog_noargs" to i8\*\)\}\]',
         )
         self.assertIn('define void @"__cy_type_object_constructor_box_case_Dog_noargs"', ir)
         self.assertNotIn('define internal void @"__cy_type_object_constructor_box_case_Dog_noargs"', ir)
         self.assertRegex(
             ir,
             r'@"__cy_type_object_constructor_witness_Speaker_0" = internal constant '
-            r'\{i64, i64, i64, i64, i8\*\} \{i64 1, i64 \d+, i64 0, i64 2, i8\* bitcast '
-            r'\(\[2 x \{i64, i64, i8\*\}\]\* @"__cy_type_object_constructor_witness_Speaker_0_entries" to i8\*\)\}',
+            r'\{i64, i64, i64, i64, i8\*\} \{i64 1, i64 \d+, i64 0, i64 1, i8\* bitcast '
+            r'\(\[1 x \{i64, i64, i8\*\}\]\* @"__cy_type_object_constructor_witness_Speaker_0_entries" to i8\*\)\}',
         )
         self.assertIn('@"__cy_type_object_constructor_table_count" = internal constant i64 1', ir)
         self.assertIn('@"__cy_module_case_type_object_constructor_table_count" = constant i64 1', ir)
@@ -1192,6 +1269,103 @@ entry:
         )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "interface_type_object_dynamic_construct"), 3)
+
+    def test_interface_type_object_dynamic_construction_uses_keyword_constructor_table(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def make(t: type[Speaker]) -> variant[Dog]:
+                return t(value=41)
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                value = make(t)
+                if isinstance(value, Dog):
+                    return value.speak()
+                return 0
+        """)
+
+        self.assertIn("type_object_ctor_box_fn", ir)
+        self.assertIn("__cy_type_object_constructor_witness_Speaker_0", ir)
+        self.assertRegex(ir, r'bitcast i8\* %"type_object_dispatch_entry_constructor" to void \(i64\*, i8\*, i64, i64\)\*')
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "interface_type_object_dynamic_keyword_construct"), 42)
+
+    def test_interface_type_object_dynamic_construction_uses_single_case_default_constructor_table(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, value: int64 = 41):
+                    self.value = value
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def make(t: type[Speaker]) -> variant[Dog]:
+                return t()
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                value = make(t)
+                if isinstance(value, Dog):
+                    return value.speak()
+                return 0
+        """)
+
+        self.assertIn("type_object_ctor_box_fn", ir)
+        self.assertIn("__cy_type_object_constructor_witness_Speaker_0", ir)
+        self.assertRegex(ir, r'bitcast i8\* %"type_object_dispatch_entry_constructor" to void \(i64\*, i8\*, i64, i64\)\*')
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "interface_type_object_dynamic_default_construct"), 42)
+
+    def test_interface_type_object_dynamic_construction_uses_shared_literal_default_constructor_table(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, value: int64 = 40):
+                    self.value = value
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            class Cat:
+                def __init__(self, value: int64 = 40):
+                    self.value = value
+
+                def speak(self) -> int64:
+                    return self.value + 2
+
+            def make(t: type[Speaker]) -> variant[Cat, Dog]:
+                return t()
+
+            def main() -> int64:
+                t: type[Speaker] = Cat
+                value = make(t)
+                if isinstance(value, Cat):
+                    return value.speak()
+                return 0
+        """)
+
+        self.assertIn("type_object_ctor_box_fn", ir)
+        self.assertIn("__cy_type_object_constructor_witness_Speaker_0", ir)
+        self.assertRegex(ir, r'bitcast i8\* %"type_object_dispatch_entry_constructor" to void \(i64\*, i8\*, i64, i64\)\*')
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "interface_type_object_dynamic_shared_default_construct"), 42)
 
     def test_repeated_interface_type_object_constructors_share_boxed_helper_identity(self):
         module, ir = compile_source("""
@@ -1226,8 +1400,7 @@ entry:
             entry.boxed_constructor_helper_symbol
             for entry in collection.merged_constructor_tables[0].entries
         ]
-        self.assertIn("__cy_type_object_constructor_box_case_Dog_noargs", helpers)
-        self.assertIn("__cy_type_object_constructor_box_case_Speaker_noargs", helpers)
+        self.assertEqual(helpers, ["__cy_type_object_constructor_box_case_Dog_noargs"])
 
     def test_interface_abi_manifest_indexes_vref_static_and_constructor_tables(self):
         module, ir = compile_source("""
@@ -1257,7 +1430,7 @@ entry:
             def version_dyn(t: type[Versioned]) -> int64:
                 return t.version()
 
-            def make_dyn(t: type[Speaker]) -> variant[Dog, Speaker]:
+            def make_dyn(t: type[Speaker]) -> variant[Dog]:
                 return t()
 
             def main() -> int64:
@@ -1273,12 +1446,27 @@ entry:
         self.assertIn('@"__cy_module_case_vref_witness_descriptor_count" = constant i64 1', ir)
         self.assertIn('@"__cy_module_case_type_object_static_witness_table_count" = constant i64 1', ir)
         self.assertIn('@"__cy_module_case_type_object_constructor_table_count" = constant i64 1', ir)
+        self.assertIn('@"__cy_type_object_result_layout_count" = internal constant i64 1', ir)
+        self.assertIn('@"__cy_module_case_type_object_result_layout_count" = constant i64 1', ir)
+        self.assertRegex(
+            ir,
+            r'@"__cy_type_object_result_layout_case_Dog" = internal constant '
+            r'\{i64, i64, i64, i64, i8\*\} '
+            r'\{i64 1, i64 \d+, i64 8, i64 8, i8\* bitcast '
+            r'\(void \(i8\*\)\* @"__cy_type_object_result_drop_case_Dog" to i8\*\)\}',
+        )
+        self.assertRegex(
+            ir,
+            r'@"__cy_module_case_type_object_result_layouts" = constant '
+            r'\[1 x \{i64, i64, i64, i64, i8\*\}\*\] \['
+            r'\{i64, i64, i64, i64, i8\*\}\* @"__cy_type_object_result_layout_case_Dog"\]',
+        )
         self.assertRegex(
             ir,
             r'@"__cy_module_case_interface_abi_manifest" = constant '
             r'\{i64, i64, i64, i8\*, i64, i8\*, i64, i8\*\} '
             r'\{i64 1, i64 \d+, i64 1, i8\* bitcast '
-            r'\(\[1 x \{i64, i64, i64, i8\*\*, i8\*\*\}\*\]\* @"__cy_module_case_vref_witness_descriptors" to i8\*\), '
+            r'\(\[1 x \{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\*\]\* @"__cy_module_case_vref_witness_descriptors" to i8\*\), '
             r'i64 1, i8\* bitcast '
             r'\(\[1 x \{i64, i64, i64, i64, i8\*\}\*\]\* @"__cy_module_case_type_object_static_witness_tables" to i8\*\), '
             r'i64 1, i8\* bitcast '
@@ -1307,11 +1495,18 @@ entry:
         self.assertEqual(collection.vref_descriptors, ("__cy_vtable_Dog_as_Speaker_descriptor",))
         self.assertEqual(collection.static_tables, ("__cy_type_object_static_witness_Versioned_version_0",))
         self.assertEqual(collection.constructor_tables, ("__cy_type_object_constructor_witness_Speaker_0",))
+        self.assertEqual(collection.result_layouts, (
+            "__cy_type_object_result_layout_case_Dog",
+        ))
         self.assertEqual(collection.vref_descriptor_headers[0].slot_count, 1)
+        self.assertEqual(collection.vref_descriptor_headers[0].target_key_hash, abi_identity_hash("Speaker"))
         self.assertGreater(collection.vref_descriptor_headers[0].actual_type_id, 0)
+        self.assertEqual(collection.vref_descriptor_headers[0].abi_version, 3)
+        self.assertIsNotNone(collection.vref_descriptor_headers[0].vtable_handle_symbol)
+        self.assertIsNotNone(collection.vref_descriptor_headers[0].vtable_handle_external_pointer_ir)
         self.assertEqual(collection.static_table_headers[0].entry_count, 1)
         self.assertGreater(collection.static_table_headers[0].member_key_hash, 0)
-        self.assertEqual(collection.constructor_table_headers[0].entry_count, 2)
+        self.assertEqual(collection.constructor_table_headers[0].entry_count, 1)
         self.assertEqual(collection.constructor_table_headers[0].member_key_hash, 0)
         self.assertEqual(len(collection.merged_static_tables), 1)
         self.assertEqual(
@@ -1328,21 +1523,42 @@ entry:
             collection.merged_constructor_tables[0].target_key_hash,
             collection.constructor_table_headers[0].target_key_hash,
         )
-        self.assertEqual(len(collection.merged_constructor_tables[0].entries), 2)
+        self.assertEqual(len(collection.merged_constructor_tables[0].entries), 1)
         self.assertEqual(len(collection.static_entries), 1)
         self.assertTrue(collection.static_entries[0].function_symbol.startswith("Dog__version"))
-        self.assertEqual(len(collection.constructor_entries), 2)
+        self.assertEqual(len(collection.constructor_entries), 1)
         constructor_symbols = [
             entry.boxed_constructor_helper_symbol
             for entry in collection.constructor_entries
         ]
         self.assertTrue(constructor_symbols[0].startswith("__cy_type_object_constructor_box_"))
         self.assertEqual(constructor_symbols[0], "__cy_type_object_constructor_box_case_Dog_noargs")
-        self.assertTrue(constructor_symbols[1].startswith("__cy_type_object_constructor_box_"))
-        self.assertEqual(constructor_symbols[1], "__cy_type_object_constructor_box_case_Speaker_noargs")
         self.assertEqual(
             [entry.result_index for entry in collection.constructor_entries],
-            [0, 1],
+            [0],
+        )
+        self.assertEqual(
+            [
+                (layout.size, layout.align, layout.drop_helper_symbol)
+                for layout in collection.result_layout_headers
+            ],
+            [
+                (8, 8, "__cy_type_object_result_drop_case_Dog"),
+            ],
+        )
+        self.assertEqual(
+            [
+                (layout.size, layout.align, layout.drop_helper_symbol, layout.symbols)
+                for layout in collection.merged_result_layouts
+            ],
+            [
+                (
+                    8,
+                    8,
+                    "__cy_type_object_result_drop_case_Dog",
+                    ("__cy_type_object_result_layout_case_Dog",),
+                ),
+            ],
         )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "interface_abi_manifest_combined"), 11)

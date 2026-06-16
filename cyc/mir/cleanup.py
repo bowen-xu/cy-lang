@@ -73,6 +73,39 @@ class CleanupLoweringMixin:
                 self._emit_iterator_free(var_name, metadata)
             elif kind == "dict_view":
                 self._emit_dict_view_free(var_name, metadata)
+            elif kind == "type_object_owned_result":
+                self._emit_type_object_owned_result_free(var_name)
+
+    def _cleanup_range_has_effect(self, start: int, end: int) -> bool:
+        cleanup_vars = getattr(self, "_cleanup_vars", [])
+        end = min(end, len(cleanup_vars))
+        if end <= start:
+            return False
+        return any(
+            self._cleanup_entry_has_effect(kind, var_name, metadata)
+            for kind, var_name, metadata in cleanup_vars[start:end]
+        )
+
+    def _cleanup_entry_has_effect(self, kind: str, var_name: str, metadata) -> bool:
+        alloc = self._alloc_for_name(var_name)
+        if self._cleanup_owner_moved(kind, alloc):
+            return False
+        if kind == "class":
+            cls_name = metadata
+            if cls_name is None:
+                return False
+            return f"{cls_name}____del__" in self._class_methods.get(cls_name, set())
+        return kind in {
+            "variant",
+            "tuple",
+            "list",
+            "dict",
+            "set",
+            "callable",
+            "iterator",
+            "dict_view",
+            "type_object_owned_result",
+        }
 
     def _cleanup_owner_moved(self, kind: str, alloc) -> bool:
         if alloc is None:
@@ -199,6 +232,15 @@ class CleanupLoweringMixin:
             rhs=MirOperand(kind="const", value={"variant_type": variant_type}),
         ))
 
+    def _emit_type_object_owned_result_free(self, var_name: str) -> None:
+        alloc = self._alloc_for_name(var_name)
+        if not alloc:
+            return
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.TYPE_OBJECT_OWNED_RESULT_DESTROY,
+            lhs=MirOperand(kind="var", value=alloc),
+        ))
+
     def _emit_tuple_destructor(self, var_name: str, tuple_type: HirTupleType) -> None:
         alloc = self._alloc_for_name(var_name)
         if not alloc:
@@ -261,6 +303,14 @@ class CleanupLoweringMixin:
         if self._is_dict_view_type(typ):
             self._cleanup_vars.append(("dict_view", name, typ))
 
+    def _register_owned_type_object_result(self, name: str, typ) -> None:
+        if self._is_type_object_owned_result_type(typ):
+            self._cleanup_vars.append(("type_object_owned_result", name, None))
+
+    def _is_type_object_owned_result_type(self, typ) -> bool:
+        typ = self._canonical_type(typ)
+        return isinstance(typ, HirUnresolvedType) and typ.name == "__cy_type_object_owned_result"
+
     def _variant_has_class_value_member(self, typ) -> bool:
         typ = self._canonical_type(typ)
         if not isinstance(typ, HirVariantType):
@@ -285,6 +335,8 @@ class CleanupLoweringMixin:
         if isinstance(typ, HirUnresolvedType) and typ.name in self._class_fields:
             return True
         if isinstance(typ, (HirListType, HirDictType, HirSetType, HirFuncType)):
+            return True
+        if self._is_type_object_owned_result_type(typ):
             return True
         if isinstance(typ, HirTupleType):
             return any(self._type_needs_cleanup(element) for element in typ.elements)

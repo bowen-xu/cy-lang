@@ -200,6 +200,10 @@ class IteratorLoopLoweringMixin:
             stop_type_id=self._exception_type_id("StopIteration"),
         )
         unmatched_unwind = self._active_zero_cost_unwind_label()
+        if unmatched_unwind is not None:
+            unmatched_unwind = self._zero_cost_scope_cleanup_rethrow_unwind_label(unmatched_unwind)
+        elif self._zero_cost_function_needs_cleanup():
+            unmatched_unwind = self._zero_cost_function_cleanup_unwind_label(force=True)
         with self._zero_cost_eh_region(layout.region):
             self._emit_zero_cost_iterator_next_call(
                 iter_obj,
@@ -300,6 +304,21 @@ class IteratorLoopLoweringMixin:
         check_after: bool,
     ) -> None:
         if self._is_vref_type(obj_var.type):
+            if self._iterator_vref_call_uses_clean_abi(method):
+                if self._emit_clean_vref_iterator_method_invoke(obj_var, method, args, result):
+                    return
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.VREF_CALL,
+                    dest=result,
+                    lhs=MirOperand(kind="var", value=obj_var),
+                    rhs=MirOperand(kind="const", value={
+                        "method": method,
+                        "args": args,
+                        "target_type": self._canonical_type(obj_var.type).inner,
+                        "vref_abi": "clean",
+                    }),
+                ))
+                return
             meta = {"method": method, "args": args}
             if exc_state is not None:
                 meta["exception_state"] = exc_state
@@ -323,9 +342,61 @@ class IteratorLoopLoweringMixin:
             args=lowered_args,
             dest=result,
             return_type=result.type,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_exception_abi),
         )
         if check_after and uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
+
+    def _iterator_vref_call_uses_clean_abi(self, method) -> bool:
+        if not self._uses_zero_cost_exceptions():
+            return False
+        return not self._should_use_exception_abi_for_call(method, self._mangle_method_name(method))
+
+    def _emit_clean_vref_iterator_method_invoke(
+        self,
+        obj_var: MirVar,
+        method,
+        args: list[MirVar],
+        result: MirVar,
+    ) -> bool:
+        active_unwind_label = self._active_zero_cost_unwind_label()
+        if active_unwind_label is not None:
+            active_unwind_label = self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
+        cleanup_unwind_label = None
+        if active_unwind_label is None and self._zero_cost_function_needs_cleanup():
+            cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)
+        unwind_label = active_unwind_label or cleanup_unwind_label
+        if unwind_label is None:
+            return False
+        target_type = self._canonical_type(obj_var.type).inner
+        raw_obj = self._current_func.new_var("vref_obj")
+        raw_obj.type = HirUrefType()
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.VREF_CALL,
+            dest=raw_obj,
+            lhs=MirOperand(kind="var", value=obj_var),
+            rhs=MirOperand(kind="const", value={"extract_raw_object": True}),
+        ))
+        fn_var = self._current_func.new_var("vref_fn")
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.VREF_CALL,
+            dest=fn_var,
+            lhs=MirOperand(kind="var", value=obj_var),
+            rhs=MirOperand(kind="const", value={
+                "extract_method_ptr": True,
+                "method": method,
+                "target_type": target_type,
+                "vref_abi": "clean",
+            }),
+        ))
+        self._emit_zero_cost_invoke_call(
+            callee=MirOperand(kind="var", value=fn_var),
+            args=[raw_obj, *args],
+            dest=result,
+            return_type=result.type,
+            unwind_label=unwind_label,
+        )
+        return True
 
     def _iterator_next_value_type(self, next_method):
         return self._canonical_type(next_method.return_type) if next_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)

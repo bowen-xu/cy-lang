@@ -16,6 +16,10 @@ from cyc.eh_abi import (
 )
 from cyc.grounding.grounding_space import all_grounded_functions
 from cyc.codegen.inline_builtins import is_supported_inline_primitive
+from cyc.vref_abi import (
+    TYPE_OBJECT_OWNED_RESULT_ALLOC_SYMBOL,
+    TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL,
+)
 
 
 class ExternDeclCodegenMixin:
@@ -65,6 +69,22 @@ class ExternDeclCodegenMixin:
         ll.Function(self._llvm_module, ll.FunctionType(ll.PointerType(self._int64), [self._int64]), "malloc")
         ll.Function(self._llvm_module, ll.FunctionType(ll.PointerType(self._int8), [self._int64, self._int64]), "cy_alloc")
         ll.Function(self._llvm_module, ll.FunctionType(self._void, [ll.PointerType(self._int8)]), "cy_dealloc")
+        ll.Function(
+            self._llvm_module,
+            ll.FunctionType(
+                ll.PointerType(self._int8),
+                [
+                    ll.PointerType(self._type_object_owned_result_type),
+                    ll.PointerType(self._type_object_result_layout_descriptor_type),
+                ],
+            ),
+            TYPE_OBJECT_OWNED_RESULT_ALLOC_SYMBOL,
+        )
+        ll.Function(
+            self._llvm_module,
+            ll.FunctionType(self._void, [ll.PointerType(self._type_object_owned_result_type)]),
+            TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL,
+        )
 
     def _declare_list_externs(self) -> None:
         ll.Function(self._llvm_module, ll.FunctionType(ll.PointerType(self._int8), [self._int64]), "cy_list_create")

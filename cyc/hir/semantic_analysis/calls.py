@@ -169,6 +169,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         completed: list[HirExpression] = []
         used_kwargs: set[str] = set()
         source_name = func.source_name or func.name
+        source_label = self._interface_callable_label(func)
         for index, arg in enumerate(call.args):
             param = params[index]
             if param.name in call.kwargs:
@@ -179,6 +180,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                 generic_params=generic_params,
                 closed_interface=closed_interface,
                 source_name=source_name,
+                source_label=source_label,
             ))
 
         for param in params[len(call.args):]:
@@ -189,6 +191,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                     generic_params=generic_params,
                     closed_interface=closed_interface,
                     source_name=source_name,
+                    source_label=source_label,
                 ))
                 used_kwargs.add(param.name)
             elif param.default is not None:
@@ -198,6 +201,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                     generic_params=generic_params,
                     closed_interface=closed_interface,
                     source_name=source_name,
+                    source_label=source_label,
                 ))
             else:
                 break
@@ -219,6 +223,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         generic_params: list[HirGenericParam] | None,
         closed_interface: bool,
         source_name: str,
+        source_label: str,
     ) -> HirExpression:
         if closed_interface:
             return self._coerce_closed_interface_argument_for_param(
@@ -226,6 +231,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                 param,
                 generic_params=generic_params,
                 source_name=source_name,
+                source_label=source_label,
             )
         return self._coerce_argument_for_param(arg, param, generic_params=generic_params)
 
@@ -241,7 +247,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             if reason is not None:
                 source_name = func.source_name or func.name
                 raise self._type_error_cls(
-                    f"Interface method {source_name} parameter {param.name} has closed ABI type {expected}; "
+                    f"{self._interface_callable_label(func)} {source_name} parameter {param.name} has closed ABI type {expected}; "
                     f"cannot pass {actual}: {reason}"
                 )
             if isinstance(expected, HirVariantType) and (
@@ -257,6 +263,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         *,
         generic_params: list[HirGenericParam] | None = None,
         source_name: str,
+        source_label: str,
     ) -> HirExpression:
         if not param.type_annotation or not arg.resolved_type:
             return arg
@@ -274,14 +281,14 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         if isinstance(param_type, HirVariantType):
             reason = self._closed_interface_value_mismatch(param_type, arg.resolved_type)
             if reason is not None:
-                self._raise_closed_interface_arg_error(source_name, param, param_type, arg.resolved_type, reason)
+                self._raise_closed_interface_arg_error(source_label, source_name, param, param_type, arg.resolved_type, reason)
             if isinstance(arg, HirVariantConsExpr) or not isinstance(self._resolve_type(arg.resolved_type), HirVariantType):
                 arg = self._box_closed_interface_variant_expr(param_type, arg)
         else:
             arg = self._coerce_argument_expr(arg, param_type)
             reason = self._closed_interface_value_mismatch(param_type, arg.resolved_type)
             if reason is not None:
-                self._raise_closed_interface_arg_error(source_name, param, param_type, arg.resolved_type, reason)
+                self._raise_closed_interface_arg_error(source_label, source_name, param, param_type, arg.resolved_type, reason)
 
         self._check_function_value_runtime_escape(param_type, arg, context="argument")
         self._check_assignable(param_type, arg.resolved_type)
@@ -289,6 +296,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
 
     def _raise_closed_interface_arg_error(
         self,
+        source_label: str,
         source_name: str,
         param: HirParam,
         expected: HirType,
@@ -296,9 +304,14 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         reason: str,
     ) -> None:
         raise self._type_error_cls(
-            f"Interface method {source_name} parameter {param.name} has closed ABI type {expected}; "
+            f"{source_label} {source_name} parameter {param.name} has closed ABI type {expected}; "
             f"cannot pass {actual}: {reason}"
         )
+
+    def _interface_callable_label(self, func: HirFunction | None) -> str:
+        if func is not None and getattr(func, "_interface_context", None) == "module function":
+            return "Interface function"
+        return "Interface method"
 
     def _box_closed_interface_variant_expr(self, expected: HirVariantType, arg: HirExpression) -> HirExpression:
         arg = self._box_variant_expr(expected, arg)

@@ -46,6 +46,7 @@ class ClassAssignLoweringMixin:
             args=args,
             dest=call_var,
             return_type=None,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(assign_func, uses_exception_abi),
         )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()

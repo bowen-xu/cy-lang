@@ -280,7 +280,15 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
     ) -> bool:
         if unwind_label is None:
             catch_cleanup_label = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
-            unwind_label = catch_cleanup_label or self._active_zero_cost_unwind_label()
+            if catch_cleanup_label is not None:
+                unwind_label = catch_cleanup_label
+            else:
+                active_unwind_label = self._active_zero_cost_unwind_label()
+                if active_unwind_label is not None:
+                    if getattr(self, "_active_zero_cost_region_handles_scope_cleanup", lambda: False)():
+                        unwind_label = active_unwind_label
+                    else:
+                        unwind_label = self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
         if unwind_label is None and may_unwind_for_cleanup:
             unwind_label = self._zero_cost_function_cleanup_unwind_label()
         if unwind_label is None:
@@ -311,11 +319,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             return False
         if getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)() is not None:
             return False
-        has_function_cleanup = bool(getattr(self, "_cleanup_vars", None))
-        has_constructor_cleanup = bool(
-            getattr(self, "_constructor_cleanup_has_initialized_fields", lambda: False)()
-        )
-        if not has_function_cleanup and not has_constructor_cleanup:
+        if not self._zero_cost_function_needs_cleanup():
             return False
         return self._function_may_unwind_in_zero_cost_context(resolved_func, set())
 
@@ -326,6 +330,4 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             return False
         if getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)() is not None:
             return False
-        return bool(getattr(self, "_cleanup_vars", None)) or bool(
-            getattr(self, "_constructor_cleanup_has_initialized_fields", lambda: False)()
-        )
+        return self._zero_cost_function_needs_cleanup()

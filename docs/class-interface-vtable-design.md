@@ -1,5 +1,11 @@
 # Class-as-Protocol 与 vref vtable 设计草案
 
+> **已被新设计取代。** 当前实现和语言文档以
+> [`interface-closed-abi-design.md`](interface-closed-abi-design.md) 与
+> [`grammar.md`](grammar.md) 为准：普通 `...` 方法不再隐式声明 vtable
+> slot，只有显式 `@interface + ...` 或带函数体的 `@interface` instance
+> method 才进入 `vref[T]` 的 instance interface surface。
+
 本文记录一个替代现有 `protocol` 关键字的设计方向：完全舍弃独立 `protocol` 声明，让 `class` 同时承担名义类型、对象布局和接口表面的定义。`vref[T]` 的动态派发仍以 `T` 的接口表面为准；`...` 方法用于声明 vtable slot。
 
 这是一份设计草案，不表示当前实现已经采用该模型。

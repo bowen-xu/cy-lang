@@ -16,8 +16,11 @@ from contextlib import suppress
 from cyc.compiler import compile_file
 from cyc.interface_abi import (
     collect_interface_abi_manifests,
+    materialize_linked_vref_witness_lookup_index,
     materialize_linked_type_object_constructor_tables,
+    materialize_linked_type_object_result_layout_index,
     materialize_linked_type_object_static_tables,
+    skipped_linked_type_object_constructor_entries,
 )
 from cyc.optimization import assert_no_inline_primitive_calls, optimize_ir, parse_optimization_level
 from cyc.profiler import NULL_COMPILER_PROFILER
@@ -58,17 +61,44 @@ def link_support_into_module(
             vref_count=interface_abi.vref_count,
             static_count=interface_abi.static_count,
             constructor_count=interface_abi.constructor_count,
+            result_layout_count=len(interface_abi.result_layouts),
+            merged_vref_count=len(interface_abi.merged_vref_descriptors),
+            merged_result_layout_count=len(interface_abi.merged_result_layouts),
             merged_static_count=len(interface_abi.merged_static_tables),
             merged_constructor_count=len(interface_abi.merged_constructor_tables),
             dependency_ir_count=len(dependency_irs),
             linkable_abi_ir_count=len(linkable_abi_irs),
             abi_only_ir_count=len(abi_only_irs),
         )
-        if dependency_irs or linkable_abi_irs:
+        main_interface_abi = None
+        if dependency_irs or linkable_abi_irs or abi_only_irs:
             main_interface_abi = collect_interface_abi_manifests([main_ir])
+            skipped_constructor_entries = skipped_linked_type_object_constructor_entries(
+                main_collection=main_interface_abi,
+                linkable_collection=interface_abi,
+            )
+            if skipped_constructor_entries:
+                profiler.event(
+                    "support.interface_abi.skipped_constructor_entries",
+                    skipped_count=len(skipped_constructor_entries),
+                    entries=skipped_constructor_entries,
+                )
+        if dependency_irs or linkable_abi_irs:
+            if main_interface_abi is None:
+                main_interface_abi = collect_interface_abi_manifests([main_ir])
             linkable_interface_abi = collect_interface_abi_manifests([main_ir, *dependency_irs, *linkable_abi_irs])
             materialized_main_ir = materialize_linked_type_object_static_tables(
                 main_ir,
+                main_collection=main_interface_abi,
+                linkable_collection=linkable_interface_abi,
+            )
+            materialized_main_ir = materialize_linked_vref_witness_lookup_index(
+                materialized_main_ir,
+                main_collection=main_interface_abi,
+                linkable_collection=linkable_interface_abi,
+            )
+            materialized_main_ir = materialize_linked_type_object_result_layout_index(
+                materialized_main_ir,
                 main_collection=main_interface_abi,
                 linkable_collection=linkable_interface_abi,
             )
@@ -80,6 +110,7 @@ def link_support_into_module(
             if materialized_main_ir != main_ir:
                 profiler.event(
                     "support.interface_abi.materialized_type_object_tables",
+                    merged_result_layout_count=len(linkable_interface_abi.merged_result_layouts),
                     merged_static_count=len(linkable_interface_abi.merged_static_tables),
                     merged_constructor_count=len(linkable_interface_abi.merged_constructor_tables),
                 )

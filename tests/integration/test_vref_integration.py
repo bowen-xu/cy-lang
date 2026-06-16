@@ -5,6 +5,7 @@ import unittest
 
 from cyc.hir.modules import ModuleLoadError
 from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirReturn, HirVrefType
+from cyc.compiler import CompileError
 from cyc.hir.class_layout import class_base_field_offset, is_interface_only_class
 from cyc.support import emit_object, execute_linked_ir, jit_execute, link_exe, link_support_into_module, reset_jit_state
 from tests.integration.ref_model_helpers import compile_source, function, ir_block, ir_function
@@ -194,31 +195,36 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertIn("__cy_vtable_Impl_as_NarrowCounter", ir)
         self.assertIn("__cy_vtable_Counter_as_Counter_descriptor", ir)
         self.assertIn("__cy_vtable_Impl_as_NarrowCounter_descriptor", ir)
+        self.assertIn('@"__cy_vref_witness_lookup_entry_count" = internal constant i64 2', ir)
         self.assertIn('@"__cy_vref_witness_descriptor_count" = internal constant i64 2', ir)
         self.assertIn('@"__cy_module_case_vref_witness_descriptor_count" = constant i64 2', ir)
         self.assertRegex(
             ir,
-            r'@"__cy_vref_witness_descriptors" = internal constant \[2 x \{i64, i64, i64, i8\*\*, i8\*\*\}\*\] \['
-            r'\{i64, i64, i64, i8\*\*, i8\*\*\}\* @"__cy_vtable_Counter_as_Counter_descriptor", '
-            r'\{i64, i64, i64, i8\*\*, i8\*\*\}\* @"__cy_vtable_Impl_as_NarrowCounter_descriptor"\]',
+            r'@"__cy_vref_witness_descriptors" = internal constant '
+            r'\[2 x \{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\*\] \['
+            r'\{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\* @"__cy_vtable_Counter_as_Counter_descriptor", '
+            r'\{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\* @"__cy_vtable_Impl_as_NarrowCounter_descriptor"\]',
         )
         self.assertRegex(
             ir,
-            r'@"__cy_module_case_vref_witness_descriptors" = constant \[2 x \{i64, i64, i64, i8\*\*, i8\*\*\}\*\] \['
-            r'\{i64, i64, i64, i8\*\*, i8\*\*\}\* @"__cy_vtable_Counter_as_Counter_descriptor", '
-            r'\{i64, i64, i64, i8\*\*, i8\*\*\}\* @"__cy_vtable_Impl_as_NarrowCounter_descriptor"\]',
+            r'@"__cy_module_case_vref_witness_descriptors" = constant '
+            r'\[2 x \{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\*\] \['
+            r'\{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\* @"__cy_vtable_Counter_as_Counter_descriptor", '
+            r'\{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\* @"__cy_vtable_Impl_as_NarrowCounter_descriptor"\]',
         )
         self.assertRegex(
             ir,
             r'@"__cy_module_case_interface_abi_manifest" = constant '
             r'\{i64, i64, i64, i8\*, i64, i8\*, i64, i8\*\} '
             r'\{i64 1, i64 \d+, i64 2, i8\* bitcast '
-            r'\(\[2 x \{i64, i64, i64, i8\*\*, i8\*\*\}\*\]\* @"__cy_module_case_vref_witness_descriptors" to i8\*\), '
+            r'\(\[2 x \{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\*\]\* @"__cy_module_case_vref_witness_descriptors" to i8\*\), '
             r'i64 0, i8\* null, i64 0, i8\* null\}',
         )
         self.assertRegex(
             ir,
-            r'@"__cy_vtable_Counter_as_Counter_descriptor" = internal constant \{i64, i64, i64, i8\*\*, i8\*\*\} \{i64 1, i64 1, i64 -?\d+,',
+            r'@"__cy_vtable_Counter_as_Counter_descriptor" = internal constant '
+            r'\{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\} '
+            r'\{i64 3, i64 \d+, i64 1, i64 -?\d+,',
         )
         counter_add_ir = ir_function(ir, "Counter__add")
         caller_ir = ir_function(ir, "interface_default_arguments")
@@ -228,6 +234,97 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", caller_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "interface_default_arguments"), 86)
+
+    def test_interface_default_argument_implementation_requires_closed_extra_parameters(self):
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Impl does not implement hard interface requirement\\(s\\) run",
+        ):
+            compile_source("""
+                class Runner(Protocol):
+                    @interface
+                    def run(self) -> int64: ...
+
+                class Impl:
+                    def __init__(self):
+                        pass
+
+                    def run(self, mode: int64 | str = 0) -> int64:
+                        return 42
+
+                def main() -> int64:
+                    impl = Impl()
+                    return vref[Runner](impl).run()
+            """)
+
+        module, ir = compile_source("""
+            class Runner:
+                @interface
+                def run(self) -> int64: ...
+
+            class Impl:
+                def __init__(self):
+                    pass
+
+                def run(self, mode: int64 | str = 0) -> int64:
+                    return 42
+
+            def main() -> int64:
+                impl = Impl()
+                item: vref[Runner] = vref[Runner](impl)
+                return 0
+        """)
+
+        self.assertIsNotNone(function(module, "main"))
+        self.assertIn("__cy_unimplemented_Impl_as_Runner_run", ir)
+        self.assertNotIn("__cy_vref_wrap_Impl_as_Impl_run", ir)
+
+    def test_interface_extra_default_argument_closes_actual_associated_type(self):
+        module, ir = compile_source("""
+            class Runner:
+                @interface
+                def run(self) -> int64: ...
+
+            class Impl:
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def run(self, mode: Item = 41) -> int64:
+                    return mode + 1
+
+            def actual_associated_extra_default() -> int64:
+                impl = Impl()
+                return vref[Runner](impl).run()
+
+            def main() -> int64:
+                return actual_associated_extra_default()
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_Runner", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "actual_associated_extra_default"), 42)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign int64 to str"):
+            compile_source("""
+                class Runner:
+                    @interface
+                    def run(self) -> int64: ...
+
+                class Impl:
+                    type Item = str
+
+                    def __init__(self):
+                        pass
+
+                    def run(self, mode: Item = 41) -> int64:
+                        return len(mode)
+
+                def main() -> int64:
+                    impl = Impl()
+                    return vref[Runner](impl).run()
+            """)
 
     def test_direct_class_ellipsis_method_lowers_to_trap(self):
         module, ir = compile_source("""
@@ -624,7 +721,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 def speak(self) -> int64:
                     return self.value + 2
 
-            def make(t: type[Speaker]) -> variant[Cat, Dog, Speaker]:
+            def make(t: type[Speaker]) -> variant[Cat, Dog]:
                 return t()
 
             def main() -> int64:
@@ -674,6 +771,280 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertNotIn("StrBox_ctor", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 7)
+
+    def test_interface_type_object_construction_can_feed_owned_vref_view(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def speak(self) -> int64:
+                    return 42
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                item = vref[Speaker](t())
+                return item.speak()
+        """)
+
+        self.assertIn("cy_type_object_owned_result_alloc", ir)
+        self.assertIn("cy_type_object_owned_result_destroy", ir)
+        self.assertIn("__cy_vref_witness_lookup_entries", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+    def test_interface_type_object_owned_vref_view_supports_clean_constructor_args(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                item = vref[Speaker](t(41))
+                return item.speak()
+        """)
+
+        self.assertIn("cy_type_object_owned_result_alloc", ir)
+        self.assertIn("cy_type_object_owned_result_destroy", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+    def test_interface_type_object_owned_vref_view_supports_keyword_constructor_args(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                item = vref[Speaker](t(value=41))
+                return item.speak()
+        """)
+
+        self.assertIn("cy_type_object_owned_result_alloc", ir)
+        self.assertIn("cy_type_object_owned_result_destroy", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+    def test_interface_type_object_owned_vref_view_supports_single_case_default_constructor_arg(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, value: int64 = 41):
+                    self.value = value
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                item = vref[Speaker](t())
+                return item.speak()
+        """)
+
+        self.assertIn("cy_type_object_owned_result_alloc", ir)
+        self.assertIn("cy_type_object_owned_result_destroy", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+    def test_interface_type_object_owned_vref_view_supports_shared_literal_default_constructor_arg(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, value: int64 = 40):
+                    self.value = value
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            class Cat:
+                def __init__(self, value: int64 = 40):
+                    self.value = value
+
+                def speak(self) -> int64:
+                    return self.value + 2
+
+            def choose(flag: bool) -> type[Speaker]:
+                selected: type[Speaker] = Dog
+                if flag:
+                    selected = Cat
+                return selected
+
+            def main() -> int64:
+                t = choose(True)
+                item = vref[Speaker](t())
+                return item.speak()
+        """)
+
+        self.assertIn("cy_type_object_owned_result_alloc", ir)
+        self.assertIn("cy_type_object_owned_result_destroy", ir)
+        self.assertIn("type_object_ctor_box_fn", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+    def test_interface_type_object_owned_vref_rejects_multi_actual_nonliteral_default_constructor_arg(self):
+        with self.assertRaisesRegex(
+            CompileError,
+            "multi-actual default arguments are supported only when every default is the same literal",
+        ):
+            compile_source("""
+                class Speaker:
+                    @interface
+                    def speak(self) -> int64: ...
+
+                class Dog:
+                    def __init__(self, value: int64 = 40 + 0):
+                        self.value = value
+
+                    def speak(self) -> int64:
+                        return self.value + 1
+
+                class Cat:
+                    def __init__(self, value: int64 = 40 + 0):
+                        self.value = value
+
+                    def speak(self) -> int64:
+                        return self.value + 2
+
+                def choose(flag: bool) -> type[Speaker]:
+                    selected: type[Speaker] = Dog
+                    if flag:
+                        selected = Cat
+                    return selected
+
+                def main() -> int64:
+                    t = choose(True)
+                    item = vref[Speaker](t())
+                    return item.speak()
+            """)
+
+    def test_interface_type_object_owned_vref_supports_throwing_constructor_success_path(self):
+        module, ir = compile_source("""
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, fail: bool):
+                    if fail:
+                        raise ValueError("bad dog")
+                    self.value = 41
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                try:
+                    item = vref[Speaker](t(False))
+                    return item.speak()
+                except ValueError:
+                    return 0
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn('invoke void %"type_object_ctor_box_fn"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(execute_linked_ir(linked, "owned_result_vref_throwing_ctor_success"), 42)
+
+    def test_interface_type_object_owned_vref_cleans_uninitialized_result_when_constructor_raises(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, fail: bool):
+                    if fail:
+                        raise ValueError("bad dog")
+                    self.value = 41
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+                def speak(self) -> int64:
+                    return self.value + 1
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                try:
+                    item = vref[Speaker](t(True))
+                    return item.speak()
+                except ValueError:
+                    return destroyed
+                return 100
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertIn('invoke void %"type_object_ctor_box_fn"', main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(execute_linked_ir(linked, "owned_result_vref_throwing_ctor_cleanup"), 0)
+
+    def test_interface_type_object_owned_vref_cleans_hidden_result_when_method_raises(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
+
+            class Speaker:
+                @interface
+                def fail(self) -> int64: ...
+
+            class Dog:
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+                def fail(self) -> int64:
+                    raise ValueError("boom")
+
+            def main() -> int64:
+                t: type[Speaker] = Dog
+                try:
+                    vref[Speaker](t(41)).fail()
+                    return 100
+                except ValueError:
+                    return destroyed
+                return 0
+        """)
+
+        main_ir = ir[ir.index('define i64 @"main"'):]
+        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
+        self.assertIn("cy_type_object_owned_result_destroy", cleanup_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(execute_linked_ir(linked, "owned_result_vref_cleanup"), 1)
 
     def test_hard_protocol_type_object_dynamic_construction_uses_concrete_cases(self):
         module, ir = compile_source("""
@@ -734,6 +1105,25 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "main"), 12)
 
     def test_const_receiver_participates_in_interface_slot_key(self):
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "class Inspectable interface method label overload must be marked @overload",
+        ):
+            compile_source("""
+                class Inspectable:
+                    @const
+                    @interface
+                    def label(self) -> int64:
+                        return 1
+
+                    @interface
+                    def label(self) -> int64:
+                        return 2
+
+                def main() -> int64:
+                    return 0
+            """)
+
         module, ir = compile_source("""
             class Inspectable:
                 def __init__(self):
@@ -764,6 +1154,55 @@ class VrefIntegrationTests(unittest.TestCase):
         )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "const_receiver_slot_key"), 15)
+
+    def test_hard_protocol_const_interface_requirement_matches_const_method(self):
+        module, ir = compile_source("""
+            class Readable(Protocol):
+                @const
+                @interface
+                def value(self) -> int64: ...
+
+            class Box(Readable):
+                def __init__(self):
+                    self.x = 42
+
+                @const
+                def value(self) -> int64:
+                    return self.x
+
+            def hard_protocol_const_requirement() -> int64:
+                box = Box()
+                return vref[Readable](box).value()
+
+            def main() -> int64:
+                return hard_protocol_const_requirement()
+        """)
+
+        self.assertIn("__cy_vtable_Box_as_Readable", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "hard_protocol_const_requirement"), 42)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "class Box has unimplemented hard protocol requirement\\(s\\) for constructor call: value",
+        ):
+            compile_source("""
+                class Readable(Protocol):
+                    @const
+                    @interface
+                    def value(self) -> int64: ...
+
+                class Box(Readable):
+                    def __init__(self):
+                        self.x = 42
+
+                    def value(self) -> int64:
+                        return self.x
+
+                def main() -> int64:
+                    box = Box()
+                    return vref[Readable](box).value()
+            """)
 
     def test_interface_surface_uses_base_order_and_appends_derived_overloads(self):
         module, ir = compile_source("""
@@ -852,6 +1291,111 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertNotIn("__cy_vtable_Tool_as_Versioned", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_protocol_static_default_argument"), 86)
+
+    def test_hard_protocol_static_default_argument_uses_target_binding(self):
+        module, ir = compile_source("""
+            class Factory(Protocol):
+                type Item
+
+                @staticmethod
+                @interface
+                def make(x: Item = 41) -> int64: ...
+
+            class Impl:
+                type Item = int64
+
+                @staticmethod
+                def make(x: int64 = 41) -> int64:
+                    return x + 1
+
+                def __init__(self):
+                    pass
+
+            def hard_static_associated_default_argument() -> int64:
+                impl = Impl()
+                dyn = vref[Factory[Item = int64]](impl)
+                return Impl.make()
+
+            def main() -> int64:
+                return hard_static_associated_default_argument()
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_Factory__Item_int64", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "hard_static_associated_default_argument"), 42)
+
+        module, ir = compile_source("""
+            class Factory[T](Protocol):
+                @staticmethod
+                @interface
+                def make(x: T = 41) -> int64: ...
+
+            class Impl:
+                @staticmethod
+                def make(x: int64 = 41) -> int64:
+                    return x + 1
+
+                def __init__(self):
+                    pass
+
+            def hard_static_generic_default_argument() -> int64:
+                impl = Impl()
+                dyn = vref[Factory[int64]](impl)
+                return Impl.make()
+
+            def main() -> int64:
+                return hard_static_generic_default_argument()
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_Factory__int64", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "hard_static_generic_default_argument"), 42)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign int64 to str"):
+            compile_source("""
+                class Factory(Protocol):
+                    type Item
+
+                    @staticmethod
+                    @interface
+                    def make(x: Item = 41) -> int64: ...
+
+                class Impl:
+                    type Item = str
+
+                    @staticmethod
+                    def make(x: str = "ok") -> int64:
+                        return len(x)
+
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    impl = Impl()
+                    dyn = vref[Factory[Item = str]](impl)
+                    return 0
+            """)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign int64 to str"):
+            compile_source("""
+                class Factory[T](Protocol):
+                    @staticmethod
+                    @interface
+                    def make(x: T = 41) -> int64: ...
+
+                class Impl:
+                    @staticmethod
+                    def make(x: str = "ok") -> int64:
+                        return len(x)
+
+                    def __init__(self):
+                        pass
+
+                def main() -> int64:
+                    impl = Impl()
+                    dyn = vref[Factory[str]](impl)
+                    return 0
+            """)
 
     def test_hard_protocol_static_requirement_matches_inherited_static_default(self):
         module, ir = compile_source("""
@@ -1364,7 +1908,7 @@ class VrefIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_keyed_class_vref_clean_wrapper_bridges_explicit_actual_exception(self):
+    def test_keyed_class_vref_clean_wrapper_calls_exact_clean_actual_method(self):
         module, ir = compile_source("""
             class Runner(Protocol):
                 type Item
@@ -1394,11 +1938,22 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("__cy_vtable_IntRunner_as_Runner__Item_int64", ir)
-        self.assertRegex(
-            ir,
-            r'define internal i64 @"__cy_vref_clean_wrap_IntRunner_as_Runner__Item_int64_Runner__Item_int64__run"'
-            r'.*personality i32',
+        clean_wrapper_start = ir.index(
+            'define internal i64 @"__cy_vref_clean_wrap_IntRunner_as_Runner__Item_int64_Runner__Item_int64__run"'
         )
+        clean_wrapper_end = min(
+            index
+            for index in (
+                ir.find("\ndefine ", clean_wrapper_start + 1),
+                ir.find('\n@"', clean_wrapper_start + 1),
+            )
+            if index != -1
+        )
+        clean_wrapper_ir = ir[clean_wrapper_start:clean_wrapper_end]
+        self.assertNotIn("personality i32", clean_wrapper_ir)
+        self.assertNotIn("__cy_exc_state", clean_wrapper_ir)
+        self.assertNotIn("call_exc_flag", clean_wrapper_ir)
+        self.assertIn('call i64 @"IntRunner__run"', clean_wrapper_ir)
         self.assertEqual(execute_linked_main_returncode(ir), 42)
 
     def test_static_interface_signature_only_is_not_direct_callable(self):
@@ -1845,6 +2400,81 @@ class VrefIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface function f has open return type",
+        ):
+            compile_source("""
+                @interface
+                def f(x: int64):
+                    return x
+
+                def main() -> int64:
+                    return f(1)
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface method f has open return type",
+        ):
+            compile_source("""
+                class Bad:
+                    @interface
+                    def f(self):
+                        return 1
+
+                def main() -> int64:
+                    bad = Bad()
+                    return bad.f()
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface method version has open return type",
+        ):
+            compile_source("""
+                class Bad:
+                    @staticmethod
+                    @interface
+                    def version():
+                        return 1
+
+                def main() -> int64:
+                    return Bad.version()
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "@const and @staticmethod cannot be combined on class method f",
+        ):
+            compile_source("""
+                class Bad:
+                    @const
+                    @staticmethod
+                    @interface
+                    def f() -> int64:
+                        return 1
+
+                def main() -> int64:
+                    return 0
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "@const and @staticmethod cannot be combined on class method f",
+        ):
+            compile_source("""
+                class Bad:
+                    @staticmethod
+                    @const
+                    @interface
+                    def f() -> int64:
+                        return 1
+
+                def main() -> int64:
+                    return 0
+            """)
+
     def test_module_interface_function_rejects_open_and_signature_only_declarations(self):
         with self.assertRaisesRegex(
             ModuleLoadError,
@@ -1861,6 +2491,45 @@ class VrefIntegrationTests(unittest.TestCase):
 
         with self.assertRaisesRegex(
             ModuleLoadError,
+            "@interface cannot decorate generic function f",
+        ):
+            compile_source("""
+                @interface
+                def f[T](x: T) -> T:
+                    return x
+
+                def main() -> int64:
+                    return f(1)
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface function f cannot use \\*args or \\*\\*kwargs",
+        ):
+            compile_source("""
+                @interface
+                def f(*xs: int64) -> int64:
+                    return 0
+
+                def main() -> int64:
+                    return f(1)
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface function f cannot use \\*args or \\*\\*kwargs",
+        ):
+            compile_source("""
+                @interface
+                def f(**xs: int64) -> int64:
+                    return 0
+
+                def main() -> int64:
+                    return f(x=1)
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
             "Interface function f is signature-only and has no implementation",
         ):
             compile_source("""
@@ -1871,10 +2540,84 @@ class VrefIntegrationTests(unittest.TestCase):
                     return f(1)
             """)
 
+    def test_module_interface_function_default_argument_must_match_closed_type(self):
+        module, ir = compile_source("""
+            @interface
+            def f(x: int64 = 41) -> int64:
+                return x + 1
+
+            def main() -> int64:
+                return f()
+        """)
+
+        self.assertTrue(function(module, "f").is_interface_abi)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign str to int64"):
+            compile_source("""
+                @interface
+                def f(x: int64 = "bad") -> int64:
+                    return x
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_interface_decorator_rejects_local_function(self):
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "@interface decorator is not supported on local function f",
+        ):
+            compile_source("""
+                def main() -> int64:
+                    @interface
+                    def f(x: int64) -> int64:
+                        return x
+                    return f(1)
+            """)
+
+    def test_interface_signature_rejects_nested_open_vref_target(self):
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "class Readable interface uses associated types in method signatures without complete defaults or explicit runtime bindings",
+        ):
+            compile_source("""
+                class Readable:
+                    type Item
+
+                    @interface
+                    def get(self) -> Item: ...
+
+                class Consumer:
+                    @interface
+                    def use(self, x: vref[Readable]) -> int64: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
+        module, ir = compile_source("""
+            class Readable:
+                type Item
+
+                @interface
+                def get(self) -> Item: ...
+
+            class Consumer:
+                @interface
+                def use(self, x: vref[Readable[Item = int64]]) -> int64: ...
+
+            def main() -> int64:
+                return 0
+        """)
+
+        self.assertIsNotNone(function(module, "main"))
+
     def test_module_interface_function_uses_closed_class_value_abi(self):
         with self.assertRaisesRegex(
             ModuleLoadError,
-            "by-value class interface parameters require exact class storage",
+            "Interface function take parameter x has closed ABI type",
         ):
             compile_source("""
                 class Base:
@@ -1895,7 +2638,7 @@ class VrefIntegrationTests(unittest.TestCase):
 
         with self.assertRaisesRegex(
             ModuleLoadError,
-            "by-value class interface values require exact class storage",
+            "Interface function make return type has closed ABI type",
         ):
             compile_source("""
                 class Base:
@@ -1912,6 +2655,147 @@ class VrefIntegrationTests(unittest.TestCase):
 
                 def main() -> int64:
                     return 0
+            """)
+
+    def test_module_interface_overload_preserves_closed_abi_and_decorator_order(self):
+        module, ir = compile_source("""
+            @interface
+            def value_a(x: int64) -> int64:
+                return x + 1
+
+            @overload
+            @interface
+            def value_a(x: str) -> int64:
+                return len(x) + 40
+
+            @interface
+            def value_b(x: int64) -> int64:
+                return x + 1
+
+            @interface
+            @overload
+            def value_b(x: str) -> int64:
+                return len(x) + 40
+
+            def main() -> int64:
+                return value_a(1) + value_a("x") + value_b(1) + value_b("x")
+        """)
+
+        overloads = [
+            decl for decl in module.declarations
+            if getattr(decl, "source_name", None) in {"value_a", "value_b"}
+        ]
+        self.assertEqual(len(overloads), 4)
+        self.assertTrue(all(getattr(decl, "is_interface_abi", False) for decl in overloads))
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 86)
+
+    def test_module_interface_overload_rejects_return_only_signature(self):
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface function value cannot overload by return type only",
+        ):
+            compile_source("""
+                @interface
+                def value(x: int64) -> int64:
+                    return x
+
+                @overload
+                @interface
+                def value(x: int64) -> str:
+                    return "x"
+
+                def main() -> int64:
+                    return 0
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface function value has duplicate closed ABI signature",
+        ):
+            compile_source("""
+                @interface
+                def value(x: int64) -> int64:
+                    return x
+
+                @overload
+                @interface
+                def value(x: int64) -> int64:
+                    return x + 1
+
+                def main() -> int64:
+                    return 0
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface function value has duplicate closed ABI signature",
+        ):
+            compile_source("""
+                @interface
+                def value(x: int64 = 1) -> int64:
+                    return x
+
+                @overload
+                @interface
+                def value(x: int64 = 2) -> int64:
+                    return x + 1
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_module_interface_overload_uses_closed_class_value_abi(self):
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface function take parameter x has closed ABI type",
+        ):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        pass
+
+                class Derived(Base):
+                    def __init__(self):
+                        pass
+
+                @interface
+                def take(x: Base) -> int64:
+                    return 1
+
+                @overload
+                @interface
+                def take(x: int64) -> int64:
+                    return x
+
+                def main() -> int64:
+                    return take(Derived())
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface function make return type has closed ABI type",
+        ):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        pass
+
+                class Derived(Base):
+                    def __init__(self):
+                        pass
+
+                @interface
+                def make(flag: bool) -> Base:
+                    return Derived()
+
+                @overload
+                @interface
+                def make(x: int64) -> int64:
+                    return x
+
+                def main() -> int64:
+                    return make(1)
             """)
 
     def test_module_interface_function_value_rejects_unstable_class_callable_abi(self):
@@ -1932,6 +2816,75 @@ class VrefIntegrationTests(unittest.TestCase):
                     fn: callable[[Base], int64] = take
                     return 0
             """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "by-value class callable return Unresolved\\(Base\\) has no stable interface function value ABI",
+        ):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        pass
+
+                @interface
+                def make() -> Base:
+                    return Base()
+
+                def main() -> int64:
+                    fn: callable[[], Base] = make
+                    return 0
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "ref\\[Unresolved\\(Base\\)\\] callable parameter has no stable interface function value ABI",
+        ):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        pass
+
+                @interface
+                def take(x: ref[Base]) -> int64:
+                    return 1
+
+                def main() -> int64:
+                    fn: callable[[ref[Base]], int64] = take
+                    return 0
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "cref\\[Unresolved\\(Base\\)\\] callable parameter has no stable interface function value ABI",
+        ):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        pass
+
+                @interface
+                def take(x: cref[Base]) -> int64:
+                    return 1
+
+                def main() -> int64:
+                    fn: callable[[cref[Base]], int64] = take
+                    return 0
+            """)
+
+    def test_module_interface_function_value_accepts_primitive_callable_abi(self):
+        module, ir = compile_source("""
+            @interface
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def main() -> int64:
+                fn: callable[[int64], int64] = inc
+                return fn(41)
+        """)
+
+        self.assertTrue(function(module, "inc").is_interface_abi)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
 
     def test_module_interface_function_value_accepts_vref_class_callable_abi(self):
         module, ir = compile_source("""
@@ -1961,6 +2914,56 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertTrue(function(module, "take").is_interface_abi)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+    def test_module_interface_function_value_accepts_variant_class_callable_abi(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+                def value(self) -> int64:
+                    return 41
+
+            @interface
+            def take(x: variant[Base, None]) -> int64:
+                if isinstance(x, Base):
+                    return x.value() + 1
+                return 0
+
+            def main() -> int64:
+                fn: callable[[variant[Base, None]], int64] = take
+                return fn(Base())
+        """)
+
+        self.assertTrue(function(module, "take").is_interface_abi)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+                def value(self) -> int64:
+                    return 41
+
+            @interface
+            def make(flag: bool) -> variant[Base, None]:
+                if flag:
+                    return Base()
+                return None
+
+            def main() -> int64:
+                fn: callable[[bool], variant[Base, None]] = make
+                value = fn(True)
+                if isinstance(value, Base):
+                    return value.value() + 1
+                return 0
+        """)
+
+        self.assertTrue(function(module, "make").is_interface_abi)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 42)
 
@@ -2241,6 +3244,42 @@ class VrefIntegrationTests(unittest.TestCase):
                     @overload
                     @interface
                     def value(self, x: int64) -> str: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "class Duplicate interface method value has duplicate closed ABI signature",
+        ):
+            compile_source("""
+                class Duplicate:
+                    @interface
+                    def value(self, x: int64) -> int64: ...
+
+                    @overload
+                    @interface
+                    def value(self, x: int64) -> int64: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "class DuplicateStatic interface method value has duplicate closed ABI signature",
+        ):
+            compile_source("""
+                class DuplicateStatic:
+                    @staticmethod
+                    @interface
+                    def value(x: int64) -> int64: ...
+
+                    @overload
+                    @staticmethod
+                    @interface
+                    def value(x: int64) -> int64: ...
 
                 def main() -> int64:
                     return 0
@@ -2849,6 +3888,192 @@ class VrefIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_interface_optional_class_return_uses_closed_variant_semantics(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+            class Maybe:
+                @interface
+                def make(self, flag: bool) -> optional[Base]: ...
+
+            class Impl:
+                def __init__(self):
+                    pass
+
+                def make(self, flag: bool) -> optional[Base]:
+                    if flag:
+                        return Base()
+                    return None
+
+            def main() -> int64:
+                impl = Impl()
+                value = vref[Maybe](impl).make(True)
+                if isinstance(value, Base):
+                    return 42
+                return 0
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_Maybe", ir)
+        self.assertIn("Impl__make__iface_", ir)
+        self.assertEqual(execute_linked_main_returncode(ir), 42)
+
+    def test_interface_optional_class_return_rejects_derived_slicing(self):
+        module, ir = compile_source("""
+            class Base:
+                def __init__(self):
+                    pass
+
+            class Derived(Base):
+                def __init__(self):
+                    pass
+
+            class Maybe:
+                @interface
+                def make(self) -> optional[Base]: ...
+
+            class Impl:
+                def __init__(self):
+                    pass
+
+                def make(self) -> optional[Base]:
+                    return Derived()
+
+            def main() -> int64:
+                impl = Impl()
+                value = vref[Maybe](impl).make()
+                return 0
+        """)
+
+        self.assertIn("__cy_unimplemented_Impl_as_Maybe_make", ir)
+        self.assertNotEqual(execute_linked_main_returncode(ir), 0)
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "class Impl has unimplemented hard protocol requirement\\(s\\) for constructor call: make",
+        ):
+            compile_source("""
+                class Base:
+                    def __init__(self):
+                        pass
+
+                class Derived(Base):
+                    def __init__(self):
+                        pass
+
+                class Maybe(Protocol):
+                    @interface
+                    def make(self) -> optional[Base]: ...
+
+                class Impl(Maybe):
+                    def make(self) -> optional[Base]:
+                        return Derived()
+
+                def main() -> int64:
+                    impl = Impl()
+                    value = vref[Maybe](impl).make()
+                    return 0
+            """)
+
+    def test_interface_array_param_uses_closed_value_abi(self):
+        module, ir = compile_source("""
+            class Sum:
+                @interface
+                def total(self, xs: array[int64, 3]) -> int64: ...
+
+            class Impl:
+                def __init__(self):
+                    pass
+
+                def total(self, xs: array[int64, 3]) -> int64:
+                    return xs[0] + xs[1] + xs[2]
+
+            def main() -> int64:
+                impl = Impl()
+                xs: array[int64, 3] = array[int64, 3]([10, 20, 12])
+                return vref[Sum](impl).total(xs)
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_Sum", ir)
+        self.assertIn("Impl__total", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+    def test_interface_array_signature_rejects_open_element_type(self):
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "Interface method total has open parameter xs: union constraints are not closed ABI types",
+        ):
+            compile_source("""
+                class Bad:
+                    @interface
+                    def total(self, xs: array[int64 | str, 3]) -> int64: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_interface_container_params_use_closed_value_abi(self):
+        module, ir = compile_source("""
+            class Consumer:
+                @interface
+                def take_tuple(self, p: tuple[int64, int64]) -> int64: ...
+
+                @interface
+                def take_dict(self, d: dict[int64, int64]) -> int64: ...
+
+                @interface
+                def take_set(self, s: set[int64]) -> int64: ...
+
+            class Impl:
+                def __init__(self):
+                    pass
+
+                def take_tuple(self, p: tuple[int64, int64]) -> int64:
+                    return p[0] + p[1]
+
+                def take_dict(self, d: dict[int64, int64]) -> int64:
+                    return d[1]
+
+                def take_set(self, s: set[int64]) -> int64:
+                    return len(s)
+
+            def main() -> int64:
+                impl = Impl()
+                p: tuple[int64, int64] = (20, 10)
+                d: dict[int64, int64] = {1: 9}
+                s: set[int64] = {1, 2, 3}
+                view = vref[Consumer](impl)
+                return view.take_tuple(p) + view.take_dict(d) + view.take_set(s)
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_Consumer", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "main"), 42)
+
+    def test_interface_container_signature_rejects_open_element_types(self):
+        cases = [
+            "tuple[int64 | str, int64]",
+            "dict[int64 | str, int64]",
+            "dict[int64, int64 | str]",
+            "set[int64 | str]",
+        ]
+        for typ in cases:
+            with self.subTest(typ=typ):
+                with self.assertRaisesRegex(
+                    ModuleLoadError,
+                    "Interface method take has open parameter x: union constraints are not closed ABI types",
+                ):
+                    compile_source(f"""
+                        class Bad:
+                            @interface
+                            def take(self, x: {typ}) -> int64: ...
+
+                        def main() -> int64:
+                            return 0
+                    """)
+
     def test_hard_protocol_interface_variant_return_instantiates_closed_slot(self):
         module, ir = compile_source("""
             class Base:
@@ -2887,8 +4112,53 @@ class VrefIntegrationTests(unittest.TestCase):
         ret = next(stmt for stmt in make.body if isinstance(stmt, HirReturn))
         self.assertEqual(ret.value.selected_index, 1)
         self.assertIn("__cy_vtable_Impl_as_Factory", ir)
+        clean_wrapper = ir_function(ir, "__cy_vref_clean_wrap_Impl_as_Factory_make")
+        self.assertIn("Impl__make__iface_", clean_wrapper)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_protocol_interface_variant_return"), 20)
+
+    def test_hard_protocol_interface_variant_return_instantiates_constraint_return(self):
+        module, ir = compile_source("""
+            class Base:
+                @interface
+                def value(self) -> int64:
+                    return 10
+
+            class Derived(Base):
+                def value(self) -> int64:
+                    return 20
+
+            class Factory(Protocol):
+                @interface
+                def make(self) -> variant[Base, Derived]: ...
+
+            class Impl(Factory):
+                def make(self) -> Base:
+                    return Derived()
+
+            def hard_protocol_interface_constraint_return() -> int64:
+                factory = Impl()
+                value = vref[Factory](factory).make()
+                if isinstance(value, Derived):
+                    return value.value()
+                return 1
+
+            def main() -> int64:
+                return hard_protocol_interface_constraint_return()
+        """)
+
+        impl = next(decl for decl in module.declarations if isinstance(decl, HirClass) and decl.name == "Impl")
+        make = next(
+            member for member in impl.members
+            if isinstance(member, HirFunction) and getattr(member, "_interface_slot_instance", False)
+        )
+        self.assertTrue(getattr(make, "_interface_slot_requires_wrapper", False))
+        ret = next(stmt for stmt in make.body if isinstance(stmt, HirReturn))
+        self.assertEqual(ret.value.selected_index, 1)
+        clean_wrapper = ir_function(ir, "__cy_vref_clean_wrap_Impl_as_Factory_make")
+        self.assertIn("Impl__make__iface_", clean_wrapper)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "hard_protocol_interface_constraint_return"), 20)
 
     def test_hard_protocol_interface_variant_return_rejects_derived_slicing(self):
         with self.assertRaisesRegex(
@@ -3321,6 +4591,35 @@ class VrefIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_hard_protocol_class_rejects_type_alias_members(self):
+        module, ir = compile_source("""
+            class Readable(Protocol):
+                type Item = int64
+
+                @interface
+                def get(self) -> Item: ...
+
+            def main() -> int64:
+                return 0
+        """)
+
+        self.assertIsNotNone(function(module, "main"))
+
+        with self.assertRaisesRegex(
+            ModuleLoadError,
+            "hard protocol class Bad cannot declare type alias MyInt",
+        ):
+            compile_source("""
+                class Bad(Protocol):
+                    MyInt = int64
+
+                    @interface
+                    def value(self) -> int64: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
     def test_hard_protocol_subclass_can_remain_abstract_until_instantiated(self):
         module, ir = compile_source("""
             class Named(Protocol):
@@ -3476,6 +4775,346 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertIn("__cy_vtable_Impl_as_Counter", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_protocol_default_argument"), 44)
+
+    def test_hard_protocol_interface_requirement_default_argument_must_match_closed_type(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign str to int64"):
+            compile_source("""
+                class Counter(Protocol):
+                    @interface
+                    def add(self, x: int64 = "bad") -> int64: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign str to int64"):
+            compile_source("""
+                class Versioned(Protocol):
+                    @staticmethod
+                    @interface
+                    def version(x: int64 = "bad") -> int64: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_soft_interface_signature_default_argument_must_match_closed_type(self):
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign str to int64"):
+            compile_source("""
+                class Counter:
+                    @interface
+                    def add(self, x: int64 = "bad") -> int64: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign str to int64"):
+            compile_source("""
+                class Versioned:
+                    @staticmethod
+                    @interface
+                    def version(x: int64 = "bad") -> int64: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_static_interface_signature_default_argument_uses_target_binding(self):
+        module, ir = compile_source("""
+            class Factory:
+                type Item
+
+                @staticmethod
+                @interface
+                def make(x: Item = 41) -> int64: ...
+
+            class Impl:
+                type Item = int64
+
+                @staticmethod
+                def make(x: int64 = 41) -> int64:
+                    return x + 1
+
+            def associated_static_default_argument() -> int64:
+                factory: type[Factory[Item = int64]] = Impl
+                return factory.make()
+
+            def main() -> int64:
+                return associated_static_default_argument()
+        """)
+
+        self.assertIn("__cy_type_object_static_witness", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "associated_static_default_argument"), 42)
+
+        module, ir = compile_source("""
+            class Factory[T]:
+                @staticmethod
+                @interface
+                def make(x: T = 41) -> int64: ...
+
+            class Impl:
+                @staticmethod
+                def make(x: int64 = 41) -> int64:
+                    return x + 1
+
+            def generic_static_default_argument() -> int64:
+                factory: type[Factory[int64]] = Impl
+                return factory.make()
+
+            def main() -> int64:
+                return generic_static_default_argument()
+        """)
+
+        self.assertIn("__cy_type_object_static_witness", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_static_default_argument"), 42)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign int64 to str"):
+            compile_source("""
+                class Factory:
+                    type Item
+
+                    @staticmethod
+                    @interface
+                    def make(x: Item = 41) -> int64: ...
+
+                class Impl:
+                    type Item = str
+
+                    @staticmethod
+                    def make(x: str = "ok") -> int64:
+                        return len(x)
+
+                def main() -> int64:
+                    factory: type[Factory[Item = str]] = Impl
+                    return factory.make()
+            """)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign int64 to str"):
+            compile_source("""
+                class Factory[T]:
+                    @staticmethod
+                    @interface
+                    def make(x: T = 41) -> int64: ...
+
+                class Impl:
+                    @staticmethod
+                    def make(x: str = "ok") -> int64:
+                        return len(x)
+
+                def main() -> int64:
+                    factory: type[Factory[str]] = Impl
+                    return factory.make()
+            """)
+
+    def test_interface_signature_default_argument_uses_associated_type_binding(self):
+        module, ir = compile_source("""
+            class Counter:
+                type Item = int64
+
+                @interface
+                def add(self, x: Item = 41) -> int64: ...
+
+            class Impl(Counter):
+                type Item = int64
+
+                def __init__(self):
+                    pass
+
+                def add(self, x: int64 = 41) -> int64:
+                    return x + 1
+
+            def associated_default_argument() -> int64:
+                counter = Impl()
+                dyn = vref[Counter](counter)
+                return dyn.add() + dyn.add(1)
+
+            def main() -> int64:
+                return associated_default_argument()
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_Counter", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "associated_default_argument"), 44)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign str to int64"):
+            compile_source("""
+                class Counter:
+                    type Item = int64
+
+                    @interface
+                    def add(self, x: Item = "bad") -> int64: ...
+
+                def main() -> int64:
+                    return 0
+            """)
+
+    def test_interface_signature_default_argument_uses_explicit_vref_associated_binding(self):
+        module, ir = compile_source("""
+            class Counter:
+                type Item
+
+                @interface
+                def add(self, x: Item = 41) -> int64: ...
+
+            class Impl:
+                type Item = int64
+
+                def add(self, x: int64 = 41) -> int64:
+                    return x + 1
+
+            def associated_default_argument_target_binding() -> int64:
+                impl = Impl()
+                dyn = vref[Counter[Item = int64]](impl)
+                return dyn.add() + dyn.add(1)
+
+            def main() -> int64:
+                return associated_default_argument_target_binding()
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_Counter__Item_int64", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "associated_default_argument_target_binding"), 44)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign int64 to str"):
+            compile_source("""
+                class Counter:
+                    type Item
+
+                    @interface
+                    def add(self, x: Item = 41) -> int64: ...
+
+                class Impl:
+                    type Item = str
+
+                    def add(self, x: str = "ok") -> int64:
+                        return len(x)
+
+                def main() -> int64:
+                    impl = Impl()
+                    return vref[Counter[Item = str]](impl).add()
+            """)
+
+    def test_interface_signature_default_argument_uses_explicit_vref_generic_binding(self):
+        module, ir = compile_source("""
+            class Counter[T]:
+                @interface
+                def add(self, x: T = 41) -> int64: ...
+
+            class Impl:
+                def add(self, x: int64 = 41) -> int64:
+                    return x + 1
+
+            def generic_default_argument_target_binding() -> int64:
+                impl = Impl()
+                dyn = vref[Counter[int64]](impl)
+                return dyn.add() + dyn.add(1)
+
+            def main() -> int64:
+                return generic_default_argument_target_binding()
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_Counter__int64", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_default_argument_target_binding"), 44)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign int64 to str"):
+            compile_source("""
+                class Counter[T]:
+                    @interface
+                    def add(self, x: T = 41) -> int64: ...
+
+                class Impl:
+                    def add(self, x: str = "ok") -> int64:
+                        return len(x)
+
+                def main() -> int64:
+                    impl = Impl()
+                    return vref[Counter[str]](impl).add()
+            """)
+
+    def test_interface_signature_default_argument_closes_nested_target_bindings(self):
+        module, ir = compile_source("""
+            class Bag:
+                type Item
+
+                @interface
+                def take(self, xs: list[Item] = [41]) -> int64: ...
+
+            class Impl:
+                type Item = int64
+
+                def take(self, xs: list[int64] = [41]) -> int64:
+                    return xs[0] + 1
+
+            def associated_nested_default_argument() -> int64:
+                impl = Impl()
+                return vref[Bag[Item = int64]](impl).take()
+
+            def main() -> int64:
+                return associated_nested_default_argument()
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_Bag__Item_int64", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "associated_nested_default_argument"), 42)
+
+        module, ir = compile_source("""
+            class Bag[T]:
+                @interface
+                def take(self, xs: list[T] = [41]) -> int64: ...
+
+            class Impl:
+                def take(self, xs: list[int64] = [41]) -> int64:
+                    return xs[0] + 1
+
+            def generic_nested_default_argument() -> int64:
+                impl = Impl()
+                return vref[Bag[int64]](impl).take()
+
+            def main() -> int64:
+                return generic_nested_default_argument()
+        """)
+
+        self.assertIn("__cy_vtable_Impl_as_Bag__int64", ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "generic_nested_default_argument"), 42)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign int64 to str"):
+            compile_source("""
+                class Bag:
+                    type Item
+
+                    @interface
+                    def take(self, xs: list[Item] = [41]) -> int64: ...
+
+                class Impl:
+                    type Item = str
+
+                    def take(self, xs: list[str] = ["ok"]) -> int64:
+                        return len(xs[0])
+
+                def main() -> int64:
+                    impl = Impl()
+                    return vref[Bag[Item = str]](impl).take()
+            """)
+
+        with self.assertRaisesRegex(ModuleLoadError, "Cannot assign int64 to str"):
+            compile_source("""
+                class Bag[T]:
+                    @interface
+                    def take(self, xs: list[T] = [41]) -> int64: ...
+
+                class Impl:
+                    def take(self, xs: list[str] = ["ok"]) -> int64:
+                        return len(xs[0])
+
+                def main() -> int64:
+                    impl = Impl()
+                    return vref[Bag[str]](impl).take()
+            """)
 
     def test_class_protocol_annotation_is_static_constraint_not_vref_storage(self):
         module, ir = compile_source("""

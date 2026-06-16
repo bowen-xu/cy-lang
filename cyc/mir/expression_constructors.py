@@ -278,6 +278,47 @@ class ConstructorExpressionLoweringMixin:
 
         elif isinstance(expr, HirVrefExpr):
             target_expr = expr.target
+            if getattr(expr, "_type_object_owned_result_vref", False) and isinstance(target_expr, HirCall):
+                cases = getattr(target_expr, "_interface_type_object_constructor_cases", None) or []
+                target_name = getattr(target_expr, "_interface_type_object_constructor_target_name", None)
+                type_object_value, _ = self._lower_expr(target_expr.callee)
+                table_symbol = None
+                if target_name is not None:
+                    table_symbol = self._register_type_object_constructor_table(target_name=target_name, cases=cases)
+                    target_expr._interface_type_object_constructor_table_symbol = table_symbol
+                if not self._can_emit_interface_type_object_constructor_table_call(
+                    target_expr,
+                    cases,
+                    table_symbol,
+                    owned_result=True,
+                ):
+                    target_label = target_name or "interface"
+                    raise TypeError(
+                        f"vref[{target_label}](type-object constructor call) cannot be lowered to the required "
+                        "closed ABI constructor table: "
+                        "all possible actual constructors must share the same normalized closed argument list; "
+                        "multi-actual default arguments are supported only when every default is the same literal "
+                        "at the same ABI position; constructors that require the legacy explicit exception-state "
+                        "ABI are not supported on this owned-result vref path"
+                    )
+                owned_slot, _ = self._emit_interface_type_object_owned_constructor_local(
+                    target_expr,
+                    type_object_value,
+                    cases,
+                    table_symbol,
+                    target_expr.resolved_type,
+                )
+                v = self._current_func.new_var("vref")
+                v.type = expr.resolved_type
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.TYPE_OBJECT_OWNED_RESULT_VREF,
+                    dest=v,
+                    lhs=MirOperand(kind="var", value=owned_slot),
+                    rhs=MirOperand(kind="const", value={
+                        "target_type": expr.target_type,
+                    }),
+                ))
+                return v, expr.resolved_type
             if isinstance(target_expr, HirNameRef):
                 alloc = self._var_map.get(target_expr.name)
                 if alloc:

@@ -1,5 +1,5 @@
-; ModuleID = '/var/folders/2j/sb9lktsj6x9cwdqxzdtd4kl80000gn/T/tmphlgc2bed.cpp'
-source_filename = "/var/folders/2j/sb9lktsj6x9cwdqxzdtd4kl80000gn/T/tmphlgc2bed.cpp"
+; ModuleID = '/var/folders/2j/sb9lktsj6x9cwdqxzdtd4kl80000gn/T/tmp_hlwh_0c.cpp'
+source_filename = "/var/folders/2j/sb9lktsj6x9cwdqxzdtd4kl80000gn/T/tmp_hlwh_0c.cpp"
 target datalayout = "e-m:o-i64:64-i128:128-n32:64-S128-Fn32"
 target triple = "arm64-apple-macosx26.0.0"
 
@@ -27,7 +27,7 @@ declare i64 @"\01_write"(i32 noundef, ptr noundef, i64 noundef) local_unnamed_ad
 
 ; Function Attrs: mustprogress nounwind uwtable(sync)
 define double @_time() local_unnamed_addr #2 {
-  %1 = tail call i64 @_ZNSt3__16chrono12system_clock3nowEv() #24
+  %1 = tail call i64 @_ZNSt3__16chrono12system_clock3nowEv() #26
   %2 = sitofp i64 %1 to double
   %3 = fdiv double %2, 1.000000e+06
   ret double %3
@@ -44,7 +44,7 @@ declare void @llvm.lifetime.end.p0(i64 immarg, ptr nocapture) #3
 
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_int8_to_str(i8 noundef signext %0) local_unnamed_addr #5 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #27
   %3 = icmp sgt i8 %0, -1
   %4 = tail call i8 @llvm.abs.i8(i8 %0, i1 false)
   %5 = zext i8 %4 to i64
@@ -114,7 +114,7 @@ define [2 x i64] @_int8_to_str(i8 noundef signext %0) local_unnamed_addr #5 {
 
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_int16_to_str(i16 noundef signext %0) local_unnamed_addr #5 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #27
   %3 = icmp sgt i16 %0, -1
   %4 = tail call i16 @llvm.abs.i16(i16 %0, i1 false)
   %5 = zext i16 %4 to i64
@@ -184,7 +184,7 @@ define [2 x i64] @_int16_to_str(i16 noundef signext %0) local_unnamed_addr #5 {
 
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_int32_to_str(i32 noundef %0) local_unnamed_addr #5 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #27
   %3 = icmp sgt i32 %0, -1
   %4 = tail call i32 @llvm.abs.i32(i32 %0, i1 false)
   %5 = zext i32 %4 to i64
@@ -254,7 +254,7 @@ define [2 x i64] @_int32_to_str(i32 noundef %0) local_unnamed_addr #5 {
 
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_int64_to_str(i64 noundef %0) local_unnamed_addr #5 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #27
   %3 = icmp sgt i64 %0, -1
   %4 = tail call i64 @llvm.abs.i64(i64 %0, i1 true)
   %5 = getelementptr inbounds i8, ptr %2, i64 31
@@ -324,7 +324,7 @@ define [2 x i64] @_int64_to_str(i64 noundef %0) local_unnamed_addr #5 {
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_uint8_to_str(i8 noundef zeroext %0) local_unnamed_addr #5 {
   %2 = zext i8 %0 to i64
-  %3 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
+  %3 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #27
   %4 = getelementptr inbounds i8, ptr %3, i64 31
   store i8 0, ptr %4, align 1, !tbaa !6
   %5 = icmp eq i8 %0, 0
@@ -381,7 +381,7 @@ define [2 x i64] @_uint8_to_str(i8 noundef zeroext %0) local_unnamed_addr #5 {
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_uint16_to_str(i16 noundef zeroext %0) local_unnamed_addr #5 {
   %2 = zext i16 %0 to i64
-  %3 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
+  %3 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #27
   %4 = getelementptr inbounds i8, ptr %3, i64 31
   store i8 0, ptr %4, align 1, !tbaa !6
   %5 = icmp eq i16 %0, 0
@@ -438,7 +438,7 @@ define [2 x i64] @_uint16_to_str(i16 noundef zeroext %0) local_unnamed_addr #5 {
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_uint32_to_str(i32 noundef %0) local_unnamed_addr #5 {
   %2 = zext i32 %0 to i64
-  %3 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
+  %3 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #27
   %4 = getelementptr inbounds i8, ptr %3, i64 31
   store i8 0, ptr %4, align 1, !tbaa !6
   %5 = icmp eq i32 %0, 0
@@ -494,7 +494,7 @@ define [2 x i64] @_uint32_to_str(i32 noundef %0) local_unnamed_addr #5 {
 
 ; Function Attrs: mustprogress nofree nounwind memory(readwrite, argmem: none) uwtable(sync)
 define [2 x i64] @_uint64_to_str(i64 noundef %0) local_unnamed_addr #5 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #27
   %3 = getelementptr inbounds i8, ptr %2, i64 31
   store i8 0, ptr %3, align 1, !tbaa !6
   %4 = icmp eq i64 %0, 0
@@ -550,9 +550,9 @@ define [2 x i64] @_uint64_to_str(i64 noundef %0) local_unnamed_addr #5 {
 
 ; Function Attrs: mustprogress nofree nounwind uwtable(sync)
 define [2 x i64] @_float32_to_str(float noundef %0) local_unnamed_addr #6 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #27
   %3 = fpext float %0 to double
-  %4 = tail call i32 (ptr, i64, ptr, ...) @snprintf(ptr noundef nonnull dereferenceable(1) %2, i64 noundef 32, ptr noundef nonnull @.str, double noundef %3) #24
+  %4 = tail call i32 (ptr, i64, ptr, ...) @snprintf(ptr noundef nonnull dereferenceable(1) %2, i64 noundef 32, ptr noundef nonnull @.str, double noundef %3) #26
   %5 = tail call i32 @llvm.smax.i32(i32 %4, i32 0)
   %6 = zext nneg i32 %5 to i64
   %7 = ptrtoint ptr %2 to i64
@@ -569,8 +569,8 @@ declare noundef i32 @snprintf(ptr noalias nocapture noundef writeonly, i64 nound
 
 ; Function Attrs: mustprogress nofree nounwind uwtable(sync)
 define [2 x i64] @_float64_to_str(double noundef %0) local_unnamed_addr #6 {
-  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
-  %3 = tail call i32 (ptr, i64, ptr, ...) @snprintf(ptr noundef nonnull dereferenceable(1) %2, i64 noundef 32, ptr noundef nonnull @.str, double noundef %0) #24
+  %2 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #27
+  %3 = tail call i32 (ptr, i64, ptr, ...) @snprintf(ptr noundef nonnull dereferenceable(1) %2, i64 noundef 32, ptr noundef nonnull @.str, double noundef %0) #26
   %4 = tail call i32 @llvm.smax.i32(i32 %3, i32 0)
   %5 = zext nneg i32 %4 to i64
   %6 = ptrtoint ptr %2 to i64
@@ -599,12 +599,12 @@ declare void @llvm.memcpy.p0.p0.i64(ptr noalias nocapture writeonly, ptr noalias
 ; Function Attrs: mustprogress noreturn uwtable(sync)
 define void @cy_throw(ptr noundef readonly %0) local_unnamed_addr #11 {
   %2 = icmp eq ptr %0, null
-  %3 = tail call ptr @__cxa_allocate_exception(i64 32) #24
+  %3 = tail call ptr @__cxa_allocate_exception(i64 32) #26
   br i1 %2, label %4, label %5
 
 4:                                                ; preds = %1
   tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 16 dereferenceable(32) %3, i8 0, i64 32, i1 false)
-  tail call void @__cxa_throw(ptr %3, ptr nonnull @_ZTI20cy_runtime_exception, ptr null) #26
+  tail call void @__cxa_throw(ptr %3, ptr nonnull @_ZTI20cy_runtime_exception, ptr null) #28
   unreachable
 
 5:                                                ; preds = %1
@@ -622,7 +622,7 @@ define void @cy_throw(ptr noundef readonly %0) local_unnamed_addr #11 {
   %14 = getelementptr inbounds i8, ptr %0, i64 24
   %15 = load ptr, ptr %14, align 8, !tbaa !24
   store ptr %15, ptr %13, align 8, !tbaa !25
-  tail call void @__cxa_throw(ptr nonnull %3, ptr nonnull @_ZTI20cy_runtime_exception, ptr null) #26
+  tail call void @__cxa_throw(ptr nonnull %3, ptr nonnull @_ZTI20cy_runtime_exception, ptr null) #28
   unreachable
 }
 
@@ -635,7 +635,7 @@ declare void @__cxa_throw(ptr, ptr, ptr) local_unnamed_addr
 
 ; Function Attrs: mustprogress noreturn uwtable(sync)
 define void @cy_rethrow(ptr nocapture noundef readnone %0) local_unnamed_addr #11 {
-  tail call void @__cxa_rethrow() #26
+  tail call void @__cxa_rethrow() #28
   unreachable
 }
 
@@ -732,16 +732,16 @@ define noundef ptr @cy_dict_create(i64 noundef %0, i64 noundef %1, i64 noundef %
   br i1 %9, label %10, label %11
 
 10:                                               ; preds = %6
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 11:                                               ; preds = %6
-  %12 = tail call dereferenceable_or_null(88) ptr @malloc(i64 noundef 88) #25
+  %12 = tail call dereferenceable_or_null(88) ptr @malloc(i64 noundef 88) #27
   %13 = icmp eq ptr %12, null
   br i1 %13, label %14, label %15
 
 14:                                               ; preds = %11
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 15:                                               ; preds = %11
@@ -805,13 +805,13 @@ define internal fastcc void @_ZL15cy_dict_reserveP14cy_dict_impl_tx(ptr noundef 
   store i64 %29, ptr %3, align 8, !tbaa !33
   %30 = getelementptr inbounds i8, ptr %0, i64 40
   %31 = load i64, ptr %30, align 8, !tbaa !26
-  %32 = tail call ptr @calloc(i64 noundef %29, i64 noundef %31) #28
+  %32 = tail call ptr @calloc(i64 noundef %29, i64 noundef %31) #30
   store ptr %32, ptr %0, align 8, !tbaa !34
   %33 = getelementptr inbounds i8, ptr %0, i64 48
   %34 = load i64, ptr %33, align 8, !tbaa !28
-  %35 = tail call ptr @calloc(i64 noundef %29, i64 noundef %34) #28
+  %35 = tail call ptr @calloc(i64 noundef %29, i64 noundef %34) #30
   store ptr %35, ptr %12, align 8, !tbaa !35
-  %36 = tail call ptr @calloc(i64 noundef %29, i64 noundef 1) #28
+  %36 = tail call ptr @calloc(i64 noundef %29, i64 noundef 1) #30
   store ptr %36, ptr %14, align 8, !tbaa !36
   %37 = icmp eq ptr %32, null
   br i1 %37, label %42, label %38
@@ -823,7 +823,7 @@ define internal fastcc void @_ZL15cy_dict_reserveP14cy_dict_impl_tx(ptr noundef 
   br i1 %41, label %42, label %43
 
 42:                                               ; preds = %38, %28
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 43:                                               ; preds = %38
@@ -947,7 +947,7 @@ define void @cy_dict_set(ptr noundef %0, ptr noundef %1, ptr noundef readonly %2
   br i1 %9, label %11, label %10
 
 10:                                               ; preds = %3
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 11:                                               ; preds = %3
@@ -955,7 +955,7 @@ define void @cy_dict_set(ptr noundef %0, ptr noundef %1, ptr noundef readonly %2
   %13 = load i64, ptr %12, align 8, !tbaa !38
   %14 = add nsw i64 %13, 1
   tail call fastcc void @_ZL15cy_dict_reserveP14cy_dict_impl_tx(ptr noundef nonnull %0, i64 noundef %14)
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %4) #24
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %4) #26
   store i64 0, ptr %4, align 8, !tbaa !41
   %15 = load ptr, ptr %0, align 8, !tbaa !34
   %16 = getelementptr inbounds i8, ptr %0, i64 16
@@ -997,7 +997,7 @@ define void @cy_dict_set(ptr noundef %0, ptr noundef %1, ptr noundef readonly %2
   %45 = mul nsw i64 %44, %28
   %46 = getelementptr inbounds i8, ptr %42, i64 %45
   tail call void @llvm.memcpy.p0.p0.i64(ptr align 1 %46, ptr nonnull align 1 %2, i64 %44, i1 false)
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %4) #24
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %4) #26
   ret void
 }
 
@@ -1026,7 +1026,7 @@ define internal fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr 
   br i1 %21, label %23, label %22
 
 22:                                               ; preds = %18
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 23:                                               ; preds = %18, %15
@@ -1183,7 +1183,7 @@ define internal fastcc i64 @_ZL13cy_probe_slotPcPhxxxPFyPKvEPFxS2_S2_ES2_Px(ptr 
   br label %118
 
 117:                                              ; preds = %114
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 118:                                              ; preds = %110, %116
@@ -1200,11 +1200,11 @@ define ptr @cy_dict_get_ref(ptr noundef readonly %0, ptr noundef %1) local_unnam
   br i1 %6, label %8, label %7
 
 7:                                                ; preds = %2
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 8:                                                ; preds = %2
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #24
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #26
   store i64 0, ptr %3, align 8, !tbaa !41
   %9 = load ptr, ptr %0, align 8, !tbaa !34
   %10 = getelementptr inbounds i8, ptr %0, i64 16
@@ -1225,7 +1225,7 @@ define ptr @cy_dict_get_ref(ptr noundef readonly %0, ptr noundef %1) local_unnam
   br i1 %24, label %25, label %26
 
 25:                                               ; preds = %8
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 26:                                               ; preds = %8
@@ -1235,7 +1235,7 @@ define ptr @cy_dict_get_ref(ptr noundef readonly %0, ptr noundef %1) local_unnam
   %30 = load i64, ptr %29, align 8, !tbaa !28
   %31 = mul nsw i64 %30, %22
   %32 = getelementptr inbounds i8, ptr %28, i64 %31
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #24
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #26
   ret ptr %32
 }
 
@@ -1264,7 +1264,7 @@ define ptr @cy_dict_key_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
   br label %18
 
 17:                                               ; preds = %6, %2
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 18:                                               ; preds = %14, %35
@@ -1305,7 +1305,7 @@ define ptr @cy_dict_key_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
   br i1 %41, label %44, label %43
 
 43:                                               ; preds = %40
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 44:                                               ; preds = %40
@@ -1337,7 +1337,7 @@ define ptr @cy_dict_value_ref(ptr noundef readonly %0, i64 noundef %1) local_unn
   br label %18
 
 17:                                               ; preds = %6, %2
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 18:                                               ; preds = %14, %36
@@ -1379,7 +1379,7 @@ define ptr @cy_dict_value_ref(ptr noundef readonly %0, i64 noundef %1) local_unn
   br i1 %42, label %45, label %44
 
 44:                                               ; preds = %41
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 45:                                               ; preds = %41
@@ -1395,11 +1395,11 @@ define range(i64 0, 2) i64 @cy_dict_contains(ptr noundef readonly %0, ptr nounde
   br i1 %6, label %8, label %7
 
 7:                                                ; preds = %2
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 8:                                                ; preds = %2
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #24
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #26
   store i64 0, ptr %3, align 8, !tbaa !41
   %9 = load ptr, ptr %0, align 8, !tbaa !34
   %10 = getelementptr inbounds i8, ptr %0, i64 16
@@ -1418,7 +1418,7 @@ define range(i64 0, 2) i64 @cy_dict_contains(ptr noundef readonly %0, ptr nounde
   %23 = load i64, ptr %3, align 8, !tbaa !41
   %24 = icmp ne i64 %23, 0
   %25 = zext i1 %24 to i64
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #24
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #26
   ret i64 %25
 }
 
@@ -1431,11 +1431,11 @@ define range(i64 0, 2) i64 @cy_dict_remove(ptr noundef %0, ptr noundef %1) local
   br i1 %6, label %8, label %7
 
 7:                                                ; preds = %2
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 8:                                                ; preds = %2
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #24
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #26
   store i64 0, ptr %3, align 8, !tbaa !41
   %9 = load ptr, ptr %0, align 8, !tbaa !34
   %10 = getelementptr inbounds i8, ptr %0, i64 16
@@ -1481,7 +1481,7 @@ define range(i64 0, 2) i64 @cy_dict_remove(ptr noundef %0, ptr noundef %1) local
 
 40:                                               ; preds = %8, %34
   %41 = phi i64 [ 1, %34 ], [ 0, %8 ]
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #24
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #26
   ret i64 %41
 }
 
@@ -1491,7 +1491,7 @@ define i64 @cy_dict_len(ptr noundef readonly %0) local_unnamed_addr #2 {
   br i1 %2, label %3, label %4
 
 3:                                                ; preds = %1
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 4:                                                ; preds = %1
@@ -1506,16 +1506,16 @@ define noundef ptr @cy_set_create(i64 noundef %0, i64 noundef %1, ptr noundef %2
   br i1 %6, label %7, label %8
 
 7:                                                ; preds = %5
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 8:                                                ; preds = %5
-  %9 = tail call dereferenceable_or_null(72) ptr @malloc(i64 noundef 72) #25
+  %9 = tail call dereferenceable_or_null(72) ptr @malloc(i64 noundef 72) #27
   %10 = icmp eq ptr %9, null
   br i1 %10, label %11, label %12
 
 11:                                               ; preds = %8
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 12:                                               ; preds = %8
@@ -1572,9 +1572,9 @@ define internal fastcc void @_ZL14cy_set_reserveP13cy_set_impl_tx(ptr noundef %0
   store i64 %27, ptr %3, align 8, !tbaa !55
   %28 = getelementptr inbounds i8, ptr %0, i64 32
   %29 = load i64, ptr %28, align 8, !tbaa !49
-  %30 = tail call ptr @calloc(i64 noundef %27, i64 noundef %29) #28
+  %30 = tail call ptr @calloc(i64 noundef %27, i64 noundef %29) #30
   store ptr %30, ptr %0, align 8, !tbaa !56
-  %31 = tail call ptr @calloc(i64 noundef %27, i64 noundef 1) #28
+  %31 = tail call ptr @calloc(i64 noundef %27, i64 noundef 1) #30
   store ptr %31, ptr %12, align 8, !tbaa !57
   %32 = icmp eq ptr %30, null
   %33 = icmp eq ptr %31, null
@@ -1582,7 +1582,7 @@ define internal fastcc void @_ZL14cy_set_reserveP13cy_set_impl_tx(ptr noundef %0
   br i1 %34, label %35, label %36
 
 35:                                               ; preds = %26
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 36:                                               ; preds = %26
@@ -1694,7 +1694,7 @@ define void @cy_set_add(ptr noundef %0, ptr noundef %1) local_unnamed_addr #0 {
   br i1 %6, label %8, label %7
 
 7:                                                ; preds = %2
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 8:                                                ; preds = %2
@@ -1702,7 +1702,7 @@ define void @cy_set_add(ptr noundef %0, ptr noundef %1) local_unnamed_addr #0 {
   %10 = load i64, ptr %9, align 8, !tbaa !59
   %11 = add nsw i64 %10, 1
   tail call fastcc void @_ZL14cy_set_reserveP13cy_set_impl_tx(ptr noundef nonnull %0, i64 noundef %11)
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #24
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #26
   store i64 0, ptr %3, align 8, !tbaa !41
   %12 = load ptr, ptr %0, align 8, !tbaa !56
   %13 = getelementptr inbounds i8, ptr %0, i64 8
@@ -1737,7 +1737,7 @@ define void @cy_set_add(ptr noundef %0, ptr noundef %1) local_unnamed_addr #0 {
   br label %37
 
 37:                                               ; preds = %28, %8
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #24
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #26
   ret void
 }
 
@@ -1766,7 +1766,7 @@ define ptr @cy_set_elem_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
   br label %18
 
 17:                                               ; preds = %6, %2
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 18:                                               ; preds = %14, %35
@@ -1807,7 +1807,7 @@ define ptr @cy_set_elem_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
   br i1 %41, label %44, label %43
 
 43:                                               ; preds = %40
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 44:                                               ; preds = %40
@@ -1823,11 +1823,11 @@ define range(i64 0, 2) i64 @cy_set_contains(ptr noundef readonly %0, ptr noundef
   br i1 %6, label %8, label %7
 
 7:                                                ; preds = %2
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 8:                                                ; preds = %2
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #24
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #26
   store i64 0, ptr %3, align 8, !tbaa !41
   %9 = load ptr, ptr %0, align 8, !tbaa !56
   %10 = getelementptr inbounds i8, ptr %0, i64 8
@@ -1846,7 +1846,7 @@ define range(i64 0, 2) i64 @cy_set_contains(ptr noundef readonly %0, ptr noundef
   %23 = load i64, ptr %3, align 8, !tbaa !41
   %24 = icmp ne i64 %23, 0
   %25 = zext i1 %24 to i64
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #24
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #26
   ret i64 %25
 }
 
@@ -1859,11 +1859,11 @@ define range(i64 0, 2) i64 @cy_set_remove(ptr noundef %0, ptr noundef %1) local_
   br i1 %6, label %8, label %7
 
 7:                                                ; preds = %2
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 8:                                                ; preds = %2
-  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #24
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #26
   store i64 0, ptr %3, align 8, !tbaa !41
   %9 = load ptr, ptr %0, align 8, !tbaa !56
   %10 = getelementptr inbounds i8, ptr %0, i64 8
@@ -1909,7 +1909,7 @@ define range(i64 0, 2) i64 @cy_set_remove(ptr noundef %0, ptr noundef %1) local_
 
 40:                                               ; preds = %8, %34
   %41 = phi i64 [ 1, %34 ], [ 0, %8 ]
-  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #24
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #26
   ret i64 %41
 }
 
@@ -1919,7 +1919,7 @@ define i64 @cy_set_len(ptr noundef readonly %0) local_unnamed_addr #2 {
   br i1 %2, label %3, label %4
 
 3:                                                ; preds = %1
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 4:                                                ; preds = %1
@@ -1934,16 +1934,16 @@ define noalias noundef ptr @cy_list_create(i64 noundef %0) local_unnamed_addr #2
   br i1 %2, label %3, label %4
 
 3:                                                ; preds = %1
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 4:                                                ; preds = %1
-  %5 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
+  %5 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #27
   %6 = icmp eq ptr %5, null
   br i1 %6, label %7, label %8
 
 7:                                                ; preds = %4
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 8:                                                ; preds = %4
@@ -1976,7 +1976,7 @@ define void @cy_list_append(ptr noundef %0, ptr noundef readonly %1) local_unnam
   br i1 %5, label %7, label %6
 
 6:                                                ; preds = %2
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 7:                                                ; preds = %2
@@ -2003,12 +2003,12 @@ define void @cy_list_append(ptr noundef %0, ptr noundef readonly %1) local_unnam
   %22 = getelementptr inbounds i8, ptr %0, i64 24
   %23 = load i64, ptr %22, align 8, !tbaa !62
   %24 = mul nsw i64 %23, %17
-  %25 = tail call ptr @realloc(ptr noundef %21, i64 noundef %24) #29
+  %25 = tail call ptr @realloc(ptr noundef %21, i64 noundef %24) #31
   %26 = icmp eq ptr %25, null
   br i1 %26, label %27, label %28
 
 27:                                               ; preds = %20
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 28:                                               ; preds = %20
@@ -2044,7 +2044,7 @@ define ptr @cy_list_get_ref(ptr noundef readonly %0, i64 noundef %1) local_unnam
   br i1 %9, label %11, label %10
 
 10:                                               ; preds = %6, %2
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 11:                                               ; preds = %6
@@ -2062,7 +2062,7 @@ define i64 @cy_list_len(ptr noundef readonly %0) local_unnamed_addr #2 {
   br i1 %2, label %3, label %4
 
 3:                                                ; preds = %1
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 4:                                                ; preds = %1
@@ -2079,7 +2079,7 @@ define noalias noundef ptr @cy_list_slice(ptr noundef readonly %0, i64 noundef %
   br i1 %9, label %10, label %11
 
 10:                                               ; preds = %6
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 11:                                               ; preds = %6
@@ -2127,16 +2127,16 @@ define noalias noundef ptr @cy_list_slice(ptr noundef readonly %0, i64 noundef %
   br i1 %46, label %47, label %48
 
 47:                                               ; preds = %41
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 48:                                               ; preds = %41
-  %49 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #25
+  %49 = tail call dereferenceable_or_null(32) ptr @malloc(i64 noundef 32) #27
   %50 = icmp eq ptr %49, null
   br i1 %50, label %51, label %52
 
 51:                                               ; preds = %48
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 52:                                               ; preds = %48
@@ -2173,7 +2173,7 @@ define noalias noundef ptr @cy_list_slice(ptr noundef readonly %0, i64 noundef %
   br i1 %70, label %71, label %72
 
 71:                                               ; preds = %64
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 72:                                               ; preds = %64
@@ -2196,12 +2196,12 @@ define noalias noundef ptr @cy_list_slice(ptr noundef readonly %0, i64 noundef %
 83:                                               ; preds = %79
   %84 = load ptr, ptr %49, align 8, !tbaa !64
   %85 = mul nsw i64 %80, %45
-  %86 = tail call ptr @realloc(ptr noundef %84, i64 noundef %85) #29
+  %86 = tail call ptr @realloc(ptr noundef %84, i64 noundef %85) #31
   %87 = icmp eq ptr %86, null
   br i1 %87, label %88, label %89
 
 88:                                               ; preds = %83
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 89:                                               ; preds = %83
@@ -2230,7 +2230,7 @@ define noalias noundef ptr @cy_list_slice(ptr noundef readonly %0, i64 noundef %
   br i1 %103, label %104, label %105
 
 104:                                              ; preds = %97
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 105:                                              ; preds = %97
@@ -2253,12 +2253,12 @@ define noalias noundef ptr @cy_list_slice(ptr noundef readonly %0, i64 noundef %
 116:                                              ; preds = %112
   %117 = load ptr, ptr %49, align 8, !tbaa !64
   %118 = mul nsw i64 %113, %45
-  %119 = tail call ptr @realloc(ptr noundef %117, i64 noundef %118) #29
+  %119 = tail call ptr @realloc(ptr noundef %117, i64 noundef %118) #31
   %120 = icmp eq ptr %119, null
   br i1 %120, label %121, label %122
 
 121:                                              ; preds = %116
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 122:                                              ; preds = %116
@@ -2299,7 +2299,7 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
   br i1 %18, label %19, label %20
 
 19:                                               ; preds = %11, %7
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 20:                                               ; preds = %11
@@ -2348,12 +2348,12 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
 
 56:                                               ; preds = %50
   %57 = mul nsw i64 %54, %15
-  %58 = tail call ptr @malloc(i64 noundef %57) #25
+  %58 = tail call ptr @malloc(i64 noundef %57) #27
   %59 = icmp eq ptr %58, null
   br i1 %59, label %60, label %61
 
 60:                                               ; preds = %56
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 61:                                               ; preds = %56
@@ -2405,7 +2405,7 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
 
 89:                                               ; preds = %83
   tail call void @free(ptr noundef %64)
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 90:                                               ; preds = %86, %90
@@ -2448,12 +2448,12 @@ define void @cy_list_set_slice(ptr noundef %0, i64 noundef %1, i64 noundef %2, i
 118:                                              ; preds = %114
   %119 = load ptr, ptr %0, align 8, !tbaa !64
   %120 = mul nsw i64 %115, %13
-  %121 = tail call ptr @realloc(ptr noundef %119, i64 noundef %120) #29
+  %121 = tail call ptr @realloc(ptr noundef %119, i64 noundef %120) #31
   %122 = icmp eq ptr %121, null
   br i1 %122, label %123, label %124
 
 123:                                              ; preds = %118
-  tail call void @abort() #27
+  tail call void @abort() #29
   unreachable
 
 124:                                              ; preds = %118
@@ -2506,7 +2506,7 @@ define noalias noundef ptr @cy_alloc(i64 noundef %0, i64 noundef %1) local_unnam
 
 6:                                                ; preds = %2
   %7 = mul i64 %1, %0
-  %8 = tail call ptr @malloc(i64 noundef %7) #25
+  %8 = tail call ptr @malloc(i64 noundef %7) #27
   br label %9
 
 9:                                                ; preds = %2, %6
@@ -2517,6 +2517,105 @@ define noalias noundef ptr @cy_alloc(i64 noundef %0, i64 noundef %1) local_unnam
 ; Function Attrs: mustprogress nounwind willreturn memory(argmem: readwrite, inaccessiblemem: readwrite) uwtable(sync)
 define void @cy_dealloc(ptr nocapture noundef %0) local_unnamed_addr #18 {
   tail call void @free(ptr noundef %0)
+  ret void
+}
+
+; Function Attrs: mustprogress nofree uwtable(sync)
+define ptr @cy_type_object_owned_result_alloc(ptr noundef writeonly %0, ptr noundef %1) local_unnamed_addr #19 {
+  %3 = alloca ptr, align 8
+  %4 = icmp eq ptr %0, null
+  br i1 %4, label %32, label %5
+
+5:                                                ; preds = %2
+  %6 = getelementptr inbounds i8, ptr %0, i64 8
+  %7 = getelementptr inbounds i8, ptr %0, i64 16
+  %8 = icmp eq ptr %1, null
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 8 dereferenceable(24) %0, i8 0, i64 24, i1 false)
+  br i1 %8, label %32, label %9
+
+9:                                                ; preds = %5
+  %10 = load i64, ptr %1, align 8, !tbaa !73
+  %11 = icmp eq i64 %10, 1
+  br i1 %11, label %12, label %32
+
+12:                                               ; preds = %9
+  %13 = getelementptr inbounds i8, ptr %1, i64 16
+  %14 = load i64, ptr %13, align 8, !tbaa !75
+  %15 = icmp slt i64 %14, 1
+  br i1 %15, label %32, label %16
+
+16:                                               ; preds = %12
+  %17 = getelementptr inbounds i8, ptr %1, i64 24
+  %18 = load i64, ptr %17, align 8, !tbaa !76
+  %19 = icmp slt i64 %18, 1
+  %20 = add nuw i64 %18, 9223372036854775807
+  %21 = and i64 %20, %18
+  %22 = icmp ne i64 %21, 0
+  %23 = select i1 %19, i1 true, i1 %22
+  br i1 %23, label %32, label %24
+
+24:                                               ; preds = %16
+  %25 = tail call i64 @llvm.umax.i64(i64 %18, i64 8)
+  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %3) #26
+  store ptr null, ptr %3, align 8, !tbaa !77
+  %26 = call i32 @posix_memalign(ptr noundef nonnull %3, i64 noundef %25, i64 noundef %14)
+  %27 = icmp eq i32 %26, 0
+  br i1 %27, label %28, label %30
+
+28:                                               ; preds = %24
+  store i64 0, ptr %0, align 8, !tbaa !78
+  %29 = load ptr, ptr %3, align 8, !tbaa !77
+  store ptr %29, ptr %6, align 8, !tbaa !80
+  store ptr %1, ptr %7, align 8, !tbaa !81
+  br label %30
+
+30:                                               ; preds = %24, %28
+  %31 = phi ptr [ %29, %28 ], [ null, %24 ]
+  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %3) #26
+  br label %32
+
+32:                                               ; preds = %5, %9, %12, %16, %2, %30
+  %33 = phi ptr [ %31, %30 ], [ null, %2 ], [ null, %16 ], [ null, %12 ], [ null, %9 ], [ null, %5 ]
+  ret ptr %33
+}
+
+; Function Attrs: nofree
+declare i32 @posix_memalign(ptr noundef, i64 noundef, i64 noundef) local_unnamed_addr #20
+
+; Function Attrs: mustprogress uwtable(sync)
+define void @cy_type_object_owned_result_destroy(ptr noundef %0) local_unnamed_addr #0 {
+  %2 = icmp eq ptr %0, null
+  br i1 %2, label %20, label %3
+
+3:                                                ; preds = %1
+  %4 = getelementptr inbounds i8, ptr %0, i64 8
+  %5 = load ptr, ptr %4, align 8, !tbaa !80
+  %6 = getelementptr inbounds i8, ptr %0, i64 16
+  %7 = load ptr, ptr %6, align 8, !tbaa !81
+  %8 = load i64, ptr %0, align 8, !tbaa !78
+  %9 = icmp ne i64 %8, 0
+  %10 = icmp ne ptr %5, null
+  %11 = select i1 %9, i1 %10, i1 false
+  %12 = icmp ne ptr %7, null
+  %13 = select i1 %11, i1 %12, i1 false
+  br i1 %13, label %14, label %19
+
+14:                                               ; preds = %3
+  %15 = getelementptr inbounds i8, ptr %7, i64 32
+  %16 = load ptr, ptr %15, align 8, !tbaa !82
+  %17 = icmp eq ptr %16, null
+  br i1 %17, label %19, label %18
+
+18:                                               ; preds = %14
+  tail call void %16(ptr noundef nonnull %5)
+  br label %19
+
+19:                                               ; preds = %18, %14, %3
+  tail call void @free(ptr noundef %5)
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 8 dereferenceable(24) %0, i8 0, i64 24, i1 false)
+  br label %20
+
+20:                                               ; preds = %1, %19
   ret void
 }
 
@@ -2544,43 +2643,43 @@ define ptr @cy_vref_vtable([2 x i64] %0) local_unnamed_addr #9 {
 }
 
 ; Function Attrs: mustprogress noreturn nounwind uwtable(sync)
-define void @cy_panic_null_ref() local_unnamed_addr #19 {
-  tail call void @abort() #27
+define void @cy_panic_null_ref() local_unnamed_addr #21 {
+  tail call void @abort() #29
   unreachable
 }
 
 ; Function Attrs: mustprogress nofree nounwind willreturn allockind("alloc,zeroed") allocsize(0,1) memory(inaccessiblemem: readwrite)
-declare noalias noundef ptr @calloc(i64 noundef, i64 noundef) local_unnamed_addr #20
+declare noalias noundef ptr @calloc(i64 noundef, i64 noundef) local_unnamed_addr #22
 
 ; Function Attrs: mustprogress nofree nounwind willreturn memory(argmem: read)
-declare i32 @memcmp(ptr nocapture noundef, ptr nocapture noundef, i64 noundef) local_unnamed_addr #21
+declare i32 @memcmp(ptr nocapture noundef, ptr nocapture noundef, i64 noundef) local_unnamed_addr #23
 
 ; Function Attrs: mustprogress nounwind willreturn allockind("realloc") allocsize(1) memory(argmem: readwrite, inaccessiblemem: readwrite)
-declare noalias noundef ptr @realloc(ptr allocptr nocapture noundef, i64 noundef) local_unnamed_addr #22
+declare noalias noundef ptr @realloc(ptr allocptr nocapture noundef, i64 noundef) local_unnamed_addr #24
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i32 @llvm.smax.i32(i32, i32) #23
+declare i32 @llvm.smax.i32(i32, i32) #25
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i64 @llvm.umax.i64(i64, i64) #23
+declare i64 @llvm.umax.i64(i64, i64) #25
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i64 @llvm.abs.i64(i64, i1 immarg) #23
+declare i64 @llvm.abs.i64(i64, i1 immarg) #25
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i8 @llvm.abs.i8(i8, i1 immarg) #23
+declare i8 @llvm.abs.i8(i8, i1 immarg) #25
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i16 @llvm.abs.i16(i16, i1 immarg) #23
+declare i16 @llvm.abs.i16(i16, i1 immarg) #25
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i32 @llvm.abs.i32(i32, i1 immarg) #23
+declare i32 @llvm.abs.i32(i32, i1 immarg) #25
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i64 @llvm.smax.i64(i64, i64) #23
+declare i64 @llvm.smax.i64(i64, i64) #25
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i64 @llvm.smin.i64(i64, i64) #23
+declare i64 @llvm.smin.i64(i64, i64) #25
 
 attributes #0 = { mustprogress uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
 attributes #1 = { "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
@@ -2601,17 +2700,19 @@ attributes #15 = { mustprogress nounwind willreturn allockind("free") memory(arg
 attributes #16 = { mustprogress nounwind willreturn uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
 attributes #17 = { mustprogress nofree nounwind willreturn memory(inaccessiblemem: readwrite) uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
 attributes #18 = { mustprogress nounwind willreturn memory(argmem: readwrite, inaccessiblemem: readwrite) uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #19 = { mustprogress noreturn nounwind uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #20 = { mustprogress nofree nounwind willreturn allockind("alloc,zeroed") allocsize(0,1) memory(inaccessiblemem: readwrite) "alloc-family"="malloc" "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #21 = { mustprogress nofree nounwind willreturn memory(argmem: read) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #22 = { mustprogress nounwind willreturn allockind("realloc") allocsize(1) memory(argmem: readwrite, inaccessiblemem: readwrite) "alloc-family"="malloc" "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
-attributes #23 = { nocallback nofree nosync nounwind speculatable willreturn memory(none) }
-attributes #24 = { nounwind }
-attributes #25 = { allocsize(0) }
-attributes #26 = { noreturn }
-attributes #27 = { cold noreturn nounwind }
-attributes #28 = { allocsize(0,1) }
-attributes #29 = { allocsize(1) }
+attributes #19 = { mustprogress nofree uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #20 = { nofree "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #21 = { mustprogress noreturn nounwind uwtable(sync) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #22 = { mustprogress nofree nounwind willreturn allockind("alloc,zeroed") allocsize(0,1) memory(inaccessiblemem: readwrite) "alloc-family"="malloc" "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #23 = { mustprogress nofree nounwind willreturn memory(argmem: read) "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #24 = { mustprogress nounwind willreturn allockind("realloc") allocsize(1) memory(argmem: readwrite, inaccessiblemem: readwrite) "alloc-family"="malloc" "frame-pointer"="non-leaf" "no-trapping-math"="true" "probe-stack"="__chkstk_darwin" "stack-protector-buffer-size"="8" "target-cpu"="apple-m1" "target-features"="+aes,+altnzcv,+bti,+ccdp,+ccidx,+complxnum,+crc,+dit,+dotprod,+flagm,+fp-armv8,+fp16fml,+fptoint,+fullfp16,+jsconv,+lse,+neon,+pauth,+perfmon,+predres,+ras,+rcpc,+rdm,+sb,+sha2,+sha3,+specrestrict,+ssbs,+v8.1a,+v8.2a,+v8.3a,+v8.4a,+v8.5a,+v8a,+zcm,+zcz" }
+attributes #25 = { nocallback nofree nosync nounwind speculatable willreturn memory(none) }
+attributes #26 = { nounwind }
+attributes #27 = { allocsize(0) }
+attributes #28 = { noreturn }
+attributes #29 = { cold noreturn nounwind }
+attributes #30 = { allocsize(0,1) }
+attributes #31 = { allocsize(1) }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !llvm.ident = !{!5}
@@ -2689,3 +2790,13 @@ attributes #29 = { allocsize(1) }
 !70 = distinct !{!70, !10, !11}
 !71 = distinct !{!71, !10, !11}
 !72 = distinct !{!72, !10, !11}
+!73 = !{!74, !15, i64 0}
+!74 = !{!"_ZTS30cy_type_object_result_layout_t", !15, i64 0, !15, i64 8, !15, i64 16, !15, i64 24, !17, i64 32}
+!75 = !{!74, !15, i64 16}
+!76 = !{!74, !15, i64 24}
+!77 = !{!17, !17, i64 0}
+!78 = !{!79, !15, i64 0}
+!79 = !{!"_ZTS29cy_type_object_owned_result_t", !15, i64 0, !17, i64 8, !17, i64 16}
+!80 = !{!79, !17, i64 8}
+!81 = !{!79, !17, i64 16}
+!82 = !{!74, !17, i64 32}

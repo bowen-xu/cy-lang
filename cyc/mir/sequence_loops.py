@@ -236,6 +236,7 @@ class SequenceLoopLoweringMixin:
             args=lowered_args,
             dest=result,
             return_type=result.type,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_exception_abi),
         )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
@@ -253,6 +254,8 @@ class SequenceLoopLoweringMixin:
         result: MirVar,
     ) -> bool:
         active_unwind_label = self._active_zero_cost_unwind_label()
+        if active_unwind_label is not None:
+            active_unwind_label = self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
         cleanup_unwind_label = None
         if active_unwind_label is None and self._zero_cost_function_needs_cleanup():
             cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)

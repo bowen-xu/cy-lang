@@ -7,6 +7,7 @@ from cyc.hir.nodes import (
     HirFuncType,
     HirFunction,
     HirClass,
+    HirLiteral,
     HirNameRef,
     HirPrimitiveType,
     HirRefType,
@@ -106,43 +107,125 @@ class VariantLoweringMixin:
         ))
         return result_var, result_type
 
-    def _can_emit_interface_type_object_constructor_table_call(self, expr: HirCall, cases, table_symbol: str | None) -> bool:
+    def _can_emit_interface_type_object_constructor_table_call(
+        self,
+        expr: HirCall,
+        cases,
+        table_symbol: str | None,
+        *,
+        owned_result: bool | None = None,
+    ) -> bool:
         if table_symbol is None:
             return False
-        if getattr(expr, "kwargs", None):
+        table_args = self._interface_type_object_constructor_table_args(expr, cases)
+        if table_args is None:
             return False
-        if self._active_zero_cost_unwind_label() is not None:
+        constructor_may_unwind = self._interface_type_object_constructor_cases_may_unwind(cases)
+        if owned_result is None:
+            owned_result = self._interface_type_object_constructor_uses_owned_result(expr, getattr(expr, "resolved_type", None))
+        if constructor_may_unwind and (not owned_result or not self._uses_zero_cost_exceptions()):
             return False
-        active_cleanup = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
-        if active_cleanup is not None:
-            return False
-        if getattr(self, "_zero_cost_function_cleanup_unwind_label", lambda: None)() is not None:
-            return False
-        provided_arg_count = len(getattr(expr, "args", []) or [])
+        _, expected_arg_types = table_args
         for case in cases:
             ctor = case.get("ctor")
             class_obj = case.get("class")
             if not isinstance(class_obj, HirClass):
                 return False
             if ctor is None:
-                if provided_arg_count != 0:
-                    return False
                 continue
             if not isinstance(ctor, HirFunction):
                 return False
             class_name = class_obj.name
-            callee = self._constructor_name(class_name, ctor)
-            if self._should_use_exception_abi_for_call(ctor, callee):
+            if not self._function_supports_zero_cost_fast_path(ctor):
                 return False
-            params = list(getattr(ctor, "params", []) or [])[1:]
-            if len(params) != provided_arg_count:
-                return False
-            for arg, param in zip(getattr(expr, "args", []) or [], params):
-                arg_type = getattr(arg, "resolved_type", None)
-                param_type = getattr(param, "type_annotation", None)
-                if repr(self._canonical_type(arg_type)) != repr(self._canonical_type(param_type)):
-                    return False
-        return True
+        return expected_arg_types is not None
+
+    def _interface_type_object_constructor_table_args(self, expr: HirCall, cases):
+        """Return the single positional ABI argument list usable by a table call.
+
+        The boxed constructor helper ABI is shared by all entries in a dispatch
+        table.  It is safe to lower the fast path for multiple cases only when
+        every case consumes the same user-provided expressions in the same
+        constructor-parameter order and with the same closed parameter types.
+        Defaults are accepted only when there is no runtime choice between
+        actual-specific defaults, or when every actual contributes the same
+        side-effect-free literal default at the same ABI position.
+        """
+        allow_defaults = len(cases) == 1
+        expected_args = None
+        expected_arg_keys = None
+        expected_arg_types = None
+        for case in cases:
+            ctor = case.get("ctor")
+            case_args = list(case.get("args") or [])
+            case_kwargs = dict(case.get("kwargs") or {})
+            if ctor is None:
+                completed_args = []
+                arg_keys = ()
+                arg_types = ()
+                if case_args or case_kwargs:
+                    return None
+            elif isinstance(ctor, HirFunction):
+                completed_args = self._complete_call_args(ctor, case_args, case_kwargs, skip_self=True)
+                params = list(getattr(ctor, "params", []) or [])
+                param_offset = 1 if params and getattr(params[0], "name", None) == "self" else 0
+                params = params[param_offset:param_offset + len(completed_args)]
+                if len(params) != len(completed_args):
+                    return None
+                arg_types = tuple(getattr(param, "type_annotation", None) for param in params)
+                arg_keys = []
+                for index, (arg, param) in enumerate(zip(completed_args, params)):
+                    if index < len(case_args):
+                        arg_keys.append(("provided", id(arg)))
+                    elif getattr(param, "name", None) in case_kwargs:
+                        arg_keys.append(("provided", id(arg)))
+                    elif allow_defaults:
+                        arg_keys.append(("default", id(arg)))
+                    else:
+                        default_key = self._interface_type_object_constructor_default_arg_key(arg)
+                        if default_key is None:
+                            return None
+                        arg_keys.append(("default", default_key))
+                for arg, param_type in zip(completed_args, arg_types):
+                    arg_type = getattr(arg, "resolved_type", None)
+                    if repr(self._canonical_type(arg_type)) != repr(self._canonical_type(param_type)):
+                        return None
+            else:
+                return None
+            if expected_args is None:
+                expected_args = completed_args
+                expected_arg_keys = tuple(arg_keys)
+                expected_arg_types = arg_types
+                continue
+            if len(completed_args) != len(expected_args):
+                return None
+            if tuple(arg_keys) != expected_arg_keys:
+                return None
+            if len(arg_types) != len(expected_arg_types):
+                return None
+            for left_type, right_type in zip(arg_types, expected_arg_types):
+                if repr(self._canonical_type(left_type)) != repr(self._canonical_type(right_type)):
+                    return None
+        if expected_args is None:
+            return None
+        return list(expected_args), tuple(expected_arg_types or ())
+
+    def _interface_type_object_constructor_default_arg_key(self, arg):
+        if isinstance(arg, HirLiteral):
+            return ("literal", arg.kind, arg.value)
+        return None
+
+    def _interface_type_object_constructor_cases_may_unwind(self, cases) -> bool:
+        may_unwind = getattr(self, "_function_may_unwind_in_zero_cost_context", None)
+        for case in cases:
+            ctor = case.get("ctor")
+            if ctor is None:
+                continue
+            if not isinstance(ctor, HirFunction):
+                return True
+            if may_unwind is None or may_unwind(ctor, set()):
+                return True
+        return False
 
     def _emit_interface_type_object_constructor_table_call(
         self,
@@ -151,26 +234,40 @@ class VariantLoweringMixin:
         cases,
         table_symbol: str | None,
         result_type,
+        *,
+        result_address: MirVar | None = None,
     ):
+        table_args = self._interface_type_object_constructor_table_args(expr, cases)
+        if table_args is None:
+            raise ValueError("interface type-object constructor table call has no shared ABI argument list")
+        arg_exprs, constructor_arg_types = table_args
         lowered_args = []
-        for arg in list(expr.args):
+        for arg in arg_exprs:
             av, _ = self._lower_expr(arg)
             lowered_args.append(av)
         result = self._current_func.new_var("interface_type_ctor_table_call")
+        owned_result = self._interface_type_object_constructor_uses_owned_result(expr, result_type)
+        if owned_result:
+            result_type = HirUnresolvedType(name="__cy_type_object_owned_result")
         result.type = result_type
-        constructor_arg_types = None
-        for case in cases:
-            ctor = case.get("ctor")
-            if isinstance(ctor, HirFunction) and constructor_arg_types is None:
-                constructor_arg_types = tuple(getattr(param, "type_annotation", None) for param in list(ctor.params)[1:])
-        if constructor_arg_types is None:
-            constructor_arg_types = tuple(getattr(arg, "resolved_type", None) for arg in list(expr.args))
         if table_symbol is not None:
             self._enable_type_object_constructor_table_helpers(
                 table_symbol=table_symbol,
                 cases=cases,
                 arg_types=tuple(constructor_arg_types),
             )
+        unwind_label = None
+        if owned_result and result_address is not None:
+            if not any(kind == "type_object_owned_result" and name == result_address.name for kind, name, _ in self._cleanup_vars):
+                self._cleanup_vars.append(("type_object_owned_result", result_address.name, None))
+            if self._interface_type_object_constructor_cases_may_unwind(cases):
+                active_unwind_label = self._active_zero_cost_unwind_label()
+                if active_unwind_label is not None:
+                    active_unwind_label = self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
+                active_cleanup = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
+                unwind_label = active_cleanup or active_unwind_label
+                if unwind_label is None:
+                    unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.TYPE_OBJECT_CONSTRUCTOR_CALL,
             dest=result,
@@ -181,9 +278,60 @@ class VariantLoweringMixin:
                 "args": lowered_args,
                 "arg_types": constructor_arg_types,
                 "variant_type": result_type,
+                "result_kind": "owned" if owned_result else "variant",
+                "result_address": result_address,
+                "unwind_label": unwind_label,
             }),
         ))
         return result, result_type
+
+    def _emit_interface_type_object_owned_constructor_local(
+        self,
+        expr: HirCall,
+        type_object_value: MirVar,
+        cases,
+        table_symbol: str | None,
+        result_type,
+    ) -> tuple[MirVar, HirType]:
+        """Emit an owned-erased constructor result into a cleanup-owned local slot.
+
+        The owned result is a storage carrier, not a user-visible value.  Keeping it
+        addressable lets later lowering build non-owning views from it while the
+        cleanup stack still owns the erased object lifetime.
+        """
+        owned_type = HirUnresolvedType(name="__cy_type_object_owned_result")
+        result_slot = self._current_func.new_var("type_object_owned_result_addr")
+        result_slot.type = owned_type
+        self._current_func.locals.append(result_slot)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
+
+        old_result_kind = getattr(expr, "_interface_type_object_constructor_result_kind", None)
+        expr._interface_type_object_constructor_result_kind = "owned"
+        try:
+            value, value_type = self._emit_interface_type_object_constructor_table_call(
+                expr,
+                type_object_value,
+                cases,
+                table_symbol,
+                result_type,
+                result_address=result_slot,
+            )
+        finally:
+            if old_result_kind is None:
+                try:
+                    delattr(expr, "_interface_type_object_constructor_result_kind")
+                except AttributeError:
+                    pass
+            else:
+                expr._interface_type_object_constructor_result_kind = old_result_kind
+
+        return result_slot, value_type
+
+    def _interface_type_object_constructor_uses_owned_result(self, expr: HirCall, result_type) -> bool:
+        if getattr(expr, "_interface_type_object_constructor_result_kind", None) == "owned":
+            return True
+        result_type = self._canonical_type(result_type)
+        return isinstance(result_type, HirUnresolvedType) and result_type.name == "__cy_type_object_owned_result"
 
     def _emit_interface_type_object_constructor_dispatch(self, type_object_value: MirVar, cases, case_blocks, trap_block, table_symbol: str | None = None) -> None:
         if table_symbol is not None:
@@ -620,6 +768,7 @@ class VariantLoweringMixin:
             args=lowered_args,
             dest=result,
             return_type=result_type,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_exception_abi),
         )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()
@@ -641,6 +790,7 @@ class VariantLoweringMixin:
             args=lowered_args,
             dest=result,
             return_type=result_type,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_exception_abi),
         )
         if uses_exception_abi and not emitted_invoke:
             self._emit_exception_check_after_call()

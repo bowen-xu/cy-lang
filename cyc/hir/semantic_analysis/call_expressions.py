@@ -3,7 +3,7 @@
 import copy
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
-from cyc.hir.class_layout import class_linearization
+from cyc.hir.class_layout import class_linearization, is_interface_only_class
 from cyc.hir.decorators import decorators_mark_const_method, decorators_mark_staticmethod
 from cyc.hir.nodes import *
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads, resolve_call_overload
@@ -981,6 +981,8 @@ class CallExpressionInferenceMixin:
             cases: list[dict] = []
             for class_name, actual_cls in sorted(witness_classes.items()):
                 if getattr(actual_cls, "_is_hard_protocol", False):
+                    continue
+                if is_interface_only_class(actual_cls, witness_classes):
                     continue
                 actual_type = HirUnresolvedType(name=class_name)
                 try:

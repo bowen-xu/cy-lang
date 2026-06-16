@@ -17,6 +17,8 @@ from cyc.hir.nodes import (
     HirLiteral,
     HirRefType,
     HirUnresolvedType,
+    HirUnionType,
+    HirVariantType,
     HirVrefType,
 )
 from cyc.hir.protocol_defaults import protocol_default_function
@@ -41,15 +43,30 @@ class VrefWrapperCodegenMixin:
         raise TypeError(f"Cannot infer owner for method {method.name}")
 
     def _method_symbol_name(self, owner_name: str, method: HirFunction) -> str:
-        if method.name.startswith(f"{owner_name}__"):
-            return method.name
-        return f"{owner_name}__{method.name}"
+        origin_module = getattr(method, "_origin_module_name", None)
+        has_origin_prefix = bool(origin_module and method.name.startswith(f"{origin_module}__"))
+        if has_origin_prefix:
+            base_name = method.name
+        elif method.name.startswith(f"{owner_name}__"):
+            base_name = method.name
+        else:
+            base_name = f"{owner_name}__{method.name}"
+        if (
+            origin_module
+            and origin_module != getattr(self, "_module_name", None)
+            and not base_name.startswith(f"{origin_module}__")
+        ):
+            external_name = f"{origin_module}__{base_name}"
+            if self._func_cache.get(external_name) is not None:
+                return external_name
+            if self._func_cache.get(base_name) is not None:
+                return base_name
+            return external_name
+        return base_name
 
     def _vref_method_index(self, method: HirFunction, target_type=None) -> int:
-        owner_name = self._method_owner_name(method)
         target_name = self._type_name(target_type)
-        if target_name is not None and target_name != owner_name:
-            owner_name = target_name
+        owner_name = target_name or self._method_owner_name(method)
         methods = self._vref_protocol_interface_methods(owner_name)
         for idx, candidate in enumerate(methods):
             if candidate is method:
@@ -162,6 +179,23 @@ class VrefWrapperCodegenMixin:
             actual_method = self._protocol_default_for_interface_method(interface_method)
         if actual_method is None:
             return self._vref_unimplemented_stub(actual_name, interface_method, clean=clean)
+        if getattr(actual_method, "_interface_slot_instance", False) and (
+            clean or self._method_is_imported_dependency(actual_method)
+        ):
+            runtime_method = None
+            if not getattr(actual_method, "_interface_slot_requires_wrapper", False):
+                runtime_method = self._find_vref_actual_runtime_method(
+                    self._hir_class_map.get(actual_name),
+                    interface_method,
+                )
+            if runtime_method is not None and (
+                not clean
+                or self._vref_runtime_method_can_replace_slot_instance(runtime_method, interface_method)
+            ):
+                runtime_owner = self._method_owner_name(runtime_method)
+                runtime_name = self._method_symbol_name(runtime_owner, runtime_method)
+                if self._func_cache.get(runtime_name) is not None:
+                    actual_method = runtime_method
         owner_name = self._method_owner_name(actual_method)
         real_name = actual_method.name if uses_protocol_default else self._method_symbol_name(owner_name, actual_method)
         real_fn = self._func_cache.get(real_name)
@@ -273,25 +307,12 @@ class VrefWrapperCodegenMixin:
         args: list[ll.Value],
         wrapper_type: ll.FunctionType,
     ) -> None:
-        self._register_extra_personality_function(wrapper_name, EH_PERSONALITY_SYMBOL)
-        normal_block = wrapper.append_basic_block("vref_clean_ok")
-        unwind_block = wrapper.append_basic_block("vref_clean_resume")
         result_name = "" if isinstance(real_fn.function_type.return_type, ll.VoidType) else "vref_clean_result"
-        result = self._builder.invoke(real_fn, args, normal_block, unwind_block, name=result_name)
-
-        self._builder = ll.IRBuilder(normal_block)
+        result = self._builder.call(real_fn, args, name=result_name)
         if isinstance(wrapper_type.return_type, ll.VoidType):
             self._builder.ret_void()
         else:
             self._builder.ret(self._coerce_value_to_type(result, wrapper_type.return_type))
-
-        self._builder = ll.IRBuilder(unwind_block)
-        landing = self._builder.landingpad(
-            self._landingpad_type,
-            name="vref_clean_lp",
-            cleanup=True,
-        )
-        self._builder.resume(landing)
 
     def _coerce_vref_wrapper_arg(self, arg: ll.Value, hir_type, target_type: ll.Type, name: str) -> ll.Value:
         if arg.type == target_type:
@@ -631,6 +652,48 @@ class VrefWrapperCodegenMixin:
             if self._vref_actual_candidate_matches(candidate, interface_method):
                 return candidate
         return None
+
+    def _find_vref_actual_runtime_method(
+        self,
+        actual_cls: HirClass | None,
+        interface_method: HirFunction,
+    ) -> HirFunction | None:
+        if actual_cls is None:
+            return None
+        source = interface_method.source_name or interface_method.name
+        candidates: list[HirFunction] = []
+        for current in reversed(self._class_chain(actual_cls)):
+            overloads = current.scope.overloads.get(source) if current.scope is not None else None
+            if overloads is not None:
+                candidates.extend(overloads.funcs)
+        for candidate in reversed(candidates):
+            if getattr(candidate, "_interface_slot_instance", False):
+                continue
+            if self._vref_actual_candidate_matches(candidate, interface_method):
+                return candidate
+        return None
+
+    def _vref_runtime_method_can_replace_slot_instance(
+        self,
+        runtime_method: HirFunction,
+        interface_method: HirFunction,
+    ) -> bool:
+        if self._vref_receiver_key(runtime_method) != self._vref_receiver_key(interface_method):
+            return False
+        if isinstance(interface_method.return_type, (HirUnionType, HirVariantType)):
+            return False
+        if self._vref_wrapper_value_param_count(runtime_method) != self._vref_wrapper_value_param_count(interface_method):
+            return False
+        runtime_params = runtime_method.params[1:] if runtime_method.params and runtime_method.params[0].name == "self" else runtime_method.params
+        interface_params = interface_method.params[1:] if interface_method.params and interface_method.params[0].name == "self" else interface_method.params
+        for runtime_param, interface_param in zip(runtime_params, interface_params):
+            if self._vref_type_key(runtime_param.type_annotation) != self._vref_type_key(interface_param.type_annotation):
+                return False
+        return self._vref_type_key(runtime_method.return_type) == self._vref_type_key(interface_method.return_type)
+
+    def _method_is_imported_dependency(self, method: HirFunction) -> bool:
+        origin_module = getattr(method, "_origin_module_name", None)
+        return bool(origin_module and origin_module != getattr(self, "_module_name", None))
 
     def _vref_actual_candidate_matches(self, candidate: HirFunction, interface_method: HirFunction) -> bool:
         if getattr(candidate, "is_ellipsis_body", False):
