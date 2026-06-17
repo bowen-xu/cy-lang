@@ -5,6 +5,7 @@ from __future__ import annotations
 import llvmlite.ir as ll
 
 from cyc.codegen.vref_wrappers import VrefWrapperCodegenMixin
+from cyc.hir.nodes import HirFuncType, HirTupleType
 from cyc.mir.ir import MirOperand, MirVar
 from cyc.vref_abi import (
     INTERFACE_ABI_MANIFEST_COUNT_SYMBOL,
@@ -695,6 +696,7 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         args_raw = list(meta.get("args") or [])
         hir_func_type = meta.get("function_type")
         callable_param_abis = tuple(meta.get("callable_param_abis") or ())
+        unwind_label = meta.get("unwind_label")
         if not table_symbol or hir_func_type is None:
             raise TypeError("TYPE_OBJECT_STATIC_CALL requires table symbol and function type")
         descriptor = self._llvm_module.globals.get(table_symbol)
@@ -777,7 +779,25 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             if arg_index < len(fn_type.args):
                 value = self._coerce_value_to_type(value, fn_type.args[arg_index])
             args.append(value)
-        if isinstance(fn_type.return_type, ll.VoidType):
+        if unwind_label is not None:
+            normal_block = current_func.append_basic_block(f"{instr.dest.name.strip('%')}_call_ok")
+            unwind_block = self._block_cache.get(unwind_label)
+            if unwind_block is None:
+                raise TypeError(f"unknown type-object static unwind label: {unwind_label}")
+            if isinstance(fn_type.return_type, ll.VoidType):
+                self._builder.invoke(fn_ptr, args, normal_block, unwind_block)
+                self._builder.position_at_end(normal_block)
+            else:
+                result = self._builder.invoke(
+                    fn_ptr,
+                    args,
+                    normal_block,
+                    unwind_block,
+                    name="type_object_static_call_result",
+                )
+                self._builder.position_at_end(normal_block)
+                self._builder.store(self._coerce_value_to_type(result, fn_type.return_type), result_slot)
+        elif isinstance(fn_type.return_type, ll.VoidType):
             self._builder.call(fn_ptr, args)
         else:
             result = self._builder.call(fn_ptr, args, name="type_object_static_call_result")
@@ -795,9 +815,23 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             self._bind_mir_var(instr.dest, result)
 
     def _llvm_type_object_static_param_type(self, hir_type, callable_abi: str | None) -> ll.Type:
-        if callable_abi == "clean":
+        if callable_abi == "clean" and isinstance(hir_type, HirFuncType):
             return self._llvm_callable_type_for_abi(hir_type, clean=True)
+        if callable_abi == "clean" and isinstance(hir_type, HirTupleType):
+            elem_abis = self._type_object_tuple_callable_abis_for_clean_signature(hir_type)
+            if elem_abis is not None:
+                return self._llvm_tuple_type_for_abi(hir_type, elem_callable_abis=elem_abis)
         return self._llvm_param_type(hir_type)
+
+    def _type_object_tuple_callable_abis_for_clean_signature(
+        self,
+        tuple_type: HirTupleType,
+    ) -> tuple[str | None, ...] | None:
+        abis = tuple(
+            "clean" if isinstance(elem_type, HirFuncType) else None
+            for elem_type in tuple_type.elements
+        )
+        return abis if any(abi == "clean" for abi in abis) else None
 
     def _emit_type_object_constructor_call(self, instr) -> None:
         type_id = self._get_operand(instr.lhs)

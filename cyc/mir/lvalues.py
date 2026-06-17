@@ -50,11 +50,28 @@ class LvalueLoweringMixin:
         slot.type = typ
         slot.callable_abi = getattr(value, "callable_abi", None)
         slot.list_elem_callable_abi = getattr(value, "list_elem_callable_abi", None)
+        slot.list_elem_list_elem_callable_abi = getattr(value, "list_elem_list_elem_callable_abi", None)
         slot.list_elem_tuple_elem_callable_abis = getattr(value, "list_elem_tuple_elem_callable_abis", None)
+        slot.list_elem_tuple_elem_list_elem_callable_abis = getattr(value, "list_elem_tuple_elem_list_elem_callable_abis", None)
+        slot.list_elem_tuple_elem_tuple_elem_callable_abis = getattr(value, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
+        slot.list_elem_tuple_elem_dict_value_callable_abis = getattr(value, "list_elem_tuple_elem_dict_value_callable_abis", None)
+        slot.list_elem_dict_value_callable_abi = getattr(value, "list_elem_dict_value_callable_abi", None)
+        slot.list_elem_dict_value_list_elem_callable_abi = getattr(value, "list_elem_dict_value_list_elem_callable_abi", None)
+        slot.list_elem_dict_value_tuple_elem_callable_abis = getattr(value, "list_elem_dict_value_tuple_elem_callable_abis", None)
+        slot.list_elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(value, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
+        slot.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(value, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
+        slot.list_elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(value, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
         slot.dict_value_callable_abi = getattr(value, "dict_value_callable_abi", None)
+        slot.dict_value_list_elem_callable_abi = getattr(value, "dict_value_list_elem_callable_abi", None)
         slot.dict_value_tuple_elem_callable_abis = getattr(value, "dict_value_tuple_elem_callable_abis", None)
+        slot.dict_value_tuple_elem_list_elem_callable_abis = getattr(value, "dict_value_tuple_elem_list_elem_callable_abis", None)
+        slot.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(value, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
+        slot.dict_value_tuple_elem_dict_value_callable_abis = getattr(value, "dict_value_tuple_elem_dict_value_callable_abis", None)
         slot.set_elem_callable_abi = getattr(value, "set_elem_callable_abi", None)
         slot.tuple_elem_callable_abis = getattr(value, "tuple_elem_callable_abis", None)
+        slot.tuple_elem_list_elem_callable_abis = getattr(value, "tuple_elem_list_elem_callable_abis", None)
+        slot.tuple_elem_tuple_elem_callable_abis = getattr(value, "tuple_elem_tuple_elem_callable_abis", None)
+        slot.tuple_elem_dict_value_callable_abis = getattr(value, "tuple_elem_dict_value_callable_abis", None)
         entry_block = getattr(self._current_func, "entry_block", None) or self._current_block
         alloca_instr = MirInstr(opcode=Opcode.ALLOCA, dest=slot)
         insert_at = 0
@@ -84,11 +101,31 @@ class LvalueLoweringMixin:
         list_var, _ = self._lower_expr(expr.obj)
         slice_meta = self._lower_slice_index_parts(expr.index)
         elem_callable_abi = getattr(list_var, "list_elem_callable_abi", None)
+        elem_list_elem_callable_abi = getattr(list_var, "list_elem_list_elem_callable_abi", None)
         elem_tuple_elem_callable_abis = getattr(list_var, "list_elem_tuple_elem_callable_abis", None)
+        elem_tuple_elem_list_elem_callable_abis = getattr(list_var, "list_elem_tuple_elem_list_elem_callable_abis", None)
+        elem_tuple_elem_tuple_elem_callable_abis = getattr(list_var, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
+        elem_tuple_elem_dict_value_callable_abis = getattr(list_var, "list_elem_tuple_elem_dict_value_callable_abis", None)
+        elem_dict_value_callable_abi = getattr(list_var, "list_elem_dict_value_callable_abi", None)
+        elem_dict_value_list_elem_callable_abi = getattr(list_var, "list_elem_dict_value_list_elem_callable_abi", None)
+        elem_dict_value_tuple_elem_callable_abis = getattr(list_var, "list_elem_dict_value_tuple_elem_callable_abis", None)
+        elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(list_var, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(list_var, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
+        elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(list_var, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
         v = self._current_func.new_var("list_slice")
         v.type = expr.resolved_type
         v.list_elem_callable_abi = elem_callable_abi
+        v.list_elem_list_elem_callable_abi = elem_list_elem_callable_abi
         v.list_elem_tuple_elem_callable_abis = elem_tuple_elem_callable_abis
+        v.list_elem_tuple_elem_list_elem_callable_abis = elem_tuple_elem_list_elem_callable_abis
+        v.list_elem_tuple_elem_tuple_elem_callable_abis = elem_tuple_elem_tuple_elem_callable_abis
+        v.list_elem_tuple_elem_dict_value_callable_abis = elem_tuple_elem_dict_value_callable_abis
+        v.list_elem_dict_value_callable_abi = elem_dict_value_callable_abi
+        v.list_elem_dict_value_list_elem_callable_abi = elem_dict_value_list_elem_callable_abi
+        v.list_elem_dict_value_tuple_elem_callable_abis = elem_dict_value_tuple_elem_callable_abis
+        v.list_elem_dict_value_tuple_elem_list_elem_callable_abis = elem_dict_value_tuple_elem_list_elem_callable_abis
+        v.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = elem_dict_value_tuple_elem_tuple_elem_callable_abis
+        v.list_elem_dict_value_tuple_elem_dict_value_callable_abis = elem_dict_value_tuple_elem_dict_value_callable_abis
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LIST_SLICE,
             dest=v,
@@ -97,7 +134,17 @@ class LvalueLoweringMixin:
                 **slice_meta,
                 "elem_type": obj_type.inner,
                 "elem_callable_abi": elem_callable_abi,
+                "elem_list_elem_callable_abi": elem_list_elem_callable_abi,
                 "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
+                "elem_tuple_elem_list_elem_callable_abis": elem_tuple_elem_list_elem_callable_abis,
+                "elem_tuple_elem_tuple_elem_callable_abis": elem_tuple_elem_tuple_elem_callable_abis,
+                "elem_tuple_elem_dict_value_callable_abis": elem_tuple_elem_dict_value_callable_abis,
+                "elem_dict_value_callable_abi": elem_dict_value_callable_abi,
+                "elem_dict_value_list_elem_callable_abi": elem_dict_value_list_elem_callable_abi,
+                "elem_dict_value_tuple_elem_callable_abis": elem_dict_value_tuple_elem_callable_abis,
+                "elem_dict_value_tuple_elem_list_elem_callable_abis": elem_dict_value_tuple_elem_list_elem_callable_abis,
+                "elem_dict_value_tuple_elem_tuple_elem_callable_abis": elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+                "elem_dict_value_tuple_elem_dict_value_callable_abis": elem_dict_value_tuple_elem_dict_value_callable_abis,
             }),
         ))
         v._list_owned = True
@@ -162,6 +209,17 @@ class LvalueLoweringMixin:
         list_var, _ = self._lower_expr(target.obj)
         slice_meta = self._lower_slice_index_parts(idx)
         elem_callable_abi = getattr(list_var, "list_elem_callable_abi", None)
+        elem_list_elem_callable_abi = getattr(list_var, "list_elem_list_elem_callable_abi", None)
+        elem_tuple_elem_callable_abis = getattr(list_var, "list_elem_tuple_elem_callable_abis", None)
+        elem_tuple_elem_list_elem_callable_abis = getattr(list_var, "list_elem_tuple_elem_list_elem_callable_abis", None)
+        elem_tuple_elem_tuple_elem_callable_abis = getattr(list_var, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
+        elem_tuple_elem_dict_value_callable_abis = getattr(list_var, "list_elem_tuple_elem_dict_value_callable_abis", None)
+        elem_dict_value_callable_abi = getattr(list_var, "list_elem_dict_value_callable_abi", None)
+        elem_dict_value_list_elem_callable_abi = getattr(list_var, "list_elem_dict_value_list_elem_callable_abi", None)
+        elem_dict_value_tuple_elem_callable_abis = getattr(list_var, "list_elem_dict_value_tuple_elem_callable_abis", None)
+        elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(list_var, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(list_var, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
+        elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(list_var, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LIST_SET_SLICE,
             lhs=MirOperand(kind='var', value=list_var),
@@ -170,6 +228,17 @@ class LvalueLoweringMixin:
                 "replacement": value,
                 "elem_type": obj_type.inner,
                 "elem_callable_abi": elem_callable_abi,
+                "elem_list_elem_callable_abi": elem_list_elem_callable_abi,
+                "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
+                "elem_tuple_elem_list_elem_callable_abis": elem_tuple_elem_list_elem_callable_abis,
+                "elem_tuple_elem_tuple_elem_callable_abis": elem_tuple_elem_tuple_elem_callable_abis,
+                "elem_tuple_elem_dict_value_callable_abis": elem_tuple_elem_dict_value_callable_abis,
+                "elem_dict_value_callable_abi": elem_dict_value_callable_abi,
+                "elem_dict_value_list_elem_callable_abi": elem_dict_value_list_elem_callable_abi,
+                "elem_dict_value_tuple_elem_callable_abis": elem_dict_value_tuple_elem_callable_abis,
+                "elem_dict_value_tuple_elem_list_elem_callable_abis": elem_dict_value_tuple_elem_list_elem_callable_abis,
+                "elem_dict_value_tuple_elem_tuple_elem_callable_abis": elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+                "elem_dict_value_tuple_elem_dict_value_callable_abis": elem_dict_value_tuple_elem_dict_value_callable_abis,
             }),
         ))
         return True
@@ -234,12 +303,22 @@ class LvalueLoweringMixin:
                 expr.name,
                 field_type,
             )
+            gep_var.list_elem_list_elem_callable_abi = self._class_field_clean_callable_list_list_elem_abi(
+                class_hint,
+                expr.name,
+                field_type,
+            )
             gep_var.list_elem_tuple_elem_callable_abis = self._class_field_clean_callable_list_tuple_abis(
                 class_hint,
                 expr.name,
                 field_type,
             )
             gep_var.dict_value_callable_abi = self._class_field_clean_callable_dict_value_abi(
+                class_hint,
+                expr.name,
+                field_type,
+            )
+            gep_var.dict_value_list_elem_callable_abi = self._class_field_clean_callable_dict_list_elem_abi(
                 class_hint,
                 expr.name,
                 field_type,
@@ -338,12 +417,34 @@ class LvalueLoweringMixin:
             idx_var, _ = self._lower_expr(expr.index)
             elem_addr = self._current_func.new_var("list_elem")
             elem_addr.type = obj_type.inner
-            elem_addr.callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
+            elem_callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
+            elem_list_elem_callable_abi = getattr(obj_var, "list_elem_list_elem_callable_abi", None)
             elem_tuple_abis = getattr(obj_var, "list_elem_tuple_elem_callable_abis", None)
-            if isinstance(self._canonical_type(obj_type.inner), HirListType):
-                elem_addr.list_elem_tuple_elem_callable_abis = elem_tuple_abis
-            else:
-                elem_addr.tuple_elem_callable_abis = elem_tuple_abis
+            elem_tuple_list_abis = getattr(obj_var, "list_elem_tuple_elem_list_elem_callable_abis", None)
+            elem_tuple_tuple_abis = getattr(obj_var, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
+            elem_tuple_dict_abis = getattr(obj_var, "list_elem_tuple_elem_dict_value_callable_abis", None)
+            elem_dict_value_callable_abi = getattr(obj_var, "list_elem_dict_value_callable_abi", None)
+            elem_dict_value_list_elem_callable_abi = getattr(obj_var, "list_elem_dict_value_list_elem_callable_abi", None)
+            elem_dict_value_tuple_elem_callable_abis = getattr(obj_var, "list_elem_dict_value_tuple_elem_callable_abis", None)
+            elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(obj_var, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
+            elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(obj_var, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
+            elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(obj_var, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
+            self._apply_list_element_callable_metadata(
+                elem_addr,
+                obj_type.inner,
+                elem_callable_abi=elem_callable_abi,
+                elem_list_elem_callable_abi=elem_list_elem_callable_abi,
+                elem_tuple_elem_callable_abis=elem_tuple_abis,
+                elem_tuple_elem_list_elem_callable_abis=elem_tuple_list_abis,
+                elem_tuple_elem_tuple_elem_callable_abis=elem_tuple_tuple_abis,
+                elem_tuple_elem_dict_value_callable_abis=elem_tuple_dict_abis,
+                elem_dict_value_callable_abi=elem_dict_value_callable_abi,
+                elem_dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
+                elem_dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
+                elem_dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+                elem_dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
+            )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_GET_ADDR,
                 dest=elem_addr,
@@ -351,8 +452,18 @@ class LvalueLoweringMixin:
                 rhs=MirOperand(kind='const', value={
                     "elem_type": obj_type.inner,
                     "index": idx_var,
-                    "elem_callable_abi": getattr(obj_var, "list_elem_callable_abi", None),
-                    "elem_tuple_elem_callable_abis": getattr(obj_var, "list_elem_tuple_elem_callable_abis", None),
+                    "elem_callable_abi": elem_callable_abi,
+                    "elem_list_elem_callable_abi": elem_list_elem_callable_abi,
+                    "elem_tuple_elem_callable_abis": elem_tuple_abis,
+                    "elem_tuple_elem_list_elem_callable_abis": elem_tuple_list_abis,
+                    "elem_tuple_elem_tuple_elem_callable_abis": elem_tuple_tuple_abis,
+                    "elem_tuple_elem_dict_value_callable_abis": elem_tuple_dict_abis,
+                    "elem_dict_value_callable_abi": elem_dict_value_callable_abi,
+                    "elem_dict_value_list_elem_callable_abi": elem_dict_value_list_elem_callable_abi,
+                    "elem_dict_value_tuple_elem_callable_abis": elem_dict_value_tuple_elem_callable_abis,
+                    "elem_dict_value_tuple_elem_list_elem_callable_abis": elem_dict_value_tuple_elem_list_elem_callable_abis,
+                    "elem_dict_value_tuple_elem_tuple_elem_callable_abis": elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+                    "elem_dict_value_tuple_elem_dict_value_callable_abis": elem_dict_value_tuple_elem_dict_value_callable_abis,
                 }),
             ))
             return elem_addr
@@ -363,12 +474,22 @@ class LvalueLoweringMixin:
             key_var, _ = self._lower_expr(expr.index)
             value_addr = self._current_func.new_var("dict_value")
             value_addr.type = obj_type.value
-            value_addr.callable_abi = getattr(obj_var, "dict_value_callable_abi", None)
+            value_callable_abi = getattr(obj_var, "dict_value_callable_abi", None)
+            value_list_elem_callable_abi = getattr(obj_var, "dict_value_list_elem_callable_abi", None)
             value_tuple_abis = getattr(obj_var, "dict_value_tuple_elem_callable_abis", None)
-            if isinstance(self._canonical_type(obj_type.value), HirListType):
-                value_addr.list_elem_tuple_elem_callable_abis = value_tuple_abis
-            else:
-                value_addr.tuple_elem_callable_abis = value_tuple_abis
+            value_tuple_list_abis = getattr(obj_var, "dict_value_tuple_elem_list_elem_callable_abis", None)
+            value_tuple_tuple_abis = getattr(obj_var, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
+            value_tuple_dict_abis = getattr(obj_var, "dict_value_tuple_elem_dict_value_callable_abis", None)
+            self._apply_dict_value_callable_metadata(
+                value_addr,
+                obj_type.value,
+                value_callable_abi=value_callable_abi,
+                value_list_elem_callable_abi=value_list_elem_callable_abi,
+                value_tuple_elem_callable_abis=value_tuple_abis,
+                value_tuple_elem_list_elem_callable_abis=value_tuple_list_abis,
+                value_tuple_elem_tuple_elem_callable_abis=value_tuple_tuple_abis,
+                value_tuple_elem_dict_value_callable_abis=value_tuple_dict_abis,
+            )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.DICT_GET_ADDR,
                 dest=value_addr,
@@ -377,8 +498,12 @@ class LvalueLoweringMixin:
                     "key_type": obj_type.key,
                     "value_type": obj_type.value,
                     "key": key_var,
-                    "value_callable_abi": getattr(obj_var, "dict_value_callable_abi", None),
-                    "value_tuple_elem_callable_abis": getattr(obj_var, "dict_value_tuple_elem_callable_abis", None),
+                    "value_callable_abi": value_callable_abi,
+                    "value_list_elem_callable_abi": value_list_elem_callable_abi,
+                    "value_tuple_elem_callable_abis": value_tuple_abis,
+                    "value_tuple_elem_list_elem_callable_abis": value_tuple_list_abis,
+                    "value_tuple_elem_tuple_elem_callable_abis": value_tuple_tuple_abis,
+                    "value_tuple_elem_dict_value_callable_abis": value_tuple_dict_abis,
                 }),
             ))
             return value_addr

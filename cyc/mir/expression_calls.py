@@ -221,9 +221,22 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 self._function_returns_clean_callable_list_value,
             )
             if returns_clean_list:
-                v.list_elem_callable_abi = "clean"
-            if returns_clean_list:
+                if isinstance(self._canonical_type(expr.resolved_type.inner), HirFuncType):
+                    v.list_elem_callable_abi = "clean"
+                v.list_elem_list_elem_callable_abi = self._list_elem_list_elem_callable_abi_for_clean_signature(
+                    expr.resolved_type
+                )
                 v.list_elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(
+                    expr.resolved_type
+                )
+                if isinstance(self._canonical_type(expr.resolved_type.inner), HirDictType):
+                    v.list_elem_dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(
+                        expr.resolved_type.inner
+                    )
+                v.list_elem_dict_value_list_elem_callable_abi = self._list_elem_dict_value_callable_abi_for_clean_signature(
+                    expr.resolved_type
+                )
+                v.list_elem_dict_value_tuple_elem_callable_abis = self._list_elem_dict_tuple_callable_abis_for_clean_signature(
                     expr.resolved_type
                 )
         elif isinstance(self._canonical_type(expr.resolved_type), HirDictType):
@@ -233,8 +246,10 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 self._function_returns_clean_callable_dict_value,
             )
             if returns_clean_dict:
-                v.dict_value_callable_abi = "clean"
-            if returns_clean_dict:
+                v.dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(expr.resolved_type)
+                v.dict_value_list_elem_callable_abi = self._dict_value_list_elem_callable_abi_for_clean_signature(
+                    expr.resolved_type
+                )
                 v.dict_value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(
                     expr.resolved_type
                 )

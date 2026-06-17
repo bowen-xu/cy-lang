@@ -49,10 +49,62 @@ class FunctionParamLoweringMixin:
                 param_var.dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(
                     param.type_annotation
                 )
+                param_var.dict_value_list_elem_callable_abi = self._dict_value_list_elem_callable_abi_for_clean_signature(
+                    param.type_annotation
+                )
                 param_var.list_elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(
                     param.type_annotation
                 )
+                param_var.list_elem_tuple_elem_list_elem_callable_abis = self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.list_elem_tuple_elem_tuple_elem_callable_abis = self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.list_elem_tuple_elem_dict_value_callable_abis = self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.list_elem_list_elem_callable_abi = self._list_elem_list_elem_callable_abi_for_clean_signature(
+                    param.type_annotation
+                )
+                if isinstance(self._canonical_type(param.type_annotation), HirListType):
+                    param_var.list_elem_dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(
+                        self._canonical_type(param.type_annotation).inner
+                    )
+                param_var.list_elem_dict_value_list_elem_callable_abi = self._list_elem_dict_value_callable_abi_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.list_elem_dict_value_tuple_elem_callable_abis = self._list_elem_dict_tuple_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.list_elem_dict_value_tuple_elem_list_elem_callable_abis = self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(
+                    self._canonical_type(param.type_annotation).inner
+                ) if isinstance(self._canonical_type(param.type_annotation), HirListType) else None
+                param_var.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
+                    self._canonical_type(param.type_annotation).inner
+                ) if isinstance(self._canonical_type(param.type_annotation), HirListType) else None
+                param_var.list_elem_dict_value_tuple_elem_dict_value_callable_abis = self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(
+                    self._canonical_type(param.type_annotation).inner
+                ) if isinstance(self._canonical_type(param.type_annotation), HirListType) else None
                 param_var.dict_value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.dict_value_tuple_elem_list_elem_callable_abis = self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.dict_value_tuple_elem_tuple_elem_callable_abis = self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.dict_value_tuple_elem_dict_value_callable_abis = self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.tuple_elem_list_elem_callable_abis = self._tuple_type_list_elem_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.tuple_elem_tuple_elem_callable_abis = self._tuple_type_tuple_elem_callable_abis_for_clean_signature(
+                    param.type_annotation
+                )
+                param_var.tuple_elem_dict_value_callable_abis = self._tuple_type_dict_value_callable_abis_for_clean_signature(
                     param.type_annotation
                 )
                 param_var.set_elem_callable_abi = self._set_elem_callable_abi_for_clean_signature(
@@ -76,12 +128,29 @@ class FunctionParamLoweringMixin:
             alloc_var.callable_abi = "clean"
         if getattr(param_var, "list_elem_callable_abi", None) == "clean":
             alloc_var.list_elem_callable_abi = "clean"
+        alloc_var.list_elem_list_elem_callable_abi = getattr(param_var, "list_elem_list_elem_callable_abi", None)
+        alloc_var.list_elem_dict_value_callable_abi = getattr(param_var, "list_elem_dict_value_callable_abi", None)
+        alloc_var.list_elem_dict_value_list_elem_callable_abi = getattr(param_var, "list_elem_dict_value_list_elem_callable_abi", None)
+        alloc_var.list_elem_dict_value_tuple_elem_callable_abis = getattr(param_var, "list_elem_dict_value_tuple_elem_callable_abis", None)
+        alloc_var.list_elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(param_var, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
+        alloc_var.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(param_var, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
+        alloc_var.list_elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(param_var, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
+        alloc_var.list_elem_tuple_elem_dict_value_callable_abis = getattr(param_var, "list_elem_tuple_elem_dict_value_callable_abis", None)
         if getattr(param_var, "set_elem_callable_abi", None) == "clean":
             alloc_var.set_elem_callable_abi = "clean"
         alloc_var.dict_value_callable_abi = getattr(param_var, "dict_value_callable_abi", None)
+        alloc_var.dict_value_list_elem_callable_abi = getattr(param_var, "dict_value_list_elem_callable_abi", None)
         alloc_var.list_elem_tuple_elem_callable_abis = getattr(param_var, "list_elem_tuple_elem_callable_abis", None)
+        alloc_var.list_elem_tuple_elem_list_elem_callable_abis = getattr(param_var, "list_elem_tuple_elem_list_elem_callable_abis", None)
+        alloc_var.list_elem_tuple_elem_tuple_elem_callable_abis = getattr(param_var, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
         alloc_var.dict_value_tuple_elem_callable_abis = getattr(param_var, "dict_value_tuple_elem_callable_abis", None)
+        alloc_var.dict_value_tuple_elem_list_elem_callable_abis = getattr(param_var, "dict_value_tuple_elem_list_elem_callable_abis", None)
+        alloc_var.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(param_var, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
+        alloc_var.dict_value_tuple_elem_dict_value_callable_abis = getattr(param_var, "dict_value_tuple_elem_dict_value_callable_abis", None)
         alloc_var.tuple_elem_callable_abis = getattr(param_var, "tuple_elem_callable_abis", None)
+        alloc_var.tuple_elem_list_elem_callable_abis = getattr(param_var, "tuple_elem_list_elem_callable_abis", None)
+        alloc_var.tuple_elem_tuple_elem_callable_abis = getattr(param_var, "tuple_elem_tuple_elem_callable_abis", None)
+        alloc_var.tuple_elem_dict_value_callable_abis = getattr(param_var, "tuple_elem_dict_value_callable_abis", None)
         self._current_func.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
         borrowed_capture = bool(getattr(param, "_captured_by_value", False))

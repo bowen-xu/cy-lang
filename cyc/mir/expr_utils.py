@@ -52,12 +52,90 @@ class ExpressionHelperMixin:
             abis.append("clean" if isinstance(elem_type, HirFuncType) else None)
         return tuple(abis) if any(abi == "clean" for abi in abis) else None
 
+    def _tuple_type_list_elem_callable_abis_for_clean_signature(
+        self,
+        tuple_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        tuple_type = self._canonical_type(tuple_type)
+        if not isinstance(tuple_type, HirTupleType):
+            return None
+        abis: list[str | None] = []
+        for elem_type in tuple_type.elements:
+            elem_type = self._canonical_type(elem_type)
+            if isinstance(elem_type, HirListType) and isinstance(self._canonical_type(elem_type.inner), HirFuncType):
+                abis.append("clean")
+            else:
+                abis.append(None)
+        return tuple(abis) if any(abi == "clean" for abi in abis) else None
+
+    def _tuple_type_dict_value_callable_abis_for_clean_signature(
+        self,
+        tuple_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        tuple_type = self._canonical_type(tuple_type)
+        if not isinstance(tuple_type, HirTupleType):
+            return None
+        abis: list[str | None] = []
+        for elem_type in tuple_type.elements:
+            elem_type = self._canonical_type(elem_type)
+            if (
+                isinstance(elem_type, HirDictType)
+                and (
+                    self._dict_value_callable_abi_for_clean_signature(elem_type) == "clean"
+                    or self._dict_value_list_elem_callable_abi_for_clean_signature(elem_type) is not None
+                    or self._dict_value_tuple_callable_abis_for_clean_signature(elem_type) is not None
+                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(elem_type) is not None
+                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(elem_type) is not None
+                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(elem_type) is not None
+                )
+            ):
+                abis.append("clean")
+            else:
+                abis.append(None)
+        return tuple(abis) if any(abi == "clean" for abi in abis) else None
+
+    def _tuple_type_tuple_elem_callable_abis_for_clean_signature(
+        self,
+        tuple_type: HirType | None,
+    ) -> tuple[tuple[str | None, ...] | None, ...] | None:
+        tuple_type = self._canonical_type(tuple_type)
+        if not isinstance(tuple_type, HirTupleType):
+            return None
+        abis: list[tuple[str | None, ...] | None] = []
+        for elem_type in tuple_type.elements:
+            elem_type = self._canonical_type(elem_type)
+            if isinstance(elem_type, HirTupleType):
+                abis.append(self._tuple_type_callable_abis_for_clean_signature(elem_type))
+            else:
+                abis.append(None)
+        return tuple(abis) if any(abi is not None for abi in abis) else None
+
     def _dict_value_callable_abi_for_clean_signature(self, dict_type: HirType | None) -> str | None:
         dict_type = self._canonical_type(dict_type)
         if not isinstance(dict_type, HirDictType):
             return None
         value_type = self._canonical_type(dict_type.value)
         return "clean" if isinstance(value_type, HirFuncType) else None
+
+    def _dict_value_list_elem_callable_abi_for_clean_signature(self, dict_type: HirType | None) -> str | None:
+        dict_type = self._canonical_type(dict_type)
+        if not isinstance(dict_type, HirDictType):
+            return None
+        value_type = self._canonical_type(dict_type.value)
+        if isinstance(value_type, HirDictType):
+            if self._dict_value_callable_abi_for_clean_signature(value_type) == "clean":
+                return "clean"
+            return self._dict_value_list_elem_callable_abi_for_clean_signature(value_type)
+        if not isinstance(value_type, HirListType):
+            return None
+        value_inner = self._canonical_type(value_type.inner)
+        if isinstance(value_inner, HirFuncType):
+            return "clean"
+        if isinstance(value_inner, HirListType):
+            return self._list_elem_list_elem_callable_abi_for_clean_signature(value_type)
+        if isinstance(value_inner, HirDictType):
+            return self._list_elem_dict_value_callable_abi_for_clean_signature(value_type)
+        return None
 
     def _list_elem_tuple_callable_abis_for_clean_signature(
         self,
@@ -74,6 +152,330 @@ class ExpressionHelperMixin:
             return self._list_elem_tuple_callable_abis_for_clean_signature(inner_list)
         return None
 
+    def _list_elem_tuple_list_elem_callable_abis_for_clean_signature(
+        self,
+        list_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return None
+        direct_tuple_abis = self._tuple_type_list_elem_callable_abis_for_clean_signature(list_type.inner)
+        if direct_tuple_abis is not None:
+            return direct_tuple_abis
+        inner_list = self._canonical_type(list_type.inner)
+        if isinstance(inner_list, HirListType):
+            return self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(inner_list)
+        return None
+
+    def _list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
+        self,
+        list_type: HirType | None,
+    ) -> tuple[tuple[str | None, ...] | None, ...] | None:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return None
+        direct_tuple_abis = self._tuple_type_tuple_elem_callable_abis_for_clean_signature(list_type.inner)
+        if direct_tuple_abis is not None:
+            return direct_tuple_abis
+        inner_list = self._canonical_type(list_type.inner)
+        if isinstance(inner_list, HirListType):
+            return self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(inner_list)
+        return None
+
+    def _list_elem_tuple_dict_value_callable_abis_for_clean_signature(
+        self,
+        list_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return None
+        direct_tuple_abis = self._tuple_type_dict_value_callable_abis_for_clean_signature(list_type.inner)
+        if direct_tuple_abis is not None:
+            return direct_tuple_abis
+        inner_list = self._canonical_type(list_type.inner)
+        if isinstance(inner_list, HirListType):
+            return self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(inner_list)
+        return None
+
+    def _list_elem_list_elem_callable_abi_for_clean_signature(self, list_type: HirType | None) -> str | None:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return None
+        inner_list = self._canonical_type(list_type.inner)
+        if not isinstance(inner_list, HirListType):
+            return None
+        inner_elem = self._canonical_type(inner_list.inner)
+        if isinstance(inner_elem, HirFuncType):
+            return "clean"
+        if isinstance(inner_elem, HirListType):
+            return self._list_elem_list_elem_callable_abi_for_clean_signature(inner_list)
+        return None
+
+    def _list_elem_dict_value_callable_abi_for_clean_signature(self, list_type: HirType | None) -> str | None:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return None
+        inner_dict = self._canonical_type(list_type.inner)
+        if not isinstance(inner_dict, HirDictType):
+            return None
+        if self._dict_value_callable_abi_for_clean_signature(inner_dict) == "clean":
+            return "clean"
+        return self._dict_value_list_elem_callable_abi_for_clean_signature(inner_dict)
+
+    def _list_elem_dict_tuple_callable_abis_for_clean_signature(
+        self,
+        list_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return None
+        inner_dict = self._canonical_type(list_type.inner)
+        if not isinstance(inner_dict, HirDictType):
+            return None
+        return self._dict_value_tuple_callable_abis_for_clean_signature(inner_dict)
+
+    def _list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(
+        self,
+        list_type: HirType | None,
+    ) -> tuple[tuple[str | None, ...] | None, ...] | None:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return None
+        inner_dict = self._canonical_type(list_type.inner)
+        if not isinstance(inner_dict, HirDictType):
+            return None
+        return self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(inner_dict)
+
+    def _list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(
+        self,
+        list_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return None
+        inner_dict = self._canonical_type(list_type.inner)
+        if not isinstance(inner_dict, HirDictType):
+            return None
+        return self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(inner_dict)
+
+    def _list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(
+        self,
+        list_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return None
+        inner_dict = self._canonical_type(list_type.inner)
+        if not isinstance(inner_dict, HirDictType):
+            return None
+        return self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(inner_dict)
+
+    def _apply_list_element_callable_metadata(
+        self,
+        target: MirVar,
+        elem_type: HirType | None,
+        *,
+        elem_callable_abi: str | None = None,
+        elem_list_elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> None:
+        elem_type = self._canonical_type(elem_type)
+        if elem_callable_abi is not None:
+            target.callable_abi = elem_callable_abi
+        if isinstance(elem_type, HirListType):
+            inner = self._canonical_type(elem_type.inner)
+            if isinstance(inner, HirFuncType):
+                target.list_elem_callable_abi = elem_list_elem_callable_abi
+            elif isinstance(inner, HirListType):
+                target.list_elem_list_elem_callable_abi = elem_list_elem_callable_abi
+            elif isinstance(inner, HirDictType):
+                target.list_elem_dict_value_callable_abi = (
+                    elem_dict_value_callable_abi
+                    or self._dict_value_callable_abi_for_clean_signature(inner)
+                )
+                target.list_elem_dict_value_list_elem_callable_abi = (
+                    elem_dict_value_list_elem_callable_abi
+                    or self._dict_value_list_elem_callable_abi_for_clean_signature(inner)
+                )
+                target.list_elem_dict_value_tuple_elem_callable_abis = (
+                    elem_dict_value_tuple_elem_callable_abis
+                    or self._dict_value_tuple_callable_abis_for_clean_signature(inner)
+                )
+                target.list_elem_dict_value_tuple_elem_list_elem_callable_abis = (
+                    elem_dict_value_tuple_elem_list_elem_callable_abis
+                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(inner)
+                )
+                target.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
+                    elem_dict_value_tuple_elem_tuple_elem_callable_abis
+                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(inner)
+                )
+                target.list_elem_dict_value_tuple_elem_dict_value_callable_abis = (
+                    elem_dict_value_tuple_elem_dict_value_callable_abis
+                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(inner)
+                )
+            target.list_elem_tuple_elem_callable_abis = elem_tuple_elem_callable_abis
+            target.list_elem_tuple_elem_list_elem_callable_abis = elem_tuple_elem_list_elem_callable_abis
+            target.list_elem_tuple_elem_tuple_elem_callable_abis = elem_tuple_elem_tuple_elem_callable_abis
+            target.list_elem_tuple_elem_dict_value_callable_abis = elem_tuple_elem_dict_value_callable_abis
+        elif isinstance(elem_type, HirDictType):
+            target.dict_value_callable_abi = (
+                elem_dict_value_callable_abi
+                or self._dict_value_callable_abi_for_clean_signature(elem_type)
+            )
+            target.dict_value_list_elem_callable_abi = (
+                elem_dict_value_list_elem_callable_abi
+                or self._dict_value_list_elem_callable_abi_for_clean_signature(elem_type)
+            )
+            target.dict_value_tuple_elem_callable_abis = (
+                elem_dict_value_tuple_elem_callable_abis
+                or self._dict_value_tuple_callable_abis_for_clean_signature(elem_type)
+            )
+            target.dict_value_tuple_elem_list_elem_callable_abis = (
+                elem_dict_value_tuple_elem_list_elem_callable_abis
+                or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(elem_type)
+            )
+            target.dict_value_tuple_elem_tuple_elem_callable_abis = (
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis
+                or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(elem_type)
+            )
+            target.dict_value_tuple_elem_dict_value_callable_abis = (
+                elem_dict_value_tuple_elem_dict_value_callable_abis
+                or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(elem_type)
+            )
+        elif isinstance(elem_type, HirTupleType):
+            target.tuple_elem_callable_abis = elem_tuple_elem_callable_abis
+            target.tuple_elem_list_elem_callable_abis = elem_tuple_elem_list_elem_callable_abis
+            target.tuple_elem_tuple_elem_callable_abis = elem_tuple_elem_tuple_elem_callable_abis
+            target.tuple_elem_dict_value_callable_abis = elem_tuple_elem_dict_value_callable_abis
+
+    def _apply_dict_value_callable_metadata(
+        self,
+        target: MirVar,
+        value_type: HirType | None,
+        *,
+        value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> None:
+        value_type = self._canonical_type(value_type)
+        if value_callable_abi is not None:
+            target.callable_abi = value_callable_abi
+        if isinstance(value_type, HirListType):
+            self._apply_list_element_callable_metadata(
+                target,
+                value_type,
+                elem_list_elem_callable_abi=value_list_elem_callable_abi,
+                elem_tuple_elem_callable_abis=value_tuple_elem_callable_abis,
+                elem_tuple_elem_list_elem_callable_abis=value_tuple_elem_list_elem_callable_abis,
+                elem_tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
+                elem_tuple_elem_dict_value_callable_abis=value_tuple_elem_dict_value_callable_abis,
+            )
+        elif isinstance(value_type, HirDictType):
+            target.dict_value_callable_abi = (
+                value_callable_abi
+                or self._dict_value_callable_abi_for_clean_signature(value_type)
+            )
+            target.dict_value_list_elem_callable_abi = (
+                value_list_elem_callable_abi
+                or self._dict_value_list_elem_callable_abi_for_clean_signature(value_type)
+            )
+            target.dict_value_tuple_elem_callable_abis = (
+                value_tuple_elem_callable_abis
+                or self._dict_value_tuple_callable_abis_for_clean_signature(value_type)
+            )
+            target.dict_value_tuple_elem_list_elem_callable_abis = (
+                value_tuple_elem_list_elem_callable_abis
+                or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(value_type)
+            )
+            target.dict_value_tuple_elem_tuple_elem_callable_abis = (
+                value_tuple_elem_tuple_elem_callable_abis
+                or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(value_type)
+            )
+            target.dict_value_tuple_elem_dict_value_callable_abis = (
+                value_tuple_elem_dict_value_callable_abis
+                or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(value_type)
+            )
+        elif isinstance(value_type, HirTupleType):
+            target.tuple_elem_callable_abis = value_tuple_elem_callable_abis
+            target.tuple_elem_list_elem_callable_abis = value_tuple_elem_list_elem_callable_abis
+            target.tuple_elem_tuple_elem_callable_abis = value_tuple_elem_tuple_elem_callable_abis
+            target.tuple_elem_dict_value_callable_abis = value_tuple_elem_dict_value_callable_abis
+
+    def _apply_dict_container_callable_metadata(
+        self,
+        target: MirVar,
+        dict_type: HirType | None,
+    ) -> None:
+        dict_type = self._canonical_type(dict_type)
+        if not isinstance(dict_type, HirDictType):
+            return
+        value_type = self._canonical_type(dict_type.value)
+        if isinstance(value_type, HirFuncType):
+            target.dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(dict_type)
+        elif isinstance(value_type, (HirListType, HirDictType)):
+            target.dict_value_list_elem_callable_abi = (
+                self._dict_value_list_elem_callable_abi_for_clean_signature(dict_type)
+            )
+        elif isinstance(value_type, HirTupleType):
+            target.dict_value_tuple_elem_callable_abis = (
+                self._dict_value_tuple_callable_abis_for_clean_signature(dict_type)
+            )
+            target.dict_value_tuple_elem_list_elem_callable_abis = (
+                self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(dict_type)
+            )
+            target.dict_value_tuple_elem_tuple_elem_callable_abis = (
+                self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(dict_type)
+            )
+            target.dict_value_tuple_elem_dict_value_callable_abis = (
+                self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(dict_type)
+            )
+
+    def _list_value_matches_elem_list_callable_abi(
+        self,
+        value: MirVar,
+        value_type: HirType | None,
+    ) -> bool:
+        value_type = self._canonical_type(value_type)
+        if not isinstance(value_type, HirListType):
+            return False
+        inner = self._canonical_type(value_type.inner)
+        if isinstance(inner, HirFuncType):
+            return getattr(value, "list_elem_callable_abi", None) == "clean"
+        if isinstance(inner, HirListType):
+            return getattr(value, "list_elem_list_elem_callable_abi", None) == "clean"
+        if isinstance(inner, HirDictType):
+            return (
+                getattr(value, "list_elem_dict_value_callable_abi", None) == "clean"
+                or getattr(value, "list_elem_dict_value_list_elem_callable_abi", None) == "clean"
+                or getattr(value, "list_elem_dict_value_tuple_elem_callable_abis", None) is not None
+                or getattr(value, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None) is not None
+            )
+        return False
+
+    def _value_matches_dict_value_list_callable_abi(
+        self,
+        value: MirVar,
+        value_type: HirType | None,
+    ) -> bool:
+        value_type = self._canonical_type(value_type)
+        if isinstance(value_type, HirListType):
+            return self._list_value_matches_elem_list_callable_abi(value, value_type)
+        if isinstance(value_type, HirDictType):
+            return getattr(value, "dict_value_list_elem_callable_abi", None) == "clean"
+        return False
+
     def _dict_value_tuple_callable_abis_for_clean_signature(
         self,
         dict_type: HirType | None,
@@ -87,6 +489,51 @@ class ExpressionHelperMixin:
         value_list = self._canonical_type(dict_type.value)
         if isinstance(value_list, HirListType):
             return self._list_elem_tuple_callable_abis_for_clean_signature(value_list)
+        return None
+
+    def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(
+        self,
+        dict_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        dict_type = self._canonical_type(dict_type)
+        if not isinstance(dict_type, HirDictType):
+            return None
+        direct_tuple_abis = self._tuple_type_list_elem_callable_abis_for_clean_signature(dict_type.value)
+        if direct_tuple_abis is not None:
+            return direct_tuple_abis
+        value_list = self._canonical_type(dict_type.value)
+        if isinstance(value_list, HirListType):
+            return self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(value_list)
+        return None
+
+    def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
+        self,
+        dict_type: HirType | None,
+    ) -> tuple[tuple[str | None, ...] | None, ...] | None:
+        dict_type = self._canonical_type(dict_type)
+        if not isinstance(dict_type, HirDictType):
+            return None
+        direct_tuple_abis = self._tuple_type_tuple_elem_callable_abis_for_clean_signature(dict_type.value)
+        if direct_tuple_abis is not None:
+            return direct_tuple_abis
+        value_list = self._canonical_type(dict_type.value)
+        if isinstance(value_list, HirListType):
+            return self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(value_list)
+        return None
+
+    def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(
+        self,
+        dict_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        dict_type = self._canonical_type(dict_type)
+        if not isinstance(dict_type, HirDictType):
+            return None
+        direct_tuple_abis = self._tuple_type_dict_value_callable_abis_for_clean_signature(dict_type.value)
+        if direct_tuple_abis is not None:
+            return direct_tuple_abis
+        value_list = self._canonical_type(dict_type.value)
+        if isinstance(value_list, HirListType):
+            return self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(value_list)
         return None
 
     def _expr_lowers_to_clean_callable(self, expr: HirExpression | None) -> bool:
@@ -130,12 +577,16 @@ class ExpressionHelperMixin:
         legacy_stack = getattr(self, "_force_legacy_callable_value_stack", [])
         if allow_clean_callable and isinstance(expected_type, HirFuncType):
             self._expected_clean_callable_type_stack = [*expected_stack, expected_type]
+        container_stack = getattr(self, "_expected_clean_container_type_stack", [])
+        if allow_clean_callable and isinstance(expected_type, (HirListType, HirDictType, HirTupleType)):
+            self._expected_clean_container_type_stack = [*container_stack, expected_type]
         if force_legacy:
             self._force_legacy_callable_value_stack = [*legacy_stack, True]
         try:
             return self._lower_expr(expr)
         finally:
             self._expected_clean_callable_type_stack = expected_stack
+            self._expected_clean_container_type_stack = container_stack
             self._force_legacy_callable_value_stack = legacy_stack
 
     def _force_legacy_callable_value_active(self) -> bool:

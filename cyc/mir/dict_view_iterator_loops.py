@@ -60,10 +60,17 @@ class DictViewIteratorLoweringMixin:
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         value_callable_abi = getattr(iter_var, "dict_value_callable_abi", None)
+        value_list_elem_callable_abi = getattr(iter_var, "dict_value_list_elem_callable_abi", None)
         for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
             if self._dict_view_iterator_target_uses_clean_callable_value(iterator_type, target_type, source):
                 alloc.callable_abi = value_callable_abi
+            if self._dict_view_iterator_target_uses_clean_callable_list_value(iterator_type, target_type, source):
+                self._apply_dict_value_callable_metadata(
+                    alloc,
+                    target_type,
+                    value_list_elem_callable_abi=value_list_elem_callable_abi,
+                )
             if (
                 source == "value"
                 and iterator_type.name == "dict.items.iterator"
@@ -101,6 +108,7 @@ class DictViewIteratorLoweringMixin:
         dict_var = mf.new_var("dict_view_iter_dict")
         dict_var.type = self._dict_view_iterator_dict_type(iterator_type)
         dict_var.dict_value_callable_abi = getattr(iter_var, "dict_value_callable_abi", None)
+        dict_var.dict_value_list_elem_callable_abi = getattr(iter_var, "dict_value_list_elem_callable_abi", None)
         dict_var.dict_value_tuple_elem_callable_abis = getattr(iter_var, "dict_value_tuple_elem_callable_abis", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
@@ -250,6 +258,22 @@ class DictViewIteratorLoweringMixin:
             ) == "clean"
         if getattr(iterator_type, "name", None) == "dict.items.iterator" and source == "dict_value":
             return self._dict_value_callable_abi_for_clean_signature(
+                self._dict_view_iterator_dict_type(iterator_type)
+            ) == "clean"
+        return False
+
+    def _dict_view_iterator_target_uses_clean_callable_list_value(
+        self,
+        iterator_type: HirType,
+        target_type: HirType,
+        source: str,
+    ) -> bool:
+        if getattr(iterator_type, "name", None) == "dict.values.iterator" and source == "value":
+            return self._dict_value_list_elem_callable_abi_for_clean_signature(
+                self._dict_view_iterator_dict_type(iterator_type)
+            ) == "clean"
+        if getattr(iterator_type, "name", None) == "dict.items.iterator" and source == "dict_value":
+            return self._dict_value_list_elem_callable_abi_for_clean_signature(
                 self._dict_view_iterator_dict_type(iterator_type)
             ) == "clean"
         return False

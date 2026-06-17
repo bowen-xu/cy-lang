@@ -17,18 +17,71 @@ class ConstructorExpressionLoweringMixin:
         if isinstance(expr, HirTupleLiteral):
             # Lower tuple literal to an alloca + stores; return pointer for now.
             tuple_type = self._canonical_type(expr.resolved_type)
+            expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
+            expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
+            if isinstance(expected_type, HirTupleType):
+                tuple_type = expected_type
             force_legacy_callable = self._force_legacy_callable_value_active()
             tuple_elem_callable_abis = (
                 self._tuple_literal_callable_abis(expr, tuple_type)
                 if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
                 else None
             )
+            tuple_elem_list_elem_callable_abis = (
+                self._tuple_type_list_elem_callable_abis_for_clean_signature(tuple_type)
+                if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
+                else None
+            )
+            tuple_elem_tuple_elem_callable_abis = (
+                self._tuple_type_tuple_elem_callable_abis_for_clean_signature(tuple_type)
+                if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
+                else None
+            )
+            tuple_elem_dict_value_callable_abis = (
+                self._tuple_type_dict_value_callable_abis_for_clean_signature(tuple_type)
+                if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
+                else None
+            )
             expected_tuple_stack = getattr(self, "_expected_tuple_elem_callable_abis_stack", [])
             if expected_tuple_stack and not force_legacy_callable:
-                tuple_elem_callable_abis = expected_tuple_stack[-1]
+                expected_tuple_abis = expected_tuple_stack[-1]
+                if self._tuple_literal_supports_clean_callable_abis(expr, tuple_type, expected_tuple_abis):
+                    tuple_elem_callable_abis = expected_tuple_abis
+                else:
+                    tuple_elem_callable_abis = None
+            if (
+                tuple_elem_list_elem_callable_abis is not None
+                and not self._tuple_literal_supports_clean_list_elem_callable_abis(
+                    expr,
+                    tuple_type,
+                    tuple_elem_list_elem_callable_abis,
+                )
+            ):
+                tuple_elem_list_elem_callable_abis = None
+            if (
+                tuple_elem_tuple_elem_callable_abis is not None
+                and not self._tuple_literal_supports_clean_tuple_elem_callable_abis(
+                    expr,
+                    tuple_type,
+                    tuple_elem_tuple_elem_callable_abis,
+                )
+            ):
+                tuple_elem_tuple_elem_callable_abis = None
+            if (
+                tuple_elem_dict_value_callable_abis is not None
+                and not self._tuple_literal_supports_clean_dict_value_callable_abis(
+                    expr,
+                    tuple_type,
+                    tuple_elem_dict_value_callable_abis,
+                )
+            ):
+                tuple_elem_dict_value_callable_abis = None
             tmp_var = mf.new_var("tuple")
             tmp_var.type = expr.resolved_type
             tmp_var.tuple_elem_callable_abis = tuple_elem_callable_abis
+            tmp_var.tuple_elem_list_elem_callable_abis = tuple_elem_list_elem_callable_abis
+            tmp_var.tuple_elem_tuple_elem_callable_abis = tuple_elem_tuple_elem_callable_abis
+            tmp_var.tuple_elem_dict_value_callable_abis = tuple_elem_dict_value_callable_abis
             tmp_var._address_value = True
             if self._tuple_needs_cleanup(expr.resolved_type):
                 tmp_var._tuple_env_owned = True
@@ -47,12 +100,42 @@ class ConstructorExpressionLoweringMixin:
                         tuple_elem_callable_abis is not None
                         and idx < len(tuple_elem_callable_abis)
                         and tuple_elem_callable_abis[idx] == "clean"
+                    ) or (
+                        tuple_elem_list_elem_callable_abis is not None
+                        and idx < len(tuple_elem_list_elem_callable_abis)
+                        and tuple_elem_list_elem_callable_abis[idx] == "clean"
+                    ) or (
+                        tuple_elem_tuple_elem_callable_abis is not None
+                        and idx < len(tuple_elem_tuple_elem_callable_abis)
+                        and tuple_elem_tuple_elem_callable_abis[idx] is not None
+                    ) or (
+                        tuple_elem_dict_value_callable_abis is not None
+                        and idx < len(tuple_elem_dict_value_callable_abis)
+                        and tuple_elem_dict_value_callable_abis[idx] == "clean"
                     ),
                 )
                 gep_var = self._current_func.new_var("tup_gep")
                 gep_var.type = elem_t
                 if tuple_elem_callable_abis is not None and idx < len(tuple_elem_callable_abis):
                     gep_var.callable_abi = tuple_elem_callable_abis[idx]
+                if (
+                    tuple_elem_list_elem_callable_abis is not None
+                    and idx < len(tuple_elem_list_elem_callable_abis)
+                    and tuple_elem_list_elem_callable_abis[idx] == "clean"
+                ):
+                    gep_var.list_elem_callable_abi = "clean"
+                if (
+                    tuple_elem_tuple_elem_callable_abis is not None
+                    and idx < len(tuple_elem_tuple_elem_callable_abis)
+                    and tuple_elem_tuple_elem_callable_abis[idx] is not None
+                ):
+                    gep_var.tuple_elem_callable_abis = tuple_elem_tuple_elem_callable_abis[idx]
+                if (
+                    tuple_elem_dict_value_callable_abis is not None
+                    and idx < len(tuple_elem_dict_value_callable_abis)
+                    and tuple_elem_dict_value_callable_abis[idx] == "clean"
+                ):
+                    self._apply_dict_container_callable_metadata(gep_var, elem_t)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.GEP, dest=gep_var,
                     lhs=MirOperand(kind='var', value=tmp_var),
@@ -67,6 +150,10 @@ class ConstructorExpressionLoweringMixin:
 
         elif isinstance(expr, HirListLiteral):
             list_type = self._canonical_type(expr.resolved_type)
+            expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
+            expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
+            if isinstance(expected_type, HirListType):
+                list_type = expected_type
             if not isinstance(list_type, HirListType):
                 raise TypeError(f"Expected list type, got {list_type}")
             values = []
@@ -80,11 +167,157 @@ class ConstructorExpressionLoweringMixin:
                 if force_legacy_callable
                 else self._list_elem_tuple_callable_abis_for_clean_signature(list_type)
             )
+            elem_tuple_elem_list_elem_callable_abis = (
+                None
+                if force_legacy_callable
+                else self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(list_type)
+            )
+            elem_tuple_elem_tuple_elem_callable_abis = (
+                None
+                if force_legacy_callable
+                else self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(list_type)
+            )
+            elem_tuple_elem_dict_value_callable_abis = (
+                None
+                if force_legacy_callable
+                else self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(list_type)
+            )
+            elem_list_elem_callable_abi = (
+                None
+                if force_legacy_callable
+                else self._list_elem_list_elem_callable_abi_for_clean_signature(list_type)
+            )
+            elem_dict_value_callable_abi = (
+                None
+                if force_legacy_callable
+                else (
+                    self._dict_value_callable_abi_for_clean_signature(list_type.inner)
+                    if isinstance(self._canonical_type(list_type.inner), HirDictType)
+                    else None
+                )
+            )
+            elem_dict_value_list_elem_callable_abi = (
+                None
+                if force_legacy_callable
+                else self._list_elem_dict_value_callable_abi_for_clean_signature(list_type)
+            )
+            elem_dict_value_tuple_elem_callable_abis = (
+                None
+                if force_legacy_callable
+                else self._list_elem_dict_tuple_callable_abis_for_clean_signature(list_type)
+            )
+            elem_dict_value_tuple_elem_list_elem_callable_abis = (
+                None
+                if force_legacy_callable
+                else self._list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(list_type)
+            )
+            elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
+                None
+                if force_legacy_callable
+                else self._list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(list_type)
+            )
+            elem_dict_value_tuple_elem_dict_value_callable_abis = (
+                None
+                if force_legacy_callable
+                else self._list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(list_type)
+            )
+            inner_list_dict = self._canonical_type(list_type.inner)
+            if (
+                elem_dict_value_tuple_elem_list_elem_callable_abis is not None
+                and expr.elements
+                and isinstance(inner_list_dict, HirDictType)
+                and not all(
+                    isinstance(element, HirDictLiteral)
+                    and self._dict_literal_values_support_clean_tuple_list_elem_callable_abis(
+                        element,
+                        inner_list_dict,
+                    )
+                    for element in expr.elements
+                )
+            ):
+                elem_dict_value_tuple_elem_list_elem_callable_abis = None
+            if (
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis is not None
+                and expr.elements
+                and isinstance(inner_list_dict, HirDictType)
+                and not all(
+                    isinstance(element, HirDictLiteral)
+                    and self._dict_literal_values_support_clean_tuple_tuple_elem_callable_abis(
+                        element,
+                        inner_list_dict,
+                    )
+                    for element in expr.elements
+                )
+            ):
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis = None
+            if (
+                elem_dict_value_tuple_elem_dict_value_callable_abis is not None
+                and expr.elements
+                and isinstance(inner_list_dict, HirDictType)
+                and not all(
+                    isinstance(element, HirDictLiteral)
+                    and self._dict_literal_values_support_clean_tuple_dict_value_callable_abis(
+                        element,
+                        inner_list_dict,
+                    )
+                    for element in expr.elements
+                )
+            ):
+                elem_dict_value_tuple_elem_dict_value_callable_abis = None
+            if (
+                elem_tuple_elem_callable_abis is not None
+                and expr.elements
+                and not self._list_literal_elements_support_clean_tuple_callable_abis(
+                    expr,
+                    list_type,
+                )
+            ):
+                elem_tuple_elem_callable_abis = None
+            if (
+                elem_tuple_elem_list_elem_callable_abis is not None
+                and expr.elements
+                and not self._list_literal_elements_support_clean_tuple_list_elem_callable_abis(
+                    expr,
+                    list_type,
+                )
+            ):
+                elem_tuple_elem_list_elem_callable_abis = None
+            if (
+                elem_tuple_elem_tuple_elem_callable_abis is not None
+                and expr.elements
+                and not self._list_literal_elements_support_clean_tuple_tuple_elem_callable_abis(
+                    expr,
+                    list_type,
+                )
+            ):
+                elem_tuple_elem_tuple_elem_callable_abis = None
+            if (
+                elem_tuple_elem_dict_value_callable_abis is not None
+                and expr.elements
+                and not self._list_literal_elements_support_clean_tuple_dict_value_callable_abis(
+                    expr,
+                    list_type,
+                )
+            ):
+                elem_tuple_elem_dict_value_callable_abis = None
             for element in expr.elements:
                 elem_val, _ = self._lower_expr_with_callable_abi_context(
                     element,
                     expected_type=list_type.inner,
-                    allow_clean_callable=allow_clean_elements or elem_tuple_elem_callable_abis is not None,
+                    allow_clean_callable=(
+                        allow_clean_elements
+                        or elem_tuple_elem_callable_abis is not None
+                        or elem_tuple_elem_list_elem_callable_abis is not None
+                        or elem_tuple_elem_tuple_elem_callable_abis is not None
+                        or elem_tuple_elem_dict_value_callable_abis is not None
+                        or elem_list_elem_callable_abi is not None
+                        or elem_dict_value_callable_abi is not None
+                        or elem_dict_value_list_elem_callable_abi is not None
+                        or elem_dict_value_tuple_elem_callable_abis is not None
+                        or elem_dict_value_tuple_elem_list_elem_callable_abis is not None
+                        or elem_dict_value_tuple_elem_tuple_elem_callable_abis is not None
+                        or elem_dict_value_tuple_elem_dict_value_callable_abis is not None
+                    ),
                 )
                 values.append(elem_val)
             elem_callable_abi = None
@@ -100,10 +333,76 @@ class ConstructorExpressionLoweringMixin:
                     for value in values
                 ):
                     elem_tuple_elem_callable_abis = first_tuple_abis
+            if elem_tuple_elem_list_elem_callable_abis is None and values:
+                first_tuple_list_abis = getattr(values[0], "tuple_elem_list_elem_callable_abis", None)
+                if first_tuple_list_abis is not None and all(
+                    getattr(value, "tuple_elem_list_elem_callable_abis", None) == first_tuple_list_abis
+                    for value in values
+                ):
+                    elem_tuple_elem_list_elem_callable_abis = first_tuple_list_abis
+            if elem_tuple_elem_tuple_elem_callable_abis is None and values:
+                first_tuple_tuple_abis = getattr(values[0], "tuple_elem_tuple_elem_callable_abis", None)
+                if first_tuple_tuple_abis is not None and all(
+                    getattr(value, "tuple_elem_tuple_elem_callable_abis", None) == first_tuple_tuple_abis
+                    for value in values
+                ):
+                    elem_tuple_elem_tuple_elem_callable_abis = first_tuple_tuple_abis
+            if elem_tuple_elem_dict_value_callable_abis is None and values:
+                first_tuple_dict_abis = getattr(values[0], "tuple_elem_dict_value_callable_abis", None)
+                if first_tuple_dict_abis is not None and all(
+                    getattr(value, "tuple_elem_dict_value_callable_abis", None) == first_tuple_dict_abis
+                    for value in values
+                ):
+                    elem_tuple_elem_dict_value_callable_abis = first_tuple_dict_abis
+            if elem_list_elem_callable_abi is not None and values and not all(
+                self._list_value_matches_elem_list_callable_abi(value, list_type.inner)
+                for value in values
+            ):
+                elem_list_elem_callable_abi = None
+            if elem_dict_value_callable_abi is not None and values and not all(
+                getattr(value, "dict_value_callable_abi", None) == "clean"
+                for value in values
+            ):
+                elem_dict_value_callable_abi = None
+            if elem_dict_value_list_elem_callable_abi is not None and values and not all(
+                getattr(value, "dict_value_list_elem_callable_abi", None) == "clean"
+                for value in values
+            ):
+                elem_dict_value_list_elem_callable_abi = None
+            if elem_dict_value_tuple_elem_callable_abis is not None and values and not all(
+                getattr(value, "dict_value_tuple_elem_callable_abis", None) == elem_dict_value_tuple_elem_callable_abis
+                for value in values
+            ):
+                elem_dict_value_tuple_elem_callable_abis = None
+            if elem_dict_value_tuple_elem_list_elem_callable_abis is not None and values and not all(
+                getattr(value, "dict_value_tuple_elem_list_elem_callable_abis", None) == elem_dict_value_tuple_elem_list_elem_callable_abis
+                for value in values
+            ):
+                elem_dict_value_tuple_elem_list_elem_callable_abis = None
+            if elem_dict_value_tuple_elem_tuple_elem_callable_abis is not None and values and not all(
+                getattr(value, "dict_value_tuple_elem_tuple_elem_callable_abis", None) == elem_dict_value_tuple_elem_tuple_elem_callable_abis
+                for value in values
+            ):
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis = None
+            if elem_dict_value_tuple_elem_dict_value_callable_abis is not None and values and not all(
+                getattr(value, "dict_value_tuple_elem_dict_value_callable_abis", None) == elem_dict_value_tuple_elem_dict_value_callable_abis
+                for value in values
+            ):
+                elem_dict_value_tuple_elem_dict_value_callable_abis = None
             v = self._current_func.new_var("list")
             v.type = expr.resolved_type
             v.list_elem_callable_abi = elem_callable_abi
+            v.list_elem_list_elem_callable_abi = elem_list_elem_callable_abi
             v.list_elem_tuple_elem_callable_abis = elem_tuple_elem_callable_abis
+            v.list_elem_tuple_elem_list_elem_callable_abis = elem_tuple_elem_list_elem_callable_abis
+            v.list_elem_tuple_elem_tuple_elem_callable_abis = elem_tuple_elem_tuple_elem_callable_abis
+            v.list_elem_tuple_elem_dict_value_callable_abis = elem_tuple_elem_dict_value_callable_abis
+            v.list_elem_dict_value_callable_abi = elem_dict_value_callable_abi
+            v.list_elem_dict_value_list_elem_callable_abi = elem_dict_value_list_elem_callable_abi
+            v.list_elem_dict_value_tuple_elem_callable_abis = elem_dict_value_tuple_elem_callable_abis
+            v.list_elem_dict_value_tuple_elem_list_elem_callable_abis = elem_dict_value_tuple_elem_list_elem_callable_abis
+            v.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = elem_dict_value_tuple_elem_tuple_elem_callable_abis
+            v.list_elem_dict_value_tuple_elem_dict_value_callable_abis = elem_dict_value_tuple_elem_dict_value_callable_abis
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_NEW,
                 dest=v,
@@ -111,7 +410,17 @@ class ConstructorExpressionLoweringMixin:
                     "elem_type": list_type.inner,
                     "values": values,
                     "elem_callable_abi": elem_callable_abi,
+                    "elem_list_elem_callable_abi": elem_list_elem_callable_abi,
                     "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
+                    "elem_tuple_elem_list_elem_callable_abis": elem_tuple_elem_list_elem_callable_abis,
+                    "elem_tuple_elem_tuple_elem_callable_abis": elem_tuple_elem_tuple_elem_callable_abis,
+                    "elem_tuple_elem_dict_value_callable_abis": elem_tuple_elem_dict_value_callable_abis,
+                    "elem_dict_value_callable_abi": elem_dict_value_callable_abi,
+                    "elem_dict_value_list_elem_callable_abi": elem_dict_value_list_elem_callable_abi,
+                    "elem_dict_value_tuple_elem_callable_abis": elem_dict_value_tuple_elem_callable_abis,
+                    "elem_dict_value_tuple_elem_list_elem_callable_abis": elem_dict_value_tuple_elem_list_elem_callable_abis,
+                    "elem_dict_value_tuple_elem_tuple_elem_callable_abis": elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+                    "elem_dict_value_tuple_elem_dict_value_callable_abis": elem_dict_value_tuple_elem_dict_value_callable_abis,
                 }),
             ))
             v._list_owned = True
@@ -119,6 +428,10 @@ class ConstructorExpressionLoweringMixin:
 
         elif isinstance(expr, HirDictLiteral):
             dict_type = self._canonical_type(expr.resolved_type)
+            expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
+            expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
+            if isinstance(expected_type, HirDictType):
+                dict_type = expected_type
             if not isinstance(dict_type, HirDictType):
                 raise TypeError(f"Expected dict type, got {dict_type}")
             entries = []
@@ -132,6 +445,62 @@ class ConstructorExpressionLoweringMixin:
                 if force_legacy_callable
                 else self._dict_value_tuple_callable_abis_for_clean_signature(dict_type)
             )
+            value_tuple_elem_list_elem_callable_abis = (
+                None
+                if force_legacy_callable
+                else self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(dict_type)
+            )
+            value_tuple_elem_tuple_elem_callable_abis = (
+                None
+                if force_legacy_callable
+                else self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(dict_type)
+            )
+            value_tuple_elem_dict_value_callable_abis = (
+                None
+                if force_legacy_callable
+                else self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(dict_type)
+            )
+            value_list_elem_callable_abi = (
+                None
+                if force_legacy_callable
+                else self._dict_value_list_elem_callable_abi_for_clean_signature(dict_type)
+            )
+            if (
+                value_tuple_elem_callable_abis is not None
+                and expr.entries
+                and not self._dict_literal_values_support_clean_tuple_callable_abis(
+                    expr,
+                    dict_type,
+                )
+            ):
+                value_tuple_elem_callable_abis = None
+            if (
+                value_tuple_elem_list_elem_callable_abis is not None
+                and expr.entries
+                and not self._dict_literal_values_support_clean_tuple_list_elem_callable_abis(
+                    expr,
+                    dict_type,
+                )
+            ):
+                value_tuple_elem_list_elem_callable_abis = None
+            if (
+                value_tuple_elem_tuple_elem_callable_abis is not None
+                and expr.entries
+                and not self._dict_literal_values_support_clean_tuple_tuple_elem_callable_abis(
+                    expr,
+                    dict_type,
+                )
+            ):
+                value_tuple_elem_tuple_elem_callable_abis = None
+            if (
+                value_tuple_elem_dict_value_callable_abis is not None
+                and expr.entries
+                and not self._dict_literal_values_support_clean_tuple_dict_value_callable_abis(
+                    expr,
+                    dict_type,
+                )
+            ):
+                value_tuple_elem_dict_value_callable_abis = None
             for key, value in expr.entries:
                 key_val, _ = self._lower_expr_with_callable_abi_context(
                     key,
@@ -141,7 +510,14 @@ class ConstructorExpressionLoweringMixin:
                 value_val, _ = self._lower_expr_with_callable_abi_context(
                     value,
                     expected_type=dict_type.value,
-                    allow_clean_callable=allow_clean_values or value_tuple_elem_callable_abis is not None,
+                    allow_clean_callable=(
+                        allow_clean_values
+                        or value_tuple_elem_callable_abis is not None
+                        or value_tuple_elem_list_elem_callable_abis is not None
+                        or value_tuple_elem_tuple_elem_callable_abis is not None
+                        or value_tuple_elem_dict_value_callable_abis is not None
+                        or value_list_elem_callable_abi is not None
+                    ),
                 )
                 entries.append((key_val, value_val))
             value_callable_abi = None
@@ -157,10 +533,40 @@ class ConstructorExpressionLoweringMixin:
                     for _, value in entries
                 ):
                     value_tuple_elem_callable_abis = first_tuple_abis
+            if value_tuple_elem_list_elem_callable_abis is None and entries:
+                first_tuple_list_abis = getattr(entries[0][1], "tuple_elem_list_elem_callable_abis", None)
+                if first_tuple_list_abis is not None and all(
+                    getattr(value, "tuple_elem_list_elem_callable_abis", None) == first_tuple_list_abis
+                    for _, value in entries
+                ):
+                    value_tuple_elem_list_elem_callable_abis = first_tuple_list_abis
+            if value_tuple_elem_tuple_elem_callable_abis is None and entries:
+                first_tuple_tuple_abis = getattr(entries[0][1], "tuple_elem_tuple_elem_callable_abis", None)
+                if first_tuple_tuple_abis is not None and all(
+                    getattr(value, "tuple_elem_tuple_elem_callable_abis", None) == first_tuple_tuple_abis
+                    for _, value in entries
+                ):
+                    value_tuple_elem_tuple_elem_callable_abis = first_tuple_tuple_abis
+            if value_tuple_elem_dict_value_callable_abis is None and entries:
+                first_tuple_dict_abis = getattr(entries[0][1], "tuple_elem_dict_value_callable_abis", None)
+                if first_tuple_dict_abis is not None and all(
+                    getattr(value, "tuple_elem_dict_value_callable_abis", None) == first_tuple_dict_abis
+                    for _, value in entries
+                ):
+                    value_tuple_elem_dict_value_callable_abis = first_tuple_dict_abis
+            if value_list_elem_callable_abi is not None and entries and not all(
+                self._value_matches_dict_value_list_callable_abi(value, dict_type.value)
+                for _, value in entries
+            ):
+                value_list_elem_callable_abi = None
             v = self._current_func.new_var("dict")
             v.type = expr.resolved_type
             v.dict_value_callable_abi = value_callable_abi
+            v.dict_value_list_elem_callable_abi = value_list_elem_callable_abi
             v.dict_value_tuple_elem_callable_abis = value_tuple_elem_callable_abis
+            v.dict_value_tuple_elem_list_elem_callable_abis = value_tuple_elem_list_elem_callable_abis
+            v.dict_value_tuple_elem_tuple_elem_callable_abis = value_tuple_elem_tuple_elem_callable_abis
+            v.dict_value_tuple_elem_dict_value_callable_abis = value_tuple_elem_dict_value_callable_abis
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.DICT_NEW,
                 dest=v,
@@ -169,7 +575,11 @@ class ConstructorExpressionLoweringMixin:
                     "value_type": dict_type.value,
                     "entries": entries,
                     "value_callable_abi": value_callable_abi,
+                    "value_list_elem_callable_abi": value_list_elem_callable_abi,
                     "value_tuple_elem_callable_abis": value_tuple_elem_callable_abis,
+                    "value_tuple_elem_list_elem_callable_abis": value_tuple_elem_list_elem_callable_abis,
+                    "value_tuple_elem_tuple_elem_callable_abis": value_tuple_elem_tuple_elem_callable_abis,
+                    "value_tuple_elem_dict_value_callable_abis": value_tuple_elem_dict_value_callable_abis,
                 }),
             ))
             v._dict_owned = True
@@ -394,6 +804,378 @@ class ConstructorExpressionLoweringMixin:
             return self._lower_new_expr(expr)
 
         return None
+
+    def _tuple_literal_supports_clean_callable_abis(
+        self,
+        expr: HirTupleLiteral,
+        tuple_type,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None,
+    ) -> bool:
+        tuple_type = self._canonical_type(tuple_type)
+        if tuple_elem_callable_abis is None or not isinstance(tuple_type, HirTupleType):
+            return False
+        for index, abi in enumerate(tuple_elem_callable_abis):
+            if abi != "clean":
+                continue
+            if index >= len(expr.elements):
+                return False
+            elem_type = tuple_type.elements[index] if index < len(tuple_type.elements) else None
+            if not isinstance(self._canonical_type(elem_type), HirFuncType):
+                return False
+            if not self._expr_lowers_to_clean_callable(expr.elements[index]):
+                return False
+        return True
+
+    def _tuple_literal_supports_clean_list_elem_callable_abis(
+        self,
+        expr: HirTupleLiteral,
+        tuple_type,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None,
+    ) -> bool:
+        tuple_type = self._canonical_type(tuple_type)
+        if tuple_elem_list_elem_callable_abis is None or not isinstance(tuple_type, HirTupleType):
+            return False
+        for index, abi in enumerate(tuple_elem_list_elem_callable_abis):
+            if abi != "clean":
+                continue
+            if index >= len(expr.elements):
+                return False
+            elem_type = self._canonical_type(tuple_type.elements[index] if index < len(tuple_type.elements) else None)
+            if not (
+                isinstance(elem_type, HirListType)
+                and isinstance(self._canonical_type(elem_type.inner), HirFuncType)
+            ):
+                return False
+            element = expr.elements[index]
+            if isinstance(element, HirListLiteral):
+                if not all(self._expr_lowers_to_clean_callable(item) for item in element.elements):
+                    return False
+                continue
+            if isinstance(element, HirNameRef):
+                source = self._var_map.get(element.name)
+                if getattr(source, "list_elem_callable_abi", None) == "clean":
+                    continue
+            return False
+        return True
+
+    def _tuple_literal_supports_clean_tuple_elem_callable_abis(
+        self,
+        expr: HirTupleLiteral,
+        tuple_type,
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None,
+    ) -> bool:
+        tuple_type = self._canonical_type(tuple_type)
+        if tuple_elem_tuple_elem_callable_abis is None or not isinstance(tuple_type, HirTupleType):
+            return False
+        for index, inner_abis in enumerate(tuple_elem_tuple_elem_callable_abis):
+            if inner_abis is None:
+                continue
+            if index >= len(expr.elements):
+                return False
+            elem_type = self._canonical_type(tuple_type.elements[index] if index < len(tuple_type.elements) else None)
+            if not isinstance(elem_type, HirTupleType):
+                return False
+            element = expr.elements[index]
+            if isinstance(element, HirTupleLiteral):
+                if self._tuple_literal_supports_clean_callable_abis(element, elem_type, inner_abis):
+                    continue
+                return False
+            if isinstance(element, HirNameRef):
+                source = self._var_map.get(element.name)
+                if getattr(source, "tuple_elem_callable_abis", None) == inner_abis:
+                    continue
+            return False
+        return True
+
+    def _tuple_literal_supports_clean_dict_value_callable_abis(
+        self,
+        expr: HirTupleLiteral,
+        tuple_type,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None,
+    ) -> bool:
+        tuple_type = self._canonical_type(tuple_type)
+        if tuple_elem_dict_value_callable_abis is None or not isinstance(tuple_type, HirTupleType):
+            return False
+        for index, abi in enumerate(tuple_elem_dict_value_callable_abis):
+            if abi != "clean":
+                continue
+            if index >= len(expr.elements):
+                return False
+            elem_type = self._canonical_type(tuple_type.elements[index] if index < len(tuple_type.elements) else None)
+            if not (
+                isinstance(elem_type, HirDictType)
+                and (
+                    self._dict_value_callable_abi_for_clean_signature(elem_type) == "clean"
+                    or self._dict_value_list_elem_callable_abi_for_clean_signature(elem_type) is not None
+                    or self._dict_value_tuple_callable_abis_for_clean_signature(elem_type) is not None
+                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(elem_type) is not None
+                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(elem_type) is not None
+                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(elem_type) is not None
+                )
+            ):
+                return False
+            element = expr.elements[index]
+            if isinstance(element, HirDictLiteral):
+                if self._dict_value_callable_abi_for_clean_signature(elem_type) == "clean":
+                    clean_values = all(self._expr_lowers_to_clean_callable(value) for _, value in element.entries)
+                else:
+                    clean_values = self._expr_is_clean_callable_dict_value(element)
+                if not clean_values:
+                    return False
+                continue
+            if isinstance(element, HirNameRef):
+                source = self._var_map.get(element.name)
+                if (
+                    getattr(source, "dict_value_callable_abi", None) == "clean"
+                    or getattr(source, "dict_value_list_elem_callable_abi", None) == "clean"
+                    or getattr(source, "dict_value_tuple_elem_callable_abis", None) is not None
+                    or getattr(source, "dict_value_tuple_elem_list_elem_callable_abis", None) is not None
+                    or getattr(source, "dict_value_tuple_elem_tuple_elem_callable_abis", None) is not None
+                    or getattr(source, "dict_value_tuple_elem_dict_value_callable_abis", None) is not None
+                ):
+                    continue
+            return False
+        return True
+
+    def _list_literal_elements_support_clean_tuple_callable_abis(
+        self,
+        expr: HirListLiteral,
+        list_type,
+    ) -> bool:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return False
+        inner_type = self._canonical_type(list_type.inner)
+        if isinstance(inner_type, HirTupleType):
+            return all(
+                isinstance(element, HirTupleLiteral)
+                and self._tuple_literal_supports_clean_callable_abis(
+                    element,
+                    inner_type,
+                    self._tuple_type_callable_abis_for_clean_signature(inner_type),
+                )
+                for element in expr.elements
+            )
+        if isinstance(inner_type, HirListType):
+            return all(
+                isinstance(element, HirListLiteral)
+                and self._list_literal_elements_support_clean_tuple_callable_abis(
+                    element,
+                    inner_type,
+                )
+                for element in expr.elements
+            )
+        return False
+
+    def _list_literal_elements_support_clean_tuple_list_elem_callable_abis(
+        self,
+        expr: HirListLiteral,
+        list_type,
+    ) -> bool:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return False
+        inner_type = self._canonical_type(list_type.inner)
+        if isinstance(inner_type, HirTupleType):
+            return all(
+                isinstance(element, HirTupleLiteral)
+                and self._tuple_literal_supports_clean_list_elem_callable_abis(
+                    element,
+                    inner_type,
+                    self._tuple_type_list_elem_callable_abis_for_clean_signature(inner_type),
+                )
+                for element in expr.elements
+            )
+        if isinstance(inner_type, HirListType):
+            return all(
+                isinstance(element, HirListLiteral)
+                and self._list_literal_elements_support_clean_tuple_list_elem_callable_abis(
+                    element,
+                    inner_type,
+                )
+                for element in expr.elements
+            )
+        return False
+
+    def _list_literal_elements_support_clean_tuple_tuple_elem_callable_abis(
+        self,
+        expr: HirListLiteral,
+        list_type,
+    ) -> bool:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return False
+        inner_type = self._canonical_type(list_type.inner)
+        if isinstance(inner_type, HirTupleType):
+            return all(
+                isinstance(element, HirTupleLiteral)
+                and self._tuple_literal_supports_clean_tuple_elem_callable_abis(
+                    element,
+                    inner_type,
+                    self._tuple_type_tuple_elem_callable_abis_for_clean_signature(inner_type),
+                )
+                for element in expr.elements
+            )
+        if isinstance(inner_type, HirListType):
+            return all(
+                isinstance(element, HirListLiteral)
+                and self._list_literal_elements_support_clean_tuple_tuple_elem_callable_abis(
+                    element,
+                    inner_type,
+                )
+                for element in expr.elements
+            )
+        return False
+
+    def _list_literal_elements_support_clean_tuple_dict_value_callable_abis(
+        self,
+        expr: HirListLiteral,
+        list_type,
+    ) -> bool:
+        list_type = self._canonical_type(list_type)
+        if not isinstance(list_type, HirListType):
+            return False
+        inner_type = self._canonical_type(list_type.inner)
+        if isinstance(inner_type, HirTupleType):
+            return all(
+                isinstance(element, HirTupleLiteral)
+                and self._tuple_literal_supports_clean_dict_value_callable_abis(
+                    element,
+                    inner_type,
+                    self._tuple_type_dict_value_callable_abis_for_clean_signature(inner_type),
+                )
+                for element in expr.elements
+            )
+        if isinstance(inner_type, HirListType):
+            return all(
+                isinstance(element, HirListLiteral)
+                and self._list_literal_elements_support_clean_tuple_dict_value_callable_abis(
+                    element,
+                    inner_type,
+                )
+                for element in expr.elements
+            )
+        return False
+
+    def _dict_literal_values_support_clean_tuple_callable_abis(
+        self,
+        expr: HirDictLiteral,
+        dict_type,
+    ) -> bool:
+        dict_type = self._canonical_type(dict_type)
+        if not isinstance(dict_type, HirDictType):
+            return False
+        value_type = self._canonical_type(dict_type.value)
+        if isinstance(value_type, HirTupleType):
+            return all(
+                isinstance(value, HirTupleLiteral)
+                and self._tuple_literal_supports_clean_callable_abis(
+                    value,
+                    value_type,
+                    self._tuple_type_callable_abis_for_clean_signature(value_type),
+                )
+                for _, value in expr.entries
+            )
+        if isinstance(value_type, HirListType):
+            return all(
+                isinstance(value, HirListLiteral)
+                and self._list_literal_elements_support_clean_tuple_callable_abis(
+                    value,
+                    value_type,
+                )
+                for _, value in expr.entries
+            )
+        return False
+
+    def _dict_literal_values_support_clean_tuple_list_elem_callable_abis(
+        self,
+        expr: HirDictLiteral,
+        dict_type,
+    ) -> bool:
+        dict_type = self._canonical_type(dict_type)
+        if not isinstance(dict_type, HirDictType):
+            return False
+        value_type = self._canonical_type(dict_type.value)
+        if isinstance(value_type, HirTupleType):
+            return all(
+                isinstance(value, HirTupleLiteral)
+                and self._tuple_literal_supports_clean_list_elem_callable_abis(
+                    value,
+                    value_type,
+                    self._tuple_type_list_elem_callable_abis_for_clean_signature(value_type),
+                )
+                for _, value in expr.entries
+            )
+        if isinstance(value_type, HirListType):
+            return all(
+                isinstance(value, HirListLiteral)
+                and self._list_literal_elements_support_clean_tuple_list_elem_callable_abis(
+                    value,
+                    value_type,
+                )
+                for _, value in expr.entries
+            )
+        return False
+
+    def _dict_literal_values_support_clean_tuple_tuple_elem_callable_abis(
+        self,
+        expr: HirDictLiteral,
+        dict_type,
+    ) -> bool:
+        dict_type = self._canonical_type(dict_type)
+        if not isinstance(dict_type, HirDictType):
+            return False
+        value_type = self._canonical_type(dict_type.value)
+        if isinstance(value_type, HirTupleType):
+            return all(
+                isinstance(value, HirTupleLiteral)
+                and self._tuple_literal_supports_clean_tuple_elem_callable_abis(
+                    value,
+                    value_type,
+                    self._tuple_type_tuple_elem_callable_abis_for_clean_signature(value_type),
+                )
+                for _, value in expr.entries
+            )
+        if isinstance(value_type, HirListType):
+            return all(
+                isinstance(value, HirListLiteral)
+                and self._list_literal_elements_support_clean_tuple_tuple_elem_callable_abis(
+                    value,
+                    value_type,
+                )
+                for _, value in expr.entries
+            )
+        return False
+
+    def _dict_literal_values_support_clean_tuple_dict_value_callable_abis(
+        self,
+        expr: HirDictLiteral,
+        dict_type,
+    ) -> bool:
+        dict_type = self._canonical_type(dict_type)
+        if not isinstance(dict_type, HirDictType):
+            return False
+        value_type = self._canonical_type(dict_type.value)
+        if isinstance(value_type, HirTupleType):
+            return all(
+                isinstance(value, HirTupleLiteral)
+                and self._tuple_literal_supports_clean_dict_value_callable_abis(
+                    value,
+                    value_type,
+                    self._tuple_type_dict_value_callable_abis_for_clean_signature(value_type),
+                )
+                for _, value in expr.entries
+            )
+        if isinstance(value_type, HirListType):
+            return all(
+                isinstance(value, HirListLiteral)
+                and self._list_literal_elements_support_clean_tuple_dict_value_callable_abis(
+                    value,
+                    value_type,
+                )
+                for _, value in expr.entries
+            )
+        return False
 
     def _adjust_reference_base_addr(self, addr: MirVar, actual_type, expected_ref_type) -> MirVar:
         expected_ref_type = self._canonical_type(expected_ref_type)

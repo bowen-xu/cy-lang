@@ -19,12 +19,31 @@ class ContainerSliceCleanupCodegenMixin:
         elem_hir_type,
         *,
         elem_callable_abi: str | None = None,
+        elem_list_elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         dtor = self._cleanup_fn_for_type(
             elem_hir_type,
-            callable_abi=elem_callable_abi,
+            callable_abi=elem_list_elem_callable_abi if hasattr(elem_hir_type, "inner") else elem_callable_abi,
             tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+            tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
+            tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
+            tuple_elem_dict_value_callable_abis=elem_tuple_elem_dict_value_callable_abis,
+            dict_value_callable_abi=elem_dict_value_callable_abi,
+            dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
+            dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
+            dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
+            dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+            dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
         )
         if dtor is None:
             return
@@ -32,6 +51,7 @@ class ContainerSliceCleanupCodegenMixin:
             elem_hir_type,
             clean_callable=elem_callable_abi == "clean",
             tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+            tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
         )
         len_fn = self._llvm_module.get_global("cy_list_len")
         get_fn = self._llvm_module.get_global("cy_list_get_ref")

@@ -167,10 +167,16 @@ class VariantCodegenMixin:
                 tuple_value,
                 tuple_type,
                 tuple_elem_callable_abis=meta.get("tuple_elem_callable_abis"),
+                tuple_elem_list_elem_callable_abis=meta.get("tuple_elem_list_elem_callable_abis"),
+                tuple_elem_tuple_elem_callable_abis=meta.get("tuple_elem_tuple_elem_callable_abis"),
+                tuple_elem_dict_value_callable_abis=meta.get("tuple_elem_dict_value_callable_abis"),
             )
         self._bind_mir_var(instr.dest, tuple_value)
         instr.dest._tuple_env_owned = isinstance(tuple_type, HirTupleType)
         instr.dest.tuple_elem_callable_abis = meta.get("tuple_elem_callable_abis")
+        instr.dest.tuple_elem_list_elem_callable_abis = meta.get("tuple_elem_list_elem_callable_abis")
+        instr.dest.tuple_elem_tuple_elem_callable_abis = meta.get("tuple_elem_tuple_elem_callable_abis")
+        instr.dest.tuple_elem_dict_value_callable_abis = meta.get("tuple_elem_dict_value_callable_abis")
 
     def _emit_tuple_destroy(self, instr) -> None:
         tuple_ptr = self._get_operand(instr.lhs)
@@ -180,7 +186,11 @@ class VariantCodegenMixin:
             return
         if not hasattr(tuple_ptr.type, "pointee"):
             slot = self._builder.alloca(
-                self._llvm_tuple_type_for_abi(tuple_type, elem_callable_abis=meta.get("tuple_elem_callable_abis")),
+                self._llvm_tuple_type_for_abi(
+                    tuple_type,
+                    elem_callable_abis=meta.get("tuple_elem_callable_abis"),
+                    elem_tuple_elem_callable_abis=meta.get("tuple_elem_tuple_elem_callable_abis"),
+                ),
                 name="tuple_destroy_slot",
             )
             self._builder.store(tuple_ptr, slot)
@@ -189,6 +199,9 @@ class VariantCodegenMixin:
             tuple_ptr,
             tuple_type,
             tuple_elem_callable_abis=meta.get("tuple_elem_callable_abis"),
+            tuple_elem_list_elem_callable_abis=meta.get("tuple_elem_list_elem_callable_abis"),
+            tuple_elem_tuple_elem_callable_abis=meta.get("tuple_elem_tuple_elem_callable_abis"),
+            tuple_elem_dict_value_callable_abis=meta.get("tuple_elem_dict_value_callable_abis"),
         )
 
     def _emit_tuple_destroy_for_ptr(
@@ -198,6 +211,9 @@ class VariantCodegenMixin:
         *,
         callable_only: bool = False,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         for index, element_type in reversed(list(enumerate(tuple_type.elements))):
             if callable_only:
@@ -211,6 +227,21 @@ class VariantCodegenMixin:
                 if tuple_elem_callable_abis is not None and index < len(tuple_elem_callable_abis)
                 else None
             )
+            elem_list_abi = (
+                tuple_elem_list_elem_callable_abis[index]
+                if tuple_elem_list_elem_callable_abis is not None and index < len(tuple_elem_list_elem_callable_abis)
+                else None
+            )
+            elem_tuple_abis = (
+                tuple_elem_tuple_elem_callable_abis[index]
+                if tuple_elem_tuple_elem_callable_abis is not None and index < len(tuple_elem_tuple_elem_callable_abis)
+                else None
+            )
+            elem_dict_abi = (
+                tuple_elem_dict_value_callable_abis[index]
+                if tuple_elem_dict_value_callable_abis is not None and index < len(tuple_elem_dict_value_callable_abis)
+                else None
+            )
             elem_ptr = self._builder.gep(
                 tuple_ptr,
                 [ll.Constant(self._int32, 0), ll.Constant(self._int32, index)],
@@ -221,6 +252,9 @@ class VariantCodegenMixin:
                 element_type,
                 callable_only=callable_only,
                 callable_abi=elem_abi,
+                list_elem_callable_abi=elem_list_abi,
+                tuple_elem_callable_abis=elem_tuple_abis,
+                dict_value_callable_abi=elem_dict_abi,
             )
 
     def _tuple_member_needs_callable_cleanup(self, member_type) -> bool:
@@ -351,6 +385,9 @@ class VariantCodegenMixin:
         *,
         callable_only: bool = False,
         callable_abi: str | None = None,
+        list_elem_callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_callable_abi: str | None = None,
     ) -> None:
         if callable_only and not self._tuple_member_needs_callable_cleanup(member_type):
             return
@@ -361,9 +398,40 @@ class VariantCodegenMixin:
             return
         value = self._builder.load(typed_ptr, name="variant_destroy_owned_value")
         if isinstance(member_type, HirListType):
-            self._emit_container_free_value(value, "list", member_type)
+            self._emit_container_free_value(value, "list", member_type, elem_callable_abi=list_elem_callable_abi)
         elif isinstance(member_type, HirDictType):
-            self._emit_container_free_value(value, "dict", member_type)
+            dict_value_type = member_type.value
+            self._emit_container_free_value(
+                value,
+                "dict",
+                member_type,
+                value_callable_abi=(
+                    dict_value_callable_abi if isinstance(dict_value_type, HirFuncType) else None
+                ),
+                value_list_elem_callable_abi=(
+                    dict_value_callable_abi if isinstance(dict_value_type, (HirListType, HirDictType)) else None
+                ),
+                value_tuple_elem_callable_abis=(
+                    self._dict_value_tuple_callable_abis_for_clean_signature(member_type)
+                    if dict_value_callable_abi == "clean" and isinstance(dict_value_type, HirTupleType)
+                    else None
+                ),
+                value_tuple_elem_list_elem_callable_abis=(
+                    self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(member_type)
+                    if dict_value_callable_abi == "clean" and isinstance(dict_value_type, HirTupleType)
+                    else None
+                ),
+                value_tuple_elem_tuple_elem_callable_abis=(
+                    self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(member_type)
+                    if dict_value_callable_abi == "clean" and isinstance(dict_value_type, HirTupleType)
+                    else None
+                ),
+                value_tuple_elem_dict_value_callable_abis=(
+                    self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(member_type)
+                    if dict_value_callable_abi == "clean" and isinstance(dict_value_type, HirTupleType)
+                    else None
+                ),
+            )
         elif isinstance(member_type, HirSetType):
             self._emit_container_free_value(value, "set", member_type)
         elif isinstance(member_type, HirFuncType):
@@ -371,7 +439,12 @@ class VariantCodegenMixin:
         elif isinstance(member_type, HirVariantType):
             self._emit_variant_destroy_for_ptr(typed_ptr, member_type)
         elif isinstance(member_type, HirTupleType):
-            self._emit_tuple_destroy_for_ptr(typed_ptr, member_type, callable_only=callable_only)
+            self._emit_tuple_destroy_for_ptr(
+                typed_ptr,
+                member_type,
+                callable_only=callable_only,
+                tuple_elem_callable_abis=tuple_elem_callable_abis,
+            )
 
     def _llvm_variant_type(self, hir_type) -> ll.LiteralStructType:
         if isinstance(hir_type, HirUnionType):

@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirFunction,
     HirLiteral,
     HirRefType,
+    HirTupleType,
     HirUnresolvedType,
     HirUnionType,
     HirVariantType,
@@ -623,7 +624,21 @@ class VrefWrapperCodegenMixin:
             and param_index in (getattr(method, "_vref_clean_callable_param_indices", None) or set())
         ):
             return self._llvm_callable_type_for_abi(param_type, clean=True)
+        if clean and isinstance(param_type, HirTupleType):
+            elem_abis = self._vref_tuple_callable_abis_for_clean_signature(param_type)
+            if elem_abis is not None:
+                return self._llvm_tuple_type_for_abi(param_type, elem_callable_abis=elem_abis)
         return self._llvm_type(param_type)
+
+    def _vref_tuple_callable_abis_for_clean_signature(
+        self,
+        tuple_type: HirTupleType,
+    ) -> tuple[str | None, ...] | None:
+        abis = tuple(
+            "clean" if isinstance(elem_type, HirFuncType) else None
+            for elem_type in tuple_type.elements
+        )
+        return abis if any(abi == "clean" for abi in abis) else None
 
     def _vref_wrapper_value_param_count(self, method: HirFunction) -> int:
         return max(len(method.params) - 1, 0) if method.params and method.params[0].name == "self" else len(method.params)

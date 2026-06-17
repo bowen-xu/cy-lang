@@ -29,6 +29,7 @@ class VariableLoweringMixin:
                     elif isinstance(self._canonical_type(decl.resolved_type), HirListType):
                         self._emit_destructor_for_address(alloc, decl.resolved_type)
                     val, _ = self._lower_expr(decl.initializer)
+                    self._sync_assignment_callable_storage_metadata(alloc, val)
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.STORE,
                         lhs=MirOperand(kind='var', value=val),
@@ -67,6 +68,21 @@ class VariableLoweringMixin:
                 decl.initializer,
                 self._canonical_type(decl_type),
             )
+            alloc_var.tuple_elem_list_elem_callable_abis = (
+                self._tuple_type_list_elem_callable_abis_for_clean_signature(self._canonical_type(decl_type))
+            )
+            alloc_var.tuple_elem_tuple_elem_callable_abis = (
+                self._tuple_type_tuple_elem_callable_abis_for_clean_signature(self._canonical_type(decl_type))
+            )
+            if (
+                alloc_var.tuple_elem_list_elem_callable_abis is not None
+                and not self._tuple_literal_supports_clean_list_elem_callable_abis(
+                    decl.initializer,
+                    self._canonical_type(decl_type),
+                    alloc_var.tuple_elem_list_elem_callable_abis,
+                )
+            ):
+                alloc_var.tuple_elem_list_elem_callable_abis = None
         if isinstance(self._canonical_type(decl_type), HirTupleType):
             alloc_var.tuple_elem_callable_abis = (
                 alloc_var.tuple_elem_callable_abis
@@ -102,7 +118,13 @@ class VariableLoweringMixin:
                 else:
                     val, val_type = self._lower_expr(decl.initializer)
             else:
-                if getattr(alloc_var, "tuple_elem_callable_abis", None) is not None:
+                if (
+                    getattr(alloc_var, "tuple_elem_callable_abis", None) is not None
+                    or self._type_is_top_level_callable_list(decl_type)
+                    or self._type_is_top_level_callable_dict_value(decl_type)
+                    or self._type_is_top_level_callable_set(decl_type)
+                    or self._type_is_top_level_callable_tuple(decl_type)
+                ):
                     val, val_type = self._lower_expr_with_callable_abi_context(
                         decl.initializer,
                         expected_type=decl_type,
@@ -125,13 +147,39 @@ class VariableLoweringMixin:
             ):
                 alloc_var.callable_abi = "clean"
             alloc_var.list_elem_callable_abi = getattr(val, "list_elem_callable_abi", None)
+            alloc_var.list_elem_list_elem_callable_abi = getattr(val, "list_elem_list_elem_callable_abi", None)
             alloc_var.list_elem_tuple_elem_callable_abis = getattr(val, "list_elem_tuple_elem_callable_abis", None)
+            alloc_var.list_elem_tuple_elem_list_elem_callable_abis = getattr(val, "list_elem_tuple_elem_list_elem_callable_abis", None)
+            alloc_var.list_elem_tuple_elem_tuple_elem_callable_abis = getattr(val, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
+            alloc_var.list_elem_tuple_elem_dict_value_callable_abis = getattr(val, "list_elem_tuple_elem_dict_value_callable_abis", None)
+            alloc_var.list_elem_dict_value_callable_abi = getattr(val, "list_elem_dict_value_callable_abi", None)
+            alloc_var.list_elem_dict_value_list_elem_callable_abi = getattr(val, "list_elem_dict_value_list_elem_callable_abi", None)
+            alloc_var.list_elem_dict_value_tuple_elem_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_callable_abis", None)
+            alloc_var.list_elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
+            alloc_var.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
+            alloc_var.list_elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
             alloc_var.set_elem_callable_abi = getattr(val, "set_elem_callable_abi", None)
             alloc_var.dict_value_callable_abi = getattr(val, "dict_value_callable_abi", None)
+            alloc_var.dict_value_list_elem_callable_abi = getattr(val, "dict_value_list_elem_callable_abi", None)
             alloc_var.dict_value_tuple_elem_callable_abis = getattr(val, "dict_value_tuple_elem_callable_abis", None)
+            alloc_var.dict_value_tuple_elem_list_elem_callable_abis = getattr(val, "dict_value_tuple_elem_list_elem_callable_abis", None)
+            alloc_var.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(val, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
+            alloc_var.dict_value_tuple_elem_dict_value_callable_abis = getattr(val, "dict_value_tuple_elem_dict_value_callable_abis", None)
             alloc_var.tuple_elem_callable_abis = (
                 getattr(val, "tuple_elem_callable_abis", None)
                 or alloc_var.tuple_elem_callable_abis
+            )
+            alloc_var.tuple_elem_list_elem_callable_abis = (
+                getattr(val, "tuple_elem_list_elem_callable_abis", None)
+                or getattr(alloc_var, "tuple_elem_list_elem_callable_abis", None)
+            )
+            alloc_var.tuple_elem_tuple_elem_callable_abis = (
+                getattr(val, "tuple_elem_tuple_elem_callable_abis", None)
+                or getattr(alloc_var, "tuple_elem_tuple_elem_callable_abis", None)
+            )
+            alloc_var.tuple_elem_dict_value_callable_abis = (
+                getattr(val, "tuple_elem_dict_value_callable_abis", None)
+                or getattr(alloc_var, "tuple_elem_dict_value_callable_abis", None)
             )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.STORE,

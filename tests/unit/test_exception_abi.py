@@ -1,6 +1,6 @@
 import unittest
 
-from cyc.hir.nodes import HirPrimitiveType, HirRefType, HirUrefType, PrimitiveKind
+from cyc.hir.nodes import HirFunction, HirPrimitiveType, HirRefType, HirUrefType, PrimitiveKind
 from cyc.mir.exception_abi import (
     DEFAULT_EXCEPTION_LOWERING_MODE,
     EXCEPTION_OBJECT_FIELDS,
@@ -28,6 +28,8 @@ from cyc.mir.exception_abi import (
     exception_state_value_slot,
     exception_state_values,
     exception_state_slots,
+    function_exception_lowering_mode,
+    hir_function_uses_explicit_exception_abi_for_mode,
     hidden_exception_param_vars,
     set_except_binding_state,
     is_hidden_exception_param_set,
@@ -75,6 +77,50 @@ class ExceptionAbiTests(unittest.TestCase):
 
         func.exception_lowering_mode = ExceptionLoweringMode.EXPLICIT_STATE
         self.assertTrue(uses_explicit_exception_state_abi(func))
+
+    def test_function_exception_lowering_policy_centralizes_legacy_boundaries(self):
+        leaf = HirFunction(name="leaf", params=[], return_type=None, body=[])
+        unsupported = HirFunction(name="unsupported", params=[], return_type=None, body=[])
+        forced = HirFunction(name="forced", params=[], return_type=None, body=[])
+
+        def supports_zero_cost(func):
+            return func is not unsupported
+
+        self.assertEqual(
+            function_exception_lowering_mode(leaf, supports_zero_cost, lowered_name="leaf"),
+            ExceptionLoweringMode.ZERO_COST,
+        )
+        self.assertEqual(
+            function_exception_lowering_mode(unsupported, supports_zero_cost, lowered_name="unsupported"),
+            ExceptionLoweringMode.EXPLICIT_STATE,
+        )
+        self.assertEqual(
+            function_exception_lowering_mode(
+                forced,
+                supports_zero_cost,
+                lowered_name="forced",
+                forced_explicit_names={"forced"},
+            ),
+            ExceptionLoweringMode.EXPLICIT_STATE,
+        )
+
+    def test_hir_function_explicit_abi_marker_depends_on_selected_mode(self):
+        func = HirFunction(name="helper", params=[], return_type=None, body=[])
+
+        self.assertFalse(
+            hir_function_uses_explicit_exception_abi_for_mode(
+                func,
+                ExceptionLoweringMode.ZERO_COST,
+                is_method=False,
+            )
+        )
+        self.assertTrue(
+            hir_function_uses_explicit_exception_abi_for_mode(
+                func,
+                ExceptionLoweringMode.EXPLICIT_STATE,
+                is_method=False,
+            )
+        )
 
     def test_patch_exception_abi_calls_ignores_zero_cost_mode_functions(self):
         state = hidden_exception_param_vars()

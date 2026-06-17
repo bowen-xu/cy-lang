@@ -135,9 +135,21 @@ class BuiltinCallLoweringMixin:
         iterator_var = self._current_func.new_var("list_iter")
         iterator_var.type = self._list_iterator_storage_type(expr.resolved_type)
         iterator_var.list_elem_callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
+        iterator_var.list_elem_list_elem_callable_abi = getattr(obj_var, "list_elem_list_elem_callable_abi", None)
         iterator_var.list_elem_tuple_elem_callable_abis = getattr(
             obj_var,
             "list_elem_tuple_elem_callable_abis",
+            None,
+        )
+        iterator_var.list_elem_dict_value_callable_abi = getattr(obj_var, "list_elem_dict_value_callable_abi", None)
+        iterator_var.list_elem_dict_value_list_elem_callable_abi = getattr(
+            obj_var,
+            "list_elem_dict_value_list_elem_callable_abi",
+            None,
+        )
+        iterator_var.list_elem_dict_value_tuple_elem_callable_abis = getattr(
+            obj_var,
+            "list_elem_dict_value_tuple_elem_callable_abis",
             None,
         )
         self._current_block.instructions.append(MirInstr(
@@ -147,9 +159,21 @@ class BuiltinCallLoweringMixin:
 
         list_slot = self._list_iterator_list_slot(iterator_var, expr.resolved_type)
         list_slot.list_elem_callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
+        list_slot.list_elem_list_elem_callable_abi = getattr(obj_var, "list_elem_list_elem_callable_abi", None)
         list_slot.list_elem_tuple_elem_callable_abis = getattr(
             obj_var,
             "list_elem_tuple_elem_callable_abis",
+            None,
+        )
+        list_slot.list_elem_dict_value_callable_abi = getattr(obj_var, "list_elem_dict_value_callable_abi", None)
+        list_slot.list_elem_dict_value_list_elem_callable_abi = getattr(
+            obj_var,
+            "list_elem_dict_value_list_elem_callable_abi",
+            None,
+        )
+        list_slot.list_elem_dict_value_tuple_elem_callable_abis = getattr(
+            obj_var,
+            "list_elem_dict_value_tuple_elem_callable_abis",
             None,
         )
         self._current_block.instructions.append(MirInstr(
@@ -319,6 +343,7 @@ class BuiltinCallLoweringMixin:
         iterator_var = self._current_func.new_var("dict_view_iter")
         iterator_var.type = self._dict_view_iterator_storage_type(expr.resolved_type)
         iterator_var.dict_value_callable_abi = getattr(obj_var, "dict_value_callable_abi", None)
+        iterator_var.dict_value_list_elem_callable_abi = getattr(obj_var, "dict_value_list_elem_callable_abi", None)
         iterator_var.dict_value_tuple_elem_callable_abis = getattr(obj_var, "dict_value_tuple_elem_callable_abis", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.ALLOCA,
@@ -327,6 +352,7 @@ class BuiltinCallLoweringMixin:
 
         dict_slot = self._dict_view_iterator_dict_slot(iterator_var)
         dict_slot.dict_value_callable_abi = getattr(obj_var, "dict_value_callable_abi", None)
+        dict_slot.dict_value_list_elem_callable_abi = getattr(obj_var, "dict_value_list_elem_callable_abi", None)
         dict_slot.dict_value_tuple_elem_callable_abis = getattr(obj_var, "dict_value_tuple_elem_callable_abis", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,

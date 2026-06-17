@@ -128,8 +128,21 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             container_type,
             elem_callable_abi=meta.get("elem_callable_abi"),
             elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
+            elem_tuple_elem_list_elem_callable_abis=meta.get("elem_tuple_elem_list_elem_callable_abis"),
+            elem_tuple_elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_tuple_elem_callable_abis"),
+            elem_tuple_elem_dict_value_callable_abis=meta.get("elem_tuple_elem_dict_value_callable_abis"),
+            elem_list_elem_callable_abi=meta.get("elem_list_elem_callable_abi"),
+            elem_dict_value_callable_abi=meta.get("elem_dict_value_callable_abi"),
+            elem_dict_value_list_elem_callable_abi=meta.get("elem_dict_value_list_elem_callable_abi"),
+            elem_dict_value_tuple_elem_callable_abis=meta.get("elem_dict_value_tuple_elem_callable_abis"),
+            elem_dict_value_tuple_elem_list_elem_callable_abis=meta.get("elem_dict_value_tuple_elem_list_elem_callable_abis"),
+            elem_dict_value_tuple_elem_tuple_elem_callable_abis=meta.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis"),
             value_callable_abi=meta.get("value_callable_abi"),
+            value_list_elem_callable_abi=meta.get("value_list_elem_callable_abi"),
             value_tuple_elem_callable_abis=meta.get("value_tuple_elem_callable_abis"),
+            value_tuple_elem_list_elem_callable_abis=meta.get("value_tuple_elem_list_elem_callable_abis"),
+            value_tuple_elem_tuple_elem_callable_abis=meta.get("value_tuple_elem_tuple_elem_callable_abis"),
+            value_tuple_elem_dict_value_callable_abis=meta.get("value_tuple_elem_dict_value_callable_abis"),
         )
 
     def _emit_container_free_value(
@@ -140,8 +153,22 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         *,
         elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_list_elem_callable_abi: str | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
         value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         if kind == "list":
             self._emit_list_element_dtors(
@@ -149,6 +176,16 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
                 container_type,
                 elem_callable_abi=elem_callable_abi,
                 elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+                elem_tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
+                elem_tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
+                elem_tuple_elem_dict_value_callable_abis=elem_tuple_elem_dict_value_callable_abis,
+                elem_list_elem_callable_abi=elem_list_elem_callable_abi,
+                elem_dict_value_callable_abi=elem_dict_value_callable_abi,
+                elem_dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
+                elem_dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
+                elem_dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+                elem_dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
             )
             fn_name = "cy_list_free"
         elif kind == "dict":
@@ -156,7 +193,11 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
                 ptr,
                 container_type,
                 value_callable_abi=value_callable_abi,
+                value_list_elem_callable_abi=value_list_elem_callable_abi,
                 value_tuple_elem_callable_abis=value_tuple_elem_callable_abis,
+                value_tuple_elem_list_elem_callable_abis=value_tuple_elem_list_elem_callable_abis,
+                value_tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
+                value_tuple_elem_dict_value_callable_abis=value_tuple_elem_dict_value_callable_abis,
             )
             fn_name = "cy_dict_free"
         elif kind == "set":
@@ -173,13 +214,32 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         *,
         elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_list_elem_callable_abi: str | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         if not isinstance(list_type, HirListType):
             return
         dtor = self._cleanup_fn_for_type(
             list_type.inner,
-            callable_abi=elem_callable_abi,
+            callable_abi=elem_list_elem_callable_abi if isinstance(list_type.inner, HirListType) else elem_callable_abi,
             tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+            tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
+            tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
+            tuple_elem_dict_value_callable_abis=elem_tuple_elem_dict_value_callable_abis,
+            dict_value_callable_abi=elem_dict_value_callable_abi,
+            dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
+            dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
+            dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
+            dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+            dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
         )
         if dtor is None:
             return
@@ -194,6 +254,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
                 list_type.inner,
                 clean_callable=elem_callable_abi == "clean",
                 tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+                tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
             ),
             "list_cleanup",
         )
@@ -204,14 +265,25 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         dict_type,
         *,
         value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
         value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         if not isinstance(dict_type, HirDictType):
             return
         dtor = self._cleanup_fn_for_type(
             dict_type.value,
-            callable_abi=value_callable_abi,
+            callable_abi=(
+                value_list_elem_callable_abi
+                if isinstance(dict_type.value, (HirListType, HirDictType))
+                else value_callable_abi
+            ),
             tuple_elem_callable_abis=value_tuple_elem_callable_abis,
+            tuple_elem_list_elem_callable_abis=value_tuple_elem_list_elem_callable_abis,
+            tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
+            tuple_elem_dict_value_callable_abis=value_tuple_elem_dict_value_callable_abis,
         )
         if dtor is None:
             return
@@ -226,6 +298,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
                 dict_type.value,
                 clean_callable=value_callable_abi == "clean",
                 tuple_elem_callable_abis=value_tuple_elem_callable_abis,
+                tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
             ),
             "dict_cleanup",
         )
@@ -270,33 +343,183 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         *,
         callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_callable_abi: str | None = None,
+        dict_value_list_elem_callable_abi: str | None = None,
+        dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ):
         if isinstance(hir_type, HirFuncType):
             return self._callable_dtor_for_type(hir_type, clean=callable_abi == "clean")
         if isinstance(hir_type, (HirListType, HirDictType, HirSetType)):
             return self._container_dtor_for_type(
                 hir_type,
+                elem_callable_abi=callable_abi,
                 tuple_elem_callable_abis=tuple_elem_callable_abis,
+                tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
+                elem_dict_value_callable_abi=dict_value_callable_abi,
+                elem_dict_value_list_elem_callable_abi=dict_value_list_elem_callable_abi,
+                elem_dict_value_tuple_elem_callable_abis=dict_value_tuple_elem_callable_abis,
+                elem_dict_value_tuple_elem_list_elem_callable_abis=dict_value_tuple_elem_list_elem_callable_abis,
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis=dict_value_tuple_elem_tuple_elem_callable_abis,
+                elem_dict_value_tuple_elem_dict_value_callable_abis=dict_value_tuple_elem_dict_value_callable_abis,
             )
         if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_owned_cleanup(hir_type):
-            return self._tuple_owned_dtor_for_type(hir_type, tuple_elem_callable_abis=tuple_elem_callable_abis)
+            return self._tuple_owned_dtor_for_type(
+                hir_type,
+                tuple_elem_callable_abis=tuple_elem_callable_abis,
+                tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
+                tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
+                tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
+            )
         return self._class_dtor_for_type(hir_type)
 
     def _container_dtor_for_type(
         self,
         hir_type,
         *,
+        elem_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ):
         if isinstance(hir_type, HirListType):
             kind = "list"
+            list_elem_callable_abi = elem_callable_abi if isinstance(hir_type.inner, HirFuncType) else None
+            list_elem_list_elem_callable_abi = elem_callable_abi if isinstance(hir_type.inner, HirListType) else None
+            list_elem_dict_value_callable_abi = None
+            list_elem_dict_value_list_elem_callable_abi = None
+            if isinstance(hir_type.inner, HirDictType):
+                dict_value_type = hir_type.inner.value
+                list_elem_dict_value_callable_abi = elem_dict_value_callable_abi or (
+                    elem_callable_abi if isinstance(dict_value_type, HirFuncType) else None
+                )
+                list_elem_dict_value_list_elem_callable_abi = elem_dict_value_list_elem_callable_abi or (
+                    elem_callable_abi if isinstance(dict_value_type, (HirListType, HirDictType)) else None
+                )
+            list_elem_dict_value_tuple_elem_callable_abis = (
+                (elem_dict_value_tuple_elem_callable_abis or tuple_elem_callable_abis)
+                if isinstance(hir_type.inner, HirDictType)
+                else None
+            )
+            list_elem_tuple_elem_list_elem_callable_abis = (
+                tuple_elem_list_elem_callable_abis if isinstance(hir_type.inner, HirTupleType) else None
+            )
+            list_elem_tuple_elem_dict_value_callable_abis = (
+                tuple_elem_dict_value_callable_abis if isinstance(hir_type.inner, HirTupleType) else None
+            )
+            list_elem_dict_value_tuple_elem_list_elem_callable_abis = (
+                elem_dict_value_tuple_elem_list_elem_callable_abis if isinstance(hir_type.inner, HirDictType) else None
+            )
+            list_elem_tuple_elem_tuple_elem_callable_abis = (
+                tuple_elem_tuple_elem_callable_abis if isinstance(hir_type.inner, HirTupleType) else None
+            )
+            list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis if isinstance(hir_type.inner, HirDictType) else None
+            )
+            list_elem_dict_value_tuple_elem_dict_value_callable_abis = (
+                elem_dict_value_tuple_elem_dict_value_callable_abis if isinstance(hir_type.inner, HirDictType) else None
+            )
+            dict_value_callable_abi = None
+            dict_value_list_elem_callable_abi = None
+            dict_value_tuple_elem_callable_abis = None
+            dict_value_tuple_elem_list_elem_callable_abis = None
+            dict_value_tuple_elem_tuple_elem_callable_abis = None
+            dict_value_tuple_elem_dict_value_callable_abis = None
         elif isinstance(hir_type, HirDictType):
             kind = "dict"
+            value_type = hir_type.value
+            list_elem_callable_abi = elem_callable_abi
+            list_elem_list_elem_callable_abi = None
+            list_elem_dict_value_callable_abi = None
+            list_elem_dict_value_list_elem_callable_abi = None
+            list_elem_dict_value_tuple_elem_callable_abis = None
+            list_elem_tuple_elem_list_elem_callable_abis = None
+            list_elem_tuple_elem_dict_value_callable_abis = None
+            list_elem_dict_value_tuple_elem_list_elem_callable_abis = None
+            list_elem_tuple_elem_tuple_elem_callable_abis = None
+            list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = None
+            list_elem_dict_value_tuple_elem_dict_value_callable_abis = None
+            dict_value_callable_abi = elem_dict_value_callable_abi or (elem_callable_abi if isinstance(value_type, HirFuncType) else None)
+            dict_value_list_elem_callable_abi = elem_dict_value_list_elem_callable_abi or (
+                elem_callable_abi if isinstance(value_type, (HirListType, HirDictType)) else None
+            )
+            dict_value_tuple_elem_callable_abis = elem_dict_value_tuple_elem_callable_abis or tuple_elem_callable_abis
+            dict_value_tuple_elem_list_elem_callable_abis = elem_dict_value_tuple_elem_list_elem_callable_abis or tuple_elem_list_elem_callable_abis
+            dict_value_tuple_elem_tuple_elem_callable_abis = elem_dict_value_tuple_elem_tuple_elem_callable_abis or tuple_elem_tuple_elem_callable_abis
+            dict_value_tuple_elem_dict_value_callable_abis = elem_dict_value_tuple_elem_dict_value_callable_abis or tuple_elem_dict_value_callable_abis
         elif isinstance(hir_type, HirSetType):
             kind = "set"
+            list_elem_callable_abi = elem_callable_abi
+            list_elem_list_elem_callable_abi = None
+            list_elem_dict_value_callable_abi = None
+            list_elem_dict_value_list_elem_callable_abi = None
+            list_elem_dict_value_tuple_elem_callable_abis = None
+            list_elem_tuple_elem_list_elem_callable_abis = None
+            list_elem_tuple_elem_dict_value_callable_abis = None
+            list_elem_dict_value_tuple_elem_list_elem_callable_abis = None
+            list_elem_tuple_elem_tuple_elem_callable_abis = None
+            list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = None
+            list_elem_dict_value_tuple_elem_dict_value_callable_abis = None
+            dict_value_callable_abi = None
+            dict_value_list_elem_callable_abi = None
+            dict_value_tuple_elem_callable_abis = None
+            dict_value_tuple_elem_list_elem_callable_abis = None
+            dict_value_tuple_elem_tuple_elem_callable_abis = None
+            dict_value_tuple_elem_dict_value_callable_abis = None
         else:
             return None
-        abi_key = "_".join(abi or "legacy" for abi in tuple_elem_callable_abis or ())
+        abi_parts = []
+        if list_elem_callable_abi:
+            abi_parts.append(f"elem_{list_elem_callable_abi}")
+        if list_elem_list_elem_callable_abi:
+            abi_parts.append(f"elem_list_elem_{list_elem_list_elem_callable_abi}")
+        if list_elem_dict_value_callable_abi:
+            abi_parts.append(f"elem_dict_value_{list_elem_dict_value_callable_abi}")
+        if list_elem_dict_value_list_elem_callable_abi:
+            abi_parts.append(f"elem_dict_value_list_elem_{list_elem_dict_value_list_elem_callable_abi}")
+        if list_elem_dict_value_tuple_elem_callable_abis:
+            abi_parts.extend(f"elem_dict_tuple_{abi or 'legacy'}" for abi in list_elem_dict_value_tuple_elem_callable_abis)
+        if list_elem_tuple_elem_list_elem_callable_abis:
+            abi_parts.extend(f"elem_tuple_list_{abi or 'legacy'}" for abi in list_elem_tuple_elem_list_elem_callable_abis)
+        if list_elem_tuple_elem_tuple_elem_callable_abis:
+            for inner_abis in list_elem_tuple_elem_tuple_elem_callable_abis:
+                abi_parts.append("elem_tuple_tuple_" + "_".join(abi or "legacy" for abi in (inner_abis or ())))
+        if list_elem_tuple_elem_dict_value_callable_abis:
+            abi_parts.extend(f"elem_tuple_dict_{abi or 'legacy'}" for abi in list_elem_tuple_elem_dict_value_callable_abis)
+        if list_elem_dict_value_tuple_elem_list_elem_callable_abis:
+            abi_parts.extend(f"elem_dict_tuple_list_{abi or 'legacy'}" for abi in list_elem_dict_value_tuple_elem_list_elem_callable_abis)
+        if list_elem_dict_value_tuple_elem_tuple_elem_callable_abis:
+            for inner_abis in list_elem_dict_value_tuple_elem_tuple_elem_callable_abis:
+                abi_parts.append("elem_dict_tuple_tuple_" + "_".join(abi or "legacy" for abi in (inner_abis or ())))
+        if list_elem_dict_value_tuple_elem_dict_value_callable_abis:
+            abi_parts.extend(f"elem_dict_tuple_dict_{abi or 'legacy'}" for abi in list_elem_dict_value_tuple_elem_dict_value_callable_abis)
+        if dict_value_callable_abi:
+            abi_parts.append(f"value_{dict_value_callable_abi}")
+        if dict_value_list_elem_callable_abi:
+            abi_parts.append(f"value_list_elem_{dict_value_list_elem_callable_abi}")
+        if dict_value_tuple_elem_callable_abis:
+            abi_parts.extend(f"value_tuple_{abi or 'legacy'}" for abi in dict_value_tuple_elem_callable_abis)
+        if dict_value_tuple_elem_list_elem_callable_abis:
+            abi_parts.extend(f"value_tuple_list_{abi or 'legacy'}" for abi in dict_value_tuple_elem_list_elem_callable_abis)
+        if dict_value_tuple_elem_tuple_elem_callable_abis:
+            for inner_abis in dict_value_tuple_elem_tuple_elem_callable_abis:
+                abi_parts.append("value_tuple_tuple_" + "_".join(abi or "legacy" for abi in (inner_abis or ())))
+        if dict_value_tuple_elem_dict_value_callable_abis:
+            abi_parts.extend(f"value_tuple_dict_{abi or 'legacy'}" for abi in dict_value_tuple_elem_dict_value_callable_abis)
+        abi_parts.extend(abi or "legacy" for abi in tuple_elem_callable_abis or ())
+        abi_key = "_".join(abi_parts)
         suffix = f"_{abi_key}" if abi_key else ""
         name = f"__cy_{kind}_dtor_{abs(hash(repr(hir_type) + suffix)) & 0xffffffff:x}"
         existing = self._func_cache.get(name)
@@ -324,14 +547,30 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
                 container,
                 kind,
                 hir_type,
+                elem_callable_abi=list_elem_callable_abi,
+                elem_list_elem_callable_abi=list_elem_list_elem_callable_abi,
                 elem_tuple_elem_callable_abis=tuple_elem_callable_abis,
+                elem_tuple_elem_list_elem_callable_abis=list_elem_tuple_elem_list_elem_callable_abis,
+                elem_tuple_elem_tuple_elem_callable_abis=list_elem_tuple_elem_tuple_elem_callable_abis,
+                elem_tuple_elem_dict_value_callable_abis=list_elem_tuple_elem_dict_value_callable_abis,
+                elem_dict_value_callable_abi=list_elem_dict_value_callable_abi,
+                elem_dict_value_list_elem_callable_abi=list_elem_dict_value_list_elem_callable_abi,
+                elem_dict_value_tuple_elem_callable_abis=list_elem_dict_value_tuple_elem_callable_abis,
+                elem_dict_value_tuple_elem_list_elem_callable_abis=list_elem_dict_value_tuple_elem_list_elem_callable_abis,
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis=list_elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+                elem_dict_value_tuple_elem_dict_value_callable_abis=list_elem_dict_value_tuple_elem_dict_value_callable_abis,
             )
         elif kind == "dict":
             self._emit_container_free_value(
                 container,
                 kind,
                 hir_type,
-                value_tuple_elem_callable_abis=tuple_elem_callable_abis,
+                value_callable_abi=dict_value_callable_abi,
+                value_list_elem_callable_abi=dict_value_list_elem_callable_abi,
+                value_tuple_elem_callable_abis=dict_value_tuple_elem_callable_abis,
+                value_tuple_elem_list_elem_callable_abis=dict_value_tuple_elem_list_elem_callable_abis,
+                value_tuple_elem_tuple_elem_callable_abis=dict_value_tuple_elem_tuple_elem_callable_abis,
+                value_tuple_elem_dict_value_callable_abis=dict_value_tuple_elem_dict_value_callable_abis,
             )
         else:
             self._emit_container_free_value(container, kind, hir_type)
@@ -374,8 +613,16 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         hir_type: HirTupleType,
         *,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ):
-        abi_key = "_".join(abi or "legacy" for abi in tuple_elem_callable_abis or ())
+        abi_parts = [abi or "legacy" for abi in tuple_elem_callable_abis or ()]
+        abi_parts.extend(f"list_{abi or 'legacy'}" for abi in tuple_elem_list_elem_callable_abis or ())
+        for inner_abis in tuple_elem_tuple_elem_callable_abis or ():
+            abi_parts.append("tuple_" + "_".join(abi or "legacy" for abi in (inner_abis or ())))
+        abi_parts.extend(f"dict_{abi or 'legacy'}" for abi in tuple_elem_dict_value_callable_abis or ())
+        abi_key = "_".join(abi_parts)
         suffix = f"_{abi_key}" if abi_key else ""
         name = f"__cy_tuple_dtor_{abs(hash(repr(hir_type) + suffix)) & 0xffffffff:x}"
         existing = self._func_cache.get(name)
@@ -394,13 +641,20 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         raw.name = "raw"
         tuple_ptr = self._builder.bitcast(
             raw,
-            ll.PointerType(self._llvm_tuple_type_for_abi(hir_type, elem_callable_abis=tuple_elem_callable_abis)),
+            ll.PointerType(self._llvm_tuple_type_for_abi(
+                hir_type,
+                elem_callable_abis=tuple_elem_callable_abis,
+                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
+            )),
             name="tuple_ptr",
         )
         self._emit_tuple_destroy_for_ptr(
             tuple_ptr,
             hir_type,
             tuple_elem_callable_abis=tuple_elem_callable_abis,
+            tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
+            tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
+            tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
         )
         if not self._builder.block.is_terminated:
             self._builder.ret_void()
@@ -415,12 +669,19 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         name: str,
         *,
         value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
         value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         dtor = self._cleanup_fn_for_type(
             value_hir_type,
-            callable_abi=value_callable_abi,
+            callable_abi=value_list_elem_callable_abi if isinstance(value_hir_type, HirListType) else value_callable_abi,
             tuple_elem_callable_abis=value_tuple_elem_callable_abis,
+            tuple_elem_list_elem_callable_abis=value_tuple_elem_list_elem_callable_abis,
+            tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
+            tuple_elem_dict_value_callable_abis=value_tuple_elem_dict_value_callable_abis,
         )
         if dtor is None:
             return

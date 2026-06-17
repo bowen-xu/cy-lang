@@ -85,6 +85,8 @@ from cyc.mir.exception_abi import (
     append_hidden_exception_params,
     exception_state_slots,
     exception_state_value_type,
+    function_exception_lowering_mode,
+    hir_function_uses_explicit_exception_abi_for_mode,
     function_uses_explicit_exception_abi_without_zero_cost_support,
     function_uses_exception_abi,
     hidden_exception_param_vars,
@@ -651,7 +653,7 @@ class FunctionLoweringMixin:
             if index != 0
             and not getattr(param, "is_args", False)
             and not getattr(param, "is_kwargs", False)
-            and isinstance(self._canonical_type(param.type_annotation), HirFuncType)
+            and self._vref_param_type_can_use_clean_callable_storage_abi(param.type_annotation)
         }
         if not callable_indices:
             return
@@ -663,9 +665,13 @@ class FunctionLoweringMixin:
                 clean_indices.clear()
                 break
             for index in list(clean_indices):
-                if index >= len(actual.params) or not isinstance(
-                    self._canonical_type(actual.params[index].type_annotation),
-                    HirFuncType,
+                if (
+                    index >= len(actual.params)
+                    or not self._vref_param_type_can_use_clean_callable_storage_abi(
+                        actual.params[index].type_annotation
+                    )
+                    or repr(self._canonical_type(actual.params[index].type_annotation))
+                    != repr(self._canonical_type(interface_method.params[index].type_annotation))
                 ):
                     clean_indices.discard(index)
         current = getattr(interface_method, "_vref_clean_callable_param_indices", None)
@@ -676,6 +682,24 @@ class FunctionLoweringMixin:
 
     def _vref_method_param_uses_clean_callable_abi(self, method: HirFunction, param_index: int) -> bool:
         return param_index in (getattr(method, "_vref_clean_callable_param_indices", None) or set())
+
+    def _vref_param_type_can_use_clean_callable_storage_abi(self, typ) -> bool:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirFuncType):
+            return True
+        if isinstance(typ, HirTupleType):
+            return self._tuple_type_callable_abis_for_clean_signature(typ) is not None
+        if isinstance(typ, HirListType):
+            inner = self._canonical_type(typ.inner)
+            return isinstance(inner, HirFuncType) or self._list_elem_tuple_callable_abis_for_clean_signature(typ) is not None
+        if isinstance(typ, HirDictType):
+            value = self._canonical_type(typ.value)
+            return (
+                isinstance(value, HirFuncType)
+                or self._dict_value_list_elem_callable_abi_for_clean_signature(typ) is not None
+                or self._dict_value_tuple_callable_abis_for_clean_signature(typ) is not None
+            )
+        return False
 
     def _vref_method_requires_legacy_actual_abi(self, method: HirFunction) -> bool:
         if not self._function_supports_zero_cost_fast_path(method):
@@ -1146,6 +1170,22 @@ class FunctionLoweringMixin:
                     isinstance(expected_type, HirListType)
                     and self._list_elem_tuple_callable_abis_for_clean_signature(expected_type) is not None
                 )
+                or (
+                    isinstance(expected_type, HirListType)
+                    and self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(expected_type) is not None
+                )
+                or (
+                    isinstance(expected_type, HirListType)
+                    and self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(expected_type) is not None
+                )
+                or (
+                    isinstance(expected_type, HirListType)
+                    and self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(expected_type) is not None
+                )
+                or (
+                    isinstance(expected_type, HirListType)
+                    and self._list_elem_dict_value_callable_abi_for_clean_signature(expected_type) is not None
+                )
             )
             for element in expr.elements:
                 self._collect_runtime_callable_function_names_from_expr(
@@ -1162,15 +1202,47 @@ class FunctionLoweringMixin:
                 if isinstance(expected_type, HirTupleType) and allow_clean_callable
                 else None
             )
+            expected_elem_list_abis = (
+                self._tuple_type_list_elem_callable_abis_for_clean_signature(expected_type)
+                if isinstance(expected_type, HirTupleType) and allow_clean_callable
+                else None
+            )
+            expected_elem_tuple_abis = (
+                self._tuple_type_tuple_elem_callable_abis_for_clean_signature(expected_type)
+                if isinstance(expected_type, HirTupleType) and allow_clean_callable
+                else None
+            )
+            expected_elem_dict_abis = (
+                self._tuple_type_dict_value_callable_abis_for_clean_signature(expected_type)
+                if isinstance(expected_type, HirTupleType) and allow_clean_callable
+                else None
+            )
             for index, element in enumerate(expr.elements):
                 self._collect_runtime_callable_function_names_from_expr(
                     element,
                     names,
                     expected_type=expected_elements[index] if index < len(expected_elements) else None,
                     allow_clean_callable=(
-                        expected_elem_callable_abis is not None
-                        and index < len(expected_elem_callable_abis)
-                        and expected_elem_callable_abis[index] == "clean"
+                        (
+                            expected_elem_callable_abis is not None
+                            and index < len(expected_elem_callable_abis)
+                            and expected_elem_callable_abis[index] == "clean"
+                        )
+                        or (
+                            expected_elem_list_abis is not None
+                            and index < len(expected_elem_list_abis)
+                            and expected_elem_list_abis[index] == "clean"
+                        )
+                        or (
+                            expected_elem_tuple_abis is not None
+                            and index < len(expected_elem_tuple_abis)
+                            and expected_elem_tuple_abis[index] is not None
+                        )
+                        or (
+                            expected_elem_dict_abis is not None
+                            and index < len(expected_elem_dict_abis)
+                            and expected_elem_dict_abis[index] == "clean"
+                        )
                     ),
                 )
             return
@@ -1191,7 +1263,11 @@ class FunctionLoweringMixin:
                 isinstance(expected_type, HirDictType)
                 and (
                     self._dict_value_callable_abi_for_clean_signature(expected_type) == "clean"
+                    or self._dict_value_list_elem_callable_abi_for_clean_signature(expected_type) is not None
                     or self._dict_value_tuple_callable_abis_for_clean_signature(expected_type) is not None
+                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(expected_type) is not None
+                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(expected_type) is not None
+                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(expected_type) is not None
                 )
                 and allow_clean_callable
             )
@@ -1490,6 +1566,7 @@ class FunctionLoweringMixin:
             not isinstance(return_type, HirListType)
             or (
                 not isinstance(self._canonical_type(return_type.inner), HirFuncType)
+                and self._list_elem_list_elem_callable_abi_for_clean_signature(return_type) is None
                 and self._list_elem_tuple_callable_abis_for_clean_signature(return_type) is None
             )
         ):
@@ -1564,6 +1641,7 @@ class FunctionLoweringMixin:
             not isinstance(return_type, HirDictType)
             or (
                 self._dict_value_callable_abi_for_clean_signature(return_type) != "clean"
+                and self._dict_value_list_elem_callable_abi_for_clean_signature(return_type) is None
                 and self._dict_value_tuple_callable_abis_for_clean_signature(return_type) is None
             )
         ):
@@ -1571,6 +1649,7 @@ class FunctionLoweringMixin:
         if require_zero_cost_mode and self._function_exception_lowering_mode(func) != ExceptionLoweringMode.ZERO_COST:
             return False
         clean_callable_names: set[str] = self._clean_callable_param_names(func)
+        clean_callable_list_names: set[str] = self._clean_callable_list_param_names(func)
         clean_callable_dict_names: set[str] = self._clean_callable_dict_param_names(func)
         clean_callable_tuple_names: set[str] = self._clean_callable_tuple_param_names(func)
         saw_return = False
@@ -1579,8 +1658,9 @@ class FunctionLoweringMixin:
                 if self._dict_decl_uses_clean_callable_storage(
                     stmt,
                     clean_callable_names,
-                    clean_callable_dict_names,
-                    clean_callable_tuple_names,
+                    clean_list_names=clean_callable_list_names,
+                    clean_dict_names=clean_callable_dict_names,
+                    clean_tuple_names=clean_callable_tuple_names,
                 ):
                     clean_callable_dict_names.add(stmt.name)
                 else:
@@ -1608,6 +1688,7 @@ class FunctionLoweringMixin:
                     clean_callable_names,
                     clean_callable_dict_names,
                     clean_callable_tuple_names,
+                    clean_callable_list_names,
                 ):
                     clean_callable_dict_names.discard(target_name)
                 if target_name in clean_callable_tuple_names and not self._expr_is_clean_callable_tuple_value(
@@ -1623,6 +1704,7 @@ class FunctionLoweringMixin:
                     clean_callable_names,
                     clean_callable_dict_names,
                     clean_callable_tuple_names,
+                    clean_callable_list_names,
                 ):
                     return False
         return saw_return
@@ -1778,8 +1860,18 @@ class FunctionLoweringMixin:
     ) -> bool:
         return (
             self._expr_is_clean_callable_value(expr, clean_callable_names)
-            or self._expr_is_clean_callable_list_element(expr, clean_callable_list_names)
-            or self._expr_is_clean_callable_dict_element(expr, clean_callable_dict_names)
+            or self._expr_is_clean_callable_list_element(
+                expr,
+                clean_callable_list_names,
+                clean_dict_names=clean_callable_dict_names,
+                clean_tuple_names=clean_callable_tuple_names,
+            )
+            or self._expr_is_clean_callable_dict_element(
+                expr,
+                clean_callable_dict_names,
+                clean_list_names=clean_callable_list_names,
+                clean_tuple_names=clean_callable_tuple_names,
+            )
             or self._expr_is_clean_callable_tuple_element(
                 expr,
                 clean_callable_tuple_names,
@@ -1794,27 +1886,25 @@ class FunctionLoweringMixin:
         clean_locals: set[str] | None = None,
         clean_list_names: set[str] | None = None,
         clean_tuple_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
     ) -> bool:
         typ = self._canonical_type(stmt.type_annotation or getattr(stmt, "resolved_type", None))
-        if (
-            not isinstance(typ, HirListType)
-            or (
-                not isinstance(self._canonical_type(typ.inner), HirFuncType)
-                and self._list_elem_tuple_callable_abis_for_clean_signature(typ) is None
-            )
-        ):
+        if not self._type_is_top_level_callable_list(typ):
             return False
         return self._expr_is_clean_callable_list_value(
             stmt.initializer,
             clean_locals,
             clean_list_names,
             clean_tuple_names,
+            clean_dict_names,
         )
 
     def _dict_decl_uses_clean_callable_storage(
         self,
         stmt: HirVarDecl,
         clean_locals: set[str] | None = None,
+        *,
+        clean_list_names: set[str] | None = None,
         clean_dict_names: set[str] | None = None,
         clean_tuple_names: set[str] | None = None,
     ) -> bool:
@@ -1823,7 +1913,10 @@ class FunctionLoweringMixin:
             not isinstance(typ, HirDictType)
             or (
                 self._dict_value_callable_abi_for_clean_signature(typ) != "clean"
+                and self._dict_value_list_elem_callable_abi_for_clean_signature(typ) is None
                 and self._dict_value_tuple_callable_abis_for_clean_signature(typ) is None
+                and self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(typ) is None
+                and self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(typ) is None
             )
         ):
             return False
@@ -1832,6 +1925,7 @@ class FunctionLoweringMixin:
             clean_locals,
             clean_dict_names,
             clean_tuple_names,
+            clean_list_names,
         )
 
     def _set_decl_uses_clean_callable_storage(
@@ -1850,13 +1944,27 @@ class FunctionLoweringMixin:
         stmt: HirVarDecl,
         clean_locals: set[str] | None = None,
         clean_tuple_names: set[str] | None = None,
+        *,
+        clean_list_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
     ) -> bool:
         typ = self._canonical_type(stmt.type_annotation or getattr(stmt, "resolved_type", None))
         if not isinstance(typ, HirTupleType):
             return False
-        if not any(isinstance(self._canonical_type(element), HirFuncType) for element in typ.elements):
+        if (
+            not any(isinstance(self._canonical_type(element), HirFuncType) for element in typ.elements)
+            and self._tuple_type_list_elem_callable_abis_for_clean_signature(typ) is None
+            and self._tuple_type_tuple_elem_callable_abis_for_clean_signature(typ) is None
+            and self._tuple_type_dict_value_callable_abis_for_clean_signature(typ) is None
+        ):
             return False
-        return self._expr_is_clean_callable_tuple_value(stmt.initializer, clean_locals, clean_tuple_names)
+        return self._expr_is_clean_callable_tuple_value(
+            stmt.initializer,
+            clean_locals,
+            clean_tuple_names,
+            clean_list_names=clean_list_names,
+            clean_dict_names=clean_dict_names,
+        )
 
     def _expr_is_clean_callable_list_value(
         self,
@@ -1881,6 +1989,11 @@ class FunctionLoweringMixin:
                     expr.name,
                     field_type,
                 ) is not None
+                or self._class_field_clean_callable_list_list_elem_abi(
+                    self._class_hint_for_expr(expr.obj),
+                    expr.name,
+                    field_type,
+                ) is not None
             )
         if isinstance(expr, HirCall):
             if self._call_has_runtime_kwargs_unpack(expr):
@@ -1893,8 +2006,8 @@ class FunctionLoweringMixin:
             if (
                 isinstance(result_type, HirListType)
                 and isinstance(obj_type, HirListType)
-                and self._list_elem_tuple_callable_abis_for_clean_signature(obj_type) is not None
-                and self._list_elem_tuple_callable_abis_for_clean_signature(result_type) is not None
+                and self._list_elem_list_elem_callable_abi_for_clean_signature(obj_type) == "clean"
+                and self._type_is_top_level_callable_list(result_type)
             ):
                 return self._expr_is_clean_callable_list_value(
                     expr.obj,
@@ -1902,6 +2015,48 @@ class FunctionLoweringMixin:
                     clean_list_names,
                     clean_tuple_names,
                     clean_dict_names,
+                )
+            if (
+                isinstance(result_type, HirListType)
+                and isinstance(obj_type, HirListType)
+                and self._list_elem_tuple_callable_abis_for_clean_signature(obj_type) is not None
+                and (
+                    self._list_elem_tuple_callable_abis_for_clean_signature(result_type) is not None
+                    or self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(result_type) is not None
+                    or self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(result_type) is not None
+                )
+            ):
+                return self._expr_is_clean_callable_list_value(
+                    expr.obj,
+                    clean_locals,
+                    clean_list_names,
+                    clean_tuple_names,
+                    clean_dict_names,
+                )
+            if (
+                isinstance(result_type, HirListType)
+                and isinstance(obj_type, HirTupleType)
+                and isinstance(self._canonical_type(result_type.inner), HirFuncType)
+                and self._tuple_type_list_elem_callable_abis_for_clean_signature(obj_type) is not None
+            ):
+                return self._expr_is_clean_callable_tuple_value(
+                    expr.obj,
+                    clean_locals,
+                    clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                    clean_dict_names=clean_dict_names,
+                )
+            if (
+                isinstance(result_type, HirListType)
+                and isinstance(obj_type, HirDictType)
+                and self._dict_value_list_elem_callable_abi_for_clean_signature(obj_type) == "clean"
+                and self._type_is_top_level_callable_list(result_type)
+            ):
+                return self._expr_is_clean_callable_dict_value(
+                    expr.obj,
+                    clean_locals,
+                    clean_dict_names=clean_dict_names,
+                    clean_tuple_names=clean_tuple_names,
                 )
             if (
                 isinstance(result_type, HirListType)
@@ -1916,10 +2071,61 @@ class FunctionLoweringMixin:
                     clean_tuple_names=clean_tuple_names,
                 )
             if (
+                isinstance(result_type, HirDictType)
+                and isinstance(obj_type, HirListType)
+                and self._type_is_top_level_callable_dict_value(result_type)
+                and self._list_elem_dict_value_callable_abi_for_clean_signature(obj_type) is not None
+            ):
+                return self._expr_is_clean_callable_list_value(
+                    expr.obj,
+                    clean_locals,
+                    clean_list_names,
+                    clean_tuple_names,
+                    clean_dict_names,
+                )
+            if (
+                isinstance(result_type, HirDictType)
+                and isinstance(obj_type, HirListType)
+                and self._type_is_top_level_callable_dict_value(result_type)
+                and self._list_elem_dict_tuple_callable_abis_for_clean_signature(obj_type) is not None
+            ):
+                return self._expr_is_clean_callable_list_value(
+                    expr.obj,
+                    clean_locals,
+                    clean_list_names,
+                    clean_tuple_names,
+                    clean_dict_names,
+                )
+            if (
+                isinstance(result_type, HirDictType)
+                and isinstance(obj_type, HirListType)
+                and self._type_is_top_level_callable_dict_value(result_type)
+                and (
+                    self._list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(obj_type) is not None
+                    or self._list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
+                    or self._list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(obj_type) is not None
+                )
+            ):
+                return self._expr_is_clean_callable_list_value(
+                    expr.obj,
+                    clean_locals,
+                    clean_list_names,
+                    clean_tuple_names,
+                    clean_dict_names,
+                )
+            if (
                 not isinstance(obj_type, HirListType)
                 or (
                     not isinstance(self._canonical_type(obj_type.inner), HirFuncType)
+                    and self._list_elem_list_elem_callable_abi_for_clean_signature(obj_type) is None
                     and self._list_elem_tuple_callable_abis_for_clean_signature(obj_type) is None
+                    and self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(obj_type) is None
+                    and self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(obj_type) is None
+                    and self._list_elem_dict_value_callable_abi_for_clean_signature(obj_type) is None
+                    and self._list_elem_dict_tuple_callable_abis_for_clean_signature(obj_type) is None
+                    and self._list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(obj_type) is None
+                    and self._list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(obj_type) is None
+                    and self._list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(obj_type) is None
                 )
             ):
                 return False
@@ -1935,7 +2141,10 @@ class FunctionLoweringMixin:
                 not isinstance(result_type, HirListType)
                 or (
                     not isinstance(self._canonical_type(result_type.inner), HirFuncType)
+                    and self._list_elem_list_elem_callable_abi_for_clean_signature(result_type) is None
                     and self._list_elem_tuple_callable_abis_for_clean_signature(result_type) is None
+                    and self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(result_type) is None
+                    and self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(result_type) is None
                 )
             ):
                 return False
@@ -1964,6 +2173,17 @@ class FunctionLoweringMixin:
             return True
         if isinstance(self._canonical_type(list_type.inner), HirFuncType):
             return all(self._expr_is_clean_callable_value(element, clean_locals) for element in expr.elements)
+        if self._list_elem_list_elem_callable_abi_for_clean_signature(list_type) == "clean":
+            return all(
+                self._expr_is_clean_callable_list_value(
+                    element,
+                    clean_locals,
+                    clean_list_names,
+                    clean_tuple_names,
+                    clean_dict_names,
+                )
+                for element in expr.elements
+            )
         if self._list_elem_tuple_callable_abis_for_clean_signature(list_type) is not None:
             if isinstance(self._canonical_type(list_type.inner), HirListType):
                 return all(
@@ -1980,12 +2200,96 @@ class FunctionLoweringMixin:
                 self._expr_is_clean_callable_tuple_value(element, clean_locals, clean_tuple_names)
                 for element in expr.elements
             )
+        if self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(list_type) is not None:
+            if isinstance(self._canonical_type(list_type.inner), HirListType):
+                return all(
+                    self._expr_is_clean_callable_list_value(
+                        element,
+                        clean_locals,
+                        clean_list_names,
+                        clean_tuple_names,
+                        clean_dict_names,
+                    )
+                    for element in expr.elements
+                )
+            return all(
+                self._expr_is_clean_callable_tuple_value(
+                    element,
+                    clean_locals,
+                    clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                    clean_dict_names=clean_dict_names,
+                )
+                for element in expr.elements
+            )
+        if self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(list_type) is not None:
+            if isinstance(self._canonical_type(list_type.inner), HirListType):
+                return all(
+                    self._expr_is_clean_callable_list_value(
+                        element,
+                        clean_locals,
+                        clean_list_names,
+                        clean_tuple_names,
+                        clean_dict_names,
+                    )
+                    for element in expr.elements
+                )
+            return all(
+                self._expr_is_clean_callable_tuple_value(
+                    element,
+                    clean_locals,
+                    clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                    clean_dict_names=clean_dict_names,
+                )
+                for element in expr.elements
+            )
+        if self._list_elem_dict_value_callable_abi_for_clean_signature(list_type) is not None:
+            return all(
+                self._expr_is_clean_callable_dict_value(
+                    element,
+                    clean_locals,
+                    clean_dict_names=clean_dict_names,
+                    clean_tuple_names=clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                )
+                for element in expr.elements
+            )
+        if self._list_elem_dict_tuple_callable_abis_for_clean_signature(list_type) is not None:
+            return all(
+                self._expr_is_clean_callable_dict_value(
+                    element,
+                    clean_locals,
+                    clean_dict_names=clean_dict_names,
+                    clean_tuple_names=clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                )
+                for element in expr.elements
+            )
+        if (
+            self._list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(list_type) is not None
+            or self._list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(list_type) is not None
+            or self._list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(list_type) is not None
+        ):
+            return all(
+                self._expr_is_clean_callable_dict_value(
+                    element,
+                    clean_locals,
+                    clean_dict_names=clean_dict_names,
+                    clean_tuple_names=clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                )
+                for element in expr.elements
+            )
         return False
 
     def _expr_is_clean_callable_list_element(
         self,
         expr: HirExpression | None,
         clean_list_names: set[str] | None = None,
+        *,
+        clean_dict_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
     ) -> bool:
         if not isinstance(expr, HirSubscript):
             return False
@@ -1994,6 +2298,8 @@ class FunctionLoweringMixin:
         return self._expr_is_clean_callable_list_value(
             expr.obj,
             clean_list_names=clean_list_names,
+            clean_dict_names=clean_dict_names,
+            clean_tuple_names=clean_tuple_names,
         )
 
     def _expr_is_clean_callable_dict_value(
@@ -2002,13 +2308,66 @@ class FunctionLoweringMixin:
         clean_locals: set[str] | None = None,
         clean_dict_names: set[str] | None = None,
         clean_tuple_names: set[str] | None = None,
+        clean_list_names: set[str] | None = None,
     ) -> bool:
         if isinstance(expr, HirNameRef):
             return expr.name in (clean_dict_names or set())
+        if isinstance(expr, HirSubscript):
+            result_type = self._canonical_type(getattr(expr, "resolved_type", None))
+            obj_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
+            if (
+                isinstance(result_type, HirDictType)
+                and isinstance(obj_type, HirDictType)
+                and self._type_is_top_level_callable_dict_value(result_type)
+                and self._type_is_top_level_callable_dict_value(obj_type)
+            ):
+                return self._expr_is_clean_callable_dict_value(
+                    expr.obj,
+                    clean_locals,
+                    clean_dict_names=clean_dict_names,
+                    clean_tuple_names=clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                )
+            if (
+                isinstance(result_type, HirDictType)
+                and isinstance(obj_type, HirListType)
+                and self._type_is_top_level_callable_dict_value(result_type)
+                and (
+                    self._list_elem_dict_value_callable_abi_for_clean_signature(obj_type) is not None
+                    or self._list_elem_dict_tuple_callable_abis_for_clean_signature(obj_type) is not None
+                    or self._list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
+                )
+            ):
+                return self._expr_is_clean_callable_list_value(
+                    expr.obj,
+                    clean_locals,
+                    clean_list_names=clean_list_names,
+                    clean_tuple_names=clean_tuple_names,
+                    clean_dict_names=clean_dict_names,
+                )
+            if (
+                isinstance(result_type, HirDictType)
+                and isinstance(obj_type, HirTupleType)
+                and self._type_is_top_level_callable_dict_value(result_type)
+                and self._tuple_type_dict_value_callable_abis_for_clean_signature(obj_type) is not None
+            ):
+                return self._expr_is_clean_callable_tuple_value(
+                    expr.obj,
+                    clean_locals,
+                    clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                    clean_dict_names=clean_dict_names,
+                )
+            return False
         if isinstance(expr, HirAttr):
             field_type = self._class_field_type_for_attr(expr) or getattr(expr, "resolved_type", None)
             return (
                 self._class_field_clean_callable_dict_value_abi(
+                    self._class_hint_for_expr(expr.obj),
+                    expr.name,
+                    field_type,
+                ) is not None
+                or self._class_field_clean_callable_dict_list_elem_abi(
                     self._class_hint_for_expr(expr.obj),
                     expr.name,
                     field_type,
@@ -2031,13 +2390,36 @@ class FunctionLoweringMixin:
             return False
         if self._dict_value_callable_abi_for_clean_signature(dict_type) == "clean":
             return all(self._expr_is_clean_callable_value(value, clean_locals) for _, value in expr.entries)
+        if self._dict_value_list_elem_callable_abi_for_clean_signature(dict_type) == "clean":
+            value_type = self._canonical_type(dict_type.value)
+            if isinstance(value_type, HirDictType):
+                return all(
+                    self._expr_is_clean_callable_dict_value(
+                        value,
+                        clean_locals,
+                        clean_dict_names=clean_dict_names,
+                        clean_tuple_names=clean_tuple_names,
+                        clean_list_names=clean_list_names,
+                    )
+                    for _, value in expr.entries
+                )
+            return all(
+                self._expr_is_clean_callable_list_value(
+                    value,
+                    clean_locals,
+                    clean_list_names=clean_list_names,
+                    clean_tuple_names=clean_tuple_names,
+                    clean_dict_names=clean_dict_names,
+                )
+                for _, value in expr.entries
+            )
         if self._dict_value_tuple_callable_abis_for_clean_signature(dict_type) is not None:
             if isinstance(self._canonical_type(dict_type.value), HirListType):
                 return all(
                     self._expr_is_clean_callable_list_value(
                         value,
                         clean_locals,
-                        clean_list_names=None,
+                        clean_list_names=clean_list_names,
                         clean_tuple_names=clean_tuple_names,
                     )
                     for _, value in expr.entries
@@ -2046,12 +2428,80 @@ class FunctionLoweringMixin:
                 self._expr_is_clean_callable_tuple_value(value, clean_locals, clean_tuple_names)
                 for _, value in expr.entries
             )
+        if self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(dict_type) is not None:
+            if isinstance(self._canonical_type(dict_type.value), HirListType):
+                return all(
+                    self._expr_is_clean_callable_list_value(
+                        value,
+                        clean_locals,
+                        clean_list_names=clean_list_names,
+                        clean_tuple_names=clean_tuple_names,
+                    )
+                    for _, value in expr.entries
+                )
+            return all(
+                self._expr_is_clean_callable_tuple_value(
+                    value,
+                    clean_locals,
+                    clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                    clean_dict_names=clean_dict_names,
+                )
+                for _, value in expr.entries
+            )
+        if self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(dict_type) is not None:
+            if isinstance(self._canonical_type(dict_type.value), HirListType):
+                return all(
+                    self._expr_is_clean_callable_list_value(
+                        value,
+                        clean_locals,
+                        clean_list_names=clean_list_names,
+                        clean_tuple_names=clean_tuple_names,
+                        clean_dict_names=clean_dict_names,
+                    )
+                    for _, value in expr.entries
+                )
+            return all(
+                self._expr_is_clean_callable_tuple_value(
+                    value,
+                    clean_locals,
+                    clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                    clean_dict_names=clean_dict_names,
+                )
+                for _, value in expr.entries
+            )
+        if self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(dict_type) is not None:
+            if isinstance(self._canonical_type(dict_type.value), HirListType):
+                return all(
+                    self._expr_is_clean_callable_list_value(
+                        value,
+                        clean_locals,
+                        clean_list_names=clean_list_names,
+                        clean_tuple_names=clean_tuple_names,
+                        clean_dict_names=clean_dict_names,
+                    )
+                    for _, value in expr.entries
+                )
+            return all(
+                self._expr_is_clean_callable_tuple_value(
+                    value,
+                    clean_locals,
+                    clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                    clean_dict_names=clean_dict_names,
+                )
+                for _, value in expr.entries
+            )
         return False
 
     def _expr_is_clean_callable_dict_element(
         self,
         expr: HirExpression | None,
         clean_dict_names: set[str] | None = None,
+        *,
+        clean_list_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
     ) -> bool:
         if not isinstance(expr, HirSubscript):
             return False
@@ -2060,6 +2510,8 @@ class FunctionLoweringMixin:
         return self._expr_is_clean_callable_dict_value(
             expr.obj,
             clean_dict_names=clean_dict_names,
+            clean_tuple_names=clean_tuple_names,
+            clean_list_names=clean_list_names,
         )
 
     def _expr_is_clean_callable_tuple_value(
@@ -2086,27 +2538,56 @@ class FunctionLoweringMixin:
             )
         if isinstance(expr, HirSubscript):
             result_type = self._canonical_type(getattr(expr, "resolved_type", None))
-            if self._tuple_type_callable_abis_for_clean_signature(result_type) is None:
+            if (
+                self._tuple_type_callable_abis_for_clean_signature(result_type) is None
+                and self._tuple_type_list_elem_callable_abis_for_clean_signature(result_type) is None
+                and self._tuple_type_tuple_elem_callable_abis_for_clean_signature(result_type) is None
+                and self._tuple_type_dict_value_callable_abis_for_clean_signature(result_type) is None
+            ):
                 return False
             obj_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
             if (
                 isinstance(obj_type, HirListType)
-                and self._list_elem_tuple_callable_abis_for_clean_signature(obj_type) is not None
-            ):
-                return self._expr_is_clean_callable_list_value(
-                    expr.obj,
+                and (
+                    self._list_elem_tuple_callable_abis_for_clean_signature(obj_type) is not None
+                    or self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(obj_type) is not None
+                    or self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
+                    or self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(obj_type) is not None
+                )
+                ):
+                    return self._expr_is_clean_callable_list_value(
+                        expr.obj,
                     clean_list_names=clean_list_names,
                     clean_tuple_names=clean_tuple_names,
                     clean_dict_names=clean_dict_names,
                 )
             if (
+                isinstance(obj_type, HirTupleType)
+                and isinstance(result_type, HirTupleType)
+                and self._tuple_type_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
+                and self._type_is_top_level_callable_tuple(result_type)
+            ):
+                return self._expr_is_clean_callable_tuple_value(
+                    expr.obj,
+                    clean_locals,
+                    clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                    clean_dict_names=clean_dict_names,
+                )
+            if (
                 isinstance(obj_type, HirDictType)
-                and self._dict_value_tuple_callable_abis_for_clean_signature(obj_type) is not None
+                and (
+                    self._dict_value_tuple_callable_abis_for_clean_signature(obj_type) is not None
+                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(obj_type) is not None
+                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
+                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(obj_type) is not None
+                )
             ):
                 return self._expr_is_clean_callable_dict_value(
                     expr.obj,
                     clean_dict_names=clean_dict_names,
                     clean_tuple_names=clean_tuple_names,
+                    clean_list_names=clean_list_names,
                 )
             return False
         if not isinstance(expr, HirTupleLiteral):
@@ -2115,10 +2596,54 @@ class FunctionLoweringMixin:
         if not isinstance(tuple_type, HirTupleType):
             return False
         for index, element_type in enumerate(tuple_type.elements):
-            if not isinstance(self._canonical_type(element_type), HirFuncType):
+            element_type = self._canonical_type(element_type)
+            if isinstance(element_type, HirFuncType):
+                if index >= len(expr.elements) or not self._expr_is_clean_callable_value(expr.elements[index], clean_locals):
+                    return False
                 continue
-            if index >= len(expr.elements) or not self._expr_is_clean_callable_value(expr.elements[index], clean_locals):
-                return False
+            if (
+                isinstance(element_type, HirListType)
+                and isinstance(self._canonical_type(element_type.inner), HirFuncType)
+            ):
+                if index >= len(expr.elements) or not self._expr_is_clean_callable_list_value(
+                    expr.elements[index],
+                    clean_locals,
+                    clean_tuple_names=clean_tuple_names,
+                ):
+                    return False
+                continue
+            if (
+                isinstance(element_type, HirTupleType)
+                and self._tuple_type_callable_abis_for_clean_signature(element_type) is not None
+            ):
+                if index >= len(expr.elements) or not self._expr_is_clean_callable_tuple_value(
+                    expr.elements[index],
+                    clean_locals,
+                    clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                    clean_dict_names=clean_dict_names,
+                ):
+                    return False
+                continue
+            if (
+                isinstance(element_type, HirDictType)
+                and (
+                    self._dict_value_callable_abi_for_clean_signature(element_type) == "clean"
+                    or self._dict_value_list_elem_callable_abi_for_clean_signature(element_type) is not None
+                    or self._dict_value_tuple_callable_abis_for_clean_signature(element_type) is not None
+                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(element_type) is not None
+                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(element_type) is not None
+                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(element_type) is not None
+                )
+            ):
+                if index >= len(expr.elements) or not self._expr_is_clean_callable_dict_value(
+                    expr.elements[index],
+                    clean_locals,
+                    clean_dict_names=clean_dict_names,
+                    clean_tuple_names=clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                ):
+                    return False
         return True
 
     def _expr_is_clean_callable_set_value(
@@ -2182,11 +2707,25 @@ class FunctionLoweringMixin:
         typ = self._canonical_type(typ)
         return isinstance(typ, HirListType) and (
             isinstance(self._canonical_type(typ.inner), HirFuncType)
+            or self._list_elem_list_elem_callable_abi_for_clean_signature(typ) == "clean"
             or self._list_elem_tuple_callable_abis_for_clean_signature(typ) is not None
+            or self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(typ) is not None
+            or self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(typ) is not None
+            or self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(typ) is not None
+            or self._list_elem_dict_value_callable_abi_for_clean_signature(typ) is not None
+            or self._list_elem_dict_tuple_callable_abis_for_clean_signature(typ) is not None
+            or self._list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(typ) is not None
+            or self._list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(typ) is not None
+            or self._list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(typ) is not None
         )
 
     def _type_is_top_level_callable_tuple(self, typ: HirType | None) -> bool:
-        return self._tuple_type_callable_abis_for_clean_signature(typ) is not None
+        return (
+            self._tuple_type_callable_abis_for_clean_signature(typ) is not None
+            or self._tuple_type_list_elem_callable_abis_for_clean_signature(typ) is not None
+            or self._tuple_type_tuple_elem_callable_abis_for_clean_signature(typ) is not None
+            or self._tuple_type_dict_value_callable_abis_for_clean_signature(typ) is not None
+        )
 
     def _type_is_top_level_vref_tuple(self, typ: HirType | None) -> bool:
         return self._type_is_vref_tuple(typ)
@@ -2233,7 +2772,11 @@ class FunctionLoweringMixin:
             isinstance(typ, HirDictType)
             and (
                 self._dict_value_callable_abi_for_clean_signature(typ) == "clean"
+                or self._dict_value_list_elem_callable_abi_for_clean_signature(typ) is not None
                 or self._dict_value_tuple_callable_abis_for_clean_signature(typ) is not None
+                or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(typ) is not None
+                or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(typ) is not None
+                or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(typ) is not None
             )
             and not self._type_contains_explicit_dynamic_exception_abi(typ.key)
         )
@@ -2682,11 +3225,12 @@ class FunctionLoweringMixin:
             mf.personality = DEFAULT_EH_PERSONALITY
 
     def _function_exception_lowering_mode(self, func: HirFunction) -> ExceptionLoweringMode:
-        if self._lowered_function_name(func) in getattr(self, "_exception_abi_function_names", set()):
-            return ExceptionLoweringMode.EXPLICIT_STATE
-        if self._function_supports_zero_cost_fast_path(func):
-            return ExceptionLoweringMode.ZERO_COST
-        return ExceptionLoweringMode.EXPLICIT_STATE
+        return function_exception_lowering_mode(
+            func,
+            self._function_supports_zero_cost_fast_path,
+            lowered_name=self._lowered_function_name(func),
+            forced_explicit_names=getattr(self, "_exception_abi_function_names", set()),
+        )
 
     def _hir_function_uses_explicit_exception_abi_for_mode(
         self,
@@ -2695,11 +3239,7 @@ class FunctionLoweringMixin:
         *,
         is_method: bool,
     ) -> bool:
-        if mode == ExceptionLoweringMode.ZERO_COST:
-            return False
-        if is_method:
-            return method_uses_exception_abi(func)
-        return function_uses_exception_abi(func)
+        return hir_function_uses_explicit_exception_abi_for_mode(func, mode, is_method=is_method)
 
     def _module_lifecycle_supports_zero_cost_fast_path(self, hir_module: HirModule) -> bool:
         for decl in hir_module.declarations:
@@ -3176,6 +3716,28 @@ class FunctionLoweringMixin:
         clean_context["callable"].update(
             self._clean_callable_targets_from_dict_view_loop(stmt, clean_context["callable_dict"])
         )
+        clean_context["callable_list"].update(
+            self._clean_callable_list_targets_from_dict_view_loop(stmt, clean_context["callable_dict"])
+        )
+        clean_context["callable_dict"].update(
+            self._clean_callable_dict_targets_from_dict_view_loop(stmt, clean_context["callable_dict"])
+        )
+        clean_context["callable_list"].update(
+            self._clean_callable_list_targets_from_list_loop(
+                stmt,
+                clean_context["callable_list"],
+                clean_context["callable_tuple"],
+                clean_context["callable_dict"],
+            )
+        )
+        clean_context["callable_dict"].update(
+            self._clean_callable_dict_targets_from_list_loop(
+                stmt,
+                clean_context["callable_list"],
+                clean_context["callable_tuple"],
+                clean_context["callable_dict"],
+            )
+        )
         clean_context["callable_tuple"].update(
             self._clean_callable_tuple_targets_from_dict_items_loop(stmt, clean_context["callable_dict"])
         )
@@ -3188,6 +3750,18 @@ class FunctionLoweringMixin:
         clean_context["callable"].update(
             self._clean_callable_targets_from_list_iterator_loop(stmt, clean_context["callable_list_iterator"])
         )
+        clean_context["callable_list"].update(
+            self._clean_callable_list_targets_from_list_iterator_loop(
+                stmt,
+                clean_context["callable_list_iterator"],
+            )
+        )
+        clean_context["callable_dict"].update(
+            self._clean_callable_dict_targets_from_list_iterator_loop(
+                stmt,
+                clean_context["callable_list_iterator"],
+            )
+        )
         clean_context["callable"].update(
             self._clean_callable_targets_from_tuple_iterator_loop(
                 stmt,
@@ -3197,6 +3771,20 @@ class FunctionLoweringMixin:
         )
         clean_context["callable"].update(
             self._clean_callable_targets_from_dict_view_iterator_loop(
+                stmt,
+                clean_context["callable_dict"],
+                clean_context["callable_dict_view_iterator"],
+            )
+        )
+        clean_context["callable_list"].update(
+            self._clean_callable_list_targets_from_dict_view_iterator_loop(
+                stmt,
+                clean_context["callable_dict"],
+                clean_context["callable_dict_view_iterator"],
+            )
+        )
+        clean_context["callable_dict"].update(
+            self._clean_callable_dict_targets_from_dict_view_iterator_loop(
                 stmt,
                 clean_context["callable_dict"],
                 clean_context["callable_dict_view_iterator"],
@@ -3244,8 +3832,9 @@ class FunctionLoweringMixin:
         if self._list_decl_uses_clean_callable_storage(
             stmt,
             clean_context["callable"],
-            clean_context["callable_list"],
-            clean_context["callable_tuple"],
+            clean_list_names=clean_context["callable_list"],
+            clean_tuple_names=clean_context["callable_tuple"],
+            clean_dict_names=clean_context["callable_dict"],
         ):
             clean_context["callable_list"].add(stmt.name)
         else:
@@ -3253,8 +3842,9 @@ class FunctionLoweringMixin:
         if self._dict_decl_uses_clean_callable_storage(
             stmt,
             clean_context["callable"],
-            clean_context["callable_dict"],
-            clean_context["callable_tuple"],
+            clean_list_names=clean_context["callable_list"],
+            clean_dict_names=clean_context["callable_dict"],
+            clean_tuple_names=clean_context["callable_tuple"],
         ):
             clean_context["callable_dict"].add(stmt.name)
         else:
@@ -3271,6 +3861,8 @@ class FunctionLoweringMixin:
             stmt,
             clean_context["callable"],
             clean_context["callable_tuple"],
+            clean_list_names=clean_context["callable_list"],
+            clean_dict_names=clean_context["callable_dict"],
         ):
             clean_context["callable_tuple"].add(stmt.name)
         else:
@@ -3287,6 +3879,8 @@ class FunctionLoweringMixin:
             stmt,
             clean_context["callable_list"],
             clean_context["callable_list_iterator"],
+            clean_context["callable_dict"],
+            clean_context["callable_tuple"],
         ):
             clean_context["callable_list_iterator"].add(stmt.name)
         else:
@@ -3329,7 +3923,11 @@ class FunctionLoweringMixin:
         clean_context: dict[str, set[str]],
     ) -> None:
         target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
-        target_type = self._canonical_type(getattr(stmt.target, "resolved_type", None)) if target_name else None
+        target_type = (
+            self._canonical_type(self._runtime_callable_assignment_target_type(stmt.target, None))
+            if target_name
+            else None
+        )
         if target_name and isinstance(target_type, HirFuncType):
             if self._expr_is_clean_callable_value_or_storage_element(
                 stmt.value,
@@ -3351,6 +3949,7 @@ class FunctionLoweringMixin:
                 clean_context["callable"],
                 clean_context["callable_list"],
                 clean_context["callable_tuple"],
+                clean_context["callable_dict"],
             ):
                 clean_context["callable_list"].add(target_name)
             else:
@@ -3361,6 +3960,7 @@ class FunctionLoweringMixin:
                 clean_context["callable"],
                 clean_context["callable_dict"],
                 clean_context["callable_tuple"],
+                clean_context["callable_list"],
             ):
                 clean_context["callable_dict"].add(target_name)
             else:
@@ -3379,6 +3979,8 @@ class FunctionLoweringMixin:
                 stmt.value,
                 clean_context["callable"],
                 clean_context["callable_tuple"],
+                clean_list_names=clean_context["callable_list"],
+                clean_dict_names=clean_context["callable_dict"],
             ):
                 clean_context["callable_tuple"].add(target_name)
             else:
@@ -3392,15 +3994,17 @@ class FunctionLoweringMixin:
                 clean_context["callable_tuple_iterator"].add(target_name)
             else:
                 clean_context["callable_tuple_iterator"].discard(target_name)
-        if target_name and self._is_list_iterator_type(target_type):
-            if self._expr_is_clean_callable_list_iterator_value(
-                stmt.value,
-                clean_context["callable_list"],
-                clean_context["callable_list_iterator"],
-            ):
-                clean_context["callable_list_iterator"].add(target_name)
-            else:
-                clean_context["callable_list_iterator"].discard(target_name)
+            if target_name and self._is_list_iterator_type(target_type):
+                if self._expr_is_clean_callable_list_iterator_value(
+                    stmt.value,
+                    clean_context["callable_list"],
+                    clean_context["callable_list_iterator"],
+                    clean_context["callable_dict"],
+                    clean_context["callable_tuple"],
+                ):
+                    clean_context["callable_list_iterator"].add(target_name)
+                else:
+                    clean_context["callable_list_iterator"].discard(target_name)
         if target_name and self._is_dict_view_iterator_type(target_type):
             if self._expr_is_clean_callable_dict_view_iterator_value(
                 stmt.value,
@@ -3521,8 +4125,10 @@ class FunctionLoweringMixin:
             clean_fields: set[str] = set()
             clean_tuple_fields: dict[str, tuple[str | None, ...]] = {}
             clean_list_fields: dict[str, str] = {}
+            clean_list_list_fields: dict[str, str] = {}
             clean_list_tuple_fields: dict[str, tuple[str | None, ...]] = {}
             clean_dict_fields: dict[str, str] = {}
+            clean_dict_list_fields: dict[str, str] = {}
             clean_dict_tuple_fields: dict[str, tuple[str | None, ...]] = {}
             if (
                 not self._is_generic_class_template(decl)
@@ -3545,6 +4151,11 @@ class FunctionLoweringMixin:
                     if isinstance(self._canonical_type(field_type), HirListType)
                     and isinstance(self._canonical_type(self._canonical_type(field_type).inner), HirFuncType)
                 }
+                clean_list_list_fields = {
+                    name: "clean"
+                    for name, field_type in fields.items()
+                    if self._list_elem_list_elem_callable_abi_for_clean_signature(field_type) == "clean"
+                }
                 clean_list_tuple_fields = {
                     name: tuple_abis
                     for name, field_type in fields.items()
@@ -3555,6 +4166,11 @@ class FunctionLoweringMixin:
                     for name, field_type in fields.items()
                     if self._dict_value_callable_abi_for_clean_signature(field_type) == "clean"
                 }
+                clean_dict_list_fields = {
+                    name: "clean"
+                    for name, field_type in fields.items()
+                    if self._dict_value_list_elem_callable_abi_for_clean_signature(field_type) == "clean"
+                }
                 clean_dict_tuple_fields = {
                     name: tuple_abis
                     for name, field_type in fields.items()
@@ -3563,8 +4179,10 @@ class FunctionLoweringMixin:
             decl._clean_callable_field_names = clean_fields
             decl._clean_callable_tuple_field_abis = clean_tuple_fields
             decl._clean_callable_list_field_abis = clean_list_fields
+            decl._clean_callable_list_list_field_abis = clean_list_list_fields
             decl._clean_callable_list_tuple_field_abis = clean_list_tuple_fields
             decl._clean_callable_dict_field_abis = clean_dict_fields
+            decl._clean_callable_dict_list_field_abis = clean_dict_list_fields
             decl._clean_callable_dict_tuple_field_abis = clean_dict_tuple_fields
 
     def _class_field_uses_clean_callable_storage(
@@ -3693,6 +4311,25 @@ class FunctionLoweringMixin:
             return None
         return getattr(cls, "_clean_callable_list_tuple_field_abis", {}).get(field_name)
 
+    def _class_field_clean_callable_list_list_elem_abi(
+        self,
+        class_name: str | None,
+        field_name: str,
+        field_type: HirType | None,
+    ) -> str | None:
+        if self._list_elem_list_elem_callable_abi_for_clean_signature(field_type) != "clean":
+            return None
+        if class_name is None:
+            return self._clean_callable_field_metadata_without_class_hint(
+                field_name,
+                field_type,
+                "_clean_callable_list_list_field_abis",
+            )
+        cls = getattr(self, "_classes", {}).get(class_name)
+        if cls is None:
+            return None
+        return getattr(cls, "_clean_callable_list_list_field_abis", {}).get(field_name)
+
     def _class_field_clean_callable_dict_value_abi(
         self,
         class_name: str | None,
@@ -3730,6 +4367,25 @@ class FunctionLoweringMixin:
         if cls is None:
             return None
         return getattr(cls, "_clean_callable_dict_tuple_field_abis", {}).get(field_name)
+
+    def _class_field_clean_callable_dict_list_elem_abi(
+        self,
+        class_name: str | None,
+        field_name: str,
+        field_type: HirType | None,
+    ) -> str | None:
+        if self._dict_value_list_elem_callable_abi_for_clean_signature(field_type) != "clean":
+            return None
+        if class_name is None:
+            return self._clean_callable_field_metadata_without_class_hint(
+                field_name,
+                field_type,
+                "_clean_callable_dict_list_field_abis",
+            )
+        cls = getattr(self, "_classes", {}).get(class_name)
+        if cls is None:
+            return None
+        return getattr(cls, "_clean_callable_dict_list_field_abis", {}).get(field_name)
 
     def _zero_cost_try_nested_raise_ids(
         self,
@@ -3937,6 +4593,8 @@ class FunctionLoweringMixin:
             stmt,
             clean_callable_list_names,
             clean_callable_list_iterator_names,
+            clean_callable_dict_names,
+            clean_callable_tuple_names,
         ):
             return True
         if self._list_iterator_decl_uses_clean_vref_storage(stmt, clean_vref_list_iterator_names):
@@ -3959,8 +4617,9 @@ class FunctionLoweringMixin:
         if self._dict_decl_uses_clean_callable_storage(
             stmt,
             self._clean_callable_param_names(current_func),
-            clean_callable_dict_names,
-            clean_callable_tuple_names,
+            clean_list_names=clean_callable_list_names,
+            clean_dict_names=clean_callable_dict_names,
+            clean_tuple_names=clean_callable_tuple_names,
         ):
             return self._function_signature_supports_no_unwind_container_fast_path(current_func)
         if self._set_decl_uses_clean_callable_storage(
@@ -4159,8 +4818,9 @@ class FunctionLoweringMixin:
             and not self._dict_decl_uses_clean_callable_storage(
                 stmt,
                 clean_context["callable"],
-                clean_context["callable_dict"],
-                clean_context["callable_tuple"],
+                clean_list_names=clean_context["callable_list"],
+                clean_dict_names=clean_context["callable_dict"],
+                clean_tuple_names=clean_context["callable_tuple"],
             )
             and not self._set_decl_uses_clean_callable_storage(
                 stmt,
@@ -4173,6 +4833,27 @@ class FunctionLoweringMixin:
         ):
             return False
         if isinstance(canonical_type, (HirListType, HirDictType, HirSetType)):
+            if self._type_is_top_level_callable_list(canonical_type):
+                return self._list_decl_uses_clean_callable_storage(
+                    stmt,
+                    clean_context["callable"],
+                    clean_context["callable_list"],
+                    clean_context["callable_tuple"],
+                )
+            if self._type_is_top_level_callable_dict_value(canonical_type):
+                return self._dict_decl_uses_clean_callable_storage(
+                    stmt,
+                    clean_context["callable"],
+                    clean_list_names=clean_context["callable_list"],
+                    clean_dict_names=clean_context["callable_dict"],
+                    clean_tuple_names=clean_context["callable_tuple"],
+                )
+            if self._type_is_top_level_callable_set(canonical_type):
+                return self._set_decl_uses_clean_callable_storage(
+                    stmt,
+                    clean_context["callable"],
+                    clean_context["callable_set"],
+                )
             return True
         if self._type_supports_zero_cost_fast_path(typ):
             return True
@@ -4192,6 +4873,8 @@ class FunctionLoweringMixin:
             stmt,
             clean_context["callable_list"],
             clean_context["callable_list_iterator"],
+            clean_context["callable_dict"],
+            clean_context["callable_tuple"],
         ):
             return True
         if self._list_iterator_decl_uses_clean_vref_storage(stmt, clean_context["vref_list_iterator"]):
@@ -4442,6 +5125,68 @@ class FunctionLoweringMixin:
             return {stmt.targets[1]}
         return set()
 
+    def _clean_callable_list_targets_from_dict_view_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_dict_names: set[str] | None,
+    ) -> set[str]:
+        iterable = getattr(stmt, "iterable", None)
+        if not (
+            isinstance(iterable, HirCall)
+            and isinstance(iterable.callee, HirAttr)
+            and iterable.callee.name in {"values", "items"}
+            and self._expr_is_clean_callable_dict_value(
+                iterable.callee.obj,
+                clean_dict_names=clean_callable_dict_names,
+            )
+        ):
+            return set()
+        target_index = None
+        if iterable.callee.name == "values" and len(stmt.targets) == 1:
+            target_index = 0
+        elif iterable.callee.name == "items" and len(stmt.targets) == 2:
+            target_index = 1
+        if target_index is None:
+            return set()
+        target_decls = getattr(stmt, "_target_decls", None) or []
+        if target_index >= len(target_decls):
+            return set()
+        target_type = getattr(target_decls[target_index], "resolved_type", None)
+        if not self._type_is_top_level_callable_list(target_type):
+            return set()
+        return {stmt.targets[target_index]}
+
+    def _clean_callable_dict_targets_from_dict_view_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_dict_names: set[str] | None,
+    ) -> set[str]:
+        iterable = getattr(stmt, "iterable", None)
+        if not (
+            isinstance(iterable, HirCall)
+            and isinstance(iterable.callee, HirAttr)
+            and iterable.callee.name in {"values", "items"}
+            and self._expr_is_clean_callable_dict_value(
+                iterable.callee.obj,
+                clean_dict_names=clean_callable_dict_names,
+            )
+        ):
+            return set()
+        target_index = None
+        if iterable.callee.name == "values" and len(stmt.targets) == 1:
+            target_index = 0
+        elif iterable.callee.name == "items" and len(stmt.targets) == 2:
+            target_index = 1
+        if target_index is None:
+            return set()
+        target_decls = getattr(stmt, "_target_decls", None) or []
+        if target_index >= len(target_decls):
+            return set()
+        target_type = getattr(target_decls[target_index], "resolved_type", None)
+        if not self._type_is_top_level_callable_dict_value(target_type):
+            return set()
+        return {stmt.targets[target_index]}
+
     def _clean_callable_tuple_targets_from_dict_items_loop(
         self,
         stmt: HirFor,
@@ -4492,6 +5237,7 @@ class FunctionLoweringMixin:
         stmt: HirFor,
         clean_callable_list_names: set[str] | None,
         clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
     ) -> set[str]:
         target_index = None
         iterable = getattr(stmt, "iterable", None)
@@ -4500,6 +5246,7 @@ class FunctionLoweringMixin:
                 iterable,
                 clean_list_names=clean_callable_list_names,
                 clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
             )
             and len(stmt.targets) == 1
         ):
@@ -4514,6 +5261,7 @@ class FunctionLoweringMixin:
                 iterable.args[0],
                 clean_list_names=clean_callable_list_names,
                 clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
             )
             and len(stmt.targets) == 1
         ):
@@ -4527,6 +5275,7 @@ class FunctionLoweringMixin:
                 iterable.args[0],
                 clean_list_names=clean_callable_list_names,
                 clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
             )
             and len(stmt.targets) == 2
         ):
@@ -4545,6 +5294,7 @@ class FunctionLoweringMixin:
                 iterable.args[0].args[0],
                 clean_list_names=clean_callable_list_names,
                 clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
             )
             and len(stmt.targets) == 2
         ):
@@ -4556,6 +5306,160 @@ class FunctionLoweringMixin:
             return set()
         target_type = getattr(target_decls[target_index], "resolved_type", None)
         if not isinstance(self._canonical_type(target_type), HirFuncType):
+            return set()
+        return {stmt.targets[target_index]}
+
+    def _clean_callable_list_targets_from_list_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_list_names: set[str] | None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+    ) -> set[str]:
+        target_index = None
+        iterable = getattr(stmt, "iterable", None)
+        if (
+            self._expr_is_clean_callable_list_value(
+                iterable,
+                clean_list_names=clean_callable_list_names,
+                clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
+            )
+            and len(stmt.targets) == 1
+        ):
+            target_index = 0
+        elif (
+            isinstance(iterable, HirCall)
+            and isinstance(iterable.callee, HirNameRef)
+            and iterable.callee.name == "iter"
+            and len(iterable.args) == 1
+            and not iterable.kwargs
+            and self._expr_is_clean_callable_list_value(
+                iterable.args[0],
+                clean_list_names=clean_callable_list_names,
+                clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
+            )
+            and len(stmt.targets) == 1
+        ):
+            target_index = 0
+        elif (
+            isinstance(iterable, HirCall)
+            and isinstance(iterable.callee, HirNameRef)
+            and iterable.callee.name == "enumerate"
+            and len(iterable.args) == 1
+            and self._expr_is_clean_callable_list_value(
+                iterable.args[0],
+                clean_list_names=clean_callable_list_names,
+                clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
+            )
+            and len(stmt.targets) == 2
+        ):
+            target_index = 1
+        elif (
+            isinstance(iterable, HirCall)
+            and isinstance(iterable.callee, HirNameRef)
+            and iterable.callee.name == "enumerate"
+            and len(iterable.args) == 1
+            and isinstance(iterable.args[0], HirCall)
+            and isinstance(iterable.args[0].callee, HirNameRef)
+            and iterable.args[0].callee.name == "iter"
+            and len(iterable.args[0].args) == 1
+            and not iterable.args[0].kwargs
+            and self._expr_is_clean_callable_list_value(
+                iterable.args[0].args[0],
+                clean_list_names=clean_callable_list_names,
+                clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
+            )
+            and len(stmt.targets) == 2
+        ):
+            target_index = 1
+        if target_index is None:
+            return set()
+        target_decls = getattr(stmt, "_target_decls", None) or []
+        if target_index >= len(target_decls):
+            return set()
+        target_type = getattr(target_decls[target_index], "resolved_type", None)
+        if not self._type_is_top_level_callable_list(target_type):
+            return set()
+        return {stmt.targets[target_index]}
+
+    def _clean_callable_dict_targets_from_list_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_list_names: set[str] | None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+    ) -> set[str]:
+        target_index = None
+        iterable = getattr(stmt, "iterable", None)
+        if (
+            self._expr_is_clean_callable_list_value(
+                iterable,
+                clean_list_names=clean_callable_list_names,
+                clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
+            )
+            and len(stmt.targets) == 1
+        ):
+            target_index = 0
+        elif (
+            isinstance(iterable, HirCall)
+            and isinstance(iterable.callee, HirNameRef)
+            and iterable.callee.name == "iter"
+            and len(iterable.args) == 1
+            and not iterable.kwargs
+            and self._expr_is_clean_callable_list_value(
+                iterable.args[0],
+                clean_list_names=clean_callable_list_names,
+                clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
+            )
+            and len(stmt.targets) == 1
+        ):
+            target_index = 0
+        elif (
+            isinstance(iterable, HirCall)
+            and isinstance(iterable.callee, HirNameRef)
+            and iterable.callee.name == "enumerate"
+            and len(iterable.args) == 1
+            and self._expr_is_clean_callable_list_value(
+                iterable.args[0],
+                clean_list_names=clean_callable_list_names,
+                clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
+            )
+            and len(stmt.targets) == 2
+        ):
+            target_index = 1
+        elif (
+            isinstance(iterable, HirCall)
+            and isinstance(iterable.callee, HirNameRef)
+            and iterable.callee.name == "enumerate"
+            and len(iterable.args) == 1
+            and isinstance(iterable.args[0], HirCall)
+            and isinstance(iterable.args[0].callee, HirNameRef)
+            and iterable.args[0].callee.name == "iter"
+            and len(iterable.args[0].args) == 1
+            and not iterable.args[0].kwargs
+            and self._expr_is_clean_callable_list_value(
+                iterable.args[0].args[0],
+                clean_list_names=clean_callable_list_names,
+                clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
+            )
+            and len(stmt.targets) == 2
+        ):
+            target_index = 1
+        if target_index is None:
+            return set()
+        target_decls = getattr(stmt, "_target_decls", None) or []
+        if target_index >= len(target_decls):
+            return set()
+        target_type = getattr(target_decls[target_index], "resolved_type", None)
+        if not self._type_is_top_level_callable_dict_value(target_type):
             return set()
         return {stmt.targets[target_index]}
 
@@ -4666,16 +5570,25 @@ class FunctionLoweringMixin:
         stmt: HirVarDecl,
         clean_list_names: set[str] | None = None,
         clean_list_iterator_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
     ) -> bool:
         typ = self._canonical_type(stmt.type_annotation or getattr(stmt, "resolved_type", None))
         if not self._is_list_iterator_type(typ):
             return False
-        if not isinstance(self._canonical_type(self._list_iterator_value_type(typ)), HirFuncType):
+        value_type = self._canonical_type(self._list_iterator_value_type(typ))
+        if (
+            not isinstance(value_type, HirFuncType)
+            and not self._type_is_top_level_callable_list(value_type)
+            and not self._type_is_top_level_callable_dict_value(value_type)
+        ):
             return False
         return self._expr_is_clean_callable_list_iterator_value(
             stmt.initializer,
             clean_list_names,
             clean_list_iterator_names,
+            clean_dict_names,
+            clean_tuple_names,
         )
 
     def _expr_is_clean_callable_list_iterator_value(
@@ -4683,6 +5596,8 @@ class FunctionLoweringMixin:
         expr: HirExpression | None,
         clean_list_names: set[str] | None = None,
         clean_list_iterator_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
     ) -> bool:
         if isinstance(expr, HirNameRef):
             return expr.name in (clean_list_iterator_names or set())
@@ -4698,6 +5613,8 @@ class FunctionLoweringMixin:
         return self._expr_is_clean_callable_list_value(
             source,
             clean_list_names=clean_list_names,
+            clean_tuple_names=clean_tuple_names,
+            clean_dict_names=clean_dict_names,
         )
 
     def _clean_callable_targets_from_list_iterator_loop(
@@ -4730,6 +5647,72 @@ class FunctionLoweringMixin:
             return set()
         target_type = getattr(target_decls[target_index], "resolved_type", None)
         if not isinstance(self._canonical_type(target_type), HirFuncType):
+            return set()
+        return {stmt.targets[target_index]}
+
+    def _clean_callable_list_targets_from_list_iterator_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_list_iterator_names: set[str] | None,
+    ) -> set[str]:
+        target_index = None
+        iterable = getattr(stmt, "iterable", None)
+        if (
+            isinstance(iterable, HirNameRef)
+            and iterable.name in (clean_callable_list_iterator_names or set())
+            and len(stmt.targets) == 1
+        ):
+            target_index = 0
+        elif (
+            isinstance(iterable, HirCall)
+            and isinstance(iterable.callee, HirNameRef)
+            and iterable.callee.name == "enumerate"
+            and len(iterable.args) == 1
+            and isinstance(iterable.args[0], HirNameRef)
+            and iterable.args[0].name in (clean_callable_list_iterator_names or set())
+            and len(stmt.targets) == 2
+        ):
+            target_index = 1
+        if target_index is None:
+            return set()
+        target_decls = getattr(stmt, "_target_decls", None) or []
+        if target_index >= len(target_decls):
+            return set()
+        target_type = getattr(target_decls[target_index], "resolved_type", None)
+        if not self._type_is_top_level_callable_list(target_type):
+            return set()
+        return {stmt.targets[target_index]}
+
+    def _clean_callable_dict_targets_from_list_iterator_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_list_iterator_names: set[str] | None,
+    ) -> set[str]:
+        target_index = None
+        iterable = getattr(stmt, "iterable", None)
+        if (
+            isinstance(iterable, HirNameRef)
+            and iterable.name in (clean_callable_list_iterator_names or set())
+            and len(stmt.targets) == 1
+        ):
+            target_index = 0
+        elif (
+            isinstance(iterable, HirCall)
+            and isinstance(iterable.callee, HirNameRef)
+            and iterable.callee.name == "enumerate"
+            and len(iterable.args) == 1
+            and isinstance(iterable.args[0], HirNameRef)
+            and iterable.args[0].name in (clean_callable_list_iterator_names or set())
+            and len(stmt.targets) == 2
+        ):
+            target_index = 1
+        if target_index is None:
+            return set()
+        target_decls = getattr(stmt, "_target_decls", None) or []
+        if target_index >= len(target_decls):
+            return set()
+        target_type = getattr(target_decls[target_index], "resolved_type", None)
+        if not self._type_is_top_level_callable_dict_value(target_type):
             return set()
         return {stmt.targets[target_index]}
 
@@ -4791,8 +5774,9 @@ class FunctionLoweringMixin:
             if self._list_decl_uses_clean_callable_storage(
                 stmt,
                 clean_callable_names,
-                clean_callable_list_names,
-                clean_callable_tuple_names,
+                clean_list_names=clean_callable_list_names,
+                clean_tuple_names=clean_callable_tuple_names,
+                clean_dict_names=clean_callable_dict_names,
             ):
                 clean_callable_list_names.add(stmt.name)
             else:
@@ -4801,8 +5785,9 @@ class FunctionLoweringMixin:
             if self._dict_decl_uses_clean_callable_storage(
                 stmt,
                 clean_callable_names,
-                clean_callable_dict_names,
-                clean_callable_tuple_names,
+                clean_list_names=clean_callable_list_names,
+                clean_dict_names=clean_callable_dict_names,
+                clean_tuple_names=clean_callable_tuple_names,
             ):
                 clean_callable_dict_names.add(stmt.name)
             else:
@@ -4821,6 +5806,8 @@ class FunctionLoweringMixin:
                 stmt,
                 clean_callable_names,
                 clean_callable_tuple_names,
+                clean_list_names=clean_callable_list_names,
+                clean_dict_names=clean_callable_dict_names,
             ):
                 clean_callable_tuple_names.add(stmt.name)
             else:
@@ -4830,6 +5817,8 @@ class FunctionLoweringMixin:
                 stmt,
                 clean_callable_list_names,
                 clean_callable_list_iterator_names,
+                clean_callable_dict_names,
+                clean_callable_tuple_names,
             ):
                 clean_callable_list_iterator_names.add(stmt.name)
             else:
@@ -4854,13 +5843,14 @@ class FunctionLoweringMixin:
                 clean_callable_dict_view_iterator_names.discard(stmt.name)
         if isinstance(stmt, HirAssign) and isinstance(stmt.target, HirNameRef):
             target_name = stmt.target.name
-            target_type = self._canonical_type(getattr(stmt.target, "resolved_type", None))
+            target_type = self._canonical_type(self._runtime_callable_assignment_target_type(stmt.target, None))
             if clean_callable_list_names is not None and isinstance(target_type, HirListType):
                 if self._expr_is_clean_callable_list_value(
                     stmt.value,
                     clean_callable_names,
                     clean_callable_list_names,
                     clean_callable_tuple_names,
+                    clean_callable_dict_names,
                 ):
                     clean_callable_list_names.add(target_name)
                 else:
@@ -4871,6 +5861,7 @@ class FunctionLoweringMixin:
                     clean_callable_names,
                     clean_callable_dict_names,
                     clean_callable_tuple_names,
+                    clean_callable_list_names,
                 ):
                     clean_callable_dict_names.add(target_name)
                 else:
@@ -4889,6 +5880,8 @@ class FunctionLoweringMixin:
                     stmt.value,
                     clean_callable_names,
                     clean_callable_tuple_names,
+                    clean_list_names=clean_callable_list_names,
+                    clean_dict_names=clean_callable_dict_names,
                 ):
                     clean_callable_tuple_names.add(target_name)
                 else:
@@ -4898,6 +5891,8 @@ class FunctionLoweringMixin:
                     stmt.value,
                     clean_callable_list_names,
                     clean_callable_list_iterator_names,
+                    clean_callable_dict_names,
+                    clean_callable_tuple_names,
                 ):
                     clean_callable_list_iterator_names.add(target_name)
                 else:
@@ -5093,14 +6088,22 @@ class FunctionLoweringMixin:
         if not self._is_dict_view_iterator_type(typ):
             return False
         if typ.name == "dict.values.iterator":
-            if not isinstance(self._canonical_type(self._dict_view_iterator_value_type(typ)), HirFuncType):
+            value_type = self._canonical_type(self._dict_view_iterator_value_type(typ))
+            if (
+                not isinstance(value_type, HirFuncType)
+                and not self._type_is_top_level_callable_list(value_type)
+                and not self._type_is_top_level_callable_dict_value(value_type)
+            ):
                 return False
         elif typ.name == "dict.items.iterator":
             value_type = self._canonical_type(self._dict_view_iterator_value_type(typ))
             if (
                 not isinstance(value_type, HirTupleType)
                 or len(value_type.elements) < 2
-                or not isinstance(self._canonical_type(value_type.elements[1]), HirFuncType)
+                or (
+                    not isinstance(self._canonical_type(value_type.elements[1]), HirFuncType)
+                    and not self._type_is_top_level_callable_dict_value(value_type.elements[1])
+                )
             ):
                 return False
         else:
@@ -5209,6 +6212,101 @@ class FunctionLoweringMixin:
             return set()
         target_type = getattr(target_decls[target_index], "resolved_type", None)
         if not isinstance(self._canonical_type(target_type), HirFuncType):
+            return set()
+        return {stmt.targets[target_index]}
+
+    def _clean_callable_list_targets_from_dict_view_iterator_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_dict_names: set[str] | None,
+        clean_callable_dict_view_iterator_names: set[str] | None,
+    ) -> set[str]:
+        target_index = None
+        iterable = getattr(stmt, "iterable", None)
+        iterable_type = self._canonical_type(getattr(iterable, "resolved_type", None))
+        if (
+            isinstance(iterable, HirNameRef)
+            and iterable.name in (clean_callable_dict_view_iterator_names or set())
+            and self._is_dict_view_iterator_type(iterable_type)
+            and iterable_type.name == "dict.values.iterator"
+            and len(stmt.targets) == 1
+        ):
+            target_index = 0
+        elif (
+            self._expr_is_clean_callable_dict_view_iterator_value(
+                iterable,
+                clean_dict_names=clean_callable_dict_names,
+                clean_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            )
+            and self._is_dict_view_iterator_type(iterable_type)
+            and iterable_type.name == "dict.values.iterator"
+            and len(stmt.targets) == 1
+        ):
+            target_index = 0
+        if target_index is None:
+            return set()
+        target_decls = getattr(stmt, "_target_decls", None) or []
+        if target_index >= len(target_decls):
+            return set()
+        target_type = getattr(target_decls[target_index], "resolved_type", None)
+        if not self._type_is_top_level_callable_list(target_type):
+            return set()
+        return {stmt.targets[target_index]}
+
+    def _clean_callable_dict_targets_from_dict_view_iterator_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_dict_names: set[str] | None,
+        clean_callable_dict_view_iterator_names: set[str] | None,
+    ) -> set[str]:
+        target_index = None
+        iterable = getattr(stmt, "iterable", None)
+        iterable_type = self._canonical_type(getattr(iterable, "resolved_type", None))
+        if (
+            isinstance(iterable, HirNameRef)
+            and iterable.name in (clean_callable_dict_view_iterator_names or set())
+            and self._is_dict_view_iterator_type(iterable_type)
+            and iterable_type.name == "dict.values.iterator"
+            and len(stmt.targets) == 1
+        ):
+            target_index = 0
+        elif (
+            self._expr_is_clean_callable_dict_view_iterator_value(
+                iterable,
+                clean_dict_names=clean_callable_dict_names,
+                clean_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            )
+            and self._is_dict_view_iterator_type(iterable_type)
+            and iterable_type.name == "dict.values.iterator"
+            and len(stmt.targets) == 1
+        ):
+            target_index = 0
+        elif (
+            isinstance(iterable, HirNameRef)
+            and iterable.name in (clean_callable_dict_view_iterator_names or set())
+            and self._is_dict_view_iterator_type(iterable_type)
+            and iterable_type.name == "dict.items.iterator"
+            and len(stmt.targets) == 2
+        ):
+            target_index = 1
+        elif (
+            self._expr_is_clean_callable_dict_view_iterator_value(
+                iterable,
+                clean_dict_names=clean_callable_dict_names,
+                clean_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            )
+            and self._is_dict_view_iterator_type(iterable_type)
+            and iterable_type.name == "dict.items.iterator"
+            and len(stmt.targets) == 2
+        ):
+            target_index = 1
+        if target_index is None:
+            return set()
+        target_decls = getattr(stmt, "_target_decls", None) or []
+        if target_index >= len(target_decls):
+            return set()
+        target_type = getattr(target_decls[target_index], "resolved_type", None)
+        if not self._type_is_top_level_callable_dict_value(target_type):
             return set()
         return {stmt.targets[target_index]}
 
@@ -5829,8 +6927,18 @@ class FunctionLoweringMixin:
                 names.update(self._clean_callable_param_names(current_func))
                 if (
                     self._expr_is_clean_callable_value(callee, names)
-                    or self._expr_is_clean_callable_list_element(callee, clean_callable_list_names)
-                    or self._expr_is_clean_callable_dict_element(callee, clean_callable_dict_names)
+                    or self._expr_is_clean_callable_list_element(
+                        callee,
+                        clean_callable_list_names,
+                        clean_dict_names=clean_callable_dict_names,
+                        clean_tuple_names=clean_callable_tuple_names,
+                    )
+                    or self._expr_is_clean_callable_dict_element(
+                        callee,
+                        clean_callable_dict_names,
+                        clean_list_names=clean_callable_list_names,
+                        clean_tuple_names=clean_callable_tuple_names,
+                    )
                     or self._expr_is_clean_callable_tuple_element(
                         callee,
                         clean_callable_tuple_names,
@@ -5841,7 +6949,36 @@ class FunctionLoweringMixin:
                     continue
                 if self._expr_is_top_level_legacy_callable_bridge_value(callee, legacy_callable_bridge_names):
                     continue
+                if self._expr_is_legacy_callable_storage_element(callee):
+                    continue
                 return True
+        return False
+
+    def _expr_is_legacy_callable_storage_element(self, expr: HirExpression | None) -> bool:
+        if not isinstance(expr, HirSubscript):
+            return False
+        obj_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
+        return self._type_contains_raw_dynamic_callable_storage(obj_type)
+
+    def _type_contains_raw_dynamic_callable_storage(self, typ: HirType | None) -> bool:
+        typ = self._canonical_type(typ)
+        if typ is None:
+            return False
+        if isinstance(typ, (HirFuncType, HirVrefType)):
+            return True
+        if isinstance(typ, HirConstType):
+            return self._type_contains_raw_dynamic_callable_storage(typ.inner)
+        if isinstance(typ, (HirRefType, HirCrefType, HirArrayType, HirListType, HirSetType)):
+            return self._type_contains_raw_dynamic_callable_storage(typ.inner)
+        if isinstance(typ, HirDictType):
+            return (
+                self._type_contains_raw_dynamic_callable_storage(typ.key)
+                or self._type_contains_raw_dynamic_callable_storage(typ.value)
+            )
+        if isinstance(typ, HirTupleType):
+            return any(self._type_contains_raw_dynamic_callable_storage(element) for element in typ.elements)
+        if isinstance(typ, (HirVariantType, HirUnionType)):
+            return any(self._type_contains_raw_dynamic_callable_storage(member) for member in typ.members)
         return False
 
     def _expr_is_top_level_legacy_callable_bridge_value(
@@ -6209,11 +7346,22 @@ class FunctionLoweringMixin:
         if isinstance(typ, (HirListType, HirDictType, HirSetType)):
             if allow_top_level_dynamic_data and self._type_is_clean_vref_storage_container(typ):
                 return True
+            if allow_top_level_dynamic_data and (
+                self._type_is_top_level_callable_list(typ)
+                or self._type_is_top_level_callable_dict_value(typ)
+            ):
+                return True
+            if allow_top_level_dynamic_data and self._type_contains_raw_dynamic_callable_storage(typ):
+                return True
             return (
                 allow_top_level_dynamic_data
                 and self._runtime_container_signature_supports_zero_cost_fast_path(typ)
             )
         if isinstance(typ, HirTupleType):
+            if allow_top_level_dynamic_data and self._type_is_top_level_callable_tuple(typ):
+                return True
+            if allow_top_level_dynamic_data and self._type_contains_raw_dynamic_callable_storage(typ):
+                return True
             return all(
                 self._type_supports_zero_cost_fast_path(
                     element,
@@ -6222,7 +7370,13 @@ class FunctionLoweringMixin:
                 for element in typ.elements
             )
         if isinstance(typ, HirVariantType):
-            return all(self._variant_member_supports_zero_cost_fast_path(member) for member in typ.members)
+            return all(
+                self._variant_member_supports_zero_cost_fast_path(
+                    member,
+                    allow_top_level_dynamic_data=allow_top_level_dynamic_data,
+                )
+                for member in typ.members
+            )
         return False
 
     def _runtime_container_signature_supports_zero_cost_fast_path(self, typ: HirType | None) -> bool:
@@ -6242,6 +7396,12 @@ class FunctionLoweringMixin:
         typ = self._canonical_type(typ)
         if typ is None:
             return False
+        if (
+            self._type_is_top_level_callable_list(typ)
+            or self._type_is_top_level_callable_tuple(typ)
+            or self._type_is_top_level_callable_dict_value(typ)
+        ):
+            return True
         if self._type_contains_explicit_dynamic_exception_abi(typ):
             return False
         if self._type_needs_cleanup(typ):
@@ -6251,13 +7411,18 @@ class FunctionLoweringMixin:
             allow_top_level_dynamic_data=False,
         )
 
-    def _variant_member_supports_zero_cost_fast_path(self, typ: HirType) -> bool:
+    def _variant_member_supports_zero_cost_fast_path(
+        self,
+        typ: HirType,
+        *,
+        allow_top_level_dynamic_data: bool = False,
+    ) -> bool:
         typ = self._canonical_type(typ)
         if isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_classes", {}):
             return self._class_value_storage_supports_zero_cost_fast_path(self._classes[typ.name])
         return self._type_supports_zero_cost_fast_path(
             typ,
-            allow_top_level_dynamic_data=False,
+            allow_top_level_dynamic_data=allow_top_level_dynamic_data,
         )
 
     def _class_ref_supports_zero_cost_fast_path(self, cls: HirClass) -> bool:
@@ -6269,11 +7434,17 @@ class FunctionLoweringMixin:
         typ = self._canonical_type(typ)
         if typ is None:
             return False
-        if isinstance(typ, (HirFuncType, HirVrefType)):
+        if isinstance(typ, HirFuncType):
             return True
         if isinstance(typ, HirUrefType):
             return False
         if isinstance(typ, HirTypeObjectType):
+            return False
+        if (
+            self._type_is_top_level_callable_list(typ)
+            or self._type_is_top_level_callable_tuple(typ)
+            or self._type_is_top_level_callable_dict_value(typ)
+        ):
             return False
         if isinstance(typ, HirConstType):
             return self._type_contains_explicit_dynamic_exception_abi(typ.inner)

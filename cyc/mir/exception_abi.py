@@ -420,8 +420,37 @@ def function_uses_explicit_exception_abi_without_zero_cost_support(
     )
 
 
+def function_exception_lowering_mode(
+    func,
+    supports_zero_cost,
+    *,
+    lowered_name: str | None = None,
+    forced_explicit_names: set[str] | frozenset[str] | None = None,
+) -> ExceptionLoweringMode:
+    """Choose the exception lowering mode through the centralized ABI policy."""
+    forced_explicit_names = forced_explicit_names or frozenset()
+    if lowered_name is not None and lowered_name in forced_explicit_names:
+        return ExceptionLoweringMode.EXPLICIT_STATE
+    if isinstance(func, HirFunction) and supports_zero_cost(func):
+        return ExceptionLoweringMode.ZERO_COST
+    return ExceptionLoweringMode.EXPLICIT_STATE
+
+
 def method_uses_exception_abi(func: HirFunction) -> bool:
     return method_public_name(func) not in EXCLUDED_METHOD_NAMES
+
+
+def hir_function_uses_explicit_exception_abi_for_mode(
+    func: HirFunction,
+    mode: ExceptionLoweringMode,
+    *,
+    is_method: bool,
+) -> bool:
+    if mode == ExceptionLoweringMode.ZERO_COST:
+        return False
+    if is_method:
+        return method_uses_exception_abi(func)
+    return function_uses_exception_abi(func)
 
 
 def uses_explicit_exception_state_abi(func) -> bool:

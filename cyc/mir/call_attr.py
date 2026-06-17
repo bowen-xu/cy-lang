@@ -662,15 +662,32 @@ class AttributeCallLoweringMixin:
         if isinstance(result_type, HirListType):
             result._list_owned = True
             if self._function_returns_clean_callable_list_value(resolved_func):
-                result.list_elem_callable_abi = "clean"
+                if isinstance(self._canonical_type(result_type.inner), HirFuncType):
+                    result.list_elem_callable_abi = "clean"
+                result.list_elem_list_elem_callable_abi = self._list_elem_list_elem_callable_abi_for_clean_signature(
+                    result_type
+                )
                 result.list_elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(
+                    result_type
+                )
+                if isinstance(self._canonical_type(result_type.inner), HirDictType):
+                    result.list_elem_dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(
+                        result_type.inner
+                    )
+                result.list_elem_dict_value_list_elem_callable_abi = self._list_elem_dict_value_callable_abi_for_clean_signature(
+                    result_type
+                )
+                result.list_elem_dict_value_tuple_elem_callable_abis = self._list_elem_dict_tuple_callable_abis_for_clean_signature(
                     result_type
                 )
             return
         if isinstance(result_type, HirDictType):
             result._dict_owned = True
             if self._function_returns_clean_callable_dict_value(resolved_func):
-                result.dict_value_callable_abi = "clean"
+                result.dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(result_type)
+                result.dict_value_list_elem_callable_abi = self._dict_value_list_elem_callable_abi_for_clean_signature(
+                    result_type
+                )
                 result.dict_value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(
                     result_type
                 )

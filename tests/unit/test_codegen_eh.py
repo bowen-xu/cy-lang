@@ -2047,6 +2047,74 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
+    def test_module_global_class_list_list_callable_field_method_result_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    class Box:
+                        funcs: list[list[callable[[int64], int64]]]
+
+                        def __init__(self, funcs: list[list[callable[[int64], int64]]]):
+                            self.funcs = funcs
+
+                        def get_funcs(self) -> list[list[callable[[int64], int64]]]:
+                            return self.funcs
+
+                    box: Box = Box([[fail]])
+
+                    def main() -> int64:
+                        try:
+                            box.funcs[0][0](7)
+                        except ValueError:
+                            pass
+                        try:
+                            box.get_funcs()[0][0](7)
+                        except ValueError:
+                            return 42
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            main_ir = ir_function(ir, "main")
+            init_ir = ir_function(ir, "__cy_module_init")
+            fini_ir = ir_function(ir, "__cy_module_fini")
+            get_funcs_ir = ir_function(ir, "Box__get_funcs")
+            box_init_ir = ir_function(ir, "Box____init__")
+            self.assertIn('define i64 @"main"() personality', main_ir)
+            self.assertIn('invoke void @"__cy_module_init"()', main_ir)
+            self.assertGreaterEqual(main_ir.count('invoke i64 %"invoke_callable_code'), 2)
+            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("entry_exc_state", main_ir)
+            self.assertNotIn("call_exc_flag", main_ir)
+            self.assertNotIn("legacy_callable_exc_state", main_ir)
+            self.assertIn('define i8* @"Box__get_funcs"({i8*}* %"self")', get_funcs_ir)
+            self.assertNotIn("__cy_exc_state", get_funcs_ir)
+            self.assertIn('define void @"Box____init__"({i8*}* %"self", i8* %"funcs")', box_init_ir)
+            self.assertNotIn("__cy_exc_state", box_init_ir)
+            self.assertIn('define void @"__cy_module_init"() personality', init_ir)
+            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertIn('define void @"__cy_module_fini"()', fini_ir)
+            self.assertIn('call void @"cy_list_free"', fini_ir)
+            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
     def test_module_global_class_tuple_callable_container_fields_use_zero_cost_lifecycle(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -3328,7 +3396,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_exc_state", init_ir)
         self.assertNotIn("call_exc_flag", init_ir)
 
-    def test_main_local_try_with_legacy_constructor_arg_module_global_uses_bridge(self):
+    def test_main_local_try_with_deep_callable_constructor_arg_module_global_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -3337,7 +3405,7 @@ class CodegenEHTests(unittest.TestCase):
                     def mark() -> int64:
                         return 0
 
-                    def legacy(values: list[list[callable[[int64], int64]]]) -> int64:
+                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         try:
                             mark()
                         finally:
@@ -3361,7 +3429,7 @@ class CodegenEHTests(unittest.TestCase):
                             pass
 
                     first: First = First()
-                    box: Box = Box(legacy([]))
+                    box: Box = Box(legacy({}))
 
                     def main() -> int64:
                         try:
@@ -3376,28 +3444,19 @@ class CodegenEHTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         init_ir = ir_function(ir, "__cy_module_init")
         legacy_ir = ir_function(ir, "legacy")
-        bridge_throw = re.search(
-            r'legacy_call_exception:[\s\S]*?invoke void @"cy_throw"[\s\S]*?unwind label %"([^"]+)"',
-            init_ir,
-        )
-        self.assertIsNotNone(bridge_throw)
-        cleanup_label = bridge_throw.group(1)
-        cleanup_start = init_ir.index(f"{cleanup_label}:")
-        cleanup_end = init_ir.index("\nlegacy_call_no_exception", cleanup_start)
-        cleanup_ir = init_ir[cleanup_start:cleanup_end]
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"__cy_module_init"()', main_ir)
         self.assertNotIn("__cy_exc_state", main_ir)
         self.assertNotIn("entry_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
-        self.assertIn('__cy_exc_state', legacy_ir)
+        self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
+        self.assertNotIn('__cy_exc_state', legacy_ir)
         self.assertIn('define void @"__cy_module_init"() personality', init_ir)
-        self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', init_ir)
-        self.assertIn('invoke i64 @"legacy"', init_ir)
-        self.assertIn('legacy_call_exception:', init_ir)
-        self.assertRegex(cleanup_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
-        self.assertNotIn('call void @"Box____del__"', cleanup_ir)
-        self.assertIn("resume {i8*, i32}", cleanup_ir)
+        self.assertIn('invoke i64 @"legacy"(i8*', init_ir)
+        self.assertRegex(init_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
+        self.assertIn("resume {i8*, i32}", init_ir)
+        self.assertNotIn('%"legacy_call_exc_state"', init_ir)
+        self.assertNotIn('legacy_call_exception:', init_ir)
         self.assertNotIn("__cy_exc_state", init_ir)
         self.assertNotIn("entry_exc_state", init_ir)
         llvm.parse_assembly(ir).verify()
@@ -3727,9 +3786,9 @@ class CodegenEHTests(unittest.TestCase):
 
                         def __init__(self):
                             self.value = 0
-                            values: list[list[callable[[int64], int64]]] = [[fail]]
+                            values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]] = {0: ({0: (((fail,),),)},)}
                             try:
-                                self.value = values[0][0](1)
+                                self.value = values[0][0][0][0][0][0](1)
                             finally:
                                 mark()
 
@@ -3749,27 +3808,22 @@ class CodegenEHTests(unittest.TestCase):
             main_ir = ir_function(ir, "main")
             init_ir = ir_function(ir, "__cy_module_init")
             ctor_ir = ir_function(ir, "Box____init__")
-            bridge_throw = re.search(
-                r'legacy_call_exception:[\s\S]*?invoke void @"cy_throw"[\s\S]*?unwind label %"([^"]+)"',
-                init_ir,
-            )
-            self.assertIsNotNone(bridge_throw)
-            cleanup_label = bridge_throw.group(1)
-            cleanup_start = init_ir.index(f"{cleanup_label}:")
-            cleanup_end = init_ir.index("\nlegacy_call_no_exception", cleanup_start)
-            cleanup_ir = init_ir[cleanup_start:cleanup_end]
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertNotIn("__cy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            self.assertIn('__cy_exc_state', ctor_ir)
+            self.assertIn('define void @"Box____init__"({i64}* %"self") personality', ctor_ir)
+            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', ctor_ir)
+            self.assertIn('legacy_call_exception:', ctor_ir)
+            self.assertIn('invoke void @"cy_throw"', ctor_ir)
+            self.assertNotIn('__cy_exc_state', ctor_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', init_ir)
             self.assertIn('invoke void @"Box____init__"({i64}* @"case__box"', init_ir)
-            self.assertIn('legacy_call_exception:', init_ir)
-            self.assertRegex(cleanup_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
-            self.assertIn("resume {i8*, i32}", cleanup_ir)
+            self.assertRegex(init_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
+            self.assertIn("resume {i8*, i32}", init_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', init_ir)
+            self.assertNotIn('legacy_call_exception:', init_ir)
             self.assertNotIn("__cy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             llvm.parse_assembly(ir).verify()
@@ -3804,9 +3858,9 @@ class CodegenEHTests(unittest.TestCase):
                             pass
 
                         def __assign__(self, other: cref[Box]):
-                            values: list[list[callable[[int64], int64]]] = [[fail]]
+                            values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]] = {0: ({0: (((fail,),),)},)}
                             try:
-                                self.value = values[0][0](other.value)
+                                self.value = values[0][0][0][0][0][0](other.value)
                             finally:
                                 mark()
 
@@ -3827,29 +3881,24 @@ class CodegenEHTests(unittest.TestCase):
             main_ir = ir_function(ir, "main")
             init_ir = ir_function(ir, "__cy_module_init")
             assign_ir = ir_function(ir, "Box____assign__")
-            bridge_throw = re.search(
-                r'legacy_call_exception:[\s\S]*?invoke void @"cy_throw"[\s\S]*?unwind label %"([^"]+)"',
-                init_ir,
-            )
-            self.assertIsNotNone(bridge_throw)
-            cleanup_label = bridge_throw.group(1)
-            cleanup_start = init_ir.index(f"{cleanup_label}:")
-            cleanup_end = init_ir.index("\nlegacy_call_no_exception", cleanup_start)
-            cleanup_ir = init_ir[cleanup_start:cleanup_end]
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertNotIn("__cy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            self.assertIn('__cy_exc_state', assign_ir)
+            self.assertIn('define void @"Box____assign__"({i64}* %"self", {i64}* %"other") personality', assign_ir)
+            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', assign_ir)
+            self.assertIn('legacy_call_exception:', assign_ir)
+            self.assertIn('invoke void @"cy_throw"', assign_ir)
+            self.assertNotIn('__cy_exc_state', assign_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', init_ir)
             self.assertIn('invoke void @"Box____assign__"', init_ir)
-            self.assertIn('legacy_call_exception:', init_ir)
-            self.assertIn('call void @"Box____del__"({i64}* @"case__a")', cleanup_ir)
-            self.assertRegex(cleanup_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
-            self.assertNotIn('call void @"Box____del__"({i64}* @"case__b")', cleanup_ir)
-            self.assertIn("resume {i8*, i32}", cleanup_ir)
+            self.assertIn('call void @"Box____del__"({i64}* @"case__a")', init_ir)
+            self.assertRegex(init_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
+            self.assertNotIn('call void @"Box____del__"({i64}* @"case__b")', init_ir)
+            self.assertIn("resume {i8*, i32}", init_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', init_ir)
+            self.assertNotIn('legacy_call_exception:', init_ir)
             self.assertNotIn("__cy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             llvm.parse_assembly(ir).verify()
@@ -3868,9 +3917,9 @@ class CodegenEHTests(unittest.TestCase):
                         return 0
 
                     def legacy() -> int64:
-                        values: list[list[callable[[int64], int64]]] = [[fail]]
+                        values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]] = {0: ({0: (((fail,),),)},)}
                         try:
-                            mark()
+                            return values[0][0][0][0][0][0](1)
                         finally:
                             mark()
                         return 7
@@ -3898,27 +3947,22 @@ class CodegenEHTests(unittest.TestCase):
             main_ir = ir_function(ir, "main")
             init_ir = ir_function(ir, "__cy_module_init")
             legacy_ir = ir_function(ir, "legacy")
-            bridge_throw = re.search(
-                r'legacy_call_exception:[\s\S]*?invoke void @"cy_throw"[\s\S]*?unwind label %"([^"]+)"',
-                init_ir,
-            )
-            self.assertIsNotNone(bridge_throw)
-            cleanup_label = bridge_throw.group(1)
-            cleanup_start = init_ir.index(f"{cleanup_label}:")
-            cleanup_end = init_ir.index("\nlegacy_call_no_exception", cleanup_start)
-            cleanup_ir = init_ir[cleanup_start:cleanup_end]
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertNotIn("__cy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define i64 @"legacy"() personality', legacy_ir)
+            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', legacy_ir)
+            self.assertIn('legacy_call_exception:', legacy_ir)
+            self.assertIn('invoke void @"cy_throw"', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', init_ir)
-            self.assertIn('invoke i64 @"legacy"({i64, {i64, {i8*, i64}, i8*}}* %"legacy_call_exc_state")', init_ir)
-            self.assertIn('legacy_call_exception:', init_ir)
-            self.assertRegex(cleanup_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
-            self.assertIn("resume {i8*, i32}", cleanup_ir)
+            self.assertIn('invoke i64 @"legacy"()', init_ir)
+            self.assertRegex(init_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
+            self.assertIn("resume {i8*, i32}", init_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', init_ir)
+            self.assertNotIn('legacy_call_exception:', init_ir)
             self.assertNotIn("__cy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             llvm.parse_assembly(ir).verify()
@@ -3932,7 +3976,7 @@ class CodegenEHTests(unittest.TestCase):
                     def mark() -> int64:
                         return 0
 
-                    def legacy(values: list[list[callable[[int64], int64]]]) -> int64:
+                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         try:
                             mark()
                         finally:
@@ -3953,7 +3997,7 @@ class CodegenEHTests(unittest.TestCase):
                             pass
 
                     first: First = First()
-                    value: int64 = legacy([])
+                    value: int64 = legacy({})
 
                     def main() -> int64:
                         try:
@@ -3968,28 +4012,19 @@ class CodegenEHTests(unittest.TestCase):
             main_ir = ir_function(ir, "main")
             init_ir = ir_function(ir, "__cy_module_init")
             legacy_ir = ir_function(ir, "dep__legacy")
-            bridge_throw = re.search(
-                r'legacy_call_exception:[\s\S]*?invoke void @"cy_throw"[\s\S]*?unwind label %"([^"]+)"',
-                init_ir,
-            )
-            self.assertIsNotNone(bridge_throw)
-            cleanup_label = bridge_throw.group(1)
-            cleanup_start = init_ir.index(f"{cleanup_label}:")
-            cleanup_end = init_ir.index("\nlegacy_call_no_exception", cleanup_start)
-            cleanup_ir = init_ir[cleanup_start:cleanup_end]
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertNotIn("__cy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define i64 @"dep__legacy"(i8* %"values")', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', init_ir)
             self.assertIn('invoke i64 @"dep__legacy"', init_ir)
-            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"legacy_call_exc_state"', init_ir)
-            self.assertIn('legacy_call_exception:', init_ir)
-            self.assertRegex(cleanup_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
-            self.assertIn("resume {i8*, i32}", cleanup_ir)
+            self.assertRegex(init_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
+            self.assertIn("resume {i8*, i32}", init_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', init_ir)
+            self.assertNotIn('legacy_call_exception:', init_ir)
             self.assertNotIn("__cy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             llvm.parse_assembly(ir).verify()
@@ -6523,6 +6558,408 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
             self.assertNotIn('__cy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertNotIn('legacy_callable_exc_state', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_list_tuple_tuple_callable_concat_preserves_clean_storage_layout(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply() -> int64:
+                        left: list[tuple[tuple[callable[[int64], int64]]]] = [((fail,),)]
+                        right: list[tuple[tuple[callable[[int64], int64]]]] = []
+                        values = left + right
+                        try:
+                            return values[0][0][0](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertIn('call void @"__cy_tuple_dtor_', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertNotIn('legacy_callable_exc_state', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_list_tuple_tuple_callable_slice_preserves_clean_storage_layout(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply() -> int64:
+                        source: list[tuple[tuple[callable[[int64], int64]]]] = [((fail,),)]
+                        values = source[:]
+                        try:
+                            return values[0][0][0](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertIn('call void @"__cy_tuple_dtor_', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertNotIn('legacy_callable_exc_state', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_list_tuple_tuple_callable_slice_assignment_preserves_clean_storage_layout(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def ok(x: int64) -> int64:
+                        return x + 1
+
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply() -> int64:
+                        values: list[tuple[tuple[callable[[int64], int64]]]] = [((ok,),)]
+                        replacement: list[tuple[tuple[callable[[int64], int64]]]] = [((fail,),)]
+                        values[0:1] = replacement
+                        try:
+                            return values[0][0][0](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('call void @"cy_list_set_slice"', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertIn('call void @"__cy_tuple_dtor_', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertNotIn('legacy_callable_exc_state', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_list_tuple_dict_callable_concat_preserves_clean_storage_layout(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply() -> int64:
+                        left: list[tuple[dict[int64, callable[[int64], int64]]]] = [({0: fail},)]
+                        right: list[tuple[dict[int64, callable[[int64], int64]]]] = []
+                        values = left + right
+                        try:
+                            return values[0][0][0](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertNotIn('legacy_callable_exc_state', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_list_tuple_dict_callable_slice_preserves_clean_storage_layout(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply() -> int64:
+                        source: list[tuple[dict[int64, callable[[int64], int64]]]] = [({0: fail},)]
+                        values = source[:]
+                        try:
+                            return values[0][0][0](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertNotIn('legacy_callable_exc_state', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_list_tuple_dict_callable_slice_assignment_preserves_clean_storage_layout(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def ok(x: int64) -> int64:
+                        return x + 1
+
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def apply() -> int64:
+                        values: list[tuple[dict[int64, callable[[int64], int64]]]] = [({0: ok},)]
+                        replacement: list[tuple[dict[int64, callable[[int64], int64]]]] = [({0: fail},)]
+                        values[0:1] = replacement
+                        try:
+                            return values[0][0][0](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('call void @"cy_list_set_slice"', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertNotIn('legacy_callable_exc_state', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_returned_list_dict_tuple_dict_callable_preserves_clean_storage_layout(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def make_values() -> list[dict[int64, tuple[dict[int64, callable[[int64], int64]]]]]:
+                        local: list[dict[int64, tuple[dict[int64, callable[[int64], int64]]]]] = [{0: ({0: fail},)}]
+                        return local
+
+                    def apply() -> int64:
+                        values = make_values()
+                        try:
+                            return values[0][0][0][0](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            make_ir = ir_function(ir, "make_values")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i8* @"make_values"()', make_ir)
+            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertNotIn('legacy_callable_exc_state', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_returned_list_dict_tuple_dict_callable_slice_preserves_clean_storage_layout(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    def make_values() -> list[dict[int64, tuple[dict[int64, callable[[int64], int64]]]]]:
+                        local: list[dict[int64, tuple[dict[int64, callable[[int64], int64]]]]] = [{0: ({0: fail},)}]
+                        return local
+
+                    def apply() -> int64:
+                        source = make_values()
+                        values = source[:]
+                        try:
+                            return values[0][0][0][0](1)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             llvm.parse_assembly(ir).verify()
@@ -6660,16 +7097,22 @@ class CodegenEHTests(unittest.TestCase):
                         raise ValueError
                         return 0
 
-                    def legacy() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(fail, fail)]]
+                    def ok() -> int64:
+                        return 0
+
+                    def legacy(force: callable[[], int64]) -> int64:
                         try:
+                            force()
                             return fail()
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
-                        return legacy()
+                        return legacy(ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -6678,7 +7121,8 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy")
             self.assertIn('define i64 @"fail"()', fail_ir)
             self.assertNotIn('__cy_exc_state', fail_ir)
-            self.assertIn('define i64 @"legacy"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy"', legacy_ir)
+            self.assertIn("__cy_exc_state", legacy_ir)
             self.assertIn('invoke i64 @"fail"()', legacy_ir)
             self.assertIn('clean_call_exception_landing:', legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
@@ -6708,17 +7152,20 @@ class CodegenEHTests(unittest.TestCase):
                     def ok() -> int64:
                         return 0
 
-                    def legacy() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy(force: callable[[], int64]) -> int64:
                         f: callable[[], int64] = fail
                         try:
+                            force()
                             return f()
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
-                        return legacy()
+                        return legacy(ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -6727,7 +7174,8 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy")
             self.assertIn('define i64 @"fail"()', fail_ir)
             self.assertNotIn('__cy_exc_state', fail_ir)
-            self.assertIn('define i64 @"legacy"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy"', legacy_ir)
+            self.assertIn("__cy_exc_state", legacy_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(', legacy_ir)
             self.assertIn('clean_call_exception_landing:', legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
@@ -6763,17 +7211,20 @@ class CodegenEHTests(unittest.TestCase):
                             raise ValueError
                             return 0
 
-                    def legacy(item: vref[Base]) -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy(item: vref[Base], force: callable[[], int64]) -> int64:
                         try:
+                            force()
                             return item.fail()
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
                         value = Impl()
-                        return legacy(vref[Base](value))
+                        return legacy(vref[Base](value), ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -6782,7 +7233,8 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy")
             self.assertIn('define i64 @"Impl__fail"', fail_ir)
             self.assertNotIn('__cy_exc_state', fail_ir)
-            self.assertIn('define i64 @"legacy"({i8*, {i8**, i8**, i64, i64}*} %"item", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy"', legacy_ir)
+            self.assertIn("__cy_exc_state", legacy_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', legacy_ir)
             self.assertIn('invoke i64 %"vref_fn', legacy_ir)
             self.assertIn('clean_call_exception_landing:', legacy_ir)
@@ -6819,25 +7271,31 @@ class CodegenEHTests(unittest.TestCase):
                             raise RuntimeError
                             return 0
 
-                    def legacy_method() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_method(force: callable[[], int64]) -> int64:
                         box = Box()
                         try:
+                            force()
                             return box.fail()
                         except ValueError:
                             return 20
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
-                    def legacy_static() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_static(force: callable[[], int64]) -> int64:
                         try:
+                            force()
                             return Box.static_fail()
                         except RuntimeError:
                             return 22
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
-                        return legacy_method() + legacy_static()
+                        return legacy_method(ok) + legacy_static(ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -6850,8 +7308,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"Box__static_fail"()', static_fail_ir)
             self.assertNotIn("__cy_exc_state", fail_ir)
             self.assertNotIn("__cy_exc_state", static_fail_ir)
-            self.assertIn('define i64 @"legacy_method"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_method_ir)
-            self.assertIn('define i64 @"legacy_static"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_static_ir)
+            self.assertIn('define i64 @"legacy_method"', legacy_method_ir)
+            self.assertIn("__cy_exc_state", legacy_method_ir)
+            self.assertIn('define i64 @"legacy_static"', legacy_static_ir)
+            self.assertIn("__cy_exc_state", legacy_static_ir)
             self.assertIn('invoke i64 @"Box__fail"', legacy_method_ir)
             self.assertIn('invoke i64 @"Box__static_fail"()', legacy_static_ir)
             self.assertIn("clean_call_exception_landing", legacy_method_ir)
@@ -6888,16 +7348,19 @@ class CodegenEHTests(unittest.TestCase):
                     def ok() -> int64:
                         return 0
 
-                    def legacy() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy(force: callable[[], int64]) -> int64:
                         try:
+                            force()
                             return dep.fail()
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
-                        return legacy()
+                        return legacy(ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -6906,7 +7369,8 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy")
             self.assertIn('define i64 @"fail"()', dep_fail_ir)
             self.assertNotIn("__cy_exc_state", dep_fail_ir)
-            self.assertIn('define i64 @"legacy"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy"', legacy_ir)
+            self.assertIn("__cy_exc_state", legacy_ir)
             self.assertIn('invoke i64 @"fail"()', legacy_ir)
             self.assertIn("clean_call_exception_landing", legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
@@ -6943,28 +7407,34 @@ class CodegenEHTests(unittest.TestCase):
                         def __assign__(self, other: cref[Cell]):
                             raise RuntimeError
 
-                    def legacy_ctor() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_ctor(force: callable[[], int64]) -> int64:
                         try:
+                            force()
                             box = FailingBox()
                             return 0
                         except ValueError:
                             return 20
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
-                    def legacy_assign() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_assign(force: callable[[], int64]) -> int64:
                         left = Cell(1)
                         right = Cell(2)
                         try:
+                            force()
                             right = left
                             return 0
                         except RuntimeError:
                             return 22
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
-                        return legacy_ctor() + legacy_assign()
+                        return legacy_ctor(ok) + legacy_assign(ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -6977,8 +7447,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define void @"Cell____assign__"', assign_ir)
             self.assertNotIn("__cy_exc_state", ctor_ir)
             self.assertNotIn("__cy_exc_state", assign_ir)
-            self.assertIn('define i64 @"legacy_ctor"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_ctor_ir)
-            self.assertIn('define i64 @"legacy_assign"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_assign_ir)
+            self.assertIn('define i64 @"legacy_ctor"', legacy_ctor_ir)
+            self.assertIn("__cy_exc_state", legacy_ctor_ir)
+            self.assertIn('define i64 @"legacy_assign"', legacy_assign_ir)
+            self.assertIn("__cy_exc_state", legacy_assign_ir)
             self.assertIn('invoke void @"FailingBox____init__"', legacy_ctor_ir)
             self.assertIn('invoke void @"Cell____assign__"', legacy_assign_ir)
             self.assertIn("clean_call_exception_landing", legacy_ctor_ir)
@@ -7011,18 +7483,21 @@ class CodegenEHTests(unittest.TestCase):
                             raise ValueError
                             return index
 
-                    def legacy_sequence() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_sequence(force: callable[[], int64]) -> int64:
                         values = Seq()
                         try:
+                            force()
                             for item in values:
                                 return item
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
-                        return legacy_sequence()
+                        return legacy_sequence(ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -7031,7 +7506,8 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy_sequence")
             self.assertIn('define i64 @"Seq____getitem__"', getitem_ir)
             self.assertNotIn("__cy_exc_state", getitem_ir)
-            self.assertIn('define i64 @"legacy_sequence"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy_sequence"', legacy_ir)
+            self.assertIn("__cy_exc_state", legacy_ir)
             self.assertIn('invoke i64 @"Seq____getitem__"', legacy_ir)
             self.assertIn("clean_call_exception_landing", legacy_ir)
             llvm.parse_assembly(ir).verify()
@@ -7059,17 +7535,20 @@ class CodegenEHTests(unittest.TestCase):
                             raise ValueError
                             return
 
-                    def legacy_sequence() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_sequence(force: callable[[], int64]) -> int64:
                         values = Seq()
                         try:
+                            force()
                             values[0] = 7
                             return 0
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
 
                     def main() -> int64:
-                        return legacy_sequence()
+                        return legacy_sequence(ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -7078,7 +7557,8 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy_sequence")
             self.assertIn('define void @"Seq____setitem__"', setitem_ir)
             self.assertNotIn("__cy_exc_state", setitem_ir)
-            self.assertIn('define i64 @"legacy_sequence"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy_sequence"', legacy_ir)
+            self.assertIn("__cy_exc_state", legacy_ir)
             self.assertIn('invoke void @"Seq____setitem__"', legacy_ir)
             self.assertIn("clean_call_exception_landing", legacy_ir)
             llvm.parse_assembly(ir).verify()
@@ -7118,18 +7598,21 @@ class CodegenEHTests(unittest.TestCase):
                             raise ValueError
                             return index
 
-                    def legacy_sequence(values: vref[SequenceBase]) -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_sequence(values: vref[SequenceBase], force: callable[[], int64]) -> int64:
                         try:
+                            force()
                             for item in values:
                                 return item
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
                         values = FailingSequence()
-                        return legacy_sequence(vref[SequenceBase](values))
+                        return legacy_sequence(vref[SequenceBase](values), ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -7138,7 +7621,8 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy_sequence")
             self.assertIn('define i64 @"FailingSequence____getitem__"', getitem_ir)
             self.assertNotIn("__cy_exc_state", getitem_ir)
-            self.assertIn('define i64 @"legacy_sequence"({i8*, {i8**, i8**, i64, i64}*} %"values", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy_sequence"', legacy_ir)
+            self.assertIn("__cy_exc_state", legacy_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', legacy_ir)
             self.assertIn('invoke i64 %"vref_fn', legacy_ir)
             self.assertIn("clean_call_exception_landing", legacy_ir)
@@ -7173,17 +7657,20 @@ class CodegenEHTests(unittest.TestCase):
                             raise ValueError
                             return
 
-                    def legacy_sequence(values: vref[SequenceBase]) -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_sequence(values: vref[SequenceBase], force: callable[[], int64]) -> int64:
                         try:
+                            force()
                             values[0] = 7
                             return 0
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
 
                     def main() -> int64:
                         values = FailingSequence()
-                        return legacy_sequence(vref[SequenceBase](values))
+                        return legacy_sequence(vref[SequenceBase](values), ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -7192,7 +7679,8 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy_sequence")
             self.assertIn('define void @"FailingSequence____setitem__"', setitem_ir)
             self.assertNotIn("__cy_exc_state", setitem_ir)
-            self.assertIn('define i64 @"legacy_sequence"({i8*, {i8**, i8**, i64, i64}*} %"values", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy_sequence"', legacy_ir)
+            self.assertIn("__cy_exc_state", legacy_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', legacy_ir)
             self.assertIn('invoke void %"vref_fn', legacy_ir)
             self.assertIn("clean_call_exception_landing", legacy_ir)
@@ -7227,18 +7715,21 @@ class CodegenEHTests(unittest.TestCase):
                             raise ValueError
                             return self.value + other.value
 
-                    def legacy_operator() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_operator(force: callable[[], int64]) -> int64:
                         left = Box(1)
                         right = Box(2)
                         try:
+                            force()
                             return left + right
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
-                        return legacy_operator()
+                        return legacy_operator(ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -7247,7 +7738,8 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy_operator")
             self.assertIn('define i64 @"Box____add__"', add_ir)
             self.assertNotIn("__cy_exc_state", add_ir)
-            self.assertIn('define i64 @"legacy_operator"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy_operator"', legacy_ir)
+            self.assertIn("__cy_exc_state", legacy_ir)
             self.assertIn('invoke i64 @"Box____add__"', legacy_ir)
             self.assertIn("clean_call_exception_landing", legacy_ir)
             llvm.parse_assembly(ir).verify()
@@ -7289,34 +7781,40 @@ class CodegenEHTests(unittest.TestCase):
                                 raise ValueError
                             return 5
 
-                    def legacy_stop() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_stop(force: callable[[], int64]) -> int64:
                         values = Iter(0)
                         total = 0
                         try:
+                            force()
                             for item in values:
                                 total = total + item
                             return total
-                        except BaseException:
+                        except BaseException as e:
+                            if 0 == 1:
+                                p = ref[ValueError].unsafe_cast(e.payload)
+                                return 0
                             return 99
                         return 0
 
-                    def legacy_fail() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_fail(force: callable[[], int64]) -> int64:
                         values = Iter(1)
                         total = 0
                         try:
+                            force()
                             for item in values:
                                 total = total + item
                             return total
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
-                        if legacy_stop() != 5:
+                        if legacy_stop(ok) != 5:
                             return 7
-                        return legacy_fail()
+                        return legacy_fail(ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -7383,34 +7881,40 @@ class CodegenEHTests(unittest.TestCase):
                                 raise ValueError
                             return 5
 
-                    def legacy_stop(values: vref[BaseIter]) -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_stop(values: vref[BaseIter], force: callable[[], int64]) -> int64:
                         total = 0
                         try:
+                            force()
                             for item in values:
                                 total = total + item
                             return total
-                        except BaseException:
+                        except BaseException as e:
+                            if 0 == 1:
+                                p = ref[ValueError].unsafe_cast(e.payload)
+                                return 0
                             return 99
                         return 0
 
-                    def legacy_fail(values: vref[BaseIter]) -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_fail(values: vref[BaseIter], force: callable[[], int64]) -> int64:
                         total = 0
                         try:
+                            force()
                             for item in values:
                                 total = total + item
                             return total
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
                         stop_values = ChildIter(0)
-                        if legacy_stop(vref[BaseIter](stop_values)) != 5:
+                        if legacy_stop(vref[BaseIter](stop_values), ok) != 5:
                             return 7
                         fail_values = ChildIter(1)
-                        return legacy_fail(vref[BaseIter](fail_values))
+                        return legacy_fail(vref[BaseIter](fail_values), ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -7472,18 +7976,21 @@ class CodegenEHTests(unittest.TestCase):
                             raise StopIteration
                             return 0
 
-                    def legacy_iter(values: vref[BaseIter]) -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_iter(values: vref[BaseIter], force: callable[[], int64]) -> int64:
                         try:
+                            force()
                             for item in values:
                                 return item
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
                         values = ChildIter()
-                        return legacy_iter(vref[BaseIter](values))
+                        return legacy_iter(vref[BaseIter](values), ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -7492,7 +7999,8 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy_iter")
             self.assertIn('define {i8*, {i8**, i8**, i64, i64}*} @"ChildIter____iter__"', iter_ir)
             self.assertNotIn("__cy_exc_state", iter_ir)
-            self.assertIn('define i64 @"legacy_iter"({i8*, {i8**, i8**, i64, i64}*} %"values", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy_iter"', legacy_ir)
+            self.assertIn("__cy_exc_state", legacy_ir)
             self.assertIn("vref_clean_slots", legacy_ir)
             self.assertIn('invoke {i8*, {i8**, i8**, i64, i64}*} %"vref_fn', legacy_ir)
             self.assertIn("clean_call_exception_landing", legacy_ir)
@@ -7526,18 +8034,21 @@ class CodegenEHTests(unittest.TestCase):
                             raise StopIteration
                             return 0
 
-                    def legacy_iter() -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def legacy_iter(force: callable[[], int64]) -> int64:
                         values = Iter()
                         try:
+                            force()
                             for item in values:
                                 return item
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
                         return 0
 
                     def main() -> int64:
-                        return legacy_iter()
+                        return legacy_iter(ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -7546,7 +8057,8 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy_iter")
             self.assertIn('define {i64}* @"Iter____iter__"', iter_ir)
             self.assertNotIn("__cy_exc_state", iter_ir)
-            self.assertIn('define i64 @"legacy_iter"({i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy_iter"', legacy_ir)
+            self.assertIn("__cy_exc_state", legacy_ir)
             self.assertIn('invoke {i64}* @"Iter____iter__"', legacy_ir)
             self.assertIn("clean_call_exception_landing", legacy_ir)
             llvm.parse_assembly(ir).verify()
@@ -9085,6 +9597,40 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
+    def test_ref_capturing_callable_nested_tuple_storage_runs_inside_live_scope(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def main() -> int64:
+                        base = 10
+
+                        def add(x: int64) -> int64:
+                            return x + ref(base)()
+
+                        funcs: list[list[tuple[callable[[int64], int64], callable[[int64], int64]]]] = [[(add, add)]]
+                        first = funcs[0][0][1](1)
+                        base = 20
+                        second = funcs[0][0][0](1)
+                        if first == 11 and second == 21:
+                            return 42
+                        return 1
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
     def test_module_attr_call_to_clean_list_callable_param_uses_clean_callable_value(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -9446,6 +9992,71 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"Impl__run', legacy_wrapper_ir)
             self.assertIn('{i64 (i8*, i64)*, i8*} %"__cy_vref_wrap_Impl_as_Runner_run_arg0_clean_callable"', legacy_wrapper_ir)
             self.assertIn('define internal i64 @"__cy_vref_clean_wrap_Impl_as_Runner_run"(i8* %"obj", {i64 (i8*, i64)*, i8*}', clean_wrapper_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_clean_vref_tuple_and_list_callable_params_use_clean_storage_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    class Runner(Protocol):
+                        @interface
+                        def run(self, funcs: tuple[callable[[int64], int64]], fallbacks: list[callable[[int64], int64]]) -> int64: ...
+
+                    class Impl(Runner):
+                        def run(self, funcs: tuple[callable[[int64], int64]], fallbacks: list[callable[[int64], int64]]) -> int64:
+                            funcs[0](1)
+                            return fallbacks[0](1)
+
+                    def handle(runner: vref[Runner]) -> int64:
+                        try:
+                            return runner.run((inc,), [fail])
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        impl = Impl()
+                        runner: vref[Runner] = vref[Runner](impl)
+                        return handle(runner)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            run_ir = ir_function(ir, "Impl__run")
+            handle_ir = ir_function(ir, "handle")
+            clean_wrapper_ir = ir_function(ir, "__cy_vref_clean_wrap_Impl_as_Runner_run")
+            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertIn('define i64 @"Impl__run"({i64}* %"self", {{i64 (i8*, i64)*, i8*}} %"funcs", i8* %"fallbacks") personality', run_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
+            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertIn('define internal i64 @"__cy_vref_clean_wrap_Impl_as_Runner_run"(i8* %"obj", {{i64 (i8*, i64)*, i8*}}', clean_wrapper_ir)
+            self.assertIn(', i8*', clean_wrapper_ir.split("\n", 1)[0])
+            self.assertNotIn("__cy_exc_state", clean_wrapper_ir)
+            self.assertIn('bitcast i8* %"vref_fn_erased" to i64 (i8*, {{i64 (i8*, i64)*, i8*}}, i8*)*', handle_ir)
+            self.assertIn('invoke i64 %"vref_fn', handle_ir)
+            self.assertIn('unwind label %"zero_try_landing"', handle_ir)
+            self.assertNotIn("__cy_exc_state", handle_ir)
+            self.assertNotIn("call_exc_flag", handle_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -10361,6 +10972,1158 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_nested_callable_list_element_call_uses_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: list[list[callable[[int64], int64]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0](1)
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle([[fail]])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_nested_callable_list_loop_targets_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle_loop(values: list[list[callable[[int64], int64]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for inner in values:
+                                    return inner[0](1)
+                                return 0
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def handle_saved_iter(values: list[list[callable[[int64], int64]]]) -> int64:
+                        it = iter(values)
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for inner in it:
+                                    return inner[0](1)
+                                return 0
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        values: list[list[callable[[int64], int64]]] = [[fail]]
+                        return handle_loop(values) + handle_saved_iter(values)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle_loop", "handle_saved_iter"):
+            fn_ir = ir_function(ir, name)
+            self.assertIn(f'define i64 @"{name}"(i8* %"values") personality', fn_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 84)
+
+    def test_zero_cost_catch_body_deep_callable_list_uses_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: list[list[list[callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0](1)
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def handle_loop(values: list[list[list[callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for mid in values:
+                                    for inner in mid:
+                                        return inner[0](1)
+                                return 0
+                        except BaseException:
+                            return 43
+                        return 0
+
+                    def handle_saved_iter(values: list[list[list[callable[[int64], int64]]]]) -> int64:
+                        it = iter(values)
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for mid in it:
+                                    for inner in mid:
+                                        return inner[0](1)
+                                return 0
+                        except BaseException:
+                            return 44
+                        return 0
+
+                    def make_values() -> list[list[list[callable[[int64], int64]]]]:
+                        return [[[fail]]]
+
+                    def handle_return() -> int64:
+                        try:
+                            return make_values()[0][0][0](1)
+                        except BaseException:
+                            return 45
+                        return 0
+
+                    def main() -> int64:
+                        values: list[list[list[callable[[int64], int64]]]] = [[[fail]]]
+                        return handle(values) + handle_loop(values) + handle_saved_iter(values) + handle_return()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle", "handle_loop", "handle_saved_iter", "handle_return"):
+            fn_ir = ir_function(ir, name)
+            expected_args = '(i8* %"values")' if name != "handle_return" else "()"
+            self.assertIn(f'define i64 @"{name}"{expected_args} personality', fn_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+        self.assertIn('define i8* @"make_values"()', ir_function(ir, "make_values"))
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 174)
+
+    def test_zero_cost_catch_body_dict_list_callable_values_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, list[callable[[int64], int64]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[1][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def handle_values_loop(values: dict[int64, list[callable[[int64], int64]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for funcs in values.values():
+                                    return funcs[0](1)
+                                return 0
+                        except BaseException:
+                            return 41
+                        return 0
+
+                    def handle_saved_values_iter(values: dict[int64, list[callable[[int64], int64]]]) -> int64:
+                        it = iter(values.values())
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for funcs in it:
+                                    return funcs[0](1)
+                                return 0
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        values: dict[int64, list[callable[[int64], int64]]] = {1: [fail]}
+                        return handle(values) + handle_values_loop(values) + handle_saved_values_iter(values)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle", "handle_values_loop", "handle_saved_values_iter"):
+            fn_ir = ir_function(ir, name)
+            self.assertIn(f'define i64 @"{name}"(i8* %"values") personality', fn_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 123)
+
+    def test_zero_cost_catch_body_dict_tuple_list_callable_values_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, tuple[list[callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def handle_tuple(value: tuple[list[callable[[int64], int64]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return value[0][0](1)
+                        except BaseException:
+                            return 41
+                        return 0
+
+                    def main() -> int64:
+                        values: dict[int64, tuple[list[callable[[int64], int64]]]] = {0: ([fail],)}
+                        return handle(values) + handle_tuple(values[0])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle", "handle_tuple"):
+            fn_ir = ir_function(ir, name)
+            self.assertIn(f'define i64 @"{name}"(', fn_ir)
+            self.assertIn(' personality ', fn_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+            self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 81)
+
+    def test_zero_cost_catch_body_dict_tuple_dict_callable_values_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, tuple[dict[int64, callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def handle_tuple(value: tuple[dict[int64, callable[[int64], int64]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return value[0][0](1)
+                        except BaseException:
+                            return 41
+                        return 0
+
+                    def main() -> int64:
+                        values: dict[int64, tuple[dict[int64, callable[[int64], int64]]]] = {0: ({0: fail},)}
+                        return handle(values) + handle_tuple(values[0])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle", "handle_tuple"):
+            fn_ir = ir_function(ir, name)
+            self.assertIn(f'define i64 @"{name}"(', fn_ir)
+            self.assertIn(' personality ', fn_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+            self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 81)
+
+    def test_zero_cost_catch_body_dict_dict_callable_values_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, dict[int64, callable[[int64], int64]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def handle_inner(value: dict[int64, callable[[int64], int64]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return value[0](1)
+                        except BaseException:
+                            return 41
+                        return 0
+
+                    def main() -> int64:
+                        values: dict[int64, dict[int64, callable[[int64], int64]]] = {0: {0: fail}}
+                        return handle(values) + handle_inner(values[0])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle", "handle_inner"):
+            fn_ir = ir_function(ir, name)
+            param_name = "value" if name == "handle_inner" else "values"
+            self.assertIn(f'define i64 @"{name}"(i8* %"{param_name}")', fn_ir)
+            self.assertIn(' personality ', fn_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+            self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 81)
+
+    def test_zero_cost_catch_body_dict_tuple_dict_dict_callable_values_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, tuple[dict[int64, dict[int64, callable[[int64], int64]]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def handle_tuple(value: tuple[dict[int64, dict[int64, callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return value[0][0][0](1)
+                        except BaseException:
+                            return 41
+                        return 0
+
+                    def main() -> int64:
+                        values: dict[int64, tuple[dict[int64, dict[int64, callable[[int64], int64]]]]] = {0: ({0: {0: fail}},)}
+                        return handle(values) + handle_tuple(values[0])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle", "handle_tuple"):
+            fn_ir = ir_function(ir, name)
+            self.assertIn(f'define i64 @"{name}"(', fn_ir)
+            self.assertIn(' personality ', fn_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+            self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 81)
+
+    def test_zero_cost_catch_body_dict_tuple_dict_tuple_dict_callable_values_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, tuple[dict[int64, tuple[dict[int64, callable[[int64], int64]]]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0][0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def handle_tuple(value: tuple[dict[int64, tuple[dict[int64, callable[[int64], int64]]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return value[0][0][0][0](1)
+                        except BaseException:
+                            return 41
+                        return 0
+
+                    def main() -> int64:
+                        values: dict[int64, tuple[dict[int64, tuple[dict[int64, callable[[int64], int64]]]]]] = {0: ({0: ({0: fail},)},)}
+                        return handle(values) + handle_tuple(values[0])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle", "handle_tuple"):
+            fn_ir = ir_function(ir, name)
+            self.assertIn(f'define i64 @"{name}"(', fn_ir)
+            self.assertIn(' personality ', fn_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+            self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 81)
+
+    def test_zero_cost_catch_body_dict_tuple_dict_tuple_tuple_callable_values_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, tuple[dict[int64, tuple[tuple[callable[[int64], int64]]]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0][0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def handle_tuple(value: tuple[dict[int64, tuple[tuple[callable[[int64], int64]]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return value[0][0][0][0](1)
+                        except BaseException:
+                            return 41
+                        return 0
+
+                    def main() -> int64:
+                        values: dict[int64, tuple[dict[int64, tuple[tuple[callable[[int64], int64]]]]]] = {0: ({0: ((fail,),)},)}
+                        return handle(values) + handle_tuple(values[0])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle", "handle_tuple"):
+            fn_ir = ir_function(ir, name)
+            self.assertIn(f'define i64 @"{name}"(', fn_ir)
+            self.assertIn(' personality ', fn_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+            self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 81)
+
+    def test_zero_cost_catch_body_deep_legacy_callable_storage_uses_local_bridge(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0][0][0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def main() -> int64:
+                        values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]] = {0: ({0: (((fail,),),)},)}
+                        return handle(values)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"', handle_ir)
+        self.assertIn('legacy_call_exception:', handle_ir)
+        self.assertIn('invoke void @"cy_throw"', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 40)
+
+    def test_zero_cost_top_level_tuple_raw_callable_storage_is_opaque_data(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def make_values() -> tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]:
+                        return ({0: (((fail,),),)},)
+
+                    def legacy(values: tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]) -> int64:
+                        raise RuntimeError
+                        return 0
+
+                    def handle(values: tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]) -> int64:
+                        try:
+                            return legacy(values)
+                        except RuntimeError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle(make_values())
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        make_ir = ir_function(ir, "make_values")
+        legacy_ir = ir_function(ir, "legacy")
+        handle_ir = ir_function(ir, "handle")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define {i8*} @"make_values"()', make_ir)
+        self.assertNotIn('__cy_exc_state', make_ir)
+        self.assertIn('define i64 @"legacy"({i8*} %"values")', legacy_ir)
+        self.assertNotIn('__cy_exc_state', legacy_ir)
+        self.assertIn('define i64 @"handle"({i8*} %"values") personality', handle_ir)
+        self.assertIn('invoke i64 @"legacy"({i8*} %"values")', handle_ir)
+        self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        self.assertNotIn('legacy_call_exc_state', handle_ir)
+        self.assertIn('define i64 @"main"()', main_ir)
+        self.assertIn('invoke {i8*} @"make_values"()', main_ir)
+        self.assertIn('invoke i64 @"handle"({i8*}', main_ir)
+        self.assertNotIn('__cy_exc_state', main_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_top_level_variant_raw_callable_storage_is_opaque_data(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def make_values() -> variant[tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]], int64]:
+                        return ({0: (((fail,),),)},)
+
+                    def legacy(values: variant[tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]], int64]) -> int64:
+                        raise RuntimeError
+                        return 0
+
+                    def handle(values: variant[tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]], int64]) -> int64:
+                        try:
+                            return legacy(values)
+                        except RuntimeError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        return handle(make_values())
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        make_ir = ir_function(ir, "make_values")
+        legacy_ir = ir_function(ir, "legacy")
+        handle_ir = ir_function(ir, "handle")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define {i64, [8 x i8]} @"make_values"()', make_ir)
+        self.assertNotIn('__cy_exc_state', make_ir)
+        self.assertIn('define i64 @"legacy"({i64, [8 x i8]} %"values")', legacy_ir)
+        self.assertNotIn('__cy_exc_state', legacy_ir)
+        self.assertIn('define i64 @"handle"({i64, [8 x i8]} %"values") personality', handle_ir)
+        self.assertIn('invoke i64 @"legacy"({i64, [8 x i8]} %"values")', handle_ir)
+        self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
+        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        self.assertNotIn('legacy_call_exc_state', handle_ir)
+        self.assertIn('define i64 @"main"()', main_ir)
+        self.assertIn('invoke {i64, [8 x i8]} @"make_values"()', main_ir)
+        self.assertIn('invoke i64 @"handle"({i64, [8 x i8]}', main_ir)
+        self.assertNotIn('__cy_exc_state', main_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_list_tuple_dict_callable_values_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: list[tuple[dict[int64, callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def handle_tuple(value: tuple[dict[int64, callable[[int64], int64]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return value[0][0](1)
+                        except BaseException:
+                            return 41
+                        return 0
+
+                    def main() -> int64:
+                        values: list[tuple[dict[int64, callable[[int64], int64]]]] = [({0: fail},)]
+                        return handle(values) + handle_tuple(values[0])
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle", "handle_tuple"):
+            fn_ir = ir_function(ir, name)
+            self.assertIn(f'define i64 @"{name}"(', fn_ir)
+            self.assertIn(' personality ', fn_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+            self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 81)
+
+    def test_zero_cost_catch_body_dict_list_dict_callable_values_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, list[dict[int64, callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def handle_list(values: list[dict[int64, callable[[int64], int64]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0](1)
+                        except BaseException:
+                            return 41
+                        return 0
+
+                    def handle_loop(values: dict[int64, list[dict[int64, callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for inner in values[0]:
+                                    return inner[0](1)
+                                return 0
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def handle_saved_iter(values: dict[int64, list[dict[int64, callable[[int64], int64]]]]) -> int64:
+                        it = iter(values[0])
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for inner in it:
+                                    return inner[0](1)
+                                return 0
+                        except BaseException:
+                            return 43
+                        return 0
+
+                    def handle_reassigned(values: dict[int64, list[dict[int64, callable[[int64], int64]]]]) -> int64:
+                        selected: list[dict[int64, callable[[int64], int64]]] = []
+                        inner: dict[int64, callable[[int64], int64]] = {}
+                        selected = values[0]
+                        inner = selected[0]
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return inner[0](1)
+                        except BaseException:
+                            return 44
+                        return 0
+
+                    def handle_rebound_iter(values: dict[int64, list[dict[int64, callable[[int64], int64]]]]) -> int64:
+                        empty: list[dict[int64, callable[[int64], int64]]] = []
+                        it = iter(empty)
+                        it = iter(values[0])
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for inner in it:
+                                    return inner[0](1)
+                                return 0
+                        except BaseException:
+                            return 45
+                        return 0
+
+                    def main() -> int64:
+                        values: dict[int64, list[dict[int64, callable[[int64], int64]]]] = {0: [{0: fail}]}
+                        return handle(values) + handle_list(values[0]) + handle_loop(values) + handle_saved_iter(values) + handle_reassigned(values) + handle_rebound_iter(values)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle", "handle_list", "handle_loop", "handle_saved_iter", "handle_reassigned", "handle_rebound_iter"):
+            fn_ir = ir_function(ir, name)
+            self.assertIn(f'define i64 @"{name}"(i8* %"values") personality', fn_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+            self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 255)
+
+    def test_zero_cost_catch_body_list_dict_tuple_container_callable_values_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle_tuple_list(values: list[dict[int64, tuple[list[callable[[int64], int64]]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def handle_tuple_dict(values: list[dict[int64, tuple[dict[int64, callable[[int64], int64]]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0][0](1)
+                        except BaseException:
+                            return 41
+                        return 0
+
+                    def main() -> int64:
+                        values_list: list[dict[int64, tuple[list[callable[[int64], int64]]]]] = [{0: ([fail],)}]
+                        values_dict: list[dict[int64, tuple[dict[int64, callable[[int64], int64]]]]] = [{0: ({0: fail},)}]
+                        return handle_tuple_list(values_list) + handle_tuple_dict(values_dict)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle_tuple_list", "handle_tuple_dict"):
+            fn_ir = ir_function(ir, name)
+            self.assertIn(f'define i64 @"{name}"(i8* %"values") personality', fn_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+            self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
+            self.assertNotIn('legacy_callable_exc_state', fn_ir)
+        self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+        self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 81)
+
+    def test_zero_cost_catch_body_dict_deep_callable_list_values_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, list[list[callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[1][0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def handle_values_loop(values: dict[int64, list[list[callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for mid in values.values():
+                                    for funcs in mid:
+                                        return funcs[0](1)
+                                return 0
+                        except BaseException:
+                            return 41
+                        return 0
+
+                    def handle_saved_values_iter(values: dict[int64, list[list[callable[[int64], int64]]]]) -> int64:
+                        it = iter(values.values())
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for mid in it:
+                                    for funcs in mid:
+                                        return funcs[0](1)
+                                return 0
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def handle_items_loop(values: dict[int64, list[list[callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for key, mid in values.items():
+                                    for funcs in mid:
+                                        return funcs[0](key)
+                                return 0
+                        except BaseException:
+                            return 43
+                        return 0
+
+                    def main() -> int64:
+                        values: dict[int64, list[list[callable[[int64], int64]]]] = {1: [[fail]]}
+                        return handle(values) + handle_values_loop(values) + handle_saved_values_iter(values) + handle_items_loop(values)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        expected_invoke_args = {
+            "handle": "i64 1",
+            "handle_values_loop": "i64 1",
+            "handle_saved_values_iter": "i64 1",
+        }
+        for name in ("handle", "handle_values_loop", "handle_saved_values_iter", "handle_items_loop"):
+            fn_ir = ir_function(ir, name)
+            self.assertIn(f'define i64 @"{name}"(i8* %"values") personality', fn_ir)
+            if name == "handle_items_loop":
+                self.assertRegex(
+                    fn_ir,
+                    r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"load\d+"\)',
+                )
+            else:
+                self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 166)
+
+    def test_zero_cost_catch_body_dict_nested_dict_callable_list_values_use_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, dict[int64, list[callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[1][2][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def handle_values_loop(values: dict[int64, dict[int64, list[callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for inner in values.values():
+                                    return inner[2][0](1)
+                                return 0
+                        except BaseException:
+                            return 41
+                        return 0
+
+                    def handle_saved_values_iter(values: dict[int64, dict[int64, list[callable[[int64], int64]]]]) -> int64:
+                        it = iter(values.values())
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for inner in it:
+                                    return inner[2][0](1)
+                                return 0
+                        except BaseException:
+                            return 42
+                        return 0
+
+                    def handle_items_loop(values: dict[int64, dict[int64, list[callable[[int64], int64]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                for key, inner in values.items():
+                                    return inner[2][0](key)
+                                return 0
+                        except BaseException:
+                            return 43
+                        return 0
+
+                    def main() -> int64:
+                        values: dict[int64, dict[int64, list[callable[[int64], int64]]]] = {1: {2: [fail]}}
+                        return handle(values) + handle_values_loop(values) + handle_saved_values_iter(values) + handle_items_loop(values)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        for name in ("handle", "handle_values_loop", "handle_saved_values_iter", "handle_items_loop"):
+            fn_ir = ir_function(ir, name)
+            self.assertIn(f'define i64 @"{name}"(i8* %"values") personality', fn_ir)
+            if name == "handle_items_loop":
+                self.assertRegex(
+                    fn_ir,
+                    r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"load\d+"\)',
+                )
+            else:
+                self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
+            self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
+            self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
+            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('call_exc_flag', fn_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 166)
 
     def test_zero_cost_catch_body_callable_list_element_alias_call_unwinds_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -11555,7 +13318,7 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy")
             run_ir = ir_function(ir, "run")
             main_ir = ir_function(ir, "main")
-            self.assertIn('define i64 @"legacy"(i8* %"values") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', legacy_ir)
             self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"run"() personality', run_ir)
@@ -11615,7 +13378,7 @@ class CodegenEHTests(unittest.TestCase):
 
             legacy_ir = ir_function(ir, "legacy")
             run_ir = ir_function(ir, "run")
-            self.assertIn('define i64 @"legacy"(i8* %"values") personality', legacy_ir)
+            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', legacy_ir)
             self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"run"(i1 %"flag") personality', run_ir)
@@ -12253,7 +14016,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"', actual_ir)
             self.assertNotIn('__cy_exc_state', actual_ir)
             self.assertIn('define i64 @"call"(i64 %"t") personality', call_ir)
-            self.assertIn('invoke i64 @"A__version__iface_', call_ir)
+            self.assertIn('invoke i64 %"type_object_static_call_fn"', call_ir)
+            self.assertIn('unwind label %"zero_try_landing"', call_ir)
+            self.assertNotIn("type_object_static_case", call_ir)
             self.assertNotIn('legacy_call_exc_state', call_ir)
             self.assertNotIn('legacy_call_exception:', call_ir)
             self.assertNotIn('__cy_exc_state', call_ir)
@@ -12288,16 +14053,19 @@ class CodegenEHTests(unittest.TestCase):
                             raise ValueError
                             return 0
 
-                    def call(t: type[Versioned]) -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def call(t: type[Versioned], force: callable[[], int64]) -> int64:
                         try:
+                            force()
                             return t.version()
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
 
                     def main() -> int64:
                         t: type[Versioned] = A
-                        return call(t)
+                        return call(t, ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -12306,7 +14074,8 @@ class CodegenEHTests(unittest.TestCase):
             call_ir = ir_function(ir, "call")
             self.assertIn('define i64 @"A__version"()', actual_ir)
             self.assertNotIn("__cy_exc_state", actual_ir)
-            self.assertIn('define i64 @"call"(i64 %"t", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state") personality', call_ir)
+            self.assertIn('define i64 @"call"', call_ir)
+            self.assertIn("__cy_exc_state", call_ir)
             self.assertIn("type_object_static_case", call_ir)
             self.assertIn('invoke i64 @"A__version', call_ir)
             self.assertIn("clean_call_exception_landing", call_ir)
@@ -12364,6 +14133,56 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('{i64 (i8*, i64)*, i8*} %"f"', actual_ir)
             self.assertIn('to i64 ({i64 (i8*, i64)*, i8*})*', call_ir)
             self.assertIn('call i64 %"type_object_static_call_fn"({i64 (i8*, i64)*, i8*} %"function_ptr', call_ir)
+            self.assertNotIn("__cy_exc_state", call_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_type_object_static_tuple_callable_param_uses_clean_table_call(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Runner:
+                        @staticmethod
+                        @interface
+                        def run(funcs: tuple[callable[[int64], int64]]) -> int64: ...
+
+                    class A:
+                        @staticmethod
+                        def run(funcs: tuple[callable[[int64], int64]]) -> int64:
+                            return 42
+
+                    def call(t: type[Runner]) -> int64:
+                        return t.run((inc,))
+
+                    def main() -> int64:
+                        t: type[Runner] = A
+                        return call(t)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            call_ir = ir_function(ir, "call")
+            actual_ir = ir_function(ir, "A__run")
+            self.assertIn("type_object_static_call_fn", call_ir)
+            self.assertNotIn("type_object_static_case", call_ir)
+            self.assertIn('{{i64 (i8*, i64)*, i8*}} %"funcs"', actual_ir)
+            self.assertIn('to i64 ({{i64 (i8*, i64)*, i8*}})*', call_ir)
+            self.assertRegex(
+                call_ir,
+                r'call i64 %"type_object_static_call_fn"\(\{\{i64 \(i8\*, i64\)\*, i8\*\}\} %"[^"]+"\)',
+            )
             self.assertNotIn("__cy_exc_state", call_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -12900,7 +14719,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_interface_type_object_constructor_fallback_with_owned_list_arg_cleans_case_local_normal_path(self):
+    def test_interface_type_object_constructor_table_call_with_owned_list_arg_cleans_normal_path(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -12952,23 +14771,28 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
 
             make_ir = ir_function(ir, "make")
-            self.assertIn("interface_type_ctor_case0:", make_ir)
-            self.assertIn("interface_type_ctor_case1:", make_ir)
-            self.assertNotIn("type_object_ctor_box_fn", make_ir)
+            self.assertIn("type_object_ctor_box_fn", make_ir)
+            self.assertNotIn("interface_type_ctor_case0:", make_ir)
+            self.assertNotIn("interface_type_ctor_case1:", make_ir)
+            self.assertIn('invoke void %"type_object_ctor_box_fn"', make_ir)
+            self.assertIn('unwind label %"function_cleanup_landing"', make_ir)
             self.assertIn("list_temp_cleanup_addr", make_ir)
             self.assertIn('call void @"cy_list_free"', make_ir)
-            merge_to_case = make_ir[
-                make_ir.index("interface_type_ctor_merge:"):
-                make_ir.index("interface_type_ctor_case0:")
-            ]
-            self.assertNotIn('call void @"cy_list_free"', merge_to_case)
+            self.assertRegex(
+                make_ir,
+                r'interface_type_ctor_table_call\d+_done:\n'
+                r'  %"interface_type_ctor_table_call\d+" = load \{i64, \[8 x i8\]\}, '
+                r'\{i64, \[8 x i8\]\}\* %"interface_type_ctor_table_call\d+_slot"\n'
+                r'  %"list_cleanup\d+" = load i8\*, i8\*\* %"list_temp_cleanup_addr\d+"\n'
+                r'  call void @"cy_list_free"',
+            )
             self.assertNotIn("__cy_exc_state", make_ir)
             self.assertNotIn("call_exc_flag", make_ir)
             llvm.parse_assembly(ir).verify()
 
         self.assertEqual(result.returncode, 7)
 
-    def test_interface_type_object_constructor_fallback_with_owned_list_arg_cleans_case_local_unwind_path(self):
+    def test_interface_type_object_constructor_table_call_with_owned_list_arg_cleans_unwind_path(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -13023,24 +14847,21 @@ class CodegenEHTests(unittest.TestCase):
 
             make_ir = ir_function(ir, "make")
             main_ir = ir_function(ir, "main")
-            self.assertIn("interface_type_ctor_case0:", make_ir)
-            self.assertIn("interface_type_ctor_case1:", make_ir)
+            self.assertIn("type_object_ctor_box_fn", make_ir)
+            self.assertNotIn("interface_type_ctor_case0:", make_ir)
+            self.assertNotIn("interface_type_ctor_case1:", make_ir)
             self.assertIn("function_cleanup_landing:", make_ir)
-            self.assertIn("function_cleanup_landing_1:", make_ir)
             self.assertIn("list_temp_cleanup_addr", make_ir)
             self.assertIn('call void @"cy_list_free"', make_ir)
+            cleanup_start = make_ir.index("function_cleanup_landing:")
             cleanup_0 = make_ir[
-                make_ir.index("function_cleanup_landing:"):
-                make_ir.index("invoke_normal:")
-            ]
-            cleanup_1 = make_ir[
-                make_ir.index("function_cleanup_landing_1:"):
-                make_ir.index("invoke_normal_1:")
+                cleanup_start:
+                make_ir.index("_done:", cleanup_start)
             ]
             self.assertIn('call void @"cy_list_free"', cleanup_0)
-            self.assertIn('call void @"cy_list_free"', cleanup_1)
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_0)
-            self.assertIn('resume {i8*, i32} %"function_cleanup_landing_1_lp"', cleanup_1)
+            self.assertIn('invoke void %"type_object_ctor_box_fn"', make_ir)
+            self.assertIn('unwind label %"function_cleanup_landing"', make_ir)
             self.assertIn('invoke {i64, [8 x i8]} @"make"', main_ir)
             self.assertIn("zero_try_catch_0_ValueError:", main_ir)
             self.assertNotIn("__cy_exc_state", make_ir)
@@ -13100,7 +14921,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 7)
 
-    def test_type_object_static_call_with_owned_list_arg_and_unwind_uses_cleanup_dispatch(self):
+    def test_type_object_static_table_call_with_owned_list_arg_and_unwind_uses_cleanup_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -13137,9 +14958,10 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
 
             run_ir = ir_function(ir, "run")
-            self.assertNotIn("type_object_static_call_fn", run_ir)
-            self.assertIn("type_object_static_case", run_ir)
-            self.assertIn('invoke i64 @"Box__count__iface_', run_ir)
+            self.assertIn("type_object_static_call_fn", run_ir)
+            self.assertNotIn("type_object_static_case", run_ir)
+            self.assertIn('invoke i64 %"type_object_static_call_fn"', run_ir)
+            self.assertIn('unwind label %"call_exception_cleanup"', run_ir)
             self.assertIn("list_temp_cleanup_addr", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
@@ -13185,9 +15007,9 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
 
             run_ir = ir_function(ir, "run")
-            self.assertNotIn("type_object_static_call_fn", run_ir)
-            self.assertIn("type_object_static_case", run_ir)
-            self.assertIn('invoke i64 @"Box__count__iface_', run_ir)
+            self.assertIn("type_object_static_call_fn", run_ir)
+            self.assertNotIn("type_object_static_case", run_ir)
+            self.assertIn('call i64 %"type_object_static_call_fn"', run_ir)
             self.assertIn("list_temp_cleanup_addr", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertNotIn("__cy_exc_state", run_ir)
@@ -13238,9 +15060,9 @@ class CodegenEHTests(unittest.TestCase):
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
             self.assertIn('define i64 @"apply"', apply_ir)
-            self.assertNotIn("type_object_static_call_fn", apply_ir)
-            self.assertIn("type_object_static_case", apply_ir)
-            self.assertIn('invoke i64 @"Box__count__iface_', apply_ir)
+            self.assertIn("type_object_static_call_fn", apply_ir)
+            self.assertNotIn("type_object_static_case", apply_ir)
+            self.assertIn('invoke i64 %"type_object_static_call_fn"', apply_ir)
             self.assertIn('unwind label %"function_cleanup_landing"', apply_ir)
             self.assertIn("function_cleanup_landing:", apply_ir)
             self.assertIn("list_temp_cleanup_addr", apply_ir)
@@ -13304,6 +15126,59 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("to void (i64*, i8*, i64, {i64 (i8*, i64)*, i8*})*", make_ir)
             self.assertIn('call void %"type_object_ctor_box_fn"', make_ir)
             self.assertIn("__cy_type_object_constructor_box_", ir)
+            self.assertNotIn("__cy_exc_state", make_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_type_object_constructor_tuple_callable_param_uses_clean_table_call(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Speaker:
+                        @interface
+                        def speak(self) -> int64: ...
+
+                    class Dog:
+                        funcs: tuple[callable[[int64], int64]]
+
+                        def __init__(self, funcs: tuple[callable[[int64], int64]]):
+                            self.funcs = funcs
+
+                        def speak(self) -> int64:
+                            return self.funcs[0](41)
+
+                    def make(t: type[Speaker]) -> variant[Dog]:
+                        return t((inc,))
+
+                    def main() -> int64:
+                        t: type[Speaker] = Dog
+                        value = make(t)
+                        if isinstance(value, Dog):
+                            return value.speak()
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            make_ir = ir_function(ir, "make")
+            init_ir = ir_function(ir, "Dog____init__")
+            self.assertIn("type_object_ctor_box_fn", make_ir)
+            self.assertNotIn("interface_type_ctor_case", make_ir)
+            self.assertIn('{{i64 (i8*, i64)*, i8*}} %"funcs"', init_ir)
+            self.assertIn("to void (i64*, i8*, i64, {{i64 (i8*, i64)*, i8*}})*", make_ir)
+            self.assertIn('call void %"type_object_ctor_box_fn"', make_ir)
             self.assertNotIn("__cy_exc_state", make_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -13384,19 +15259,22 @@ class CodegenEHTests(unittest.TestCase):
                         def speak(self) -> int64:
                             return 0
 
-                    def call(t: type[Speaker]) -> int64:
-                        funcs: list[list[tuple[callable[[], int64], callable[[], int64]]]] = [[(ok, ok)]]
+                    def call(t: type[Speaker], force: callable[[], int64]) -> int64:
                         try:
+                            force()
                             value = t()
                             if isinstance(value, Dog):
                                 return value.speak()
                             return 0
                         except ValueError:
                             return 42
+                        except Exception as e:
+                            p = ref[ValueError].unsafe_cast(e.payload)
+                            return 0
 
                     def main() -> int64:
                         t: type[Speaker] = Dog
-                        return call(t)
+                        return call(t, ok)
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -13405,7 +15283,8 @@ class CodegenEHTests(unittest.TestCase):
             call_ir = ir_function(ir, "call")
             self.assertIn('define void @"Dog____init__"({i64}* %"self")', ctor_ir)
             self.assertNotIn("__cy_exc_state", ctor_ir)
-            self.assertIn('define i64 @"call"(i64 %"t", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', call_ir)
+            self.assertIn('define i64 @"call"', call_ir)
+            self.assertIn("__cy_exc_state", call_ir)
             self.assertIn("interface_type_ctor_case", call_ir)
             self.assertNotIn("type_object_ctor_box_fn", call_ir)
             self.assertIn('invoke void @"Dog____init__"', call_ir)
@@ -13437,16 +15316,16 @@ class CodegenEHTests(unittest.TestCase):
                     class Box:
                         value: int64
 
-                        def __init__(self, values: list[list[callable[[int64], int64]]]):
+                        def __init__(self, values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]):
                             self.value = 0
                             try:
-                                self.value = values[0][0](1)
+                                self.value = values[0][0][0][0][0][0](1)
                             finally:
                                 mark()
 
                     def main() -> int64:
                         try:
-                            item = Box([[fail]])
+                            item = Box({0: ({0: (((fail,),),)},)})
                             return item.value
                         except BaseException:
                             return 42
@@ -13470,9 +15349,9 @@ class CodegenEHTests(unittest.TestCase):
                             self.value = value
 
                         def __assign__(self, other: cref[Box]):
-                            values: list[list[callable[[int64], int64]]] = [[fail]]
+                            values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]] = {0: ({0: (((fail,),),)},)}
                             try:
-                                self.value = values[0][0](other.value)
+                                self.value = values[0][0][0][0][0][0](other.value)
                             finally:
                                 mark()
 
@@ -13499,13 +15378,19 @@ class CodegenEHTests(unittest.TestCase):
                     ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
                     callee_ir = ir_function(ir, callee)
                     main_ir = ir_function(ir, "main")
-                    self.assertIn('__cy_exc_state', callee_ir)
                     self.assertIn('define i64 @"main"() personality', main_ir)
-                    self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', main_ir)
                     self.assertIn(invoke_fragment, main_ir)
-                    self.assertIn('%"legacy_call_exc_flag', main_ir)
-                    self.assertIn('legacy_call_exception:', main_ir)
-                    self.assertIn('invoke void @"cy_throw"', main_ir)
+                    if name == "assign":
+                        self.assertIn('define void @"Box____assign__"({i64}* %"self", {i64}* %"other") personality', callee_ir)
+                    else:
+                        self.assertIn('define void @"Box____init__"({i64}* %"self", i8* %"values") personality', callee_ir)
+                    self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', callee_ir)
+                    self.assertIn('legacy_call_exception:', callee_ir)
+                    self.assertIn('invoke void @"cy_throw"', callee_ir)
+                    self.assertNotIn('__cy_exc_state', callee_ir)
+                    self.assertNotIn('%"legacy_call_exc_state"', main_ir)
+                    self.assertNotIn('%"legacy_call_exc_flag', main_ir)
+                    self.assertNotIn('legacy_call_exception:', main_ir)
                     self.assertNotIn('__cy_exc_state', main_ir)
                     llvm.parse_assembly(ir).verify()
 
@@ -13529,7 +15414,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: list[list[callable[[int64], int64]]]) -> int64:
+                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         raise RuntimeError("boom")
                         return 0
 
@@ -13543,7 +15428,7 @@ class CodegenEHTests(unittest.TestCase):
 
                         def __init__(self):
                             self.item = Tracked()
-                            legacy([[fail]])
+                            legacy({0: ({0: (((fail,),),)},)})
 
                     def handled() -> int64:
                         try:
@@ -13561,12 +15446,13 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir_function(ir, "handled")
             ctor_ir = ir_function(ir, "Box____init__")
             legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('define void @"Box____init__"', ctor_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', ctor_ir)
             self.assertIn('invoke i64 @"legacy"', ctor_ir)
-            self.assertIn('legacy_call_exception:', ctor_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', ctor_ir)
+            self.assertNotIn('legacy_call_exception:', ctor_ir)
             self.assertIn('call void @"Tracked____del__"', ctor_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertNotIn("__cy_exc_state", handled_ir)
@@ -13589,7 +15475,7 @@ class CodegenEHTests(unittest.TestCase):
             dep_path = os.path.join(tmpdir, "dep.cy")
             with open(dep_path, "w") as f:
                 f.write(textwrap.dedent("""
-                    def legacy(values: list[list[callable[[int64], int64]]]) -> int64:
+                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         raise RuntimeError
                         return 1
                 """).lstrip())
@@ -13601,7 +15487,7 @@ class CodegenEHTests(unittest.TestCase):
 
                     def main() -> int64:
                         try:
-                            return legacy([])
+                            return legacy({})
                         except BaseException:
                             return 42
                 """).lstrip())
@@ -13610,13 +15496,13 @@ class CodegenEHTests(unittest.TestCase):
 
             legacy_ir = ir_function(ir, "dep__legacy")
             main_ir = ir_function(ir, "main")
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define i64 @"dep__legacy"(i8* %"values")', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', main_ir)
             self.assertIn('invoke i64 @"dep__legacy"', main_ir)
-            self.assertIn('%"legacy_call_exc_flag', main_ir)
-            self.assertIn('legacy_call_exception:', main_ir)
-            self.assertIn('invoke void @"cy_throw"', main_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', main_ir)
+            self.assertNotIn('%"legacy_call_exc_flag', main_ir)
+            self.assertNotIn('legacy_call_exception:', main_ir)
             self.assertNotIn('__cy_exc_state', main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -13647,9 +15533,9 @@ class CodegenEHTests(unittest.TestCase):
 
                         def __init__(self):
                             self.value = 0
-                            values: list[list[callable[[int64], int64]]] = [[fail]]
+                            values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]] = {0: ({0: (((fail,),),)},)}
                             try:
-                                self.value = values[0][0](1)
+                                self.value = values[0][0][0][0][0][0](1)
                             finally:
                                 mark()
 
@@ -13666,14 +15552,17 @@ class CodegenEHTests(unittest.TestCase):
 
             ctor_ir = ir_function(ir, "Box____init__")
             main_ir = ir_function(ir, "main")
-            self.assertIn('__cy_exc_state', ctor_ir)
+            self.assertIn('define void @"Box____init__"({i64}* %"self") personality', ctor_ir)
+            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', ctor_ir)
+            self.assertIn('legacy_call_exception:', ctor_ir)
+            self.assertIn('invoke void @"cy_throw"', ctor_ir)
+            self.assertNotIn('__cy_exc_state', ctor_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', main_ir)
             self.assertIn('invoke void @"Box____init__"', main_ir)
             self.assertIn('unwind label %"array_ctor_cleanup_landing', main_ir)
             self.assertIn('array_ctor_cleanup_landing:', main_ir)
-            self.assertIn('legacy_call_exception:', main_ir)
-            self.assertIn('invoke void @"cy_throw"', main_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', main_ir)
+            self.assertNotIn('legacy_call_exception:', main_ir)
             self.assertNotIn('__cy_exc_state', main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -13708,9 +15597,9 @@ class CodegenEHTests(unittest.TestCase):
                             global should_fail
                             self.value = 0
                             if should_fail:
-                                values: list[list[callable[[int64], int64]]] = [[fail]]
+                                values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]] = {0: ({0: (((fail,),),)},)}
                                 try:
-                                    self.value = values[0][0](1)
+                                    self.value = values[0][0][0][0][0][0](1)
                                 finally:
                                     mark()
 
@@ -13729,19 +15618,22 @@ class CodegenEHTests(unittest.TestCase):
 
             ctor_ir = ir_function(ir, "Box____init__")
             main_ir = ir_function(ir, "main")
-            self.assertIn('__cy_exc_state', ctor_ir)
+            self.assertIn('define void @"Box____init__"({i64}* %"self") personality', ctor_ir)
+            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', ctor_ir)
+            self.assertIn('legacy_call_exception:', ctor_ir)
+            self.assertIn('invoke void @"cy_throw"', ctor_ir)
+            self.assertNotIn('__cy_exc_state', ctor_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', main_ir)
             self.assertIn('invoke void @"Box____init__"', main_ir)
             self.assertIn('unwind label %"array_ctor_cleanup_landing', main_ir)
             self.assertIn('array_ctor_cleanup_landing:', main_ir)
             self.assertIn('array_ctor_cleanup_landing_1:', main_ir)
-            self.assertIn('legacy_call_exception_1:', main_ir)
-            self.assertIn('invoke void @"cy_throw"', main_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', main_ir)
+            self.assertNotIn('legacy_call_exception:', main_ir)
             self.assertNotIn('__cy_exc_state', main_ir)
             cleanup_start = main_ir.index('array_ctor_cleanup_landing_1:')
-            cleanup_end = main_ir.index('legacy_call_exception_1:', cleanup_start)
+            cleanup_end = main_ir.index('zero_try_0_catch_cleanup_landing:', cleanup_start)
             placement_cleanup_ir = main_ir[cleanup_start:cleanup_end]
             self.assertNotIn("new_array_ctor_failed_ptr", placement_cleanup_ir)
             llvm.parse_assembly(ir).verify()
@@ -23891,7 +25783,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: list[list[callable[[int64], int64]]]) -> int64:
+                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         return 41
 
                     class OldError(Exception):
@@ -23910,7 +25802,7 @@ class CodegenEHTests(unittest.TestCase):
                             try:
                                 raise OldError
                             except OldError:
-                                raise Replacement(legacy([[fail]]))
+                                raise Replacement(legacy({0: ({0: (((fail,),),)},)}))
                         except Replacement as e:
                             return marker * 100 + e.code
                         return 0
@@ -23923,11 +25815,12 @@ class CodegenEHTests(unittest.TestCase):
 
             handled_ir = ir_function(ir, "handled")
             legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', handled_ir)
             self.assertIn('invoke i64 @"legacy"', handled_ir)
-            self.assertIn('legacy_call_exception:', handled_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
+            self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertIn('invoke void @"Replacement____init__"', handled_ir)
             self.assertIn('call void @"OldError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
@@ -23956,7 +25849,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: list[list[callable[[int64], int64]]]) -> int64:
+                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         raise RuntimeError("boom")
                         return 0
 
@@ -23976,7 +25869,7 @@ class CodegenEHTests(unittest.TestCase):
                             try:
                                 raise OldError
                             except OldError:
-                                raise Replacement(legacy([[fail]]))
+                                raise Replacement(legacy({0: ({0: (((fail,),),)},)}))
                         except RuntimeError as err:
                             return marker * 100 + len(err.message)
                         except Replacement:
@@ -23991,11 +25884,12 @@ class CodegenEHTests(unittest.TestCase):
 
             handled_ir = ir_function(ir, "handled")
             legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', handled_ir)
             self.assertIn('invoke i64 @"legacy"', handled_ir)
-            self.assertIn('legacy_call_exception:', handled_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
+            self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertIn('call void @"OldError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
@@ -24748,7 +26642,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: list[list[callable[[int64], int64]]]) -> str:
+                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> str:
                         return "boom"
 
                     class MyError(Exception):
@@ -24761,7 +26655,7 @@ class CodegenEHTests(unittest.TestCase):
                             try:
                                 raise MyError
                             except MyError:
-                                raise RuntimeError(legacy([[fail]]))
+                                raise RuntimeError(legacy({0: ({0: (((fail,),),)},)}))
                         except RuntimeError as err:
                             return marker * 100 + len(err.message)
                         return 0
@@ -24774,11 +26668,12 @@ class CodegenEHTests(unittest.TestCase):
 
             handled_ir = ir_function(ir, "handled")
             legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define {i8*, i64} @"legacy"(i8* %"values")', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', handled_ir)
             self.assertIn('invoke {i8*, i64} @"legacy"', handled_ir)
-            self.assertIn('legacy_call_exception:', handled_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
+            self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
@@ -24851,7 +26746,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: list[list[callable[[int64], int64]]]) -> int64:
+                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         raise RuntimeError("boom")
                         return 0
 
@@ -24865,7 +26760,7 @@ class CodegenEHTests(unittest.TestCase):
                             try:
                                 raise MyError
                             except MyError:
-                                legacy([[fail]])
+                                legacy({0: ({0: (((fail,),),)},)})
                         except RuntimeError as err:
                             return marker * 100 + len(err.message)
                         return 0
@@ -24878,11 +26773,12 @@ class CodegenEHTests(unittest.TestCase):
 
             handled_ir = ir_function(ir, "handled")
             legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', handled_ir)
             self.assertIn('invoke i64 @"legacy"', handled_ir)
-            self.assertIn('legacy_call_exception:', handled_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
+            self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
@@ -24910,7 +26806,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: list[list[callable[[int64], int64]]]) -> int64:
+                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         raise RuntimeError("boom")
                         return 0
 
@@ -24923,7 +26819,7 @@ class CodegenEHTests(unittest.TestCase):
                         try:
                             raise MyError
                         except MyError:
-                            legacy([[fail]])
+                            legacy({0: ({0: (((fail,),),)},)})
                         return 0
 
                     def main() -> int64:
@@ -24939,11 +26835,12 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir_function(ir, "handled")
             main_ir = ir_function(ir, "main")
             legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', handled_ir)
             self.assertIn('invoke i64 @"legacy"', handled_ir)
-            self.assertIn('legacy_call_exception:', handled_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
+            self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('resume {i8*, i32}', handled_ir)
@@ -24975,7 +26872,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: list[list[callable[[int64], int64]]]) -> int64:
+                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         return 7
 
                     class MyError(Exception):
@@ -24987,7 +26884,7 @@ class CodegenEHTests(unittest.TestCase):
                         try:
                             raise MyError
                         except MyError:
-                            legacy([[fail]])
+                            legacy({0: ({0: (((fail,),),)},)})
                         return marker
 
                     def main() -> int64:
@@ -24998,11 +26895,13 @@ class CodegenEHTests(unittest.TestCase):
 
             handled_ir = ir_function(ir, "handled")
             legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', handled_ir)
             self.assertIn('invoke i64 @"legacy"', handled_ir)
-            self.assertIn('legacy_call_no_exception:', handled_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
+            self.assertNotIn('legacy_call_exception:', handled_ir)
+            self.assertNotIn('legacy_call_no_exception:', handled_ir)
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertNotIn("__cy_exc_state", handled_ir)
@@ -25030,7 +26929,7 @@ class CodegenEHTests(unittest.TestCase):
                         return x
 
                     class Box:
-                        def legacy(self, values: list[list[callable[[int64], int64]]]) -> int64:
+                        def legacy(self, values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                             raise RuntimeError("boom")
                             return 0
 
@@ -25045,7 +26944,7 @@ class CodegenEHTests(unittest.TestCase):
                             try:
                                 raise MyError
                             except MyError:
-                                box.legacy([[fail]])
+                                box.legacy({0: ({0: (((fail,),),)},)})
                         except RuntimeError as err:
                             return marker * 100 + len(err.message)
                         return 0
@@ -25058,11 +26957,12 @@ class CodegenEHTests(unittest.TestCase):
 
             handled_ir = ir_function(ir, "handled")
             legacy_ir = ir_function(ir, "Box__legacy")
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define i64 @"Box__legacy"({i64}* %"self", i8* %"values")', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', handled_ir)
             self.assertIn('invoke i64 @"Box__legacy"', handled_ir)
-            self.assertIn('legacy_call_exception:', handled_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
+            self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
@@ -33597,7 +35497,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: list[list[callable[[int64], int64]]]) -> str:
+                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> str:
                         raise RuntimeError("boom")
                         return "bad"
 
@@ -33606,7 +35506,7 @@ class CodegenEHTests(unittest.TestCase):
 
                         def __init__(self):
                             self.item = 1
-                            raise ValueError(legacy([[fail]]))
+                            raise ValueError(legacy({0: ({0: (((fail,),),)},)}))
 
                     def handled() -> int64:
                         try:
@@ -33628,12 +35528,13 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir_function(ir, "handled")
             ctor_ir = ir_function(ir, "MyError____init__")
             legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define {i8*, i64} @"legacy"(i8* %"values")', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('define void @"MyError____init__"({i64}* %"self") personality', ctor_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', ctor_ir)
             self.assertIn('invoke {i8*, i64} @"legacy"', ctor_ir)
-            self.assertIn('legacy_call_exception:', ctor_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', ctor_ir)
+            self.assertNotIn('legacy_call_exception:', ctor_ir)
             self.assertIn('function_cleanup_landing:', ctor_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
@@ -33663,7 +35564,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: list[list[callable[[int64], int64]]]) -> int64:
+                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         raise RuntimeError("boom")
                         return 0
 
@@ -33677,7 +35578,7 @@ class CodegenEHTests(unittest.TestCase):
 
                         def __init__(self):
                             self.item = Tracked()
-                            legacy([[fail]])
+                            legacy({0: ({0: (((fail,),),)},)})
 
                     def handled() -> int64:
                         try:
@@ -33697,12 +35598,13 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir_function(ir, "handled")
             ctor_ir = ir_function(ir, "MyError____init__")
             legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
+            self.assertNotIn('__cy_exc_state', legacy_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('define void @"MyError____init__"', ctor_ir)
-            self.assertIn('%"legacy_call_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', ctor_ir)
             self.assertIn('invoke i64 @"legacy"', ctor_ir)
-            self.assertIn('legacy_call_exception:', ctor_ir)
+            self.assertNotIn('%"legacy_call_exc_state"', ctor_ir)
+            self.assertNotIn('legacy_call_exception:', ctor_ir)
             self.assertIn('function_cleanup_landing:', ctor_ir)
             self.assertIn('call void @"Tracked____del__"', ctor_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)

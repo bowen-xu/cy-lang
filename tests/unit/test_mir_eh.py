@@ -1059,8 +1059,17 @@ class MirEHModelTests(unittest.TestCase):
             def _list_elem_tuple_callable_abis_for_clean_signature(self, typ):
                 return ("clean",)
 
+            def _list_elem_list_elem_callable_abi_for_clean_signature(self, typ):
+                return None
+
             def _dict_value_tuple_callable_abis_for_clean_signature(self, typ):
                 return ("clean",)
+
+            def _list_elem_dict_value_callable_abi_for_clean_signature(self, typ):
+                return None
+
+            def _list_elem_dict_tuple_callable_abis_for_clean_signature(self, typ):
+                return None
 
             def _tuple_type_callable_abis_for_clean_signature(self, typ):
                 return ("clean",)
@@ -1715,6 +1724,9 @@ class MirEHModelTests(unittest.TestCase):
             def _list_elem_tuple_callable_abis_for_clean_signature(self, typ):
                 return None
 
+            def _list_elem_list_elem_callable_abi_for_clean_signature(self, typ):
+                return None
+
         lowerer = Lowerer()
         clean_result = MirVar("%clean_result", type=list_type)
         mixed_result = MirVar("%mixed_result", type=list_type)
@@ -1760,6 +1772,118 @@ class MirEHModelTests(unittest.TestCase):
 
             def _zero_cost_function_cleanup_unwind_label(self):
                 return None
+
+            def _call_site_should_use_explicit_exception_abi(self, func, mangled):
+                return False
+
+        lowerer = Lowerer()
+
+        self.assertTrue(lowerer._can_emit_type_object_static_table_call(
+            call,
+            [("Impl", method)],
+            "__cy_table",
+        ))
+
+    def test_type_object_static_table_call_allows_clean_tuple_callable_params(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        tuple_type = HirTupleType(elements=[callable_type])
+        requirement = HirFunction(
+            name="run",
+            params=[HirParam("funcs", type_annotation=tuple_type)],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        method = HirFunction(
+            name="Impl__run",
+            params=[HirParam("funcs", type_annotation=tuple_type)],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+        call._type_object_static_requirement = requirement
+
+        class Lowerer(VariantLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _tuple_type_callable_abis_for_clean_signature(self, typ):
+                if isinstance(typ, HirTupleType):
+                    return tuple("clean" if isinstance(element, HirFuncType) else None for element in typ.elements)
+                return None
+
+            def _type_contains_runtime_callable_storage(self, typ):
+                if isinstance(typ, HirFuncType):
+                    return True
+                if isinstance(typ, HirTupleType):
+                    return any(self._type_contains_runtime_callable_storage(element) for element in typ.elements)
+                return False
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+            def _active_zero_cost_unwind_label(self):
+                return None
+
+            def _zero_cost_function_cleanup_unwind_label(self):
+                return None
+
+            def _call_site_should_use_explicit_exception_abi(self, func, mangled):
+                return False
+
+        lowerer = Lowerer()
+
+        self.assertTrue(lowerer._can_emit_type_object_static_table_call(
+            call,
+            [("Impl", method)],
+            "__cy_table",
+        ))
+
+    def test_type_object_static_table_call_allows_zero_cost_cleanup_invoke_boundary(self):
+        list_type = HirListType(inner=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        requirement = HirFunction(
+            name="run",
+            params=[HirParam("values", type_annotation=list_type)],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        method = HirFunction(
+            name="Impl__run",
+            params=[HirParam("values", type_annotation=list_type)],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+        call._type_object_static_requirement = requirement
+
+        class Lowerer(VariantLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _type_contains_runtime_callable_storage(self, typ):
+                return False
+
+            def _complete_call_args(self, func, args, kwargs):
+                return list(args)
+
+            def _list_elem_tuple_callable_abis_for_clean_signature(self, typ):
+                return None
+
+            def _dict_value_tuple_callable_abis_for_clean_signature(self, typ):
+                return None
+
+            def _active_zero_cost_unwind_label(self):
+                return "zero_try_landing"
+
+            def _active_zero_cost_catch_cleanup_label(self):
+                return "catch_cleanup"
+
+            def _zero_cost_function_needs_cleanup(self):
+                return True
+
+            def _type_object_static_cases_may_unwind(self, cases):
+                return True
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
 
             def _call_site_should_use_explicit_exception_abi(self, func, mangled):
                 return False
@@ -1894,6 +2018,112 @@ class MirEHModelTests(unittest.TestCase):
                 return isinstance(typ, HirFuncType)
 
             def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+        lowerer = Lowerer()
+
+        self.assertTrue(lowerer._can_emit_interface_type_object_constructor_table_call(
+            call,
+            [{"class": class_obj, "ctor": ctor}],
+            "__cy_ctor_table",
+        ))
+
+    def test_type_object_constructor_table_call_allows_clean_tuple_callable_args(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        tuple_type = HirTupleType(elements=[callable_type])
+        ctor = HirFunction(
+            name="Box__init__",
+            params=[
+                HirParam("self", type_annotation=HirUnresolvedType(name="Box")),
+                HirParam("funcs", type_annotation=tuple_type),
+            ],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.VOID),
+        )
+        class_obj = HirClass(name="Box")
+        funcs = HirTupleLiteral(elements=[])
+        funcs.resolved_type = tuple_type
+        call = HirCall(callee=HirNameRef("dispatch"), args=[funcs])
+
+        class Lowerer(VariantLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _interface_type_object_constructor_table_args(self, expr, cases):
+                return [funcs], (tuple_type,)
+
+            def _interface_type_object_constructor_cases_may_unwind(self, cases):
+                return False
+
+            def _interface_type_object_constructor_uses_owned_result(self, expr, result_type):
+                return False
+
+            def _tuple_type_callable_abis_for_clean_signature(self, typ):
+                if isinstance(typ, HirTupleType):
+                    return tuple("clean" if isinstance(element, HirFuncType) else None for element in typ.elements)
+                return None
+
+            def _type_contains_runtime_callable_storage(self, typ):
+                if isinstance(typ, HirFuncType):
+                    return True
+                if isinstance(typ, HirTupleType):
+                    return any(self._type_contains_runtime_callable_storage(element) for element in typ.elements)
+                return False
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+        lowerer = Lowerer()
+
+        self.assertTrue(lowerer._can_emit_interface_type_object_constructor_table_call(
+            call,
+            [{"class": class_obj, "ctor": ctor}],
+            "__cy_ctor_table",
+        ))
+
+    def test_type_object_constructor_table_call_allows_zero_cost_cleanup_invoke_boundary(self):
+        list_type = HirListType(inner=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        ctor = HirFunction(
+            name="Box__init__",
+            params=[
+                HirParam("self", type_annotation=HirUnresolvedType(name="Box")),
+                HirParam("values", type_annotation=list_type),
+            ],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.VOID),
+        )
+        class_obj = HirClass(name="Box")
+        values = HirListLiteral(elements=[])
+        values.resolved_type = list_type
+        call = HirCall(callee=HirNameRef("dispatch"), args=[values])
+
+        class Lowerer(VariantLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _interface_type_object_constructor_table_args(self, expr, cases):
+                return [values], (list_type,)
+
+            def _interface_type_object_constructor_cases_may_unwind(self, cases):
+                return True
+
+            def _interface_type_object_constructor_uses_owned_result(self, expr, result_type):
+                return False
+
+            def _type_contains_runtime_callable_storage(self, typ):
+                return False
+
+            def _list_elem_tuple_callable_abis_for_clean_signature(self, typ):
+                return None
+
+            def _dict_value_tuple_callable_abis_for_clean_signature(self, typ):
+                return None
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+            def _uses_zero_cost_exceptions(self):
                 return True
 
         lowerer = Lowerer()

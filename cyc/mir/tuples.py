@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from cyc.hir.nodes import (
     HirBinOp,
+    HirDictType,
     HirExpression,
     HirFuncType,
+    HirListType,
     HirLiteral,
     HirPrimitiveType,
     HirRefType,
@@ -209,6 +211,27 @@ class TupleLoweringMixin:
         tuple_elem_callable_abis = getattr(tuple_ptr, "tuple_elem_callable_abis", None)
         if tuple_elem_callable_abis is not None and index < len(tuple_elem_callable_abis):
             elem_val.callable_abi = tuple_elem_callable_abis[index]
+        tuple_elem_list_elem_callable_abis = getattr(tuple_ptr, "tuple_elem_list_elem_callable_abis", None)
+        if (
+            tuple_elem_list_elem_callable_abis is not None
+            and index < len(tuple_elem_list_elem_callable_abis)
+            and tuple_elem_list_elem_callable_abis[index] == "clean"
+        ):
+            elem_val.list_elem_callable_abi = "clean"
+        tuple_elem_tuple_elem_callable_abis = getattr(tuple_ptr, "tuple_elem_tuple_elem_callable_abis", None)
+        if (
+            tuple_elem_tuple_elem_callable_abis is not None
+            and index < len(tuple_elem_tuple_elem_callable_abis)
+            and tuple_elem_tuple_elem_callable_abis[index] is not None
+        ):
+            elem_val.tuple_elem_callable_abis = tuple_elem_tuple_elem_callable_abis[index]
+        tuple_elem_dict_value_callable_abis = getattr(tuple_ptr, "tuple_elem_dict_value_callable_abis", None)
+        if (
+            tuple_elem_dict_value_callable_abis is not None
+            and index < len(tuple_elem_dict_value_callable_abis)
+            and tuple_elem_dict_value_callable_abis[index] == "clean"
+        ):
+            self._apply_dict_container_callable_metadata(elem_val, expr.resolved_type)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=elem_val,
@@ -223,10 +246,34 @@ class TupleLoweringMixin:
         index_var, _ = self._lower_expr(expr.index)
         result_type = self._canonical_type(expr.resolved_type)
         result_callable_abi = self._dynamic_tuple_subscript_callable_abi(tuple_ptr, tuple_type, result_type)
+        result_list_elem_callable_abi = self._dynamic_tuple_subscript_list_elem_callable_abi(tuple_ptr, tuple_type, result_type)
+        result_dict_value_callable_abi = self._dynamic_tuple_subscript_dict_value_callable_abi(tuple_ptr, tuple_type, result_type)
+        result_dict_value_list_elem_callable_abi = (
+            self._dynamic_tuple_subscript_dict_value_list_elem_callable_abi(tuple_ptr, tuple_type, result_type)
+        )
+        result_dict_value_tuple_elem_callable_abis = (
+            self._dynamic_tuple_subscript_dict_value_tuple_elem_callable_abis(tuple_ptr, tuple_type, result_type)
+        )
+        result_dict_value_tuple_elem_list_elem_callable_abis = (
+            self._dynamic_tuple_subscript_dict_value_tuple_elem_list_elem_callable_abis(tuple_ptr, tuple_type, result_type)
+        )
+        result_dict_value_tuple_elem_tuple_elem_callable_abis = (
+            self._dynamic_tuple_subscript_dict_value_tuple_elem_tuple_elem_callable_abis(tuple_ptr, tuple_type, result_type)
+        )
+        result_dict_value_tuple_elem_dict_value_callable_abis = (
+            self._dynamic_tuple_subscript_dict_value_tuple_elem_dict_value_callable_abis(tuple_ptr, tuple_type, result_type)
+        )
 
         result_slot = self._current_func.new_var("tuple_dyn_result_addr")
         result_slot.type = result_type
         result_slot.callable_abi = result_callable_abi
+        result_slot.list_elem_callable_abi = result_list_elem_callable_abi
+        result_slot.dict_value_callable_abi = result_dict_value_callable_abi
+        result_slot.dict_value_list_elem_callable_abi = result_dict_value_list_elem_callable_abi
+        result_slot.dict_value_tuple_elem_callable_abis = result_dict_value_tuple_elem_callable_abis
+        result_slot.dict_value_tuple_elem_list_elem_callable_abis = result_dict_value_tuple_elem_list_elem_callable_abis
+        result_slot.dict_value_tuple_elem_tuple_elem_callable_abis = result_dict_value_tuple_elem_tuple_elem_callable_abis
+        result_slot.dict_value_tuple_elem_dict_value_callable_abis = result_dict_value_tuple_elem_dict_value_callable_abis
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
 
         merge_block = self._current_func.new_block("tuple_dyn_merge")
@@ -241,6 +288,17 @@ class TupleLoweringMixin:
             elem_val = self._current_func.new_var("tuple_dyn_value")
             elem_val.type = elem_type
             elem_val.callable_abi = getattr(elem_addr, "callable_abi", None)
+            elem_val.list_elem_callable_abi = getattr(elem_addr, "list_elem_callable_abi", None)
+            elem_val.dict_value_callable_abi = getattr(elem_addr, "dict_value_callable_abi", None)
+            elem_val.dict_value_list_elem_callable_abi = getattr(elem_addr, "dict_value_list_elem_callable_abi", None)
+            elem_val.dict_value_tuple_elem_callable_abis = getattr(elem_addr, "dict_value_tuple_elem_callable_abis", None)
+            elem_val.dict_value_tuple_elem_list_elem_callable_abis = getattr(elem_addr, "dict_value_tuple_elem_list_elem_callable_abis", None)
+            elem_val.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(elem_addr, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
+            elem_val.dict_value_tuple_elem_dict_value_callable_abis = getattr(elem_addr, "dict_value_tuple_elem_dict_value_callable_abis", None)
+            elem_val.tuple_elem_callable_abis = getattr(elem_addr, "tuple_elem_callable_abis", None)
+            elem_val.tuple_elem_list_elem_callable_abis = getattr(elem_addr, "tuple_elem_list_elem_callable_abis", None)
+            elem_val.tuple_elem_tuple_elem_callable_abis = getattr(elem_addr, "tuple_elem_tuple_elem_callable_abis", None)
+            elem_val.tuple_elem_dict_value_callable_abis = getattr(elem_addr, "tuple_elem_dict_value_callable_abis", None)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LOAD,
                 dest=elem_val,
@@ -264,6 +322,13 @@ class TupleLoweringMixin:
         result_var = self._current_func.new_var("tuple_dyn_result")
         result_var.type = result_type
         result_var.callable_abi = result_callable_abi
+        result_var.list_elem_callable_abi = result_list_elem_callable_abi
+        result_var.dict_value_callable_abi = result_dict_value_callable_abi
+        result_var.dict_value_list_elem_callable_abi = result_dict_value_list_elem_callable_abi
+        result_var.dict_value_tuple_elem_callable_abis = result_dict_value_tuple_elem_callable_abis
+        result_var.dict_value_tuple_elem_list_elem_callable_abis = result_dict_value_tuple_elem_list_elem_callable_abis
+        result_var.dict_value_tuple_elem_tuple_elem_callable_abis = result_dict_value_tuple_elem_tuple_elem_callable_abis
+        result_var.dict_value_tuple_elem_dict_value_callable_abis = result_dict_value_tuple_elem_dict_value_callable_abis
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=result_var,
@@ -286,6 +351,121 @@ class TupleLoweringMixin:
             return "clean"
         return None
 
+    def _dynamic_tuple_subscript_list_elem_callable_abi(
+        self,
+        tuple_ptr: MirVar,
+        tuple_type: HirTupleType,
+        result_type: HirType,
+    ) -> str | None:
+        result_type = self._canonical_type(result_type)
+        if not (
+            isinstance(result_type, HirListType)
+            and isinstance(self._canonical_type(result_type.inner), HirFuncType)
+        ):
+            return None
+        elem_list_abis = getattr(tuple_ptr, "tuple_elem_list_elem_callable_abis", None)
+        if elem_list_abis is None or len(elem_list_abis) < len(tuple_type.elements):
+            return None
+        if all(elem_list_abis[index] == "clean" for index in range(len(tuple_type.elements))):
+            return "clean"
+        return None
+
+    def _dynamic_tuple_subscript_dict_value_callable_abi(
+        self,
+        tuple_ptr: MirVar,
+        tuple_type: HirTupleType,
+        result_type: HirType,
+    ) -> str | None:
+        result_type = self._canonical_type(result_type)
+        if not (
+            isinstance(result_type, HirDictType)
+            and isinstance(self._canonical_type(result_type.value), HirFuncType)
+        ):
+            return None
+        elem_dict_abis = getattr(tuple_ptr, "tuple_elem_dict_value_callable_abis", None)
+        if elem_dict_abis is None or len(elem_dict_abis) < len(tuple_type.elements):
+            return None
+        if all(elem_dict_abis[index] == "clean" for index in range(len(tuple_type.elements))):
+            return "clean"
+        return None
+
+    def _tuple_dict_elements_all_clean(
+        self,
+        tuple_ptr: MirVar,
+        tuple_type: HirTupleType,
+    ) -> bool:
+        elem_dict_abis = getattr(tuple_ptr, "tuple_elem_dict_value_callable_abis", None)
+        return (
+            elem_dict_abis is not None
+            and len(elem_dict_abis) >= len(tuple_type.elements)
+            and all(elem_dict_abis[index] == "clean" for index in range(len(tuple_type.elements)))
+        )
+
+    def _dynamic_tuple_subscript_dict_value_list_elem_callable_abi(
+        self,
+        tuple_ptr: MirVar,
+        tuple_type: HirTupleType,
+        result_type: HirType,
+    ) -> str | None:
+        result_type = self._canonical_type(result_type)
+        if not isinstance(result_type, HirDictType):
+            return None
+        if not self._tuple_dict_elements_all_clean(tuple_ptr, tuple_type):
+            return None
+        return self._dict_value_list_elem_callable_abi_for_clean_signature(result_type)
+
+    def _dynamic_tuple_subscript_dict_value_tuple_elem_callable_abis(
+        self,
+        tuple_ptr: MirVar,
+        tuple_type: HirTupleType,
+        result_type: HirType,
+    ) -> tuple[str | None, ...] | None:
+        result_type = self._canonical_type(result_type)
+        if not isinstance(result_type, HirDictType):
+            return None
+        if not self._tuple_dict_elements_all_clean(tuple_ptr, tuple_type):
+            return None
+        return self._dict_value_tuple_callable_abis_for_clean_signature(result_type)
+
+    def _dynamic_tuple_subscript_dict_value_tuple_elem_list_elem_callable_abis(
+        self,
+        tuple_ptr: MirVar,
+        tuple_type: HirTupleType,
+        result_type: HirType,
+    ) -> tuple[str | None, ...] | None:
+        result_type = self._canonical_type(result_type)
+        if not isinstance(result_type, HirDictType):
+            return None
+        if not self._tuple_dict_elements_all_clean(tuple_ptr, tuple_type):
+            return None
+        return self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(result_type)
+
+    def _dynamic_tuple_subscript_dict_value_tuple_elem_tuple_elem_callable_abis(
+        self,
+        tuple_ptr: MirVar,
+        tuple_type: HirTupleType,
+        result_type: HirType,
+    ) -> tuple[tuple[str | None, ...] | None, ...] | None:
+        result_type = self._canonical_type(result_type)
+        if not isinstance(result_type, HirDictType):
+            return None
+        if not self._tuple_dict_elements_all_clean(tuple_ptr, tuple_type):
+            return None
+        return self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(result_type)
+
+    def _dynamic_tuple_subscript_dict_value_tuple_elem_dict_value_callable_abis(
+        self,
+        tuple_ptr: MirVar,
+        tuple_type: HirTupleType,
+        result_type: HirType,
+    ) -> tuple[str | None, ...] | None:
+        result_type = self._canonical_type(result_type)
+        if not isinstance(result_type, HirDictType):
+            return None
+        if not self._tuple_dict_elements_all_clean(tuple_ptr, tuple_type):
+            return None
+        return self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(result_type)
+
     def _tuple_subscript_source_addr(self, expr: HirSubscript) -> MirVar:
         narrowed = self._match_narrowed_expr_var(expr.obj)
         if narrowed is not None:
@@ -298,6 +478,9 @@ class TupleLoweringMixin:
         slot = self._current_func.new_var("tuple_subscript_tmp")
         slot.type = value_type or getattr(expr.obj, "resolved_type", None)
         slot.tuple_elem_callable_abis = getattr(value, "tuple_elem_callable_abis", None)
+        slot.tuple_elem_list_elem_callable_abis = getattr(value, "tuple_elem_list_elem_callable_abis", None)
+        slot.tuple_elem_tuple_elem_callable_abis = getattr(value, "tuple_elem_tuple_elem_callable_abis", None)
+        slot.tuple_elem_dict_value_callable_abis = getattr(value, "tuple_elem_dict_value_callable_abis", None)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=slot))
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
@@ -376,6 +559,27 @@ class TupleLoweringMixin:
         tuple_elem_callable_abis = getattr(tuple_ptr, "tuple_elem_callable_abis", None)
         if tuple_elem_callable_abis is not None and index < len(tuple_elem_callable_abis):
             elem_addr.callable_abi = tuple_elem_callable_abis[index]
+        tuple_elem_list_elem_callable_abis = getattr(tuple_ptr, "tuple_elem_list_elem_callable_abis", None)
+        if (
+            tuple_elem_list_elem_callable_abis is not None
+            and index < len(tuple_elem_list_elem_callable_abis)
+            and tuple_elem_list_elem_callable_abis[index] == "clean"
+        ):
+            elem_addr.list_elem_callable_abi = "clean"
+        tuple_elem_tuple_elem_callable_abis = getattr(tuple_ptr, "tuple_elem_tuple_elem_callable_abis", None)
+        if (
+            tuple_elem_tuple_elem_callable_abis is not None
+            and index < len(tuple_elem_tuple_elem_callable_abis)
+            and tuple_elem_tuple_elem_callable_abis[index] is not None
+        ):
+            elem_addr.tuple_elem_callable_abis = tuple_elem_tuple_elem_callable_abis[index]
+        tuple_elem_dict_value_callable_abis = getattr(tuple_ptr, "tuple_elem_dict_value_callable_abis", None)
+        if (
+            tuple_elem_dict_value_callable_abis is not None
+            and index < len(tuple_elem_dict_value_callable_abis)
+            and tuple_elem_dict_value_callable_abis[index] == "clean"
+        ):
+            self._apply_dict_container_callable_metadata(elem_addr, elem_type)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=elem_addr,
