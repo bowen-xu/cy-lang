@@ -1,0 +1,1232 @@
+[
+  {
+    "name": "ownership_facts_for_alias_escape_and_copy",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1]}},
+      {"kind": "var", "name": "alias", "initializer": {"kind": "name", "name": "xs"}},
+      {"kind": "var", "name": "copied", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "xs"}, "method": "copy"}},
+      {"kind": "var", "name": "escaped", "initializer": {"kind": "list", "elements": [2]}},
+      {"kind": "escape", "value": {"kind": "name", "name": "escaped"}}
+    ],
+    "expect_bindings": {
+      "xs": "list[int64]",
+      "copied": "list[int64]",
+      "escaped": "list[int64]"
+    },
+    "expect_unique_owned": {
+      "xs": false,
+      "alias": false,
+      "copied": true,
+      "escaped": false
+    }
+  },
+  {
+    "name": "move_transfers_unique_ownership",
+    "classes": [
+      {"name": "Box"}
+    ],
+    "statements": [
+      {"kind": "var", "name": "a", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "var", "name": "b", "initializer": {"kind": "move", "target": {"kind": "name", "name": "a"}}}
+    ],
+    "expect_bindings": {
+      "a": "Box",
+      "b": "Box"
+    },
+    "expect_unique_owned": {
+      "a": false,
+      "b": true
+    },
+    "expect_moved": {
+      "a": true,
+      "b": false
+    }
+  },
+  {
+    "name": "move_rejects_live_ref_borrow",
+    "classes": [
+      {"name": "Box"}
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "var", "name": "p", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "box"}}},
+      {"kind": "var", "name": "owned", "initializer": {"kind": "move", "target": {"kind": "name", "name": "box"}}}
+    ],
+    "error_contains": "cannot move binding 'box' while borrowed by p"
+  },
+  {
+    "name": "ref_pointer_arithmetic_and_index_read",
+    "statements": [
+      {"kind": "var", "name": "value", "initializer": 1},
+      {"kind": "var", "name": "p", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "value"}}},
+      {"kind": "var", "name": "next", "initializer": {"kind": "binop", "op": "+", "left": {"kind": "name", "name": "p"}, "right": 1}},
+      {"kind": "return", "value": {"kind": "index", "receiver": {"kind": "name", "name": "next"}, "index": 0}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "cref_read_through_arithmetic",
+    "statements": [
+      {"kind": "var", "name": "value", "initializer": 1},
+      {"kind": "var", "name": "p", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "value"}, "ref_kind": "cref"}},
+      {"kind": "return", "value": {"kind": "binop", "op": "+", "left": {"kind": "name", "name": "p"}, "right": 1}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "declared_consume_effect_moves_argument",
+    "classes": [
+      {"name": "Box"}
+    ],
+    "functions": [
+      {
+        "name": "consume",
+        "params": [{"name": "box", "annotation": "Box"}],
+        "body": [{"kind": "return", "value": null}],
+        "return": "NoneType",
+        "effects": {"consumes_params": [0]}
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "expr", "expr": {"kind": "call", "name": "consume", "args": [{"kind": "name", "name": "box"}]}}
+    ],
+    "expect_bindings": {
+      "box": "Box"
+    },
+    "expect_unique_owned": {
+      "box": false
+    },
+    "expect_moved": {
+      "box": true
+    }
+  },
+  {
+    "name": "interface_ref_callable",
+    "interfaces": [
+      {
+        "name": "Readable",
+        "methods": [
+          {
+            "name": "read",
+            "params": [{"name": "self", "annotation": "Readable"}],
+            "return": "str"
+          }
+        ]
+      }
+    ],
+    "classes": [
+      {
+        "name": "File",
+        "implements": ["Readable"],
+        "methods": [
+          {
+            "name": "read",
+            "params": [{"name": "self", "annotation": "File"}],
+            "body": [{"kind": "return", "value": "data"}],
+            "return": "str"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": {"kind": "new", "class": "File"}, "annotation": "Readable"},
+      {"kind": "var", "name": "r", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "x"}, "ref_kind": "vref"}},
+      {"kind": "return", "value": {"kind": "method", "receiver": {"kind": "deref", "ref": {"kind": "name", "name": "r"}}, "method": "read"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "vref_declared_interface_surface_dispatch",
+    "interfaces": [
+      {
+        "name": "Readable",
+        "methods": [
+          {
+            "name": "read",
+            "params": [{"name": "self", "annotation": "Readable"}],
+            "return": "str"
+          }
+        ]
+      }
+    ],
+    "classes": [
+      {
+        "name": "File",
+        "implements": ["Readable"],
+        "methods": [
+          {
+            "name": "read",
+            "params": [{"name": "self", "annotation": "File"}],
+            "body": [{"kind": "return", "value": "data"}],
+            "return": "str"
+          },
+          {
+            "name": "secret",
+            "params": [{"name": "self", "annotation": "File"}],
+            "body": [{"kind": "return", "value": 1}],
+            "return": "int64"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": {"kind": "new", "class": "File"}},
+      {"kind": "var", "name": "r", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "x"}, "ref_kind": "vref"}, "annotation": "vref[Readable]"},
+      {"kind": "return", "value": {"kind": "method", "receiver": {"kind": "name", "name": "r"}, "method": "read"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "vref_associated_type_closed_surface_dispatch",
+    "interfaces": [
+      {
+        "name": "Readable",
+        "associated_types": {"Item": null},
+        "methods": [
+          {
+            "name": "read",
+            "params": [{"name": "self", "annotation": "Readable"}],
+            "return": "int64"
+          }
+        ]
+      }
+    ],
+    "classes": [
+      {
+        "name": "File",
+        "implements": ["Readable[Item = int64]"],
+        "methods": [
+          {
+            "name": "read",
+            "params": [{"name": "self", "annotation": "File"}],
+            "body": [{"kind": "return", "value": 1}],
+            "return": "int64"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": {"kind": "new", "class": "File"}},
+      {"kind": "var", "name": "r", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "x"}, "ref_kind": "vref"}, "annotation": "vref[Readable[Item = int64]]"},
+      {"kind": "return", "value": {"kind": "method", "receiver": {"kind": "name", "name": "r"}, "method": "read"}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "cref_container_read_operations",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1, 2]}},
+      {"kind": "var", "name": "r", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "xs"}, "ref_kind": "cref"}},
+      {"kind": "var", "name": "out", "initializer": 0},
+      {
+        "kind": "for",
+        "target": "item",
+        "iterable": {"kind": "name", "name": "r"},
+        "body": [{"kind": "assign", "name": "out", "value": {"kind": "name", "name": "item"}}]
+      },
+      {
+        "kind": "if",
+        "condition": {"kind": "binop", "op": "in", "left": 1, "right": {"kind": "name", "name": "r"}},
+        "then": [
+          {
+            "kind": "return",
+            "value": {
+              "kind": "tuple",
+              "elements": [
+                {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "r"}]},
+                {"kind": "method", "receiver": {"kind": "name", "name": "r"}, "method": "contains", "args": [2]},
+                {"kind": "name", "name": "out"}
+              ]
+            }
+          }
+        ],
+        "else": [{"kind": "return", "value": "miss"}]
+      }
+    ],
+    "expect_return": "tuple[int64, bool, int64]"
+  },
+  {
+    "name": "cref_readonly_class_method",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "int64"}],
+        "methods": [
+          {
+            "name": "get",
+            "params": [{"name": "self", "annotation": "Box"}],
+            "body": [{"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "self"}, "field": "value"}}],
+            "return": "int64"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "r", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "box"}, "ref_kind": "cref"}},
+      {"kind": "return", "value": {"kind": "method", "receiver": {"kind": "name", "name": "r"}, "method": "get"}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "cref_selects_readonly_overload",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}],
+        "methods": [
+          {
+            "name": "value",
+            "params": [
+              {"name": "self", "annotation": "Box"},
+              {"name": "next", "annotation": "str"}
+            ],
+            "body": [
+              {"kind": "field_assign", "receiver": {"kind": "name", "name": "self"}, "field": "value", "value": {"kind": "name", "name": "next"}},
+              {"kind": "return", "value": null}
+            ],
+            "return": "NoneType"
+          },
+          {
+            "name": "value",
+            "params": [{"name": "self", "annotation": "Box"}],
+            "body": [{"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "self"}, "field": "value"}}],
+            "return": "variant[int64, str]"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "r", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "box"}, "ref_kind": "cref"}},
+      {"kind": "return", "value": {"kind": "method", "receiver": {"kind": "name", "name": "r"}, "method": "value"}}
+    ],
+    "expect_return": "variant[int64, str]"
+  },
+  {
+    "name": "lambda_capture",
+    "statements": [
+      {"kind": "var", "name": "base", "initializer": 10},
+      {
+        "kind": "var",
+        "name": "f",
+        "initializer": {
+          "kind": "lambda",
+          "params": [{"name": "x", "annotation": "int64"}],
+          "body": [
+            {"kind": "return", "value": {"kind": "binop", "op": "+", "left": {"kind": "name", "name": "x"}, "right": {"kind": "name", "name": "base"}}}
+          ],
+          "return": "int64"
+        }
+      },
+      {"kind": "return", "value": {"kind": "invoke", "callable": {"kind": "name", "name": "f"}, "args": [5]}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "lambda_capture_blocks_move",
+    "classes": [
+      {"name": "Box"}
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {
+        "kind": "var",
+        "name": "f",
+        "initializer": {
+          "kind": "lambda",
+          "params": [],
+          "body": [
+            {"kind": "return", "value": {"kind": "name", "name": "box"}}
+          ],
+          "return": "Box"
+        }
+      },
+      {"kind": "var", "name": "owned", "initializer": {"kind": "move", "target": {"kind": "name", "name": "box"}}}
+    ],
+    "error_contains": "cannot move binding 'box' while captured by f"
+  },
+  {
+    "name": "nested_lambda_capture_blocks_move",
+    "classes": [
+      {"name": "Box"}
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {
+        "kind": "var",
+        "name": "f",
+        "initializer": {
+          "kind": "lambda",
+          "params": [],
+          "body": [
+            {
+              "kind": "return",
+              "value": {
+                "kind": "lambda",
+                "params": [],
+                "body": [
+                  {"kind": "return", "value": {"kind": "name", "name": "box"}}
+                ],
+                "return": "Box"
+              }
+            }
+          ],
+          "return": "callable[[], Box]"
+        }
+      },
+      {"kind": "var", "name": "owned", "initializer": {"kind": "move", "target": {"kind": "name", "name": "box"}}}
+    ],
+    "error_contains": "cannot move binding 'box' while captured by f"
+  },
+  {
+    "name": "lambda_nonlocal_assignment",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 0, "annotation": "variant[int64, str]"},
+      {
+        "kind": "var",
+        "name": "f",
+        "initializer": {
+          "kind": "lambda",
+          "params": [],
+          "body": [
+            {"kind": "nonlocal", "names": ["x"]},
+            {"kind": "assign", "name": "x", "value": "updated"},
+            {"kind": "return", "value": null}
+          ],
+          "return": "NoneType"
+        }
+      },
+      {"kind": "expr", "expr": {"kind": "invoke", "callable": {"kind": "name", "name": "f"}}},
+      {"kind": "return", "value": {"kind": "name", "name": "x"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "function_default_argument",
+    "functions": [
+      {
+        "name": "pair",
+        "params": [
+          {"name": "left", "annotation": "int64"},
+          {"name": "right", "annotation": "str", "default": "default"}
+        ],
+        "body": [
+          {
+            "kind": "return",
+            "value": {
+              "kind": "tuple",
+              "elements": [
+                {"kind": "name", "name": "left"},
+                {"kind": "name", "name": "right"}
+              ]
+            }
+          }
+        ],
+        "return": "tuple[int64, str]"
+      }
+    ],
+    "statements": [
+      {"kind": "return", "value": {"kind": "call", "name": "pair", "args": [1]}}
+    ],
+    "expect_return": "tuple[int64, str]"
+  },
+  {
+    "name": "function_mixed_explicit_unknown_shape_kwargs",
+    "initial_env": {"kwargs": "dict[str, str]"},
+    "functions": [
+      {
+        "name": "pair",
+        "params": [
+          {"name": "left", "annotation": "int64"},
+          {"name": "right", "annotation": "str"}
+        ],
+        "body": [
+          {
+            "kind": "return",
+            "value": {
+              "kind": "tuple",
+              "elements": [
+                {"kind": "name", "name": "left"},
+                {"kind": "name", "name": "right"}
+              ]
+            }
+          }
+        ],
+        "return": "tuple[int64, str]"
+      }
+    ],
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "call",
+          "name": "pair",
+          "args": [1],
+          "kwarg_unpacks": [
+            {"kind": "kwstar", "value": {"kind": "name", "name": "kwargs"}}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, str]",
+    "expect_diagnostics_contains": [
+      "dynamic **kwargs may overlap explicit argument(s): left"
+    ]
+  },
+  {
+    "name": "function_multiple_unknown_shape_kwargs_join",
+    "initial_env": {
+      "left": "dict[str, int64]",
+      "right": "dict[str, str]"
+    },
+    "functions": [
+      {
+        "name": "choose",
+        "params": [
+          {"name": "value", "annotation": "variant[int64, str]"}
+        ],
+        "body": [{"kind": "return", "value": {"kind": "name", "name": "value"}}],
+        "return": "variant[int64, str]"
+      }
+    ],
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "call",
+          "name": "choose",
+          "kwarg_unpacks": [
+            {"kind": "kwstar", "value": {"kind": "name", "name": "left"}},
+            {"kind": "kwstar", "value": {"kind": "name", "name": "right"}}
+          ]
+        }
+      }
+    ],
+    "expect_return": "variant[int64, str]",
+    "expect_diagnostics_contains": [
+      "multiple dynamic **kwargs may overlap; value types were joined conservatively"
+    ]
+  },
+  {
+    "name": "generic_method_identity",
+    "classes": [
+      {
+        "name": "Box",
+        "methods": [
+          {
+            "name": "identity",
+            "params": [
+              {"name": "self", "annotation": "Box"},
+              {"name": "value", "annotation": "T"}
+            ],
+            "body": [{"kind": "return", "value": {"kind": "name", "name": "value"}}],
+            "return": "T",
+            "type_params": ["T"]
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "method",
+          "receiver": {"kind": "new", "class": "Box"},
+          "method": "identity",
+          "args": ["item"]
+        }
+      }
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "external_escape",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "policy": {"unknown_external_calls": "allow"},
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {"kind": "expr", "expr": {"kind": "call", "name": "external_mutate", "args": [{"kind": "name", "name": "box"}]}},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "variant[int64, str]"
+  },
+  {
+    "name": "type_and_hasattr_narrowing",
+    "classes": [
+      {
+        "name": "Dog",
+        "methods": [
+          {
+            "name": "bark",
+            "params": [{"name": "self", "annotation": "Dog"}],
+            "body": [{"kind": "return", "value": "woof"}],
+            "return": "str"
+          }
+        ]
+      },
+      {"name": "Token"}
+    ],
+    "initial_env": {"cond": "bool"},
+    "statements": [
+      {"kind": "var", "name": "x"},
+      {
+        "kind": "if",
+        "condition": {"kind": "name", "name": "cond"},
+        "then": [{"kind": "assign", "name": "x", "value": {"kind": "new", "class": "Dog"}}],
+        "else": [{"kind": "assign", "name": "x", "value": {"kind": "new", "class": "Token"}}]
+      },
+      {
+        "kind": "if",
+        "condition": {"kind": "hasattr", "expr": {"kind": "name", "name": "x"}, "attr": "bark"},
+        "then": [
+          {
+            "kind": "if",
+            "condition": {"kind": "type_is", "expr": {"kind": "name", "name": "x"}, "type": "Dog"},
+            "then": [{"kind": "return", "value": {"kind": "method", "receiver": {"kind": "name", "name": "x"}, "method": "bark"}}],
+            "else": [{"kind": "return", "value": 0}]
+          }
+        ],
+        "else": [{"kind": "return", "value": 0}]
+      }
+    ],
+    "expect_return": "variant[int64, str]"
+  },
+  {
+    "name": "class_binary_operator_overload",
+    "classes": [
+      {
+        "name": "Point",
+        "methods": [
+          {
+            "name": "__add__",
+            "params": [
+              {"name": "self", "annotation": "Point"},
+              {"name": "other", "annotation": "Point"}
+            ],
+            "body": [{"kind": "return", "value": {"kind": "new", "class": "Point"}}],
+            "return": "Point"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "binop",
+          "op": "+",
+          "left": {"kind": "new", "class": "Point"},
+          "right": {"kind": "new", "class": "Point"}
+        }
+      }
+    ],
+    "expect_return": "Point"
+  },
+  {
+    "name": "sequence_protocol_len_and_getitem",
+    "classes": [
+      {
+        "name": "Seq",
+        "methods": [
+          {
+            "name": "__len__",
+            "params": [{"name": "self", "annotation": "Seq"}],
+            "body": [{"kind": "return", "value": 3}],
+            "return": "int64"
+          },
+          {
+            "name": "__getitem__",
+            "params": [
+              {"name": "self", "annotation": "Seq"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "body": [{"kind": "return", "value": "item"}],
+            "return": "str"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "seq", "initializer": {"kind": "new", "class": "Seq"}},
+      {"kind": "var", "name": "n", "initializer": {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "seq"}]}},
+      {"kind": "var", "name": "item", "initializer": {"kind": "index", "receiver": {"kind": "name", "name": "seq"}, "index": 0}},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "name", "name": "n"},
+            {"kind": "name", "name": "item"}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, str]"
+  },
+  {
+    "name": "sequence_protocol_for_loop",
+    "classes": [
+      {
+        "name": "Seq",
+        "methods": [
+          {
+            "name": "__len__",
+            "params": [{"name": "self", "annotation": "Seq"}],
+            "body": [{"kind": "return", "value": 2}],
+            "return": "int64"
+          },
+          {
+            "name": "__getitem__",
+            "params": [
+              {"name": "self", "annotation": "Seq"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "body": [{"kind": "return", "value": "item"}],
+            "return": "str"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "out", "initializer": ""},
+      {
+        "kind": "for",
+        "target": "item",
+        "iterable": {"kind": "new", "class": "Seq"},
+        "body": [{"kind": "assign", "name": "out", "value": {"kind": "name", "name": "item"}}]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "out"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "sequence_protocol_setitem_assignment",
+    "classes": [
+      {
+        "name": "Seq",
+        "methods": [
+          {
+            "name": "__setitem__",
+            "params": [
+              {"name": "self", "annotation": "Seq"},
+              {"name": "index", "annotation": "int64"},
+              {"name": "value", "annotation": "str"}
+            ],
+            "body": [{"kind": "return", "value": null}],
+            "return": "NoneType"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "seq", "initializer": {"kind": "new", "class": "Seq"}},
+      {"kind": "index_assign", "receiver": {"kind": "name", "name": "seq"}, "index": 0, "value": "item"},
+      {"kind": "return", "value": null}
+    ],
+    "expect_return": "NoneType"
+  },
+  {
+    "name": "iterator_protocol_for_loop",
+    "classes": [
+      {
+        "name": "Source",
+        "methods": [
+          {
+            "name": "__iter__",
+            "params": [{"name": "self", "annotation": "Source"}],
+            "body": [{"kind": "return", "value": {"kind": "new", "class": "SourceIter"}}],
+            "return": "SourceIter"
+          }
+        ]
+      },
+      {
+        "name": "SourceIter",
+        "methods": [
+          {
+            "name": "__next__",
+            "params": [{"name": "self", "annotation": "SourceIter"}],
+            "body": [{"kind": "return", "value": "item"}],
+            "return": "str"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "out", "initializer": ""},
+      {
+        "kind": "for",
+        "target": "item",
+        "iterable": {"kind": "new", "class": "Source"},
+        "body": [{"kind": "assign", "name": "out", "value": {"kind": "name", "name": "item"}}]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "out"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "function_effect_mutates_argument_field",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "functions": [
+      {
+        "name": "mutate",
+        "params": [{"name": "box", "annotation": "Box"}],
+        "body": [
+          {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": "changed"},
+          {"kind": "return", "value": null}
+        ],
+        "return": "NoneType"
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {"kind": "expr", "expr": {"kind": "call", "name": "mutate", "args": [{"kind": "name", "name": "box"}]}},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "function_return_alias_preserves_object_identity",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "functions": [
+      {
+        "name": "identity_box",
+        "params": [{"name": "box", "annotation": "Box"}],
+        "body": [{"kind": "return", "value": {"kind": "name", "name": "box"}}],
+        "return": "Box"
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "alias", "initializer": {"kind": "call", "name": "identity_box", "args": [{"kind": "name", "name": "box"}]}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "alias"}, "field": "value", "value": "changed"},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "declared_function_effect_mutates_argument_field",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "functions": [
+      {
+        "name": "declared_mutate",
+        "params": [{"name": "box", "annotation": "Box"}],
+        "body": [{"kind": "return", "value": null}],
+        "return": "NoneType",
+        "effects": {"mutates_params": [0]}
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {"kind": "expr", "expr": {"kind": "call", "name": "declared_mutate", "args": [{"kind": "name", "name": "box"}]}},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "variant[int64, str]"
+  },
+  {
+    "name": "lambda_return_alias_preserves_object_identity",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {
+        "kind": "var",
+        "name": "identity",
+        "initializer": {
+          "kind": "lambda",
+          "params": [{"name": "item", "annotation": "Box"}],
+          "body": [{"kind": "return", "value": {"kind": "name", "name": "item"}}],
+          "return": "Box"
+        }
+      },
+      {"kind": "var", "name": "alias", "initializer": {"kind": "invoke", "callable": {"kind": "name", "name": "identity"}, "args": [{"kind": "name", "name": "box"}]}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "alias"}, "field": "value", "value": "changed"},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "lambda_nonlocal_parameter_alias_writeback",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "slot", "initializer": {"kind": "new", "class": "Box"}},
+      {
+        "kind": "var",
+        "name": "store",
+        "initializer": {
+          "kind": "lambda",
+          "params": [{"name": "item", "annotation": "Box"}],
+          "body": [
+            {"kind": "nonlocal", "names": ["slot"]},
+            {"kind": "assign", "name": "slot", "value": {"kind": "name", "name": "item"}},
+            {"kind": "return", "value": null}
+          ],
+          "return": "NoneType"
+        }
+      },
+      {"kind": "expr", "expr": {"kind": "invoke", "callable": {"kind": "name", "name": "store"}, "args": [{"kind": "name", "name": "box"}]}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "slot"}, "field": "value", "value": "changed"},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "escaping_lambda_captured_object_invalidates_field_fact",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {
+        "kind": "var",
+        "name": "f",
+        "initializer": {
+          "kind": "lambda",
+          "params": [],
+          "body": [{"kind": "return", "value": {"kind": "name", "name": "box"}}],
+          "return": "Box"
+        }
+      },
+      {"kind": "escape", "value": {"kind": "name", "name": "f"}},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "variant[int64, str]"
+  },
+  {
+    "name": "callable_effect_annotation_mutates_argument_field",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "initial_env": {
+      "f": "callable[[Box], NoneType, effects[mutates=0]]"
+    },
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {"kind": "expr", "expr": {"kind": "invoke", "callable": {"kind": "name", "name": "f"}, "args": [{"kind": "name", "name": "box"}]}},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "variant[int64, str]"
+  },
+  {
+    "name": "type_of_vref_uses_runtime_target_type",
+    "classes": [
+      {"name": "Animal"},
+      {"name": "Dog", "bases": ["Animal"]}
+    ],
+    "statements": [
+      {"kind": "var", "name": "dog", "initializer": {"kind": "new", "class": "Dog"}},
+      {
+        "kind": "var",
+        "name": "animal",
+        "initializer": {"kind": "ref", "target": {"kind": "name", "name": "dog"}, "ref_kind": "vref"},
+        "annotation": "vref[Animal]"
+      },
+      {"kind": "return", "value": {"kind": "type_of", "expr": {"kind": "name", "name": "animal"}}}
+    ],
+    "expect_return": "type[Dog]"
+  },
+  {
+    "name": "isinstance_vref_uses_runtime_target_type",
+    "classes": [
+      {"name": "Animal"},
+      {"name": "Dog", "bases": ["Animal"]},
+      {"name": "Cat", "bases": ["Animal"]}
+    ],
+    "statements": [
+      {"kind": "var", "name": "dog", "initializer": {"kind": "new", "class": "Dog"}},
+      {
+        "kind": "var",
+        "name": "animal",
+        "initializer": {"kind": "ref", "target": {"kind": "name", "name": "dog"}, "ref_kind": "vref"},
+        "annotation": "vref[Animal]"
+      },
+      {
+        "kind": "if",
+        "condition": {"kind": "isinstance", "expr": {"kind": "name", "name": "animal"}, "type": "Dog"},
+        "then": [{"kind": "return", "value": "dog"}],
+        "else": [{"kind": "return", "value": 0}]
+      }
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "hasattr_vref_uses_declared_surface",
+    "classes": [
+      {"name": "Animal"},
+      {
+        "name": "Dog",
+        "bases": ["Animal"],
+        "methods": [
+          {
+            "name": "bark",
+            "params": [{"name": "self", "annotation": "Dog"}],
+            "body": [{"kind": "return", "value": "woof"}],
+            "return": "str"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "dog", "initializer": {"kind": "new", "class": "Dog"}},
+      {
+        "kind": "var",
+        "name": "animal",
+        "initializer": {"kind": "ref", "target": {"kind": "name", "name": "dog"}, "ref_kind": "vref"},
+        "annotation": "vref[Animal]"
+      },
+      {
+        "kind": "if",
+        "condition": {"kind": "hasattr", "expr": {"kind": "name", "name": "animal"}, "attr": "bark"},
+        "then": [{"kind": "return", "value": "bad"}],
+        "else": [{"kind": "return", "value": 0}]
+      }
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "constructor_args_materialize_field_write",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}],
+        "methods": [
+          {
+            "name": "__init__",
+            "params": [
+              {"name": "self", "annotation": "Box"},
+              {"name": "value", "annotation": "variant[int64, str]"}
+            ],
+            "body": [
+              {"kind": "field_assign", "receiver": {"kind": "name", "name": "self"}, "field": "value", "value": {"kind": "name", "name": "value"}},
+              {"kind": "return", "value": null}
+            ],
+            "return": "NoneType"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {
+        "kind": "var",
+        "name": "box",
+        "initializer": {"kind": "new", "class": "Box", "kwargs": {"value": "ready"}}
+      },
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "callable_effect_assignability_accepts_allowed_subset",
+    "classes": [
+      {"name": "Box"}
+    ],
+    "initial_env": {
+      "f": "callable[[Box], NoneType, effects[mutates=0]]"
+    },
+    "statements": [
+      {
+        "kind": "var",
+        "name": "g",
+        "annotation": "callable[[Box], NoneType, effects[mutates=0;escapes=0]]",
+        "initializer": {"kind": "name", "name": "f"}
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "g"}}
+    ],
+    "expect_return": "callable[[Box], NoneType, effects[mutates=0]]"
+  },
+  {
+    "name": "higher_rank_callable_parameter_instantiates_per_invoke",
+    "initial_env": {
+      "f": "callable[[T], T]"
+    },
+    "functions": [
+      {
+        "name": "use_poly",
+        "params": [{"name": "f", "annotation": "callable[[T], T]"}],
+        "body": [
+          {
+            "kind": "return",
+            "value": {
+              "kind": "tuple",
+              "elements": [
+                {"kind": "invoke", "callable": {"kind": "name", "name": "f"}, "args": [1]},
+                {"kind": "invoke", "callable": {"kind": "name", "name": "f"}, "args": ["s"]}
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "return", "value": {"kind": "call", "name": "use_poly", "args": [{"kind": "name", "name": "f"}]}}
+    ],
+    "expect_return": "tuple[int64, str]"
+  },
+  {
+    "name": "del_ref_name_rejects_later_use",
+    "classes": [
+      {"name": "Box"}
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "var", "name": "p", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "box"}}},
+      {"kind": "del", "target": {"kind": "name", "name": "p"}},
+      {"kind": "return", "value": {"kind": "name", "name": "p"}}
+    ],
+    "error_contains": "ref variable p has already been deleted"
+  },
+  {
+    "name": "returned_ref_to_local_reports_lifetime_issue",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 1},
+      {"kind": "return", "value": {"kind": "ref", "target": {"kind": "name", "name": "x"}}}
+    ],
+    "expect_return": "ref[int64]",
+    "expect_diagnostics_contains": [
+      "return: value may outlive local reference/capture target(s): x"
+    ]
+  },
+  {
+    "name": "returned_lambda_capture_reports_lifetime_issue",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 1},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "lambda",
+          "body": [
+            {"kind": "return", "value": {"kind": "name", "name": "x"}}
+          ],
+          "return": "int64"
+        }
+      }
+    ],
+    "expect_return": "callable[[], int64]",
+    "expect_diagnostics_contains": [
+      "return: value may outlive local reference/capture target(s): x"
+    ]
+  },
+  {
+    "name": "escaped_ref_to_local_reports_lifetime_issue",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 1},
+      {"kind": "var", "name": "p", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "x"}}},
+      {"kind": "escape", "value": {"kind": "name", "name": "p"}}
+    ],
+    "expect_bindings": {
+      "p": "ref[int64]"
+    },
+    "expect_diagnostics_contains": [
+      "p: value may outlive local reference/capture target(s): x"
+    ]
+  },
+  {
+    "name": "condition_call_effect_updates_field_fact",
+    "classes": [
+      {"name": "Box", "fields": [{"name": "value", "annotation": "variant[int64, str]"}]}
+    ],
+    "functions": [
+      {
+        "name": "mutate",
+        "params": [{"name": "box", "annotation": "Box"}],
+        "body": [
+          {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": "changed"},
+          {"kind": "return", "value": {"kind": "bool", "value": true}}
+        ],
+        "return": "bool"
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {
+        "kind": "if",
+        "condition": {"kind": "call", "name": "mutate", "args": [{"kind": "name", "name": "box"}]},
+        "then": [],
+        "else": []
+      },
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "conditional_expr_condition_call_effect_updates_field_fact",
+    "classes": [
+      {"name": "Box", "fields": [{"name": "value", "annotation": "variant[int64, str]"}]}
+    ],
+    "functions": [
+      {
+        "name": "mutate",
+        "params": [{"name": "box", "annotation": "Box"}],
+        "body": [
+          {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": "changed"},
+          {"kind": "return", "value": {"kind": "bool", "value": true}}
+        ],
+        "return": "bool"
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {
+        "kind": "var",
+        "name": "value",
+        "initializer": {
+          "kind": "conditional",
+          "condition": {"kind": "call", "name": "mutate", "args": [{"kind": "name", "name": "box"}]},
+          "then": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"},
+          "else": "miss"
+        }
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "value"}}
+    ],
+    "expect_return": "str"
+  }
+]

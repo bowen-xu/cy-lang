@@ -6973,6 +6973,65 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
+    def test_method_returned_list_dict_tuple_container_callable_preserves_clean_storage_layout(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    class Box:
+                        def get_list_values(self) -> list[dict[int64, tuple[list[callable[[int64], int64]]]]]:
+                            local: list[dict[int64, tuple[list[callable[[int64], int64]]]]] = [{0: ([fail],)}]
+                            return local
+
+                        def get_dict_values(self) -> list[dict[int64, tuple[dict[int64, callable[[int64], int64]]]]]:
+                            local: list[dict[int64, tuple[dict[int64, callable[[int64], int64]]]]] = [{0: ({0: fail},)}]
+                            return local
+
+                    def apply() -> int64:
+                        box = Box()
+                        try:
+                            box.get_list_values()[0][0][0][0](1)
+                        except ValueError:
+                            try:
+                                box.get_dict_values()[0][0][0][0](1)
+                            except ValueError:
+                                return 42
+                        return 0
+
+                    def main() -> int64:
+                        return apply()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            fail_ir = ir_function(ir, "fail")
+            apply_ir = ir_function(ir, "apply")
+            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertIn('define i64 @"apply"() personality', apply_ir)
+            self.assertEqual(apply_ir.count('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)'), 2)
+            self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
+            self.assertIn('zero_try_catch_1_ValueError:', apply_ir)
+            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('call_exc_flag', apply_ir)
+            self.assertNotIn('legacy_callable_exc_state', apply_ir)
+            self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
+            self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 42)
+
     def test_unused_nested_function_does_not_force_callable_target_legacy(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -1,0 +1,1730 @@
+[
+  {
+    "name": "branch_variant_return",
+    "initial_env": {"cond": "bool"},
+    "statements": [
+      {"kind": "var", "name": "x"},
+      {
+        "kind": "if",
+        "condition": {"kind": "name", "name": "cond"},
+        "then": [{"kind": "assign", "name": "x", "value": 1}],
+        "else": [{"kind": "assign", "name": "x", "value": "s"}]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "x"}}
+    ],
+    "expect_return": "variant[int64, str]"
+  },
+  {
+    "name": "mixed_numeric_primitive_promotion",
+    "statements": [
+      {"kind": "var", "name": "a", "initializer": 1, "annotation": "uint8"},
+      {"kind": "var", "name": "b", "initializer": 2, "annotation": "int8"},
+      {"kind": "var", "name": "c", "initializer": 3.0, "annotation": "float32"},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "binop", "op": "+", "left": {"kind": "name", "name": "a"}, "right": {"kind": "name", "name": "b"}},
+            {"kind": "binop", "op": "*", "left": {"kind": "name", "name": "b"}, "right": {"kind": "name", "name": "c"}},
+            {"kind": "binop", "op": "<", "left": {"kind": "name", "name": "a"}, "right": {"kind": "name", "name": "c"}}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[int16, float32, bool]"
+  },
+  {
+    "name": "try_finally_break",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 0},
+      {
+        "kind": "while",
+        "condition": {"kind": "bool", "value": true},
+        "body": [
+          {
+            "kind": "try",
+            "try": [{"kind": "break"}],
+            "finally": [{"kind": "assign", "name": "x", "value": "cleanup"}]
+          }
+        ]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "x"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "try_finally_branch_return_override",
+    "statements": [
+      {
+        "kind": "try",
+        "try": [
+          {
+            "kind": "if",
+            "condition": {"kind": "bool", "value": true},
+            "then": [{"kind": "return", "value": 1}]
+          }
+        ],
+        "finally": [{"kind": "return", "value": "override"}]
+      }
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "try_except_finally_handler_return_override",
+    "classes": [{"name": "Error"}],
+    "statements": [
+      {
+        "kind": "try",
+        "try": [{"kind": "raise", "value": {"kind": "new", "class": "Error"}}],
+        "handlers": [
+          {
+            "type": "Error",
+            "body": [{"kind": "return", "value": 1}]
+          }
+        ],
+        "finally": [{"kind": "return", "value": "override"}]
+      }
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "try_except_finally_unmatched_raise_reaches_outer_handler_after_finally",
+    "classes": [{"name": "Error"}, {"name": "OtherError"}],
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 0},
+      {
+        "kind": "try",
+        "try": [
+          {
+            "kind": "try",
+            "try": [{"kind": "raise", "value": {"kind": "new", "class": "OtherError"}}],
+            "handlers": [
+              {
+                "type": "Error",
+                "body": [{"kind": "return", "value": "wrong"}]
+              }
+            ],
+            "finally": [{"kind": "assign", "name": "x", "value": "cleanup"}]
+          }
+        ],
+        "handlers": [
+          {
+            "type": "OtherError",
+            "body": [{"kind": "return", "value": {"kind": "name", "name": "x"}}]
+          }
+        ]
+      }
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "typed_except_handler_binds_exception_value",
+    "classes": [{"name": "Error"}],
+    "statements": [
+      {
+        "kind": "try",
+        "try": [{"kind": "raise", "value": {"kind": "new", "class": "Error"}}],
+        "handlers": [
+          {
+            "type": "Error",
+            "name": "exc",
+            "body": [{"kind": "return", "value": {"kind": "name", "name": "exc"}}]
+          }
+        ]
+      }
+    ],
+    "expect_return": "Error"
+  },
+  {
+    "name": "typed_except_routes_to_matching_handler",
+    "classes": [{"name": "Error"}, {"name": "OtherError"}],
+    "statements": [
+      {
+        "kind": "try",
+        "try": [{"kind": "raise", "value": {"kind": "new", "class": "OtherError"}}],
+        "handlers": [
+          {
+            "type": "Error",
+            "body": [{"kind": "return", "value": "wrong"}]
+          },
+          {
+            "type": "OtherError",
+            "body": [{"kind": "return", "value": 1}]
+          }
+        ]
+      }
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "stop_iteration_inside_for_breaks_without_except_dispatch",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": false},
+      {
+        "kind": "for",
+        "target": "item",
+        "iterable": {"kind": "call", "name": "range", "args": [3]},
+        "body": [
+          {
+            "kind": "try",
+            "try": [
+              {"kind": "assign", "name": "x", "value": 1},
+              {"kind": "raise", "value": {"kind": "name", "name": "StopIteration"}}
+            ],
+            "handlers": [
+              {"body": [{"kind": "assign", "name": "x", "value": "caught"}]}
+            ]
+          },
+          {"kind": "assign", "name": "x", "value": "after"}
+        ]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "x"}}
+    ],
+    "expect_return": "variant[bool, int64]"
+  },
+  {
+    "name": "stop_iteration_effect_call_inside_for_breaks_incrementally",
+    "functions": [
+      {
+        "name": "stop",
+        "params": [],
+        "body": [
+          {"kind": "raise", "value": {"kind": "name", "name": "StopIteration"}}
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": false},
+      {
+        "kind": "for",
+        "target": "item",
+        "iterable": {"kind": "call", "name": "range", "args": [3]},
+        "body": [
+          {"kind": "assign", "name": "x", "value": 1},
+          {"kind": "expr", "expr": {"kind": "call", "name": "stop"}},
+          {"kind": "assign", "name": "x", "value": "after"}
+        ]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "x"}}
+    ],
+    "expect_return": "variant[bool, int64, str]"
+  },
+  {
+    "name": "stop_iteration_effect_initializer_inside_for_breaks_incrementally",
+    "functions": [
+      {
+        "name": "maybe_stop",
+        "params": [],
+        "body": [{"kind": "return", "value": null}],
+        "return": "NoneType",
+        "effects": {"raises_stop_iteration": true}
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": false},
+      {
+        "kind": "for",
+        "target": "item",
+        "iterable": {"kind": "call", "name": "range", "args": [3]},
+        "body": [
+          {"kind": "assign", "name": "x", "value": 1},
+          {"kind": "var", "name": "value", "initializer": {"kind": "call", "name": "maybe_stop"}},
+          {"kind": "assign", "name": "x", "value": "after"}
+        ]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "x"}}
+    ],
+    "expect_return": "variant[bool, int64, str]"
+  },
+  {
+    "name": "container_tuple_set_and_dict_builtins",
+    "statements": [
+      {"kind": "var", "name": "t", "initializer": {"kind": "tuple", "elements": [1, "s"]}},
+      {"kind": "var", "name": "s", "initializer": {"kind": "set", "elements": [1, 2]}},
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "s"}, "method": "add", "args": [3]}},
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1]]}},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "index", "receiver": {"kind": "name", "name": "t"}, "index": 1},
+            {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "get", "args": ["b", "fallback"]},
+            {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "s"}]}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[str, str, int64]"
+  },
+  {
+    "name": "set_mutation_preserves_static_membership_and_len",
+    "statements": [
+      {"kind": "var", "name": "s", "initializer": {"kind": "set", "elements": [1, 2]}},
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "s"}, "method": "add", "args": [3]}},
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "s"}, "method": "discard", "args": [2]}},
+      {
+        "kind": "if",
+        "condition": {"kind": "binop", "op": "in", "left": 3, "right": {"kind": "name", "name": "s"}},
+        "then": [{"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "s"}, "method": "clear"}}],
+        "else": [{"kind": "return", "value": 1}]
+      },
+      {
+        "kind": "if",
+        "condition": {
+          "kind": "binop",
+          "op": "==",
+          "left": {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "s"}]},
+          "right": 0
+        },
+        "then": [{"kind": "return", "value": "empty"}],
+        "else": [{"kind": "return", "value": 2}]
+      }
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "primitive_dict_keys_preserve_static_precision",
+    "statements": [
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [[1, "old"], [2, "two"]]}},
+      {
+        "kind": "expr",
+        "expr": {
+          "kind": "method",
+          "receiver": {"kind": "name", "name": "d"},
+          "method": "update",
+          "args": [{"kind": "dict", "entries": [[1, "new"], [3, "three"]]}]
+        }
+      },
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "remove", "args": [2]}},
+      {
+        "kind": "if",
+        "condition": {
+          "kind": "binop",
+          "op": "in",
+          "left": {"kind": "tuple", "elements": [1, "new"]},
+          "right": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "items"}
+        },
+        "then": [
+          {
+            "kind": "return",
+            "value": {
+              "kind": "tuple",
+              "elements": [
+                {"kind": "index", "receiver": {"kind": "name", "name": "d"}, "index": 1},
+                {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "get", "args": [2, "missing"]}
+              ]
+            }
+          }
+        ],
+        "else": [{"kind": "return", "value": false}]
+      }
+    ],
+    "expect_return": "tuple[str, str]"
+  },
+  {
+    "name": "dynamic_list_pop_preserves_position_variants",
+    "initial_env": {"i": "int64"},
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1, "old", false]}},
+      {"kind": "var", "name": "alias", "initializer": {"kind": "name", "name": "xs"}},
+      {
+        "kind": "expr",
+        "expr": {
+          "kind": "method",
+          "receiver": {"kind": "name", "name": "xs"},
+          "method": "pop",
+          "args": [{"kind": "name", "name": "i"}]
+        }
+      },
+      {
+        "kind": "if",
+        "condition": {
+          "kind": "binop",
+          "op": "==",
+          "left": {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "alias"}]},
+          "right": 2
+        },
+        "then": [
+          {
+            "kind": "return",
+            "value": {
+              "kind": "tuple",
+              "elements": [
+                {"kind": "index", "receiver": {"kind": "name", "name": "alias"}, "index": 0},
+                {"kind": "index", "receiver": {"kind": "name", "name": "alias"}, "index": 1}
+              ]
+            }
+          }
+        ],
+        "else": [{"kind": "return", "value": "bad-len"}]
+      }
+    ],
+    "expect_return": "tuple[variant[int64, str], variant[bool, str]]"
+  },
+  {
+    "name": "dynamic_list_extend_preserves_prefix_positions",
+    "initial_env": {"ys": "list[int64]"},
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1, "old"]}},
+      {"kind": "var", "name": "alias", "initializer": {"kind": "name", "name": "xs"}},
+      {
+        "kind": "expr",
+        "expr": {
+          "kind": "method",
+          "receiver": {"kind": "name", "name": "xs"},
+          "method": "extend",
+          "args": [{"kind": "name", "name": "ys"}]
+        }
+      },
+      {"kind": "index_assign", "receiver": {"kind": "name", "name": "alias"}, "index": 1, "value": "new"},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "index", "receiver": {"kind": "name", "name": "xs"}, "index": 0},
+            {"kind": "index", "receiver": {"kind": "name", "name": "xs"}, "index": 1}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, str]"
+  },
+  {
+    "name": "generic_nested_container_binding",
+    "functions": [
+      {
+        "name": "first",
+        "params": [{"name": "items", "annotation": "list[T]"}],
+        "body": [
+          {"kind": "return", "value": {"kind": "index", "receiver": {"kind": "name", "name": "items"}, "index": 0}}
+        ],
+        "return": "T",
+        "type_params": ["T"]
+      }
+    ],
+    "statements": [
+      {"kind": "return", "value": {"kind": "call", "name": "first", "args": [{"kind": "list", "elements": [1, 2]}]}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "function_keyword_arguments",
+    "functions": [
+      {
+        "name": "pair",
+        "params": [
+          {"name": "left", "annotation": "int64"},
+          {"name": "right", "annotation": "str"}
+        ],
+        "body": [
+          {
+            "kind": "return",
+            "value": {"kind": "tuple", "elements": [{"kind": "name", "name": "left"}, {"kind": "name", "name": "right"}]}
+          }
+        ],
+        "return": "tuple[int64, str]"
+      }
+    ],
+    "statements": [
+      {
+        "kind": "return",
+        "value": {"kind": "call", "name": "pair", "kwargs": {"right": "r", "left": 1}}
+      }
+    ],
+    "expect_return": "tuple[int64, str]"
+  },
+  {
+    "name": "conditional_expr_variant_join",
+    "initial_env": {"cond": "bool"},
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "conditional",
+          "condition": {"kind": "name", "name": "cond"},
+          "then": 1,
+          "else": "fallback"
+        }
+      }
+    ],
+    "expect_return": "variant[int64, str]"
+  },
+  {
+    "name": "short_circuit_and_skips_unreachable_rhs",
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "binop",
+          "op": "and",
+          "left": {"kind": "bool", "value": false},
+          "right": {"kind": "name", "name": "missing"}
+        }
+      }
+    ],
+    "expect_return": "bool"
+  },
+  {
+    "name": "membership_in_list",
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "binop",
+          "op": "in",
+          "left": 1,
+          "right": {"kind": "list", "elements": [1, 2, 3]}
+        }
+      }
+    ],
+    "expect_return": "bool"
+  },
+  {
+    "name": "membership_in_dict_items_view",
+    "statements": [
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1]]}},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "binop",
+          "op": "in",
+          "left": {"kind": "tuple", "elements": ["a", 1]},
+          "right": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "items"}
+        }
+      }
+    ],
+    "expect_return": "bool"
+  },
+  {
+    "name": "static_membership_prunes_branch",
+    "statements": [
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1], ["b", 2]]}},
+      {"kind": "var", "name": "items", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "items"}},
+      {
+        "kind": "if",
+        "condition": {
+          "kind": "binop",
+          "op": "in",
+          "left": {"kind": "tuple", "elements": ["a", 1]},
+          "right": {"kind": "name", "name": "items"}
+        },
+        "then": [{"kind": "return", "value": "known"}],
+        "else": [{"kind": "return", "value": 0}]
+      }
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "contains_method_on_dict_keys",
+    "statements": [
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1]]}},
+      {
+        "kind": "return",
+        "value": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "contains", "args": ["a"]}
+      }
+    ],
+    "expect_return": "bool"
+  },
+  {
+    "name": "integer_arithmetic_operator_surface",
+    "statements": [
+      {"kind": "var", "name": "q", "initializer": {"kind": "binop", "op": "//", "left": 17, "right": 5}},
+      {"kind": "var", "name": "r", "initializer": {"kind": "binop", "op": "%", "left": 17, "right": 5}},
+      {"kind": "var", "name": "p", "initializer": {"kind": "binop", "op": "**", "left": 2, "right": 3}},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "name", "name": "q"},
+            {"kind": "name", "name": "r"},
+            {"kind": "name", "name": "p"}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, int64, int64]"
+  },
+  {
+    "name": "unary_operator_surface",
+    "statements": [
+      {"kind": "var", "name": "i", "initializer": {"kind": "unary", "op": "+", "operand": 1}},
+      {"kind": "var", "name": "bits", "initializer": {"kind": "unary", "op": "~", "operand": 1}},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "name", "name": "i"},
+            {"kind": "name", "name": "bits"}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, int64]"
+  },
+  {
+    "name": "integer_bitwise_operator_surface",
+    "statements": [
+      {"kind": "var", "name": "and_bits", "initializer": {"kind": "binop", "op": "&", "left": 6, "right": 3}},
+      {"kind": "var", "name": "or_bits", "initializer": {"kind": "binop", "op": "|", "left": 4, "right": 1}},
+      {"kind": "var", "name": "xor_bits", "initializer": {"kind": "binop", "op": "^", "left": 5, "right": 2}},
+      {"kind": "var", "name": "left_shift", "initializer": {"kind": "binop", "op": "<<", "left": 1, "right": 3}},
+      {"kind": "var", "name": "right_shift", "initializer": {"kind": "binop", "op": ">>", "left": 8, "right": 1}},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "name", "name": "and_bits"},
+            {"kind": "name", "name": "or_bits"},
+            {"kind": "name", "name": "xor_bits"},
+            {"kind": "name", "name": "left_shift"},
+            {"kind": "name", "name": "right_shift"}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, int64, int64, int64, int64]"
+  },
+  {
+    "name": "primitive_width_operator_surface",
+    "statements": [
+      {"kind": "var", "name": "u", "annotation": "uint8", "initializer": 1},
+      {"kind": "var", "name": "v", "annotation": "uint8", "initializer": 2},
+      {"kind": "var", "name": "f", "annotation": "float32", "initializer": 1.5},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "binop", "op": "+", "left": {"kind": "name", "name": "u"}, "right": {"kind": "name", "name": "v"}},
+            {"kind": "unary", "op": "~", "operand": {"kind": "name", "name": "u"}},
+            {"kind": "binop", "op": "*", "left": {"kind": "name", "name": "f"}, "right": {"kind": "name", "name": "f"}}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[uint8, uint8, float32]"
+  },
+  {
+    "name": "tuple_comparison_operator_surface",
+    "statements": [
+      {
+        "kind": "var",
+        "name": "same",
+        "initializer": {
+          "kind": "binop",
+          "op": "==",
+          "left": {"kind": "tuple", "elements": [1, "a"]},
+          "right": {"kind": "tuple", "elements": [1, "a"]}
+        }
+      },
+      {
+        "kind": "var",
+        "name": "ordered",
+        "initializer": {
+          "kind": "binop",
+          "op": "<",
+          "left": {"kind": "tuple", "elements": [1, "a"]},
+          "right": {"kind": "tuple", "elements": [2, "b"]}
+        }
+      },
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "name", "name": "same"},
+            {"kind": "name", "name": "ordered"}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[bool, bool]"
+  },
+  {
+    "name": "function_dynamic_tuple_starargs",
+    "functions": [
+      {
+        "name": "pair",
+        "params": [
+          {"name": "left", "annotation": "int64"},
+          {"name": "right", "annotation": "str"}
+        ],
+        "body": [
+          {
+            "kind": "return",
+            "value": {"kind": "tuple", "elements": [{"kind": "name", "name": "left"}, {"kind": "name", "name": "right"}]}
+          }
+        ],
+        "return": "tuple[int64, str]"
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "args", "initializer": {"kind": "tuple", "elements": [1, "r"]}},
+      {
+        "kind": "return",
+        "value": {"kind": "call", "name": "pair", "args": [{"kind": "star", "value": {"kind": "name", "name": "args"}}]}
+      }
+    ],
+    "expect_return": "tuple[int64, str]"
+  },
+  {
+    "name": "function_dynamic_dict_kwstar",
+    "functions": [
+      {
+        "name": "pair",
+        "params": [
+          {"name": "left", "annotation": "int64"},
+          {"name": "right", "annotation": "str"}
+        ],
+        "body": [
+          {
+            "kind": "return",
+            "value": {"kind": "tuple", "elements": [{"kind": "name", "name": "left"}, {"kind": "name", "name": "right"}]}
+          }
+        ],
+        "return": "tuple[int64, str]"
+      }
+    ],
+    "statements": [
+      {
+        "kind": "var",
+        "name": "kwargs",
+        "initializer": {
+          "kind": "dict",
+          "entries": [["right", "r"], ["left", 1]]
+        }
+      },
+      {
+        "kind": "return",
+        "value": {
+          "kind": "call",
+          "name": "pair",
+          "kwarg_unpacks": [{"kind": "kwstar", "value": {"kind": "name", "name": "kwargs"}}]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, str]"
+  },
+  {
+    "name": "function_index_built_dict_kwstar",
+    "functions": [
+      {
+        "name": "pair",
+        "params": [
+          {"name": "left", "annotation": "int64"},
+          {"name": "right", "annotation": "str"}
+        ],
+        "body": [
+          {
+            "kind": "return",
+            "value": {"kind": "tuple", "elements": [{"kind": "name", "name": "left"}, {"kind": "name", "name": "right"}]}
+          }
+        ],
+        "return": "tuple[int64, str]"
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "kwargs", "annotation": "dict[str, variant[int64, str]]", "initializer": {"kind": "dict", "entries": []}},
+      {"kind": "index_assign", "receiver": {"kind": "name", "name": "kwargs"}, "index": "left", "value": 1},
+      {"kind": "index_assign", "receiver": {"kind": "name", "name": "kwargs"}, "index": "right", "value": "r"},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "call",
+          "name": "pair",
+          "kwarg_unpacks": [{"kind": "kwstar", "value": {"kind": "name", "name": "kwargs"}}]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, str]"
+  },
+  {
+    "name": "function_unknown_shape_dict_kwstar",
+    "initial_env": {
+      "kwargs": "dict[str, int64]"
+    },
+    "functions": [
+      {
+        "name": "take",
+        "params": [
+          {"name": "value", "annotation": "int64"}
+        ],
+        "body": [
+          {"kind": "return", "value": {"kind": "name", "name": "value"}}
+        ],
+        "return": "int64"
+      }
+    ],
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "call",
+          "name": "take",
+          "kwarg_unpacks": [{"kind": "kwstar", "value": {"kind": "name", "name": "kwargs"}}]
+        }
+      }
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "constrained_interface_associated_type",
+    "interfaces": [
+      {
+        "name": "Readable",
+        "associated_types": {"Item": null},
+        "methods": [
+          {
+            "name": "get",
+            "params": [{"name": "self", "annotation": "Readable"}],
+            "return": "Readable.Item"
+          }
+        ]
+      }
+    ],
+    "classes": [
+      {
+        "name": "IntBox",
+        "implements": ["Readable"],
+        "associated_types": {"Item": "int64"},
+        "methods": [
+          {
+            "name": "get",
+            "params": [{"name": "self", "annotation": "IntBox"}],
+            "body": [{"kind": "return", "value": 1}],
+            "return": "int64"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "reader", "annotation": "Readable[Item=int64]", "initializer": {"kind": "new", "class": "IntBox"}},
+      {"kind": "return", "value": {"kind": "method", "receiver": {"kind": "name", "name": "reader"}, "method": "get"}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "constrained_interface_rejects_unknown_associated_key",
+    "interfaces": [
+      {
+        "name": "Readable",
+        "associated_types": {"Item": null},
+        "methods": [
+          {
+            "name": "get",
+            "params": [{"name": "self", "annotation": "Readable"}],
+            "return": "Readable.Item"
+          }
+        ]
+      }
+    ],
+    "classes": [
+      {
+        "name": "IntBox",
+        "implements": ["Readable"],
+        "associated_types": {"Item": "int64"},
+        "methods": [
+          {
+            "name": "get",
+            "params": [{"name": "self", "annotation": "IntBox"}],
+            "body": [{"kind": "return", "value": 1}],
+            "return": "int64"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "reader", "annotation": "Readable[Missing=int64]", "initializer": {"kind": "new", "class": "IntBox"}}
+    ],
+    "error_contains": "has no associated type binding(s): Missing"
+  },
+  {
+    "name": "interface_inheritance_associated_default",
+    "interfaces": [
+      {
+        "name": "BaseReadable",
+        "associated_types": {"Item": "int64"},
+        "methods": [
+          {
+            "name": "get",
+            "params": [{"name": "self", "annotation": "BaseReadable"}],
+            "return": "BaseReadable.Item"
+          }
+        ]
+      },
+      {
+        "name": "Readable",
+        "bases": ["BaseReadable"]
+      }
+    ],
+    "classes": [
+      {
+        "name": "IntBox",
+        "implements": ["Readable"],
+        "methods": [
+          {
+            "name": "get",
+            "params": [{"name": "self", "annotation": "IntBox"}],
+            "body": [{"kind": "return", "value": 1}],
+            "return": "int64"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "reader", "annotation": "BaseReadable[Item=int64]", "initializer": {"kind": "new", "class": "IntBox"}},
+      {"kind": "return", "value": {"kind": "method", "receiver": {"kind": "name", "name": "reader"}, "method": "get"}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "interface_effect_compatibility",
+    "interfaces": [
+      {
+        "name": "Sink",
+        "methods": [
+          {
+            "name": "touch",
+            "params": [{"name": "self", "annotation": "Sink"}],
+            "return": "NoneType",
+            "effects": {"mutates_params": [0]}
+          }
+        ]
+      }
+    ],
+    "classes": [
+      {
+        "name": "Box",
+        "implements": ["Sink"],
+        "fields": [{"name": "value", "annotation": "int64"}],
+        "methods": [
+          {
+            "name": "touch",
+            "params": [{"name": "self", "annotation": "Box"}],
+            "body": [
+              {"kind": "field_assign", "receiver": {"kind": "name", "name": "self"}, "field": "value", "value": 1},
+              {"kind": "return", "value": null}
+            ],
+            "return": "NoneType"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "return", "value": null}
+    ],
+    "expect_return": "NoneType"
+  },
+  {
+    "name": "for_tuple_targets",
+    "statements": [
+      {"kind": "var", "name": "out", "initializer": 0},
+      {
+        "kind": "for",
+        "targets": ["left", "right"],
+        "iterable": {
+          "kind": "list",
+          "elements": [
+            {"kind": "tuple", "elements": [1, "a"]},
+            {"kind": "tuple", "elements": [2, "b"]}
+          ]
+        },
+        "body": [
+          {
+            "kind": "assign",
+            "name": "out",
+            "value": {"kind": "tuple", "elements": [{"kind": "name", "name": "left"}, {"kind": "name", "name": "right"}]}
+          }
+        ]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "out"}}
+    ],
+    "expect_return": "variant[int64, tuple[int64, str]]"
+  },
+  {
+    "name": "for_range_binds_int64",
+    "statements": [
+      {"kind": "var", "name": "out", "initializer": 0},
+      {
+        "kind": "for",
+        "target": "i",
+        "iterable": {"kind": "call", "name": "range", "args": [0, 5]},
+        "body": [
+          {"kind": "assign", "name": "out", "value": {"kind": "name", "name": "i"}}
+        ]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "out"}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "for_enumerate_binds_index_and_item",
+    "statements": [
+      {"kind": "var", "name": "out", "initializer": 0},
+      {
+        "kind": "for",
+        "targets": ["index", "item"],
+        "iterable": {
+          "kind": "call",
+          "name": "enumerate",
+          "args": [{"kind": "list", "elements": [1, 2]}]
+        },
+        "body": [
+          {
+            "kind": "assign",
+            "name": "out",
+            "value": {"kind": "tuple", "elements": [{"kind": "name", "name": "index"}, {"kind": "name", "name": "item"}]}
+          }
+        ]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "out"}}
+    ],
+    "expect_return": "variant[int64, tuple[int64, int64]]"
+  },
+  {
+    "name": "for_dict_items_binds_key_and_value",
+    "statements": [
+      {"kind": "var", "name": "out", "initializer": 0},
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1], ["b", 2]]}},
+      {
+        "kind": "for",
+        "targets": ["key", "value"],
+        "iterable": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "items"},
+        "body": [
+          {
+            "kind": "assign",
+            "name": "out",
+            "value": {"kind": "tuple", "elements": [{"kind": "name", "name": "key"}, {"kind": "name", "name": "value"}]}
+          }
+        ]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "out"}}
+    ],
+    "expect_return": "variant[int64, tuple[str, int64]]"
+  },
+  {
+    "name": "for_dict_keys_view_binds_key",
+    "statements": [
+      {"kind": "var", "name": "out", "initializer": ""},
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1], ["b", 2]]}},
+      {
+        "kind": "for",
+        "target": "key",
+        "iterable": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "keys"},
+        "body": [
+          {"kind": "assign", "name": "out", "value": {"kind": "name", "name": "key"}}
+        ]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "out"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "for_saved_iter_over_dict_values",
+    "statements": [
+      {"kind": "var", "name": "out", "initializer": 0},
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1], ["b", 2]]}},
+      {
+        "kind": "var",
+        "name": "it",
+        "initializer": {
+          "kind": "call",
+          "name": "iter",
+          "args": [{"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "values"}]
+        }
+      },
+      {
+        "kind": "for",
+        "target": "value",
+        "iterable": {"kind": "name", "name": "it"},
+        "body": [
+          {"kind": "assign", "name": "out", "value": {"kind": "name", "name": "value"}}
+        ]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "out"}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "saved_dict_views_support_len_membership_and_iteration",
+    "statements": [
+      {"kind": "var", "name": "out", "initializer": {"kind": "tuple", "elements": ["", 0]}},
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1], ["b", 2]]}},
+      {"kind": "var", "name": "values", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "values"}},
+      {"kind": "var", "name": "items", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "items"}},
+      {
+        "kind": "for",
+        "targets": ["key", "value"],
+        "iterable": {"kind": "name", "name": "items"},
+        "body": [
+          {"kind": "assign", "name": "out", "value": {"kind": "tuple", "elements": [{"kind": "name", "name": "key"}, {"kind": "name", "name": "value"}]}}
+        ]
+      },
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "values"}]},
+            {"kind": "binop", "op": "in", "left": 1, "right": {"kind": "name", "name": "values"}},
+            {"kind": "name", "name": "out"}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, bool, tuple[str, int64]]"
+  },
+  {
+    "name": "static_len_prunes_container_branch",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1, 2]}},
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "xs"}, "method": "append", "args": [3]}},
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1], ["b", 2]]}},
+      {"kind": "var", "name": "view", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "values"}},
+      {
+        "kind": "if",
+        "condition": {
+          "kind": "binop",
+          "op": "==",
+          "left": {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "xs"}]},
+          "right": 3
+        },
+        "then": [
+          {
+            "kind": "if",
+            "condition": {
+              "kind": "binop",
+              "op": "==",
+              "left": {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "view"}]},
+              "right": 2
+            },
+            "then": [{"kind": "return", "value": "known"}],
+            "else": [{"kind": "return", "value": 0}]
+          }
+        ],
+        "else": [{"kind": "return", "value": 0}]
+      }
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "array_literal_static_len_index_iteration_and_membership",
+    "statements": [
+      {"kind": "var", "name": "out", "initializer": 0},
+      {"kind": "var", "name": "arr", "initializer": {"kind": "array", "element_type": "int64", "size": 3, "elements": [1, 2, 3]}},
+      {
+        "kind": "for",
+        "target": "item",
+        "iterable": {"kind": "name", "name": "arr"},
+        "body": [{"kind": "assign", "name": "out", "value": {"kind": "name", "name": "item"}}]
+      },
+      {
+        "kind": "if",
+        "condition": {"kind": "binop", "op": "in", "left": 2, "right": {"kind": "name", "name": "arr"}},
+        "then": [
+          {
+            "kind": "return",
+            "value": {
+              "kind": "tuple",
+              "elements": [
+                {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "arr"}]},
+                {"kind": "index", "receiver": {"kind": "name", "name": "arr"}, "index": 1},
+                {"kind": "name", "name": "out"}
+              ]
+            }
+          }
+        ],
+        "else": [{"kind": "return", "value": "miss"}]
+      }
+    ],
+    "expect_return": "tuple[int64, int64, int64]"
+  },
+  {
+    "name": "dict_constant_key_precision",
+    "statements": [
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1], ["b", "s"]]}},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "index", "receiver": {"kind": "name", "name": "d"}, "index": "b"},
+            {
+              "kind": "method",
+              "receiver": {"kind": "name", "name": "d"},
+              "method": "get",
+              "args": ["missing", false]
+            }
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[str, bool]"
+  },
+  {
+    "name": "list_and_dict_incremental_index_facts",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1, "old"]}},
+      {"kind": "var", "name": "ys", "initializer": {"kind": "name", "name": "xs"}},
+      {"kind": "index_assign", "receiver": {"kind": "name", "name": "xs"}, "index": 0, "value": "new"},
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1], ["old", "x"]]}},
+      {"kind": "var", "name": "alias", "initializer": {"kind": "name", "name": "d"}},
+      {"kind": "index_assign", "receiver": {"kind": "name", "name": "d"}, "index": "b", "value": "s"},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "index", "receiver": {"kind": "name", "name": "ys"}, "index": 0},
+            {
+              "kind": "method",
+              "receiver": {"kind": "name", "name": "alias"},
+              "method": "get",
+              "args": ["b", false]
+            }
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[str, str]"
+  },
+  {
+    "name": "container_method_incremental_facts",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1, "old"]}},
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "xs"}, "method": "append", "args": [2]}},
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "xs"}, "method": "pop", "args": [0]}},
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1], ["old", "x"]]}},
+      {
+        "kind": "expr",
+        "expr": {
+          "kind": "method",
+          "receiver": {"kind": "name", "name": "d"},
+          "method": "update",
+          "args": [{"kind": "dict", "entries": [["a", "s"], ["b", "t"]]}]
+        }
+      },
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "remove", "args": ["old"]}},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "index", "receiver": {"kind": "name", "name": "xs"}, "index": 0},
+            {"kind": "index", "receiver": {"kind": "name", "name": "xs"}, "index": 1},
+            {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "get", "args": ["a", false]},
+            {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "get", "args": ["old", false]}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[str, int64, str, bool]"
+  },
+  {
+    "name": "list_insert_remove_reverse_index_count_incremental_facts",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1, "old", "old"]}},
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "xs"}, "method": "insert", "args": [1, "mid"]}},
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "xs"}, "method": "remove", "args": ["old"]}},
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "xs"}, "method": "reverse"}},
+      {
+        "kind": "if",
+        "condition": {
+          "kind": "binop",
+          "op": "==",
+          "left": {"kind": "method", "receiver": {"kind": "name", "name": "xs"}, "method": "index", "args": ["mid"]},
+          "right": 1
+        },
+        "then": [
+          {
+            "kind": "return",
+            "value": {
+              "kind": "tuple",
+              "elements": [
+                {"kind": "index", "receiver": {"kind": "name", "name": "xs"}, "index": 0},
+                {"kind": "index", "receiver": {"kind": "name", "name": "xs"}, "index": 1},
+                {"kind": "method", "receiver": {"kind": "name", "name": "xs"}, "method": "count", "args": ["old"]}
+              ]
+            }
+          }
+        ],
+        "else": [{"kind": "return", "value": false}]
+      }
+    ],
+    "expect_return": "tuple[str, str, int64]"
+  },
+  {
+    "name": "set_update_and_relation_incremental_facts",
+    "statements": [
+      {"kind": "var", "name": "s", "initializer": {"kind": "set", "elements": [1, 2]}},
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "s"}, "method": "update", "args": [{"kind": "set", "elements": [2, 3]}]}},
+      {"kind": "var", "name": "u", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "s"}, "method": "union", "args": [{"kind": "set", "elements": [4]}]}},
+      {"kind": "var", "name": "d", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "u"}, "method": "difference", "args": [{"kind": "set", "elements": [1, 4]}]}},
+      {
+        "kind": "if",
+        "condition": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "isdisjoint", "args": [{"kind": "set", "elements": [1, 4]}]},
+        "then": [
+          {
+            "kind": "return",
+            "value": {
+              "kind": "tuple",
+              "elements": [
+                {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "s"}]},
+                {"kind": "binop", "op": "in", "left": 3, "right": {"kind": "name", "name": "u"}},
+                {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "issubset", "args": [{"kind": "set", "elements": [2, 3]}]}
+              ]
+            }
+          }
+        ],
+        "else": [{"kind": "return", "value": false}]
+      }
+    ],
+    "expect_return": "tuple[int64, bool, bool]"
+  },
+  {
+    "name": "container_copy_preserves_facts_without_aliasing_original",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1, "old"]}},
+      {"kind": "var", "name": "ys", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "xs"}, "method": "copy"}},
+      {"kind": "index_assign", "receiver": {"kind": "name", "name": "xs"}, "index": 0, "value": "new"},
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1], ["b", "old"]]}},
+      {"kind": "var", "name": "dcopy", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "copy"}},
+      {"kind": "index_assign", "receiver": {"kind": "name", "name": "d"}, "index": "a", "value": "new"},
+      {"kind": "var", "name": "s", "initializer": {"kind": "set", "elements": [1, 2]}},
+      {"kind": "var", "name": "scopy", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "s"}, "method": "copy"}},
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "s"}, "method": "add", "args": [3]}},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "index", "receiver": {"kind": "name", "name": "ys"}, "index": 0},
+            {"kind": "index", "receiver": {"kind": "name", "name": "xs"}, "index": 0},
+            {"kind": "method", "receiver": {"kind": "name", "name": "dcopy"}, "method": "get", "args": ["a", false]},
+            {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "get", "args": ["a", false]},
+            {"kind": "binop", "op": "in", "left": 3, "right": {"kind": "name", "name": "scopy"}}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, str, int64, str, bool]"
+  },
+  {
+    "name": "string_methods_static_results_and_split_facts",
+    "statements": [
+      {"kind": "var", "name": "text", "initializer": "  alpha,beta  "},
+      {"kind": "var", "name": "trimmed", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "text"}, "method": "strip"}},
+      {"kind": "var", "name": "parts", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "trimmed"}, "method": "split", "args": [","]}},
+      {
+        "kind": "if",
+        "condition": {"kind": "method", "receiver": {"kind": "name", "name": "trimmed"}, "method": "startswith", "args": ["alpha"]},
+        "then": [
+          {
+            "kind": "if",
+            "condition": {
+              "kind": "binop",
+              "op": "==",
+              "left": {"kind": "method", "receiver": {"kind": "name", "name": "trimmed"}, "method": "find", "args": ["beta"]},
+              "right": 6
+            },
+            "then": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "tuple",
+                  "elements": [
+                    {"kind": "index", "receiver": {"kind": "name", "name": "parts"}, "index": 1},
+                    {"kind": "method", "receiver": {"kind": "name", "name": "trimmed"}, "method": "replace", "args": [",", "|"]},
+                    {"kind": "method", "receiver": {"kind": "name", "name": "trimmed"}, "method": "upper"}
+                  ]
+                }
+              }
+            ],
+            "else": [{"kind": "return", "value": 0}]
+          }
+        ],
+        "else": [{"kind": "return", "value": false}]
+      }
+    ],
+    "expect_return": "tuple[str, str, str]"
+  },
+  {
+    "name": "dict_pop_setdefault_incremental_facts",
+    "statements": [
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1], ["old", "x"]]}},
+      {"kind": "var", "name": "removed", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "pop", "args": ["a", false]}},
+      {"kind": "var", "name": "missing", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "pop", "args": ["missing", false]}},
+      {"kind": "var", "name": "existing", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "setdefault", "args": ["old", "fallback"]}},
+      {"kind": "var", "name": "inserted", "initializer": {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "setdefault", "args": ["b", "s"]}},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "name", "name": "removed"},
+            {"kind": "name", "name": "missing"},
+            {"kind": "name", "name": "existing"},
+            {"kind": "name", "name": "inserted"},
+            {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "get", "args": ["a", false]},
+            {"kind": "method", "receiver": {"kind": "name", "name": "d"}, "method": "get", "args": ["b", false]}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, bool, str, str, bool, str]"
+  },
+  {
+    "name": "container_index_assignment",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1]}},
+      {"kind": "index_assign", "receiver": {"kind": "name", "name": "xs"}, "index": 0, "value": 2},
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1]]}},
+      {"kind": "index_assign", "receiver": {"kind": "name", "name": "d"}, "index": "b", "value": 2},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "index", "receiver": {"kind": "name", "name": "xs"}, "index": 0},
+            {"kind": "index", "receiver": {"kind": "name", "name": "d"}, "index": "a"}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, int64]"
+  },
+  {
+    "name": "container_slice_access_and_assignment",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1, 2]}},
+      {
+        "kind": "index_assign",
+        "receiver": {"kind": "name", "name": "xs"},
+        "index": {"kind": "slice", "start": 0, "stop": 1},
+        "value": {"kind": "list", "elements": [3]}
+      },
+      {"kind": "var", "name": "t", "initializer": {"kind": "tuple", "elements": [1, "s", true]}},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "index", "receiver": {"kind": "name", "name": "xs"}, "index": {"kind": "slice", "start": 0, "stop": 1}},
+            {"kind": "index", "receiver": {"kind": "name", "name": "t"}, "index": {"kind": "slice", "start": 1}}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[list[int64], tuple[str, bool]]"
+  },
+  {
+    "name": "list_slice_assignment_updates_position_facts",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1, "old", false, 2]}},
+      {"kind": "var", "name": "alias", "initializer": {"kind": "name", "name": "xs"}},
+      {
+        "kind": "index_assign",
+        "receiver": {"kind": "name", "name": "xs"},
+        "index": {"kind": "slice", "start": 1, "stop": 2},
+        "value": {"kind": "list", "elements": ["new", false]}
+      },
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "index", "receiver": {"kind": "name", "name": "alias"}, "index": 1},
+            {"kind": "index", "receiver": {"kind": "name", "name": "alias"}, "index": 2},
+            {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "alias"}]}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[str, bool, int64]"
+  },
+  {
+    "name": "match_literal_case",
+    "statements": [
+      {
+        "kind": "match",
+        "subject": 2,
+        "cases": [
+          {"literal": 1, "body": [{"kind": "return", "value": "one"}]},
+          {"literal": 2, "body": [{"kind": "return", "value": 2}]},
+          {"body": [{"kind": "return", "value": false}]}
+        ]
+      }
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "match_literal_variant_subject_no_cross_type_equality_error",
+    "initial_env": {
+      "x": "variant[int64, str]"
+    },
+    "statements": [
+      {
+        "kind": "match",
+        "subject": {"kind": "name", "name": "x"},
+        "cases": [
+          {
+            "literal": 1,
+            "bind": "n",
+            "body": [
+              {"kind": "return", "value": {"kind": "binop", "op": "+", "left": {"kind": "name", "name": "n"}, "right": 1}}
+            ]
+          },
+          {"body": [{"kind": "return", "value": "miss"}]}
+        ]
+      }
+    ],
+    "expect_return": "variant[int64, str]"
+  },
+  {
+    "name": "match_non_exhaustive_finite_variant_diagnostic",
+    "initial_env": {
+      "x": "variant[int64, str]"
+    },
+    "statements": [
+      {
+        "kind": "match",
+        "subject": {"kind": "name", "name": "x"},
+        "cases": [
+          {
+            "type": "int64",
+            "body": [{"kind": "expr", "expr": null}]
+          }
+        ]
+      }
+    ],
+    "expect_diagnostics_contains": [
+      "match may be non-exhaustive; unmatched possible type(s): str"
+    ]
+  },
+  {
+    "name": "match_tuple_pattern_case",
+    "statements": [
+      {
+        "kind": "match",
+        "subject": {"kind": "tuple", "elements": [1, "s"]},
+        "cases": [
+          {
+            "tuple": [
+              {"kind": "literal", "value": 0},
+              "_"
+            ],
+            "body": [{"kind": "return", "value": false}]
+          },
+          {
+            "tuple": [
+              {"kind": "literal", "value": 1},
+              {"kind": "type", "type": "str"}
+            ],
+            "body": [{"kind": "return", "value": "matched"}]
+          },
+          {"body": [{"kind": "return", "value": 0}]}
+        ]
+      }
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "match_tuple_literal_variant_subject_no_cross_type_error",
+    "initial_env": {
+      "cond": "bool"
+    },
+    "statements": [
+      {"kind": "var", "name": "x"},
+      {
+        "kind": "if",
+        "condition": {"kind": "name", "name": "cond"},
+        "then": [{"kind": "assign", "name": "x", "value": {"kind": "tuple", "elements": [1, "s"]}}],
+        "else": [{"kind": "assign", "name": "x", "value": {"kind": "tuple", "elements": ["s", 1]}}]
+      },
+      {
+        "kind": "match",
+        "subject": {"kind": "name", "name": "x"},
+        "cases": [
+          {
+            "tuple": [
+              {"kind": "literal", "value": 1},
+              "_"
+            ],
+            "body": [{"kind": "return", "value": {"kind": "index", "receiver": {"kind": "name", "name": "x"}, "index": 1}}]
+          },
+          {"body": [{"kind": "return", "value": false}]}
+        ]
+      }
+    ],
+    "expect_return": "variant[bool, str]"
+  },
+  {
+    "name": "match_tuple_rest_pattern_case",
+    "statements": [
+      {
+        "kind": "match",
+        "subject": {"kind": "tuple", "elements": [1, "s", true]},
+        "cases": [
+          {
+            "tuple": [
+              {"kind": "type", "type": "int64"},
+              {"kind": "rest", "bind": "middle"},
+              {"kind": "type", "type": "bool"}
+            ],
+            "body": [{"kind": "return", "value": {"kind": "name", "name": "middle"}}]
+          },
+          {"body": [{"kind": "return", "value": 0}]}
+        ]
+      }
+    ],
+    "expect_return": "tuple[str]"
+  },
+  {
+    "name": "match_guard_false_falls_through",
+    "statements": [
+      {
+        "kind": "match",
+        "subject": 1,
+        "cases": [
+          {
+            "literal": 1,
+            "guard": {"kind": "bool", "value": false},
+            "body": [{"kind": "return", "value": "guarded"}]
+          },
+          {"literal": 1, "body": [{"kind": "return", "value": 2}]}
+        ]
+      }
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "match_literal_binding_with_guard",
+    "statements": [
+      {
+        "kind": "match",
+        "subject": 1,
+        "cases": [
+          {
+            "literal": 1,
+            "bind": "n",
+            "guard": {"kind": "binop", "op": "==", "left": {"kind": "name", "name": "n"}, "right": 1},
+            "body": [{"kind": "return", "value": {"kind": "name", "name": "n"}}]
+          },
+          {"body": [{"kind": "return", "value": "miss"}]}
+        ]
+      }
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "match_class_field_pattern_case",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [
+          {"name": "tag", "annotation": "str"},
+          {"name": "value", "annotation": "int64"}
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "tag", "value": "ok"},
+      {
+        "kind": "match",
+        "subject": {"kind": "name", "name": "box"},
+        "cases": [
+          {
+            "class": {
+              "kind": "class",
+              "type": "Box",
+              "fields": [
+                {"name": "tag", "pattern": {"kind": "literal", "value": "ok"}}
+              ]
+            },
+            "body": [{"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}]
+          },
+          {"body": [{"kind": "return", "value": "miss"}]}
+        ]
+      }
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "none_comparison_narrows_optional_variant",
+    "initial_env": {"cond": "bool"},
+    "statements": [
+      {"kind": "var", "name": "x"},
+      {
+        "kind": "if",
+        "condition": {"kind": "name", "name": "cond"},
+        "then": [
+          {
+            "kind": "assign",
+            "name": "x",
+            "value": {"kind": "variant_cons", "type": "variant[int64, NoneType]", "value": 1}
+          }
+        ],
+        "else": [
+          {
+            "kind": "assign",
+            "name": "x",
+            "value": {"kind": "variant_cons", "type": "variant[int64, NoneType]", "value": null}
+          }
+        ]
+      },
+      {
+        "kind": "if",
+        "condition": {"kind": "binop", "op": "!=", "left": {"kind": "name", "name": "x"}, "right": null},
+        "then": [{"kind": "return", "value": {"kind": "binop", "op": "+", "left": {"kind": "name", "name": "x"}, "right": 1}}],
+        "else": [{"kind": "return", "value": 0}]
+      }
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "readonly_generic_shapes_are_covariant",
+    "classes": [
+      {"name": "Base"},
+      {"name": "Child", "bases": ["Base"]}
+    ],
+    "initial_env": {
+      "actual_pair": "tuple[Child]",
+      "actual_items": "iter[Child]"
+    },
+    "statements": [
+      {"kind": "var", "name": "pair", "annotation": "tuple[Base]", "initializer": {"kind": "name", "name": "actual_pair"}},
+      {"kind": "var", "name": "items", "annotation": "iter[Base]", "initializer": {"kind": "name", "name": "actual_items"}}
+    ],
+    "expect_bindings": {
+      "pair": "tuple[Base]",
+      "items": "iter[Base]"
+    }
+  },
+  {
+    "name": "tuple_assignment_destructures_returned_tuple",
+    "functions": [
+      {
+        "name": "pair",
+        "body": [
+          {"kind": "return", "value": {"kind": "tuple", "elements": [1, "s"]}}
+        ]
+      }
+    ],
+    "statements": [
+      {
+        "kind": "tuple_assign",
+        "targets": [{"kind": "name", "name": "left"}, {"kind": "name", "name": "right"}],
+        "value": {"kind": "call", "name": "pair"}
+      },
+      {"kind": "return", "value": {"kind": "tuple", "elements": [{"kind": "name", "name": "left"}, {"kind": "name", "name": "right"}]}}
+    ],
+    "expect_return": "tuple[int64, str]"
+  }
+]

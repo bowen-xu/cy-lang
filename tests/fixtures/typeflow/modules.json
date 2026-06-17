@@ -1,0 +1,84 @@
+[
+  {
+    "name": "module_global_import_order",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "globals": [{"kind": "var", "name": "seed", "initializer": "ready"}]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"],
+        "globals": [{"kind": "var", "name": "local", "initializer": {"kind": "name", "name": "seed"}}]
+      }
+    ],
+    "statements": [
+      {"kind": "return", "value": {"kind": "name", "name": "local"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_global_decl",
+    "module": "app",
+    "modules": [
+      {
+        "name": "app",
+        "globals": [{"kind": "var", "name": "counter", "initializer": 0, "annotation": "int64"}],
+        "functions": [
+          {
+            "name": "bump",
+            "params": [],
+            "body": [
+              {"kind": "global", "names": ["counter"]},
+              {"kind": "assign", "name": "counter", "value": 1},
+              {"kind": "return", "value": {"kind": "name", "name": "counter"}}
+            ],
+            "return": "int64"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "return", "value": {"kind": "call", "name": "app.bump"}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "module_global_write_effect",
+    "module": "app",
+    "modules": [
+      {
+        "name": "app",
+        "globals": [{"kind": "var", "name": "state", "initializer": 0, "annotation": "variant[int64, str]"}],
+        "functions": [
+          {
+            "name": "set_text",
+            "params": [],
+            "body": [
+              {"kind": "global", "names": ["state"]},
+              {"kind": "assign", "name": "state", "value": "done"},
+              {"kind": "return", "value": null}
+            ],
+            "return": "NoneType"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "expr", "expr": {"kind": "call", "name": "app.set_text"}},
+      {"kind": "return", "value": {"kind": "name", "name": "state"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_cycle_rejected",
+    "module": "left",
+    "modules": [
+      {"name": "left", "imports": ["right"]},
+      {"name": "right", "imports": ["left"]}
+    ],
+    "statements": [],
+    "error_contains": "cyclic module initialization"
+  }
+]
