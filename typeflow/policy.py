@@ -21,6 +21,7 @@ class TypeFlowPolicy:
     max_variant_members: int = 8
     max_loop_iterations: int = 32
     max_union_combinations: int = 64
+    max_generic_specializations: int = 64
     unknown_external_calls: str = "strict"
     validate_lowering_ready: bool = False
 

@@ -186,6 +186,8 @@ class AbstractValue:
     current_type: TypeKey | None = None
     object_ids: frozenset[str] = field(default_factory=frozenset)
     ref_targets: frozenset[str] = field(default_factory=frozenset)
+    borrow_targets: frozenset[str] = field(default_factory=frozenset)
+    lvalue_targets: frozenset[tuple[Any, ...]] = field(default_factory=frozenset)
     local_ref_targets: frozenset[str] = field(default_factory=frozenset)
     callable_ids: frozenset[str] = field(default_factory=frozenset)
     const_value: Any = UNKNOWN_CONST
@@ -214,6 +216,8 @@ class AbstractValue:
         *,
         object_ids: Iterable[str] = (),
         ref_targets: Iterable[str] = (),
+        borrow_targets: Iterable[str] = (),
+        lvalue_targets: Iterable[tuple[Any, ...]] = (),
         local_ref_targets: Iterable[str] = (),
         callable_ids: Iterable[str] = (),
         const_value: Any = UNKNOWN_CONST,
@@ -226,6 +230,8 @@ class AbstractValue:
             current_type=type_key,
             object_ids=frozenset(object_ids),
             ref_targets=frozenset(ref_targets),
+            borrow_targets=frozenset(borrow_targets),
+            lvalue_targets=frozenset(lvalue_targets),
             local_ref_targets=frozenset(local_ref_targets),
             callable_ids=frozenset(callable_ids),
             const_value=const_value,
@@ -241,6 +247,8 @@ class AbstractValue:
         storage_type: str | None = None,
         object_ids: Iterable[str] = (),
         ref_targets: Iterable[str] = (),
+        borrow_targets: Iterable[str] = (),
+        lvalue_targets: Iterable[tuple[Any, ...]] = (),
         local_ref_targets: Iterable[str] = (),
         callable_ids: Iterable[str] = (),
         origin: str | Origin | None = None,
@@ -257,6 +265,8 @@ class AbstractValue:
             current_type=current_type,
             object_ids=frozenset(object_ids),
             ref_targets=frozenset(ref_targets),
+            borrow_targets=frozenset(borrow_targets),
+            lvalue_targets=frozenset(lvalue_targets),
             local_ref_targets=frozenset(local_ref_targets),
             callable_ids=frozenset(callable_ids),
             variant=variant,
@@ -281,6 +291,8 @@ class AbstractValue:
                 storage_type=storage_type or "unknown",
                 object_ids=self.object_ids | other.object_ids,
                 ref_targets=self.ref_targets | other.ref_targets,
+                borrow_targets=self.borrow_targets | other.borrow_targets,
+                lvalue_targets=self.lvalue_targets | other.lvalue_targets,
                 local_ref_targets=self.local_ref_targets | other.local_ref_targets,
                 callable_ids=self.callable_ids | other.callable_ids,
                 certainty=TypeCertainty.UNKNOWN,
@@ -300,6 +312,8 @@ class AbstractValue:
             current_type=joined_set.singleton,
             object_ids=self.object_ids | other.object_ids,
             ref_targets=self.ref_targets | other.ref_targets,
+            borrow_targets=self.borrow_targets | other.borrow_targets,
+            lvalue_targets=self.lvalue_targets | other.lvalue_targets,
             local_ref_targets=self.local_ref_targets | other.local_ref_targets,
             callable_ids=self.callable_ids | other.callable_ids,
             const_value=const_value,
@@ -320,6 +334,8 @@ class AbstractValue:
             current_type=type_set.singleton,
             object_ids=self.object_ids,
             ref_targets=self.ref_targets,
+            borrow_targets=self.borrow_targets,
+            lvalue_targets=self.lvalue_targets,
             local_ref_targets=self.local_ref_targets,
             callable_ids=self.callable_ids,
             const_value=self.const_value if type_set == self.type_set else UNKNOWN_CONST,
@@ -369,6 +385,8 @@ class BindingFact:
                 storage_type=storage_type,
                 object_ids=value.object_ids,
                 ref_targets=value.ref_targets,
+                borrow_targets=value.borrow_targets,
+                lvalue_targets=value.lvalue_targets,
                 local_ref_targets=value.local_ref_targets,
                 callable_ids=value.callable_ids,
             )
@@ -465,7 +483,7 @@ class TypeEnv:
                 borrower != name
                 and not binding.deleted
                 and not binding.moved
-                and name in binding.value.ref_targets
+                and (name in binding.value.ref_targets or name in binding.value.borrow_targets)
             )
         )
 
@@ -551,8 +569,10 @@ class TypeEnv:
         if not self.reachable or not value.object_ids:
             return self
         escaped_ids = value.object_ids
+        escaped_local_ref_targets = self.value_local_ref_targets(value)
         bindings: dict[str, BindingFact] = {}
         for name, binding in self.bindings.items():
+            escapes_same_object = bool(binding.value.object_ids & escaped_ids)
             bindings[name] = BindingFact(
                 name=binding.name,
                 declared_type=binding.declared_type,
@@ -560,9 +580,13 @@ class TypeEnv:
                 value=binding.value,
                 scope=binding.scope,
                 initialized=binding.initialized,
-                escaped=binding.escaped or bool(binding.value.object_ids & escaped_ids),
+                escaped=binding.escaped or escapes_same_object,
                 value_escaped=binding.value_escaped,
-                escaped_local_ref_targets=binding.escaped_local_ref_targets,
+                escaped_local_ref_targets=(
+                    binding.escaped_local_ref_targets | escaped_local_ref_targets
+                    if escapes_same_object
+                    else binding.escaped_local_ref_targets
+                ),
                 deleted=binding.deleted,
                 moved=binding.moved,
                 version=binding.version,
@@ -574,12 +598,85 @@ class TypeEnv:
         }
         return TypeEnv(bindings=bindings, field_facts=field_facts, global_declarations=self.global_declarations, nonlocal_declarations=self.nonlocal_declarations, reachable=self.reachable)
 
+    def value_local_ref_targets(self, value: AbstractValue) -> frozenset[str]:
+        return self._value_local_ref_targets(value, visited_objects=frozenset(), visited_values=frozenset())
+
+    def _value_local_ref_targets(
+        self,
+        value: AbstractValue,
+        *,
+        visited_objects: frozenset[str],
+        visited_values: frozenset[int],
+    ) -> frozenset[str]:
+        value_id = id(value)
+        if value_id in visited_values:
+            return frozenset()
+        next_values = frozenset((*visited_values, value_id))
+        targets: set[str] = set(value.local_ref_targets)
+        for _, child in self.static_child_values(value):
+            targets.update(
+                self._value_local_ref_targets(
+                    child,
+                    visited_objects=visited_objects,
+                    visited_values=next_values,
+                )
+            )
+        if value.object_ids:
+            targets.update(
+                self._field_local_ref_targets(
+                    value.object_ids,
+                    visited_objects=visited_objects,
+                    visited_values=next_values,
+                )
+            )
+        return frozenset(targets)
+
+    def _field_local_ref_targets(
+        self,
+        object_ids: frozenset[str],
+        *,
+        visited_objects: frozenset[str],
+        visited_values: frozenset[int],
+    ) -> frozenset[str]:
+        targets: set[str] = set()
+        for object_id in sorted(object_ids):
+            if object_id in visited_objects:
+                continue
+            next_objects = frozenset((*visited_objects, object_id))
+            for (field_object_id, _), field_value in self.field_facts.items():
+                if field_object_id != object_id:
+                    continue
+                targets.update(
+                    self._value_local_ref_targets(
+                        field_value,
+                        visited_objects=next_objects,
+                        visited_values=visited_values,
+                    )
+                )
+            for binding in self.bindings.values():
+                if not binding.initialized or binding.deleted or binding.moved:
+                    continue
+                if object_id not in binding.value.object_ids:
+                    continue
+                targets.update(
+                    self._value_local_ref_targets(
+                        binding.value,
+                        visited_objects=next_objects,
+                        visited_values=visited_values,
+                    )
+                )
+        return frozenset(targets)
+
+    def static_child_values(self, value: AbstractValue) -> tuple[tuple[str, AbstractValue], ...]:
+        return tuple(_static_child_values(value))
+
     def mark_value_escaped(self, name: str) -> "TypeEnv":
         if not self.reachable:
             return self
         binding = self.lookup(name)
         if binding is None:
             return self
+        escaped_local_ref_targets = self.value_local_ref_targets(binding.value)
         bindings = dict(self.bindings)
         bindings[name] = BindingFact(
             name=binding.name,
@@ -590,7 +687,7 @@ class TypeEnv:
             initialized=binding.initialized,
             escaped=binding.escaped,
             value_escaped=True,
-            escaped_local_ref_targets=binding.escaped_local_ref_targets | binding.value.local_ref_targets,
+            escaped_local_ref_targets=binding.escaped_local_ref_targets | escaped_local_ref_targets,
             deleted=binding.deleted,
             moved=binding.moved,
             version=binding.version,
@@ -632,6 +729,8 @@ class TypeEnv:
             storage_type=storage_type,
             object_ids=value.object_ids,
             ref_targets=value.ref_targets,
+            borrow_targets=value.borrow_targets,
+            lvalue_targets=value.lvalue_targets,
             local_ref_targets=value.local_ref_targets,
             callable_ids=value.callable_ids,
             origin=f"assign {name}",
@@ -793,6 +892,47 @@ def literal_type(value: object) -> str:
 
 def type_members_from_storage(storage_type: str) -> tuple[TypeKey, ...]:
     return type_members_from_storage_type(storage_type)
+
+
+def _static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractValue]]:
+    const_value = value.const_value
+    if not isinstance(const_value, tuple):
+        return
+    if len(const_value) == 2 and const_value[0] == "list_prefix" and isinstance(const_value[1], tuple):
+        for index, child in enumerate(const_value[1]):
+            if isinstance(child, AbstractValue):
+                yield f"[{index}]", child
+        return
+    if len(const_value) == 3 and const_value[0] == "tuple_static" and isinstance(const_value[2], tuple):
+        for index, child in enumerate(const_value[2]):
+            if isinstance(child, AbstractValue):
+                yield f"[{index}]", child
+        return
+    if len(const_value) == 3 and const_value[0] == "dict_view" and isinstance(const_value[2], tuple):
+        _, view_name, entries = const_value
+        if view_name == "keys":
+            return
+        for key, child in _static_dict_child_values(entries):
+            suffix = "[1]" if view_name == "items" else ""
+            yield f"[{key!r}]{suffix}", child
+        return
+    if len(const_value) == 2 and const_value[0] == "iter_static" and isinstance(const_value[1], tuple):
+        for index, child in enumerate(const_value[1]):
+            if isinstance(child, AbstractValue):
+                yield f"[{index}]", child
+        return
+    for index, item in enumerate(const_value):
+        if isinstance(item, AbstractValue):
+            yield f"[{index}]", item
+            continue
+        if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], AbstractValue):
+            yield f"[{item[0]!r}]", item[1]
+
+
+def _static_dict_child_values(entries: tuple[object, ...]) -> Iterable[tuple[object, AbstractValue]]:
+    for item in entries:
+        if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], AbstractValue):
+            yield item[0], item[1]
 
 
 def _normalize_storage_type(typ: str) -> str:

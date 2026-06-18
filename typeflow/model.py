@@ -182,9 +182,19 @@ class LambdaExpr(Expr):
 
 
 @dataclass(frozen=True)
+class LocalFunctionExpr(Expr):
+    name: str
+    params: tuple[Any, ...]
+    body: tuple[Stmt, ...]
+    return_annotation: str | None = None
+
+
+@dataclass(frozen=True)
 class Invoke(Expr):
     callable_expr: Expr
     args: tuple[Expr, ...] = ()
+    kwargs: tuple[tuple[str, Expr], ...] = ()
+    kwarg_unpacks: tuple[Expr, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -234,6 +244,7 @@ class IndexAssign(Stmt):
 class RefOf(Expr):
     target: Expr
     kind: str = "ref"
+    target_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -325,6 +336,11 @@ class ForIterBinding(Stmt):
 
 
 @dataclass(frozen=True)
+class ForIterableNonEmpty(Expr):
+    iterable: Expr
+
+
+@dataclass(frozen=True)
 class Break(Stmt):
     pass
 
@@ -344,12 +360,14 @@ class ExceptHandler:
     body: list[Stmt] = field(default_factory=list)
     type_name: str | None = None
     name: str | None = None
+    binding_annotation: str | None = None
 
 
 @dataclass(frozen=True)
 class ExceptionBind(Stmt):
     name: str
     type_name: str | None = None
+    binding_annotation: str | None = None
 
 
 @dataclass(frozen=True)

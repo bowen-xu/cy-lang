@@ -21,6 +21,7 @@ class ClassDef:
     bases: tuple[str, ...] = ()
     implements: tuple[str, ...] = ()
     associated_types: dict[str, str] | None = None
+    type_params: tuple[str, ...] = ()
     module: str | None = None
 
 

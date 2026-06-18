@@ -1,12 +1,1172 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import textwrap
 import unittest
 
 from cyc.hir import nodes as hir
+from cyc.hir.modules import load_semantic_hir
+from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
 
-from typeflow import AbstractValue, NonlocalDecl, TypeEnv, TypeFlowEngine, TypeFlowError
+from typeflow import (
+    AbstractValue,
+    Assign,
+    BinOp,
+    BoolLiteral,
+    Call,
+    ClassDef,
+    DifferentialCategory,
+    FieldDef,
+    FunctionDef,
+    FunctionParam,
+    If,
+    IndexAccess,
+    InterfaceDef,
+    IsInstance,
+    Literal,
+    ListLiteral,
+    MethodCall,
+    ModuleDef,
+    Name,
+    NewObject,
+    NonlocalDecl,
+    RefOf,
+    Return,
+    TypeEnv,
+    TypeFlowEngine,
+    TypeFlowError,
+    TypeFlowPolicy,
+    TypeSet,
+    TupleLiteral,
+    UnaryOp,
+    VarDecl,
+    analyze_semantic_hir_function_with_typeflow,
+    classify_hir_resolved_type_differences,
+    semantic_hir_function_return_batch_report,
+    semantic_hir_function_return_report,
+    semantic_hir_module_functions,
+    semantic_hir_module_return_batch_report,
+    semantic_hir_report_functions,
+    semantic_hir_report_return_batch_report,
+)
 from typeflow.adapters import CyHIRAdapter, UnsupportedHIRNode
 
 
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _builtin_exception_classes() -> tuple[ClassDef, ...]:
+    result = []
+    for name in sorted(BUILTIN_EXCEPTIONS):
+        if name == "BaseException":
+            bases = ()
+        elif name in {"Exception", "StopIteration"}:
+            bases = ("BaseException",)
+        elif exception_matches(name, "Exception"):
+            bases = ("Exception",)
+        else:
+            bases = ("BaseException",)
+        result.append(ClassDef(name, bases=bases))
+    return tuple(result)
+
+
 class CyHIRAdapterTests(unittest.TestCase):
+    def _load_semantic_hir_source(self, source: str) -> object:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent(source).lstrip())
+            compiled: dict[str, object] = {}
+            module = load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled=compiled, include_entry_declarations=True)
+            module._typeflow_report_modules = tuple(
+                value
+                for value in compiled.values()
+                if isinstance(value, hir.HirModule)
+            )
+            return module
+
+    def _load_semantic_hir_sources(self, files: dict[str, str]) -> object:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for filename, source in files.items():
+                path = os.path.join(tmpdir, filename)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            compiled: dict[str, object] = {}
+            module = load_semantic_hir(
+                os.path.join(tmpdir, "case.cy"),
+                search_paths=[tmpdir, ROOT],
+                compiled=compiled,
+                include_entry_declarations=True,
+            )
+            module._typeflow_report_modules = tuple(
+                value
+                for value in compiled.values()
+                if isinstance(value, hir.HirModule)
+            )
+            return module
+
+    def _function(self, module: object, name: str) -> object:
+        return next(decl for decl in module.declarations if isinstance(decl, hir.HirFunction) and decl.name == name)
+
+    def _typeflow_result_for_function(self, module: object, function: object):
+        adapter = CyHIRAdapter()
+        return analyze_semantic_hir_function_with_typeflow(
+            module,
+            function,
+            adapter=adapter,
+            builtin_classes=_builtin_exception_classes(),
+        )
+
+    def _return_report(self, label: str, module: object, function: object):
+        return semantic_hir_function_return_report(
+            module,
+            function,
+            adapter=CyHIRAdapter(),
+            label=label,
+            builtin_classes=_builtin_exception_classes(),
+        )
+
+    def _return_batch_report(self, functions: dict[str, tuple[object, object]]):
+        return semantic_hir_function_return_batch_report(
+            functions,
+            adapter=CyHIRAdapter(),
+            builtin_classes=_builtin_exception_classes(),
+        )
+
+    def test_report_mode_compares_real_semantic_hir_return_with_typeflow(self):
+        source = """
+            def main() -> int64:
+                x = 1
+                if x == 1:
+                    return x + 1
+                return 0
+        """
+        module = self._load_semantic_hir_source(source)
+        main = self._function(module, "main")
+        first_return = next(stmt for stmt in main.body[1].then_body if isinstance(stmt, hir.HirReturn))
+        typeflow_result = self._typeflow_result_for_function(module, main)
+        report = classify_hir_resolved_type_differences(
+            {"main.if_return": first_return.value},
+            {"main.if_return": typeflow_result.return_type},
+        )
+
+        self.assertEqual(report.counts()[DifferentialCategory.SAME], 1)
+
+    def test_report_mode_compares_real_semantic_hir_batch_with_typeflow(self):
+        cases = {
+            "container_return": """
+                def main() -> int64:
+                    values = [1, 2, 3]
+                    return len(values) + values[0]
+            """,
+            "explicit_variant_return": """
+                def main() -> variant[int64, str]:
+                    value: variant[int64, str] = variant[int64, str](1)
+                    return value
+            """,
+            "class_field_return": """
+                class Box:
+                    value: int64 = 42
+
+                def main() -> int64:
+                    box = Box()
+                    return box.value
+            """,
+        }
+
+        functions = {}
+        for label, source in cases.items():
+            module = self._load_semantic_hir_source(source)
+            main = self._function(module, "main")
+            functions[label] = (module, main)
+
+        report = self._return_batch_report(functions)
+        counts = report.counts()
+
+        self.assertEqual(counts[DifferentialCategory.SAME], 2)
+        self.assertEqual(counts[DifferentialCategory.TYPEFLOW_MORE_PRECISE], 1)
+        self.assertEqual(counts[DifferentialCategory.BUG], 0)
+        self.assertEqual(
+            [item.label for item in report.by_category(DifferentialCategory.TYPEFLOW_MORE_PRECISE)],
+            ["explicit_variant_return"],
+        )
+
+    def test_report_mode_compares_real_semantic_hir_control_and_call_batch(self):
+        cases = {
+            "function_call": """
+                def add(x: int64, y: int64) -> int64:
+                    return x + y
+
+                def main() -> int64:
+                    return add(2, 5)
+            """,
+            "tuple_subscript": """
+                def main() -> int64:
+                    values: tuple[int64, int64] = (2, 5)
+                    return values[0] + values[1]
+            """,
+            "for_range_sum": """
+                def main() -> int64:
+                    total = 0
+                    for item in range(3):
+                        total = total + item
+                    return total
+            """,
+            "match_literal": """
+                def main() -> int64:
+                    value = 1
+                    match value:
+                        case 1:
+                            return 10
+                        case _:
+                            return 0
+            """,
+        }
+
+        functions = {}
+        for label, source in cases.items():
+            module = self._load_semantic_hir_source(source)
+            main = self._function(module, "main")
+            functions[label] = (module, main)
+
+        report = self._return_batch_report(functions)
+        counts = report.counts()
+
+        self.assertEqual(counts[DifferentialCategory.SAME], len(cases))
+        self.assertEqual(counts[DifferentialCategory.BUG], 0)
+
+    def test_report_mode_compares_real_semantic_hir_refs_and_imports_batch(self):
+        cases = {
+            "ref_load": {
+                "case.cy": """
+                    def main() -> int64:
+                        value = 3
+                        r: ref[int64] = ref(value)
+                        return r()
+                """,
+            },
+            "cref_param": {
+                "case.cy": """
+                    def read(value: cref[int64]) -> int64:
+                        return value()
+
+                    def main() -> int64:
+                        x = 8
+                        return read(x)
+                """,
+            },
+            "type_object_constructor": {
+                "case.cy": """
+                    class Box:
+                        value: int64 = 42
+
+                    def main() -> int64:
+                        factory: type[Box] = Box
+                        box = factory()
+                        return box.value
+                """,
+            },
+            "from_import_call": {
+                "lib.cy": """
+                    def add(x: int64, y: int64) -> int64:
+                        return x + y
+                """,
+                "case.cy": """
+                    from lib import add
+
+                    def main() -> int64:
+                        return add(3, 4)
+                """,
+            },
+            "from_import_class": {
+                "lib.cy": """
+                    class Box:
+                        value: int64 = 42
+                """,
+                "case.cy": """
+                    from lib import Box
+
+                    def main() -> int64:
+                        box = Box()
+                        return box.value
+                """,
+            },
+        }
+
+        functions = {}
+        for label, sources in cases.items():
+            module = self._load_semantic_hir_sources(sources)
+            main = self._function(module, "main")
+            functions[label] = (module, main)
+
+        report = self._return_batch_report(functions)
+        counts = report.counts()
+
+        self.assertEqual(counts[DifferentialCategory.SAME], len(cases))
+        self.assertEqual(counts[DifferentialCategory.BUG], 0)
+
+    def test_report_mode_compares_real_semantic_hir_exception_batch(self):
+        cases = {
+            "builtin_exception": """
+                def main() -> int64:
+                    try:
+                        raise ValueError()
+                    except ValueError:
+                        return 7
+                    return 0
+            """,
+            "user_exception": """
+                class MyError(Exception):
+                    pass
+
+                def main() -> int64:
+                    try:
+                        raise MyError()
+                    except MyError:
+                        return 7
+                    return 0
+            """,
+            "first_matching_handler": """
+                class MyError(Exception):
+                    pass
+
+                def main() -> int64:
+                    try:
+                        raise MyError()
+                    except ValueError:
+                        return 0
+                    except MyError:
+                        return 9
+                    return 1
+            """,
+        }
+
+        functions = {}
+        for label, source in cases.items():
+            module = self._load_semantic_hir_source(source)
+            main = self._function(module, "main")
+            functions[label] = (module, main)
+
+        report = self._return_batch_report(functions)
+        counts = report.counts()
+
+        self.assertEqual(counts[DifferentialCategory.SAME], len(cases))
+        self.assertEqual(counts[DifferentialCategory.BUG], 0)
+
+    def test_report_mode_batch_can_collect_failures_without_aborting(self):
+        valid_module = self._load_semantic_hir_source(
+            """
+            def main() -> int64:
+                return 1
+            """
+        )
+        valid_main = self._function(valid_module, "main")
+        invalid_module = hir.HirModule(name="bad")
+        invalid_function = hir.HirFunction(name="missing_return", body=[])
+
+        with self.assertRaisesRegex(ValueError, "missing_return has no resolved return expressions"):
+            semantic_hir_function_return_batch_report(
+                {
+                    "valid": (valid_module, valid_main),
+                    "invalid": (invalid_module, invalid_function),
+                },
+                adapter=CyHIRAdapter(),
+                builtin_classes=_builtin_exception_classes(),
+            )
+
+        report = semantic_hir_function_return_batch_report(
+            {
+                "valid": (valid_module, valid_main),
+                "invalid": (invalid_module, invalid_function),
+            },
+            adapter=CyHIRAdapter(),
+            builtin_classes=_builtin_exception_classes(),
+            continue_on_error=True,
+        )
+
+        self.assertEqual(report.ok_count, 1)
+        self.assertEqual(report.failure_count, 1)
+        self.assertEqual(report.counts()[DifferentialCategory.SAME], 1)
+        self.assertEqual(report.failures[0].label, "invalid")
+        self.assertEqual(report.failures[0].error_type, "ValueError")
+
+    def test_report_mode_can_build_batch_from_semantic_hir_module_functions(self):
+        module = self._load_semantic_hir_source(
+            """
+            def helper(x: int64) -> int64:
+                return x + 1
+
+            def main() -> int64:
+                return helper(4)
+            """
+        )
+
+        selected = semantic_hir_module_functions(module, names=("helper", "main"))
+        self.assertEqual(sorted(selected), ["case.helper", "case.main"])
+
+        report = semantic_hir_module_return_batch_report(
+            module,
+            adapter=CyHIRAdapter(),
+            function_names=("helper", "main"),
+            builtin_classes=_builtin_exception_classes(),
+        )
+
+        self.assertEqual(report.ok_count, 2)
+        self.assertEqual(report.counts()[DifferentialCategory.SAME], 2)
+        with self.assertRaisesRegex(ValueError, "missing function\\(s\\): missing"):
+            semantic_hir_module_functions(module, names=("missing",))
+
+    def test_report_mode_can_build_batch_from_imported_semantic_hir_modules(self):
+        module = self._load_semantic_hir_sources(
+            {
+                "lib.cy": """
+                    def helper(x: int64) -> int64:
+                        return x + 1
+                """,
+                "case.cy": """
+                    from lib import helper
+
+                    def main() -> int64:
+                        return helper(4)
+                """,
+            }
+        )
+
+        selected = semantic_hir_report_functions(module)
+        self.assertEqual(sorted(selected), ["case.main", "lib.helper"])
+
+        report = semantic_hir_report_return_batch_report(
+            module,
+            adapter=CyHIRAdapter(),
+            builtin_classes=_builtin_exception_classes(),
+        )
+
+        self.assertEqual(report.ok_count, 2)
+        self.assertEqual(report.counts()[DifferentialCategory.SAME], 2)
+        self.assertEqual(semantic_hir_report_functions(module, include_imported=False).keys(), {"case.main"})
+        with self.assertRaisesRegex(ValueError, "missing function\\(s\\): missing"):
+            semantic_hir_report_functions(module, names=("missing",))
+
+    def test_report_mode_handles_same_name_namespace_import_calls(self):
+        module = self._load_semantic_hir_sources(
+            {
+                "math.cy": """
+                    def add(a: int64, b: int64) -> int64:
+                        return a + b
+                """,
+                "case.cy": """
+                    import math
+
+                    def main() -> int64:
+                        return math.add(20, 22)
+                """,
+            }
+        )
+
+        report = semantic_hir_report_return_batch_report(
+            module,
+            adapter=CyHIRAdapter(),
+            function_names=("case.main",),
+            builtin_classes=_builtin_exception_classes(),
+        )
+
+        self.assertEqual(report.ok_count, 1)
+        self.assertEqual(report.failure_count, 0)
+        self.assertEqual(report.counts()[DifferentialCategory.SAME], 1)
+
+    def test_report_cli_reads_path_lists_and_emits_json(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = {
+                "lib.cy": """
+                    def helper(x: int64) -> int64:
+                        return x + 1
+                """,
+                "app.cy": """
+                    from lib import helper
+
+                    def main() -> int64:
+                        return helper(4)
+                """,
+                "second.cy": """
+                    def main() -> int64:
+                        print("ok")
+                        return 1
+                """,
+            }
+            for filename, source in files.items():
+                with open(os.path.join(tmpdir, filename), "w") as f:
+                    f.write(textwrap.dedent(source).lstrip())
+            path_list = os.path.join(tmpdir, "paths.txt")
+            with open(path_list, "w") as f:
+                f.write("# report roots\n")
+                f.write(os.path.join(tmpdir, "app.cy") + "\n")
+                f.write(os.path.join(tmpdir, "second.cy") + "\n")
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--paths-from",
+                    path_list,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(len(payload), 2)
+        labels = {entry["label"] for report in payload for entry in report["entries"]}
+        self.assertEqual(labels, {"app.main", "lib.helper", "second.main"})
+        self.assertTrue(all(report["failure_count"] == 0 for report in payload))
+
+    def test_report_cli_extracts_positive_embedded_python_test_corpus(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_path = os.path.join(tmpdir, "test_embedded.py")
+            with open(test_path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        import unittest
+
+                        class EmbeddedTests(unittest.TestCase):
+                            def test_positive(self):
+                                compile_source(\"\"\"
+                                    def main() -> int64:
+                                        return 40 + 2
+                                \"\"\")
+
+                            def test_negative(self):
+                                with self.assertRaises(Exception):
+                                    compile_source(\"\"\"
+                                        def broken(
+                                    \"\"\")
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--python-test-corpus",
+                    test_path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["failure_count"], 0)
+        self.assertEqual(payload[0]["entries"][0]["category"], "same")
+        self.assertTrue(payload[0]["entries"][0]["label"].endswith(".main"))
+
+    def test_report_cli_collects_file_load_failures(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            good_path = os.path.join(tmpdir, "good.cy")
+            bad_path = os.path.join(tmpdir, "bad.cy")
+            with open(good_path, "w") as f:
+                f.write("def main() -> int64:\n    return 1\n")
+            with open(bad_path, "w") as f:
+                f.write("def broken(\n")
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    bad_path,
+                    good_path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            fail_proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--fail-on-failure",
+                    bad_path,
+                    good_path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            allowed_proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--fail-on-failure",
+                    "--allow-load-failure",
+                    bad_path,
+                    bad_path,
+                    good_path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual([report["failure_count"] for report in payload], [1, 0])
+        self.assertEqual(payload[0]["failures"][0]["label"], "<load>")
+        self.assertEqual(payload[1]["entries"][0]["label"], "good.main")
+        self.assertEqual(fail_proc.returncode, 1)
+        self.assertEqual(allowed_proc.returncode, 0, allowed_proc.stderr)
+        allowed_payload = json.loads(allowed_proc.stdout)
+        self.assertEqual([report["failure_allowed"] for report in allowed_payload], [True, False])
+
+    def test_report_cli_records_per_file_timeout_failures(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write("def main() -> int64:\n    return 1\n")
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--per-file-timeout",
+                    "0",
+                    "--fail-on-failure",
+                    path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 1)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload[0]["failure_count"], 1)
+        self.assertEqual(payload[0]["failures"][0]["error_type"], "TimeoutError")
+
+    def test_report_cli_covers_real_arithmetic_example(self):
+        proc = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                "--json",
+                "--per-file-timeout",
+                "10",
+                os.path.join(ROOT, "examples", "arith.cy"),
+            ],
+            cwd=ROOT,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload[0]["failure_count"], 0)
+        self.assertEqual(payload[0]["entries"][0]["label"], "arith.main")
+        self.assertEqual(payload[0]["entries"][0]["category"], "same")
+
+    def test_report_cli_covers_real_class_and_placement_examples(self):
+        proc = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                "--json",
+                "--per-file-timeout",
+                "10",
+                os.path.join(ROOT, "examples", "class.cy"),
+                os.path.join(ROOT, "examples", "placement_new.cy"),
+            ],
+            cwd=ROOT,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual([report["failure_count"] for report in payload], [0, 0])
+        labels = [report["entries"][0]["label"] for report in payload]
+        self.assertEqual(labels, ["class.main", "placement_new.main"])
+        self.assertTrue(all(report["entries"][0]["category"] == "same" for report in payload))
+
+    def test_report_cli_covers_real_ref_examples(self):
+        proc = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                "--json",
+                "--per-file-timeout",
+                "10",
+                os.path.join(ROOT, "examples", "ref.cy"),
+                os.path.join(ROOT, "examples", "ref_model.cy"),
+            ],
+            cwd=ROOT,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual([report["failure_count"] for report in payload], [0, 0])
+        labels = {entry["label"] for report in payload for entry in report["entries"]}
+        self.assertIn("ref.main", labels)
+        self.assertIn("ref_model.main", labels)
+        self.assertTrue(all(entry["category"] == "same" for report in payload for entry in report["entries"]))
+
+    def test_report_cli_covers_real_import_cycle_examples(self):
+        proc = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                "--json",
+                "--per-file-timeout",
+                "10",
+                os.path.join(ROOT, "examples", "overload_model", "import_cycle_a.cy"),
+                os.path.join(ROOT, "examples", "overload_model", "import_cycle_b.cy"),
+            ],
+            cwd=ROOT,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual([report["failure_count"] for report in payload], [0, 0])
+        labels = {entry["label"] for report in payload for entry in report["entries"]}
+        self.assertIn("import_cycle_a.main", labels)
+        self.assertIn("import_cycle_b.fb", labels)
+        self.assertTrue(all(entry["category"] == "same" for report in payload for entry in report["entries"]))
+
+    def test_differential_hir_adapter_matches_direct_typeflow_for_small_corpus(self):
+        adapter = CyHIRAdapter()
+
+        cases = (
+            (
+                [
+                    VarDecl("x"),
+                    If(Name("cond"), [Assign("x", Literal(1))], [Assign("x", Literal("s"))]),
+                    Return(Name("x")),
+                ],
+                [
+                    hir.HirVarDecl("x"),
+                    hir.HirIf(
+                        hir.HirNameRef("cond"),
+                        [hir.HirAssign(hir.HirNameRef("x"), hir.HirLiteral(1, "int"))],
+                        else_body=[hir.HirAssign(hir.HirNameRef("x"), hir.HirLiteral("s", "str"))],
+                    ),
+                    hir.HirReturn(hir.HirNameRef("x")),
+                ],
+                TypeEnv().assign("cond", AbstractValue.of_type("bool")),
+                (),
+                (),
+            ),
+            (
+                [
+                    If(
+                        IsInstance(Name("x"), "int64"),
+                        [Return(BinOp("+", Name("x"), Literal(1)))],
+                        [
+                            If(
+                                IsInstance(Name("x"), "str"),
+                                [Return(Call("len", (Name("x"),)))],
+                                [Return(UnaryOp("not", Name("x")))],
+                            )
+                        ],
+                    )
+                ],
+                [
+                    hir.HirIf(
+                        hir.HirIsinstance(hir.HirNameRef("x"), hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
+                        [hir.HirReturn(hir.HirBinOp("+", hir.HirNameRef("x"), hir.HirLiteral(1, "int")))],
+                        elif_clauses=[
+                            (
+                                hir.HirIsinstance(hir.HirNameRef("x"), hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                                [hir.HirReturn(hir.HirCall(hir.HirNameRef("len"), [hir.HirNameRef("x")]))],
+                            )
+                        ],
+                        else_body=[hir.HirReturn(hir.HirUnaryOp("not", hir.HirNameRef("x")))],
+                    )
+                ],
+                TypeEnv().assign(
+                    "x",
+                    AbstractValue.from_type_set(
+                        TypeSet.of("int64", "str", "bool"),
+                        storage_type="variant[bool, int64, str]",
+                    ),
+                    declared_type="variant[bool, int64, str]",
+                    storage_type="variant[bool, int64, str]",
+                ),
+                (),
+                (),
+            ),
+            (
+                [Return(Call("choose", (Name("cond"),)))],
+                [hir.HirReturn(hir.HirCall(hir.HirNameRef("choose"), [hir.HirNameRef("cond")]))],
+                TypeEnv().assign("cond", AbstractValue.of_type("bool")),
+                (
+                    FunctionDef(
+                        name="choose",
+                        params=(FunctionParam("cond", "bool"),),
+                        body=(If(Name("cond"), [Return(Literal(1))], [Return(Literal("s"))]),),
+                    ),
+                ),
+                (
+                    hir.HirFunction(
+                        name="choose",
+                        params=[hir.HirParam("cond", hir.HirPrimitiveType(hir.PrimitiveKind.BOOL))],
+                        body=[
+                            hir.HirIf(
+                                hir.HirNameRef("cond"),
+                                [hir.HirReturn(hir.HirLiteral(1, "int"))],
+                                else_body=[hir.HirReturn(hir.HirLiteral("s", "str"))],
+                            )
+                        ],
+                    ),
+                ),
+            ),
+            (
+                [
+                    VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                    VarDecl("rxs", RefOf(Name("xs"), kind="ref")),
+                    VarDecl("text", Literal("a,b")),
+                    VarDecl("rtext", RefOf(Name("text"), kind="ref")),
+                    Return(
+                        TupleLiteral(
+                            (
+                                Call("len", (MethodCall(Name("rxs"), "copy"),)),
+                                MethodCall(Name("rxs"), "count", (Literal(2),)),
+                                IndexAccess(MethodCall(Name("rtext"), "split", (Literal(","),)), Literal(1)),
+                                MethodCall(Name("rtext"), "startswith", (Literal("a"),)),
+                            )
+                        )
+                    ),
+                ],
+                [
+                    hir.HirVarDecl(
+                        "xs",
+                        initializer=hir.HirListLiteral([hir.HirLiteral(1, "int"), hir.HirLiteral(2, "int")]),
+                    ),
+                    hir.HirVarDecl("rxs", initializer=hir.HirRefExpr(hir.HirNameRef("xs"))),
+                    hir.HirVarDecl("text", initializer=hir.HirLiteral("a,b", "str")),
+                    hir.HirVarDecl("rtext", initializer=hir.HirRefExpr(hir.HirNameRef("text"))),
+                    hir.HirReturn(
+                        hir.HirTupleLiteral(
+                            [
+                                hir.HirCall(
+                                    hir.HirNameRef("len"),
+                                    [hir.HirCall(hir.HirAttr(hir.HirNameRef("rxs"), "copy"), [])],
+                                ),
+                                hir.HirCall(
+                                    hir.HirAttr(hir.HirNameRef("rxs"), "count"),
+                                    [hir.HirLiteral(2, "int")],
+                                ),
+                                hir.HirSubscript(
+                                    hir.HirCall(
+                                        hir.HirAttr(hir.HirNameRef("rtext"), "split"),
+                                        [hir.HirLiteral(",", "str")],
+                                    ),
+                                    hir.HirLiteral(1, "int"),
+                                ),
+                                hir.HirCall(
+                                    hir.HirAttr(hir.HirNameRef("rtext"), "startswith"),
+                                    [hir.HirLiteral("a", "str")],
+                                ),
+                            ]
+                        )
+                    ),
+                ],
+                TypeEnv(),
+                (),
+                (),
+            ),
+        )
+
+        for direct_body, hir_body, initial_env, direct_functions, hir_functions in cases:
+            direct_result = TypeFlowEngine(functions=direct_functions).analyze_cfg(
+                direct_body,
+                initial_env=initial_env,
+            )
+            adapted_result = TypeFlowEngine(
+                functions=tuple(adapter.adapt_function(function) for function in hir_functions)
+            ).analyze_cfg(
+                adapter.adapt_module_body(hir_body),
+                initial_env=initial_env,
+            )
+            self.assertEqual(adapted_result.return_type, direct_result.return_type)
+
+    def test_differential_hir_adapter_matches_direct_typeflow_for_lowering_lifetime_diagnostics(self):
+        adapter = CyHIRAdapter()
+        direct_body = [
+            VarDecl("x", Literal(1)),
+            Return(RefOf(Name("x"))),
+        ]
+        hir_body = [
+            hir.HirVarDecl("x", initializer=hir.HirLiteral(1, "int")),
+            hir.HirReturn(hir.HirRefExpr(hir.HirNameRef("x"))),
+        ]
+        policy = TypeFlowPolicy(validate_lowering_ready=False)
+
+        direct_result = TypeFlowEngine(policy=policy).analyze_cfg(direct_body)
+        adapted_result = TypeFlowEngine(policy=policy).analyze_cfg(adapter.adapt_module_body(hir_body))
+
+        self.assertEqual(adapted_result.return_type, direct_result.return_type)
+        self.assertEqual(
+            [(issue.subject, issue.message) for issue in adapted_result.lowering_issues()],
+            [(issue.subject, issue.message) for issue in direct_result.lowering_issues()],
+        )
+        self.assertIn(
+            ("return", "value may outlive local reference/capture target(s): x"),
+            [(issue.subject, issue.message) for issue in adapted_result.lowering_issues()],
+        )
+
+    def test_differential_hir_adapter_matches_direct_typeflow_for_resolved_associated_metadata(self):
+        adapter = CyHIRAdapter()
+        direct_readable = InterfaceDef(
+            name="Readable",
+            associated_types={"Item": "int64"},
+            methods=(
+                FunctionDef(
+                    name="get",
+                    params=(FunctionParam("self", "Readable"),),
+                    body=(),
+                    return_annotation="Readable.Item",
+                ),
+            ),
+        )
+        direct_int_box = ClassDef(
+            name="IntBox",
+            implements=("Readable",),
+            associated_types={"Item": "int64"},
+            methods=(
+                FunctionDef(
+                    name="get",
+                    params=(FunctionParam("self", "IntBox"),),
+                    return_annotation="int64",
+                    body=(Return(Literal(1)),),
+                ),
+            ),
+        )
+        direct_body = [
+            VarDecl("box", NewObject("IntBox")),
+            VarDecl("reader", RefOf(Name("box"), kind="vref"), annotation="vref[Readable]"),
+            Return(MethodCall(Name("reader"), "get")),
+        ]
+        hir_readable = hir.HirProtocol(name="Readable")
+        hir_readable._all_associated_types = [
+            hir.HirAssociatedTypeDecl("Item", hir.HirPrimitiveType(hir.PrimitiveKind.INT64))
+        ]
+        hir_readable._all_methods = [
+            hir.HirProtocolMethod(
+                name="get",
+                params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
+                return_type=hir.HirAssociatedTypeRef("Readable", "Item"),
+            )
+        ]
+        hir_int_box = hir.HirClass(
+            name="IntBox",
+            protocol_impls=[hir.HirUnresolvedType("Readable")],
+            members=[
+                hir.HirFunction(
+                    name="get",
+                    params=[hir.HirParam("self", hir.HirUnresolvedType("IntBox"))],
+                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                    body=[hir.HirReturn(hir.HirLiteral(1, "int"))],
+                )
+            ],
+        )
+        hir_int_box._associated_type_bindings = {"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)}
+        hir_body = [
+            hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("IntBox"))),
+            hir.HirVarDecl(
+                "reader",
+                hir.HirVrefType(hir.HirUnresolvedType("Readable")),
+                initializer=hir.HirVrefExpr(hir.HirUnresolvedType("Readable"), hir.HirNameRef("box")),
+            ),
+            hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("reader"), "get"), [])),
+        ]
+
+        direct_result = TypeFlowEngine(
+            classes=(direct_int_box,),
+            interfaces=(direct_readable,),
+        ).analyze_cfg(direct_body)
+        adapted_result = TypeFlowEngine(
+            classes=(adapter.adapt_class(hir_int_box),),
+            interfaces=(adapter.adapt_protocol(hir_readable),),
+        ).analyze_cfg(adapter.adapt_module_body(hir_body))
+
+        self.assertEqual(adapted_result.return_type, direct_result.return_type)
+
+    def test_differential_hir_adapter_matches_direct_typeflow_for_imported_generic_module(self):
+        adapter = CyHIRAdapter()
+        direct_lib = ModuleDef(
+            name="lib",
+            functions=(
+                FunctionDef(
+                    name="identity",
+                    params=(FunctionParam("value", "T"),),
+                    body=(Return(Name("value")),),
+                    return_annotation="T",
+                    type_params=("T",),
+                ),
+                FunctionDef(
+                    name="main",
+                    params=(),
+                    body=(Return(Call("identity", (Literal("ready"),))),),
+                    return_annotation="str",
+                ),
+            ),
+        )
+        direct_app = ModuleDef(name="app", imports=("lib",))
+        hir_lib = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirFunction(
+                    name="identity",
+                    generic_params=[hir.HirGenericParam("T")],
+                    params=[hir.HirParam("value", hir.HirUnresolvedType("T"))],
+                    return_type=hir.HirUnresolvedType("T"),
+                    body=[hir.HirReturn(hir.HirNameRef("value"))],
+                ),
+                hir.HirFunction(
+                    name="main",
+                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    body=[
+                        hir.HirReturn(
+                            hir.HirCall(hir.HirNameRef("identity"), [hir.HirLiteral("ready", "str")])
+                        )
+                    ],
+                ),
+            ],
+        )
+        hir_app = hir.HirModule(name="app", body=[hir.HirImport("lib")])
+
+        direct_result = TypeFlowEngine(modules=(direct_lib, direct_app)).analyze_module(
+            "app",
+            [Return(Call("lib.main", ()))],
+        )
+        adapted_result = TypeFlowEngine(
+            modules=(adapter.adapt_module(hir_lib), adapter.adapt_module(hir_app)),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [hir.HirReturn(hir.HirCall(hir.HirNameRef("lib.main"), []))]
+            ),
+        )
+
+        self.assertEqual(adapted_result.return_type, direct_result.return_type)
+
+    def test_differential_hir_adapter_matches_direct_typeflow_for_imported_protocol_vref(self):
+        adapter = CyHIRAdapter()
+        direct_lib = ModuleDef(name="lib")
+        direct_app = ModuleDef(name="app", imports=("lib",))
+        direct_readable = InterfaceDef(
+            name="Readable",
+            module="lib",
+            methods=(
+                FunctionDef(
+                    name="read",
+                    params=(FunctionParam("self", "Readable"),),
+                    body=(),
+                    return_annotation="str",
+                ),
+            ),
+        )
+        direct_file = ClassDef(
+            name="File",
+            module="lib",
+            implements=("Readable",),
+            methods=(
+                FunctionDef(
+                    name="read",
+                    params=(FunctionParam("self", "File"),),
+                    body=(Return(Literal("ready")),),
+                    return_annotation="str",
+                ),
+            ),
+        )
+        hir_lib = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirProtocol(
+                    name="Readable",
+                    methods=[
+                        hir.HirProtocolMethod(
+                            name="read",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                        )
+                    ],
+                ),
+                hir.HirClass(
+                    name="File",
+                    protocol_impls=[hir.HirUnresolvedType("Readable")],
+                    members=[
+                        hir.HirFunction(
+                            name="read",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("File"))],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
+                        )
+                    ],
+                ),
+            ],
+        )
+        hir_app = hir.HirModule(name="app", body=[hir.HirImport("lib")])
+
+        direct_result = TypeFlowEngine(
+            modules=(direct_lib, direct_app),
+            classes=(direct_file,),
+            interfaces=(direct_readable,),
+        ).analyze_module(
+            "app",
+            [
+                VarDecl("file", NewObject("lib.File")),
+                VarDecl("reader", RefOf(Name("file"), kind="vref"), annotation="vref[lib.Readable]"),
+                Return(MethodCall(Name("reader"), "read")),
+            ],
+        )
+        adapted_result = TypeFlowEngine(
+            modules=(adapter.adapt_module(hir_lib), adapter.adapt_module(hir_app)),
+            classes=adapter.adapt_classes(hir_lib),
+            interfaces=adapter.adapt_protocols(hir_lib),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [
+                    hir.HirVarDecl("file", initializer=hir.HirNewExpr(hir.HirUnresolvedType("lib.File"))),
+                    hir.HirVarDecl(
+                        "reader",
+                        hir.HirVrefType(hir.HirUnresolvedType("lib.Readable")),
+                        initializer=hir.HirVrefExpr(hir.HirUnresolvedType("lib.Readable"), hir.HirNameRef("file")),
+                    ),
+                    hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("reader"), "read"), [])),
+                ]
+            ),
+        )
+
+        self.assertEqual(adapted_result.return_type, direct_result.return_type)
+
     def test_adapts_core_control_flow_into_typeflow_statements(self):
         adapter = CyHIRAdapter()
         body = [
@@ -88,6 +1248,32 @@ class CyHIRAdapterTests(unittest.TestCase):
         result = TypeFlowEngine(classes=(adapter.adapt_class(box),)).analyze_cfg(statements)
 
         self.assertEqual(result.return_type, "str")
+
+    def test_adapts_constructor_written_generic_field(self):
+        adapter = CyHIRAdapter()
+        box = hir.HirClass(
+            name="Box",
+            generic_params=[hir.HirGenericParam("T")],
+            members=[
+                hir.HirFunction(
+                    name="__init__",
+                    params=[
+                        hir.HirParam("self"),
+                        hir.HirParam("value", hir.HirUnresolvedType("T")),
+                    ],
+                    body=[
+                        hir.HirAssign(
+                            hir.HirAttr(hir.HirNameRef("self"), "value"),
+                            hir.HirNameRef("value"),
+                        )
+                    ],
+                )
+            ],
+        )
+
+        adapted = adapter.adapt_class(box)
+
+        self.assertEqual(adapted.fields, (FieldDef("value", "T"),))
 
     def test_adapts_keyword_function_call(self):
         adapter = CyHIRAdapter()
@@ -172,6 +1358,86 @@ class CyHIRAdapterTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[int64, str]")
 
+    def test_adapts_nested_function_statement_as_local_callable(self):
+        adapter = CyHIRAdapter()
+        outer = hir.HirFunction(
+            name="outer",
+            params=[],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+            body=[
+                hir.HirVarDecl("base", initializer=hir.HirLiteral(10, "int")),
+                hir.HirFunction(
+                    name="add",
+                    params=[hir.HirParam("x", hir.HirPrimitiveType(hir.PrimitiveKind.INT64))],
+                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                    body=[
+                        hir.HirReturn(
+                            hir.HirBinOp("+", hir.HirNameRef("x"), hir.HirNameRef("base"))
+                        )
+                    ],
+                ),
+                hir.HirReturn(
+                    hir.HirCall(hir.HirNameRef("add"), [hir.HirLiteral(5, "int")])
+                ),
+            ],
+        )
+
+        result = TypeFlowEngine(functions=(adapter.adapt_function(outer),)).analyze_cfg(
+            adapter.adapt_module_body([hir.HirReturn(hir.HirCall(hir.HirNameRef("outer"), []))])
+        )
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_function_typed_variable_call_as_invoke(self):
+        adapter = CyHIRAdapter()
+        callable_type = hir.HirFuncType(
+            params=[hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+        )
+        f_decl = hir.HirVarDecl("f", callable_type)
+        callee = hir.HirNameRef("f", resolved_def=f_decl)
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirReturn(hir.HirCall(callee, [hir.HirLiteral(1, "int")])),
+            ]
+        )
+
+        result = TypeFlowEngine().analyze_cfg(
+            statements,
+            initial_env=TypeEnv().assign(
+                "f",
+                AbstractValue.of_type("callable[[int64], str]"),
+                declared_type="callable[[int64], str]",
+                storage_type="callable[[int64], str]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapts_function_typed_field_call_as_invoke(self):
+        adapter = CyHIRAdapter()
+        callable_type = hir.HirFuncType(
+            params=[hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+        )
+        box = hir.HirClass(
+            name="Box",
+            members=[hir.HirVarDecl("cb", callable_type)],
+        )
+        box_value = hir.HirNewExpr(hir.HirUnresolvedType("Box"))
+        callee = hir.HirAttr(box_value, "cb")
+        callee.resolved_type = callable_type
+
+        result = TypeFlowEngine(classes=(adapter.adapt_class(box),)).analyze_cfg(
+            adapter.adapt_module_body(
+                [
+                    hir.HirReturn(hir.HirCall(callee, [hir.HirLiteral(1, "int")])),
+                ]
+            )
+        )
+
+        self.assertEqual(result.return_type, "str")
+
     def test_adapts_nonlocal_declaration(self):
         adapter = CyHIRAdapter()
         statements = adapter.adapt_module_body([hir.HirNonlocal(["x"])])
@@ -215,6 +1481,76 @@ class CyHIRAdapterTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[int64, str]")
 
+    def test_adapts_call_lvalue_assignment_target_as_ref_assign(self):
+        adapter = CyHIRAdapter()
+        p_target = hir.HirNameRef("p")
+        p_target.resolved_type = hir.HirRefType(
+            hir.HirVariantType([
+                hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+            ])
+        )
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl(
+                    "x",
+                    hir.HirVariantType([
+                        hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                        hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    ]),
+                    initializer=hir.HirLiteral(1, "int"),
+                ),
+                hir.HirVarDecl("p", initializer=hir.HirRefExpr(hir.HirNameRef("x"))),
+                hir.HirAssign(
+                    hir.HirCall(p_target, []),
+                    hir.HirLiteral("changed", "str"),
+                ),
+                hir.HirReturn(hir.HirNameRef("x")),
+            ]
+        )
+
+        result = TypeFlowEngine().analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapts_call_lvalue_inside_tuple_assignment_target(self):
+        adapter = CyHIRAdapter()
+        p_target = hir.HirNameRef("p")
+        p_target.resolved_type = hir.HirRefType(
+            hir.HirVariantType([
+                hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+            ])
+        )
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl(
+                    "x",
+                    hir.HirVariantType([
+                        hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                        hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    ]),
+                    initializer=hir.HirLiteral(1, "int"),
+                ),
+                hir.HirVarDecl("p", initializer=hir.HirRefExpr(hir.HirNameRef("x"))),
+                hir.HirAssign(
+                    hir.HirTupleLiteral([
+                        hir.HirCall(p_target, []),
+                        hir.HirNameRef("y"),
+                    ]),
+                    hir.HirTupleLiteral([
+                        hir.HirLiteral("changed", "str"),
+                        hir.HirLiteral(2, "int"),
+                    ]),
+                ),
+                hir.HirReturn(hir.HirTupleLiteral([hir.HirNameRef("x"), hir.HirNameRef("y")])),
+            ]
+        )
+
+        result = TypeFlowEngine().analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "tuple[str, int64]")
+
     def test_adapts_short_circuit_boolop(self):
         adapter = CyHIRAdapter()
         statements = adapter.adapt_module_body(
@@ -250,6 +1586,25 @@ class CyHIRAdapterTests(unittest.TestCase):
         result = TypeFlowEngine().analyze_cfg(statements)
 
         self.assertEqual(result.return_type, "bool")
+
+    def test_adapts_notin_membership_binop(self):
+        adapter = CyHIRAdapter()
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirReturn(
+                    hir.HirBinOp(
+                        "notin",
+                        hir.HirLiteral(3, "int"),
+                        hir.HirTupleLiteral([hir.HirLiteral(1, "int"), hir.HirLiteral(2, "int")]),
+                    )
+                )
+            ]
+        )
+
+        result = TypeFlowEngine().analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "bool")
+        self.assertIs(result.return_value.const_value, True)
 
     def test_adapts_static_membership_branch(self):
         adapter = CyHIRAdapter()
@@ -461,6 +1816,28 @@ class CyHIRAdapterTests(unittest.TestCase):
         result = TypeFlowEngine().analyze_cfg(statements)
 
         self.assertEqual(result.return_type, "ref[int64]")
+
+    def test_adapts_ref_to_subscript_lvalue(self):
+        adapter = CyHIRAdapter()
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl(
+                    "items",
+                    initializer=hir.HirListLiteral([hir.HirLiteral(1, "int"), hir.HirLiteral("item", "str")]),
+                ),
+                hir.HirVarDecl(
+                    "p",
+                    initializer=hir.HirRefExpr(
+                        hir.HirSubscript(hir.HirNameRef("items"), hir.HirLiteral(1, "int"))
+                    ),
+                ),
+                hir.HirReturn(hir.HirCrefLoadExpr(hir.HirNameRef("p"))),
+            ]
+        )
+
+        result = TypeFlowEngine().analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "str")
 
     def test_adapts_cref_read_through_arithmetic(self):
         adapter = CyHIRAdapter()
@@ -730,6 +2107,97 @@ class CyHIRAdapterTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "int64")
 
+    def test_adapter_uses_resolved_protocol_associated_surface_metadata(self):
+        adapter = CyHIRAdapter()
+        readable = hir.HirProtocol(name="Readable")
+        readable._all_associated_types = [
+            hir.HirAssociatedTypeDecl("Item", hir.HirPrimitiveType(hir.PrimitiveKind.INT64))
+        ]
+        readable._all_methods = [
+            hir.HirProtocolMethod(
+                name="get",
+                params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
+                return_type=hir.HirAssociatedTypeRef("Readable", "Item"),
+            )
+        ]
+        int_box = hir.HirClass(
+            name="IntBox",
+            protocol_impls=[hir.HirUnresolvedType("Readable")],
+            members=[
+                hir.HirFunction(
+                    name="get",
+                    params=[hir.HirParam("self", hir.HirUnresolvedType("IntBox"))],
+                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                    body=[hir.HirReturn(hir.HirLiteral(1, "int"))],
+                ),
+            ],
+        )
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("IntBox"))),
+                hir.HirVarDecl(
+                    "reader",
+                    hir.HirVrefType(hir.HirUnresolvedType("Readable")),
+                    initializer=hir.HirVrefExpr(hir.HirUnresolvedType("Readable"), hir.HirNameRef("box")),
+                ),
+                hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("reader"), "get"), [])),
+            ]
+        )
+
+        result = TypeFlowEngine(
+            classes=(adapter.adapt_class(int_box),),
+            interfaces=(adapter.adapt_protocol(readable),),
+        ).analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapter_uses_resolved_class_associated_type_bindings_metadata(self):
+        adapter = CyHIRAdapter()
+        readable = hir.HirProtocol(
+            name="Readable",
+            associated_types=[hir.HirAssociatedTypeDecl("Item")],
+            methods=[
+                hir.HirProtocolMethod(
+                    name="get",
+                    params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
+                    return_type=hir.HirAssociatedTypeRef("Readable", "Item"),
+                )
+            ],
+        )
+        int_box = hir.HirClass(
+            name="IntBox",
+            protocol_impls=[hir.HirUnresolvedType("Readable")],
+            members=[
+                hir.HirFunction(
+                    name="get",
+                    params=[hir.HirParam("self", hir.HirUnresolvedType("IntBox"))],
+                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                    body=[hir.HirReturn(hir.HirLiteral(1, "int"))],
+                ),
+            ],
+        )
+        int_box._associated_type_bindings = {"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)}
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl(
+                    "reader",
+                    hir.HirConstrainedProtocolType(
+                        "Readable",
+                        associated_types={"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)},
+                    ),
+                    initializer=hir.HirNewExpr(hir.HirUnresolvedType("IntBox")),
+                ),
+                hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("reader"), "get"), [])),
+            ]
+        )
+
+        result = TypeFlowEngine(
+            classes=(adapter.adapt_class(int_box),),
+            interfaces=(adapter.adapt_protocol(readable),),
+        ).analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "int64")
+
     def test_adapts_module_functions_imports_and_globals(self):
         adapter = CyHIRAdapter()
         module = hir.HirModule(
@@ -750,7 +2218,507 @@ class CyHIRAdapterTests(unittest.TestCase):
         self.assertEqual(adapted.name, "app")
         self.assertEqual(adapted.imports, ("lib",))
         self.assertEqual(adapted.functions[0].name, "answer")
+        self.assertEqual(adapted.functions[0].module, "app")
         self.assertEqual(adapted.globals[0].name, "global_value")
+
+    def test_adapts_ellipsis_function_body_as_external_summary(self):
+        adapter = CyHIRAdapter()
+        external = hir.HirFunction(
+            name="describe",
+            params=[hir.HirParam("value", hir.HirPrimitiveType(hir.PrimitiveKind.INT64))],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+            body=[],
+            is_ellipsis_body=True,
+        )
+        adapted = adapter.adapt_function(external)
+
+        self.assertTrue(adapted.external)
+
+        result = TypeFlowEngine(functions=(adapted,)).analyze_cfg(
+            adapter.adapt_module_body(
+                [hir.HirReturn(hir.HirCall(hir.HirNameRef("describe"), [hir.HirLiteral(1, "int")]))]
+            )
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapts_resolved_import_symbols_from_semantic_hir(self):
+        adapter = CyHIRAdapter()
+        lib_module = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirClass(
+                    name="Box",
+                    members=[
+                        hir.HirFunction(
+                            name="read",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("Box"))],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
+                        )
+                    ],
+                )
+            ],
+        )
+        app_module = hir.HirModule(
+            name="app",
+            body=[hir.HirResolvedImport("B", lib_module, "Box")],
+        )
+        adapted_app = adapter.adapt_module(app_module)
+
+        self.assertEqual(adapted_app.imports, ("lib",))
+        self.assertEqual(adapted_app.import_symbols, {"B": "lib.Box"})
+
+        result = TypeFlowEngine(
+            modules=(adapter.adapt_module(lib_module), adapted_app),
+            classes=adapter.adapt_classes(lib_module),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [
+                    hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("B"))),
+                    hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("box"), "read"), [])),
+                ]
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapted_module_class_methods_use_module_global_environment(self):
+        adapter = CyHIRAdapter()
+        module = hir.HirModule(
+            name="app",
+            body=[
+                hir.HirVarDecl("seed", hir.HirPrimitiveType(hir.PrimitiveKind.STR), initializer=hir.HirLiteral("ready", "str")),
+                hir.HirClass(
+                    name="Reader",
+                    members=[
+                        hir.HirFunction(
+                            name="read",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("Reader"))],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            body=[hir.HirReturn(hir.HirNameRef("seed"))],
+                        )
+                    ],
+                ),
+            ],
+        )
+
+        adapted_module = adapter.adapt_module(module)
+        adapted_classes = adapter.adapt_classes(module)
+
+        self.assertEqual(adapted_classes[0].module, "app")
+        self.assertEqual(adapted_classes[0].methods[0].module, "app")
+
+        result = TypeFlowEngine(modules=(adapted_module,), classes=adapted_classes).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [
+                    hir.HirVarDecl("reader", initializer=hir.HirNewExpr(hir.HirUnresolvedType("Reader"))),
+                    hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("reader"), "read"), [])),
+                ]
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapted_imported_module_class_can_be_constructed_by_qualified_name(self):
+        adapter = CyHIRAdapter()
+        lib_module = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirClass(
+                    name="Box",
+                    members=[
+                        hir.HirFunction(
+                            name="read",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("Box"))],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
+                        )
+                    ],
+                )
+            ],
+        )
+        app_module = hir.HirModule(name="app", body=[hir.HirImport("lib")])
+
+        result = TypeFlowEngine(
+            modules=(adapter.adapt_module(lib_module), adapter.adapt_module(app_module)),
+            classes=adapter.adapt_classes(lib_module),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [
+                    hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("lib.Box"))),
+                    hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("box"), "read"), [])),
+                ]
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapted_namespace_import_alias_qualifies_module_members(self):
+        adapter = CyHIRAdapter()
+        lib_module = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirClass(
+                    name="Box",
+                    members=[
+                        hir.HirFunction(
+                            name="read",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("Box"))],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
+                        )
+                    ],
+                )
+            ],
+        )
+        app_module = hir.HirModule(
+            name="app",
+            body=[hir.HirImport("lib", names=[("lib", "L")], is_namespace_import=True)],
+        )
+
+        result = TypeFlowEngine(
+            modules=(adapter.adapt_module(lib_module), adapter.adapt_module(app_module)),
+            classes=adapter.adapt_classes(lib_module),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [
+                    hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("L.Box"))),
+                    hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("box"), "read"), [])),
+                ]
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapted_from_import_alias_qualifies_imported_symbol(self):
+        adapter = CyHIRAdapter()
+        lib_module = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirClass(
+                    name="Box",
+                    members=[
+                        hir.HirFunction(
+                            name="read",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("Box"))],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
+                        )
+                    ],
+                )
+            ],
+        )
+        app_module = hir.HirModule(
+            name="app",
+            body=[hir.HirImport("lib", names=[("Box", "B")])],
+        )
+
+        result = TypeFlowEngine(
+            modules=(adapter.adapt_module(lib_module), adapter.adapt_module(app_module)),
+            classes=adapter.adapt_classes(lib_module),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [
+                    hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("B"))),
+                    hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("box"), "read"), [])),
+                ]
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapted_wildcard_import_qualifies_imported_symbol(self):
+        adapter = CyHIRAdapter()
+        lib_module = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirClass(
+                    name="Box",
+                    members=[
+                        hir.HirFunction(
+                            name="read",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("Box"))],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
+                        )
+                    ],
+                )
+            ],
+        )
+        app_module = hir.HirModule(
+            name="app",
+            body=[hir.HirImport("lib", is_wildcard=True)],
+        )
+
+        result = TypeFlowEngine(
+            modules=(adapter.adapt_module(lib_module), adapter.adapt_module(app_module)),
+            classes=adapter.adapt_classes(lib_module),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [
+                    hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("Box"))),
+                    hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("box"), "read"), [])),
+                ]
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapted_imported_module_function_body_resolves_sibling_generic_call(self):
+        adapter = CyHIRAdapter()
+        lib_module = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirFunction(
+                    name="identity",
+                    generic_params=[hir.HirGenericParam("T")],
+                    params=[hir.HirParam("value", hir.HirUnresolvedType("T"))],
+                    return_type=hir.HirUnresolvedType("T"),
+                    body=[hir.HirReturn(hir.HirNameRef("value"))],
+                ),
+                hir.HirFunction(
+                    name="main",
+                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    body=[
+                        hir.HirReturn(
+                            hir.HirCall(hir.HirNameRef("identity"), [hir.HirLiteral("ready", "str")])
+                        )
+                    ],
+                ),
+            ],
+        )
+        app_module = hir.HirModule(name="app", body=[hir.HirImport("lib")])
+
+        result = TypeFlowEngine(
+            modules=(adapter.adapt_module(lib_module), adapter.adapt_module(app_module)),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [hir.HirReturn(hir.HirCall(hir.HirNameRef("lib.main"), []))]
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapted_imported_module_type_alias_is_available_to_function_body(self):
+        adapter = CyHIRAdapter()
+        lib_module = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirTypeAlias("Text", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                hir.HirFunction(
+                    name="make",
+                    return_type=hir.HirUnresolvedType("Text"),
+                    body=[
+                        hir.HirVarDecl(
+                            "value",
+                            hir.HirUnresolvedType("Text"),
+                            initializer=hir.HirLiteral("ready", "str"),
+                        ),
+                        hir.HirReturn(hir.HirNameRef("value")),
+                    ],
+                ),
+            ],
+        )
+        app_module = hir.HirModule(name="app", body=[hir.HirImport("lib")])
+
+        result = TypeFlowEngine(
+            modules=(adapter.adapt_module(lib_module), adapter.adapt_module(app_module)),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [hir.HirReturn(hir.HirCall(hir.HirNameRef("lib.make"), []))]
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapted_imported_module_protocol_can_be_used_by_qualified_vref(self):
+        adapter = CyHIRAdapter()
+        lib_module = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirProtocol(
+                    name="Readable",
+                    methods=[
+                        hir.HirProtocolMethod(
+                            name="read",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                        )
+                    ],
+                ),
+                hir.HirClass(
+                    name="File",
+                    protocol_impls=[hir.HirUnresolvedType("Readable")],
+                    members=[
+                        hir.HirFunction(
+                            name="read",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("File"))],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
+                        )
+                    ],
+                ),
+            ],
+        )
+        app_module = hir.HirModule(name="app", body=[hir.HirImport("lib")])
+
+        result = TypeFlowEngine(
+            modules=(adapter.adapt_module(lib_module), adapter.adapt_module(app_module)),
+            classes=adapter.adapt_classes(lib_module),
+            interfaces=adapter.adapt_protocols(lib_module),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [
+                    hir.HirVarDecl("file", initializer=hir.HirNewExpr(hir.HirUnresolvedType("lib.File"))),
+                    hir.HirVarDecl(
+                        "reader",
+                        hir.HirVrefType(hir.HirUnresolvedType("lib.Readable")),
+                        initializer=hir.HirVrefExpr(hir.HirUnresolvedType("lib.Readable"), hir.HirNameRef("file")),
+                    ),
+                    hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("reader"), "read"), [])),
+                ]
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapted_imported_module_protocol_substitutes_qualified_associated_type_ref(self):
+        adapter = CyHIRAdapter()
+        lib_module = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirProtocol(
+                    name="Readable",
+                    associated_types=[hir.HirAssociatedTypeDecl("Item")],
+                    methods=[
+                        hir.HirProtocolMethod(
+                            name="get",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("lib.Readable"))],
+                            return_type=hir.HirAssociatedTypeRef("lib.Readable", "Item"),
+                        )
+                    ],
+                ),
+                hir.HirClass(
+                    name="IntBox",
+                    protocol_impls=[
+                        hir.HirConstrainedProtocolType(
+                            "Readable",
+                            associated_types={"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)},
+                        )
+                    ],
+                    members=[
+                        hir.HirFunction(
+                            name="get",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("IntBox"))],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                            body=[hir.HirReturn(hir.HirLiteral(1, "int"))],
+                        )
+                    ],
+                ),
+            ],
+        )
+        app_module = hir.HirModule(name="app", body=[hir.HirImport("lib")])
+
+        result = TypeFlowEngine(
+            modules=(adapter.adapt_module(lib_module), adapter.adapt_module(app_module)),
+            classes=adapter.adapt_classes(lib_module),
+            interfaces=adapter.adapt_protocols(lib_module),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [
+                    hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("lib.IntBox"))),
+                    hir.HirVarDecl(
+                        "reader",
+                        hir.HirVrefType(
+                            hir.HirConstrainedProtocolType(
+                                "lib.Readable",
+                                associated_types={"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)},
+                            )
+                        ),
+                        initializer=hir.HirVrefExpr(
+                            hir.HirConstrainedProtocolType(
+                                "lib.Readable",
+                                associated_types={"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)},
+                            ),
+                            hir.HirNameRef("box"),
+                        ),
+                    ),
+                    hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("reader"), "get"), [])),
+                ]
+            ),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapted_imported_module_protocol_inherits_default_associated_type(self):
+        adapter = CyHIRAdapter()
+        lib_module = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirProtocol(
+                    name="BaseReadable",
+                    associated_types=[
+                        hir.HirAssociatedTypeDecl("Item", hir.HirPrimitiveType(hir.PrimitiveKind.INT64))
+                    ],
+                    methods=[
+                        hir.HirProtocolMethod(
+                            name="get",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("lib.BaseReadable"))],
+                            return_type=hir.HirAssociatedTypeRef("lib.BaseReadable", "Item"),
+                        )
+                    ],
+                ),
+                hir.HirProtocol(
+                    name="Readable",
+                    base_types=[hir.HirUnresolvedType("BaseReadable")],
+                ),
+                hir.HirClass(
+                    name="IntBox",
+                    protocol_impls=[hir.HirUnresolvedType("Readable")],
+                    members=[
+                        hir.HirFunction(
+                            name="get",
+                            params=[hir.HirParam("self", hir.HirUnresolvedType("IntBox"))],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                            body=[hir.HirReturn(hir.HirLiteral(1, "int"))],
+                        )
+                    ],
+                ),
+            ],
+        )
+        app_module = hir.HirModule(name="app", body=[hir.HirImport("lib")])
+
+        result = TypeFlowEngine(
+            modules=(adapter.adapt_module(lib_module), adapter.adapt_module(app_module)),
+            classes=adapter.adapt_classes(lib_module),
+            interfaces=adapter.adapt_protocols(lib_module),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body(
+                [
+                    hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("lib.IntBox"))),
+                    hir.HirVarDecl(
+                        "reader",
+                        hir.HirVrefType(hir.HirUnresolvedType("lib.Readable")),
+                        initializer=hir.HirVrefExpr(hir.HirUnresolvedType("lib.Readable"), hir.HirNameRef("box")),
+                    ),
+                    hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("reader"), "get"), [])),
+                ]
+            ),
+        )
+
+        self.assertEqual(result.return_type, "int64")
 
     def test_adapts_global_declaration(self):
         adapter = CyHIRAdapter()
@@ -1029,6 +2997,27 @@ class CyHIRAdapterTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "type[Dog]")
 
+    def test_adapts_type_object_variable_call_to_constructor(self):
+        adapter = CyHIRAdapter()
+        animal = hir.HirClass(name="Animal")
+        dog = hir.HirClass(name="Dog", base_types=[hir.HirUnresolvedType("Animal")])
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl(
+                    "ctor",
+                    hir.HirTypeObjectType(hir.HirUnresolvedType("Animal")),
+                    initializer=hir.HirGenericClassTypeObjectExpr("Dog"),
+                ),
+                hir.HirReturn(hir.HirCall(hir.HirNameRef("ctor"), [])),
+            ]
+        )
+
+        result = TypeFlowEngine(
+            classes=(adapter.adapt_class(animal), adapter.adapt_class(dog)),
+        ).analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "Dog")
+
     def test_adapts_isinstance_over_vref_runtime_target(self):
         adapter = CyHIRAdapter()
         animal = hir.HirClass(name="Animal")
@@ -1098,6 +3087,77 @@ class CyHIRAdapterTests(unittest.TestCase):
         ).analyze_cfg(statements)
 
         self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_vref_expr_target_type_without_declared_annotation(self):
+        adapter = CyHIRAdapter()
+        readable = hir.HirProtocol(
+            name="Readable",
+            methods=[
+                hir.HirProtocolMethod(
+                    name="read",
+                    params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
+                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                )
+            ],
+        )
+        file_class = hir.HirClass(
+            name="File",
+            protocol_impls=[hir.HirUnresolvedType("Readable")],
+            members=[
+                hir.HirFunction(
+                    name="read",
+                    params=[hir.HirParam("self", hir.HirUnresolvedType("File"))],
+                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    body=[hir.HirReturn(hir.HirLiteral("data", "str"))],
+                ),
+                hir.HirFunction(
+                    name="secret",
+                    params=[hir.HirParam("self", hir.HirUnresolvedType("File"))],
+                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                    body=[hir.HirReturn(hir.HirLiteral(1, "int"))],
+                ),
+            ],
+        )
+        result = TypeFlowEngine(
+            classes=(adapter.adapt_class(file_class),),
+            interfaces=(adapter.adapt_protocol(readable),),
+        ).analyze_cfg(
+            adapter.adapt_module_body(
+                [
+                    hir.HirVarDecl("file", initializer=hir.HirNewExpr(hir.HirUnresolvedType("File"))),
+                    hir.HirVarDecl(
+                        "reader",
+                        initializer=hir.HirVrefExpr(
+                            hir.HirUnresolvedType("Readable"),
+                            hir.HirNameRef("file"),
+                        ),
+                    ),
+                    hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("reader"), "read"), [])),
+                ]
+            )
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+        with self.assertRaisesRegex(TypeFlowError, "method 'secret' is not available"):
+            TypeFlowEngine(
+                classes=(adapter.adapt_class(file_class),),
+                interfaces=(adapter.adapt_protocol(readable),),
+            ).analyze_cfg(
+                adapter.adapt_module_body(
+                    [
+                        hir.HirVarDecl("file", initializer=hir.HirNewExpr(hir.HirUnresolvedType("File"))),
+                        hir.HirVarDecl(
+                            "reader",
+                            initializer=hir.HirVrefExpr(
+                                hir.HirUnresolvedType("Readable"),
+                                hir.HirNameRef("file"),
+                            ),
+                        ),
+                        hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("reader"), "secret"), [])),
+                    ]
+                )
+            )
 
     def test_adapts_sequence_protocol_len_and_subscript(self):
         adapter = CyHIRAdapter()
@@ -1274,7 +3334,7 @@ class CyHIRAdapterTests(unittest.TestCase):
 
         result = TypeFlowEngine().analyze_cfg(statements)
 
-        self.assertEqual(result.return_type, "variant[int64, tuple[int64, str]]")
+        self.assertEqual(result.return_type, "tuple[int64, str]")
 
     def test_adapts_range_for_loop(self):
         adapter = CyHIRAdapter()
@@ -1319,7 +3379,7 @@ class CyHIRAdapterTests(unittest.TestCase):
 
         result = TypeFlowEngine().analyze_cfg(statements)
 
-        self.assertEqual(result.return_type, "variant[int64, tuple[int64, int64]]")
+        self.assertEqual(result.return_type, "tuple[int64, int64]")
 
     def test_adapts_dict_items_for_loop(self):
         adapter = CyHIRAdapter()
@@ -1350,7 +3410,7 @@ class CyHIRAdapterTests(unittest.TestCase):
 
         result = TypeFlowEngine().analyze_cfg(statements)
 
-        self.assertEqual(result.return_type, "variant[int64, tuple[str, int64]]")
+        self.assertEqual(result.return_type, "tuple[str, int64]")
 
     def test_adapts_dict_key_for_loop(self):
         adapter = CyHIRAdapter()
@@ -1634,6 +3694,393 @@ class CyHIRAdapterTests(unittest.TestCase):
         result = TypeFlowEngine(classes=(adapter.adapt_class(box),)).analyze_cfg(statements)
 
         self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_typed_try_except_handler_routing(self):
+        adapter = CyHIRAdapter()
+        error = hir.HirClass(name="Error")
+        other = hir.HirClass(name="OtherError")
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirTry(
+                    body=[hir.HirRaise(hir.HirNewExpr(hir.HirUnresolvedType("OtherError")))],
+                    except_clauses=[
+                        ("Error", None, [hir.HirReturn(hir.HirLiteral("wrong", "str"))]),
+                        ("OtherError", None, [hir.HirReturn(hir.HirLiteral(1, "int"))]),
+                    ],
+                )
+            ]
+        )
+
+        result = TypeFlowEngine(classes=(adapter.adapt_class(error), adapter.adapt_class(other))).analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_raise_constructor_call_arguments_for_typed_except_routing(self):
+        adapter = CyHIRAdapter()
+        error = ClassDef(
+            name="Error",
+            methods=(
+                FunctionDef(
+                    name="__init__",
+                    params=(FunctionParam("self", "Error"), FunctionParam("message", "str")),
+                    body=(),
+                    return_annotation="NoneType",
+                ),
+            ),
+        )
+        other = ClassDef(name="OtherError")
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirTry(
+                    body=[hir.HirRaise(hir.HirCall(hir.HirNameRef("Error"), [hir.HirLiteral("boom", "str")]))],
+                    except_clauses=[
+                        ("Error", None, [hir.HirReturn(hir.HirLiteral(1, "int"))]),
+                        ("OtherError", None, [hir.HirReturn(hir.HirLiteral("wrong", "str"))]),
+                    ],
+                )
+            ]
+        )
+
+        result = TypeFlowEngine(classes=(error, other)).analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_import_alias_raise_constructor_call_for_typed_except_routing(self):
+        adapter = CyHIRAdapter()
+        lib_module = hir.HirModule(
+            name="lib",
+            body=[
+                hir.HirClass(
+                    name="Error",
+                    members=[
+                        hir.HirFunction(
+                            name="__init__",
+                            params=[
+                                hir.HirParam("self", hir.HirUnresolvedType("Error")),
+                                hir.HirParam("message", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                            ],
+                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.NONETYPE),
+                            body=[],
+                        )
+                    ],
+                ),
+                hir.HirClass(name="OtherError"),
+            ],
+        )
+        app_module = hir.HirModule(
+            name="app",
+            body=[hir.HirImport("lib", names=[("lib", "L")], is_namespace_import=True)],
+        )
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirTry(
+                    body=[hir.HirRaise(hir.HirCall(hir.HirNameRef("L.Error"), [hir.HirLiteral("boom", "str")]))],
+                    except_clauses=[
+                        ("L.Error", None, [hir.HirReturn(hir.HirLiteral(1, "int"))]),
+                        ("L.OtherError", None, [hir.HirReturn(hir.HirLiteral("wrong", "str"))]),
+                    ],
+                )
+            ]
+        )
+
+        result = TypeFlowEngine(
+            modules=(adapter.adapt_module(lib_module), adapter.adapt_module(app_module)),
+            classes=adapter.adapt_classes(lib_module),
+        ).analyze_module("app", statements)
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_raise_variable_for_environment_sensitive_typed_except_routing(self):
+        adapter = CyHIRAdapter()
+        error = hir.HirClass(name="Error")
+        other = hir.HirClass(name="OtherError")
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl("e", initializer=hir.HirNewExpr(hir.HirUnresolvedType("Error"))),
+                hir.HirTry(
+                    body=[hir.HirRaise(hir.HirNameRef("e"))],
+                    except_clauses=[
+                        ("Error", None, [hir.HirReturn(hir.HirLiteral(1, "int"))]),
+                        ("OtherError", None, [hir.HirReturn(hir.HirLiteral("wrong", "str"))]),
+                    ],
+                ),
+            ]
+        )
+
+        result = TypeFlowEngine(classes=(adapter.adapt_class(error), adapter.adapt_class(other))).analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_raise_variable_refinement_inside_typed_except_handler(self):
+        adapter = CyHIRAdapter()
+        error = hir.HirClass(name="Error")
+        other = hir.HirClass(name="OtherError")
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl(
+                    "e",
+                    hir.HirVariantType([hir.HirUnresolvedType("Error"), hir.HirUnresolvedType("OtherError")]),
+                ),
+                hir.HirAssign(hir.HirNameRef("e"), hir.HirNewExpr(hir.HirUnresolvedType("Error"))),
+                hir.HirTry(
+                    body=[hir.HirRaise(hir.HirNameRef("e"))],
+                    except_clauses=[
+                        ("Error", None, [hir.HirReturn(hir.HirNameRef("e"))]),
+                        ("OtherError", None, [hir.HirReturn(hir.HirLiteral("wrong", "str"))]),
+                    ],
+                ),
+            ]
+        )
+
+        result = TypeFlowEngine(classes=(adapter.adapt_class(error), adapter.adapt_class(other))).analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "Error")
+
+    def test_adapts_bare_except_binding_from_raise_variable_environment_type(self):
+        adapter = CyHIRAdapter()
+        error = hir.HirClass(name="Error")
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl("e", initializer=hir.HirNewExpr(hir.HirUnresolvedType("Error"))),
+                hir.HirTry(
+                    body=[hir.HirRaise(hir.HirNameRef("e"))],
+                    except_clauses=[
+                        (None, "exc", [hir.HirReturn(hir.HirNameRef("exc"))]),
+                    ],
+                ),
+            ]
+        )
+
+        result = TypeFlowEngine(classes=(adapter.adapt_class(error),)).analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "Error")
+
+    def test_adapts_environment_sensitive_except_first_matching_handler_order(self):
+        adapter = CyHIRAdapter()
+        base = hir.HirClass(name="BaseError")
+        child = hir.HirClass(name="ChildError", base_types=[hir.HirUnresolvedType("BaseError")])
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl("e", initializer=hir.HirNewExpr(hir.HirUnresolvedType("ChildError"))),
+                hir.HirTry(
+                    body=[hir.HirRaise(hir.HirNameRef("e"))],
+                    except_clauses=[
+                        ("BaseError", None, [hir.HirReturn(hir.HirLiteral("base", "str"))]),
+                        ("ChildError", None, [hir.HirReturn(hir.HirLiteral(1, "int"))]),
+                    ],
+                ),
+            ]
+        )
+
+        result = TypeFlowEngine(classes=(adapter.adapt_class(base), adapter.adapt_class(child))).analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapts_raise_payload_expression_effects_before_handler(self):
+        adapter = CyHIRAdapter()
+        box = hir.HirClass(
+            name="Box",
+            members=[
+                hir.HirVarDecl(
+                    "value",
+                    hir.HirVariantType([hir.HirPrimitiveType(hir.PrimitiveKind.INT64), hir.HirPrimitiveType(hir.PrimitiveKind.STR)]),
+                )
+            ],
+        )
+        error = hir.HirClass(
+            name="Error",
+            members=[
+                hir.HirFunction(
+                    name="__init__",
+                    params=[
+                        hir.HirParam("self", hir.HirUnresolvedType("Error")),
+                        hir.HirParam("box", hir.HirUnresolvedType("Box")),
+                    ],
+                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.NONETYPE),
+                    body=[
+                        hir.HirAssign(
+                            hir.HirAttr(hir.HirNameRef("box"), "value"),
+                            hir.HirLiteral("mutated", "str"),
+                        )
+                    ],
+                )
+            ],
+        )
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("Box"))),
+                hir.HirAssign(hir.HirAttr(hir.HirNameRef("box"), "value"), hir.HirLiteral(1, "int")),
+                hir.HirTry(
+                    body=[hir.HirRaise(hir.HirNewExpr(hir.HirUnresolvedType("Error"), args=[hir.HirNameRef("box")]))],
+                    except_clauses=[
+                        ("Error", None, [hir.HirReturn(hir.HirAttr(hir.HirNameRef("box"), "value"))]),
+                    ],
+                ),
+            ]
+        )
+
+        result = TypeFlowEngine(classes=(adapter.adapt_class(box), adapter.adapt_class(error))).analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_adapts_unhandled_exception_edge_refines_raise_variable_to_remaining_type(self):
+        adapter = CyHIRAdapter()
+        error = hir.HirClass(name="Error")
+        other = hir.HirClass(name="OtherError")
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl(
+                    "e",
+                    hir.HirVariantType([hir.HirUnresolvedType("Error"), hir.HirUnresolvedType("OtherError")]),
+                ),
+                hir.HirIf(
+                    hir.HirNameRef("cond"),
+                    [hir.HirAssign(hir.HirNameRef("e"), hir.HirNewExpr(hir.HirUnresolvedType("Error")))],
+                    else_body=[hir.HirAssign(hir.HirNameRef("e"), hir.HirNewExpr(hir.HirUnresolvedType("OtherError")))],
+                ),
+                hir.HirTry(
+                    body=[
+                        hir.HirTry(
+                            body=[hir.HirRaise(hir.HirNameRef("e"))],
+                            except_clauses=[
+                                ("Error", None, [hir.HirReturn(hir.HirLiteral("handled", "str"))]),
+                            ],
+                        )
+                    ],
+                    except_clauses=[
+                        ("OtherError", None, [hir.HirReturn(hir.HirNameRef("e"))]),
+                    ],
+                ),
+            ]
+        )
+
+        result = TypeFlowEngine(classes=(adapter.adapt_class(error), adapter.adapt_class(other))).analyze_cfg(
+            statements,
+            initial_env=TypeEnv().assign("cond", AbstractValue.of_type("bool")),
+        )
+
+        self.assertEqual(result.return_type, "variant[OtherError, str]")
+
+    def test_adapts_typed_try_except_binding(self):
+        adapter = CyHIRAdapter()
+        error = hir.HirClass(name="Error")
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirTry(
+                    body=[hir.HirRaise(hir.HirNewExpr(hir.HirUnresolvedType("Error")))],
+                    except_clauses=[
+                        (
+                            hir.HirUnresolvedType("Error"),
+                            "exc",
+                            [hir.HirReturn(hir.HirNameRef("exc"))],
+                        ),
+                    ],
+                )
+            ]
+        )
+
+        result = TypeFlowEngine(classes=(adapter.adapt_class(error),)).analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "Error")
+
+    def test_adapts_function_alias_sidecar_for_direct_call(self):
+        adapter = CyHIRAdapter()
+        target = hir.HirFunction(
+            name="inc",
+            params=[hir.HirParam("x", hir.HirPrimitiveType(hir.PrimitiveKind.INT64))],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+            body=[hir.HirReturn(hir.HirBinOp("+", hir.HirNameRef("x"), hir.HirLiteral(1, "int")))],
+        )
+        alias_decl = hir.HirVarDecl(
+            "f",
+            initializer=hir.HirNameRef("inc", resolved_def=target),
+        )
+        alias_decl._function_alias = target
+        alias_decl.resolved_type = hir.HirFuncType(
+            params=[hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+        )
+
+        result = TypeFlowEngine(functions=(adapter.adapt_function(target),)).analyze_cfg(
+            adapter.adapt_module_body(
+                [
+                    alias_decl,
+                    hir.HirReturn(
+                        hir.HirCall(
+                            hir.HirNameRef("f", resolved_def=alias_decl),
+                            [hir.HirLiteral(6, "int")],
+                        )
+                    ),
+                ]
+            )
+        )
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_class_alias_sidecar_for_constructor_and_annotation(self):
+        adapter = CyHIRAdapter()
+        dog = hir.HirClass(
+            name="Dog",
+            members=[hir.HirVarDecl("score", hir.HirPrimitiveType(hir.PrimitiveKind.INT64))],
+        )
+        alias_decl = hir.HirVarDecl("DogAlias", initializer=hir.HirNameRef("Dog", resolved_def=dog))
+        alias_decl._class_alias = dog
+
+        result = TypeFlowEngine(classes=(adapter.adapt_class(dog),)).analyze_cfg(
+            adapter.adapt_module_body(
+                [
+                    alias_decl,
+                    hir.HirVarDecl(
+                        "first",
+                        initializer=hir.HirCall(
+                            hir.HirNameRef("DogAlias", resolved_def=alias_decl),
+                            [],
+                        ),
+                    ),
+                    hir.HirVarDecl(
+                        "second",
+                        hir.HirUnresolvedType("DogAlias"),
+                        initializer=hir.HirNewExpr(hir.HirUnresolvedType("Dog")),
+                    ),
+                    hir.HirAssign(
+                        hir.HirAttr(hir.HirNameRef("first"), "score"),
+                        hir.HirLiteral(6, "int"),
+                    ),
+                    hir.HirAssign(
+                        hir.HirAttr(hir.HirNameRef("second"), "score"),
+                        hir.HirLiteral(7, "int"),
+                    ),
+                    hir.HirReturn(
+                        hir.HirBinOp(
+                            "+",
+                            hir.HirAttr(hir.HirNameRef("first"), "score"),
+                            hir.HirAttr(hir.HirNameRef("second"), "score"),
+                        )
+                    ),
+                ]
+            )
+        )
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_local_type_alias_statement_for_annotation(self):
+        adapter = CyHIRAdapter()
+
+        result = TypeFlowEngine().analyze_cfg(
+            adapter.adapt_module_body(
+                [
+                    hir.HirTypeAlias("Text", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                    hir.HirVarDecl(
+                        "value",
+                        hir.HirUnresolvedType("Text"),
+                        initializer=hir.HirLiteral("ready", "str"),
+                    ),
+                    hir.HirReturn(hir.HirNameRef("value")),
+                ]
+            )
+        )
+
+        self.assertEqual(result.return_type, "str")
 
     def test_rejects_unsupported_assignment_target(self):
         adapter = CyHIRAdapter()

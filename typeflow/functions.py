@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
-from typeflow.domain import AbstractValue, BindingFact
+from typeflow.domain import AbstractValue, BindingFact, TypeEnv
 from typeflow.model import Expr, Stmt
 
 
@@ -45,7 +45,9 @@ class FunctionDef:
     module: str | None = None
     type_params: tuple[str, ...] = ()
     type_param_bounds: dict[str, str] = field(default_factory=dict)
+    generic_bindings: dict[str, str] = field(default_factory=dict)
     declared_effects: EffectSet | None = None
+    external: bool = False
 
 
 @dataclass(frozen=True)
@@ -54,6 +56,10 @@ class ModuleDef:
     functions: tuple[FunctionDef, ...] = ()
     imports: tuple[str, ...] = ()
     globals: tuple[Stmt, ...] = ()
+    type_aliases: dict[str, str] = field(default_factory=dict)
+    import_aliases: dict[str, str] = field(default_factory=dict)
+    import_symbols: dict[str, str] = field(default_factory=dict)
+    import_wildcards: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -62,6 +68,7 @@ class FunctionKey:
     arg_storage_types: tuple[str, ...]
     module: str | None = None
     param_signature: tuple[str | None, ...] = ()
+    arg_static_values: tuple[str, ...] = ()
 
 
 class SummaryStatus(str, Enum):
@@ -75,9 +82,20 @@ class SummaryStatus(str, Enum):
 class FunctionSummary:
     key: FunctionKey
     return_value: AbstractValue = field(default_factory=AbstractValue.bottom)
+    return_param_field: tuple[int, str] | None = None
     effects: EffectSet = field(default_factory=EffectSet.empty)
     global_writes: dict[str, BindingFact] = field(default_factory=dict)
     captured_writes: dict[str, BindingFact] = field(default_factory=dict)
     param_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
+    return_field_writes: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
     status: SummaryStatus = SummaryStatus.UNSEEN
     iterations: int = 0
+
+
+@dataclass(frozen=True)
+class ModuleSummary:
+    name: str
+    env: TypeEnv
+    imports: tuple[str, ...] = ()
+    globals: dict[str, BindingFact] = field(default_factory=dict)
+    function_summaries: tuple[FunctionSummary, ...] = ()

@@ -15,7 +15,12 @@ class ValidationIssue:
     origin: str | None = None
 
 
-def validate_lowering_ready(env: TypeEnv, return_value: AbstractValue) -> tuple[ValidationIssue, ...]:
+def validate_lowering_ready(
+    env: TypeEnv,
+    return_value: AbstractValue,
+    *,
+    return_env: TypeEnv | None = None,
+) -> tuple[ValidationIssue, ...]:
     issues: list[ValidationIssue] = []
     if env.reachable:
         for name, binding in sorted(env.bindings.items()):
@@ -24,6 +29,14 @@ def validate_lowering_ready(env: TypeEnv, return_value: AbstractValue) -> tuple[
             _validate_value(f"field {object_id}.{field_name}", value, issues)
     if not return_value.type_set.is_bottom:
         _validate_value("return", return_value, issues, escape_boundary=True)
+        _validate_escaped_value_children(
+            "return",
+            return_value,
+            return_env or env,
+            issues,
+            visited_objects=frozenset(),
+            visited_values=frozenset(),
+        )
     return tuple(issues)
 
 
@@ -69,6 +82,72 @@ def _validate_value(
             return
         if _type_key_contains_unknown(storage):
             issues.append(_issue(subject, "storage type contains unresolved unknown member", value))
+
+
+def _validate_escaped_value_children(
+    subject: str,
+    value: AbstractValue,
+    env: TypeEnv,
+    issues: list[ValidationIssue],
+    *,
+    visited_objects: frozenset[str],
+    visited_values: frozenset[int],
+) -> None:
+    if not env.reachable:
+        return
+    value_id = id(value)
+    if value_id in visited_values:
+        return
+    next_values = frozenset((*visited_values, value_id))
+    for child_path, child_value in env.static_child_values(value):
+        child_subject = f"{subject}{child_path}"
+        _validate_value(child_subject, child_value, issues, escape_boundary=True)
+        _validate_escaped_value_children(
+            child_subject,
+            child_value,
+            env,
+            issues,
+            visited_objects=visited_objects,
+            visited_values=next_values,
+        )
+    _validate_escaped_object_fields(
+        subject,
+        value,
+        env,
+        issues,
+        visited_objects=visited_objects,
+        visited_values=next_values,
+    )
+
+
+def _validate_escaped_object_fields(
+    subject: str,
+    value: AbstractValue,
+    env: TypeEnv,
+    issues: list[ValidationIssue],
+    *,
+    visited_objects: frozenset[str],
+    visited_values: frozenset[int],
+) -> None:
+    if not env.reachable or not value.object_ids:
+        return
+    for object_id in sorted(value.object_ids):
+        if object_id in visited_objects:
+            continue
+        next_objects = frozenset((*visited_objects, object_id))
+        for (field_object_id, field_name), field_value in sorted(env.field_facts.items()):
+            if field_object_id != object_id:
+                continue
+            field_subject = f"{subject}.{field_name}"
+            _validate_value(field_subject, field_value, issues, escape_boundary=True)
+            _validate_escaped_value_children(
+                field_subject,
+                field_value,
+                env,
+                issues,
+                visited_objects=next_objects,
+                visited_values=visited_values,
+            )
 
 
 def _issue(subject: str, message: str, value: AbstractValue) -> ValidationIssue:

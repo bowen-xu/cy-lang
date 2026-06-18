@@ -20,6 +20,7 @@ from typeflow.model import (
     ExprStmt,
     FieldAssign,
     For,
+    ForIterableNonEmpty,
     ForIterBinding,
     GlobalDecl,
     If,
@@ -55,6 +56,12 @@ class Edge:
     target: BlockId
     condition: Expr | None = None
     truthy: bool | None = None
+    exception_value: Expr | None = None
+    exception_handler_type: str | None = None
+    exception_bind_name: str | None = None
+    exception_bind_annotation: str | None = None
+    exception_prior_handlers: tuple[str | None, ...] = ()
+    exception_unhandled_handlers: tuple[str | None, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -179,6 +186,7 @@ class CFGBuilder:
                     elif self._exception_stack:
                         self._add_exception_edges(block_id, stmt.value)
                         self._blocks[block_id].jumps = True
+                        self._blocks[block_id].raise_value = stmt.value
                     else:
                         self._blocks[block_id].raises = True
                         self._blocks[block_id].raise_value = stmt.value
@@ -278,21 +286,24 @@ class CFGBuilder:
 
     def _build_for(self, stmt: For, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
         preheader = self._coalesce(current)
-        header = self._empty_successor(preheader)
         body_entry = self._new_block()
+        repeat_header = self._new_block()
         after_loop = self._new_block()
 
-        self._add_edge(header, body_entry)
-        self._add_edge(header, after_loop)
+        nonempty = ForIterableNonEmpty(stmt.iterable)
+        self._add_edge(preheader, body_entry, condition=nonempty, truthy=True)
+        self._add_edge(preheader, after_loop, condition=nonempty, truthy=False)
+        self._add_edge(repeat_header, body_entry)
+        self._add_edge(repeat_header, after_loop)
         self._blocks[body_entry].statements.append(ForIterBinding(stmt.target, stmt.iterable))
 
-        self._loop_stack.append((header, after_loop))
+        self._loop_stack.append((repeat_header, after_loop))
         self._for_break_stack.append(after_loop)
         body_exits = self._build_sequence(stmt.body, (body_entry,))
         self._for_break_stack.pop()
         self._loop_stack.pop()
         for block_id in body_exits:
-            self._add_edge(block_id, header)
+            self._add_edge(block_id, repeat_header)
         return (after_loop,)
 
     def _build_try(self, stmt: Try, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
@@ -317,7 +328,7 @@ class CFGBuilder:
             for handler in stmt.handlers:
                 body, changed = self._lower_finally_abrupts(handler.body, stmt.finally_body)
                 handlers_changed = handlers_changed or changed
-                handlers.append(ExceptHandler(body, handler.type_name, handler.name))
+                handlers.append(ExceptHandler(body, handler.type_name, handler.name, handler.binding_annotation))
             if try_changed or handlers_changed:
                 stmt = Try(try_body, handlers, stmt.finally_body)
 
@@ -338,7 +349,7 @@ class CFGBuilder:
             for current_handler_entry, handler in zip(handler_entries, handlers):
                 if handler.name:
                     self._blocks[current_handler_entry].statements.append(
-                        ExceptionBind(handler.name, handler.type_name)
+                        ExceptionBind(handler.name, handler.type_name, handler.binding_annotation)
                     )
                 exits.extend(self._build_sequence(handler.body, (current_handler_entry,)))
             handler_exits = tuple(exits)
@@ -577,28 +588,79 @@ class CFGBuilder:
         *,
         condition: Expr | None = None,
         truthy: bool | None = None,
+        exception_value: Expr | None = None,
+        exception_handler_type: str | None = None,
+        exception_bind_name: str | None = None,
+        exception_bind_annotation: str | None = None,
+        exception_prior_handlers: tuple[str | None, ...] = (),
+        exception_unhandled_handlers: tuple[str | None, ...] | None = None,
     ) -> None:
-        self._edges.append(Edge(source=source, target=target, condition=condition, truthy=truthy))
+        self._edges.append(
+            Edge(
+                source=source,
+                target=target,
+                condition=condition,
+                truthy=truthy,
+                exception_value=exception_value,
+                exception_handler_type=exception_handler_type,
+                exception_bind_name=exception_bind_name,
+                exception_bind_annotation=exception_bind_annotation,
+                exception_prior_handlers=exception_prior_handlers,
+                exception_unhandled_handlers=exception_unhandled_handlers,
+            )
+        )
 
     def _add_exception_edges(self, source: BlockId, value: Expr | None) -> None:
         handlers, entries, finally_body = self._exception_stack[-1]
         route = self._exception_route(value, handlers)
         for index in route.handler_indices:
             if 0 <= index < len(entries):
-                self._add_edge(source, entries[index])
+                self._add_edge(
+                    source,
+                    entries[index],
+                    exception_value=value,
+                    exception_handler_type=handlers[index].type_name,
+                    exception_bind_name=handlers[index].name,
+                    exception_bind_annotation=handlers[index].binding_annotation,
+                    exception_prior_handlers=tuple(handler.type_name for handler in handlers[:index]),
+                )
         if route.may_unhandled:
-            self._add_unhandled_exception_edge(source, value, finally_body)
+            self._add_unhandled_exception_edge(source, value, finally_body, handlers)
 
-    def _add_unhandled_exception_edge(self, source: BlockId, value: Expr | None, finally_body: tuple[Stmt, ...]) -> None:
+    def _add_unhandled_exception_edge(
+        self,
+        source: BlockId,
+        value: Expr | None,
+        finally_body: tuple[Stmt, ...],
+        handlers: tuple[ExceptHandler, ...] = (),
+    ) -> None:
+        handler_types = tuple(handler.type_name for handler in handlers)
         if not finally_body:
+            if len(self._exception_stack) > 1:
+                current_try = self._exception_stack.pop()
+                try:
+                    self._add_exception_edges(source, value)
+                finally:
+                    self._exception_stack.append(current_try)
+                return
             raise_block = self._new_block()
             self._blocks[raise_block].raises = True
             self._blocks[raise_block].raise_value = value
-            self._add_edge(source, raise_block)
+            self._add_edge(
+                source,
+                raise_block,
+                exception_value=value,
+                exception_unhandled_handlers=handler_types,
+            )
             return
 
         finally_entry = self._new_block()
-        self._add_edge(source, finally_entry)
+        self._add_edge(
+            source,
+            finally_entry,
+            exception_value=value,
+            exception_unhandled_handlers=handler_types,
+        )
         current_try = self._exception_stack.pop()
         try:
             self._build_sequence([*finally_body, Raise(value)], (finally_entry,))

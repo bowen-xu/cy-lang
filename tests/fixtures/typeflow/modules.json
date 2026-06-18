@@ -72,11 +72,209 @@
     "expect_return": "str"
   },
   {
+    "name": "module_sidecar_external_generic_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "identity",
+            "params": [{"name": "value", "annotation": "T"}],
+            "return": "T",
+            "type_params": ["T"],
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "return", "value": {"kind": "call", "name": "lib.identity", "args": ["sidecar"]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_imported_qualified_type_alias",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "type_aliases": {"Value": "variant[int64, str]"}
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "value", "annotation": "lib.Value"},
+      {
+        "kind": "if",
+        "condition": true,
+        "then": [{"kind": "assign", "name": "value", "value": 1}],
+        "else": [{"kind": "assign", "name": "value", "value": "s"}]
+      },
+      {"kind": "return", "value": {"kind": "name", "name": "value"}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "module_namespace_import_alias_type_alias",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "type_aliases": {"Text": "str"}
+      },
+      {
+        "name": "app",
+        "imports": ["lib"],
+        "import_aliases": {"L": "lib"}
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "value", "initializer": "ready", "annotation": "L.Text"},
+      {"kind": "return", "value": {"kind": "name", "name": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_from_import_alias_type_alias",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "type_aliases": {"Text": "str"}
+      },
+      {
+        "name": "app",
+        "imports": ["lib"],
+        "import_symbols": {"T": "lib.Text"}
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "value", "initializer": "ready", "annotation": "T"},
+      {"kind": "return", "value": {"kind": "name", "name": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_wildcard_import_type_alias",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "type_aliases": {"Text": "str"}
+      },
+      {
+        "name": "app",
+        "imports": ["lib"],
+        "import_wildcards": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "value", "initializer": "ready", "annotation": "Text"},
+      {"kind": "return", "value": {"kind": "name", "name": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_imported_vref_interface_bound",
+    "module": "app",
+    "modules": [
+      {"name": "lib"},
+      {"name": "app", "imports": ["lib"]}
+    ],
+    "interfaces": [
+      {
+        "name": "lib.Readable",
+        "associated_types": {"Item": null},
+        "methods": [
+          {
+            "name": "read",
+            "params": [{"name": "self", "annotation": "lib.Readable"}],
+            "return": "lib.Readable.Item"
+          }
+        ]
+      }
+    ],
+    "classes": [
+      {
+        "name": "lib.File",
+        "implements": ["lib.Readable[Item = int64]"],
+        "methods": [
+          {
+            "name": "read",
+            "params": [{"name": "self", "annotation": "lib.File"}],
+            "body": [{"kind": "return", "value": 1}],
+            "return": "int64"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": {"kind": "new", "class": "lib.File"}},
+      {"kind": "var", "name": "r", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "x"}, "ref_kind": "vref"}, "annotation": "vref[lib.Readable[Item = int64]]"},
+      {"kind": "return", "value": {"kind": "method", "receiver": {"kind": "name", "name": "r"}, "method": "read"}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "module_cross_recursive_calls",
+    "module": "left",
+    "modules": [
+      {
+        "name": "left",
+        "imports": ["right"],
+        "functions": [
+          {
+            "name": "f",
+            "params": [{"name": "cond", "annotation": "bool"}],
+            "body": [
+              {
+                "kind": "if",
+                "condition": {"kind": "name", "name": "cond"},
+                "then": [{"kind": "return", "value": {"kind": "call", "name": "right.g", "args": [{"kind": "name", "name": "cond"}]}}],
+                "else": [{"kind": "return", "value": 1}]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "right",
+        "imports": ["left"],
+        "functions": [
+          {
+            "name": "g",
+            "params": [{"name": "cond", "annotation": "bool"}],
+            "body": [
+              {
+                "kind": "if",
+                "condition": {"kind": "name", "name": "cond"},
+                "then": [{"kind": "return", "value": {"kind": "call", "name": "left.f", "args": [{"kind": "name", "name": "cond"}]}}],
+                "else": [{"kind": "return", "value": "done"}]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "return", "value": {"kind": "call", "name": "left.f", "args": [{"kind": "bool", "value": true}]}}
+    ],
+    "expect_return": "variant[int64, str]"
+  },
+  {
     "name": "module_cycle_rejected",
     "module": "left",
     "modules": [
-      {"name": "left", "imports": ["right"]},
-      {"name": "right", "imports": ["left"]}
+      {"name": "left", "imports": ["right"], "globals": [{"kind": "var", "name": "left_state", "initializer": 1}]},
+      {"name": "right", "imports": ["left"], "globals": [{"kind": "var", "name": "right_state", "initializer": 2}]}
     ],
     "statements": [],
     "error_contains": "cyclic module initialization"

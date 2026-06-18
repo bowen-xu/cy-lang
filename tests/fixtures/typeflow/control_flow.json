@@ -32,7 +32,7 @@
         }
       }
     ],
-    "expect_return": "tuple[int16, float32, bool]"
+    "expect_return": "tuple[int8, float32, bool]"
   },
   {
     "name": "try_finally_break",
@@ -181,7 +181,7 @@
       },
       {"kind": "return", "value": {"kind": "name", "name": "x"}}
     ],
-    "expect_return": "variant[bool, int64]"
+    "expect_return": "int64"
   },
   {
     "name": "stop_iteration_effect_call_inside_for_breaks_incrementally",
@@ -208,7 +208,7 @@
       },
       {"kind": "return", "value": {"kind": "name", "name": "x"}}
     ],
-    "expect_return": "variant[bool, int64, str]"
+    "expect_return": "variant[int64, str]"
   },
   {
     "name": "stop_iteration_effect_initializer_inside_for_breaks_incrementally",
@@ -235,7 +235,7 @@
       },
       {"kind": "return", "value": {"kind": "name", "name": "x"}}
     ],
-    "expect_return": "variant[bool, int64, str]"
+    "expect_return": "variant[int64, str]"
   },
   {
     "name": "container_tuple_set_and_dict_builtins",
@@ -945,7 +945,7 @@
       },
       {"kind": "return", "value": {"kind": "name", "name": "out"}}
     ],
-    "expect_return": "variant[int64, tuple[int64, str]]"
+    "expect_return": "tuple[int64, str]"
   },
   {
     "name": "for_range_binds_int64",
@@ -985,7 +985,7 @@
       },
       {"kind": "return", "value": {"kind": "name", "name": "out"}}
     ],
-    "expect_return": "variant[int64, tuple[int64, int64]]"
+    "expect_return": "tuple[int64, int64]"
   },
   {
     "name": "for_dict_items_binds_key_and_value",
@@ -1006,7 +1006,7 @@
       },
       {"kind": "return", "value": {"kind": "name", "name": "out"}}
     ],
-    "expect_return": "variant[int64, tuple[str, int64]]"
+    "expect_return": "tuple[str, int64]"
   },
   {
     "name": "for_dict_keys_view_binds_key",
@@ -1258,6 +1258,35 @@
       }
     ],
     "expect_return": "tuple[str, str, int64]"
+  },
+  {
+    "name": "list_sort_incremental_static_facts",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [3, 1, 2]}},
+      {"kind": "expr", "expr": {"kind": "method", "receiver": {"kind": "name", "name": "xs"}, "method": "sort"}},
+      {
+        "kind": "if",
+        "condition": {
+          "kind": "binop",
+          "op": "and",
+          "left": {
+            "kind": "binop",
+            "op": "==",
+            "left": {"kind": "index", "receiver": {"kind": "name", "name": "xs"}, "index": 0},
+            "right": 1
+          },
+          "right": {
+            "kind": "binop",
+            "op": "==",
+            "left": {"kind": "index", "receiver": {"kind": "name", "name": "xs"}, "index": 2},
+            "right": 3
+          }
+        },
+        "then": [{"kind": "return", "value": "sorted"}],
+        "else": [{"kind": "return", "value": 0}]
+      }
+    ],
+    "expect_return": "str"
   },
   {
     "name": "set_update_and_relation_incremental_facts",

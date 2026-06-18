@@ -197,6 +197,17 @@ def type_members_from_storage_type(value: TypeKey | str) -> tuple[TypeKey, ...]:
     return (typ,)
 
 
+def variant_members_in_source_order(value: TypeKey | str) -> tuple[TypeKey, ...]:
+    if isinstance(value, TypeKey):
+        if value.kind != TypeKind.VARIANT:
+            return ()
+        return value.args
+    text = value.strip()
+    if not (text.startswith("variant[") and text.endswith("]")):
+        return ()
+    return tuple(parse_type(member) for member in _parse_type_list(text[len("variant["):-1]))
+
+
 def storage_type_from_members(members: Iterable[TypeKey]) -> TypeKey:
     unique = tuple(_dedupe(members))
     if not unique:
@@ -212,44 +223,78 @@ class TypeAliasResolver:
     def __init__(self, aliases: dict[str, str] | None = None) -> None:
         self.aliases = dict(aliases or {})
 
-    def resolve(self, value: TypeKey | str) -> TypeKey:
-        if isinstance(value, TypeKey):
-            if value.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
-                return TypeKey(value.kind, args=tuple(self.resolve(arg) for arg in value.args))
-            if value.args:
-                return TypeKey(value.kind, name=value.name, args=tuple(self.resolve(arg) for arg in value.args), module=value.module)
-            return value
-        return self._resolve_text(value, stack=())
+    def resolve(self, value: TypeKey | str, *, module: str | None = None) -> TypeKey:
+        return self._resolve_value(value, stack=(), module=module)
 
-    def members(self, value: TypeKey | str) -> tuple[TypeKey, ...]:
-        typ = self.resolve(value)
+    def _resolve_value(self, value: TypeKey | str, stack: tuple[str, ...], module: str | None) -> TypeKey:
+        if isinstance(value, TypeKey):
+            alias_key = self._alias_key_for_type(value, module)
+            if alias_key is not None:
+                if alias_key in stack:
+                    cycle = " -> ".join((*stack, alias_key))
+                    raise ValueError(f"cyclic type alias: {cycle}")
+                return self._resolve_text(self.aliases[alias_key], (*stack, alias_key), self._alias_module(alias_key))
+            if value.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+                return TypeKey(value.kind, args=tuple(self._resolve_value(arg, stack, module) for arg in value.args))
+            if value.args:
+                return TypeKey(
+                    value.kind,
+                    name=value.name,
+                    args=tuple(self._resolve_value(arg, stack, module) for arg in value.args),
+                    module=value.module,
+                )
+            return value
+        return self._resolve_text(value, stack=stack, module=module)
+
+    def members(self, value: TypeKey | str, *, module: str | None = None) -> tuple[TypeKey, ...]:
+        typ = self.resolve(value, module=module)
         if typ.kind == TypeKind.VARIANT:
             return typ.args
         if typ.kind == TypeKind.UNION_CONSTRAINT:
             return typ.args
         return (typ,)
 
-    def storage_type(self, value: TypeKey | str) -> str:
-        return str(self.resolve(value))
+    def storage_type(self, value: TypeKey | str, *, module: str | None = None) -> str:
+        return str(self.resolve(value, module=module))
 
-    def _resolve_text(self, value: str, stack: tuple[str, ...]) -> TypeKey:
+    def _resolve_text(self, value: str, stack: tuple[str, ...], module: str | None) -> TypeKey:
         text = value.strip()
-        if text in self.aliases:
-            if text in stack:
-                cycle = " -> ".join((*stack, text))
+        alias_key = self._alias_key(text, module)
+        if alias_key is not None:
+            if alias_key in stack:
+                cycle = " -> ".join((*stack, alias_key))
                 raise ValueError(f"cyclic type alias: {cycle}")
-            return self._resolve_text(self.aliases[text], (*stack, text))
+            return self._resolve_text(self.aliases[alias_key], (*stack, alias_key), self._alias_module(alias_key))
         parsed = parse_type(text)
         if parsed.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
-            return TypeKey(parsed.kind, args=tuple(self.resolve(arg) for arg in parsed.args))
+            return TypeKey(parsed.kind, args=tuple(self._resolve_value(arg, stack, module) for arg in parsed.args))
         if parsed.args:
             return TypeKey(
                 parsed.kind,
                 name=parsed.name,
-                args=tuple(self.resolve(arg) for arg in parsed.args),
+                args=tuple(self._resolve_value(arg, stack, module) for arg in parsed.args),
                 module=parsed.module,
             )
         return parsed
+
+    def _alias_key(self, name: str, module: str | None) -> str | None:
+        if name in self.aliases:
+            return name
+        if module is not None and "." not in name:
+            qualified = f"{module}.{name}"
+            if qualified in self.aliases:
+                return qualified
+        return None
+
+    def _alias_key_for_type(self, typ: TypeKey, module: str | None) -> str | None:
+        if typ.kind != TypeKind.CLASS or not typ.name or typ.args:
+            return None
+        return self._alias_key(typ.name, module)
+
+    def _alias_module(self, alias_key: str) -> str | None:
+        if "." not in alias_key:
+            return None
+        return alias_key.rsplit(".", 1)[0]
 
 
 def _canonical_type_name(name: str) -> str:

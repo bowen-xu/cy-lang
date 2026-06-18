@@ -38,6 +38,7 @@ from typeflow.model import (
     LambdaExpr,
     ListLiteral,
     Literal,
+    LocalFunctionExpr,
     Match,
     MatchCase,
     MatchPattern,
@@ -264,8 +265,20 @@ def _expr(item: Any) -> Any:
         return KwStarArg(_expr(item["value"]))
     if kind == "lambda":
         return LambdaExpr(tuple(_param(param) for param in item.get("params", ())), tuple(_stmts(item.get("body", ()))), item.get("return"))
+    if kind == "local_function":
+        return LocalFunctionExpr(
+            item["name"],
+            tuple(_param(param) for param in item.get("params", ())),
+            tuple(_stmts(item.get("body", ()))),
+            item.get("return"),
+        )
     if kind == "invoke":
-        return Invoke(_expr(item["callable"]), tuple(_expr(arg) for arg in item.get("args", ())))
+        return Invoke(
+            _expr(item["callable"]),
+            tuple(_expr(arg) for arg in item.get("args", ())),
+            tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
+            tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
+        )
     if kind == "new":
         return NewObject(
             item["class"],
@@ -292,7 +305,7 @@ def _expr(item: Any) -> Any:
             _expr(item["step"]) if "step" in item else None,
         )
     if kind == "ref":
-        return RefOf(_expr(item["target"]), item.get("ref_kind", "ref"))
+        return RefOf(_expr(item["target"]), item.get("ref_kind", "ref"), item.get("target_type"))
     if kind == "deref":
         return Deref(_expr(item["ref"]))
     if kind == "isinstance":
@@ -358,6 +371,7 @@ def _function(item: dict[str, Any]) -> FunctionDef:
         type_params=tuple(item.get("type_params", ())),
         type_param_bounds=dict(item.get("type_param_bounds", {})),
         declared_effects=_effects(item.get("effects")),
+        external=bool(item.get("external", False)),
     )
 
 
@@ -378,6 +392,10 @@ def _module(item: dict[str, Any]) -> ModuleDef:
         functions=tuple(_function(function) for function in item.get("functions", ())),
         imports=tuple(item.get("imports", ())),
         globals=tuple(_stmts(item.get("globals", ()))),
+        type_aliases=dict(item.get("type_aliases", {})),
+        import_aliases=dict(item.get("import_aliases", {})),
+        import_symbols=dict(item.get("import_symbols", {})),
+        import_wildcards=tuple(item.get("import_wildcards", ())),
     )
 
 

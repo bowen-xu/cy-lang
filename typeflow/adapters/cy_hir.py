@@ -29,9 +29,11 @@ from typeflow.model import (
     IndexAccess,
     IndexAssign,
     IsInstance,
+    Invoke,
     KwStarArg,
     Literal,
     ListLiteral,
+    LocalFunctionExpr,
     Match,
     MatchCase,
     MatchPattern,
@@ -40,6 +42,7 @@ from typeflow.model import (
     NewObject,
     NonlocalDecl,
     Raise,
+    RefAssign,
     RefOf,
     Return,
     SetLiteral,
@@ -60,8 +63,10 @@ from typeflow.model import (
 
 try:
     from cyc.hir import nodes as cy
+    from cyc.exceptions import BUILTIN_EXCEPTIONS
 except Exception as exc:  # pragma: no cover - exercised only outside Cy repo.
     cy = None
+    BUILTIN_EXCEPTIONS = frozenset()
     _IMPORT_ERROR = exc
 else:
     _IMPORT_ERROR = None
@@ -73,47 +78,155 @@ class CyHIRAdapter:
     def __init__(self) -> None:
         if cy is None:
             raise RuntimeError("cyc.hir.nodes is not importable") from _IMPORT_ERROR
+        self._local_function_scopes: list[frozenset[str]] = []
+        self._class_alias_scopes: list[dict[str, str]] = []
+        self._type_alias_scopes: list[dict[str, str]] = []
 
     def adapt_module_body(self, nodes: object) -> list[Stmt]:
         if isinstance(nodes, cy.HirModule):
             nodes = nodes.body or nodes.declarations
         if not isinstance(nodes, list):
             raise UnsupportedHIRNode(nodes)
-        statements: list[Stmt] = []
-        for node in nodes:
-            if isinstance(node, (cy.HirImport, cy.HirFunction, cy.HirClass, cy.HirProtocol, cy.HirTypeAlias)):
-                continue
-            statements.append(self.adapt_stmt(node))
-        return statements
+        self._push_alias_scope(nodes)
+        try:
+            statements: list[Stmt] = []
+            for node in nodes:
+                if isinstance(node, (cy.HirImport, cy.HirResolvedImport, cy.HirFunction, cy.HirClass, cy.HirProtocol)):
+                    continue
+                statements.append(self.adapt_stmt(node))
+            return statements
+        finally:
+            self._pop_alias_scope()
 
     def adapt_module(self, node: object) -> ModuleDef:
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
         body = node.body or node.declarations
-        functions = tuple(self.adapt_function(item) for item in body if isinstance(item, cy.HirFunction))
-        globals_ = tuple(self.adapt_stmt(item) for item in body if isinstance(item, cy.HirVarDecl))
-        imports = tuple(item.module for item in body if isinstance(item, cy.HirImport))
-        return ModuleDef(node.name, functions=functions, imports=imports, globals=globals_)
+        self._push_alias_scope(body)
+        try:
+            functions = tuple(self.adapt_function(item, module=node.name) for item in self._module_function_items(node, body))
+            globals_ = tuple(
+                self.adapt_stmt(item)
+                for item in body
+                if isinstance(item, cy.HirVarDecl)
+                and self._compile_time_alias_kind(item) is None
+                and not self._is_runtime_metadata_global(item)
+            )
+            imports = self._adapt_import_modules(body)
+            import_aliases = self._adapt_import_aliases(body)
+            import_symbols = self._adapt_import_symbols(body)
+            import_wildcards = tuple(item.module for item in body if isinstance(item, cy.HirImport) and item.is_wildcard)
+            type_aliases = {
+                item.name: self.adapt_type(item.target_type) or "unknown"
+                for item in body
+                if isinstance(item, cy.HirTypeAlias)
+            }
+            for item in body:
+                alias = self._type_alias_target(item)
+                if alias is not None:
+                    type_aliases[item.name] = alias
+            return ModuleDef(
+                node.name,
+                functions=functions,
+                imports=imports,
+                globals=globals_,
+                type_aliases=type_aliases,
+                import_aliases=import_aliases,
+                import_symbols=import_symbols,
+                import_wildcards=import_wildcards,
+            )
+        finally:
+            self._pop_alias_scope()
+
+    def _module_function_items(self, node: object, body: list[object]) -> tuple[object, ...]:
+        result: list[object] = []
+        seen: set[str] = set()
+        for item in (*body, *getattr(node, "declarations", ())):
+            if not isinstance(item, cy.HirFunction):
+                continue
+            if getattr(item, "captured_vars", ()):
+                continue
+            if item.name in seen:
+                continue
+            seen.add(item.name)
+            result.append(item)
+        return tuple(result)
+
+    def _adapt_import_modules(self, body: list[object]) -> tuple[str, ...]:
+        modules: list[str] = []
+        seen: set[str] = set()
+        for item in body:
+            module_name: str | None = None
+            if isinstance(item, cy.HirImport):
+                module_name = item.module
+            elif isinstance(item, cy.HirResolvedImport):
+                module_name = getattr(item.imported_module, "name", None)
+            if module_name is None or module_name in seen:
+                continue
+            seen.add(module_name)
+            modules.append(module_name)
+        return tuple(modules)
+
+    def _adapt_import_aliases(self, body: list[object]) -> dict[str, str]:
+        aliases: dict[str, str] = {}
+        for item in body:
+            if not isinstance(item, cy.HirImport):
+                continue
+            if not item.is_namespace_import:
+                continue
+            for name, alias in item.names:
+                local_name = alias or name
+                if local_name:
+                    aliases[local_name] = item.module
+        return aliases
+
+    def _adapt_import_symbols(self, body: list[object]) -> dict[str, str]:
+        symbols: dict[str, str] = {}
+        for item in body:
+            if isinstance(item, cy.HirResolvedImport):
+                module_name = getattr(item.imported_module, "name", None)
+                if module_name is not None:
+                    symbols[item.local_name] = f"{module_name}.{item.source_name}"
+                continue
+            if not isinstance(item, cy.HirImport):
+                continue
+            if item.is_namespace_import or item.is_wildcard:
+                continue
+            for name, alias in item.names:
+                local_name = alias or name
+                if local_name:
+                    symbols[local_name] = f"{item.module}.{name}"
+        return symbols
 
     def adapt_classes(self, node: object) -> tuple[ClassDef, ...]:
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
         body = node.body or node.declarations
-        return tuple(self.adapt_class(item) for item in body if isinstance(item, cy.HirClass))
+        return tuple(self.adapt_class(item, module=node.name) for item in body if isinstance(item, cy.HirClass))
 
     def adapt_protocols(self, node: object) -> tuple[InterfaceDef, ...]:
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
         body = node.body or node.declarations
-        return tuple(self.adapt_protocol(item) for item in body if isinstance(item, cy.HirProtocol))
+        return tuple(self.adapt_protocol(item, module=node.name) for item in body if isinstance(item, cy.HirProtocol))
 
-    def adapt_function(self, node: object, *, module: str | None = None) -> FunctionDef:
+    def adapt_function(
+        self,
+        node: object,
+        *,
+        module: str | None = None,
+        name: str | None = None,
+        owner_class: str | None = None,
+    ) -> FunctionDef:
         if not isinstance(node, cy.HirFunction):
             raise UnsupportedHIRNode(node)
+        params = tuple(self.adapt_param(param) for param in node.params)
+        if owner_class is not None:
+            params = self._adapt_method_params(node, params, owner_class)
         return FunctionDef(
-            name=node.name,
-            params=tuple(self.adapt_param(param) for param in node.params),
-            body=tuple(self.adapt_stmt(stmt) for stmt in node.body),
+            name=name or node.name,
+            params=params,
+            body=tuple(self.adapt_stmts(node.body)),
             return_annotation=self.adapt_type(node.return_type),
             module=module,
             type_params=tuple(param.name for param in node.generic_params),
@@ -122,7 +235,25 @@ class CyHIRAdapter:
                 for param in node.generic_params
                 if param.constraint is not None
             },
+            external=bool(
+                getattr(node, "is_ellipsis_body", False)
+                or (
+                    getattr(node, "is_interface_abi", False)
+                    and bool(node.params)
+                    and node.params[0].name == "self"
+                )
+            ),
         )
+
+    def _adapt_method_params(
+        self,
+        node: object,
+        params: tuple[FunctionParam, ...],
+        owner_class: str,
+    ) -> tuple[FunctionParam, ...]:
+        if not params or params[0].name != "self" or params[0].annotation is not None:
+            return params
+        return (FunctionParam("self", owner_class, params[0].default), *params[1:])
 
     def adapt_class(self, node: object, *, module: str | None = None) -> ClassDef:
         if not isinstance(node, cy.HirClass):
@@ -130,6 +261,14 @@ class CyHIRAdapter:
         fields = []
         methods = []
         associated_types: dict[str, str] = {}
+        resolved_associated_types = getattr(node, "_associated_type_bindings", None)
+        if resolved_associated_types is not None:
+            associated_types.update(
+                {
+                    name: self.adapt_type(annotation)
+                    for name, annotation in resolved_associated_types.items()
+                }
+            )
         for member in node.members:
             if isinstance(member, cy.HirVarDecl):
                 annotation = self.adapt_type(member.type_annotation)
@@ -137,10 +276,24 @@ class CyHIRAdapter:
                     raise UnsupportedHIRNode(member)
                 fields.append(FieldDef(member.name, annotation))
             elif isinstance(member, cy.HirFunction):
-                methods.append(self.adapt_function(member, module=module))
-            elif isinstance(member, cy.HirAssociatedTypeDecl):
+                methods.append(
+                    self.adapt_function(
+                        member,
+                        module=module,
+                        name=self._method_source_name(member),
+                        owner_class=node.name,
+                    )
+                )
+            elif isinstance(member, cy.HirAssociatedTypeDecl) and resolved_associated_types is None:
                 if member.type_annotation is not None:
                     associated_types[member.name] = self.adapt_type(member.type_annotation)
+        known_fields = {field.name for field in fields}
+        for name, annotation in getattr(node, "_field_types", {}).items():
+            if name in known_fields:
+                continue
+            fields.append(FieldDef(name, self.adapt_type(annotation) or "unknown"))
+            known_fields.add(name)
+        fields.extend(self._constructor_field_defs(node, known_fields))
         bases = tuple(self.adapt_type(base) for base in (node.base_types or ([node.base_type] if node.base_type else [])))
         implements = tuple(self.adapt_type(base) for base in node.protocol_impls)
         return ClassDef(
@@ -150,8 +303,72 @@ class CyHIRAdapter:
             bases=bases,
             implements=implements,
             associated_types=associated_types,
+            type_params=tuple(param.name for param in getattr(node, "generic_params", ())),
             module=module,
         )
+
+    def _constructor_field_defs(self, node: object, known_fields: set[str]) -> tuple[FieldDef, ...]:
+        fields: list[FieldDef] = []
+        for member in node.members:
+            if not isinstance(member, cy.HirFunction) or member.name != "__init__":
+                continue
+            param_types = {
+                param.name: self.adapt_type(param.type_annotation)
+                for param in member.params
+                if param.type_annotation is not None
+            }
+            for stmt in member.body:
+                field = self._constructor_field_def_from_stmt(stmt, param_types, known_fields)
+                if field is None:
+                    continue
+                fields.append(field)
+                known_fields.add(field.name)
+        return tuple(fields)
+
+    def _constructor_field_def_from_stmt(
+        self,
+        stmt: object,
+        param_types: dict[str, str | None],
+        known_fields: set[str],
+    ) -> FieldDef | None:
+        if not isinstance(stmt, cy.HirAssign):
+            return None
+        target = stmt.target
+        if not isinstance(target, cy.HirAttr):
+            return None
+        receiver = target.obj
+        if not isinstance(receiver, cy.HirNameRef) or receiver.name != "self":
+            return None
+        if target.name in known_fields:
+            return None
+        annotation = self._constructor_field_value_type(stmt.value, param_types)
+        if annotation is None:
+            return None
+        return FieldDef(target.name, annotation)
+
+    def _constructor_field_value_type(
+        self,
+        value: object,
+        param_types: dict[str, str | None],
+    ) -> str | None:
+        if isinstance(value, cy.HirNameRef) and value.name in param_types:
+            return param_types[value.name]
+        resolved = self.adapt_type(getattr(value, "resolved_type", None))
+        if resolved is not None:
+            return resolved
+        if isinstance(value, cy.HirNewExpr):
+            return self.adapt_type(value.target_type)
+        if isinstance(value, cy.HirGenericClassConsExpr):
+            resolved_name = self.adapt_type(getattr(value, "resolved_type", None))
+            if resolved_name is not None and "Unresolved_" not in resolved_name:
+                return resolved_name
+            return self._generic_class_name(value.class_name, value.type_args)
+        return None
+
+    def _method_source_name(self, node: object) -> str:
+        if not isinstance(node, cy.HirFunction):
+            raise UnsupportedHIRNode(node)
+        return getattr(node, "source_name", None) or node.name
 
     def adapt_protocol(self, node: object, *, module: str | None = None) -> InterfaceDef:
         if not isinstance(node, cy.HirProtocol):
@@ -160,7 +377,7 @@ class CyHIRAdapter:
             FunctionDef(
                 name=method.name,
                 params=tuple(self.adapt_param(param) for param in method.params),
-                body=tuple(self.adapt_stmt(stmt) for stmt in method.body),
+                body=tuple(self.adapt_stmts(method.body)),
                 return_annotation=self.adapt_type(method.return_type),
                 module=module,
                 type_params=tuple(param.name for param in method.generic_params),
@@ -170,11 +387,11 @@ class CyHIRAdapter:
                     if param.constraint is not None
                 },
             )
-            for method in node.methods
+            for method in getattr(node, "_all_methods", node.methods)
         )
         associated_types = {
             associated.name: self.adapt_type(associated.type_annotation) if associated.type_annotation is not None else None
-            for associated in node.associated_types
+            for associated in getattr(node, "_all_associated_types", node.associated_types)
         }
         bases = tuple(self.adapt_type(base) for base in node.base_types)
         return InterfaceDef(node.name, methods=methods, associated_types=associated_types, bases=bases, module=module)
@@ -189,8 +406,14 @@ class CyHIRAdapter:
         )
 
     def adapt_stmt(self, node: object) -> Stmt:
+        if isinstance(node, cy.HirTypeAlias):
+            return ExprStmt(Literal(None))
         if isinstance(node, cy.HirVarDecl):
+            if self._compile_time_alias_kind(node) is not None:
+                return ExprStmt(Literal(None))
             return VarDecl(node.name, self.adapt_expr(node.initializer) if node.initializer is not None else None, self.adapt_type(node.type_annotation))
+        if isinstance(node, cy.HirFunction):
+            return VarDecl(node.name, self._adapt_local_function_expr(node))
         if isinstance(node, cy.HirAssign):
             return self._adapt_assignment(node.target, node.value)
         if isinstance(node, cy.HirDel):
@@ -220,8 +443,13 @@ class CyHIRAdapter:
             return Try(
                 try_body=self.adapt_stmts(node.body),
                 handlers=[
-                    ExceptHandler(self.adapt_stmts(body), exc_type, as_name)
-                    for exc_type, as_name, body in node.except_clauses
+                    ExceptHandler(
+                        self.adapt_stmts(body),
+                        self._adapt_exception_type(exc_type),
+                        as_name,
+                        self._adapt_except_binding_annotation(node, index),
+                    )
+                    for index, (exc_type, as_name, body) in enumerate(node.except_clauses)
                 ],
                 finally_body=self.adapt_stmts(node.finally_body),
             )
@@ -269,6 +497,14 @@ class CyHIRAdapter:
             return MatchCase(self.adapt_stmts(case.body), guard=guard, bind_name=case.bind_name)
         raise UnsupportedHIRNode(case)
 
+    def _adapt_except_binding_annotation(self, node: object, index: int) -> str | None:
+        decls = tuple(getattr(node, "_except_decls", ()) or ())
+        if index >= len(decls):
+            return None
+        decl = decls[index]
+        annotation = getattr(decl, "type_annotation", None) or getattr(decl, "resolved_type", None)
+        return self.adapt_type(annotation)
+
     def _adapt_match_pattern(self, case: object) -> MatchPattern:
         if getattr(case, "guard", None) is not None:
             raise UnsupportedHIRNode(case)
@@ -309,15 +545,49 @@ class CyHIRAdapter:
         raise UnsupportedHIRNode(case)
 
     def adapt_stmts(self, nodes: list[object]) -> list[Stmt]:
-        return [self.adapt_stmt(node) for node in nodes]
+        local_functions = frozenset(node.name for node in nodes if isinstance(node, cy.HirFunction))
+        self._local_function_scopes.append(local_functions)
+        self._push_alias_scope(nodes)
+        try:
+            return [self.adapt_stmt(node) for node in nodes]
+        finally:
+            self._pop_alias_scope()
+            self._local_function_scopes.pop()
+
+    def _adapt_local_function_expr(self, node: object) -> LocalFunctionExpr:
+        if not isinstance(node, cy.HirFunction):
+            raise UnsupportedHIRNode(node)
+        return LocalFunctionExpr(
+            node.name,
+            tuple(self.adapt_param(param) for param in node.params),
+            tuple(self.adapt_stmts(node.body)),
+            self.adapt_type(node.return_type),
+        )
 
     def adapt_expr(self, node: object) -> Expr:
+        subscript_fallback = getattr(node, "_subscript_fallback", None)
+        if subscript_fallback is not None:
+            return self.adapt_expr(subscript_fallback)
+        call_fallback = getattr(node, "_call_fallback", None)
+        if call_fallback is not None:
+            return self.adapt_expr(call_fallback)
         if isinstance(node, cy.HirLiteral):
             return BoolLiteral(node.value) if node.kind == "bool" else Literal(node.value)
         if isinstance(node, cy.HirNameRef):
+            function_value = self._function_value_expr(node)
+            if function_value is not None:
+                return function_value
+            class_name = self._class_alias_name(node)
+            if class_name is not None:
+                return TypeLiteral(class_name)
+            type_object_name = self._type_object_name_ref_target(node)
+            if type_object_name is not None:
+                return TypeLiteral(type_object_name)
+            if node.name in BUILTIN_EXCEPTIONS:
+                return TypeLiteral(node.name)
             return Name(node.name)
         if isinstance(node, cy.HirBinOp):
-            return BinOp(node.op, self.adapt_expr(node.left), self.adapt_expr(node.right))
+            return BinOp(self._adapt_binop_name(node.op), self.adapt_expr(node.left), self.adapt_expr(node.right))
         if isinstance(node, cy.HirUnaryOp):
             return UnaryOp(node.op, self.adapt_expr(node.operand))
         if isinstance(node, cy.HirTernary):
@@ -347,13 +617,13 @@ class CyHIRAdapter:
         if isinstance(node, cy.HirCall):
             return self._adapt_call(node)
         if isinstance(node, cy.HirRefExpr):
-            return RefOf(self.adapt_expr(node.target), "ref")
+            return RefOf(self.adapt_expr(node.target), "ref", self._ref_expr_target_type(node, cy.HirRefType))
         if isinstance(node, cy.HirCrefExpr):
-            return RefOf(self.adapt_expr(node.target), "cref")
+            return RefOf(self.adapt_expr(node.target), "cref", self._ref_expr_target_type(node, cy.HirCrefType))
         if isinstance(node, cy.HirCrefLoadExpr):
             return Deref(self.adapt_expr(node.source))
         if isinstance(node, cy.HirVrefExpr):
-            return RefOf(self.adapt_expr(node.target), "vref")
+            return RefOf(self.adapt_expr(node.target), "vref", self.adapt_type(node.target_type))
         if isinstance(node, cy.HirUnsafeCastExpr):
             return UnsafeCast(self.adapt_type(node.target_type) or "unknown", self.adapt_expr(node.value))
         if isinstance(node, cy.HirArrayConsExpr):
@@ -370,6 +640,9 @@ class CyHIRAdapter:
                 node.selected_index,
             )
         if isinstance(node, cy.HirNewExpr):
+            array_literal = self._adapt_array_new_expr(node)
+            if array_literal is not None:
+                return array_literal
             return NewObject(
                 self.adapt_type(node.target_type),
                 self._adapt_call_args(node.args),
@@ -377,8 +650,14 @@ class CyHIRAdapter:
                 self._adapt_kwarg_unpacks(node.kw_unpack_args),
             )
         if isinstance(node, cy.HirGenericClassConsExpr):
+            resolved_name = self.adapt_type(getattr(node, "resolved_type", None))
+            class_name = (
+                resolved_name
+                if resolved_name is not None and "Unresolved_" not in resolved_name
+                else self._generic_class_name(node.class_name, node.type_args)
+            )
             return NewObject(
-                self._generic_class_name(node.class_name, node.type_args),
+                class_name,
                 self._adapt_call_args(node.args),
                 self._adapt_call_kwargs(node.kwargs),
                 self._adapt_kwarg_unpacks(node.kw_unpack_args),
@@ -398,10 +677,12 @@ class CyHIRAdapter:
     def adapt_type(self, node: object | None) -> str | None:
         if node is None:
             return None
+        if isinstance(node, str):
+            return node
         if isinstance(node, cy.HirPrimitiveType):
             return _primitive_name(node.kind)
         if isinstance(node, cy.HirUnresolvedType):
-            return node.name
+            return self._resolve_local_type_name(node.name)
         if isinstance(node, cy.HirRefType):
             return f"ref[{self.adapt_type(node.inner)}]"
         if isinstance(node, cy.HirCrefType):
@@ -446,6 +727,23 @@ class CyHIRAdapter:
             return f"{node.name}[{bindings}]"
         raise UnsupportedHIRNode(node)
 
+    def _adapt_exception_type(self, node: object | None) -> str | None:
+        return self.adapt_type(node)
+
+    def _adapt_array_new_expr(self, node: object) -> Expr | None:
+        if not isinstance(node, cy.HirNewExpr) or not isinstance(node.target_type, cy.HirArrayType):
+            return None
+        elements: tuple[Expr, ...] = ()
+        if len(node.args) == 1 and isinstance(node.args[0], cy.HirListLiteral):
+            elements = tuple(self.adapt_expr(element) for element in node.args[0].elements)
+        elif node.args:
+            raise UnsupportedHIRNode(node)
+        return ArrayLiteral(
+            self.adapt_type(node.target_type.inner) or "unknown",
+            elements,
+            self._array_size(node.target_type.size),
+        )
+
     def _adapt_assignment(self, target: object, value: object) -> Stmt:
         if isinstance(target, cy.HirNameRef):
             return Assign(target.name, self.adapt_expr(value))
@@ -453,9 +751,18 @@ class CyHIRAdapter:
             return FieldAssign(self.adapt_expr(target.obj), target.name, self.adapt_expr(value))
         if isinstance(target, cy.HirSubscript):
             return IndexAssign(self.adapt_expr(target.obj), self.adapt_expr(target.index), self.adapt_expr(value))
+        if isinstance(target, cy.HirCall):
+            return RefAssign(self._adapt_call_lvalue_ref(target), self.adapt_expr(value))
         if isinstance(target, cy.HirTupleLiteral):
             return TupleAssign(tuple(self.adapt_expr(element) for element in target.elements), self.adapt_expr(value))
         raise UnsupportedHIRNode(target)
+
+    def _adapt_call_lvalue_ref(self, target: object) -> Expr:
+        if not isinstance(target, cy.HirCall) or target.args or target.kwargs or target.kw_unpack_args:
+            raise UnsupportedHIRNode(target)
+        if not isinstance(getattr(target.callee, "resolved_type", None), cy.HirRefType):
+            raise UnsupportedHIRNode(target)
+        return self.adapt_expr(target.callee)
 
     def _adapt_if(self, node: object) -> If:
         else_body = self.adapt_stmts(node.else_body or [])
@@ -464,18 +771,194 @@ class CyHIRAdapter:
         return If(self.adapt_expr(node.cond), self.adapt_stmts(node.then_body), else_body)
 
     def _adapt_call(self, node: object) -> Expr:
-        args = self._adapt_call_args(node.args)
+        args = self._adapt_call_args_for_call(node)
         kwargs = self._adapt_call_kwargs(node.kwargs)
         kwarg_unpacks = self._adapt_kwarg_unpacks(node.kw_unpack_args)
+        if self._is_ref_like_load_call(node):
+            return Deref(self.adapt_expr(node.callee))
         if isinstance(node.callee, cy.HirNameRef):
+            class_name = self._class_alias_name(node.callee)
+            if class_name is not None:
+                return NewObject(class_name, args, kwargs, kwarg_unpacks)
             if node.callee.name == "type" and len(args) == 1 and not kwargs and not kwarg_unpacks:
                 return TypeOf(args[0])
-            return Call(node.callee.name, args, kwargs, kwarg_unpacks)
+            type_object_name = self._type_object_name_ref_target(node.callee)
+            if type_object_name is not None:
+                return Invoke(TypeLiteral(type_object_name), args, kwargs, kwarg_unpacks)
+            if self._is_captured_function_alias_call(node.callee):
+                return Invoke(Name(node.callee.name), args, kwargs, kwarg_unpacks)
+            if self._is_callable_value_name(node.callee):
+                return Invoke(Name(node.callee.name), args, kwargs, kwarg_unpacks)
+            return Call(self._call_function_name(node.callee), args, kwargs, kwarg_unpacks)
         if isinstance(node.callee, cy.HirAttr):
+            module_call_name = self._module_attr_call_name(node.callee)
+            if module_call_name is not None:
+                return Call(module_call_name, args, kwargs, kwarg_unpacks)
+            if isinstance(getattr(node.callee, "resolved_type", None), cy.HirFuncType):
+                return Invoke(
+                    FieldAccess(self.adapt_expr(node.callee.obj), node.callee.name),
+                    args,
+                    kwargs,
+                    kwarg_unpacks,
+                )
             return MethodCall(self.adapt_expr(node.callee.obj), node.callee.name, args, kwargs, kwarg_unpacks)
-        if not args and not kwargs and not kwarg_unpacks:
+        if isinstance(getattr(node.callee, "resolved_type", None), cy.HirFuncType):
+            return Invoke(self.adapt_expr(node.callee), args, kwargs, kwarg_unpacks)
+        if args or kwargs or kwarg_unpacks:
+            return Invoke(self.adapt_expr(node.callee), args, kwargs, kwarg_unpacks)
+        if not kwargs and not kwarg_unpacks:
             return Deref(self.adapt_expr(node.callee))
         raise UnsupportedHIRNode(node)
+
+    def _module_attr_call_name(self, node: object) -> str | None:
+        if not isinstance(node, cy.HirAttr):
+            return None
+        obj = getattr(node, "obj", None)
+        resolved = getattr(obj, "resolved_def", None)
+        if isinstance(resolved, cy.HirModule):
+            return f"{resolved.name}.{node.name}"
+        return None
+
+    def _call_function_name(self, node: object) -> str:
+        resolved = getattr(node, "resolved_def", None)
+        if isinstance(resolved, cy.HirFunction):
+            return resolved.name
+        return node.name
+
+    def _type_object_name_ref_target(self, node: object) -> str | None:
+        if not isinstance(node, cy.HirNameRef):
+            return None
+        resolved = getattr(node, "resolved_def", None)
+        if isinstance(resolved, (cy.HirVarDecl, cy.HirParam)):
+            return None
+        generic_type_object = getattr(node, "_generic_type_object_type", None)
+        if generic_type_object is not None:
+            return self.adapt_type(generic_type_object)
+        resolved_type = getattr(node, "resolved_type", None)
+        if isinstance(resolved_type, cy.HirTypeObjectType):
+            return self.adapt_type(resolved_type.inner)
+        return None
+
+    def _ref_expr_target_type(self, node: object, ref_type: type[object]) -> str | None:
+        resolved_type = getattr(node, "resolved_type", None)
+        if isinstance(resolved_type, ref_type):
+            return self.adapt_type(resolved_type.inner)
+        return None
+
+    def _is_ref_like_load_call(self, node: object) -> bool:
+        if not isinstance(node, cy.HirCall) or node.args or node.kwargs or node.kw_unpack_args:
+            return False
+        return isinstance(
+            getattr(node.callee, "resolved_type", None),
+            (cy.HirRefType, cy.HirCrefType, cy.HirVrefType, cy.HirUrefType),
+        )
+
+    def _is_callable_value_name(self, node: object) -> bool:
+        if not isinstance(node, cy.HirNameRef):
+            return False
+        if any(node.name in scope for scope in self._local_function_scopes):
+            return True
+        resolved = node.resolved_def
+        if isinstance(resolved, cy.HirFunction):
+            source_name = getattr(resolved, "source_name", None) or resolved.name
+            return node.name != source_name
+        if isinstance(resolved, cy.HirVarDecl):
+            resolved_type = resolved.resolved_type or resolved.type_annotation
+            return isinstance(resolved_type, cy.HirFuncType)
+        if isinstance(resolved, cy.HirParam):
+            return isinstance(getattr(node, "resolved_type", None), cy.HirFuncType)
+        return False
+
+    def _is_captured_function_alias_call(self, node: object) -> bool:
+        if not isinstance(node, cy.HirNameRef):
+            return False
+        resolved = getattr(node, "resolved_def", None)
+        return (
+            isinstance(resolved, cy.HirFunction)
+            and bool(getattr(resolved, "captured_vars", ()))
+            and node.name != resolved.name
+        )
+
+    def _function_value_expr(self, node: object) -> LocalFunctionExpr | None:
+        if not isinstance(node, cy.HirNameRef):
+            return None
+        target = node.resolved_def
+        if isinstance(target, cy.HirVarDecl):
+            target = getattr(target, "_function_alias", None)
+        if not isinstance(target, cy.HirFunction):
+            return None
+        return self._adapt_local_function_expr(target)
+
+    def _class_alias_name(self, node: object) -> str | None:
+        if not isinstance(node, cy.HirNameRef):
+            return None
+        target = node.resolved_def
+        if isinstance(target, cy.HirVarDecl):
+            target = getattr(target, "_class_alias", None)
+        if isinstance(target, cy.HirClass):
+            return self._resolve_local_type_name(target.name)
+        for scope in reversed(self._class_alias_scopes):
+            alias = scope.get(node.name)
+            if alias is not None:
+                return alias
+        return None
+
+    def _compile_time_alias_kind(self, node: object) -> str | None:
+        if not isinstance(node, cy.HirVarDecl):
+            return None
+        if getattr(node, "_class_alias", None) is not None:
+            return "class"
+        if getattr(node, "_type_alias", None) is not None:
+            return "type"
+        return None
+
+    def _is_runtime_metadata_global(self, node: object) -> bool:
+        if not isinstance(node, cy.HirVarDecl):
+            return False
+        if node.name != "__name__":
+            return False
+        return isinstance(node.initializer, cy.HirLiteral) and node.initializer.kind == "str"
+
+    def _push_alias_scope(self, nodes: list[object]) -> None:
+        class_aliases: dict[str, str] = {}
+        type_aliases: dict[str, str] = {}
+        self._class_alias_scopes.append(class_aliases)
+        self._type_alias_scopes.append(type_aliases)
+        for node in nodes:
+            if isinstance(node, cy.HirTypeAlias):
+                type_aliases[node.name] = self.adapt_type(node.target_type) or "unknown"
+                continue
+            if not isinstance(node, cy.HirVarDecl):
+                continue
+            class_alias = getattr(node, "_class_alias", None)
+            if isinstance(class_alias, cy.HirClass):
+                class_aliases[node.name] = self._resolve_local_type_name(class_alias.name)
+            type_alias = self._type_alias_target(node)
+            if type_alias is not None:
+                type_aliases[node.name] = type_alias
+
+    def _pop_alias_scope(self) -> None:
+        self._type_alias_scopes.pop()
+        self._class_alias_scopes.pop()
+
+    def _type_alias_target(self, node: object) -> str | None:
+        if not isinstance(node, cy.HirVarDecl):
+            return None
+        alias = getattr(node, "_type_alias", None)
+        if not isinstance(alias, cy.HirTypeAlias):
+            return None
+        return self.adapt_type(alias.target_type) or "unknown"
+
+    def _resolve_local_type_name(self, name: str) -> str:
+        for scope in reversed(self._type_alias_scopes):
+            target = scope.get(name)
+            if target is not None:
+                return target
+        for scope in reversed(self._class_alias_scopes):
+            target = scope.get(name)
+            if target is not None:
+                return target
+        return name
 
     def _adapt_call_args(self, args: list[object]) -> tuple[Expr, ...]:
         adapted: list[Expr] = []
@@ -485,6 +968,58 @@ class CyHIRAdapter:
             else:
                 adapted.append(self.adapt_expr(arg))
         return tuple(adapted)
+
+    def _adapt_call_args_for_call(self, node: object) -> tuple[Expr, ...]:
+        unpack_temps = tuple(getattr(node, "_unpack_temps", ()) or ())
+        if not unpack_temps:
+            return self._adapt_call_args(node.args)
+        temp_by_name = {
+            temp.name: temp
+            for temp in unpack_temps
+            if isinstance(temp, cy.HirVarDecl)
+            and getattr(temp, "_synthetic_call_unpack_temp", False)
+            and temp.initializer is not None
+        }
+        if not temp_by_name:
+            return self._adapt_call_args(node.args)
+        adapted: list[Expr] = []
+        index = 0
+        while index < len(node.args):
+            temp_name, position = self._call_unpack_temp_index(node.args[index])
+            if temp_name is None or position != 0:
+                adapted.append(self.adapt_expr(node.args[index]))
+                index += 1
+                continue
+            temp = temp_by_name.get(temp_name)
+            if temp is None:
+                adapted.append(self.adapt_expr(node.args[index]))
+                index += 1
+                continue
+            end = index
+            expected = 0
+            while end < len(node.args):
+                next_name, next_position = self._call_unpack_temp_index(node.args[end])
+                if next_name != temp_name or next_position != expected:
+                    break
+                end += 1
+                expected += 1
+            adapted.append(StarArg(self.adapt_expr(temp.initializer)))
+            index = end
+        return tuple(adapted)
+
+    def _call_unpack_temp_index(self, node: object) -> tuple[str | None, int | None]:
+        if not isinstance(node, cy.HirSubscript):
+            return None, None
+        obj = node.obj
+        if not isinstance(obj, cy.HirNameRef):
+            return None, None
+        target = getattr(obj, "resolved_def", None)
+        if not isinstance(target, cy.HirVarDecl) or not getattr(target, "_synthetic_call_unpack_temp", False):
+            return None, None
+        index = node.index
+        if not isinstance(index, cy.HirLiteral) or not isinstance(index.value, int):
+            return None, None
+        return obj.name, int(index.value)
 
     def _adapt_call_kwargs(self, kwargs: dict[str, object]) -> tuple[tuple[str, Expr], ...]:
         adapted: list[tuple[str, Expr]] = []
@@ -508,6 +1043,11 @@ class CyHIRAdapter:
             return name
         return f"{name}[{', '.join(self.adapt_type(arg) for arg in type_args)}]"
 
+    def _adapt_binop_name(self, op: str) -> str:
+        if op == "notin":
+            return "not in"
+        return op
+
     def _array_size(self, size: object) -> int | str | None:
         if size is None or size == "...":
             return size
@@ -515,6 +1055,12 @@ class CyHIRAdapter:
             return size
         if isinstance(size, cy.HirLiteral) and isinstance(size.value, int):
             return int(size.value)
+        if isinstance(size, cy.HirNameRef):
+            resolved = getattr(size, "resolved_def", None)
+            initializer = getattr(resolved, "initializer", None)
+            if isinstance(initializer, cy.HirLiteral) and isinstance(initializer.value, int):
+                return int(initializer.value)
+            return size.name
         raise UnsupportedHIRNode(size)
 
 

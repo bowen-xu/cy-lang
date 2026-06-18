@@ -2,14 +2,57 @@
 
 本文是独立类型推断算法 `typeflow/` 的完整实现计划。它面向一个目标：把“编译期模拟程序运行过程，通过静态控制流分析推断可能类型；多个可能类型可推断为 variant；variant 在上下文中可被确定或标记为不确定”的思路，做成可验证、可扩展、可接入 Cy 的独立 Python 算法模块。
 
-当前仓库中已有的最小原型：
+当前仓库中的独立实现已经从最小原型推进为可验证的 TypeFlow 主干：
 
 - `typeflow/domain.py`
 - `typeflow/model.py`
+- `typeflow/cfg.py`
 - `typeflow/engine.py`
+- `typeflow/functions.py`
+- `typeflow/classes.py`
+- `typeflow/policy.py`
+- `typeflow/reporting.py`
+- `typeflow/adapters/cy_hir.py`
 - `tests/unit/test_typeflow.py`
+- `tests/unit/test_typeflow_fixtures.py`
+- `tests/unit/test_typeflow_cy_hir_adapter.py`
 
-这个原型只验证了主干机制：`TypeSet`、分支 join、`variant[...]` candidate、`isinstance` narrowing、简单 while fixpoint、显式 annotation 检查。它还不是完整算法。本计划定义完整版本应该如何实现、如何验证、如何逐步接入 Cy。
+截至当前实现，核心单测/fixture/semantic-HIR adapter 套件为
+`776 tests OK`。semantic-HIR report-mode 语料门禁中，
+`tests/integration/test_container_integration.py` 为 `110 files / 131 reports
+/ 0 failures / 131 same`，`tests/integration/test_sequence_iterator_integration.py`
+为 `60 files / 74 reports / 0 failures / 74 same`，
+`tests/integration/test_ref_uref_integration.py` 的 TypeFlow 可达报告为
+`13 reports / 13 same`；另有 1 个正向 ref/uref 语料仍在 Cy semantic-HIR
+load 阶段失败，错误为 `cref parameter requires an addressable lvalue`，尚未进入
+TypeFlow。新增 report-mode 语料门禁中，
+`tests/integration/test_class_assign_integration.py` 为 `26 files / 26 reports
+/ 0 failures / 26 same`，`tests/integration/test_cref_integration.py` 为
+`17 files / 27 reports / 0 failures / 27 same`，
+`tests/integration/test_operator_overload_integration.py` 为 `5 files / 5 reports
+/ 0 failures / 5 same`，`tests/integration/test_string_integration.py` 为
+`4 files / 5 reports / 0 failures / 5 same`，
+`tests/integration/test_tuple_integration.py` 为 `46 files / 53 reports
+/ 0 failures / 53 same`，`tests/integration/test_reflection_integration.py`
+为 `65 files / 106 reports / 0 failures / 100 same / 6 policy_difference`，
+`tests/integration/test_heap_lifecycle_integration.py` 为 `31 files / 34 reports
+/ 0 failures / 33 same / 1 current_more_precise`，
+`tests/integration/test_scope_semantics_integration.py` 为 `192 files / 235 reports
+/ 0 failures / 231 same / 4 typeflow_more_precise`，
+`tests/integration/test_exception_integration.py` 为 `187 files / 216 reports
+/ 0 failures / 215 same / 1 typeflow_more_precise`，
+`tests/integration/test_ref_model_integration.py` 为 `220 files / 337 reports
+/ 0 failures / 333 same / 2 policy_difference / 2 typeflow_more_precise`。
+正在扩展中的 `tests/integration/test_vref_integration.py` 当前为 `157 files
+/ 326 reports / 4 failures / 321 same / 3 policy_difference / 1
+current_more_precise / 1 typeflow_more_precise`；已清除 soft-interface effect
+推断中的 `unknown interface`、generic soft-interface/vref method surface、
+type-object generic static slot、associated/default generic slot 和 interface
+trap-slot fallback 类失败，剩余集中在 class-default interface body 的 concrete
+parent helper、ordinary return constraint 的 concrete override field、multiple
+nominal-base method surface、以及一个 second-base ref upcast。
+
+本文仍作为完整版本的路线图使用：已完成的部分记录实现证据，未完成的部分继续约束后续接入 Cy、扩大语料门禁、补齐未来 grammar surface 和 lowering-readiness 验证。
 
 ## 1. 目标与边界
 
@@ -133,31 +176,71 @@ repeat until header environment stable or widened
 10. 对复杂嵌套控制流有 stress tests。
 11. 对算法终止性有边界测试。
 
-## 3. 当前原型差距
+## 3. 当前实现快照与剩余差距
 
 当前 `typeflow/` 已有：
 
-- `TypeSet` lattice 雏形。
-- `AbstractValue`。
-- `VariantFact`。
-- `TypeEnv`。
-- 小型 IR：literal/name/binop/call/var/assign/if/while/return。
-- `isinstance` narrowing。
-- while 简单不动点。
-- 6 个单元测试。
+- `TypeKey` / `TypeSet` / bounded-top lattice。
+- `AbstractValue`、storage type、current type、const、origin、ref/local-ref/callable/object facts。
+- 结构化 IR 与 CFG/worklist 增量传播。
+- 分支、循环、`try/except/finally`、`match`、`for`、`break`/`continue`/`return`/`raise`。
+- 函数/方法/lambda/local function summary、递归、互递归、泛型单态化上限。
+- class/interface/field/method/dispatch、operator、sequence/iterator protocol。
+- type-object reflection、soft interface class surface、hard Protocol
+  type-object static dispatch、generic type-object construction、variant
+  type-object calls、interface-target `isinstance`/`hasattr` report-mode coverage。
+- Cy semantic-HIR synthetic call-unpack temporaries are restored to static
+  `*args` facts in the adapter, so hidden `__cy_unpack_tmp_*` values are
+  materialized once for report-mode inference.
+- Runtime callable fallback from Cy HIR generic-call nodes is adapted as
+  `Invoke`, including callable values read from indexed containers.
+- Captured semantic-HIR synthetic lambdas/local functions are analyzed through
+  callable bindings with captured environments instead of as environment-free
+  top-level report entries. Callable `Invoke` keeps positional, keyword, and
+  `**kwargs` shapes, including no-argument indexed callable calls.
+- Soft-interface method effect inference now substitutes associated annotations
+  through both hard Protocol interfaces and `class`/`@interface` soft-interface
+  surfaces, so vref/interface compatibility checks no longer fail with
+  `unknown interface` before dispatch analysis.
+- Cy HIR adapter restores constructor-written fields from direct
+  `self.field = value` assignments, including generic constructor parameters,
+  so class fields inferred by Cy semantic analysis are available to independent
+  TypeFlow summaries even when `_field_types` metadata is absent.
+- Interface/vref slot calls can fall back to the declared slot signature when
+  the concrete implementation is partial, generic, overloaded, or represented
+  as a trap/default slot. Slot substitution now preserves overloads, nested
+  soft-interface generic bindings such as `list[T]`, inherited soft-interface
+  associated defaults, and generic type-object static method calls such as
+  `type[Tool[int64]].id`.
+- Generic class constructors and methods substitute receiver type arguments,
+  including semantic-HIR expanded default type arguments such as
+  `Pair__int64_int64`, and storage-variant container index assignment checks
+  declared storage rather than only the current element fact.
+- Condition refinement handles `not` inversion and soft-interface
+  `isinstance` targets, and explicit callable storage check-mode can pin duck
+  lambda/function parameters by solving the captured callable summary against
+  the expected callable signature.
+- Ref-like class method calls dispatch through the referenced object surface,
+  and function-parameter matching supports parameter-local ref upcasts such as
+  `ref[Derived]` to `ref[Base]` without weakening ordinary assignment or
+  mutable-container invariance.
+- Exception report-mode support includes built-in exception record fields
+  (`message`, `type_id`, `payload`), `ExceptionRecord` parameters, semantic-HIR
+  except-binding annotations such as `ref[UserError]`, raised-ref exception
+  surface recovery, no-return `never` differential reporting, and operator
+  overload calls with `cref` parameters on exception paths.
+- module summary、import alias、type alias、cross-module function/class/interface visibility。
+- ref/cref/vref/uref、alias mutation、borrow/escape/consume、lowering-readiness lifetime validation。
+- Cy semantic-HIR adapter 与 report-mode differential tooling。
 
 缺口：
 
-- 没有真实 CFG。
-- 没有 `elif`、`for`、`match`、`try/finally`、`break/continue/raise`。
-- 没有函数 summary、递归、互递归。
-- 没有模块系统和跨模块 summary。
-- 没有 class/field/method/dispatch。
-- 没有泛型和 overload。
-- 没有 ref/alias/mutation invalidation。
-- 没有完整 diagnostics origin。
-- 没有 Cy HIR adapter。
-- 没有策略层来表达当前 Cy 的“不自动 storage variant”规则。
+- 还需要把 report-mode 门禁扩展到更多 Cy integration corpus，并逐步迁移到选定 enforcement-mode 接入点。
+- `tests/integration/test_vref_integration.py` 仍有 4 个 report-mode failure，
+  是当前主干剩余工作的主要集中面。
+- 还需要补齐未来 HIR expression forms、更多 Cy built-in/operator surface、allocator region effects、path-sensitive lifetime/region 关系。
+- 还需要处理当前 Cy semantic-HIR loader 对正向 ref/uref raw-buffer generic 语料的 `cref` lvalue 拒绝；该失败发生在 TypeFlow 之前。
+- 高阶泛型约束求解、完整 vtable slot ABI、destructor/allocator lowering 仍属于后续 Cy 接入或 compiler-layer 工作。
 
 ## 4. 语法覆盖矩阵
 
@@ -1037,6 +1120,8 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
 - `python -m unittest tests.unit.test_typeflow` 通过。
 - `cyc/` 下没有 typeflow 代码。
 
+当前状态：已完成。`typeflow/` 为独立目录，核心单测已扩展到完整三件套。
+
 ### Phase 1：抽象域升级
 
 实现：
@@ -1054,6 +1139,8 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
 - variant tag tests。
 - policy materialization tests。
 
+当前状态：已完成主干。`TypeKey`、bounded `TypeSet.top(bound)`、variant storage/current tag、policy 和 origin/diagnostic 已在单测与 fixture 中覆盖。
+
 ### Phase 2：完整结构化控制流
 
 实现：
@@ -1063,6 +1150,8 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
 - `for`
 - `match`
 - `try/except/finally`
+
+当前状态：已完成主干。CFG/worklist、循环不动点、异常边、`finally` abrupt-flow、`match`、静态分支剪枝、嵌套控制流 stress/property-style coverage 已落地。
 - bool short-circuit
 - ternary
 
@@ -1127,11 +1216,11 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
 
 实现：
 
-- `ModuleSummary`
-- import graph。
-- module SCC。
-- exported function/class/global summaries。
-- sidecar-only external summary stub。
+- `ModuleSummary`：已实现只读摘要 API，可暴露 initialized module env、imports、globals、已求解 module-scoped function summaries。
+- import graph：已实现独立模型中的显式 import、namespace alias、from-import alias、wildcard import 与歧义诊断。
+- module SCC：已支持 summary-only 跨模块递归固定点；涉及 global initializer 执行的 import cycle 仍保守拒绝。
+- exported function/class/global summaries：函数、class/interface/type alias/global 的独立模型可见性已覆盖；完整导出清单/ABI 物料化仍待 Cy 接入层实现。
+- sidecar-only external summary stub：已支持 declared signature/effect stub；仍需接 Cy 的实际 sidecar/loader 格式。
 
 测试：
 
@@ -1158,13 +1247,22 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
 
 实现：
 
-- compare current TypeInferrer vs TypeFlow。
+- compare current TypeInferrer vs TypeFlow：已实现 `typeflow.differential` 与
+  semantic-HIR report-mode CLI，可在不修改 HIR 的情况下比较 current
+  `resolved_type` 和 TypeFlow return result。
+- executable report gate：已支持目录/路径列表批量、per-file timeout、
+  bug/failure 退出码、`--allow-load-failure` 白名单、以及
+  `--python-test-corpus` 从 Python integration 测试抽取正向嵌入 Cy
+  语料，用于把当前 Cy 语义加载器已知拒绝的样例、integration 正向语料、
+  和 TypeFlow 推断缺口区分开。
 - config gate。
 - progressively route selected inference tasks through TypeFlow。
 
 测试：
 
-- full existing test suite in report mode。
+- full existing source batches in report mode：`examples/` 和
+  `tests/integration/test_tuple_integration.py` 嵌入正向语料已可用 strict
+  report gate 验证；剩余 integration corpus 仍需接入。
 - selected semantics in enforcement mode。
 
 ## 18. 风险与决策点

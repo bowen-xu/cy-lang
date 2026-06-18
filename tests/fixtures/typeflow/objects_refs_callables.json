@@ -65,11 +65,122 @@
     "expect_return": "int64"
   },
   {
+    "name": "ref_to_list_index_lvalue_reads_element",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1, "item"]}},
+      {
+        "kind": "var",
+        "name": "p",
+        "initializer": {
+          "kind": "ref",
+          "target": {
+            "kind": "index",
+            "receiver": {"kind": "name", "name": "xs"},
+            "index": 1
+          }
+        }
+      },
+      {"kind": "return", "value": {"kind": "deref", "ref": {"kind": "name", "name": "p"}}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "ref_assign_to_list_index_lvalue_updates_element",
+    "statements": [
+      {"kind": "var", "name": "xs", "initializer": {"kind": "list", "elements": [1, 2]}},
+      {
+        "kind": "var",
+        "name": "p",
+        "initializer": {
+          "kind": "ref",
+          "target": {
+            "kind": "index",
+            "receiver": {"kind": "name", "name": "xs"},
+            "index": 0
+          }
+        }
+      },
+      {"kind": "ref_assign", "ref": {"kind": "name", "name": "p"}, "value": 3},
+      {"kind": "return", "value": {"kind": "index", "receiver": {"kind": "name", "name": "xs"}, "index": 0}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "ref_assign_to_dict_index_lvalue_updates_key",
+    "statements": [
+      {"kind": "var", "name": "d", "initializer": {"kind": "dict", "entries": [["a", 1]]}},
+      {
+        "kind": "var",
+        "name": "p",
+        "initializer": {
+          "kind": "ref",
+          "target": {
+            "kind": "index",
+            "receiver": {"kind": "name", "name": "d"},
+            "index": "a"
+          }
+        }
+      },
+      {"kind": "ref_assign", "ref": {"kind": "name", "name": "p"}, "value": 3},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "method",
+          "receiver": {"kind": "name", "name": "d"},
+          "method": "get",
+          "args": ["a", false]
+        }
+      }
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "ref_assign_to_array_index_lvalue_updates_element",
+    "statements": [
+      {
+        "kind": "var",
+        "name": "arr",
+        "initializer": {"kind": "array", "element_type": "int64", "size": 3, "elements": [1, 2, 3]}
+      },
+      {
+        "kind": "var",
+        "name": "p",
+        "initializer": {
+          "kind": "ref",
+          "target": {
+            "kind": "index",
+            "receiver": {"kind": "name", "name": "arr"},
+            "index": 1
+          }
+        }
+      },
+      {"kind": "ref_assign", "ref": {"kind": "name", "name": "p"}, "value": 4},
+      {"kind": "return", "value": {"kind": "index", "receiver": {"kind": "name", "name": "arr"}, "index": 1}}
+    ],
+    "expect_return": "int64"
+  },
+  {
     "name": "cref_read_through_arithmetic",
     "statements": [
       {"kind": "var", "name": "value", "initializer": 1},
       {"kind": "var", "name": "p", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "value"}, "ref_kind": "cref"}},
       {"kind": "return", "value": {"kind": "binop", "op": "+", "left": {"kind": "name", "name": "p"}, "right": 1}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "cref_param_autobinds_lvalue_argument",
+    "functions": [
+      {
+        "name": "read",
+        "params": [{"name": "value", "annotation": "cref[int64]"}],
+        "body": [{"kind": "return", "value": {"kind": "binop", "op": "+", "left": {"kind": "name", "name": "value"}, "right": 1}}],
+        "return": "int64"
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "value", "initializer": 1},
+      {"kind": "return", "value": {"kind": "call", "name": "read", "args": [{"kind": "name", "name": "value"}]}}
     ],
     "expect_return": "int64"
   },
@@ -173,6 +284,47 @@
     "statements": [
       {"kind": "var", "name": "x", "initializer": {"kind": "new", "class": "File"}},
       {"kind": "var", "name": "r", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "x"}, "ref_kind": "vref"}, "annotation": "vref[Readable]"},
+      {"kind": "return", "value": {"kind": "method", "receiver": {"kind": "name", "name": "r"}, "method": "read"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "vref_expr_target_type_surface_dispatch",
+    "interfaces": [
+      {
+        "name": "Readable",
+        "methods": [
+          {
+            "name": "read",
+            "params": [{"name": "self", "annotation": "Readable"}],
+            "return": "str"
+          }
+        ]
+      }
+    ],
+    "classes": [
+      {
+        "name": "File",
+        "implements": ["Readable"],
+        "methods": [
+          {
+            "name": "read",
+            "params": [{"name": "self", "annotation": "File"}],
+            "body": [{"kind": "return", "value": "data"}],
+            "return": "str"
+          },
+          {
+            "name": "secret",
+            "params": [{"name": "self", "annotation": "File"}],
+            "body": [{"kind": "return", "value": 1}],
+            "return": "int64"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": {"kind": "new", "class": "File"}},
+      {"kind": "var", "name": "r", "initializer": {"kind": "ref", "target": {"kind": "name", "name": "x"}, "ref_kind": "vref", "target_type": "Readable"}},
       {"kind": "return", "value": {"kind": "method", "receiver": {"kind": "name", "name": "r"}, "method": "read"}}
     ],
     "expect_return": "str"
@@ -325,6 +477,42 @@
       {"kind": "return", "value": {"kind": "invoke", "callable": {"kind": "name", "name": "f"}, "args": [5]}}
     ],
     "expect_return": "int64"
+  },
+  {
+    "name": "local_function_capture_and_self_recursion",
+    "statements": [
+      {
+        "kind": "var",
+        "name": "countdown",
+        "initializer": {
+          "kind": "local_function",
+          "name": "countdown",
+          "params": [{"name": "n", "annotation": "int64"}],
+          "body": [
+            {
+              "kind": "if",
+              "condition": {"kind": "binop", "op": "==", "left": {"kind": "name", "name": "n"}, "right": 0},
+              "then": [{"kind": "return", "value": "done"}],
+              "else": [
+                {
+                  "kind": "return",
+                  "value": {
+                    "kind": "invoke",
+                    "callable": {"kind": "name", "name": "countdown"},
+                    "args": [
+                      {"kind": "binop", "op": "-", "left": {"kind": "name", "name": "n"}, "right": 1}
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "return": "str"
+        }
+      },
+      {"kind": "return", "value": {"kind": "invoke", "callable": {"kind": "name", "name": "countdown"}, "args": [3]}}
+    ],
+    "expect_return": "str"
   },
   {
     "name": "lambda_capture_blocks_move",
@@ -611,6 +799,15 @@
             "name": "__add__",
             "params": [
               {"name": "self", "annotation": "Point"},
+              {"name": "other", "annotation": "str"}
+            ],
+            "body": [{"kind": "return", "value": "bad"}],
+            "return": "str"
+          },
+          {
+            "name": "__add__",
+            "params": [
+              {"name": "self", "annotation": "Point"},
               {"name": "other", "annotation": "Point"}
             ],
             "body": [{"kind": "return", "value": {"kind": "new", "class": "Point"}}],
@@ -631,6 +828,124 @@
       }
     ],
     "expect_return": "Point"
+  },
+  {
+    "name": "class_reflected_binary_operator_overload",
+    "classes": [
+      {
+        "name": "Point",
+        "methods": [
+          {
+            "name": "__radd__",
+            "params": [
+              {"name": "self", "annotation": "Point"},
+              {"name": "other", "annotation": "int64"}
+            ],
+            "body": [{"kind": "return", "value": {"kind": "new", "class": "Point"}}],
+            "return": "Point"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "binop",
+          "op": "+",
+          "left": 1,
+          "right": {"kind": "new", "class": "Point"}
+        }
+      }
+    ],
+    "expect_return": "Point"
+  },
+  {
+    "name": "class_reflected_comparison_operator_overload",
+    "classes": [
+      {
+        "name": "Point",
+        "methods": [
+          {
+            "name": "__gt__",
+            "params": [
+              {"name": "self", "annotation": "Point"},
+              {"name": "other", "annotation": "int64"}
+            ],
+            "body": [{"kind": "return", "value": true}],
+            "return": "bool"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "binop",
+          "op": "<",
+          "left": 1,
+          "right": {"kind": "new", "class": "Point"}
+        }
+      }
+    ],
+    "expect_return": "bool"
+  },
+  {
+    "name": "class_unary_operator_overload",
+    "classes": [
+      {
+        "name": "Vector",
+        "methods": [
+          {
+            "name": "__neg__",
+            "params": [
+              {"name": "self", "annotation": "Vector"}
+            ],
+            "body": [{"kind": "return", "value": {"kind": "new", "class": "Vector"}}],
+            "return": "Vector"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {"kind": "new", "class": "Vector"}
+        }
+      }
+    ],
+    "expect_return": "Vector"
+  },
+  {
+    "name": "class_bool_method_condition",
+    "classes": [
+      {
+        "name": "Flag",
+        "methods": [
+          {
+            "name": "__bool__",
+            "params": [
+              {"name": "self", "annotation": "Flag"}
+            ],
+            "body": [{"kind": "return", "value": true}],
+            "return": "bool"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {
+        "kind": "if",
+        "condition": {"kind": "new", "class": "Flag"},
+        "then": [{"kind": "return", "value": 1}],
+        "else": [{"kind": "return", "value": "fallback"}]
+      }
+    ],
+    "expect_return": "variant[int64, str]"
   },
   {
     "name": "sequence_protocol_len_and_getitem",
@@ -973,6 +1288,23 @@
     "expect_return": "type[Dog]"
   },
   {
+    "name": "type_object_variable_call_constructs_actual_class",
+    "classes": [
+      {"name": "Animal"},
+      {"name": "Dog", "bases": ["Animal"]}
+    ],
+    "statements": [
+      {
+        "kind": "var",
+        "name": "ctor",
+        "initializer": {"kind": "type_literal", "type": "Dog"},
+        "annotation": "type[Animal]"
+      },
+      {"kind": "return", "value": {"kind": "call", "name": "ctor"}}
+    ],
+    "expect_return": "Dog"
+  },
+  {
     "name": "isinstance_vref_uses_runtime_target_type",
     "classes": [
       {"name": "Animal"},
@@ -1134,6 +1466,25 @@
     ]
   },
   {
+    "name": "returned_object_field_ref_to_local_reports_lifetime_issue",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "slot", "annotation": "ref[int64]"}]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 1},
+      {"kind": "var", "name": "holder", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "holder"}, "field": "slot", "value": {"kind": "ref", "target": {"kind": "name", "name": "x"}}},
+      {"kind": "return", "value": {"kind": "name", "name": "holder"}}
+    ],
+    "expect_return": "Holder",
+    "expect_diagnostics_contains": [
+      "return.slot: value may outlive local reference/capture target(s): x"
+    ]
+  },
+  {
     "name": "returned_lambda_capture_reports_lifetime_issue",
     "statements": [
       {"kind": "var", "name": "x", "initializer": 1},
@@ -1141,6 +1492,27 @@
         "kind": "return",
         "value": {
           "kind": "lambda",
+          "body": [
+            {"kind": "return", "value": {"kind": "name", "name": "x"}}
+          ],
+          "return": "int64"
+        }
+      }
+    ],
+    "expect_return": "callable[[], int64]",
+    "expect_diagnostics_contains": [
+      "return: value may outlive local reference/capture target(s): x"
+    ]
+  },
+  {
+    "name": "returned_local_function_capture_reports_lifetime_issue",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 1},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "local_function",
+          "name": "read_x",
           "body": [
             {"kind": "return", "value": {"kind": "name", "name": "x"}}
           ],
@@ -1165,6 +1537,148 @@
     },
     "expect_diagnostics_contains": [
       "p: value may outlive local reference/capture target(s): x"
+    ]
+  },
+  {
+    "name": "escaped_object_field_ref_to_local_reports_lifetime_issue",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "slot", "annotation": "ref[int64]"}]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 1},
+      {"kind": "var", "name": "holder", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "holder"}, "field": "slot", "value": {"kind": "ref", "target": {"kind": "name", "name": "x"}}},
+      {"kind": "escape", "value": {"kind": "name", "name": "holder"}}
+    ],
+    "expect_diagnostics_contains": [
+      "holder: value may outlive local reference/capture target(s): x"
+    ]
+  },
+  {
+    "name": "returned_list_ref_to_local_reports_lifetime_issue",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 1},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "list",
+          "elements": [
+            {"kind": "ref", "target": {"kind": "name", "name": "x"}}
+          ]
+        }
+      }
+    ],
+    "expect_return": "list[ref[int64]]",
+    "expect_diagnostics_contains": [
+      "return[0]: value may outlive local reference/capture target(s): x"
+    ]
+  },
+  {
+    "name": "returned_dict_ref_to_local_reports_lifetime_issue",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 1},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "dict",
+          "entries": [
+            ["slot", {"kind": "ref", "target": {"kind": "name", "name": "x"}}]
+          ]
+        }
+      }
+    ],
+    "expect_return": "dict[str, ref[int64]]",
+    "expect_diagnostics_contains": [
+      "return['slot']: value may outlive local reference/capture target(s): x"
+    ]
+  },
+  {
+    "name": "returned_dict_values_view_ref_to_local_reports_lifetime_issue",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 1},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "method",
+          "receiver": {
+            "kind": "dict",
+            "entries": [
+              ["slot", {"kind": "ref", "target": {"kind": "name", "name": "x"}}]
+            ]
+          },
+          "method": "values"
+        }
+      }
+    ],
+    "expect_return": "dict_values[ref[int64]]",
+    "expect_diagnostics_contains": [
+      "return['slot']: value may outlive local reference/capture target(s): x"
+    ]
+  },
+  {
+    "name": "returned_tuple_ref_to_local_reports_lifetime_issue",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 1},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "ref", "target": {"kind": "name", "name": "x"}},
+            2
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[ref[int64], int64]",
+    "expect_diagnostics_contains": [
+      "return[0]: value may outlive local reference/capture target(s): x"
+    ]
+  },
+  {
+    "name": "returned_list_slice_ref_to_local_reports_lifetime_issue",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 1},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "index",
+          "receiver": {
+            "kind": "list",
+            "elements": [
+              {"kind": "ref", "target": {"kind": "name", "name": "x"}}
+            ]
+          },
+          "index": {"kind": "slice", "start": 0}
+        }
+      }
+    ],
+    "expect_return": "list[ref[int64]]",
+    "expect_diagnostics_contains": [
+      "return[0]: value may outlive local reference/capture target(s): x"
+    ]
+  },
+  {
+    "name": "escaped_list_append_ref_to_local_reports_lifetime_issue",
+    "statements": [
+      {"kind": "var", "name": "x", "initializer": 1},
+      {"kind": "var", "name": "refs", "annotation": "list[ref[int64]]", "initializer": {"kind": "list", "elements": []}},
+      {
+        "kind": "expr",
+        "expr": {
+          "kind": "method",
+          "receiver": {"kind": "name", "name": "refs"},
+          "method": "append",
+          "args": [{"kind": "ref", "target": {"kind": "name", "name": "x"}}]
+        }
+      },
+      {"kind": "escape", "value": {"kind": "name", "name": "refs"}}
+    ],
+    "expect_diagnostics_contains": [
+      "refs: value may outlive local reference/capture target(s): x"
     ]
   },
   {

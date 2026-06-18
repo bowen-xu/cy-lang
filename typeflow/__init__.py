@@ -16,9 +16,35 @@ from typeflow.domain import (
 from typeflow.cfg import BasicBlock, CFGBuilder, ControlFlowGraph, Edge, ExceptionRoute
 from typeflow.classes import ClassDef, FieldDef, InterfaceDef
 from typeflow.adapters.hir import HIRAdapter, UnsupportedHIRNode
+from typeflow.differential import (
+    DifferentialCategory,
+    DifferentialEntry,
+    DifferentialReport,
+    DifferentialResult,
+    classify_hir_resolved_type_differences,
+    classify_type_difference,
+    classify_type_map_differences,
+    hir_type_to_typeflow_type,
+    resolved_hir_type_map,
+)
 from typeflow.engine import TypeFlowEngine, TypeFlowError, TypeFlowResult
-from typeflow.functions import EffectSet, FunctionDef, FunctionKey, FunctionParam, FunctionSummary, ModuleDef
+from typeflow.functions import EffectSet, FunctionDef, FunctionKey, FunctionParam, FunctionSummary, ModuleDef, ModuleSummary
 from typeflow.policy import TypeFlowPolicy, VariantPolicy
+from typeflow.reporting import (
+    SemanticHIRBatchFailure,
+    SemanticHIRBatchReport,
+    SemanticHIRFunctionReport,
+    analyze_semantic_hir_function_with_typeflow,
+    semantic_hir_function_return_batch_report,
+    semantic_hir_module_functions,
+    semantic_hir_module_return_batch_report,
+    semantic_hir_report_functions,
+    semantic_hir_report_return_batch_report,
+    last_semantic_hir_return,
+    semantic_hir_function_return_report,
+    semantic_hir_report_modules,
+    semantic_hir_return_statements,
+)
 from typeflow.validation import ValidationIssue
 from typeflow.model import (
     Assign,
@@ -53,6 +79,7 @@ from typeflow.model import (
     Literal,
     LiteralPatternMatch,
     ListLiteral,
+    LocalFunctionExpr,
     Match,
     MatchBind,
     MatchCase,
@@ -102,6 +129,10 @@ __all__ = [
     "Continue",
     "Del",
     "DictLiteral",
+    "DifferentialCategory",
+    "DifferentialEntry",
+    "DifferentialReport",
+    "DifferentialResult",
     "Deref",
     "Escape",
     "ExceptionBind",
@@ -135,6 +166,7 @@ __all__ = [
     "Literal",
     "LiteralPatternMatch",
     "ListLiteral",
+    "LocalFunctionExpr",
     "Match",
     "MatchBind",
     "MatchCase",
@@ -142,6 +174,7 @@ __all__ = [
     "MatchUnbind",
     "MethodCall",
     "ModuleDef",
+    "ModuleSummary",
     "Move",
     "Name",
     "NewObject",
@@ -151,6 +184,9 @@ __all__ = [
     "RefOf",
     "Return",
     "SetLiteral",
+    "SemanticHIRBatchFailure",
+    "SemanticHIRBatchReport",
+    "SemanticHIRFunctionReport",
     "SliceExpr",
     "StarArg",
     "Stmt",
@@ -176,4 +212,19 @@ __all__ = [
     "VariantPolicy",
     "ValidationIssue",
     "While",
+    "classify_hir_resolved_type_differences",
+    "classify_type_difference",
+    "classify_type_map_differences",
+    "analyze_semantic_hir_function_with_typeflow",
+    "hir_type_to_typeflow_type",
+    "last_semantic_hir_return",
+    "resolved_hir_type_map",
+    "semantic_hir_function_return_batch_report",
+    "semantic_hir_function_return_report",
+    "semantic_hir_module_functions",
+    "semantic_hir_module_return_batch_report",
+    "semantic_hir_report_functions",
+    "semantic_hir_report_return_batch_report",
+    "semantic_hir_report_modules",
+    "semantic_hir_return_statements",
 ]
