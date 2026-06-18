@@ -5,12 +5,511 @@ from __future__ import annotations
 from typing import Any
 
 from cyc.hir.nodes import *
+from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type, legacy_callable_storage_fields_for_abi
 from cyc.mir.exception_abi import exception_record_field_index, is_exception_record_type
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
+_CALLABLE_STORAGE_METADATA_FIELDS = (
+    "callable_storage_abi",
+    "callable_abi",
+    "list_elem_callable_abi",
+    "list_elem_list_elem_callable_abi",
+    "list_elem_tuple_elem_callable_abis",
+    "list_elem_tuple_elem_tuple_elem_callable_abis",
+    "list_elem_tuple_elem_list_elem_callable_abis",
+    "list_elem_tuple_elem_dict_value_callable_abis",
+    "list_elem_dict_value_callable_abi",
+    "list_elem_dict_value_list_elem_callable_abi",
+    "list_elem_dict_value_tuple_elem_callable_abis",
+    "list_elem_dict_value_tuple_elem_list_elem_callable_abis",
+    "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis",
+    "list_elem_dict_value_tuple_elem_dict_value_callable_abis",
+    "set_elem_callable_abi",
+    "set_elem_list_elem_callable_abi",
+    "set_elem_tuple_elem_callable_abis",
+    "set_elem_tuple_elem_tuple_elem_callable_abis",
+    "set_elem_tuple_elem_list_elem_callable_abis",
+    "set_elem_tuple_elem_dict_value_callable_abis",
+    "set_elem_dict_value_callable_abi",
+    "set_elem_dict_value_list_elem_callable_abi",
+    "set_elem_dict_value_tuple_elem_callable_abis",
+    "set_elem_dict_value_tuple_elem_list_elem_callable_abis",
+    "set_elem_dict_value_tuple_elem_tuple_elem_callable_abis",
+    "set_elem_dict_value_tuple_elem_dict_value_callable_abis",
+    "dict_value_callable_abi",
+    "dict_value_list_elem_callable_abi",
+    "dict_value_tuple_elem_callable_abis",
+    "dict_value_tuple_elem_tuple_elem_callable_abis",
+    "dict_value_tuple_elem_list_elem_callable_abis",
+    "dict_value_tuple_elem_dict_value_callable_abis",
+    "tuple_elem_callable_abis",
+    "tuple_elem_tuple_elem_callable_abis",
+    "tuple_elem_list_elem_callable_abis",
+    "tuple_elem_dict_value_callable_abis",
+)
+
+
 class ExpressionHelperMixin:
     """Provide expression utility helpers used across MIR lowering mixins."""
+
+    def _mark_callable_result_storage_abi(
+        self,
+        result: MirVar,
+        result_type: HirType | None,
+        *,
+        returns_clean_callable: bool = False,
+        returns_clean_list: bool = False,
+        returns_clean_dict: bool = False,
+        returns_clean_set: bool = False,
+        returns_clean_tuple: bool = False,
+    ) -> None:
+        result_type = self._canonical_type(result_type)
+        if isinstance(result_type, HirFuncType):
+            result._callable_env_owned = True
+            if returns_clean_callable:
+                result.callable_abi = "clean"
+            return
+        if isinstance(result_type, HirListType):
+            result._list_owned = True
+            if returns_clean_list:
+                self._mark_clean_callable_list_storage_abi(result, result_type)
+            return
+        if isinstance(result_type, HirDictType):
+            result._dict_owned = True
+            if returns_clean_dict:
+                self._mark_clean_callable_dict_storage_abi(result, result_type)
+            return
+        if isinstance(result_type, HirSetType):
+            result._set_owned = True
+            if returns_clean_set:
+                self._mark_clean_callable_set_storage_abi(result, result_type)
+            return
+        if isinstance(result_type, HirTupleType):
+            if returns_clean_tuple:
+                self._mark_clean_callable_tuple_storage_abi(result, result_type)
+            if self._tuple_needs_cleanup(result_type):
+                result._tuple_env_owned = True
+            return
+        if self._tuple_needs_cleanup(result_type):
+            result._tuple_env_owned = True
+
+    def _mark_callable_result_storage_abi_from_function(
+        self,
+        result: MirVar,
+        result_type: HirType | None,
+        func: HirFunction | None,
+    ) -> None:
+        if not isinstance(func, HirFunction):
+            return
+        result_type = self._canonical_type(result_type)
+        self._mark_callable_result_storage_abi(
+            result,
+            result_type,
+            returns_clean_callable=isinstance(result_type, HirFuncType)
+            and self._function_returns_clean_callable_value(func),
+            returns_clean_list=isinstance(result_type, HirListType)
+            and self._function_returns_clean_callable_list_value(func),
+            returns_clean_dict=isinstance(result_type, HirDictType)
+            and self._function_returns_clean_callable_dict_value(func),
+            returns_clean_set=isinstance(result_type, HirSetType)
+            and self._function_returns_clean_callable_set_value(func),
+            returns_clean_tuple=isinstance(result_type, HirTupleType)
+            and self._function_returns_clean_callable_tuple_value(func),
+        )
+
+    def _mark_callable_result_storage_abi_from_functions(
+        self,
+        result: MirVar,
+        result_type: HirType | None,
+        funcs: list[HirFunction],
+    ) -> None:
+        result_type = self._canonical_type(result_type)
+        has_funcs = bool(funcs)
+        self._mark_callable_result_storage_abi(
+            result,
+            result_type,
+            returns_clean_callable=isinstance(result_type, HirFuncType)
+            and has_funcs
+            and all(self._function_returns_clean_callable_value(func) for func in funcs),
+            returns_clean_list=isinstance(result_type, HirListType)
+            and has_funcs
+            and all(self._function_returns_clean_callable_list_value(func) for func in funcs),
+            returns_clean_dict=isinstance(result_type, HirDictType)
+            and has_funcs
+            and all(self._function_returns_clean_callable_dict_value(func) for func in funcs),
+            returns_clean_set=isinstance(result_type, HirSetType)
+            and has_funcs
+            and all(self._function_returns_clean_callable_set_value(func) for func in funcs),
+            returns_clean_tuple=isinstance(result_type, HirTupleType)
+            and has_funcs
+            and all(self._function_returns_clean_callable_tuple_value(func) for func in funcs),
+        )
+
+    def _mark_clean_callable_list_storage_abi(self, result: MirVar, list_type: HirListType) -> None:
+        self._mark_clean_callable_storage_abi(result, list_type)
+
+    def _mark_clean_callable_dict_storage_abi(self, result: MirVar, dict_type: HirDictType) -> None:
+        self._mark_clean_callable_storage_abi(result, dict_type)
+
+    def _mark_clean_callable_set_storage_abi(self, result: MirVar, set_type: HirSetType) -> None:
+        self._mark_clean_callable_storage_abi(result, set_type)
+
+    def _mark_clean_callable_tuple_storage_abi(self, result: MirVar, tuple_type: HirTupleType) -> None:
+        self._mark_clean_callable_storage_abi(result, tuple_type)
+
+    def _mark_clean_callable_storage_abi(self, result: MirVar, typ: HirType | None) -> None:
+        callable_storage_abi = self._callable_storage_abi_for_clean_signature(typ)
+        result.callable_storage_abi = callable_storage_abi
+        self._apply_projected_callable_storage_metadata(
+            result,
+            typ,
+            legacy_callable_storage_fields_for_abi(callable_storage_abi),
+        )
+
+    def _callable_storage_abi_for_clean_signature(self, typ: HirType | None):
+        return clean_callable_storage_abi_for_type(typ, canonical_type=self._canonical_type)
+
+    def _type_can_use_clean_callable_storage_context(self, typ: HirType | None) -> bool:
+        typ = self._canonical_type(typ)
+        return isinstance(typ, HirFuncType) or self._callable_storage_abi_for_clean_signature(typ) is not None
+
+    def _copy_callable_storage_abi(self, target: MirVar, source: MirVar | None) -> None:
+        if source is None:
+            return
+        for field in _CALLABLE_STORAGE_METADATA_FIELDS:
+            setattr(target, field, getattr(source, field, None))
+
+    def _copy_callable_storage_abi_preserving_existing(self, target: MirVar, source: MirVar | None) -> None:
+        if source is None:
+            return
+        for field in _CALLABLE_STORAGE_METADATA_FIELDS:
+            value = getattr(source, field, None)
+            if value is not None:
+                setattr(target, field, value)
+
+    def _callable_storage_child_abi(self, abi, expected_kind: str):
+        if (
+            abi is not None
+            and getattr(abi, "kind", None) == expected_kind
+            and bool(getattr(abi, "children", ()))
+        ):
+            return abi.children[0]
+        return None
+
+    def _callable_storage_legacy_field(
+        self,
+        projected_fields: dict[str, object],
+        key: str,
+        source: MirVar | None = None,
+        source_key: str | None = None,
+    ):
+        value = projected_fields.get(key)
+        if value is not None:
+            return value
+        if source is None:
+            return None
+        return getattr(source, source_key or key, None)
+
+    def _merge_callable_storage_metadata(
+        self,
+        projected_fields: dict[str, object],
+        fallback_fields: dict[str, object],
+    ) -> dict[str, object]:
+        return {
+            key: projected_fields.get(key) if projected_fields.get(key) is not None else value
+            for key, value in fallback_fields.items()
+        }
+
+    def _project_list_element_callable_metadata(self, list_var: MirVar | None, list_callable_storage_abi=None) -> dict[str, object]:
+        if list_callable_storage_abi is None and list_var is not None:
+            list_callable_storage_abi = getattr(list_var, "callable_storage_abi", None)
+        projected = legacy_callable_storage_fields_for_abi(list_callable_storage_abi)
+        field_map = (
+            ("elem_callable_abi", "list_elem_callable_abi"),
+            ("elem_list_elem_callable_abi", "list_elem_list_elem_callable_abi"),
+            ("elem_tuple_elem_callable_abis", "list_elem_tuple_elem_callable_abis"),
+            ("elem_tuple_elem_list_elem_callable_abis", "list_elem_tuple_elem_list_elem_callable_abis"),
+            ("elem_tuple_elem_tuple_elem_callable_abis", "list_elem_tuple_elem_tuple_elem_callable_abis"),
+            ("elem_tuple_elem_dict_value_callable_abis", "list_elem_tuple_elem_dict_value_callable_abis"),
+            ("elem_dict_value_callable_abi", "list_elem_dict_value_callable_abi"),
+            ("elem_dict_value_list_elem_callable_abi", "list_elem_dict_value_list_elem_callable_abi"),
+            ("elem_dict_value_tuple_elem_callable_abis", "list_elem_dict_value_tuple_elem_callable_abis"),
+            ("elem_dict_value_tuple_elem_list_elem_callable_abis", "list_elem_dict_value_tuple_elem_list_elem_callable_abis"),
+            ("elem_dict_value_tuple_elem_tuple_elem_callable_abis", "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis"),
+            ("elem_dict_value_tuple_elem_dict_value_callable_abis", "list_elem_dict_value_tuple_elem_dict_value_callable_abis"),
+        )
+        return {
+            key: self._callable_storage_legacy_field(projected, key, list_var, source_key)
+            for key, source_key in field_map
+        }
+
+    def _project_dict_value_callable_metadata(self, dict_var: MirVar | None, dict_callable_storage_abi=None) -> dict[str, object]:
+        if dict_callable_storage_abi is None and dict_var is not None:
+            dict_callable_storage_abi = getattr(dict_var, "callable_storage_abi", None)
+        projected = legacy_callable_storage_fields_for_abi(dict_callable_storage_abi)
+        field_map = (
+            ("value_callable_abi", "dict_value_callable_abi"),
+            ("value_list_elem_callable_abi", "dict_value_list_elem_callable_abi"),
+            ("value_tuple_elem_callable_abis", "dict_value_tuple_elem_callable_abis"),
+            ("value_tuple_elem_list_elem_callable_abis", "dict_value_tuple_elem_list_elem_callable_abis"),
+            ("value_tuple_elem_tuple_elem_callable_abis", "dict_value_tuple_elem_tuple_elem_callable_abis"),
+            ("value_tuple_elem_dict_value_callable_abis", "dict_value_tuple_elem_dict_value_callable_abis"),
+        )
+        return {
+            key: self._callable_storage_legacy_field(projected, key, dict_var, source_key)
+            for key, source_key in field_map
+        }
+
+    def _project_set_element_callable_metadata(self, set_var: MirVar | None, set_callable_storage_abi=None) -> dict[str, object]:
+        if set_callable_storage_abi is None and set_var is not None:
+            set_callable_storage_abi = getattr(set_var, "callable_storage_abi", None)
+        projected = legacy_callable_storage_fields_for_abi(set_callable_storage_abi)
+        field_map = (
+            ("elem_callable_abi", "set_elem_callable_abi"),
+            ("elem_list_elem_callable_abi", "set_elem_list_elem_callable_abi"),
+            ("elem_tuple_elem_callable_abis", "set_elem_tuple_elem_callable_abis"),
+            ("elem_tuple_elem_list_elem_callable_abis", "set_elem_tuple_elem_list_elem_callable_abis"),
+            ("elem_tuple_elem_tuple_elem_callable_abis", "set_elem_tuple_elem_tuple_elem_callable_abis"),
+            ("elem_tuple_elem_dict_value_callable_abis", "set_elem_tuple_elem_dict_value_callable_abis"),
+            ("elem_dict_value_callable_abi", "set_elem_dict_value_callable_abi"),
+            ("elem_dict_value_list_elem_callable_abi", "set_elem_dict_value_list_elem_callable_abi"),
+            ("elem_dict_value_tuple_elem_callable_abis", "set_elem_dict_value_tuple_elem_callable_abis"),
+            ("elem_dict_value_tuple_elem_list_elem_callable_abis", "set_elem_dict_value_tuple_elem_list_elem_callable_abis"),
+            ("elem_dict_value_tuple_elem_tuple_elem_callable_abis", "set_elem_dict_value_tuple_elem_tuple_elem_callable_abis"),
+            ("elem_dict_value_tuple_elem_dict_value_callable_abis", "set_elem_dict_value_tuple_elem_dict_value_callable_abis"),
+        )
+        return {
+            key: self._callable_storage_legacy_field(projected, key, set_var, source_key)
+            for key, source_key in field_map
+        }
+
+    def _container_free_callable_metadata(self, container_var: MirVar, kind: str) -> dict[str, object]:
+        callable_storage_abi = getattr(container_var, "callable_storage_abi", None)
+        if kind == "list":
+            metadata = self._project_list_element_callable_metadata(container_var, callable_storage_abi)
+        elif kind == "dict":
+            metadata = self._project_dict_value_callable_metadata(container_var, callable_storage_abi)
+        elif kind == "set":
+            metadata = self._project_set_element_callable_metadata(container_var, callable_storage_abi)
+        else:
+            metadata = {}
+        return {
+            "callable_storage_abi": callable_storage_abi,
+            **metadata,
+        }
+
+    def _project_tuple_element_callable_metadata(
+        self,
+        tuple_var: MirVar | None,
+        index: int,
+        tuple_callable_storage_abi=None,
+    ) -> dict[str, object]:
+        if tuple_callable_storage_abi is None and tuple_var is not None:
+            tuple_callable_storage_abi = getattr(tuple_var, "callable_storage_abi", None)
+        child_abi = None
+        if (
+            tuple_callable_storage_abi is not None
+            and getattr(tuple_callable_storage_abi, "kind", None) == "tuple"
+            and index < len(getattr(tuple_callable_storage_abi, "children", ()))
+        ):
+            child_abi = tuple_callable_storage_abi.children[index]
+        projected = legacy_callable_storage_fields_for_abi(child_abi)
+
+        def indexed(source_key: str):
+            values = getattr(tuple_var, source_key, None) if tuple_var is not None else None
+            if values is not None and index < len(values):
+                return values[index]
+            return None
+
+        field_map = (
+            ("callable_abi", "tuple_elem_callable_abis"),
+            ("elem_list_elem_callable_abi", "tuple_elem_list_elem_callable_abis"),
+            ("elem_tuple_elem_callable_abis", "tuple_elem_tuple_elem_callable_abis"),
+            ("value_callable_abi", "tuple_elem_dict_value_callable_abis"),
+        )
+        metadata = {
+            key: projected.get(key) if projected.get(key) is not None else indexed(source_key)
+            for key, source_key in field_map
+        } | {
+            key: projected.get(key)
+            for key in (
+                "elem_callable_abi",
+                "elem_tuple_elem_list_elem_callable_abis",
+                "elem_tuple_elem_tuple_elem_callable_abis",
+                "elem_tuple_elem_dict_value_callable_abis",
+                "elem_dict_value_callable_abi",
+                "elem_dict_value_list_elem_callable_abi",
+                "elem_dict_value_tuple_elem_callable_abis",
+                "elem_dict_value_tuple_elem_list_elem_callable_abis",
+                "elem_dict_value_tuple_elem_tuple_elem_callable_abis",
+                "elem_dict_value_tuple_elem_dict_value_callable_abis",
+                "value_list_elem_callable_abi",
+                "value_tuple_elem_callable_abis",
+                "value_tuple_elem_list_elem_callable_abis",
+                "value_tuple_elem_tuple_elem_callable_abis",
+                "value_tuple_elem_dict_value_callable_abis",
+                "tuple_elem_callable_abis",
+                "tuple_elem_list_elem_callable_abis",
+                "tuple_elem_tuple_elem_callable_abis",
+                "tuple_elem_dict_value_callable_abis",
+            )
+        }
+        if (
+            child_abi is not None
+            and getattr(child_abi, "kind", None) == "list"
+            and metadata.get("elem_callable_abi") is not None
+        ):
+            if metadata.get("elem_list_elem_callable_abi") is None:
+                metadata["elem_list_elem_callable_abi"] = metadata["elem_callable_abi"]
+            metadata["elem_callable_abi"] = None
+        return metadata
+
+    def _apply_projected_callable_storage_metadata(
+        self,
+        target: MirVar,
+        target_type: HirType | None,
+        metadata: dict[str, object],
+    ) -> None:
+        target_type = self._canonical_type(target_type)
+        if metadata.get("callable_abi") is not None:
+            target.callable_abi = metadata.get("callable_abi")
+        elem_callable_abi = metadata.get("elem_callable_abi")
+        if isinstance(target_type, HirSetType):
+            elem_callable_abi = None
+        elem_list_elem_callable_abi = metadata.get("elem_list_elem_callable_abi")
+        if (
+            isinstance(target_type, HirListType)
+            and isinstance(self._canonical_type(target_type.inner), HirFuncType)
+            and elem_callable_abi is not None
+            and elem_list_elem_callable_abi is None
+        ):
+            elem_list_elem_callable_abi = elem_callable_abi
+            elem_callable_abi = None
+        elem_keys = (
+            "elem_callable_abi",
+            "elem_list_elem_callable_abi",
+            "elem_tuple_elem_callable_abis",
+            "elem_tuple_elem_list_elem_callable_abis",
+            "elem_tuple_elem_tuple_elem_callable_abis",
+            "elem_tuple_elem_dict_value_callable_abis",
+            "elem_dict_value_callable_abi",
+            "elem_dict_value_list_elem_callable_abi",
+            "elem_dict_value_tuple_elem_callable_abis",
+            "elem_dict_value_tuple_elem_list_elem_callable_abis",
+            "elem_dict_value_tuple_elem_tuple_elem_callable_abis",
+            "elem_dict_value_tuple_elem_dict_value_callable_abis",
+        )
+        if any(metadata.get(key) is not None for key in elem_keys):
+            self._apply_list_element_callable_metadata(
+                target,
+                target_type,
+                elem_callable_abi=elem_callable_abi,
+                elem_list_elem_callable_abi=elem_list_elem_callable_abi,
+                elem_tuple_elem_callable_abis=metadata.get("elem_tuple_elem_callable_abis"),
+                elem_tuple_elem_list_elem_callable_abis=metadata.get("elem_tuple_elem_list_elem_callable_abis"),
+                elem_tuple_elem_tuple_elem_callable_abis=metadata.get("elem_tuple_elem_tuple_elem_callable_abis"),
+                elem_tuple_elem_dict_value_callable_abis=metadata.get("elem_tuple_elem_dict_value_callable_abis"),
+                elem_dict_value_callable_abi=metadata.get("elem_dict_value_callable_abi"),
+                elem_dict_value_list_elem_callable_abi=metadata.get("elem_dict_value_list_elem_callable_abi"),
+                elem_dict_value_tuple_elem_callable_abis=metadata.get("elem_dict_value_tuple_elem_callable_abis"),
+                elem_dict_value_tuple_elem_list_elem_callable_abis=metadata.get("elem_dict_value_tuple_elem_list_elem_callable_abis"),
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis=metadata.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis"),
+                elem_dict_value_tuple_elem_dict_value_callable_abis=metadata.get("elem_dict_value_tuple_elem_dict_value_callable_abis"),
+            )
+        value_keys = (
+            "value_callable_abi",
+            "value_list_elem_callable_abi",
+            "value_tuple_elem_callable_abis",
+            "value_tuple_elem_list_elem_callable_abis",
+            "value_tuple_elem_tuple_elem_callable_abis",
+            "value_tuple_elem_dict_value_callable_abis",
+        )
+        if any(metadata.get(key) is not None for key in value_keys):
+            self._apply_dict_value_callable_metadata(
+                target,
+                target_type,
+                value_callable_abi=metadata.get("value_callable_abi"),
+                value_list_elem_callable_abi=metadata.get("value_list_elem_callable_abi"),
+                value_tuple_elem_callable_abis=metadata.get("value_tuple_elem_callable_abis"),
+                value_tuple_elem_list_elem_callable_abis=metadata.get("value_tuple_elem_list_elem_callable_abis"),
+                value_tuple_elem_tuple_elem_callable_abis=metadata.get("value_tuple_elem_tuple_elem_callable_abis"),
+                value_tuple_elem_dict_value_callable_abis=metadata.get("value_tuple_elem_dict_value_callable_abis"),
+            )
+        if isinstance(target_type, HirSetType) and metadata.get("elem_callable_abi") is not None:
+            target.set_elem_callable_abi = metadata.get("elem_callable_abi")
+        if isinstance(target_type, HirTupleType):
+            if metadata.get("tuple_elem_callable_abis") is not None:
+                target.tuple_elem_callable_abis = metadata.get("tuple_elem_callable_abis")
+            if metadata.get("tuple_elem_list_elem_callable_abis") is not None:
+                target.tuple_elem_list_elem_callable_abis = metadata.get("tuple_elem_list_elem_callable_abis")
+            if metadata.get("tuple_elem_tuple_elem_callable_abis") is not None:
+                target.tuple_elem_tuple_elem_callable_abis = metadata.get("tuple_elem_tuple_elem_callable_abis")
+            if metadata.get("tuple_elem_dict_value_callable_abis") is not None:
+                target.tuple_elem_dict_value_callable_abis = metadata.get("tuple_elem_dict_value_callable_abis")
+
+    def _apply_class_field_callable_storage_metadata(
+        self,
+        target: MirVar,
+        class_name: str | None,
+        field_name: str,
+        field_type: HirType | None,
+    ) -> None:
+        field_storage_abi = self._class_field_clean_callable_storage_abi(class_name, field_name, field_type)
+        metadata: dict[str, object] = dict(legacy_callable_storage_fields_for_abi(field_storage_abi))
+        if self._class_field_uses_clean_callable_storage(class_name, field_name, field_type):
+            metadata.setdefault("callable_abi", "clean")
+        tuple_abis = self._class_field_clean_callable_tuple_abis(class_name, field_name, field_type)
+        if tuple_abis is not None:
+            metadata.setdefault("tuple_elem_callable_abis", tuple_abis)
+        list_elem_callable_abi = self._class_field_clean_callable_list_elem_abi(class_name, field_name, field_type)
+        if list_elem_callable_abi is not None:
+            metadata.setdefault("elem_callable_abi", list_elem_callable_abi)
+        list_list_elem_callable_abi = self._class_field_clean_callable_list_list_elem_abi(
+            class_name,
+            field_name,
+            field_type,
+        )
+        if list_list_elem_callable_abi is not None:
+            metadata.setdefault("elem_list_elem_callable_abi", list_list_elem_callable_abi)
+        list_tuple_abis = self._class_field_clean_callable_list_tuple_abis(class_name, field_name, field_type)
+        if list_tuple_abis is not None:
+            metadata.setdefault("elem_tuple_elem_callable_abis", list_tuple_abis)
+        list_tuple_list_abis = self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(field_type)
+        if list_tuple_list_abis is not None:
+            metadata.setdefault("elem_tuple_elem_list_elem_callable_abis", list_tuple_list_abis)
+        list_tuple_tuple_abis = self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(field_type)
+        if list_tuple_tuple_abis is not None:
+            metadata.setdefault("elem_tuple_elem_tuple_elem_callable_abis", list_tuple_tuple_abis)
+        list_tuple_dict_abis = self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(field_type)
+        if list_tuple_dict_abis is not None:
+            metadata.setdefault("elem_tuple_elem_dict_value_callable_abis", list_tuple_dict_abis)
+        dict_value_callable_abi = self._class_field_clean_callable_dict_value_abi(class_name, field_name, field_type)
+        if dict_value_callable_abi is not None:
+            metadata.setdefault("value_callable_abi", dict_value_callable_abi)
+        dict_value_list_elem_callable_abi = self._class_field_clean_callable_dict_list_elem_abi(
+            class_name,
+            field_name,
+            field_type,
+        )
+        if dict_value_list_elem_callable_abi is not None:
+            metadata.setdefault("value_list_elem_callable_abi", dict_value_list_elem_callable_abi)
+        dict_tuple_abis = self._class_field_clean_callable_dict_tuple_abis(class_name, field_name, field_type)
+        if dict_tuple_abis is not None:
+            metadata.setdefault("value_tuple_elem_callable_abis", dict_tuple_abis)
+        dict_tuple_list_abis = self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(field_type)
+        if dict_tuple_list_abis is not None:
+            metadata.setdefault("value_tuple_elem_list_elem_callable_abis", dict_tuple_list_abis)
+        dict_tuple_tuple_abis = self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(field_type)
+        if dict_tuple_tuple_abis is not None:
+            metadata.setdefault("value_tuple_elem_tuple_elem_callable_abis", dict_tuple_tuple_abis)
+        dict_tuple_dict_abis = self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(field_type)
+        if dict_tuple_dict_abis is not None:
+            metadata.setdefault("value_tuple_elem_dict_value_callable_abis", dict_tuple_dict_abis)
+        if not metadata:
+            return
+        target.callable_storage_abi = field_storage_abi or self._callable_storage_abi_for_clean_signature(field_type)
+        self._apply_projected_callable_storage_metadata(target, field_type, metadata)
 
     def _expr_storage_type_hint(self, expr: HirExpression):
         typ = getattr(expr, "resolved_type", None)
@@ -370,7 +869,7 @@ class ExpressionHelperMixin:
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         value_type = self._canonical_type(value_type)
-        if value_callable_abi is not None:
+        if isinstance(value_type, HirFuncType) and value_callable_abi is not None:
             target.callable_abi = value_callable_abi
         if isinstance(value_type, HirListType):
             self._apply_list_element_callable_metadata(
@@ -460,7 +959,9 @@ class ExpressionHelperMixin:
                 getattr(value, "list_elem_dict_value_callable_abi", None) == "clean"
                 or getattr(value, "list_elem_dict_value_list_elem_callable_abi", None) == "clean"
                 or getattr(value, "list_elem_dict_value_tuple_elem_callable_abis", None) is not None
+                or getattr(value, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None) is not None
                 or getattr(value, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None) is not None
+                or getattr(value, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None) is not None
             )
         return False
 
@@ -562,24 +1063,21 @@ class ExpressionHelperMixin:
             not allow_clean_callable
             and self._type_contains_runtime_callable_storage(expected_type)
         )
-        if not force_legacy and not (allow_clean_callable and isinstance(expected_type, HirFuncType)):
-            if allow_clean_callable and isinstance(expected_type, HirTupleType):
-                expected_tuple_abis = self._tuple_type_callable_abis_for_clean_signature(expected_type)
-                if expected_tuple_abis is not None:
-                    tuple_stack = getattr(self, "_expected_tuple_elem_callable_abis_stack", [])
-                    self._expected_tuple_elem_callable_abis_stack = [*tuple_stack, expected_tuple_abis]
-                    try:
-                        return self._lower_expr(expr)
-                    finally:
-                        self._expected_tuple_elem_callable_abis_stack = tuple_stack
+        needs_clean_context = allow_clean_callable and self._type_can_use_clean_callable_storage_context(expected_type)
+        if not force_legacy and not needs_clean_context:
             return self._lower_expr(expr)
         expected_stack = getattr(self, "_expected_clean_callable_type_stack", [])
         legacy_stack = getattr(self, "_force_legacy_callable_value_stack", [])
         if allow_clean_callable and isinstance(expected_type, HirFuncType):
             self._expected_clean_callable_type_stack = [*expected_stack, expected_type]
         container_stack = getattr(self, "_expected_clean_container_type_stack", [])
-        if allow_clean_callable and isinstance(expected_type, (HirListType, HirDictType, HirTupleType)):
+        if allow_clean_callable and isinstance(expected_type, (HirListType, HirDictType, HirTupleType, HirSetType)):
             self._expected_clean_container_type_stack = [*container_stack, expected_type]
+        tuple_stack = getattr(self, "_expected_tuple_elem_callable_abis_stack", [])
+        if allow_clean_callable and isinstance(expected_type, HirTupleType):
+            expected_tuple_abis = self._tuple_type_callable_abis_for_clean_signature(expected_type)
+            if expected_tuple_abis is not None:
+                self._expected_tuple_elem_callable_abis_stack = [*tuple_stack, expected_tuple_abis]
         if force_legacy:
             self._force_legacy_callable_value_stack = [*legacy_stack, True]
         try:
@@ -588,6 +1086,7 @@ class ExpressionHelperMixin:
             self._expected_clean_callable_type_stack = expected_stack
             self._expected_clean_container_type_stack = container_stack
             self._force_legacy_callable_value_stack = legacy_stack
+            self._expected_tuple_elem_callable_abis_stack = tuple_stack
 
     def _force_legacy_callable_value_active(self) -> bool:
         return bool(getattr(self, "_force_legacy_callable_value_stack", []))

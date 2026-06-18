@@ -11,6 +11,7 @@ For the minimal subset, handles:
 
 from cyc.hir.nodes import *
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
+from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.array_membership import ArrayMembershipLoweringMixin
 from cyc.mir.assignments import AssignmentLoweringMixin
@@ -238,50 +239,39 @@ class MirLowerer(
                 else:
                     copy_v = mf.new_var("callable_ret")
                     copy_v.type = mf.return_type
-                    copy_v.callable_abi = getattr(val, "callable_abi", None)
+                    self._copy_callable_storage_abi(copy_v, val)
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.CALLABLE_COPY,
                         dest=copy_v,
                         lhs=MirOperand(kind='var', value=val),
-                        rhs=MirOperand(kind='const', value={"type": mf.return_type}),
+                        rhs=MirOperand(kind='const', value={
+                            "type": mf.return_type,
+                            "callable_storage_abi": getattr(val, "callable_storage_abi", None),
+                        }),
                     ))
                     val = copy_v
             elif isinstance(self._canonical_type(mf.return_type), HirListType):
                 if bool(getattr(val, "_list_owned", False)):
                     val._list_moved = True
                 else:
+                    return_storage_abi = (
+                        getattr(val, "callable_storage_abi", None)
+                        or getattr(mf, "return_callable_storage_abi", None)
+                    )
+                    return_metadata = self._project_list_element_callable_metadata(val, return_storage_abi)
                     copy_v = mf.new_var("list_ret")
                     copy_v.type = mf.return_type
-                    copy_v.list_elem_callable_abi = getattr(val, "list_elem_callable_abi", None)
-                    copy_v.list_elem_list_elem_callable_abi = getattr(val, "list_elem_list_elem_callable_abi", None)
-                    copy_v.list_elem_tuple_elem_callable_abis = getattr(val, "list_elem_tuple_elem_callable_abis", None)
-                    copy_v.list_elem_tuple_elem_list_elem_callable_abis = getattr(val, "list_elem_tuple_elem_list_elem_callable_abis", None)
-                    copy_v.list_elem_tuple_elem_tuple_elem_callable_abis = getattr(val, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
-                    copy_v.list_elem_tuple_elem_dict_value_callable_abis = getattr(val, "list_elem_tuple_elem_dict_value_callable_abis", None)
-                    copy_v.list_elem_dict_value_callable_abi = getattr(val, "list_elem_dict_value_callable_abi", None)
-                    copy_v.list_elem_dict_value_list_elem_callable_abi = getattr(val, "list_elem_dict_value_list_elem_callable_abi", None)
-                    copy_v.list_elem_dict_value_tuple_elem_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_callable_abis", None)
-                    copy_v.list_elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
-                    copy_v.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
-                    copy_v.list_elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
+                    self._copy_callable_storage_abi_preserving_existing(copy_v, val)
+                    copy_v.callable_storage_abi = return_storage_abi
+                    self._apply_projected_callable_storage_metadata(copy_v, mf.return_type, return_metadata)
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.LIST_COPY,
                         dest=copy_v,
                         lhs=MirOperand(kind='var', value=val),
                         rhs=MirOperand(kind='const', value={
                             "type": mf.return_type,
-                            "elem_callable_abi": getattr(val, "list_elem_callable_abi", None),
-                            "elem_list_elem_callable_abi": getattr(val, "list_elem_list_elem_callable_abi", None),
-                            "elem_tuple_elem_callable_abis": getattr(val, "list_elem_tuple_elem_callable_abis", None),
-                            "elem_tuple_elem_list_elem_callable_abis": getattr(val, "list_elem_tuple_elem_list_elem_callable_abis", None),
-                            "elem_tuple_elem_tuple_elem_callable_abis": getattr(val, "list_elem_tuple_elem_tuple_elem_callable_abis", None),
-                            "elem_tuple_elem_dict_value_callable_abis": getattr(val, "list_elem_tuple_elem_dict_value_callable_abis", None),
-                            "elem_dict_value_callable_abi": getattr(val, "list_elem_dict_value_callable_abi", None),
-                            "elem_dict_value_list_elem_callable_abi": getattr(val, "list_elem_dict_value_list_elem_callable_abi", None),
-                            "elem_dict_value_tuple_elem_callable_abis": getattr(val, "list_elem_dict_value_tuple_elem_callable_abis", None),
-                            "elem_dict_value_tuple_elem_list_elem_callable_abis": getattr(val, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None),
-                            "elem_dict_value_tuple_elem_tuple_elem_callable_abis": getattr(val, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None),
-                            "elem_dict_value_tuple_elem_dict_value_callable_abis": getattr(val, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None),
+                            "callable_storage_abi": return_storage_abi,
+                            **return_metadata,
                         }),
                     ))
                     val = copy_v
@@ -289,26 +279,24 @@ class MirLowerer(
                 if bool(getattr(val, "_dict_owned", False)):
                     val._dict_moved = True
                 else:
+                    return_storage_abi = (
+                        getattr(val, "callable_storage_abi", None)
+                        or getattr(mf, "return_callable_storage_abi", None)
+                    )
+                    return_metadata = self._project_dict_value_callable_metadata(val, return_storage_abi)
                     copy_v = mf.new_var("dict_ret")
                     copy_v.type = mf.return_type
-                    copy_v.dict_value_callable_abi = getattr(val, "dict_value_callable_abi", None)
-                    copy_v.dict_value_list_elem_callable_abi = getattr(val, "dict_value_list_elem_callable_abi", None)
-                    copy_v.dict_value_tuple_elem_callable_abis = getattr(val, "dict_value_tuple_elem_callable_abis", None)
-                    copy_v.dict_value_tuple_elem_list_elem_callable_abis = getattr(val, "dict_value_tuple_elem_list_elem_callable_abis", None)
-                    copy_v.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(val, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
-                    copy_v.dict_value_tuple_elem_dict_value_callable_abis = getattr(val, "dict_value_tuple_elem_dict_value_callable_abis", None)
+                    self._copy_callable_storage_abi_preserving_existing(copy_v, val)
+                    copy_v.callable_storage_abi = return_storage_abi
+                    self._apply_projected_callable_storage_metadata(copy_v, mf.return_type, return_metadata)
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.DICT_COPY,
                         dest=copy_v,
                         lhs=MirOperand(kind='var', value=val),
                         rhs=MirOperand(kind='const', value={
                             "type": mf.return_type,
-                            "value_callable_abi": getattr(val, "dict_value_callable_abi", None),
-                            "value_list_elem_callable_abi": getattr(val, "dict_value_list_elem_callable_abi", None),
-                            "value_tuple_elem_callable_abis": getattr(val, "dict_value_tuple_elem_callable_abis", None),
-                            "value_tuple_elem_list_elem_callable_abis": getattr(val, "dict_value_tuple_elem_list_elem_callable_abis", None),
-                            "value_tuple_elem_tuple_elem_callable_abis": getattr(val, "dict_value_tuple_elem_tuple_elem_callable_abis", None),
-                            "value_tuple_elem_dict_value_callable_abis": getattr(val, "dict_value_tuple_elem_dict_value_callable_abis", None),
+                            "callable_storage_abi": return_storage_abi,
+                            **return_metadata,
                         }),
                     ))
                     val = copy_v
@@ -316,32 +304,57 @@ class MirLowerer(
                 if bool(getattr(val, "_set_owned", False)):
                     val._set_moved = True
                 else:
+                    return_storage_abi = (
+                        getattr(val, "callable_storage_abi", None)
+                        or getattr(mf, "return_callable_storage_abi", None)
+                    )
+                    return_metadata = self._project_set_element_callable_metadata(val, return_storage_abi)
                     copy_v = mf.new_var("set_ret")
                     copy_v.type = mf.return_type
-                    copy_v.set_elem_callable_abi = getattr(val, "set_elem_callable_abi", None)
+                    self._copy_callable_storage_abi_preserving_existing(copy_v, val)
+                    copy_v.callable_storage_abi = return_storage_abi
+                    self._apply_projected_callable_storage_metadata(copy_v, mf.return_type, return_metadata)
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.SET_COPY,
                         dest=copy_v,
                         lhs=MirOperand(kind='var', value=val),
                         rhs=MirOperand(kind='const', value={
                             "type": mf.return_type,
-                            "elem_callable_abi": getattr(val, "set_elem_callable_abi", None),
+                            "callable_storage_abi": return_storage_abi,
+                            **return_metadata,
                         }),
                     ))
                     val = copy_v
             elif isinstance(self._canonical_type(mf.return_type), HirTupleType):
+                return_storage_abi = (
+                    getattr(val, "callable_storage_abi", None)
+                    or getattr(mf, "return_callable_storage_abi", None)
+                )
+                return_metadata = legacy_callable_storage_fields_for_abi(return_storage_abi)
                 tuple_elem_callable_abis = (
                     getattr(val, "tuple_elem_callable_abis", None)
                     or getattr(mf, "return_tuple_elem_callable_abis", None)
+                    or return_metadata.get("tuple_elem_callable_abis")
                 )
-                tuple_elem_list_elem_callable_abis = getattr(val, "tuple_elem_list_elem_callable_abis", None)
-                tuple_elem_tuple_elem_callable_abis = getattr(val, "tuple_elem_tuple_elem_callable_abis", None)
-                tuple_elem_dict_value_callable_abis = getattr(val, "tuple_elem_dict_value_callable_abis", None)
+                tuple_elem_list_elem_callable_abis = (
+                    getattr(val, "tuple_elem_list_elem_callable_abis", None)
+                    or return_metadata.get("tuple_elem_list_elem_callable_abis")
+                )
+                tuple_elem_tuple_elem_callable_abis = (
+                    getattr(val, "tuple_elem_tuple_elem_callable_abis", None)
+                    or return_metadata.get("tuple_elem_tuple_elem_callable_abis")
+                )
+                tuple_elem_dict_value_callable_abis = (
+                    getattr(val, "tuple_elem_dict_value_callable_abis", None)
+                    or return_metadata.get("tuple_elem_dict_value_callable_abis")
+                )
                 if bool(getattr(val, "_tuple_env_owned", False)):
                     val._tuple_env_moved = True
                 else:
                     copy_v = mf.new_var("tuple_ret")
                     copy_v.type = mf.return_type
+                    self._copy_callable_storage_abi_preserving_existing(copy_v, val)
+                    copy_v.callable_storage_abi = return_storage_abi
                     copy_v.tuple_elem_callable_abis = tuple_elem_callable_abis
                     copy_v.tuple_elem_list_elem_callable_abis = tuple_elem_list_elem_callable_abis
                     copy_v.tuple_elem_tuple_elem_callable_abis = tuple_elem_tuple_elem_callable_abis
@@ -352,6 +365,7 @@ class MirLowerer(
                         lhs=MirOperand(kind='var', value=val),
                         rhs=MirOperand(kind='const', value={
                             "type": mf.return_type,
+                            "callable_storage_abi": return_storage_abi,
                             "tuple_elem_callable_abis": tuple_elem_callable_abis,
                             "tuple_elem_list_elem_callable_abis": tuple_elem_list_elem_callable_abis,
                             "tuple_elem_tuple_elem_callable_abis": tuple_elem_tuple_elem_callable_abis,

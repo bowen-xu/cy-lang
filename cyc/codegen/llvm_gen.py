@@ -53,6 +53,7 @@ class LLVMCodeGen(
         self._mir_var_cache: dict[int, ll.Value] = {}
         self._block_cache: dict[str, ll.Block] = {}
         self._func_cache: dict[str, ll.Function] = {}
+        self._mir_function_cache = {}
         self._global_var_cache: dict[str, ll.Value] = {}
         self._extra_personality_functions: dict[str, str] = {}
         self._class_types: dict[str, ll.Type] = {}
@@ -149,6 +150,7 @@ class LLVMCodeGen(
     
     def generate(self, mir: MirModule) -> ll.Module:
         """Generate LLVM IR for entire MIR module."""
+        self._mir_function_cache = {func.name: func for func in mir.functions}
         # First pass: declare all struct types
         for cls in self._hir_classes:
             self._declare_class_type(cls)

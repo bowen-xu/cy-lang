@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.codegen.callable_storage_meta import child_callable_storage_abi
 from cyc.codegen.container_slice_cleanup import ContainerSliceCleanupCodegenMixin
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnresolvedType
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnresolvedType, HirVariantType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 
 class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
@@ -126,6 +128,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             ptr,
             kind,
             container_type,
+            callable_storage_abi=meta.get("callable_storage_abi"),
             elem_callable_abi=meta.get("elem_callable_abi"),
             elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
             elem_tuple_elem_list_elem_callable_abis=meta.get("elem_tuple_elem_list_elem_callable_abis"),
@@ -169,11 +172,14 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
         if kind == "list":
+            elem_storage_abi = child_callable_storage_abi(callable_storage_abi, "list")
             self._emit_list_element_dtors(
                 ptr,
                 container_type,
+                callable_storage_abi=elem_storage_abi,
                 elem_callable_abi=elem_callable_abi,
                 elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
                 elem_tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
@@ -189,9 +195,11 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             )
             fn_name = "cy_list_free"
         elif kind == "dict":
+            value_storage_abi = child_callable_storage_abi(callable_storage_abi, "dict_value")
             self._emit_dict_value_dtors(
                 ptr,
                 container_type,
+                callable_storage_abi=value_storage_abi,
                 value_callable_abi=value_callable_abi,
                 value_list_elem_callable_abi=value_list_elem_callable_abi,
                 value_tuple_elem_callable_abis=value_tuple_elem_callable_abis,
@@ -224,11 +232,13 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
         if not isinstance(list_type, HirListType):
             return
         dtor = self._cleanup_fn_for_type(
             list_type.inner,
+            callable_storage_abi=callable_storage_abi,
             callable_abi=elem_list_elem_callable_abi if isinstance(list_type.inner, HirListType) else elem_callable_abi,
             tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
             tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
@@ -252,6 +262,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             dtor,
             self._llvm_list_elem_type(
                 list_type.inner,
+                callable_storage_abi=callable_storage_abi,
                 clean_callable=elem_callable_abi == "clean",
                 tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
                 tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
@@ -270,11 +281,13 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
         if not isinstance(dict_type, HirDictType):
             return
         dtor = self._cleanup_fn_for_type(
             dict_type.value,
+            callable_storage_abi=callable_storage_abi,
             callable_abi=(
                 value_list_elem_callable_abi
                 if isinstance(dict_type.value, (HirListType, HirDictType))
@@ -296,6 +309,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             dtor,
             self._llvm_dict_value_type(
                 dict_type.value,
+                callable_storage_abi=callable_storage_abi,
                 clean_callable=value_callable_abi == "clean",
                 tuple_elem_callable_abis=value_tuple_elem_callable_abis,
                 tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
@@ -352,14 +366,22 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ):
         if isinstance(hir_type, HirFuncType):
-            return self._callable_dtor_for_type(hir_type, clean=callable_abi == "clean")
+            return self._callable_dtor_for_type(
+                hir_type,
+                clean=callable_abi == "clean"
+                or (callable_storage_abi is not None and callable_storage_abi.kind == "callable"),
+            )
         if isinstance(hir_type, (HirListType, HirDictType, HirSetType)):
             return self._container_dtor_for_type(
                 hir_type,
+                callable_storage_abi=callable_storage_abi,
                 elem_callable_abi=callable_abi,
                 tuple_elem_callable_abis=tuple_elem_callable_abis,
+                tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
+                tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
                 tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
                 elem_dict_value_callable_abi=dict_value_callable_abi,
                 elem_dict_value_list_elem_callable_abi=dict_value_list_elem_callable_abi,
@@ -371,10 +393,19 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_owned_cleanup(hir_type):
             return self._tuple_owned_dtor_for_type(
                 hir_type,
+                callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "tuple" else None,
                 tuple_elem_callable_abis=tuple_elem_callable_abis,
                 tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
                 tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
                 tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
+            )
+        if isinstance(hir_type, HirVariantType) and self._variant_member_type_needs_cleanup(hir_type):
+            return self._dtor_wrapper_for_variant(
+                hir_type,
+                member_callable_storage_abis=self._variant_member_callable_storage_abis(
+                    hir_type,
+                    callable_storage_abi=callable_storage_abi,
+                ),
             )
         return self._class_dtor_for_type(hir_type)
 
@@ -393,6 +424,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ):
         if isinstance(hir_type, HirListType):
             kind = "list"
@@ -518,6 +550,8 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
                 abi_parts.append("value_tuple_tuple_" + "_".join(abi or "legacy" for abi in (inner_abis or ())))
         if dict_value_tuple_elem_dict_value_callable_abis:
             abi_parts.extend(f"value_tuple_dict_{abi or 'legacy'}" for abi in dict_value_tuple_elem_dict_value_callable_abis)
+        if callable_storage_abi is not None:
+            abi_parts.append(callable_storage_abi.describe())
         abi_parts.extend(abi or "legacy" for abi in tuple_elem_callable_abis or ())
         abi_key = "_".join(abi_parts)
         suffix = f"_{abi_key}" if abi_key else ""
@@ -547,6 +581,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
                 container,
                 kind,
                 hir_type,
+                callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "list" else None,
                 elem_callable_abi=list_elem_callable_abi,
                 elem_list_elem_callable_abi=list_elem_list_elem_callable_abi,
                 elem_tuple_elem_callable_abis=tuple_elem_callable_abis,
@@ -565,6 +600,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
                 container,
                 kind,
                 hir_type,
+                callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "dict_value" else None,
                 value_callable_abi=dict_value_callable_abi,
                 value_list_elem_callable_abi=dict_value_list_elem_callable_abi,
                 value_tuple_elem_callable_abis=dict_value_tuple_elem_callable_abis,
@@ -616,12 +652,15 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ):
         abi_parts = [abi or "legacy" for abi in tuple_elem_callable_abis or ()]
         abi_parts.extend(f"list_{abi or 'legacy'}" for abi in tuple_elem_list_elem_callable_abis or ())
         for inner_abis in tuple_elem_tuple_elem_callable_abis or ():
             abi_parts.append("tuple_" + "_".join(abi or "legacy" for abi in (inner_abis or ())))
         abi_parts.extend(f"dict_{abi or 'legacy'}" for abi in tuple_elem_dict_value_callable_abis or ())
+        if callable_storage_abi is not None:
+            abi_parts.append(callable_storage_abi.describe())
         abi_key = "_".join(abi_parts)
         suffix = f"_{abi_key}" if abi_key else ""
         name = f"__cy_tuple_dtor_{abs(hash(repr(hir_type) + suffix)) & 0xffffffff:x}"
@@ -643,6 +682,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             raw,
             ll.PointerType(self._llvm_tuple_type_for_abi(
                 hir_type,
+                callable_storage_abi=callable_storage_abi,
                 elem_callable_abis=tuple_elem_callable_abis,
                 elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
             )),
@@ -651,6 +691,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         self._emit_tuple_destroy_for_ptr(
             tuple_ptr,
             hir_type,
+            callable_storage_abi=callable_storage_abi,
             tuple_elem_callable_abis=tuple_elem_callable_abis,
             tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
             tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
@@ -674,9 +715,11 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
         dtor = self._cleanup_fn_for_type(
             value_hir_type,
+            callable_storage_abi=callable_storage_abi,
             callable_abi=value_list_elem_callable_abi if isinstance(value_hir_type, HirListType) else value_callable_abi,
             tuple_elem_callable_abis=value_tuple_elem_callable_abis,
             tuple_elem_list_elem_callable_abis=value_tuple_elem_list_elem_callable_abis,
@@ -701,8 +744,10 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             ll.PointerType(
                 self._llvm_dict_value_type(
                     value_hir_type,
+                    callable_storage_abi=callable_storage_abi,
                     clean_callable=value_callable_abi == "clean",
                     tuple_elem_callable_abis=value_tuple_elem_callable_abis,
+                    tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
                 )
             ),
             name=f"{name}_value",

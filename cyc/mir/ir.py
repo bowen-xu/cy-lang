@@ -124,6 +124,7 @@ class MirVar:
     type: Any = None  # LLVM type (filled during codegen)
     type_hint: str | None = None  # Class name for struct types
     callable_abi: str | None = None  # "clean" for zero-cost callable values; None keeps legacy ABI
+    callable_storage_abi: Any = None  # recursive clean callable storage ABI metadata
     list_elem_callable_abi: str | None = None  # "clean" when list[callable] elements use clean callable layout
     list_elem_list_elem_callable_abi: str | None = None  # "clean" when list[list[callable]] inner elements use clean callable layout
     list_elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # list[tuple[callable]] element tuple ABI metadata
@@ -185,8 +186,9 @@ class MirFunction:
     params: list[MirVar] = field(default_factory=list)
     return_type: Any = None
     return_callable_abi: str | None = None
+    return_callable_storage_abi: Any = None
     return_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    uses_exception_abi: bool = False
+    uses_explicit_exception_state_abi: bool = False
     exception_lowering_mode: Any = None
     personality: str | None = None
     eh_regions: list[Any] = field(default_factory=list)
@@ -223,6 +225,7 @@ class MirGlobalVar:
     symbol: str
     type: Any = None
     callable_abi: str | None = None
+    callable_storage_abi: Any = None
     tuple_elem_callable_abis: tuple[str | None, ...] | None = None
     is_external_declaration: bool = False
 

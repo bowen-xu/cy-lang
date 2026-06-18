@@ -180,6 +180,7 @@ class LoopLoweringMixin(
         value_type = self._canonical_type(value_type)
         for target_name, _, source in target_specs:
             if source == "value":
+                self._copy_callable_storage_abi(target_allocs[target_name], value_var)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind='var', value=value_var),
@@ -193,6 +194,7 @@ class LoopLoweringMixin(
             if tuple_ptr is None:
                 tuple_ptr = self._current_func.new_var("loop_tuple_value_addr")
                 tuple_ptr.type = value_type
+                self._copy_callable_storage_abi(tuple_ptr, value_var)
                 self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=tuple_ptr))
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.STORE,
@@ -204,11 +206,13 @@ class LoopLoweringMixin(
             elem_addr = self._tuple_elem_addr(tuple_ptr, element_type, index, "loop_tuple_elem_addr")
             elem_var = self._current_func.new_var("loop_tuple_elem")
             elem_var.type = element_type
+            self._copy_callable_storage_abi(elem_var, elem_addr)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LOAD,
                 dest=elem_var,
                 lhs=MirOperand(kind='var', value=elem_addr),
             ))
+            self._copy_callable_storage_abi(target_allocs[target_name], elem_var)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind='var', value=elem_var),

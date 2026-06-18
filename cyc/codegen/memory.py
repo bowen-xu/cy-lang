@@ -6,7 +6,9 @@ import sys
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType
+from cyc.codegen.callable_storage_meta import child_callable_storage_abi
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType, HirVariantType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, Opcode
 
 
@@ -114,13 +116,23 @@ class MemoryCodegenMixin:
                 elif isinstance(getattr(lhs_var, "type", None), HirDictType):
                     src = self._retain_dict_for_value_boundary(src, lhs_var.type, lhs_var)
                 elif isinstance(getattr(lhs_var, "type", None), HirSetType):
-                    src = self._retain_set_for_value_boundary(src, lhs_var.type, lhs_var)
+                    src = self._retain_set_for_value_boundary(
+                        src,
+                        lhs_var.type,
+                        lhs_var,
+                        callable_storage_abi=(
+                            getattr(lhs_var, "callable_storage_abi", None)
+                            or getattr(target_var, "callable_storage_abi", None)
+                        ),
+                    )
                 elif (
                     isinstance(getattr(lhs_var, "type", None), HirTupleType)
                     and not bool(getattr(lhs_var, "_address_value", False))
                     and not self._store_is_pointer_value(src, dst)
                 ):
                     src = self._retain_tuple_for_value_boundary(src, lhs_var.type, lhs_var)
+                elif isinstance(getattr(lhs_var, "type", None), HirVariantType):
+                    src = self._retain_variant_for_value_boundary(src, lhs_var.type, lhs_var)
             self._builder.store(src, dst)
         else:
             self._builder.store(src, dst)
@@ -131,6 +143,7 @@ class MemoryCodegenMixin:
         tuple_type: HirTupleType,
         source_var=None,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
@@ -144,6 +157,7 @@ class MemoryCodegenMixin:
         return self._emit_tuple_copy_value(
             tuple_value,
             tuple_type,
+            callable_storage_abi=callable_storage_abi or getattr(source_var, "callable_storage_abi", None),
             tuple_elem_callable_abis=tuple_elem_callable_abis or getattr(source_var, "tuple_elem_callable_abis", None),
             tuple_elem_list_elem_callable_abis=(
                 tuple_elem_list_elem_callable_abis
@@ -172,6 +186,7 @@ class MemoryCodegenMixin:
         tuple_value: ll.Value,
         tuple_type: HirTupleType,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
@@ -179,6 +194,13 @@ class MemoryCodegenMixin:
     ) -> ll.Value:
         copied = tuple_value
         for index, element_type in enumerate(tuple_type.elements):
+            elem_storage_abi = (
+                callable_storage_abi.children[index]
+                if callable_storage_abi is not None
+                and callable_storage_abi.kind == "tuple"
+                and index < len(callable_storage_abi.children)
+                else None
+            )
             elem_abi = (
                 tuple_elem_callable_abis[index]
                 if tuple_elem_callable_abis is not None and index < len(tuple_elem_callable_abis)
@@ -203,6 +225,7 @@ class MemoryCodegenMixin:
                 copied,
                 index,
                 element_type,
+                callable_storage_abi=elem_storage_abi,
                 callable_abi=elem_abi,
                 list_elem_callable_abi=elem_list_abi,
                 tuple_elem_callable_abis=elem_tuple_abis,
@@ -216,6 +239,7 @@ class MemoryCodegenMixin:
         index: int,
         element_type,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
         list_elem_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -223,7 +247,12 @@ class MemoryCodegenMixin:
     ) -> ll.Value:
         if isinstance(element_type, HirFuncType):
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_callable")
-            copied = self._emit_callable_copy_value(element, element_type, clean=callable_abi == "clean")
+            copied = self._emit_callable_copy_value(
+                element,
+                element_type,
+                clean=callable_abi == "clean"
+                or (callable_storage_abi is not None and callable_storage_abi.kind == "callable"),
+            )
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
         if isinstance(element_type, HirListType):
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_list")
@@ -231,6 +260,7 @@ class MemoryCodegenMixin:
                 element,
                 element_type,
                 "tuple_copy_list",
+                callable_storage_abi=child_callable_storage_abi(callable_storage_abi, "list"),
                 elem_callable_abi=list_elem_callable_abi,
             )
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
@@ -241,6 +271,7 @@ class MemoryCodegenMixin:
                 element,
                 element_type,
                 "tuple_copy_dict",
+                callable_storage_abi=child_callable_storage_abi(callable_storage_abi, "dict_value"),
                 value_callable_abi=(
                     dict_value_callable_abi if isinstance(dict_value_type, HirFuncType) else None
                 ),
@@ -271,13 +302,23 @@ class MemoryCodegenMixin:
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
         if isinstance(element_type, HirSetType):
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_set")
-            copied = self._emit_set_copy_value(element, element_type, "tuple_copy_set")
+            copied = self._emit_set_copy_value(
+                element,
+                element_type,
+                "tuple_copy_set",
+                callable_storage_abi=child_callable_storage_abi(callable_storage_abi, "set"),
+            )
+            return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
+        if isinstance(element_type, HirVariantType):
+            element = self._builder.extract_value(tuple_value, index, name="tuple_copy_variant")
+            copied = self._retain_variant_for_value_boundary(element, element_type)
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
         if isinstance(element_type, HirTupleType):
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_nested")
             copied = self._emit_tuple_copy_value(
                 element,
                 element_type,
+                callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "tuple" else None,
                 tuple_elem_callable_abis=tuple_elem_callable_abis,
             )
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")

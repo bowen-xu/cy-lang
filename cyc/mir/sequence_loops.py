@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirCrefType, HirFor, HirPrimitiveType, HirRefType, HirType, HirUnresolvedType, HirUrefType, HirVrefType, PrimitiveKind
-from cyc.mir.exception_abi import uses_explicit_exception_state_abi
+from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
-class SequenceLoopLoweringMixin:
+class SequenceLoopLoweringMixin(ExceptionAbiContextMixin):
     """Lower `__len__`/`__getitem__` sequence-protocol loops."""
 
     def _lower_for_sequence_protocol(self, stmt: HirFor, iterable_type):
@@ -197,10 +197,7 @@ class SequenceLoopLoweringMixin:
 
     def _emit_sequence_protocol_method_call(self, obj_var: MirVar, method, args: list[MirVar], result: MirVar) -> None:
         if isinstance(self._canonical_type(obj_var.type), HirVrefType):
-            current_uses_explicit_abi = (
-                self._current_func is not None
-                and uses_explicit_exception_state_abi(self._current_func)
-            )
+            current_uses_explicit_abi = self._current_function_uses_explicit_exception_state_abi()
             if self._sequence_vref_call_uses_clean_abi(method):
                 if current_uses_explicit_abi and self._exc_state is not None:
                     self._emit_explicit_state_clean_vref_sequence_method_invoke(
@@ -225,12 +222,12 @@ class SequenceLoopLoweringMixin:
                     rhs=MirOperand(kind='const', value=meta),
                 ))
                 return
-            uses_exception_abi = current_uses_explicit_abi and self._exc_state is not None
+            uses_explicit_exception_state = current_uses_explicit_abi and self._exc_state is not None
             meta = {
                 "method": method,
                 "args": args,
             }
-            if uses_exception_abi:
+            if uses_explicit_exception_state:
                 meta["exception_state"] = self._exc_state
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.VREF_CALL,
@@ -238,8 +235,8 @@ class SequenceLoopLoweringMixin:
                 lhs=MirOperand(kind='var', value=obj_var),
                 rhs=MirOperand(kind='const', value=meta),
             ))
-            if uses_exception_abi:
-                self._emit_exception_check_after_call()
+            if uses_explicit_exception_state:
+                self._emit_explicit_exception_state_check_after_call()
             return
         lowered_args = [obj_var, *args]
         mangled = self._mangle_method_name(method)
@@ -271,16 +268,16 @@ class SequenceLoopLoweringMixin:
                 state=explicit_clean_bridge_state,
             )
             return
-        uses_exception_abi = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
+        uses_explicit_exception_state = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind='const', value=mangled),
             args=lowered_args,
             dest=result,
             return_type=result.type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_exception_abi),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_explicit_exception_state),
         )
-        if uses_exception_abi and not emitted_invoke:
-            self._emit_exception_check_after_call()
+        if uses_explicit_exception_state and not emitted_invoke:
+            self._emit_explicit_exception_state_check_after_call()
 
     def _emit_explicit_state_clean_vref_sequence_method_invoke(
         self,
@@ -319,10 +316,7 @@ class SequenceLoopLoweringMixin:
         )
 
     def _sequence_vref_call_uses_clean_abi(self, method) -> bool:
-        current_uses_explicit_abi = (
-            self._current_func is not None
-            and uses_explicit_exception_state_abi(self._current_func)
-        )
+        current_uses_explicit_abi = self._current_function_uses_explicit_exception_state_abi()
         if not self._uses_zero_cost_exceptions() and not current_uses_explicit_abi:
             return False
         return method is not None

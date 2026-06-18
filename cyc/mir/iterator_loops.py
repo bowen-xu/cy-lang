@@ -12,27 +12,15 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.mir.eh import (
-    DEFAULT_EH_PERSONALITY,
-    MirBeginCatchInstr,
-    MirBuildStrValueInstr,
-    MirCatchClause,
-    MirCaughtExceptionField,
-    MirCaughtExceptionFieldInstr,
     MirEndCatchInstr,
-    MirLandingPad,
     MirRethrowTerminator,
     build_iterator_next_eh_layout,
 )
-from cyc.mir.exception_abi import (
-    ExceptionStateSlots,
-    append_exception_state_args,
-    exception_state_values,
-    uses_explicit_exception_state_abi,
-)
+from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
-class IteratorLoopLoweringMixin:
+class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
     """Lower `__iter__`/`__next__` loops with StopIteration termination."""
 
     def _lower_for_iterator_protocol(self, stmt: HirFor, iterable_type: HirType) -> None:
@@ -226,22 +214,12 @@ class IteratorLoopLoweringMixin:
         iter_obj: MirVar,
         next_method,
         value_var: MirVar,
-        state: ExceptionStateSlots,
+        state,
         body_block,
         merge_block,
     ) -> None:
         mf = self._current_func
-        landing_block = mf.new_block("clean_iter_next_exception_landing")
-        landing_pad = MirLandingPad(
-            label=landing_block.label,
-            cleanup=True,
-            catches=[MirCatchClause(type_name=None, type_id=None, target_label=landing_block.label)],
-        )
-        landing_pad.result = MirVar(name=f"%{landing_block.label}_lp")
-        mf.locals.append(landing_pad.result)
-        mf.landing_blocks[landing_block.label] = landing_pad
-        if mf.personality is None:
-            mf.personality = DEFAULT_EH_PERSONALITY
+        landing_block, landing_pad = self._new_clean_bridge_landing("clean_iter_next_exception_landing")
 
         if self._is_vref_type(iter_obj.type):
             target_type = self._canonical_type(iter_obj.type).inner
@@ -284,59 +262,12 @@ class IteratorLoopLoweringMixin:
         normal_block = self._current_block
         exception_check_block = mf.new_block("clean_iter_next_exception_check")
 
-        caught_exception = mf.new_var(f"{landing_block.label}_exception")
-        caught_exception.type = HirUrefType()
-        type_id = mf.new_var(f"{landing_block.label}_type")
-        type_id.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        message_ptr = mf.new_var(f"{landing_block.label}_message_ptr")
-        message_ptr.type = HirUrefType()
-        message_len = mf.new_var(f"{landing_block.label}_message_len")
-        message_len.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        payload = mf.new_var(f"{landing_block.label}_payload")
-        payload.type = HirUrefType()
-        message = mf.new_var(f"{landing_block.label}_message")
-        message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
-        mf.locals.extend([caught_exception, type_id, message_ptr, message_len, payload, message])
-
-        self._current_block = landing_block
-        landing_block.instructions.extend([
-            MirBeginCatchInstr(landing_pad=landing_pad.result, dest=caught_exception),
-            MirCaughtExceptionFieldInstr(
-                caught_exception=caught_exception,
-                field=MirCaughtExceptionField.TYPE_ID,
-                dest=type_id,
-            ),
-            MirCaughtExceptionFieldInstr(
-                caught_exception=caught_exception,
-                field=MirCaughtExceptionField.MESSAGE_PTR,
-                dest=message_ptr,
-            ),
-            MirCaughtExceptionFieldInstr(
-                caught_exception=caught_exception,
-                field=MirCaughtExceptionField.MESSAGE_LEN,
-                dest=message_len,
-            ),
-            MirCaughtExceptionFieldInstr(
-                caught_exception=caught_exception,
-                field=MirCaughtExceptionField.PAYLOAD,
-                dest=payload,
-            ),
-            MirBuildStrValueInstr(ptr=message_ptr, length=message_len, dest=message),
-        ])
-        self._store_exception_values(
+        self._emit_clean_bridge_landing_to_state(
+            landing_block,
+            landing_pad,
             state,
-            exception_state_values(
-                type_id=type_id,
-                message=message,
-                payload=payload,
-                payload_class_name=None,
-            ),
             flag_name="clean_iter_next_exc_on",
-        )
-        landing_block.instructions.append(MirEndCatchInstr())
-        landing_block.terminator = MirInstr(
-            opcode=Opcode.BR,
-            lhs=MirOperand(kind="const", value=exception_check_block.label),
+            next_label=exception_check_block.label,
         )
 
         self._current_block = normal_block
@@ -459,15 +390,12 @@ class IteratorLoopLoweringMixin:
         method,
         args: list[MirVar],
         result: MirVar,
-        exc_state: ExceptionStateSlots | None,
+        exc_state,
         *,
         check_after: bool,
     ) -> None:
         if self._is_vref_type(obj_var.type):
-            current_uses_explicit_abi = (
-                self._current_func is not None
-                and uses_explicit_exception_state_abi(self._current_func)
-            )
+            current_uses_explicit_abi = self._current_function_uses_explicit_exception_state_abi()
             if self._iterator_vref_call_uses_clean_abi(method):
                 if current_uses_explicit_abi and exc_state is not None and check_after:
                     self._emit_explicit_state_clean_vref_iterator_method_invoke(
@@ -502,14 +430,14 @@ class IteratorLoopLoweringMixin:
                 rhs=MirOperand(kind="const", value=meta),
             ))
             if check_after and exc_state is not None:
-                self._emit_exception_check_after_call()
+                self._emit_explicit_exception_state_check_after_call()
             return
 
         lowered_args = [obj_var, *args]
         mangled = self._mangle_method_name(method)
-        uses_exception_abi = self._call_site_should_use_explicit_exception_abi(method, mangled)
+        uses_explicit_exception_state = self._call_site_should_use_explicit_exception_abi(method, mangled)
         legacy_bridge_state = None
-        if uses_exception_abi:
+        if uses_explicit_exception_state:
             if exc_state is None:
                 legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
                     method,
@@ -517,7 +445,7 @@ class IteratorLoopLoweringMixin:
                     lowered_args,
                 )
             else:
-                append_exception_state_args(lowered_args, exc_state)
+                self._append_legacy_exception_state_arg(lowered_args, exc_state)
         elif exc_state is not None and check_after and self._function_may_unwind_in_zero_cost_context(method, set()):
             self._emit_call_with_explicit_state_clean_bridge(
                 callee=MirOperand(kind="const", value=mangled),
@@ -532,18 +460,15 @@ class IteratorLoopLoweringMixin:
             args=lowered_args,
             dest=result,
             return_type=result.type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_exception_abi),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_explicit_exception_state),
         )
         if legacy_bridge_state is not None:
             self._emit_zero_cost_legacy_call_exception_bridge(legacy_bridge_state)
-        elif check_after and uses_exception_abi and not emitted_invoke:
-            self._emit_exception_check_after_call()
+        elif check_after and uses_explicit_exception_state and not emitted_invoke:
+            self._emit_explicit_exception_state_check_after_call()
 
     def _iterator_vref_call_uses_clean_abi(self, method) -> bool:
-        current_uses_explicit_abi = (
-            self._current_func is not None
-            and uses_explicit_exception_state_abi(self._current_func)
-        )
+        current_uses_explicit_abi = self._current_function_uses_explicit_exception_state_abi()
         if not self._uses_zero_cost_exceptions() and not current_uses_explicit_abi:
             return False
         return method is not None
@@ -554,7 +479,7 @@ class IteratorLoopLoweringMixin:
         method,
         args: list[MirVar],
         result: MirVar,
-        state: ExceptionStateSlots,
+        state,
     ) -> None:
         target_type = self._canonical_type(obj_var.type).inner
         raw_obj = self._current_func.new_var("vref_obj")

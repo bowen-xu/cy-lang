@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFuncType, HirFunction, HirListType, HirParam, HirTupleType, HirUnresolvedType
+from cyc.hir.nodes import HirFuncType, HirFunction, HirParam, HirTupleType, HirUnresolvedType, HirVariantType
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -36,80 +36,8 @@ class FunctionParamLoweringMixin:
                 and getattr(self._current_func, "exception_lowering_mode", None).name == "ZERO_COST"
             ):
                 param_var.callable_abi = "clean"
-            if (
-                isinstance(param.type_annotation, HirListType)
-                and isinstance(self._canonical_type(param.type_annotation.inner), HirFuncType)
-                and getattr(self._current_func, "exception_lowering_mode", None).name == "ZERO_COST"
-            ):
-                param_var.list_elem_callable_abi = "clean"
             if getattr(self._current_func, "exception_lowering_mode", None).name == "ZERO_COST":
-                param_var.tuple_elem_callable_abis = self._tuple_type_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.dict_value_list_elem_callable_abi = self._dict_value_list_elem_callable_abi_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.list_elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.list_elem_tuple_elem_list_elem_callable_abis = self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.list_elem_tuple_elem_tuple_elem_callable_abis = self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.list_elem_tuple_elem_dict_value_callable_abis = self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.list_elem_list_elem_callable_abi = self._list_elem_list_elem_callable_abi_for_clean_signature(
-                    param.type_annotation
-                )
-                if isinstance(self._canonical_type(param.type_annotation), HirListType):
-                    param_var.list_elem_dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(
-                        self._canonical_type(param.type_annotation).inner
-                    )
-                param_var.list_elem_dict_value_list_elem_callable_abi = self._list_elem_dict_value_callable_abi_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.list_elem_dict_value_tuple_elem_callable_abis = self._list_elem_dict_tuple_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.list_elem_dict_value_tuple_elem_list_elem_callable_abis = self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(
-                    self._canonical_type(param.type_annotation).inner
-                ) if isinstance(self._canonical_type(param.type_annotation), HirListType) else None
-                param_var.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
-                    self._canonical_type(param.type_annotation).inner
-                ) if isinstance(self._canonical_type(param.type_annotation), HirListType) else None
-                param_var.list_elem_dict_value_tuple_elem_dict_value_callable_abis = self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(
-                    self._canonical_type(param.type_annotation).inner
-                ) if isinstance(self._canonical_type(param.type_annotation), HirListType) else None
-                param_var.dict_value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.dict_value_tuple_elem_list_elem_callable_abis = self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.dict_value_tuple_elem_tuple_elem_callable_abis = self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.dict_value_tuple_elem_dict_value_callable_abis = self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.tuple_elem_list_elem_callable_abis = self._tuple_type_list_elem_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.tuple_elem_tuple_elem_callable_abis = self._tuple_type_tuple_elem_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.tuple_elem_dict_value_callable_abis = self._tuple_type_dict_value_callable_abis_for_clean_signature(
-                    param.type_annotation
-                )
-                param_var.set_elem_callable_abi = self._set_elem_callable_abi_for_clean_signature(
-                    param.type_annotation
-                )
+                self._mark_clean_callable_storage_abi(param_var, param.type_annotation)
             self._current_func.locals.append(param_var)
             self._current_func.params.append(param_var)
             pending.append((param, param_var, cls_name))
@@ -124,33 +52,16 @@ class FunctionParamLoweringMixin:
 
     def _materialize_plain_param(self, param: HirParam, param_var: MirVar) -> None:
         alloc_var = MirVar(name=f"%{param.name}_addr", type=param.type_annotation)
-        if getattr(param_var, "callable_abi", None) == "clean":
-            alloc_var.callable_abi = "clean"
-        if getattr(param_var, "list_elem_callable_abi", None) == "clean":
-            alloc_var.list_elem_callable_abi = "clean"
-        alloc_var.list_elem_list_elem_callable_abi = getattr(param_var, "list_elem_list_elem_callable_abi", None)
-        alloc_var.list_elem_dict_value_callable_abi = getattr(param_var, "list_elem_dict_value_callable_abi", None)
-        alloc_var.list_elem_dict_value_list_elem_callable_abi = getattr(param_var, "list_elem_dict_value_list_elem_callable_abi", None)
-        alloc_var.list_elem_dict_value_tuple_elem_callable_abis = getattr(param_var, "list_elem_dict_value_tuple_elem_callable_abis", None)
-        alloc_var.list_elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(param_var, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
-        alloc_var.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(param_var, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
-        alloc_var.list_elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(param_var, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
-        alloc_var.list_elem_tuple_elem_dict_value_callable_abis = getattr(param_var, "list_elem_tuple_elem_dict_value_callable_abis", None)
-        if getattr(param_var, "set_elem_callable_abi", None) == "clean":
-            alloc_var.set_elem_callable_abi = "clean"
-        alloc_var.dict_value_callable_abi = getattr(param_var, "dict_value_callable_abi", None)
-        alloc_var.dict_value_list_elem_callable_abi = getattr(param_var, "dict_value_list_elem_callable_abi", None)
-        alloc_var.list_elem_tuple_elem_callable_abis = getattr(param_var, "list_elem_tuple_elem_callable_abis", None)
-        alloc_var.list_elem_tuple_elem_list_elem_callable_abis = getattr(param_var, "list_elem_tuple_elem_list_elem_callable_abis", None)
-        alloc_var.list_elem_tuple_elem_tuple_elem_callable_abis = getattr(param_var, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
-        alloc_var.dict_value_tuple_elem_callable_abis = getattr(param_var, "dict_value_tuple_elem_callable_abis", None)
-        alloc_var.dict_value_tuple_elem_list_elem_callable_abis = getattr(param_var, "dict_value_tuple_elem_list_elem_callable_abis", None)
-        alloc_var.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(param_var, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
-        alloc_var.dict_value_tuple_elem_dict_value_callable_abis = getattr(param_var, "dict_value_tuple_elem_dict_value_callable_abis", None)
-        alloc_var.tuple_elem_callable_abis = getattr(param_var, "tuple_elem_callable_abis", None)
-        alloc_var.tuple_elem_list_elem_callable_abis = getattr(param_var, "tuple_elem_list_elem_callable_abis", None)
-        alloc_var.tuple_elem_tuple_elem_callable_abis = getattr(param_var, "tuple_elem_tuple_elem_callable_abis", None)
-        alloc_var.tuple_elem_dict_value_callable_abis = getattr(param_var, "tuple_elem_dict_value_callable_abis", None)
+        self._copy_callable_storage_abi(alloc_var, param_var)
+        force_legacy_callable_storage = (
+            isinstance(param.type_annotation, HirFuncType)
+            and self._callable_param_has_later_legacy_redefinition(
+                param,
+                getattr(self, "_current_hir_func", None),
+            )
+        )
+        if force_legacy_callable_storage:
+            alloc_var.callable_abi = None
         self._current_func.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
         borrowed_capture = bool(getattr(param, "_captured_by_value", False))
@@ -158,9 +69,22 @@ class FunctionParamLoweringMixin:
             param_var._callable_env_owned = True
         elif isinstance(param.type_annotation, HirTupleType):
             param_var._tuple_env_owned = True
+        elif isinstance(param.type_annotation, HirVariantType):
+            param_var._variant_owned = True
+        stored_value = param_var
+        if force_legacy_callable_storage:
+            stored_value = self._current_func.new_var("callable_legacy_adapter")
+            stored_value.type = param.type_annotation
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.CALL,
+                dest=stored_value,
+                lhs=MirOperand(kind="const", value="_clean_callable_to_legacy_callable"),
+                rhs=MirOperand(kind="const", value=[param_var]),
+            ))
+            stored_value._callable_env_owned = True
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=param_var),
+            lhs=MirOperand(kind="var", value=stored_value),
             rhs=MirOperand(kind="var", value=alloc_var),
         ))
         self._var_map[param.name] = alloc_var

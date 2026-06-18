@@ -34,16 +34,10 @@ class AssignmentLoweringMixin:
             target_obj_type = self._canonical_type(self._expr_storage_type_hint(stmt.target.obj))
             if isinstance(target_obj_type, HirListType):
                 value_expected_type = target_obj_type.inner
-                value_allow_clean_callable = (
-                    isinstance(self._canonical_type(target_obj_type.inner), HirFuncType)
-                    or self._tuple_type_callable_abis_for_clean_signature(target_obj_type.inner) is not None
-                )
+                value_allow_clean_callable = self._type_can_use_clean_callable_storage_context(target_obj_type.inner)
             elif isinstance(target_obj_type, HirDictType):
                 value_expected_type = target_obj_type.value
-                value_allow_clean_callable = (
-                    isinstance(self._canonical_type(target_obj_type.value), HirFuncType)
-                    or self._tuple_type_callable_abis_for_clean_signature(target_obj_type.value) is not None
-                )
+                value_allow_clean_callable = self._type_can_use_clean_callable_storage_context(target_obj_type.value)
         if value_expected_type is not None:
             val, val_type = self._lower_expr_with_callable_abi_context(
                 stmt.value,
@@ -51,7 +45,27 @@ class AssignmentLoweringMixin:
                 allow_clean_callable=value_allow_clean_callable,
             )
         else:
-            val, val_type = self._lower_expr(stmt.value)
+            target_alloc = (
+                self._assign_target_alloc(stmt.target)
+                if isinstance(stmt.target, HirNameRef)
+                else None
+            )
+            target_type = self._canonical_type(
+                getattr(stmt.target, "resolved_type", None)
+                or (getattr(target_alloc, "type", None) if target_alloc is not None else None)
+            )
+            if (
+                target_alloc is not None
+                and isinstance(target_type, HirFuncType)
+                and getattr(target_alloc, "callable_abi", None) != "clean"
+            ):
+                val, val_type = self._lower_expr_with_callable_abi_context(
+                    stmt.value,
+                    expected_type=target_type,
+                    allow_clean_callable=False,
+                )
+            else:
+                val, val_type = self._lower_expr(stmt.value)
         if isinstance(stmt.target, HirTupleLiteral):
             self._lower_tuple_destructure(stmt, val, val_type)
             return
@@ -67,9 +81,8 @@ class AssignmentLoweringMixin:
             if isinstance(target_obj_type, HirDictType):
                 dict_var, _ = self._lower_expr(stmt.target.obj)
                 key_var, _ = self._lower_expr(stmt.target.index)
-                value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
-                value_list_elem_callable_abi = getattr(dict_var, "dict_value_list_elem_callable_abi", None)
-                value_tuple_elem_callable_abis = getattr(dict_var, "dict_value_tuple_elem_callable_abis", None)
+                dict_callable_storage_abi = getattr(dict_var, "callable_storage_abi", None)
+                value_metadata = self._project_dict_value_callable_metadata(dict_var, dict_callable_storage_abi)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.DICT_SET,
                     lhs=MirOperand(kind='var', value=dict_var),
@@ -78,9 +91,8 @@ class AssignmentLoweringMixin:
                         "value_type": target_obj_type.value,
                         "key": key_var,
                         "value": val,
-                        "value_callable_abi": value_callable_abi,
-                        "value_list_elem_callable_abi": value_list_elem_callable_abi,
-                        "value_tuple_elem_callable_abis": value_tuple_elem_callable_abis,
+                        "callable_storage_abi": dict_callable_storage_abi,
+                        **value_metadata,
                     }),
                 ))
                 return
@@ -317,9 +329,8 @@ class AssignmentLoweringMixin:
             if isinstance(obj_type, HirDictType):
                 dict_var, _ = self._lower_expr(target.obj)
                 key_var, _ = self._lower_expr(target.index)
-                value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
-                value_list_elem_callable_abi = getattr(dict_var, "dict_value_list_elem_callable_abi", None)
-                value_tuple_elem_callable_abis = getattr(dict_var, "dict_value_tuple_elem_callable_abis", None)
+                dict_callable_storage_abi = getattr(dict_var, "callable_storage_abi", None)
+                value_metadata = self._project_dict_value_callable_metadata(dict_var, dict_callable_storage_abi)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.DICT_SET,
                     lhs=MirOperand(kind='var', value=dict_var),
@@ -328,9 +339,8 @@ class AssignmentLoweringMixin:
                         "value_type": obj_type.value,
                         "key": key_var,
                         "value": val,
-                        "value_callable_abi": value_callable_abi,
-                        "value_list_elem_callable_abi": value_list_elem_callable_abi,
-                        "value_tuple_elem_callable_abis": value_tuple_elem_callable_abis,
+                        "callable_storage_abi": dict_callable_storage_abi,
+                        **value_metadata,
                     }),
                 ))
                 return
@@ -344,30 +354,7 @@ class AssignmentLoweringMixin:
         raise TypeError(f"unsupported assignment target: {type(target).__name__}")
 
     def _sync_assignment_callable_storage_metadata(self, alloc: MirVar, val: MirVar) -> None:
-        alloc.callable_abi = getattr(val, "callable_abi", None)
-        alloc.list_elem_callable_abi = getattr(val, "list_elem_callable_abi", None)
-        alloc.list_elem_list_elem_callable_abi = getattr(val, "list_elem_list_elem_callable_abi", None)
-        alloc.list_elem_tuple_elem_callable_abis = getattr(val, "list_elem_tuple_elem_callable_abis", None)
-        alloc.list_elem_tuple_elem_list_elem_callable_abis = getattr(val, "list_elem_tuple_elem_list_elem_callable_abis", None)
-        alloc.list_elem_tuple_elem_tuple_elem_callable_abis = getattr(val, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
-        alloc.list_elem_tuple_elem_dict_value_callable_abis = getattr(val, "list_elem_tuple_elem_dict_value_callable_abis", None)
-        alloc.list_elem_dict_value_callable_abi = getattr(val, "list_elem_dict_value_callable_abi", None)
-        alloc.list_elem_dict_value_list_elem_callable_abi = getattr(val, "list_elem_dict_value_list_elem_callable_abi", None)
-        alloc.list_elem_dict_value_tuple_elem_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_callable_abis", None)
-        alloc.list_elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
-        alloc.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
-        alloc.list_elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
-        alloc.set_elem_callable_abi = getattr(val, "set_elem_callable_abi", None)
-        alloc.dict_value_callable_abi = getattr(val, "dict_value_callable_abi", None)
-        alloc.dict_value_list_elem_callable_abi = getattr(val, "dict_value_list_elem_callable_abi", None)
-        alloc.dict_value_tuple_elem_callable_abis = getattr(val, "dict_value_tuple_elem_callable_abis", None)
-        alloc.dict_value_tuple_elem_list_elem_callable_abis = getattr(val, "dict_value_tuple_elem_list_elem_callable_abis", None)
-        alloc.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(val, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
-        alloc.dict_value_tuple_elem_dict_value_callable_abis = getattr(val, "dict_value_tuple_elem_dict_value_callable_abis", None)
-        alloc.tuple_elem_callable_abis = getattr(val, "tuple_elem_callable_abis", None)
-        alloc.tuple_elem_list_elem_callable_abis = getattr(val, "tuple_elem_list_elem_callable_abis", None)
-        alloc.tuple_elem_tuple_elem_callable_abis = getattr(val, "tuple_elem_tuple_elem_callable_abis", None)
-        alloc.tuple_elem_dict_value_callable_abis = getattr(val, "tuple_elem_dict_value_callable_abis", None)
+        self._copy_callable_storage_abi(alloc, val)
 
     def _is_slice_assignment_target(self, target: HirSubscript) -> bool:
         return isinstance(target.index, HirSlice) or bool(getattr(target, "_slice_value_subscript", False))
@@ -408,6 +395,7 @@ class AssignmentLoweringMixin:
                 lhs=MirOperand(kind="var", value=addr),
                 rhs=MirOperand(kind="const", value={
                     "tuple_type": self._canonical_type(typ),
+                    "callable_storage_abi": getattr(addr, "callable_storage_abi", None),
                     "tuple_elem_callable_abis": getattr(addr, "tuple_elem_callable_abis", None),
                     "tuple_elem_list_elem_callable_abis": getattr(addr, "tuple_elem_list_elem_callable_abis", None),
                     "tuple_elem_tuple_elem_callable_abis": getattr(addr, "tuple_elem_tuple_elem_callable_abis", None),
@@ -429,11 +417,7 @@ class AssignmentLoweringMixin:
                 rhs=MirOperand(kind="const", value={
                     "kind": "list",
                     "type": self._canonical_type(typ),
-                    "elem_callable_abi": getattr(addr, "list_elem_callable_abi", None),
-                    "elem_tuple_elem_callable_abis": getattr(addr, "list_elem_tuple_elem_callable_abis", None),
-                    "elem_tuple_elem_list_elem_callable_abis": getattr(addr, "list_elem_tuple_elem_list_elem_callable_abis", None),
-                    "elem_tuple_elem_tuple_elem_callable_abis": getattr(addr, "list_elem_tuple_elem_tuple_elem_callable_abis", None),
-                    "elem_tuple_elem_dict_value_callable_abis": getattr(addr, "list_elem_tuple_elem_dict_value_callable_abis", None),
+                    **self._container_free_callable_metadata(addr, "list"),
                 }),
             ))
             return
@@ -451,12 +435,7 @@ class AssignmentLoweringMixin:
                 rhs=MirOperand(kind="const", value={
                     "kind": "dict",
                     "type": self._canonical_type(typ),
-                    "value_callable_abi": getattr(addr, "dict_value_callable_abi", None),
-                    "value_list_elem_callable_abi": getattr(addr, "dict_value_list_elem_callable_abi", None),
-                    "value_tuple_elem_callable_abis": getattr(addr, "dict_value_tuple_elem_callable_abis", None),
-                    "value_tuple_elem_list_elem_callable_abis": getattr(addr, "dict_value_tuple_elem_list_elem_callable_abis", None),
-                    "value_tuple_elem_tuple_elem_callable_abis": getattr(addr, "dict_value_tuple_elem_tuple_elem_callable_abis", None),
-                    "value_tuple_elem_dict_value_callable_abis": getattr(addr, "dict_value_tuple_elem_dict_value_callable_abis", None),
+                    **self._container_free_callable_metadata(addr, "dict"),
                 }),
             ))
             return
@@ -474,7 +453,7 @@ class AssignmentLoweringMixin:
                 rhs=MirOperand(kind="const", value={
                     "kind": "set",
                     "type": self._canonical_type(typ),
-                    "elem_callable_abi": getattr(addr, "set_elem_callable_abi", None),
+                    **self._container_free_callable_metadata(addr, "set"),
                 }),
             ))
             return

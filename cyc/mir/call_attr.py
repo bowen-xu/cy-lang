@@ -5,11 +5,11 @@ from __future__ import annotations
 from cyc.hir.class_layout import class_base_field_offset, class_linearization
 from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.nodes import *
-from cyc.mir.exception_abi import uses_explicit_exception_state_abi
+from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
 
-class AttributeCallLoweringMixin:
+class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
     """Lower module-qualified calls, methods, container methods, and vref calls."""
 
     def _lower_attr_call_expr(self, expr: HirCall):
@@ -93,7 +93,7 @@ class AttributeCallLoweringMixin:
                 state=explicit_clean_bridge_state,
             )
             return v, expr.resolved_type
-        uses_exception_abi = self._append_exception_abi_args_for_call(
+        uses_explicit_exception_state = self._append_exception_abi_args_for_call(
             expr.resolved_func,
             callee_name,
             lowered_args,
@@ -103,10 +103,10 @@ class AttributeCallLoweringMixin:
             args=lowered_args,
             dest=v,
             return_type=expr.resolved_type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(expr.resolved_func, uses_exception_abi),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(expr.resolved_func, uses_explicit_exception_state),
         )
-        if uses_exception_abi and not emitted_invoke:
-            self._emit_exception_check_after_call()
+        if uses_explicit_exception_state and not emitted_invoke:
+            self._emit_explicit_exception_state_check_after_call()
         return v, expr.resolved_type
 
     def _lower_class_staticmethod_call(self, expr: HirCall):
@@ -169,7 +169,7 @@ class AttributeCallLoweringMixin:
                 state=explicit_clean_bridge_state,
             )
             return v, expr.resolved_type
-        uses_exception_abi = self._append_exception_abi_args_for_call(
+        uses_explicit_exception_state = self._append_exception_abi_args_for_call(
             resolved_method,
             mangled,
             lowered_args,
@@ -179,10 +179,10 @@ class AttributeCallLoweringMixin:
             args=lowered_args,
             dest=v,
             return_type=expr.resolved_type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_method, uses_exception_abi),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_method, uses_explicit_exception_state),
         )
-        if uses_exception_abi and not emitted_invoke:
-            self._emit_exception_check_after_call()
+        if uses_explicit_exception_state and not emitted_invoke:
+            self._emit_explicit_exception_state_check_after_call()
         return v, expr.resolved_type
 
     def _lower_vref_method_call(self, expr: HirCall, obj, method_name: str):
@@ -191,10 +191,7 @@ class AttributeCallLoweringMixin:
         if resolved_method is None:
             raise NotImplementedError(f"unresolved vref method call: {method_name}")
         vref_call_can_use_clean_abi = self._vref_dynamic_call_can_use_clean_abi(expr)
-        current_uses_explicit_abi = (
-            self._current_func is not None
-            and uses_explicit_exception_state_abi(self._current_func)
-        )
+        current_uses_explicit_abi = self._current_function_uses_explicit_exception_state_abi()
         clean_vref_call = vref_call_can_use_clean_abi and not current_uses_explicit_abi
         explicit_clean_vref_bridge = (
             vref_call_can_use_clean_abi
@@ -217,7 +214,7 @@ class AttributeCallLoweringMixin:
             ),
             load_class_value_args=True,
         )
-        uses_exception_abi = self._exc_state is not None and not use_clean_vref_slot
+        uses_explicit_exception_state = self._exc_state is not None and not use_clean_vref_slot
         if use_clean_vref_slot:
             lowered_args = self._materialize_owned_attr_call_args(
                 lowered_args,
@@ -233,7 +230,7 @@ class AttributeCallLoweringMixin:
         }
         if use_clean_vref_slot:
             meta["vref_abi"] = "clean"
-        if uses_exception_abi:
+        if uses_explicit_exception_state:
             meta["exception_state"] = self._exc_state
         v = self._current_func.new_var("vcall")
         v.type = expr.resolved_type
@@ -286,8 +283,8 @@ class AttributeCallLoweringMixin:
             lhs=MirOperand(kind='var', value=obj_var),
             rhs=MirOperand(kind='const', value=meta),
         ))
-        if uses_exception_abi:
-            self._emit_exception_check_after_call()
+        if uses_explicit_exception_state:
+            self._emit_explicit_exception_state_check_after_call()
         return v, expr.resolved_type
 
     def _clean_vref_call_may_unwind_for_function_cleanup(self, clean_vref_call: bool) -> bool:
@@ -376,12 +373,15 @@ class AttributeCallLoweringMixin:
         obj_type = self._canonical_type(obj.resolved_type)
         if isinstance(obj_type, HirListType) and method_name == 'append':
             obj_var, _ = self._lower_expr(obj)
-            elem_callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
-            elem_tuple_elem_callable_abis = getattr(obj_var, "list_elem_tuple_elem_callable_abis", None)
+            list_callable_storage_abi = getattr(obj_var, "callable_storage_abi", None)
+            elem_metadata = self._project_list_element_callable_metadata(obj_var, list_callable_storage_abi)
             value_var, _ = self._lower_expr_with_callable_abi_context(
                 expr.args[0],
                 expected_type=obj_type.inner,
-                allow_clean_callable=elem_callable_abi == "clean" or elem_tuple_elem_callable_abis is not None,
+                allow_clean_callable=(
+                    any(value is not None for value in elem_metadata.values())
+                    or self._type_can_use_clean_callable_storage_context(obj_type.inner)
+                ),
             )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_APPEND,
@@ -389,8 +389,8 @@ class AttributeCallLoweringMixin:
                 rhs=MirOperand(kind='const', value={
                     "elem_type": obj_type.inner,
                     "value": value_var,
-                    "elem_callable_abi": elem_callable_abi,
-                    "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
+                    "callable_storage_abi": list_callable_storage_abi,
+                    **elem_metadata,
                 }),
             ))
             v = self._current_func.new_var("list_append")
@@ -399,11 +399,15 @@ class AttributeCallLoweringMixin:
 
         if isinstance(obj_type, HirSetType) and method_name == 'add':
             obj_var, _ = self._lower_expr(obj)
-            elem_callable_abi = getattr(obj_var, "set_elem_callable_abi", None)
+            set_callable_storage_abi = getattr(obj_var, "callable_storage_abi", None)
+            elem_metadata = self._project_set_element_callable_metadata(obj_var, set_callable_storage_abi)
             value_var, _ = self._lower_expr_with_callable_abi_context(
                 expr.args[0],
                 expected_type=obj_type.inner,
-                allow_clean_callable=elem_callable_abi == "clean",
+                allow_clean_callable=(
+                    elem_metadata["elem_callable_abi"] == "clean"
+                    or self._type_can_use_clean_callable_storage_context(obj_type.inner)
+                ),
             )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.SET_ADD,
@@ -411,7 +415,8 @@ class AttributeCallLoweringMixin:
                 rhs=MirOperand(kind='const', value={
                     "elem_type": obj_type.inner,
                     "value": value_var,
-                    "elem_callable_abi": elem_callable_abi,
+                    "callable_storage_abi": set_callable_storage_abi,
+                    **elem_metadata,
                 }),
             ))
             v = self._current_func.new_var("set_add")
@@ -420,10 +425,10 @@ class AttributeCallLoweringMixin:
 
         if isinstance(obj_type, (HirDictType, HirSetType)) and method_name == 'remove':
             obj_var, _ = self._lower_expr(obj)
-            key_var, _ = self._lower_expr(expr.args[0])
             v = self._current_func.new_var("remove")
             v.type = expr.resolved_type
             if isinstance(obj_type, HirDictType):
+                key_var, _ = self._lower_expr(expr.args[0])
                 opcode = Opcode.DICT_REMOVE
                 meta = {
                     "key_type": obj_type.key,
@@ -432,8 +437,18 @@ class AttributeCallLoweringMixin:
                     "value_callable_abi": getattr(obj_var, "dict_value_callable_abi", None),
                 }
             else:
+                key_var, _ = self._lower_expr_with_callable_abi_context(
+                    expr.args[0],
+                    expected_type=obj_type.inner,
+                    allow_clean_callable=self._type_can_use_clean_callable_storage_context(obj_type.inner),
+                )
                 opcode = Opcode.SET_REMOVE
-                meta = {"elem_type": obj_type.inner, "value": key_var}
+                meta = {
+                    "elem_type": obj_type.inner,
+                    "value": key_var,
+                    "callable_storage_abi": getattr(obj_var, "callable_storage_abi", None),
+                    **self._project_set_element_callable_metadata(obj_var),
+                }
             self._current_block.instructions.append(MirInstr(
                 opcode=opcode,
                 dest=v,
@@ -518,7 +533,7 @@ class AttributeCallLoweringMixin:
                 state=explicit_clean_bridge_state,
             )
             return v, expr.resolved_type
-        uses_exception_abi = self._append_exception_abi_args_for_call(
+        uses_explicit_exception_state = self._append_exception_abi_args_for_call(
             resolved_method,
             mangled,
             lowered_args,
@@ -528,10 +543,10 @@ class AttributeCallLoweringMixin:
             args=lowered_args,
             dest=v,
             return_type=expr.resolved_type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_method, uses_exception_abi),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_method, uses_explicit_exception_state),
         )
-        if uses_exception_abi and not emitted_invoke:
-            self._emit_exception_check_after_call()
+        if uses_explicit_exception_state and not emitted_invoke:
+            self._emit_explicit_exception_state_check_after_call()
         return v, expr.resolved_type
 
     def _owner_class_name_for_resolved_method(self, receiver_cls_name: str, method: HirFunction | None) -> str | None:
@@ -652,62 +667,11 @@ class AttributeCallLoweringMixin:
 
     def _mark_attr_call_callable_return_abi(self, result, resolved_func) -> None:
         result_type = self._canonical_type(getattr(result, "type", None))
-        if not isinstance(resolved_func, HirFunction):
-            return
-        if isinstance(result_type, HirFuncType):
-            result._callable_env_owned = True
-            if self._function_returns_clean_callable_value(resolved_func):
-                result.callable_abi = "clean"
-            return
-        if isinstance(result_type, HirListType):
-            result._list_owned = True
-            if self._function_returns_clean_callable_list_value(resolved_func):
-                if isinstance(self._canonical_type(result_type.inner), HirFuncType):
-                    result.list_elem_callable_abi = "clean"
-                result.list_elem_list_elem_callable_abi = self._list_elem_list_elem_callable_abi_for_clean_signature(
-                    result_type
-                )
-                result.list_elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(
-                    result_type
-                )
-                if isinstance(self._canonical_type(result_type.inner), HirDictType):
-                    result.list_elem_dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(
-                        result_type.inner
-                    )
-                result.list_elem_dict_value_list_elem_callable_abi = self._list_elem_dict_value_callable_abi_for_clean_signature(
-                    result_type
-                )
-                result.list_elem_dict_value_tuple_elem_callable_abis = self._list_elem_dict_tuple_callable_abis_for_clean_signature(
-                    result_type
-                )
-            return
-        if isinstance(result_type, HirDictType):
-            result._dict_owned = True
-            if self._function_returns_clean_callable_dict_value(resolved_func):
-                result.dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(result_type)
-                result.dict_value_list_elem_callable_abi = self._dict_value_list_elem_callable_abi_for_clean_signature(
-                    result_type
-                )
-                result.dict_value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(
-                    result_type
-                )
-            return
-        if isinstance(result_type, HirSetType):
-            result._set_owned = True
-            if self._function_returns_clean_callable_set_value(resolved_func):
-                result.set_elem_callable_abi = "clean"
-            return
-        if isinstance(result_type, HirTupleType):
-            result.tuple_elem_callable_abis = (
-                self._tuple_type_callable_abis_for_clean_signature(result_type)
-                if self._function_returns_clean_callable_tuple_value(resolved_func)
-                else None
-            )
-            if self._tuple_needs_cleanup(result_type):
-                result._tuple_env_owned = True
-            return
-        if self._tuple_needs_cleanup(result_type):
-            result._tuple_env_owned = True
+        self._mark_callable_result_storage_abi_from_function(
+            result,
+            result_type,
+            resolved_func,
+        )
 
     def _method_binds_receiver(self, method) -> bool:
         return method is None or not decorators_mark_staticmethod(getattr(method, "decorator_calls", []))

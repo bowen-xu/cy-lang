@@ -91,9 +91,13 @@ class VariableLoweringMixin:
         tuple_iter_callable_abis = self._tuple_iterator_decl_callable_abis(decl, decl_type)
         if tuple_iter_callable_abis is not None:
             alloc_var.tuple_elem_callable_abis = tuple_iter_callable_abis
+        force_legacy_callable_storage = (
+            isinstance(self._canonical_type(decl_type), HirFuncType)
+            and self._callable_decl_has_later_legacy_redefinition(decl)
+        )
         if isinstance(self._canonical_type(decl_type), HirFuncType):
             initializer_target = getattr(decl.initializer, "resolved_def", None) if decl.initializer is not None else None
-            if self._callable_target_can_use_clean_abi(initializer_target):
+            if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(initializer_target):
                 alloc_var.callable_abi = "clean"
         mf.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(
@@ -118,7 +122,13 @@ class VariableLoweringMixin:
                 else:
                     val, val_type = self._lower_expr(decl.initializer)
             else:
-                if (
+                if force_legacy_callable_storage:
+                    val, val_type = self._lower_expr_with_callable_abi_context(
+                        decl.initializer,
+                        expected_type=decl_type,
+                        allow_clean_callable=False,
+                    )
+                elif (
                     getattr(alloc_var, "tuple_elem_callable_abis", None) is not None
                     or self._type_is_top_level_callable_list(decl_type)
                     or self._type_is_top_level_callable_dict_value(decl_type)
@@ -146,41 +156,7 @@ class VariableLoweringMixin:
                 and getattr(val, "callable_abi", None) == "clean"
             ):
                 alloc_var.callable_abi = "clean"
-            alloc_var.list_elem_callable_abi = getattr(val, "list_elem_callable_abi", None)
-            alloc_var.list_elem_list_elem_callable_abi = getattr(val, "list_elem_list_elem_callable_abi", None)
-            alloc_var.list_elem_tuple_elem_callable_abis = getattr(val, "list_elem_tuple_elem_callable_abis", None)
-            alloc_var.list_elem_tuple_elem_list_elem_callable_abis = getattr(val, "list_elem_tuple_elem_list_elem_callable_abis", None)
-            alloc_var.list_elem_tuple_elem_tuple_elem_callable_abis = getattr(val, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
-            alloc_var.list_elem_tuple_elem_dict_value_callable_abis = getattr(val, "list_elem_tuple_elem_dict_value_callable_abis", None)
-            alloc_var.list_elem_dict_value_callable_abi = getattr(val, "list_elem_dict_value_callable_abi", None)
-            alloc_var.list_elem_dict_value_list_elem_callable_abi = getattr(val, "list_elem_dict_value_list_elem_callable_abi", None)
-            alloc_var.list_elem_dict_value_tuple_elem_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_callable_abis", None)
-            alloc_var.list_elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
-            alloc_var.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
-            alloc_var.list_elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(val, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
-            alloc_var.set_elem_callable_abi = getattr(val, "set_elem_callable_abi", None)
-            alloc_var.dict_value_callable_abi = getattr(val, "dict_value_callable_abi", None)
-            alloc_var.dict_value_list_elem_callable_abi = getattr(val, "dict_value_list_elem_callable_abi", None)
-            alloc_var.dict_value_tuple_elem_callable_abis = getattr(val, "dict_value_tuple_elem_callable_abis", None)
-            alloc_var.dict_value_tuple_elem_list_elem_callable_abis = getattr(val, "dict_value_tuple_elem_list_elem_callable_abis", None)
-            alloc_var.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(val, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
-            alloc_var.dict_value_tuple_elem_dict_value_callable_abis = getattr(val, "dict_value_tuple_elem_dict_value_callable_abis", None)
-            alloc_var.tuple_elem_callable_abis = (
-                getattr(val, "tuple_elem_callable_abis", None)
-                or alloc_var.tuple_elem_callable_abis
-            )
-            alloc_var.tuple_elem_list_elem_callable_abis = (
-                getattr(val, "tuple_elem_list_elem_callable_abis", None)
-                or getattr(alloc_var, "tuple_elem_list_elem_callable_abis", None)
-            )
-            alloc_var.tuple_elem_tuple_elem_callable_abis = (
-                getattr(val, "tuple_elem_tuple_elem_callable_abis", None)
-                or getattr(alloc_var, "tuple_elem_tuple_elem_callable_abis", None)
-            )
-            alloc_var.tuple_elem_dict_value_callable_abis = (
-                getattr(val, "tuple_elem_dict_value_callable_abis", None)
-                or getattr(alloc_var, "tuple_elem_dict_value_callable_abis", None)
-            )
+            self._copy_callable_storage_abi_preserving_existing(alloc_var, val)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind='var', value=val),
@@ -193,6 +169,64 @@ class VariableLoweringMixin:
             self._register_owned_iterator(decl.name, decl_type)
             self._register_owned_dict_view(decl.name, decl_type)
             self._register_owned_type_object_result(decl.name, decl_type)
+
+    def _callable_decl_has_later_legacy_redefinition(
+        self,
+        decl: HirVarDecl,
+        current_func: HirFunction | None = None,
+    ) -> bool:
+        if getattr(decl, "_is_redefinition", False):
+            return False
+        current_func = current_func or getattr(self, "_current_hir_func", None)
+        if not isinstance(current_func, HirFunction):
+            return False
+        seen_decl = False
+        for stmt in self._walk_statements(getattr(current_func, "body", [])):
+            if stmt is decl:
+                seen_decl = True
+                continue
+            if not seen_decl:
+                continue
+            if (
+                isinstance(stmt, HirVarDecl)
+                and getattr(stmt, "_is_redefinition", False)
+                and stmt.name == decl.name
+                and self._expr_is_legacy_callable_bridge_source(stmt.initializer)
+            ):
+                return True
+            if (
+                isinstance(stmt, HirAssign)
+                and isinstance(stmt.target, HirNameRef)
+                and stmt.target.name == decl.name
+                and self._expr_is_legacy_callable_bridge_source(stmt.value)
+            ):
+                return True
+        return False
+
+    def _callable_param_has_later_legacy_redefinition(
+        self,
+        param: HirParam,
+        current_func: HirFunction | None = None,
+    ) -> bool:
+        current_func = current_func or getattr(self, "_current_hir_func", None)
+        if not isinstance(current_func, HirFunction):
+            return False
+        for stmt in self._walk_statements(getattr(current_func, "body", [])):
+            if (
+                isinstance(stmt, HirVarDecl)
+                and getattr(stmt, "_is_redefinition", False)
+                and stmt.name == param.name
+                and self._expr_is_legacy_callable_bridge_source(stmt.initializer)
+            ):
+                return True
+            if (
+                isinstance(stmt, HirAssign)
+                and isinstance(stmt.target, HirNameRef)
+                and stmt.target.name == param.name
+                and self._expr_is_legacy_callable_bridge_source(stmt.value)
+            ):
+                return True
+        return False
 
     def _tuple_iterator_decl_callable_abis(self, decl: HirVarDecl, decl_type) -> tuple[str | None, ...] | None:
         iterator_type = self._canonical_type(decl_type)
@@ -258,7 +292,8 @@ class VariableLoweringMixin:
     def _lower_runtime_function_alias_decl(self, decl: HirVarDecl) -> None:
         decl_type = decl.resolved_type
         alloc_var = MirVar(name=f"%{decl.name}_addr", type=decl_type)
-        if self._callable_target_can_use_clean_abi(decl._function_alias):
+        force_legacy_callable_storage = self._callable_decl_has_later_legacy_redefinition(decl)
+        if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(decl._function_alias):
             alloc_var.callable_abi = "clean"
         self._current_func.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
@@ -267,7 +302,7 @@ class VariableLoweringMixin:
         target = decl._function_alias
         value = self._current_func.new_var("function_ptr")
         value.type = decl_type
-        if self._callable_target_can_use_clean_abi(target):
+        if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(target):
             value.callable_abi = "clean"
         captured_args = []
         if getattr(target, "captured_vars", None):

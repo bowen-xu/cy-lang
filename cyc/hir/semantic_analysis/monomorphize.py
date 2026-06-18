@@ -194,6 +194,8 @@ class Monomorphizer:
         instance.params = copy.deepcopy(fixed_prefix) + generated_params
         instance.generic_params = []
         instance.is_template = False
+        instance._varargs_instance = True
+        instance._varargs_template = func
         instance.body = self._rewrite_varargs_body(instance.body, vararg_name, generated_params, post_defaults, func.name)
         for stmt in instance.body:
             self._clear_inferred(stmt)

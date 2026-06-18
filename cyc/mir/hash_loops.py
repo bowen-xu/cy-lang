@@ -78,11 +78,18 @@ class HashLoopLoweringMixin:
     def _lower_hash_index_loop(self, stmt: HirFor, collection_var: MirVar, value_type: HirType, target_specs: list[tuple[str, HirType, str]], len_opcode: Opcode, addr_opcode: Opcode, addr_meta_key: str, value_prefix: str):
         mf = self._current_func
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        value_callable_abi = (
-            getattr(collection_var, "set_elem_callable_abi", None)
+        collection_callable_storage_abi = (
+            getattr(collection_var, "callable_storage_abi", None)
             if addr_opcode == Opcode.SET_ELEM_ADDR
             else None
         )
+        elem_metadata = (
+            self._project_set_element_callable_metadata(collection_var, collection_callable_storage_abi)
+            if addr_opcode == Opcode.SET_ELEM_ADDR
+            else {}
+        )
+        value_callable_abi = elem_metadata.get("elem_callable_abi")
+        value_callable_storage_abi = self._callable_storage_child_abi(collection_callable_storage_abi, "set")
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
@@ -90,10 +97,15 @@ class HashLoopLoweringMixin:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
             if (
                 source == "value"
-                and value_callable_abi == "clean"
-                and isinstance(self._canonical_type(target_type), HirFuncType)
+                and (
+                    (value_callable_abi == "clean" and isinstance(self._canonical_type(target_type), HirFuncType))
+                    or value_callable_storage_abi is not None
+                )
             ):
-                alloc.callable_abi = "clean"
+                if value_callable_abi == "clean" and isinstance(self._canonical_type(target_type), HirFuncType):
+                    alloc.callable_abi = "clean"
+                alloc.callable_storage_abi = value_callable_storage_abi
+                self._apply_list_element_callable_metadata(alloc, target_type, **elem_metadata)
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
 
@@ -159,12 +171,16 @@ class HashLoopLoweringMixin:
         value_addr = mf.new_var(f"{value_prefix}_iter_addr")
         value_addr.type = value_type
         value_addr.callable_abi = value_callable_abi
+        value_addr.callable_storage_abi = value_callable_storage_abi
+        if addr_opcode == Opcode.SET_ELEM_ADDR:
+            self._apply_list_element_callable_metadata(value_addr, value_type, **elem_metadata)
         addr_meta = {
             addr_meta_key: value_type,
             "index": idx_val,
         }
-        if value_callable_abi is not None:
-            addr_meta["elem_callable_abi"] = value_callable_abi
+        if collection_callable_storage_abi is not None:
+            addr_meta["callable_storage_abi"] = collection_callable_storage_abi
+            addr_meta.update(elem_metadata)
         self._current_block.instructions.append(MirInstr(
             opcode=addr_opcode,
             dest=value_addr,
@@ -174,6 +190,9 @@ class HashLoopLoweringMixin:
         value_var = mf.new_var(f"{value_prefix}_iter_value")
         value_var.type = value_type
         value_var.callable_abi = value_callable_abi
+        value_var.callable_storage_abi = value_callable_storage_abi
+        if addr_opcode == Opcode.SET_ELEM_ADDR:
+            self._apply_list_element_callable_metadata(value_var, value_type, **elem_metadata)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=value_var,

@@ -6,6 +6,7 @@ import llvmlite.ir as ll
 
 from cyc.codegen.vref_wrappers import VrefWrapperCodegenMixin
 from cyc.hir.nodes import HirFuncType, HirTupleType
+from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirOperand, MirVar
 from cyc.vref_abi import (
     INTERFACE_ABI_MANIFEST_COUNT_SYMBOL,
@@ -818,9 +819,14 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         if callable_abi == "clean" and isinstance(hir_type, HirFuncType):
             return self._llvm_callable_type_for_abi(hir_type, clean=True)
         if callable_abi == "clean" and isinstance(hir_type, HirTupleType):
+            storage_abi = clean_callable_storage_abi_for_type(hir_type)
             elem_abis = self._type_object_tuple_callable_abis_for_clean_signature(hir_type)
-            if elem_abis is not None:
-                return self._llvm_tuple_type_for_abi(hir_type, elem_callable_abis=elem_abis)
+            if elem_abis is not None or (storage_abi is not None and storage_abi.kind == "tuple"):
+                return self._llvm_tuple_type_for_abi(
+                    hir_type,
+                    callable_storage_abi=storage_abi if storage_abi is not None and storage_abi.kind == "tuple" else None,
+                    elem_callable_abis=elem_abis,
+                )
         return self._llvm_param_type(hir_type)
 
     def _type_object_tuple_callable_abis_for_clean_signature(

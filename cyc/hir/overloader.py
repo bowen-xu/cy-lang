@@ -118,15 +118,39 @@ def _match_specificity(
     score = 0
     for param, arg_expr in zip(positional_params, arg_exprs or []):
         annotation = getattr(param, "_surface_type_annotation", None) or param.type_annotation
+        score += _type_annotation_specificity(annotation, getattr(arg_expr, "resolved_type", None), resolve_type=resolve_type)
         if isinstance(resolve_type(annotation), HirIListType) and isinstance(arg_expr, HirListLiteral):
             score += 1
     kwarg_exprs = kwarg_exprs or {}
     for param in positional_params[len(arg_exprs or []):]:
         arg_expr = kwarg_exprs.get(param.name)
         annotation = getattr(param, "_surface_type_annotation", None) or param.type_annotation
+        score += _type_annotation_specificity(annotation, getattr(arg_expr, "resolved_type", None), resolve_type=resolve_type)
         if isinstance(resolve_type(annotation), HirIListType) and isinstance(arg_expr, HirListLiteral):
             score += 1
     return score
+
+
+def _type_annotation_specificity(
+    annotation: HirType | None,
+    arg_type: HirType | None,
+    *,
+    resolve_type: TypeResolver,
+) -> int:
+    if annotation is None or arg_type is None:
+        return 0
+    try:
+        resolved_annotation = resolve_type(annotation)
+        resolved_arg = resolve_type(arg_type)
+        if (
+            isinstance(resolved_annotation, HirPrimitiveType)
+            and isinstance(resolved_arg, HirPrimitiveType)
+            and resolved_annotation.kind == resolved_arg.kind
+        ):
+            return 10
+    except Exception:
+        return 0
+    return 0
 
 
 def _matches_type_annotation(

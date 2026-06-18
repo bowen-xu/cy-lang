@@ -114,7 +114,7 @@ class VariableInferenceMixin:
             decl.initializer = self._coerce_storage_value(decl.initializer, decl_type)
             inferred = decl.initializer.resolved_type
             self._check_function_value_runtime_escape(decl.type_annotation, decl.initializer)
-            self._check_assignable(decl.type_annotation, inferred)
+            self._check_explicit_numeric_conversion_assignable(decl.type_annotation, inferred)
             self._pin_container_literal_type(decl, decl_type)
         decl.resolved_type = decl.type_annotation or inferred
         self._resolve_class_assign_initializer(decl)

@@ -1,9 +1,8 @@
 """MIR-level exception ABI helpers.
 
-The current compiler still lowers exceptions through function-local slots. This
-module names that state explicitly so cross-function propagation can evolve
-toward a hidden exception-state parameter without spreading ad-hoc flag/type
-pairs through lowering code.
+Zero-cost exception handling is the target default. This module keeps the
+migration-period explicit state layout centralized for legacy shims and
+unsupported boundaries, so those paths stay searchable and removable.
 """
 
 from __future__ import annotations
@@ -13,7 +12,7 @@ from enum import Enum
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import HirFunction, HirPrimitiveType, HirRefType, HirType, HirUnresolvedType, HirUrefType, PrimitiveKind
-from cyc.mir.ir import MirVar, Opcode
+from cyc.mir.ir import MirVar
 
 
 EXC_STATE_PARAM = "__cy_exc_state"
@@ -31,7 +30,7 @@ class ExceptionLoweringMode(Enum):
 
 
 # The target ABI is zero-cost by default. Lowering code must explicitly choose
-# EXPLICIT_STATE only for legacy compatibility shims or unsupported boundaries.
+# the legacy explicit-state mode only for compatibility shims or unsupported boundaries.
 DEFAULT_EXCEPTION_LOWERING_MODE = ExceptionLoweringMode.ZERO_COST
 
 
@@ -137,7 +136,7 @@ class ExceptionBindingStateSlots:
 
 
 @dataclass(frozen=True)
-class ExceptionStateValues:
+class ExceptionObjectValues:
     """Runtime values representing one active exception in the current ABI."""
 
     type_id: int | MirVar
@@ -146,14 +145,14 @@ class ExceptionStateValues:
     payload_class_name: str | None = None
 
 
-def exception_state_values(
+def exception_object_values(
     *,
     type_id: int | MirVar,
     message: MirVar | None,
     payload: MirVar | None,
     payload_class_name: str | None = None,
-) -> ExceptionStateValues:
-    return ExceptionStateValues(
+) -> ExceptionObjectValues:
+    return ExceptionObjectValues(
         type_id=type_id,
         message=message,
         payload=payload,
@@ -161,11 +160,11 @@ def exception_state_values(
     )
 
 
-def exception_state_value_field(values: ExceptionStateValues, field_name: str) -> int | MirVar | None:
+def exception_object_value_field(values: ExceptionObjectValues, field_name: str) -> int | MirVar | None:
     if field_name == "payload_class_name":
         return values.payload_class_name
     if exception_object_field(field_name) is None:
-        raise KeyError(f"Unknown ExceptionStateValues field {field_name}")
+        raise KeyError(f"Unknown exception object values field {field_name}")
     if field_name == "type_id":
         return values.type_id
     if field_name == "message":
@@ -253,7 +252,7 @@ def exception_object_slot(slots: ExceptionObjectSlots, field_name: str) -> MirVa
 def exception_state_value_slot(state: ExceptionStateSlots, field_name: str) -> MirVar:
     slot = exception_object_slot(exception_state_object_slots(state), field_name)
     if slot is None or field_name == "object":
-        raise KeyError(f"Unknown ExceptionState value field {field_name}")
+        raise KeyError(f"Unknown exception state value field {field_name}")
     return slot
 
 
@@ -380,19 +379,6 @@ def append_hidden_exception_params(params: list[MirVar], hidden: HiddenException
     params.append(hidden.param)
 
 
-def is_hidden_exception_param_set(params: list[MirVar]) -> bool:
-    if not params:
-        return False
-    return params[-1].name == f"%{EXC_STATE_PARAM}"
-
-
-def exception_state_param_from_hidden_params(params: list[MirVar]) -> HiddenExceptionStateParam:
-    if not is_hidden_exception_param_set(params):
-        raise ValueError("function does not end with hidden exception ABI params")
-    hidden = hidden_exception_param_vars()
-    return HiddenExceptionStateParam(param=params[-1], slots=hidden.slots)
-
-
 def method_public_name(func: HirFunction) -> str:
     source = func.source_name or func.name
     owner = getattr(func, "_owner_class_name", None)
@@ -403,21 +389,25 @@ def method_public_name(func: HirFunction) -> str:
     return source
 
 
-def function_uses_exception_abi(func: HirFunction) -> bool:
+def hir_function_allows_explicit_exception_state_abi(func: HirFunction) -> bool:
     if func.name == "main":
         return False
     return True
 
 
-def function_uses_explicit_exception_abi_without_zero_cost_support(
+def function_requires_explicit_exception_state_fallback(
     func,
     supports_zero_cost,
 ) -> bool:
     return (
         isinstance(func, HirFunction)
-        and function_uses_exception_abi(func)
+        and hir_function_allows_explicit_exception_state_abi(func)
         and not supports_zero_cost(func)
     )
+
+
+def exception_lowering_mode_for_zero_cost_support(supports_zero_cost: bool) -> ExceptionLoweringMode:
+    return ExceptionLoweringMode.ZERO_COST if supports_zero_cost else ExceptionLoweringMode.EXPLICIT_STATE
 
 
 def function_exception_lowering_mode(
@@ -431,12 +421,12 @@ def function_exception_lowering_mode(
     forced_explicit_names = forced_explicit_names or frozenset()
     if lowered_name is not None and lowered_name in forced_explicit_names:
         return ExceptionLoweringMode.EXPLICIT_STATE
-    if isinstance(func, HirFunction) and supports_zero_cost(func):
-        return ExceptionLoweringMode.ZERO_COST
-    return ExceptionLoweringMode.EXPLICIT_STATE
+    return exception_lowering_mode_for_zero_cost_support(
+        isinstance(func, HirFunction) and supports_zero_cost(func)
+    )
 
 
-def method_uses_exception_abi(func: HirFunction) -> bool:
+def hir_method_allows_explicit_exception_state_abi(func: HirFunction) -> bool:
     return method_public_name(func) not in EXCLUDED_METHOD_NAMES
 
 
@@ -449,15 +439,31 @@ def hir_function_uses_explicit_exception_abi_for_mode(
     if mode == ExceptionLoweringMode.ZERO_COST:
         return False
     if is_method:
-        return method_uses_exception_abi(func)
-    return function_uses_exception_abi(func)
+        return hir_method_allows_explicit_exception_state_abi(func)
+    return hir_function_allows_explicit_exception_state_abi(func)
+
+
+def set_explicit_exception_state_abi_marker(
+    mir_func,
+    hir_func: HirFunction,
+    mode: ExceptionLoweringMode,
+    *,
+    is_method: bool,
+) -> None:
+    """Set the migration-period explicit-state ABI marker on a MIR function."""
+
+    mir_func.uses_explicit_exception_state_abi = hir_function_uses_explicit_exception_abi_for_mode(
+        hir_func,
+        mode,
+        is_method=is_method,
+    )
 
 
 def uses_explicit_exception_state_abi(func) -> bool:
     mode = getattr(func, "exception_lowering_mode", DEFAULT_EXCEPTION_LOWERING_MODE)
     if mode is None:
         mode = DEFAULT_EXCEPTION_LOWERING_MODE
-    return mode == ExceptionLoweringMode.EXPLICIT_STATE and bool(getattr(func, "uses_exception_abi", False))
+    return mode == ExceptionLoweringMode.EXPLICIT_STATE and bool(getattr(func, "uses_explicit_exception_state_abi", False))
 
 
 def append_exception_state_args(args: list[MirVar], state: ExceptionStateSlots | None) -> bool:
@@ -470,20 +476,8 @@ def append_exception_state_args(args: list[MirVar], state: ExceptionStateSlots |
     return True
 
 
-def patch_exception_abi_calls(functions) -> None:
-    abi_names = {func.name for func in functions if uses_explicit_exception_state_abi(func)}
-    for func in functions:
-        if not uses_explicit_exception_state_abi(func) or not is_hidden_exception_param_set(func.params):
-            continue
-        state = exception_state_param_from_hidden_params(func.params).slots
-        for block in func.blocks.values():
-            for instr in block.instructions:
-                if getattr(instr, "opcode", None) != Opcode.CALL:
-                    continue
-                if instr.lhs is None or instr.lhs.kind != "const":
-                    continue
-                callee = instr.lhs.value if instr.lhs else None
-                if callee not in abi_names:
-                    continue
-                args = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, list) else []
-                append_exception_state_args(args, state)
+def legacy_exception_state_arg_slots(state) -> list[MirVar] | None:
+    """Return MIR argument slots for the migration-period explicit state, if present."""
+    if not isinstance(state, ExceptionStateSlots):
+        return None
+    return state.as_arg_list()

@@ -21,12 +21,39 @@ class Purity(str, Enum):
     READNONE = "readnone"
 
 
+INLINE_PRIMITIVE_BINARY_METHODS: dict[str, str] = {
+    "__add__": "add",
+    "__sub__": "sub",
+    "__mul__": "mul",
+    "__truncdiv__": "truncdiv",
+    "__div__": "div",
+    "__mod__": "mod",
+    "__and__": "and",
+    "__or__": "or",
+    "__xor__": "xor",
+    "__lshift__": "shl",
+    "__rshift__": "shr",
+    "__eq__": "eq",
+    "__ne__": "ne",
+    "__lt__": "lt",
+    "__le__": "le",
+    "__gt__": "gt",
+    "__ge__": "ge",
+}
+
+INLINE_PRIMITIVE_UNARY_METHODS: dict[str, str] = {
+    "__pos__": "pos",
+    "__neg__": "neg",
+    "__invert__": "invert",
+}
+
+
 @dataclass(frozen=True)
 class GroundedFunction:
     """
-    所有需要在编译Cy代码时直接使用的C函数都应该使用GroundedFunction进行声明，并且在support目录下提供相应的C实现。
-    这些函数可以是对底层系统调用、内存管理、字符串处理等功能的封装，供Cy代码调用。
-    编译器在编译过程中会根据需要将这些函数内联到生成的LLVM IR中，以实现对底层功能的访问。
+    Grounded functions describe native-facing symbols known to the compiler.
+    Runtime functions have a C/C++ support source; inline primitives are emitted
+    as internal LLVM bodies and must not rely on a support fallback.
     """
 
     name: str
@@ -42,6 +69,22 @@ class GroundedFunction:
     def __post_init__(self):
         if isinstance(self.params, str):
             object.__setattr__(self, "params", (self.params,))
+
+
+def inline_primitive_opcode(grounded: GroundedFunction) -> str | None:
+    if grounded.kind != GroundedFunctionKind.INLINE_PRIMITIVE:
+        return None
+    if grounded.inline_policy != InlinePolicy.ALWAYS:
+        return None
+    if len(grounded.params) == 1:
+        return INLINE_PRIMITIVE_UNARY_METHODS.get(grounded.name)
+    if len(grounded.params) == 2:
+        return INLINE_PRIMITIVE_BINARY_METHODS.get(grounded.name)
+    return None
+
+
+def is_supported_inline_primitive(grounded: GroundedFunction) -> bool:
+    return inline_primitive_opcode(grounded) is not None
 
 
 @dataclass(frozen=True)

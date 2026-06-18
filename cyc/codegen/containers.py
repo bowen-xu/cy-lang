@@ -6,6 +6,7 @@ from cyc.codegen.container_dict import DictContainerCodegenMixin
 from cyc.codegen.container_list import ListContainerCodegenMixin
 from cyc.codegen.container_set import SetContainerCodegenMixin
 from cyc.codegen.container_utils import ContainerRuntimeUtilsMixin
+from cyc.codegen.callable_storage_meta import with_legacy_callable_storage_fields
 from cyc.mir.ir import Opcode
 
 
@@ -29,6 +30,7 @@ class ContainerCodegenMixin(
             return False
 
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        meta = with_legacy_callable_storage_fields(meta)
         if instr.opcode == Opcode.CONTAINER_FREE:
             self._emit_container_free(instr.lhs, meta)
             return True

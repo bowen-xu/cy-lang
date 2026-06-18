@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType
+from cyc.codegen.callable_storage_meta import child_callable_storage_abi
+from cyc.codegen.callable_storage_meta import bind_list_element_metadata_from_meta
+from cyc.codegen.callable_storage_meta import bind_list_metadata_from_meta
+from cyc.codegen.callable_storage_meta import list_element_callable_storage_abi
+from cyc.codegen.callable_storage_meta import with_legacy_callable_storage_fields
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirVariantType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, Opcode
 
 
@@ -26,6 +32,8 @@ class ListContainerCodegenMixin:
         if instr.opcode not in self._LIST_CONTAINER_OPS:
             return False
 
+        meta = with_legacy_callable_storage_fields(meta)
+
         if instr.opcode == Opcode.LIST_NEW:
             elem_type = meta.get("elem_type")
             elem_callable_clean = meta.get("elem_callable_abi") == "clean"
@@ -40,8 +48,10 @@ class ListContainerCodegenMixin:
             elem_dict_value_tuple_elem_list_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
             elem_dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
             elem_dict_value_tuple_elem_dict_value_callable_abis = meta.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+            elem_storage_abi = list_element_callable_storage_abi(meta)
             llvm_elem_type = self._llvm_list_elem_type(
                 elem_type,
+                callable_storage_abi=elem_storage_abi,
                 clean_callable=elem_callable_clean,
                 tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
                 tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
@@ -58,6 +68,7 @@ class ListContainerCodegenMixin:
                     value,
                     elem_type,
                     value_var,
+                    callable_storage_abi=elem_storage_abi,
                     clean_callable=elem_callable_clean,
                     list_elem_callable_abi=elem_list_elem_callable_abi,
                     tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
@@ -84,6 +95,7 @@ class ListContainerCodegenMixin:
                 source,
                 list_type,
                 "list_copy",
+                callable_storage_abi=list_element_callable_storage_abi(meta),
                 elem_callable_abi=meta.get("elem_callable_abi"),
                 elem_list_elem_callable_abi=meta.get("elem_list_elem_callable_abi"),
                 elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
@@ -119,8 +131,10 @@ class ListContainerCodegenMixin:
             elem_dict_value_tuple_elem_list_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
             elem_dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
             elem_dict_value_tuple_elem_dict_value_callable_abis = meta.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+            elem_storage_abi = list_element_callable_storage_abi(meta)
             llvm_elem_type = self._llvm_list_elem_type(
                 elem_type,
+                callable_storage_abi=elem_storage_abi,
                 clean_callable=elem_callable_clean,
                 tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
                 tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
@@ -129,6 +143,7 @@ class ListContainerCodegenMixin:
                 value,
                 elem_type,
                 value_var,
+                callable_storage_abi=elem_storage_abi,
                 clean_callable=elem_callable_clean,
                 list_elem_callable_abi=elem_list_elem_callable_abi,
                 tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
@@ -153,6 +168,7 @@ class ListContainerCodegenMixin:
             elem_ptr_type = ll.PointerType(
                 self._llvm_list_elem_type(
                     meta.get("elem_type"),
+                    callable_storage_abi=list_element_callable_storage_abi(meta),
                     clean_callable=meta.get("elem_callable_abi") == "clean",
                     tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
                     tuple_elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_tuple_elem_callable_abis"),
@@ -182,8 +198,10 @@ class ListContainerCodegenMixin:
             elem_dict_value_tuple_elem_list_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
             elem_dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
             elem_dict_value_tuple_elem_dict_value_callable_abis = meta.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+            elem_storage_abi = list_element_callable_storage_abi(meta)
             llvm_elem_type = self._llvm_list_elem_type(
                 elem_type,
+                callable_storage_abi=elem_storage_abi,
                 clean_callable=elem_callable_clean,
                 tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
                 tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
@@ -205,6 +223,7 @@ class ListContainerCodegenMixin:
                 elem_type,
                 llvm_elem_type,
                 "list_concat_left",
+                callable_storage_abi=elem_storage_abi,
                 clean_callable=elem_callable_clean,
                 list_elem_callable_abi=elem_list_elem_callable_abi,
                 tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
@@ -227,6 +246,7 @@ class ListContainerCodegenMixin:
                 elem_type,
                 llvm_elem_type,
                 "list_concat_right",
+                callable_storage_abi=elem_storage_abi,
                 clean_callable=elem_callable_clean,
                 list_elem_callable_abi=elem_list_elem_callable_abi,
                 tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
@@ -257,6 +277,7 @@ class ListContainerCodegenMixin:
                 result,
                 meta.get("elem_type"),
                 "list_slice_retain",
+                callable_storage_abi=list_element_callable_storage_abi(meta),
                 elem_callable_abi=meta.get("elem_callable_abi"),
                 elem_list_elem_callable_abi=meta.get("elem_list_elem_callable_abi"),
                 elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
@@ -287,6 +308,7 @@ class ListContainerCodegenMixin:
                 self._slice_flag_i1(meta.get("has_start"), "list_slice_set_has_start"),
                 self._slice_flag_i1(meta.get("has_stop"), "list_slice_set_has_stop"),
                 meta.get("elem_type"),
+                callable_storage_abi=list_element_callable_storage_abi(meta),
                 elem_callable_abi=meta.get("elem_callable_abi"),
                 elem_list_elem_callable_abi=meta.get("elem_list_elem_callable_abi"),
                 elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
@@ -310,6 +332,7 @@ class ListContainerCodegenMixin:
                     replacement,
                     meta.get("elem_type"),
                     "list_slice_repl_retain",
+                    callable_storage_abi=list_element_callable_storage_abi(meta),
                     elem_callable_abi=meta.get("elem_callable_abi"),
                     elem_list_elem_callable_abi=meta.get("elem_list_elem_callable_abi"),
                     elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
@@ -340,42 +363,10 @@ class ListContainerCodegenMixin:
         return False
 
     def _bind_list_metadata_from_meta(self, var, meta: dict) -> None:
-        var.list_elem_callable_abi = meta.get("elem_callable_abi")
-        var.list_elem_list_elem_callable_abi = meta.get("elem_list_elem_callable_abi")
-        var.list_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
-        var.list_elem_tuple_elem_list_elem_callable_abis = meta.get("elem_tuple_elem_list_elem_callable_abis")
-        var.list_elem_tuple_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_tuple_elem_callable_abis")
-        var.list_elem_tuple_elem_dict_value_callable_abis = meta.get("elem_tuple_elem_dict_value_callable_abis")
-        var.list_elem_dict_value_callable_abi = meta.get("elem_dict_value_callable_abi")
-        var.list_elem_dict_value_list_elem_callable_abi = meta.get("elem_dict_value_list_elem_callable_abi")
-        var.list_elem_dict_value_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_callable_abis")
-        var.list_elem_dict_value_tuple_elem_list_elem_callable_abis = meta.get(
-            "elem_dict_value_tuple_elem_list_elem_callable_abis"
-        )
-        var.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = meta.get(
-            "elem_dict_value_tuple_elem_tuple_elem_callable_abis"
-        )
-        var.list_elem_dict_value_tuple_elem_dict_value_callable_abis = meta.get(
-            "elem_dict_value_tuple_elem_dict_value_callable_abis"
-        )
+        bind_list_metadata_from_meta(var, meta)
 
     def _bind_list_element_metadata_from_meta(self, var, meta: dict) -> None:
-        var.callable_abi = meta.get("elem_callable_abi")
-        var.list_elem_list_elem_callable_abi = meta.get("elem_list_elem_callable_abi")
-        var.list_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
-        var.list_elem_tuple_elem_list_elem_callable_abis = meta.get("elem_tuple_elem_list_elem_callable_abis")
-        var.list_elem_tuple_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_tuple_elem_callable_abis")
-        var.list_elem_tuple_elem_dict_value_callable_abis = meta.get("elem_tuple_elem_dict_value_callable_abis")
-        var.dict_value_callable_abi = meta.get("elem_dict_value_callable_abi")
-        var.dict_value_list_elem_callable_abi = meta.get("elem_dict_value_list_elem_callable_abi")
-        var.dict_value_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_callable_abis")
-        var.dict_value_tuple_elem_list_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
-        var.dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
-        var.dict_value_tuple_elem_dict_value_callable_abis = meta.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
-        var.tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
-        var.tuple_elem_list_elem_callable_abis = meta.get("elem_tuple_elem_list_elem_callable_abis")
-        var.tuple_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_tuple_elem_callable_abis")
-        var.tuple_elem_dict_value_callable_abis = meta.get("elem_tuple_elem_dict_value_callable_abis")
+        bind_list_element_metadata_from_meta(var, meta)
 
     def _slice_flag_i1(self, value, name: str):
         if isinstance(value, bool):
@@ -398,17 +389,24 @@ class ListContainerCodegenMixin:
         self,
         hir_type,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
     ) -> ll.Type:
-        if clean_callable and isinstance(hir_type, HirFuncType):
+        if isinstance(hir_type, HirFuncType) and (
+            clean_callable
+            or (callable_storage_abi is not None and callable_storage_abi.kind == "callable")
+        ):
             return self._llvm_clean_callable_type(hir_type)
         if isinstance(hir_type, HirTupleType) and (
-            tuple_elem_callable_abis is not None or tuple_elem_tuple_elem_callable_abis is not None
+            tuple_elem_callable_abis is not None
+            or tuple_elem_tuple_elem_callable_abis is not None
+            or (callable_storage_abi is not None and callable_storage_abi.kind == "tuple")
         ):
             return self._llvm_tuple_type_for_abi(
                 hir_type,
+                callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "tuple" else None,
                 elem_callable_abis=tuple_elem_callable_abis,
                 elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
             )
@@ -420,6 +418,7 @@ class ListContainerCodegenMixin:
         hir_type,
         source_var=None,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
         list_elem_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -437,7 +436,12 @@ class ListContainerCodegenMixin:
             if bool(getattr(source_var, "_callable_env_owned", False)):
                 source_var._callable_env_moved = True
                 return value
-            return self._emit_callable_copy_value(value, hir_type, clean=clean_callable)
+            return self._emit_callable_copy_value(
+                value,
+                hir_type,
+                clean=clean_callable
+                or (callable_storage_abi is not None and callable_storage_abi.kind == "callable"),
+            )
         if isinstance(hir_type, HirListType):
             nested_elem_callable_abi = None
             nested_elem_list_elem_callable_abi = None
@@ -469,6 +473,11 @@ class ListContainerCodegenMixin:
                 value,
                 hir_type,
                 source_var,
+                callable_storage_abi=(
+                    child_callable_storage_abi(callable_storage_abi, "list")
+                    if callable_storage_abi is not None
+                    else None
+                ),
                 elem_callable_abi=nested_elem_callable_abi,
                 elem_list_elem_callable_abi=nested_elem_list_elem_callable_abi,
                 elem_tuple_elem_callable_abis=tuple_elem_callable_abis,
@@ -488,6 +497,11 @@ class ListContainerCodegenMixin:
                 value,
                 hir_type,
                 source_var,
+                callable_storage_abi=(
+                    child_callable_storage_abi(callable_storage_abi, "dict_value")
+                    if callable_storage_abi is not None
+                    else None
+                ),
                 value_callable_abi=(
                     dict_value_callable_abi
                     or (list_elem_callable_abi if isinstance(value_type, HirFuncType) else None)
@@ -510,12 +524,29 @@ class ListContainerCodegenMixin:
                 or tuple_elem_dict_value_callable_abis,
             )
         if isinstance(hir_type, HirSetType):
-            return self._retain_set_for_value_boundary(value, hir_type, source_var)
+            return self._retain_set_for_value_boundary(
+                value,
+                hir_type,
+                source_var,
+                callable_storage_abi=(
+                    callable_storage_abi
+                    if callable_storage_abi is not None and callable_storage_abi.kind == "set"
+                    else None
+                ),
+            )
+        if isinstance(hir_type, HirVariantType):
+            return self._retain_variant_for_value_boundary(
+                value,
+                hir_type,
+                source_var,
+                callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "variant" else None,
+            )
         if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_owned_cleanup(hir_type):
             return self._retain_tuple_for_value_boundary(
                 value,
                 hir_type,
                 source_var,
+                callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "tuple" else None,
                 tuple_elem_callable_abis=tuple_elem_callable_abis,
                 tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
                 tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
@@ -538,6 +569,7 @@ class ListContainerCodegenMixin:
         list_type: HirListType,
         source_var=None,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -558,6 +590,10 @@ class ListContainerCodegenMixin:
             list_ptr,
             list_type,
             "list_retain",
+            callable_storage_abi=(
+                callable_storage_abi
+                or child_callable_storage_abi(getattr(source_var, "callable_storage_abi", None), "list")
+            ),
             elem_callable_abi=elem_callable_abi or getattr(source_var, "list_elem_callable_abi", None),
             elem_list_elem_callable_abi=elem_list_elem_callable_abi
             or getattr(source_var, "list_elem_list_elem_callable_abi", None),
@@ -609,6 +645,7 @@ class ListContainerCodegenMixin:
         list_type: HirListType,
         name: str,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         elem_callable_abi: str | None = None,
         elem_list_elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -626,6 +663,7 @@ class ListContainerCodegenMixin:
             list_ptr,
             list_type.inner,
             name,
+            callable_storage_abi=callable_storage_abi,
             elem_callable_abi=elem_callable_abi,
             elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
             elem_tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
@@ -646,6 +684,7 @@ class ListContainerCodegenMixin:
         elem_hir_type,
         name: str,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         elem_callable_abi: str | None = None,
         elem_list_elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -672,11 +711,13 @@ class ListContainerCodegenMixin:
             elem_hir_type,
             self._llvm_list_elem_type(
                 elem_hir_type,
+                callable_storage_abi=callable_storage_abi,
                 clean_callable=elem_callable_clean,
                 tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
                 tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
             ),
             name,
+            callable_storage_abi=callable_storage_abi,
             clean_callable=elem_callable_clean,
             list_elem_callable_abi=elem_list_elem_callable_abi,
             tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
@@ -697,6 +738,7 @@ class ListContainerCodegenMixin:
         elem_hir_type,
         name: str,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         elem_callable_abi: str | None = None,
         elem_list_elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -713,6 +755,7 @@ class ListContainerCodegenMixin:
         elem_callable_clean = elem_callable_abi == "clean"
         elem_type = self._llvm_list_elem_type(
             elem_hir_type,
+            callable_storage_abi=callable_storage_abi,
             clean_callable=elem_callable_clean,
             tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
             tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
@@ -732,6 +775,7 @@ class ListContainerCodegenMixin:
             elem_hir_type,
             elem_type,
             name,
+            callable_storage_abi=callable_storage_abi,
             clean_callable=elem_callable_clean,
             list_elem_callable_abi=elem_list_elem_callable_abi,
             tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
@@ -756,6 +800,7 @@ class ListContainerCodegenMixin:
         elem_type,
         name: str,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
         list_elem_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -789,6 +834,7 @@ class ListContainerCodegenMixin:
         retained = self._retain_value_for_container_boundary(
             elem,
             elem_hir_type,
+            callable_storage_abi=callable_storage_abi,
             clean_callable=clean_callable,
             list_elem_callable_abi=list_elem_callable_abi,
             tuple_elem_callable_abis=tuple_elem_callable_abis,
@@ -819,6 +865,7 @@ class ListContainerCodegenMixin:
         elem_type,
         name: str,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
         list_elem_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -852,6 +899,7 @@ class ListContainerCodegenMixin:
         retained = self._retain_value_for_container_boundary(
             elem,
             elem_hir_type,
+            callable_storage_abi=callable_storage_abi,
             clean_callable=clean_callable,
             list_elem_callable_abi=list_elem_callable_abi,
             tuple_elem_callable_abis=tuple_elem_callable_abis,

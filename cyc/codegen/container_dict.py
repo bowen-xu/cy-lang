@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.codegen.callable_storage_meta import child_callable_storage_abi
+from cyc.codegen.callable_storage_meta import bind_dict_metadata_from_meta
+from cyc.codegen.callable_storage_meta import bind_dict_value_metadata_from_meta
+from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
+from cyc.codegen.callable_storage_meta import with_legacy_callable_storage_fields
 from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirTupleType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, Opcode
 
 
@@ -27,6 +33,8 @@ class DictContainerCodegenMixin:
         if instr.opcode not in self._DICT_CONTAINER_OPS:
             return False
 
+        meta = with_legacy_callable_storage_fields(meta)
+
         if instr.opcode == Opcode.DICT_NEW:
             key_type = self._llvm_type(meta.get("key_type"))
             value_callable_clean = meta.get("value_callable_abi") == "clean"
@@ -35,8 +43,10 @@ class DictContainerCodegenMixin:
             value_tuple_elem_list_elem_callable_abis = meta.get("value_tuple_elem_list_elem_callable_abis")
             value_tuple_elem_tuple_elem_callable_abis = meta.get("value_tuple_elem_tuple_elem_callable_abis")
             value_tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
+            value_storage_abi = dict_value_callable_storage_abi(meta)
             value_type = self._llvm_dict_value_type(
                 meta.get("value_type"),
+                callable_storage_abi=value_storage_abi,
                 clean_callable=value_callable_clean,
                 tuple_elem_callable_abis=value_tuple_elem_callable_abis,
                 tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
@@ -53,6 +63,7 @@ class DictContainerCodegenMixin:
             ], name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, dict_ptr)
             instr.dest._dict_owned = True
+            self._bind_dict_metadata_from_meta(instr.dest, meta)
             for key_var, value_var in meta.get("entries", []):
                 key = self._get_operand(MirOperand(kind="var", value=key_var))
                 value = self._get_operand(MirOperand(kind="var", value=value_var))
@@ -61,6 +72,7 @@ class DictContainerCodegenMixin:
                     value,
                     meta.get("value_type"),
                     value_var,
+                    callable_storage_abi=value_storage_abi,
                     clean_callable=value_callable_clean,
                     list_elem_callable_abi=value_list_elem_callable_abi,
                     tuple_elem_callable_abis=value_tuple_elem_callable_abis,
@@ -69,12 +81,6 @@ class DictContainerCodegenMixin:
                     tuple_elem_dict_value_callable_abis=value_tuple_elem_dict_value_callable_abis,
                 )
                 self._emit_dict_set(dict_ptr, key, value, key_type, value_type)
-            instr.dest.dict_value_callable_abi = meta.get("value_callable_abi")
-            instr.dest.dict_value_list_elem_callable_abi = meta.get("value_list_elem_callable_abi")
-            instr.dest.dict_value_tuple_elem_callable_abis = meta.get("value_tuple_elem_callable_abis")
-            instr.dest.dict_value_tuple_elem_list_elem_callable_abis = value_tuple_elem_list_elem_callable_abis
-            instr.dest.dict_value_tuple_elem_tuple_elem_callable_abis = value_tuple_elem_tuple_elem_callable_abis
-            instr.dest.dict_value_tuple_elem_dict_value_callable_abis = value_tuple_elem_dict_value_callable_abis
             return True
 
         if instr.opcode == Opcode.DICT_COPY:
@@ -84,6 +90,7 @@ class DictContainerCodegenMixin:
                 source,
                 dict_type,
                 "dict_copy",
+                callable_storage_abi=dict_value_callable_storage_abi(meta),
                 value_callable_abi=meta.get("value_callable_abi"),
                 value_list_elem_callable_abi=meta.get("value_list_elem_callable_abi"),
                 value_tuple_elem_callable_abis=meta.get("value_tuple_elem_callable_abis"),
@@ -93,12 +100,7 @@ class DictContainerCodegenMixin:
             )
             self._bind_mir_var(instr.dest, copied)
             instr.dest._dict_owned = True
-            instr.dest.dict_value_callable_abi = meta.get("value_callable_abi")
-            instr.dest.dict_value_list_elem_callable_abi = meta.get("value_list_elem_callable_abi")
-            instr.dest.dict_value_tuple_elem_callable_abis = meta.get("value_tuple_elem_callable_abis")
-            instr.dest.dict_value_tuple_elem_list_elem_callable_abis = meta.get("value_tuple_elem_list_elem_callable_abis")
-            instr.dest.dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("value_tuple_elem_tuple_elem_callable_abis")
-            instr.dest.dict_value_tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
+            self._bind_dict_metadata_from_meta(instr.dest, meta)
             return True
 
         if instr.opcode == Opcode.DICT_SET:
@@ -114,8 +116,10 @@ class DictContainerCodegenMixin:
             value_tuple_elem_list_elem_callable_abis = meta.get("value_tuple_elem_list_elem_callable_abis")
             value_tuple_elem_tuple_elem_callable_abis = meta.get("value_tuple_elem_tuple_elem_callable_abis")
             value_tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
+            value_storage_abi = dict_value_callable_storage_abi(meta)
             value_type = self._llvm_dict_value_type(
                 meta.get("value_type"),
+                callable_storage_abi=value_storage_abi,
                 clean_callable=value_callable_clean,
                 tuple_elem_callable_abis=value_tuple_elem_callable_abis,
                 tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
@@ -125,6 +129,7 @@ class DictContainerCodegenMixin:
                 value,
                 meta.get("value_type"),
                 value_var,
+                callable_storage_abi=value_storage_abi,
                 clean_callable=value_callable_clean,
                 list_elem_callable_abi=value_list_elem_callable_abi,
                 tuple_elem_callable_abis=value_tuple_elem_callable_abis,
@@ -144,6 +149,7 @@ class DictContainerCodegenMixin:
                 value_tuple_elem_list_elem_callable_abis=meta.get("value_tuple_elem_list_elem_callable_abis"),
                 value_tuple_elem_tuple_elem_callable_abis=meta.get("value_tuple_elem_tuple_elem_callable_abis"),
                 value_tuple_elem_dict_value_callable_abis=meta.get("value_tuple_elem_dict_value_callable_abis"),
+                callable_storage_abi=value_storage_abi,
             )
             self._emit_dict_set_with_key_ptr(dict_ptr, key_ptr, value, value_type)
             return True
@@ -157,39 +163,13 @@ class DictContainerCodegenMixin:
             value_ptr_type = ll.PointerType(
                 self._llvm_dict_value_type(
                     meta.get("value_type"),
+                    callable_storage_abi=dict_value_callable_storage_abi(meta),
                     clean_callable=meta.get("value_callable_abi") == "clean",
                     tuple_elem_callable_abis=meta.get("value_tuple_elem_callable_abis"),
                     tuple_elem_tuple_elem_callable_abis=meta.get("value_tuple_elem_tuple_elem_callable_abis"),
                 )
             )
-            instr.dest.callable_abi = meta.get("value_callable_abi")
-            value_type = meta.get("value_type")
-            value_list_elem_callable_abi = meta.get("value_list_elem_callable_abi")
-            if isinstance(value_type, HirListType):
-                if isinstance(value_type.inner, HirFuncType):
-                    instr.dest.list_elem_callable_abi = value_list_elem_callable_abi
-                elif isinstance(value_type.inner, HirListType):
-                    instr.dest.list_elem_list_elem_callable_abi = value_list_elem_callable_abi
-                elif isinstance(value_type.inner, HirDictType):
-                    inner_value = value_type.inner.value
-                    instr.dest.list_elem_dict_value_callable_abi = (
-                        value_list_elem_callable_abi if isinstance(inner_value, HirFuncType) else None
-                    )
-                    instr.dest.list_elem_dict_value_list_elem_callable_abi = (
-                        value_list_elem_callable_abi if isinstance(inner_value, (HirListType, HirDictType)) else None
-                    )
-                    instr.dest.list_elem_dict_value_tuple_elem_callable_abis = meta.get("value_tuple_elem_callable_abis")
-            elif isinstance(value_type, HirDictType):
-                instr.dest.dict_value_callable_abi = meta.get("value_callable_abi")
-                instr.dest.dict_value_list_elem_callable_abi = value_list_elem_callable_abi
-                instr.dest.dict_value_tuple_elem_callable_abis = meta.get("value_tuple_elem_callable_abis")
-                instr.dest.dict_value_tuple_elem_list_elem_callable_abis = meta.get("value_tuple_elem_list_elem_callable_abis")
-                instr.dest.dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("value_tuple_elem_tuple_elem_callable_abis")
-                instr.dest.dict_value_tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
-            instr.dest.tuple_elem_callable_abis = meta.get("value_tuple_elem_callable_abis")
-            instr.dest.tuple_elem_list_elem_callable_abis = meta.get("value_tuple_elem_list_elem_callable_abis")
-            instr.dest.tuple_elem_tuple_elem_callable_abis = meta.get("value_tuple_elem_tuple_elem_callable_abis")
-            instr.dest.tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
+            self._bind_dict_value_metadata_from_meta(instr.dest, meta)
             self._bind_mir_var(instr.dest, self._builder.bitcast(raw, value_ptr_type, name=instr.dest.name.strip("%")))
             return True
 
@@ -210,39 +190,13 @@ class DictContainerCodegenMixin:
             value_ptr_type = ll.PointerType(
                 self._llvm_dict_value_type(
                     meta.get("value_type"),
+                    callable_storage_abi=dict_value_callable_storage_abi(meta),
                     clean_callable=meta.get("value_callable_abi") == "clean",
                     tuple_elem_callable_abis=meta.get("value_tuple_elem_callable_abis"),
                     tuple_elem_tuple_elem_callable_abis=meta.get("value_tuple_elem_tuple_elem_callable_abis"),
                 )
             )
-            instr.dest.callable_abi = meta.get("value_callable_abi")
-            value_type = meta.get("value_type")
-            value_list_elem_callable_abi = meta.get("value_list_elem_callable_abi")
-            if isinstance(value_type, HirListType):
-                if isinstance(value_type.inner, HirFuncType):
-                    instr.dest.list_elem_callable_abi = value_list_elem_callable_abi
-                elif isinstance(value_type.inner, HirListType):
-                    instr.dest.list_elem_list_elem_callable_abi = value_list_elem_callable_abi
-                elif isinstance(value_type.inner, HirDictType):
-                    inner_value = value_type.inner.value
-                    instr.dest.list_elem_dict_value_callable_abi = (
-                        value_list_elem_callable_abi if isinstance(inner_value, HirFuncType) else None
-                    )
-                    instr.dest.list_elem_dict_value_list_elem_callable_abi = (
-                        value_list_elem_callable_abi if isinstance(inner_value, (HirListType, HirDictType)) else None
-                    )
-                    instr.dest.list_elem_dict_value_tuple_elem_callable_abis = meta.get("value_tuple_elem_callable_abis")
-            elif isinstance(value_type, HirDictType):
-                instr.dest.dict_value_callable_abi = meta.get("value_callable_abi")
-                instr.dest.dict_value_list_elem_callable_abi = value_list_elem_callable_abi
-                instr.dest.dict_value_tuple_elem_callable_abis = meta.get("value_tuple_elem_callable_abis")
-                instr.dest.dict_value_tuple_elem_list_elem_callable_abis = meta.get("value_tuple_elem_list_elem_callable_abis")
-                instr.dest.dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("value_tuple_elem_tuple_elem_callable_abis")
-                instr.dest.dict_value_tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
-            instr.dest.tuple_elem_callable_abis = meta.get("value_tuple_elem_callable_abis")
-            instr.dest.tuple_elem_list_elem_callable_abis = meta.get("value_tuple_elem_list_elem_callable_abis")
-            instr.dest.tuple_elem_tuple_elem_callable_abis = meta.get("value_tuple_elem_tuple_elem_callable_abis")
-            instr.dest.tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
+            self._bind_dict_value_metadata_from_meta(instr.dest, meta)
             self._bind_mir_var(instr.dest, self._builder.bitcast(raw, value_ptr_type, name=instr.dest.name.strip("%")))
             return True
 
@@ -267,7 +221,10 @@ class DictContainerCodegenMixin:
                 value_callable_abi=meta.get("value_callable_abi"),
                 value_list_elem_callable_abi=meta.get("value_list_elem_callable_abi"),
                 value_tuple_elem_callable_abis=meta.get("value_tuple_elem_callable_abis"),
+                value_tuple_elem_list_elem_callable_abis=meta.get("value_tuple_elem_list_elem_callable_abis"),
+                value_tuple_elem_tuple_elem_callable_abis=meta.get("value_tuple_elem_tuple_elem_callable_abis"),
                 value_tuple_elem_dict_value_callable_abis=meta.get("value_tuple_elem_dict_value_callable_abis"),
+                callable_storage_abi=dict_value_callable_storage_abi(meta),
             )
             fn = self._llvm_module.get_global("cy_dict_remove")
             result = self._builder.call(fn, [dict_ptr, key_ptr], name=instr.dest.name.strip("%"))
@@ -282,6 +239,12 @@ class DictContainerCodegenMixin:
 
         return False
 
+    def _bind_dict_value_metadata_from_meta(self, var, meta: dict) -> None:
+        bind_dict_value_metadata_from_meta(var, meta)
+
+    def _bind_dict_metadata_from_meta(self, var, meta: dict) -> None:
+        bind_dict_metadata_from_meta(var, meta)
+
     def _emit_dict_set(self, dict_ptr: ll.Value, key: ll.Value, value: ll.Value, key_type: ll.Type, value_type: ll.Type) -> None:
         key_ptr = self._emit_temp_ptr(key, key_type, "dict_set_key")
         self._emit_dict_set_with_key_ptr(dict_ptr, key_ptr, value, value_type)
@@ -295,17 +258,24 @@ class DictContainerCodegenMixin:
         self,
         hir_type,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
     ) -> ll.Type:
-        if clean_callable and isinstance(hir_type, HirFuncType):
+        if isinstance(hir_type, HirFuncType) and (
+            clean_callable
+            or (callable_storage_abi is not None and callable_storage_abi.kind == "callable")
+        ):
             return self._llvm_clean_callable_type(hir_type)
         if isinstance(hir_type, HirTupleType) and (
-            tuple_elem_callable_abis is not None or tuple_elem_tuple_elem_callable_abis is not None
+            tuple_elem_callable_abis is not None
+            or tuple_elem_tuple_elem_callable_abis is not None
+            or (callable_storage_abi is not None and callable_storage_abi.kind == "tuple")
         ):
             return self._llvm_tuple_type_for_abi(
                 hir_type,
+                callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "tuple" else None,
                 elem_callable_abis=tuple_elem_callable_abis,
                 elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
             )
@@ -317,6 +287,7 @@ class DictContainerCodegenMixin:
         dict_type: HirDictType,
         source_var=None,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         value_callable_abi: str | None = None,
         value_list_elem_callable_abi: str | None = None,
         value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -331,6 +302,10 @@ class DictContainerCodegenMixin:
             dict_ptr,
             dict_type,
             "dict_retain",
+            callable_storage_abi=(
+                callable_storage_abi
+                or child_callable_storage_abi(getattr(source_var, "callable_storage_abi", None), "dict_value")
+            ),
             value_callable_abi=value_callable_abi or getattr(source_var, "dict_value_callable_abi", None),
             value_list_elem_callable_abi=(
                 value_list_elem_callable_abi
@@ -360,6 +335,7 @@ class DictContainerCodegenMixin:
         dict_type: HirDictType,
         name: str,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         value_callable_abi: str | None = None,
         value_list_elem_callable_abi: str | None = None,
         value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -371,6 +347,7 @@ class DictContainerCodegenMixin:
         value_callable_clean = value_callable_abi == "clean"
         value_type = self._llvm_dict_value_type(
             dict_type.value,
+            callable_storage_abi=callable_storage_abi,
             clean_callable=value_callable_clean,
             tuple_elem_callable_abis=value_tuple_elem_callable_abis,
             tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
@@ -411,6 +388,7 @@ class DictContainerCodegenMixin:
         value = self._retain_value_for_container_boundary(
             value,
             dict_type.value,
+            callable_storage_abi=callable_storage_abi,
             clean_callable=value_callable_clean,
             list_elem_callable_abi=value_list_elem_callable_abi,
             tuple_elem_callable_abis=value_tuple_elem_callable_abis,

@@ -56,7 +56,7 @@ def optimize_ir(ir_str: str, opt_level: str | int | None = 0) -> str:
 
 def inline_primitive_symbols() -> frozenset[str]:
     """Return grounded primitive symbols that must not survive optimized IR as calls."""
-    from cyc.codegen.inline_builtins import is_supported_inline_primitive
+    from cyc.grounding.grounded import is_supported_inline_primitive
     from cyc.grounding.grounding_space import all_grounded_functions
 
     return frozenset(

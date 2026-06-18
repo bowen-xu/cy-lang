@@ -2210,8 +2210,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_payload_bare_reraise"), 23)
+        self.assertEqual(execute_linked_main(ir), 23)
 
     def test_builtin_except_binding_reraise_preserves_type_and_message(self):
         module, ir = compile_source("""
@@ -4338,11 +4337,10 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return result
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        except_ir = main_ir[main_ir.index('except_ValueError:'):]
-        self.assertLess(except_ir.index('call void @"Tracked____del__"'), except_ir.index('br label %"after_except"'))
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "except_cleanup_local"), 5)
+        main_ir = ir_function(ir, "main")
+        except_ir = main_ir[main_ir.index('zero_try_catch_0_ValueError:'):]
+        self.assertLess(except_ir.index('call void @"Tracked____del__"'), except_ir.index('br label %"zero_try_after"'))
+        self.assertEqual(execute_linked_main(ir), 5)
 
     def test_except_body_local_destructor_runs_before_return(self):
         module, ir = compile_source("""
@@ -4364,8 +4362,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertLess(main_ir.index('call void @"Tracked____del__"'), main_ir.index('ret i64 7'))
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "except_cleanup_return"), 7)
+        self.assertEqual(execute_linked_main(ir), 7)
 
     def test_raise_inside_except_without_outer_try_lowers_to_trap(self):
         module, ir = compile_source("""
@@ -4452,8 +4449,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "bare_reraise_outer"), 7)
+        self.assertEqual(execute_linked_main(ir), 7)
 
     def test_destructor_cannot_raise_exception(self):
         with self.assertRaises(ModuleLoadError):

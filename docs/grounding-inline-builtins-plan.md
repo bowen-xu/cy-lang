@@ -37,11 +37,11 @@
 
 | 阶段 | 核心问题 | 主要修改位置 | 阶段退出条件 |
 | --- | --- | --- | --- |
-| B0 覆盖矩阵 | 不知道哪些 primitive 必须 inline，就无法系统防止 runtime call 回归 | `cyc/grounding/primitive_types.py`、`cyc/grounding/grounding_space.py`、`cyc/codegen/inline_builtins.py`、`cyc/optimization.py` | 所有 `INLINE_PRIMITIVE + ALWAYS` symbol 可枚举；每个 symbol 都有 metadata、body、O0 body 断言和 O1+ residual check |
+| B0 覆盖矩阵 | 不知道哪些 primitive 必须 inline，就无法系统防止 runtime call 回归 | `cyc/grounding/primitive_types.py`、`cyc/grounding/grounding_space.py`、`cyc/codegen/inline_builtins.py`、`cyc/optimization.py` | 所有 `INLINE_PRIMITIVE + ALWAYS` symbol 可枚举；每个 symbol 都有 metadata、可按需生成的 body、O0 used-body 断言和 O1+ residual check |
 | B1 Metadata 稳定 | 后端不能靠 symbol 名称猜这是 runtime helper 还是 inline primitive | `generate_basictype_ops.py`、`cyc/grounding/grounded.py`、`cyc/grounding/primitive_types.py` | `GroundedFunctionKind`、`InlinePolicy`、purity/side-effect metadata 从 generator 到 codegen 不丢失 |
 | B2 Operator 主路径 | 直接 lower 到 `Opcode.ADD/SUB/...` 会绕过 overload / grounding | `cyc/hir/semantic_analysis/operator_calls.py`、`cyc/hir/semantic_analysis/call_resolution.py`、`cyc/mir/expressions.py` | 用户 overload 优先；无 overload 时 primitive fallback 解析为 grounded inline builtin；用户可见 operator 不新增直落 numeric opcode 分支 |
 | B3 Conversion 收口 | conversion 最容易散落成 ad-hoc lowering，并引入 signedness/UB 问题 | `cyc/mir/type_helpers.py`、HIR conversion 模块、`cyc/codegen/inline_builtins.py` | integer/float/sign/width conversion 的语义和 LLVM instruction 对应关系有测试；未稳定语义保守回退 |
-| B4 Inline body 集中 | inline primitive 不能同时有 codegen body 和 runtime fallback 两套实现 | `cyc/codegen/inline_builtins.py`、`cyc/codegen/externs.py`、`cyc/codegen/calls.py`、`cyc/codegen/llvm_gen.py` | O0 IR 可见 internal `alwaysinline` definition；inline primitive 不声明为 external runtime symbol |
+| B4 Inline body 集中 | inline primitive 不能同时有 codegen body 和 runtime fallback 两套实现 | `cyc/codegen/inline_builtins.py`、`cyc/codegen/externs.py`、`cyc/codegen/calls.py`、`cyc/codegen/llvm_gen.py` | O0 IR 对实际用到的 primitive 可见 internal `alwaysinline` definition；inline primitive 不声明为 external runtime symbol，也不在空模块中 eager emit 全集 body |
 | B5 Runtime 双路径清理 | support symbol 不能掩盖缺失的 inline body | `support/basic_types.*`、`support/support.ll`、`cyc/support.py`、`cyc/codegen/externs.py` | 删除或遗漏 inline body 会失败；`_add_*` / `_sub_*` / `_mul_*` 等不作为 runtime arithmetic fallback |
 | B6 Residual checker | 只靠人工 grep 会漏掉未来新增 primitive | `cyc/optimization.py`、`tests/integration/test_optimization_cli.py` | O1/O2/O3 后扫描 registry 中所有 always-inline symbol；残留 `call` / `invoke` 直接失败并报告 symbol 和 opt level |
 | B7 文档固化 | 后续新增 primitive 不能重新走 ad-hoc 分支 | `docs/compiler-pipeline.md`、`docs/mir.md`、`docs/architecture.md`、`records.md` | 新增 primitive 的流程固定为 generator metadata -> registry -> MIR grounded call -> inline body -> residual test |
@@ -147,10 +147,12 @@ source operator
 - `GroundedFunction` 已能承载 kind、inline policy、purity 等 metadata。
 - `cyc/codegen/inline_builtins.py` 是 inline primitive body 的集中入口。
 - primitive arithmetic、comparison、bitwise、shift 已有 MIR grounded-call、O0 internal body / call 与 O1+ residual checker 回归；bitwise / shift 已明确覆盖 `and` / `or` / `xor` / `shl` / signed `ashr` / unsigned `lshr`。
-- scalar conversion 已有部分集中 codegen 和测试；当前源级回归覆盖 integer widen/narrow、signed int-to-float、float widen/narrow，`uint -> float` 与 `float -> int/uint` 仍是未开放语义边界。
-- 旧 C++ arithmetic support header 已不应重新成为 primitive arithmetic 的主要实现；support IR 已有回归确认不会声明或定义 inline primitive fallback。
+- scalar conversion 已有集中 codegen 和源级 IR 回归；当前覆盖 integer widen/narrow、integer-to-float、显式目标类型场景中的 float-to-int/uint（变量标注初始化、返回注解、runtime callable 参数、普通 function / method / constructor 参数）、float widen/narrow，并锁住 `sext` / `zext` / `trunc` / `sitofp` / `uitofp` / saturating `llvm.fptosi.sat` / `llvm.fptoui.sat` / `fpext` / `fptrunc` 的 signedness 选择。分支合并和非数值 conversion 仍是编译期错误；`float -> int/uint` 语义已定义为 `NaN -> 0`，越界 clamp 到目标整数边界。
+- 旧 C++ arithmetic support header 已不应重新成为 primitive arithmetic 的主要实现；support IR 已有回归确认不会声明或定义 inline primitive fallback，`INLINE_PRIMITIVE + ALWAYS` 的 registry 条目也不再携带 C++ `support_source`，`support_sources()` 对误标的 inline primitive 也会显式过滤。
 - `generate_basictype_ops.py` 已生成 `GroundedFunctionKind.INLINE_PRIMITIVE`、`InlinePolicy.ALWAYS` 和 `Purity.READNONE` metadata；测试会在临时目录重新运行 generator，并和 checked-in `cyc/grounding/primitive_types.py` 做全文比较，避免 generator / registry 漂移。
 - `cyc/optimization.py` 已从 grounding registry 派生 inline primitive residual symbol 集合；测试会断言 residual checker 的 symbol 集等于所有 `is_supported_inline_primitive(...)` symbol，避免未来新增 inline primitive 时漏扫。
+- `is_supported_inline_primitive(...)` / `inline_primitive_opcode(...)` 的支持性判定已经进入 `cyc/grounding/grounded.py`，规则是 grounded magic function 名称和参数 arity，例如 `__add__` / 二元、`__neg__` / 一元，而不是 C symbol 前缀。`c_symbol` 只决定 LLVM 输出名字，不再决定某个 builtin 是否拥有 inline body；generator、codegen、extern declaration 和 optimization residual checker 复用同一 grounded metadata helper。测试覆盖自定义输出 symbol 仍可 inline、前缀碰撞的 unsupported builtin 不会被误放行。
+- `cyc/codegen/inline_builtins.py` 的 body 生成已经改为按需触发：`_declare_externs()` 会跳过 inline primitive，实际 `_emit_grounded_call()` 遇到 supported inline primitive 时才生成对应 internal `alwaysinline` definition。空模块不再携带 1798 个未使用 builtin body；全集 body 可生成性仍由测试显式遍历 registry 验证，residual checker 也继续扫描全集 symbol。
 - opcode 边界已同步到 `docs/compiler-pipeline.md`、`docs/mir.md` 和 `docs/architecture.md`：用户可见 primitive operator 的默认路径是 overload / grounding -> MIR `CALL` -> internal always-inline body；`Opcode.ADD/SUB/...` 只保留给 compiler-internal 低级构造、inline body 内部或明确 legacy fallback。
 - Fibonacci IR 哨兵已经用于确认 `_add/_sub/_mul/_div/_mod` 等 helper 不残留在热路径。
 
@@ -537,13 +539,13 @@ HIR: HirBinOp("+", a, b)
   - signed/unsigned conversion。
   - int/float conversion。
   - float widen/narrow。
-- 当前已开放的源级 conversion 覆盖 integer widen/narrow、signed int-to-float、float widen/narrow；`uint -> float` 与 `float -> int/uint` 当前由 type checker 拒绝，后续若开放语义，需要再补 `uitofp` / `fptosi` / `fptoui` 的源级回归。
+- 当前已开放的源级 conversion 覆盖 integer widen/narrow、integer-to-float、显式目标类型场景中的 float-to-int/uint（变量标注初始化、返回注解、runtime callable 参数、普通 function / method / constructor 参数）、float widen/narrow；`uint -> float`、`float -> signed int` 和 `float -> unsigned int` 已补 `uitofp` / saturating `llvm.fptosi.sat` / `llvm.fptoui.sat` 源级回归。分支合并和非数值 conversion 仍保留 type-error 负例。
 - conversion lowering 尽量通过 grounded inline builtin 表达。
 - 对暂不迁移的 conversion 明确原因和 TODO。
 - 在 inline body 中选择正确 LLVM instruction：
   - `sext`、`zext`、`trunc`。
   - `sitofp`、`uitofp`。
-  - `fptosi`、`fptoui`。
+  - saturating `llvm.fptosi.sat`、`llvm.fptoui.sat`。
   - `fpext`、`fptrunc`。
 
 验收：
@@ -784,7 +786,7 @@ python -m unittest tests.integration.test_optimization_cli
 - **除法语义**：`/`、`//`、`%` 必须明确整数除零、signed overflow、trunc/floor 语义后再给 inline body。
 - **溢出语义**：不要随意加 `nsw` / `nuw`，除非语言明确规定 UB 或 checked overflow。
 - **浮点语义**：不要默认加 fast-math，除非语言明确接受 NaN/Inf/rounding 行为变化。
-- **conversion 语义**：float 到 int 的越界、NaN 行为需要文档和测试。
+- **conversion 语义**：float 到 int/uint 使用 saturating LLVM intrinsic；`NaN` 转 0，越界 clamp 到目标整数类型边界，避免普通 `fptosi` / `fptoui` UB。
 - **generated file 维护**：短期手改 `primitive_types.py` 可以作为过渡，但长期入口应回到 generator。
 - **runtime helper 误标**：IO、容器、字符串、分配、异常 helper 不能因为名字像 builtin 就进入 inline primitive 集合。
 
@@ -795,6 +797,14 @@ python -m unittest tests.integration.test_optimization_cli
 ```bash
 python -m unittest tests.integration.test_optimization_cli
 ```
+
+- 真实样本 residual 审计：
+
+```bash
+python -m unittest tests.integration.test_exception_abi_audit_integration
+```
+
+该 integration 测试会对 `fibonacci.cy`、builtins、普通 examples、overload/import examples 和 web examples 执行 O3 编译；`compile_file(..., opt_level=3)` 会触发 registry-derived inline primitive residual checker，确保真实样本优化后不残留 inline primitive call、declaration 或 symbol reference。
 
 - Fibonacci IR 哨兵：
 
@@ -816,7 +826,7 @@ python -m py_compile cyc/codegen/inline_builtins.py cyc/optimization.py cyc/grou
 
 - 用户可见 primitive operator 的默认路径是 HIR overload resolution / grounding，而不是表达式 lowering 直接生成 MIR numeric opcode。
 - 用户 overload 优先级不变；primitive inline builtin 只作为无用户 overload 时的 fallback。
-- 所有 `INLINE_PRIMITIVE + ALWAYS` symbol 都能从 registry 枚举，并且有明确 metadata、LLVM inline body、O0 body 断言和 O1/O2/O3 residual-call 检查。
+- 所有 `INLINE_PRIMITIVE + ALWAYS` symbol 都能从 registry 枚举，并且有明确 metadata、可按需生成的 LLVM inline body、O0 used-body 断言、全集 body 生成测试和 O1/O2/O3 residual-call 检查。
 - `cyc/codegen/inline_builtins.py` 是 inline primitive body 的集中实现入口；inline primitive 不声明为 external runtime symbol。
 - support runtime 不再作为 primitive arithmetic 的主要 fallback；缺 body 或 residual call 应失败，而不是静默链接到 support。
 - conversion、division、modulo、signedness、overflow 和 float 行为在文档或测试中有明确边界，不因 inline 化引入 LLVM UB。
@@ -844,7 +854,7 @@ python -m py_compile cyc/codegen/inline_builtins.py cyc/optimization.py cyc/grou
 - [x] B0：列出所有 `INLINE_PRIMITIVE + ALWAYS` symbol 并建立覆盖矩阵。
 - [x] B1：稳定 `GroundedFunction` metadata 和 generator 输出。
 - [x] B2：用户 primitive operator 默认走 grounding，不直落 numeric opcode。
-- [x] B3：conversion inline path 纳入统一 inline body/test。当前已覆盖已开放源级 conversion：integer widen/narrow、signed int-to-float、float widen/narrow；测试锁住 `sext` / `zext` / `trunc` / `sitofp` / `fpext` / `fptrunc`，并覆盖同名参数跨函数时 unsigned tracking 不泄漏。`uint -> float` 与 `float -> int/uint` 仍是未开放语义边界，后续若开放再补 `uitofp` / `fptosi` / `fptoui` 源级回归。
+- [x] B3：conversion inline path 纳入统一 inline body/test。当前已覆盖已开放源级 conversion：integer widen/narrow、integer-to-float、显式目标类型场景中的 float-to-int/uint（变量标注初始化、返回注解、runtime callable 参数、普通 function / method / constructor 参数）、float widen/narrow；测试锁住 `sext` / `zext` / `trunc` / `sitofp` / `uitofp` / saturating `llvm.fptosi.sat` / `llvm.fptoui.sat` / `fpext` / `fptrunc`，并覆盖同名参数跨函数时 unsigned tracking 不泄漏。分支合并和非数值 conversion 仍是 type-error 边界；`float -> int/uint` 的 `NaN -> 0` 和越界 clamp 语义已有 JIT 回归。
 - [x] B4：inline primitive LLVM body 集中到 `inline_builtins.py`。
 - [x] B5：清理 runtime arithmetic 双路径。
 - [x] B6：O1/O2/O3 residual call 检查覆盖所有 inline primitive。

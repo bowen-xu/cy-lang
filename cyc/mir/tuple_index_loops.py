@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFor, HirFuncType, HirPrimitiveType, HirTupleType, HirType, HirVariantType, PrimitiveKind
+from cyc.hir.nodes import HirFor, HirPrimitiveType, HirTupleType, HirType, HirVariantType, PrimitiveKind
+from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -64,8 +65,18 @@ class TupleIndexLoopLoweringMixin:
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
-            if self._tuple_loop_target_callable_abi(tuple_var, tuple_type, target_type, source) == "clean":
-                alloc.callable_abi = "clean"
+            target_callable_storage_abi = self._tuple_loop_target_callable_storage_abi(
+                tuple_var,
+                tuple_type,
+                target_type,
+                source,
+            )
+            alloc.callable_storage_abi = target_callable_storage_abi
+            self._apply_projected_callable_storage_metadata(
+                alloc,
+                target_type,
+                legacy_callable_storage_fields_for_abi(target_callable_storage_abi),
+            )
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -80,8 +91,10 @@ class TupleIndexLoopLoweringMixin:
                 loop_info['continue'] = next_label
                 elem_addr = self._current_func.new_var("tuple_iter_elem")
                 elem_addr.type = elem_type
-                elem_callable_abi = self._tuple_loop_element_callable_abi(tuple_var, idx)
-                elem_addr.callable_abi = elem_callable_abi
+                tuple_callable_storage_abi = getattr(tuple_var, "callable_storage_abi", None)
+                elem_addr.callable_storage_abi = self._tuple_loop_element_callable_storage_abi(tuple_callable_storage_abi, idx)
+                elem_metadata = self._project_tuple_element_callable_metadata(tuple_var, idx, tuple_callable_storage_abi)
+                self._apply_projected_callable_storage_metadata(elem_addr, elem_type, elem_metadata)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.GEP,
                     dest=elem_addr,
@@ -90,7 +103,7 @@ class TupleIndexLoopLoweringMixin:
                 ))
                 elem_val = self._current_func.new_var("tuple_iter_value")
                 elem_val.type = elem_type
-                elem_val.callable_abi = elem_callable_abi
+                self._copy_callable_storage_abi(elem_val, elem_addr)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.LOAD,
                     dest=elem_val,
@@ -113,6 +126,8 @@ class TupleIndexLoopLoweringMixin:
                         ))
                     elif source == "value":
                         value_to_store = self._coerce_tuple_iter_value(elem_val, elem_type, target_allocs[target_name].type)
+                        if value_to_store is elem_val:
+                            self._copy_callable_storage_abi(target_allocs[target_name], elem_val)
                         self._current_block.instructions.append(MirInstr(
                             opcode=Opcode.STORE,
                             lhs=MirOperand(kind='var', value=value_to_store),
@@ -134,30 +149,44 @@ class TupleIndexLoopLoweringMixin:
                 self._restore_loop_target(target_name, old_binding)
         self._current_block = merge_block
 
-    def _tuple_loop_target_callable_abi(
+    def _tuple_loop_target_callable_storage_abi(
         self,
         tuple_var: MirVar,
         tuple_type: HirTupleType,
         target_type: HirType,
         source: str,
-    ) -> str | None:
-        if source != "value" or not isinstance(self._canonical_type(target_type), HirFuncType):
+    ):
+        if source != "value":
             return None
-        elem_callable_abis = getattr(tuple_var, "tuple_elem_callable_abis", None)
-        if elem_callable_abis is None or len(elem_callable_abis) < len(tuple_type.elements):
+        tuple_callable_storage_abi = getattr(tuple_var, "callable_storage_abi", None)
+        if (
+            tuple_callable_storage_abi is None
+            or getattr(tuple_callable_storage_abi, "kind", None) != "tuple"
+            or len(getattr(tuple_callable_storage_abi, "children", ())) < len(tuple_type.elements)
+        ):
             return None
+        child_abis = []
         for index, elem_type in enumerate(tuple_type.elements):
-            if not isinstance(self._canonical_type(elem_type), HirFuncType):
+            if not self._types_match(elem_type, target_type):
                 return None
-            if elem_callable_abis[index] != "clean":
-                return None
-        return "clean"
-
-    def _tuple_loop_element_callable_abi(self, tuple_var: MirVar, index: int) -> str | None:
-        elem_callable_abis = getattr(tuple_var, "tuple_elem_callable_abis", None)
-        if elem_callable_abis is None or index >= len(elem_callable_abis):
+            child_abis.append(tuple_callable_storage_abi.children[index])
+        if not child_abis:
             return None
-        return elem_callable_abis[index]
+        first_child = child_abis[0]
+        if first_child is None:
+            return None
+        if not all(child == first_child for child in child_abis):
+            return None
+        return first_child
+
+    def _tuple_loop_element_callable_storage_abi(self, tuple_callable_storage_abi, index: int):
+        if (
+            tuple_callable_storage_abi is None
+            or getattr(tuple_callable_storage_abi, "kind", None) != "tuple"
+            or index >= len(getattr(tuple_callable_storage_abi, "children", ()))
+        ):
+            return None
+        return tuple_callable_storage_abi.children[index]
 
     def _coerce_tuple_iter_value(self, value_var: MirVar, value_type: HirType, target_type: HirType | None) -> MirVar:
         target_type = self._canonical_type(target_type)
@@ -176,6 +205,9 @@ class TupleIndexLoopLoweringMixin:
                 "variant_type": target_type,
                 "selected_index": selected_index,
                 "value_type": value_type,
+                "callable_storage_abi": getattr(value_var, "callable_storage_abi", None),
+                "tuple_elem_callable_abis": getattr(value_var, "tuple_elem_callable_abis", None),
+                "tuple_elem_tuple_elem_callable_abis": getattr(value_var, "tuple_elem_tuple_elem_callable_abis", None),
             }),
         ))
         return variant_var

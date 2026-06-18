@@ -21,11 +21,11 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.decorators import decorators_mark_staticmethod
-from cyc.mir.exception_abi import uses_explicit_exception_state_abi
+from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
-class VariantLoweringMixin:
+class VariantLoweringMixin(ExceptionAbiContextMixin):
     """Lower variant operations that require tag-based control flow."""
 
     def _lower_interface_type_object_constructor_call(self, expr: HirCall):
@@ -133,10 +133,8 @@ class VariantLoweringMixin:
         constructor_may_unwind = self._interface_type_object_constructor_cases_may_unwind(cases)
         if owned_result is None:
             owned_result = self._interface_type_object_constructor_uses_owned_result(expr, getattr(expr, "resolved_type", None))
-        current_func = getattr(self, "_current_func", None)
         if (
-            current_func is not None
-            and uses_explicit_exception_state_abi(current_func)
+            self._current_function_uses_explicit_exception_state_abi()
             and constructor_may_unwind
         ):
             return False
@@ -785,10 +783,8 @@ class VariantLoweringMixin:
             ):
                 return False
         cases_may_unwind = self._type_object_static_cases_may_unwind(cases)
-        current_func = getattr(self, "_current_func", None)
         if (
-            current_func is not None
-            and uses_explicit_exception_state_abi(current_func)
+            self._current_function_uses_explicit_exception_state_abi()
             and cases_may_unwind
         ):
             return False
@@ -953,45 +949,11 @@ class VariantLoweringMixin:
         )
 
     def _mark_dispatch_call_result_abi(self, result: MirVar, result_type, methods: list[HirFunction]) -> None:
-        result_type = self._canonical_type(result_type)
-        if isinstance(result_type, HirFuncType):
-            result._callable_env_owned = True
-            if methods and all(self._function_returns_clean_callable_value(method) for method in methods):
-                result.callable_abi = "clean"
-            return
-        if isinstance(result_type, HirListType):
-            result._list_owned = True
-            if methods and all(self._function_returns_clean_callable_list_value(method) for method in methods):
-                if isinstance(self._canonical_type(result_type.inner), HirFuncType):
-                    result.list_elem_callable_abi = "clean"
-                result.list_elem_list_elem_callable_abi = self._list_elem_list_elem_callable_abi_for_clean_signature(
-                    result_type
-                )
-                result.list_elem_tuple_elem_callable_abis = self._list_elem_tuple_callable_abis_for_clean_signature(
-                    result_type
-                )
-            return
-        if isinstance(result_type, HirDictType):
-            result._dict_owned = True
-            if methods and all(self._function_returns_clean_callable_dict_value(method) for method in methods):
-                result.dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(result_type)
-                result.dict_value_list_elem_callable_abi = self._dict_value_list_elem_callable_abi_for_clean_signature(
-                    result_type
-                )
-                result.dict_value_tuple_elem_callable_abis = self._dict_value_tuple_callable_abis_for_clean_signature(
-                    result_type
-                )
-            return
-        if isinstance(result_type, HirSetType):
-            result._set_owned = True
-            if methods and all(self._function_returns_clean_callable_set_value(method) for method in methods):
-                result.set_elem_callable_abi = "clean"
-            return
-        if isinstance(result_type, HirTupleType):
-            if methods and all(self._function_returns_clean_callable_tuple_value(method) for method in methods):
-                result.tuple_elem_callable_abis = self._tuple_type_callable_abis_for_clean_signature(result_type)
-            if self._tuple_needs_cleanup(result_type):
-                result._tuple_env_owned = True
+        self._mark_callable_result_storage_abi_from_functions(
+            result,
+            result_type,
+            methods,
+        )
 
     def _type_object_static_method_symbol(self, method: HirFunction) -> str:
         owner_cls_name = getattr(method, "_owner_class_name", None)
@@ -1115,16 +1077,16 @@ class VariantLoweringMixin:
                 state=explicit_clean_bridge_state,
             )
             return result
-        uses_exception_abi = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
+        uses_explicit_exception_state = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
             dest=result,
             return_type=result_type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_exception_abi),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_explicit_exception_state),
         )
-        if uses_exception_abi and not emitted_invoke:
-            self._emit_exception_check_after_call()
+        if uses_explicit_exception_state and not emitted_invoke:
+            self._emit_explicit_exception_state_check_after_call()
         return result
 
     def _emit_variant_member_staticmethod_call(self, expr: HirCall, method: HirFunction, result_type) -> MirVar:
@@ -1166,16 +1128,16 @@ class VariantLoweringMixin:
                 state=explicit_clean_bridge_state,
             )
             return result
-        uses_exception_abi = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
+        uses_explicit_exception_state = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
             dest=result,
             return_type=result_type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_exception_abi),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_explicit_exception_state),
         )
-        if uses_exception_abi and not emitted_invoke:
-            self._emit_exception_check_after_call()
+        if uses_explicit_exception_state and not emitted_invoke:
+            self._emit_explicit_exception_state_check_after_call()
         return result
 
     def _variant_method_object_addr(self, obj) -> MirVar | None:

@@ -150,16 +150,17 @@ def all_primitive_functions() -> tuple[GroundedFunction, ...]:
     return tuple(funcs)
 
 
+def requires_runtime_support_source(func: GroundedFunction) -> bool:
+    if not func.support_source:
+        return False
+    return not (
+        func.kind == GroundedFunctionKind.INLINE_PRIMITIVE
+        and func.inline_policy == InlinePolicy.ALWAYS
+    )
+
+
 def support_sources() -> tuple[str, ...]:
-    sources = {
-        func.support_source
-        for func in all_grounded_functions()
-        if func.support_source
-        and not (
-            func.kind == GroundedFunctionKind.INLINE_PRIMITIVE
-            and func.inline_policy == InlinePolicy.ALWAYS
-        )
-    }
+    sources = {func.support_source for func in all_grounded_functions() if requires_runtime_support_source(func)}
     sources.add("support/basic_types.hpp")
     sources.add("support/list.hpp")
     sources.add("support/list.cpp")

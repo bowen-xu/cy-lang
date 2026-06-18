@@ -1,9 +1,8 @@
 """MIR data structures for zero-cost exception lowering.
 
-These structures intentionally model exception control flow separately from
-the legacy explicit ``ExceptionState`` ABI. They are not wired into lowering
-yet; they give the next migration step a stable place to represent invoke,
-landing pad, catch dispatch, cleanup, and resume edges.
+These structures model exception control flow directly: invoke edges, landing
+pads, catch dispatch, cleanup, and resume edges live in MIR instead of being
+encoded as ordinary post-call status checks.
 """
 
 from __future__ import annotations

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 
-from cyc.hir.nodes import HirCall, HirClass, HirFuncType, HirFunction, HirModule, HirNameRef, HirVarDecl
+from cyc.hir.nodes import HirCall, HirClass, HirFuncType, HirFunction, HirModule, HirNameRef, HirTupleType, HirVarDecl
 from cyc.hir.traversal import walk_hir
 from cyc.mir.eh import DEFAULT_EH_PERSONALITY, MirEHRegion, MirLandingPad, MirResumeTerminator
 from cyc.mir.ir import MirGlobalVar, MirInstr, MirOperand, MirVar, Opcode
@@ -38,6 +38,12 @@ class GlobalVariableLoweringMixin:
         )
         callable_abi = self._module_global_callable_abi(decl)
         mir_var.callable_abi = callable_abi
+        callable_storage_abi = (
+            self._callable_storage_abi_for_clean_signature(storage_type)
+            if isinstance(self._canonical_type(storage_type), HirTupleType)
+            else None
+        )
+        mir_var.callable_storage_abi = callable_storage_abi
         tuple_elem_callable_abis = self._module_global_tuple_elem_callable_abis(decl)
         mir_var.tuple_elem_callable_abis = tuple_elem_callable_abis
         self._global_var_map[self._global_key(decl)] = mir_var
@@ -46,6 +52,7 @@ class GlobalVariableLoweringMixin:
             symbol=mir_var.name,
             type=storage_type,
             callable_abi=callable_abi,
+            callable_storage_abi=callable_storage_abi,
             tuple_elem_callable_abis=tuple_elem_callable_abis,
             is_external_declaration=is_external,
         )

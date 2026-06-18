@@ -134,48 +134,14 @@ class BuiltinCallLoweringMixin:
     def _lower_list_iter_call(self, expr: HirCall, obj_var, owns_source: bool = False):
         iterator_var = self._current_func.new_var("list_iter")
         iterator_var.type = self._list_iterator_storage_type(expr.resolved_type)
-        iterator_var.list_elem_callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
-        iterator_var.list_elem_list_elem_callable_abi = getattr(obj_var, "list_elem_list_elem_callable_abi", None)
-        iterator_var.list_elem_tuple_elem_callable_abis = getattr(
-            obj_var,
-            "list_elem_tuple_elem_callable_abis",
-            None,
-        )
-        iterator_var.list_elem_dict_value_callable_abi = getattr(obj_var, "list_elem_dict_value_callable_abi", None)
-        iterator_var.list_elem_dict_value_list_elem_callable_abi = getattr(
-            obj_var,
-            "list_elem_dict_value_list_elem_callable_abi",
-            None,
-        )
-        iterator_var.list_elem_dict_value_tuple_elem_callable_abis = getattr(
-            obj_var,
-            "list_elem_dict_value_tuple_elem_callable_abis",
-            None,
-        )
+        self._copy_callable_storage_abi(iterator_var, obj_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.ALLOCA,
             dest=iterator_var,
         ))
 
         list_slot = self._list_iterator_list_slot(iterator_var, expr.resolved_type)
-        list_slot.list_elem_callable_abi = getattr(obj_var, "list_elem_callable_abi", None)
-        list_slot.list_elem_list_elem_callable_abi = getattr(obj_var, "list_elem_list_elem_callable_abi", None)
-        list_slot.list_elem_tuple_elem_callable_abis = getattr(
-            obj_var,
-            "list_elem_tuple_elem_callable_abis",
-            None,
-        )
-        list_slot.list_elem_dict_value_callable_abi = getattr(obj_var, "list_elem_dict_value_callable_abi", None)
-        list_slot.list_elem_dict_value_list_elem_callable_abi = getattr(
-            obj_var,
-            "list_elem_dict_value_list_elem_callable_abi",
-            None,
-        )
-        list_slot.list_elem_dict_value_tuple_elem_callable_abis = getattr(
-            obj_var,
-            "list_elem_dict_value_tuple_elem_callable_abis",
-            None,
-        )
+        self._copy_callable_storage_abi(list_slot, obj_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind='var', value=obj_var),
@@ -214,9 +180,9 @@ class BuiltinCallLoweringMixin:
                 "tuple_iter_source",
             )
 
-        iterator_var.tuple_elem_callable_abis = getattr(tuple_var, "tuple_elem_callable_abis", None)
+        self._copy_callable_storage_abi(iterator_var, tuple_var)
         tuple_slot = self._tuple_iterator_tuple_slot(iterator_var, expr.resolved_type)
-        tuple_slot.tuple_elem_callable_abis = getattr(tuple_var, "tuple_elem_callable_abis", None)
+        self._copy_callable_storage_abi(tuple_slot, tuple_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind='var', value=tuple_var),
@@ -283,7 +249,7 @@ class BuiltinCallLoweringMixin:
             return value_var
         slot = self._current_func.new_var(name)
         slot.type = source_type
-        slot.tuple_elem_callable_abis = getattr(value_var, "tuple_elem_callable_abis", None)
+        self._copy_callable_storage_abi(slot, value_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=slot))
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
@@ -302,6 +268,7 @@ class BuiltinCallLoweringMixin:
     def _lower_hash_iter_call(self, expr: HirCall, obj_var, owns_source: bool = False):
         iterator_var = self._current_func.new_var("hash_iter")
         iterator_var.type = self._hash_iterator_storage_type(expr.resolved_type)
+        self._copy_callable_storage_abi(iterator_var, obj_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.ALLOCA,
             dest=iterator_var,
@@ -309,6 +276,7 @@ class BuiltinCallLoweringMixin:
 
         spec = self._hash_iterator_spec(expr.resolved_type)
         collection_slot = self._hash_iterator_collection_slot(iterator_var, expr.resolved_type, spec)
+        self._copy_callable_storage_abi(collection_slot, obj_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind='var', value=obj_var),
@@ -342,18 +310,14 @@ class BuiltinCallLoweringMixin:
     def _lower_dict_view_iter_call(self, expr: HirCall, obj_var, owns_source: bool = False):
         iterator_var = self._current_func.new_var("dict_view_iter")
         iterator_var.type = self._dict_view_iterator_storage_type(expr.resolved_type)
-        iterator_var.dict_value_callable_abi = getattr(obj_var, "dict_value_callable_abi", None)
-        iterator_var.dict_value_list_elem_callable_abi = getattr(obj_var, "dict_value_list_elem_callable_abi", None)
-        iterator_var.dict_value_tuple_elem_callable_abis = getattr(obj_var, "dict_value_tuple_elem_callable_abis", None)
+        self._copy_callable_storage_abi(iterator_var, obj_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.ALLOCA,
             dest=iterator_var,
         ))
 
         dict_slot = self._dict_view_iterator_dict_slot(iterator_var)
-        dict_slot.dict_value_callable_abi = getattr(obj_var, "dict_value_callable_abi", None)
-        dict_slot.dict_value_list_elem_callable_abi = getattr(obj_var, "dict_value_list_elem_callable_abi", None)
-        dict_slot.dict_value_tuple_elem_callable_abis = getattr(obj_var, "dict_value_tuple_elem_callable_abis", None)
+        self._copy_callable_storage_abi(dict_slot, obj_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind='var', value=obj_var),

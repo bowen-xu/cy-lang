@@ -59,8 +59,10 @@ class DictViewIteratorLoweringMixin:
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
-        value_callable_abi = getattr(iter_var, "dict_value_callable_abi", None)
-        value_list_elem_callable_abi = getattr(iter_var, "dict_value_list_elem_callable_abi", None)
+        dict_callable_storage_abi = getattr(iter_var, "callable_storage_abi", None)
+        value_metadata = self._project_dict_value_callable_metadata(iter_var, dict_callable_storage_abi)
+        value_callable_abi = value_metadata["value_callable_abi"]
+        value_list_elem_callable_abi = value_metadata["value_list_elem_callable_abi"]
         for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
             if self._dict_view_iterator_target_uses_clean_callable_value(iterator_type, target_type, source):
@@ -107,9 +109,7 @@ class DictViewIteratorLoweringMixin:
         dict_addr = self._dict_view_iterator_dict_slot(iter_var)
         dict_var = mf.new_var("dict_view_iter_dict")
         dict_var.type = self._dict_view_iterator_dict_type(iterator_type)
-        dict_var.dict_value_callable_abi = getattr(iter_var, "dict_value_callable_abi", None)
-        dict_var.dict_value_list_elem_callable_abi = getattr(iter_var, "dict_value_list_elem_callable_abi", None)
-        dict_var.dict_value_tuple_elem_callable_abis = getattr(iter_var, "dict_value_tuple_elem_callable_abis", None)
+        self._copy_callable_storage_abi(dict_var, iter_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=dict_var,
@@ -205,6 +205,7 @@ class DictViewIteratorLoweringMixin:
     def _dict_view_iterator_dict_slot(self, iter_var: MirVar) -> MirVar:
         slot = self._current_func.new_var("dict_view_iter_dict_slot")
         slot.type = None
+        self._copy_callable_storage_abi(slot, iter_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=slot,

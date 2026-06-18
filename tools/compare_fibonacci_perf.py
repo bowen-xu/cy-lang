@@ -20,6 +20,8 @@ from cyc.optimization import inline_primitive_symbols, llvm_global_name_referenc
 
 TIME_RE = re.compile(r"执行时间\s+([0-9.]+)\s*秒")
 FUNCTION_HEADER_RE = re.compile(r"^define\b.*@\"?([A-Za-z_][A-Za-z0-9_]*)\"?\(", re.MULTILINE)
+DIRECT_FIBONACCI_CALL_RE = re.compile(r"\b(?:bl|callq?|jmpq?)\s+_?fibonacci\b")
+INDIRECT_CALL_RE = re.compile(r"\b(?:blr|br\s+x[0-9]+|callq?\s+\*|jmpq?\s+\*)")
 
 
 def _run(cmd: list[str]) -> str:
@@ -139,10 +141,15 @@ def assert_direct_native_fibonacci_call(executable: Path) -> None:
         check=True,
     )
     function_asm = extract_assembly_function(result.stdout, "fibonacci")
-    if "\tbl\t_fibonacci" not in function_asm:
-        raise RuntimeError("Native fibonacci assembly does not contain direct `bl _fibonacci` recursion")
-    if "\tblr" in function_asm:
-        raise RuntimeError("Native fibonacci assembly still contains an indirect `blr` call")
+    assert_direct_native_fibonacci_assembly(function_asm)
+
+
+def assert_direct_native_fibonacci_assembly(function_asm: str) -> None:
+    if not DIRECT_FIBONACCI_CALL_RE.search(function_asm):
+        raise RuntimeError("Native fibonacci assembly does not contain direct recursive call")
+    indirect = INDIRECT_CALL_RE.search(function_asm)
+    if indirect is not None:
+        raise RuntimeError(f"Native fibonacci assembly still contains indirect call: {indirect.group(0)}")
 
 
 def _run_ir_guard(cy_opt: str) -> None:

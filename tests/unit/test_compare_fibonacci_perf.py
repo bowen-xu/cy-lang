@@ -3,6 +3,7 @@ import unittest
 
 from tools.compare_fibonacci_perf import (
     assert_clean_fibonacci_hot_path,
+    assert_direct_native_fibonacci_assembly,
     extract_ir_function,
     extract_assembly_function,
     fibonacci_hot_path_violations,
@@ -138,6 +139,44 @@ class CompareFibonacciPerfTests(unittest.TestCase):
         self.assertIn("bl\t_fibonacci", function_asm)
         self.assertNotIn("_main:", function_asm)
         self.assertNotIn("blr", function_asm)
+
+    def test_native_fibonacci_assembly_accepts_arm_direct_call(self):
+        function_asm = textwrap.dedent("""
+            _fibonacci:
+            0000000100000000\tbl\t_fibonacci
+            0000000100000004\tret
+        """)
+
+        assert_direct_native_fibonacci_assembly(function_asm)
+
+    def test_native_fibonacci_assembly_accepts_x86_direct_call(self):
+        function_asm = textwrap.dedent("""
+            _fibonacci:
+            0000000100000000\tcallq\t_fibonacci
+            0000000100000005\tretq
+        """)
+
+        assert_direct_native_fibonacci_assembly(function_asm)
+
+    def test_native_fibonacci_assembly_rejects_indirect_arm_call(self):
+        function_asm = textwrap.dedent("""
+            _fibonacci:
+            0000000100000000\tblr\tx8
+            0000000100000004\tret
+        """)
+
+        with self.assertRaisesRegex(RuntimeError, "does not contain direct recursive call"):
+            assert_direct_native_fibonacci_assembly(function_asm)
+
+    def test_native_fibonacci_assembly_rejects_indirect_x86_call(self):
+        function_asm = textwrap.dedent("""
+            _fibonacci:
+            0000000100000000\tcallq\t*%rax
+            0000000100000002\tretq
+        """)
+
+        with self.assertRaisesRegex(RuntimeError, "does not contain direct recursive call"):
+            assert_direct_native_fibonacci_assembly(function_asm)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from cyc.hir.nodes import *
+from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
 from cyc.mir.exception_abi import except_binding_object_slots
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -108,7 +109,7 @@ class ExpressionLoweringMixin:
         if isinstance(resolved, HirFunction):
             v = self._current_func.new_var("function_ptr")
             target_type = expr.resolved_type
-            if self._callable_target_can_use_clean_abi(resolved):
+            if self._callable_target_can_use_clean_abi(resolved) and not self._force_legacy_callable_value_active():
                 target_type = self._expected_clean_callable_value_type() or target_type
                 v.callable_abi = "clean"
             v.type = target_type
@@ -143,7 +144,7 @@ class ExpressionLoweringMixin:
             target = resolved._function_alias
             v = self._current_func.new_var("function_ptr")
             target_type = expr.resolved_type
-            if self._callable_target_can_use_clean_abi(target):
+            if self._callable_target_can_use_clean_abi(target) and not self._force_legacy_callable_value_active():
                 target_type = self._expected_clean_callable_value_type() or target_type
                 v.callable_abi = "clean"
             v.type = target_type
@@ -188,6 +189,7 @@ class ExpressionLoweringMixin:
             inner_type = alloc.type.inner if isinstance(alloc.type, HirRefType) else expr.resolved_type
             v = self._current_func.new_var("load")
             v.type = expr.resolved_type or inner_type
+            self._copy_callable_storage_abi(v, alloc)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LOAD,
                 dest=v,
@@ -199,98 +201,7 @@ class ExpressionLoweringMixin:
 
         v = self._current_func.new_var("load")
         v.type = expr.resolved_type or alloc.type
-        if isinstance(self._canonical_type(v.type), HirFuncType):
-            v.callable_abi = getattr(alloc, "callable_abi", None)
-        if isinstance(self._canonical_type(v.type), HirListType):
-            v.list_elem_callable_abi = getattr(alloc, "list_elem_callable_abi", None)
-            v.list_elem_list_elem_callable_abi = getattr(alloc, "list_elem_list_elem_callable_abi", None)
-            v.list_elem_tuple_elem_callable_abis = getattr(alloc, "list_elem_tuple_elem_callable_abis", None)
-            v.list_elem_tuple_elem_list_elem_callable_abis = getattr(alloc, "list_elem_tuple_elem_list_elem_callable_abis", None)
-            v.list_elem_tuple_elem_tuple_elem_callable_abis = getattr(alloc, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
-            v.list_elem_tuple_elem_dict_value_callable_abis = getattr(alloc, "list_elem_tuple_elem_dict_value_callable_abis", None)
-            v.list_elem_dict_value_callable_abi = getattr(alloc, "list_elem_dict_value_callable_abi", None)
-            v.list_elem_dict_value_list_elem_callable_abi = getattr(
-                alloc,
-                "list_elem_dict_value_list_elem_callable_abi",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_callable_abis = getattr(
-                alloc,
-                "list_elem_dict_value_tuple_elem_callable_abis",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(
-                alloc,
-                "list_elem_dict_value_tuple_elem_list_elem_callable_abis",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(
-                alloc,
-                "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(
-                alloc,
-                "list_elem_dict_value_tuple_elem_dict_value_callable_abis",
-                None,
-            )
-        if self._is_list_iterator_type(self._canonical_type(v.type)):
-            v.list_elem_callable_abi = getattr(alloc, "list_elem_callable_abi", None)
-            v.list_elem_list_elem_callable_abi = getattr(alloc, "list_elem_list_elem_callable_abi", None)
-            v.list_elem_tuple_elem_callable_abis = getattr(alloc, "list_elem_tuple_elem_callable_abis", None)
-            v.list_elem_tuple_elem_list_elem_callable_abis = getattr(alloc, "list_elem_tuple_elem_list_elem_callable_abis", None)
-            v.list_elem_tuple_elem_tuple_elem_callable_abis = getattr(alloc, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
-            v.list_elem_tuple_elem_dict_value_callable_abis = getattr(alloc, "list_elem_tuple_elem_dict_value_callable_abis", None)
-            v.list_elem_dict_value_callable_abi = getattr(alloc, "list_elem_dict_value_callable_abi", None)
-            v.list_elem_dict_value_list_elem_callable_abi = getattr(
-                alloc,
-                "list_elem_dict_value_list_elem_callable_abi",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_callable_abis = getattr(
-                alloc,
-                "list_elem_dict_value_tuple_elem_callable_abis",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(
-                alloc,
-                "list_elem_dict_value_tuple_elem_list_elem_callable_abis",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(
-                alloc,
-                "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis",
-                None,
-            )
-        if isinstance(self._canonical_type(v.type), HirDictType):
-            v.dict_value_callable_abi = getattr(alloc, "dict_value_callable_abi", None)
-            v.dict_value_list_elem_callable_abi = getattr(alloc, "dict_value_list_elem_callable_abi", None)
-            v.dict_value_tuple_elem_callable_abis = getattr(alloc, "dict_value_tuple_elem_callable_abis", None)
-            v.dict_value_tuple_elem_list_elem_callable_abis = getattr(alloc, "dict_value_tuple_elem_list_elem_callable_abis", None)
-            v.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(alloc, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
-            v.dict_value_tuple_elem_dict_value_callable_abis = getattr(alloc, "dict_value_tuple_elem_dict_value_callable_abis", None)
-        if self._is_dict_view_iterator_type(self._canonical_type(v.type)):
-            v.dict_value_callable_abi = getattr(alloc, "dict_value_callable_abi", None)
-            v.dict_value_list_elem_callable_abi = getattr(alloc, "dict_value_list_elem_callable_abi", None)
-            v.dict_value_tuple_elem_callable_abis = getattr(alloc, "dict_value_tuple_elem_callable_abis", None)
-            v.dict_value_tuple_elem_list_elem_callable_abis = getattr(alloc, "dict_value_tuple_elem_list_elem_callable_abis", None)
-            v.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(alloc, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
-            v.dict_value_tuple_elem_dict_value_callable_abis = getattr(alloc, "dict_value_tuple_elem_dict_value_callable_abis", None)
-        if isinstance(self._canonical_type(v.type), HirSetType):
-            v.set_elem_callable_abi = getattr(alloc, "set_elem_callable_abi", None)
-        if isinstance(self._canonical_type(v.type), HirTupleType):
-            v.tuple_elem_callable_abis = getattr(alloc, "tuple_elem_callable_abis", None)
-            v.tuple_elem_list_elem_callable_abis = getattr(alloc, "tuple_elem_list_elem_callable_abis", None)
-            v.tuple_elem_tuple_elem_callable_abis = getattr(alloc, "tuple_elem_tuple_elem_callable_abis", None)
-            v.tuple_elem_dict_value_callable_abis = getattr(alloc, "tuple_elem_dict_value_callable_abis", None)
-        elif getattr(alloc, "tuple_elem_callable_abis", None) is not None:
-            v.tuple_elem_callable_abis = getattr(alloc, "tuple_elem_callable_abis", None)
-        elif getattr(alloc, "tuple_elem_list_elem_callable_abis", None) is not None:
-            v.tuple_elem_list_elem_callable_abis = getattr(alloc, "tuple_elem_list_elem_callable_abis", None)
-        elif getattr(alloc, "tuple_elem_tuple_elem_callable_abis", None) is not None:
-            v.tuple_elem_tuple_elem_callable_abis = getattr(alloc, "tuple_elem_tuple_elem_callable_abis", None)
-        elif getattr(alloc, "tuple_elem_dict_value_callable_abis", None) is not None:
-            v.tuple_elem_dict_value_callable_abis = getattr(alloc, "tuple_elem_dict_value_callable_abis", None)
+        self._copy_callable_storage_abi(v, alloc)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=v,
@@ -380,81 +291,12 @@ class ExpressionLoweringMixin:
 
         list_type = self._canonical_type(expr.resolved_type)
         if expr.op == "+" and isinstance(list_type, HirListType):
-            elem_callable_abi = None
-            if (
-                isinstance(self._canonical_type(list_type.inner), HirFuncType)
-                and getattr(lv, "list_elem_callable_abi", None) == "clean"
-                and getattr(rv, "list_elem_callable_abi", None) == "clean"
-            ):
-                elem_callable_abi = "clean"
-            elem_tuple_elem_callable_abis = None
-            left_tuple_abis = getattr(lv, "list_elem_tuple_elem_callable_abis", None)
-            elem_tuple_elem_list_elem_callable_abis = None
-            left_tuple_list_abis = getattr(lv, "list_elem_tuple_elem_list_elem_callable_abis", None)
-            elem_tuple_elem_tuple_elem_callable_abis = None
-            left_tuple_tuple_abis = getattr(lv, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
-            elem_tuple_elem_dict_value_callable_abis = None
-            left_tuple_dict_abis = getattr(lv, "list_elem_tuple_elem_dict_value_callable_abis", None)
-            elem_list_elem_callable_abi = None
-            elem_dict_value_callable_abi = None
-            elem_dict_value_list_elem_callable_abi = None
-            elem_dict_value_tuple_elem_callable_abis = None
-            elem_dict_value_tuple_elem_list_elem_callable_abis = None
-            elem_dict_value_tuple_elem_tuple_elem_callable_abis = None
-            elem_dict_value_tuple_elem_dict_value_callable_abis = None
-            if (
-                isinstance(self._canonical_type(list_type.inner), HirListType)
-                and getattr(lv, "list_elem_list_elem_callable_abi", None) == "clean"
-                and getattr(rv, "list_elem_list_elem_callable_abi", None) == "clean"
-            ):
-                elem_list_elem_callable_abi = "clean"
-            inner_type = self._canonical_type(list_type.inner)
-            if isinstance(inner_type, HirTupleType):
-                if left_tuple_abis is not None and left_tuple_abis == getattr(rv, "list_elem_tuple_elem_callable_abis", None):
-                    elem_tuple_elem_callable_abis = left_tuple_abis
-                if left_tuple_list_abis is not None and left_tuple_list_abis == getattr(rv, "list_elem_tuple_elem_list_elem_callable_abis", None):
-                    elem_tuple_elem_list_elem_callable_abis = left_tuple_list_abis
-                if left_tuple_tuple_abis is not None and left_tuple_tuple_abis == getattr(rv, "list_elem_tuple_elem_tuple_elem_callable_abis", None):
-                    elem_tuple_elem_tuple_elem_callable_abis = left_tuple_tuple_abis
-                if left_tuple_dict_abis is not None and left_tuple_dict_abis == getattr(rv, "list_elem_tuple_elem_dict_value_callable_abis", None):
-                    elem_tuple_elem_dict_value_callable_abis = left_tuple_dict_abis
-            if isinstance(inner_type, HirDictType):
-                if (
-                    getattr(lv, "list_elem_dict_value_callable_abi", None) == "clean"
-                    and getattr(rv, "list_elem_dict_value_callable_abi", None) == "clean"
-                ):
-                    elem_dict_value_callable_abi = "clean"
-                if (
-                    getattr(lv, "list_elem_dict_value_list_elem_callable_abi", None) == "clean"
-                    and getattr(rv, "list_elem_dict_value_list_elem_callable_abi", None) == "clean"
-                ):
-                    elem_dict_value_list_elem_callable_abi = "clean"
-                left_dict_tuple_abis = getattr(lv, "list_elem_dict_value_tuple_elem_callable_abis", None)
-                if left_dict_tuple_abis is not None and left_dict_tuple_abis == getattr(rv, "list_elem_dict_value_tuple_elem_callable_abis", None):
-                    elem_dict_value_tuple_elem_callable_abis = left_dict_tuple_abis
-                left_dict_tuple_list_abis = getattr(lv, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
-                if left_dict_tuple_list_abis is not None and left_dict_tuple_list_abis == getattr(rv, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None):
-                    elem_dict_value_tuple_elem_list_elem_callable_abis = left_dict_tuple_list_abis
-                left_dict_tuple_tuple_abis = getattr(lv, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
-                if left_dict_tuple_tuple_abis is not None and left_dict_tuple_tuple_abis == getattr(rv, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None):
-                    elem_dict_value_tuple_elem_tuple_elem_callable_abis = left_dict_tuple_tuple_abis
-                left_dict_tuple_dict_abis = getattr(lv, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
-                if left_dict_tuple_dict_abis is not None and left_dict_tuple_dict_abis == getattr(rv, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None):
-                    elem_dict_value_tuple_elem_dict_value_callable_abis = left_dict_tuple_dict_abis
+            callable_storage_abi = self._list_concat_callable_storage_abi(lv, rv)
+            metadata = self._list_concat_callable_storage_metadata(lv, rv, callable_storage_abi)
             v = mf.new_var("list_concat")
             v.type = expr.resolved_type
-            v.list_elem_callable_abi = elem_callable_abi
-            v.list_elem_list_elem_callable_abi = elem_list_elem_callable_abi
-            v.list_elem_tuple_elem_callable_abis = elem_tuple_elem_callable_abis
-            v.list_elem_tuple_elem_list_elem_callable_abis = elem_tuple_elem_list_elem_callable_abis
-            v.list_elem_tuple_elem_tuple_elem_callable_abis = elem_tuple_elem_tuple_elem_callable_abis
-            v.list_elem_tuple_elem_dict_value_callable_abis = elem_tuple_elem_dict_value_callable_abis
-            v.list_elem_dict_value_callable_abi = elem_dict_value_callable_abi
-            v.list_elem_dict_value_list_elem_callable_abi = elem_dict_value_list_elem_callable_abi
-            v.list_elem_dict_value_tuple_elem_callable_abis = elem_dict_value_tuple_elem_callable_abis
-            v.list_elem_dict_value_tuple_elem_list_elem_callable_abis = elem_dict_value_tuple_elem_list_elem_callable_abis
-            v.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = elem_dict_value_tuple_elem_tuple_elem_callable_abis
-            v.list_elem_dict_value_tuple_elem_dict_value_callable_abis = elem_dict_value_tuple_elem_dict_value_callable_abis
+            v.callable_storage_abi = callable_storage_abi
+            self._apply_projected_callable_storage_metadata(v, list_type, metadata)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LIST_CONCAT,
                 dest=v,
@@ -462,18 +304,8 @@ class ExpressionLoweringMixin:
                 rhs=MirOperand(kind="const", value={
                     "right": rv,
                     "elem_type": list_type.inner,
-                    "elem_callable_abi": elem_callable_abi,
-                    "elem_list_elem_callable_abi": elem_list_elem_callable_abi,
-                    "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
-                    "elem_tuple_elem_list_elem_callable_abis": elem_tuple_elem_list_elem_callable_abis,
-                    "elem_tuple_elem_tuple_elem_callable_abis": elem_tuple_elem_tuple_elem_callable_abis,
-                    "elem_tuple_elem_dict_value_callable_abis": elem_tuple_elem_dict_value_callable_abis,
-                    "elem_dict_value_callable_abi": elem_dict_value_callable_abi,
-                    "elem_dict_value_list_elem_callable_abi": elem_dict_value_list_elem_callable_abi,
-                    "elem_dict_value_tuple_elem_callable_abis": elem_dict_value_tuple_elem_callable_abis,
-                    "elem_dict_value_tuple_elem_list_elem_callable_abis": elem_dict_value_tuple_elem_list_elem_callable_abis,
-                    "elem_dict_value_tuple_elem_tuple_elem_callable_abis": elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-                    "elem_dict_value_tuple_elem_dict_value_callable_abis": elem_dict_value_tuple_elem_dict_value_callable_abis,
+                    "callable_storage_abi": callable_storage_abi,
+                    **metadata,
                 }),
             ))
             v._list_owned = True
@@ -488,6 +320,25 @@ class ExpressionLoweringMixin:
             rhs=MirOperand(kind="var", value=rv),
         ))
         return v, expr.resolved_type
+
+    def _list_concat_callable_storage_abi(self, left: MirVar, right: MirVar):
+        left_abi = getattr(left, "callable_storage_abi", None)
+        right_abi = getattr(right, "callable_storage_abi", None)
+        if left_abi is not None and left_abi == right_abi and getattr(left_abi, "kind", None) == "list":
+            return left_abi
+        return None
+
+    def _list_concat_callable_storage_metadata(self, left: MirVar, right: MirVar, callable_storage_abi) -> dict[str, object]:
+        metadata = legacy_callable_storage_fields_for_abi(callable_storage_abi)
+        left_metadata = self._project_list_element_callable_metadata(left)
+        right_metadata = self._project_list_element_callable_metadata(right)
+        for key, left_value in left_metadata.items():
+            if metadata.get(key) is not None:
+                continue
+            right_value = right_metadata.get(key)
+            if left_value is not None and left_value == right_value:
+                metadata[key] = left_value
+        return metadata
 
     def _lower_operator_call_expr(self, expr: HirBinOp) -> tuple[MirVar, Any]:
         receiver = self._lower_lvalue_addr(expr.left) if self._is_lowerable_lvalue_expr(expr.left) else self._lower_expr(expr.left)[0]
@@ -568,14 +419,14 @@ class ExpressionLoweringMixin:
                 state=explicit_clean_bridge_state,
             )
             return v, expr.resolved_type
-        uses_exception_abi = self._append_exception_abi_args_for_call(
+        uses_explicit_exception_state = self._append_exception_abi_args_for_call(
             resolved_func,
             callee_name,
             lowered_args,
         )
         operator_may_unwind = self._operator_call_may_unwind_in_zero_cost_context(resolved_func)
         if (
-            not uses_exception_abi
+            not uses_explicit_exception_state
             and not operator_args_need_cleanup
             and not operator_may_unwind
         ):
@@ -592,10 +443,10 @@ class ExpressionLoweringMixin:
                 args=lowered_args,
                 dest=v,
                 return_type=expr.resolved_type,
-                may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_func, uses_exception_abi),
+                may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_func, uses_explicit_exception_state),
             )
-        if uses_exception_abi and not emitted_invoke:
-            self._emit_exception_check_after_call()
+        if uses_explicit_exception_state and not emitted_invoke:
+            self._emit_explicit_exception_state_check_after_call()
         return v, expr.resolved_type
 
     def _operator_call_may_unwind_in_zero_cost_context(self, resolved_func) -> bool:
@@ -645,7 +496,7 @@ class ExpressionLoweringMixin:
         if isinstance(function_target, HirFunction):
             v = self._current_func.new_var("function_ptr")
             target_type = expr.resolved_type
-            if self._callable_target_can_use_clean_abi(function_target):
+            if self._callable_target_can_use_clean_abi(function_target) and not self._force_legacy_callable_value_active():
                 target_type = self._expected_clean_callable_value_type() or target_type
                 v.callable_abi = "clean"
             v.type = target_type
@@ -687,93 +538,8 @@ class ExpressionLoweringMixin:
         field_type = self._class_field_type_for_attr(expr) or expr.resolved_type
         gep_var.type = field_type
         class_hint = self._class_hint_for_expr(expr.obj)
-        if self._class_field_uses_clean_callable_storage(
-            class_hint,
-            expr.name,
-            field_type,
-        ):
-            gep_var.callable_abi = "clean"
-            v.callable_abi = "clean"
-        tuple_abis = self._class_field_clean_callable_tuple_abis(
-            class_hint,
-            expr.name,
-            field_type,
-        )
-        if tuple_abis is not None:
-            gep_var.tuple_elem_callable_abis = tuple_abis
-            v.tuple_elem_callable_abis = tuple_abis
-        list_elem_callable_abi = self._class_field_clean_callable_list_elem_abi(
-            class_hint,
-            expr.name,
-            field_type,
-        )
-        if list_elem_callable_abi is not None:
-            gep_var.list_elem_callable_abi = list_elem_callable_abi
-            v.list_elem_callable_abi = list_elem_callable_abi
-        list_list_elem_callable_abi = self._class_field_clean_callable_list_list_elem_abi(
-            class_hint,
-            expr.name,
-            field_type,
-        )
-        if list_list_elem_callable_abi is not None:
-            gep_var.list_elem_list_elem_callable_abi = list_list_elem_callable_abi
-            v.list_elem_list_elem_callable_abi = list_list_elem_callable_abi
-        list_tuple_abis = self._class_field_clean_callable_list_tuple_abis(
-            class_hint,
-            expr.name,
-            field_type,
-        )
-        if list_tuple_abis is not None:
-            gep_var.list_elem_tuple_elem_callable_abis = list_tuple_abis
-            v.list_elem_tuple_elem_callable_abis = list_tuple_abis
-        list_tuple_list_abis = self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(field_type)
-        if list_tuple_list_abis is not None:
-            gep_var.list_elem_tuple_elem_list_elem_callable_abis = list_tuple_list_abis
-            v.list_elem_tuple_elem_list_elem_callable_abis = list_tuple_list_abis
-        list_tuple_tuple_abis = self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(field_type)
-        if list_tuple_tuple_abis is not None:
-            gep_var.list_elem_tuple_elem_tuple_elem_callable_abis = list_tuple_tuple_abis
-            v.list_elem_tuple_elem_tuple_elem_callable_abis = list_tuple_tuple_abis
-        list_tuple_dict_abis = self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(field_type)
-        if list_tuple_dict_abis is not None:
-            gep_var.list_elem_tuple_elem_dict_value_callable_abis = list_tuple_dict_abis
-            v.list_elem_tuple_elem_dict_value_callable_abis = list_tuple_dict_abis
-        dict_value_callable_abi = self._class_field_clean_callable_dict_value_abi(
-            class_hint,
-            expr.name,
-            field_type,
-        )
-        if dict_value_callable_abi is not None:
-            gep_var.dict_value_callable_abi = dict_value_callable_abi
-            v.dict_value_callable_abi = dict_value_callable_abi
-        dict_value_list_elem_callable_abi = self._class_field_clean_callable_dict_list_elem_abi(
-            class_hint,
-            expr.name,
-            field_type,
-        )
-        if dict_value_list_elem_callable_abi is not None:
-            gep_var.dict_value_list_elem_callable_abi = dict_value_list_elem_callable_abi
-            v.dict_value_list_elem_callable_abi = dict_value_list_elem_callable_abi
-        dict_tuple_abis = self._class_field_clean_callable_dict_tuple_abis(
-            class_hint,
-            expr.name,
-            field_type,
-        )
-        if dict_tuple_abis is not None:
-            gep_var.dict_value_tuple_elem_callable_abis = dict_tuple_abis
-            v.dict_value_tuple_elem_callable_abis = dict_tuple_abis
-        dict_tuple_list_abis = self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(field_type)
-        if dict_tuple_list_abis is not None:
-            gep_var.dict_value_tuple_elem_list_elem_callable_abis = dict_tuple_list_abis
-            v.dict_value_tuple_elem_list_elem_callable_abis = dict_tuple_list_abis
-        dict_tuple_tuple_abis = self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(field_type)
-        if dict_tuple_tuple_abis is not None:
-            gep_var.dict_value_tuple_elem_tuple_elem_callable_abis = dict_tuple_tuple_abis
-            v.dict_value_tuple_elem_tuple_elem_callable_abis = dict_tuple_tuple_abis
-        dict_tuple_dict_abis = self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(field_type)
-        if dict_tuple_dict_abis is not None:
-            gep_var.dict_value_tuple_elem_dict_value_callable_abis = dict_tuple_dict_abis
-            v.dict_value_tuple_elem_dict_value_callable_abis = dict_tuple_dict_abis
+        self._apply_class_field_callable_storage_metadata(gep_var, class_hint, expr.name, field_type)
+        self._apply_class_field_callable_storage_metadata(v, class_hint, expr.name, field_type)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=gep_var,
@@ -830,103 +596,7 @@ class ExpressionLoweringMixin:
             return narrowed, expr.resolved_type
         v = self._current_func.new_var("match_narrow_load")
         v.type = expr.resolved_type or narrowed.type
-        if isinstance(self._canonical_type(v.type), HirFuncType):
-            v.callable_abi = getattr(narrowed, "callable_abi", None)
-        if isinstance(self._canonical_type(v.type), HirListType):
-            v.list_elem_callable_abi = getattr(narrowed, "list_elem_callable_abi", None)
-            v.list_elem_list_elem_callable_abi = getattr(narrowed, "list_elem_list_elem_callable_abi", None)
-            v.list_elem_tuple_elem_callable_abis = getattr(narrowed, "list_elem_tuple_elem_callable_abis", None)
-            v.list_elem_tuple_elem_list_elem_callable_abis = getattr(narrowed, "list_elem_tuple_elem_list_elem_callable_abis", None)
-            v.list_elem_tuple_elem_tuple_elem_callable_abis = getattr(narrowed, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
-            v.list_elem_tuple_elem_dict_value_callable_abis = getattr(narrowed, "list_elem_tuple_elem_dict_value_callable_abis", None)
-            v.list_elem_dict_value_callable_abi = getattr(narrowed, "list_elem_dict_value_callable_abi", None)
-            v.list_elem_dict_value_list_elem_callable_abi = getattr(
-                narrowed,
-                "list_elem_dict_value_list_elem_callable_abi",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_callable_abis = getattr(
-                narrowed,
-                "list_elem_dict_value_tuple_elem_callable_abis",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(
-                narrowed,
-                "list_elem_dict_value_tuple_elem_list_elem_callable_abis",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(
-                narrowed,
-                "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(
-                narrowed,
-                "list_elem_dict_value_tuple_elem_dict_value_callable_abis",
-                None,
-            )
-        if self._is_list_iterator_type(self._canonical_type(v.type)):
-            v.list_elem_callable_abi = getattr(narrowed, "list_elem_callable_abi", None)
-            v.list_elem_list_elem_callable_abi = getattr(narrowed, "list_elem_list_elem_callable_abi", None)
-            v.list_elem_tuple_elem_callable_abis = getattr(narrowed, "list_elem_tuple_elem_callable_abis", None)
-            v.list_elem_tuple_elem_list_elem_callable_abis = getattr(narrowed, "list_elem_tuple_elem_list_elem_callable_abis", None)
-            v.list_elem_tuple_elem_tuple_elem_callable_abis = getattr(narrowed, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
-            v.list_elem_tuple_elem_dict_value_callable_abis = getattr(narrowed, "list_elem_tuple_elem_dict_value_callable_abis", None)
-            v.list_elem_dict_value_callable_abi = getattr(narrowed, "list_elem_dict_value_callable_abi", None)
-            v.list_elem_dict_value_list_elem_callable_abi = getattr(
-                narrowed,
-                "list_elem_dict_value_list_elem_callable_abi",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_callable_abis = getattr(
-                narrowed,
-                "list_elem_dict_value_tuple_elem_callable_abis",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(
-                narrowed,
-                "list_elem_dict_value_tuple_elem_list_elem_callable_abis",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(
-                narrowed,
-                "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis",
-                None,
-            )
-            v.list_elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(
-                narrowed,
-                "list_elem_dict_value_tuple_elem_dict_value_callable_abis",
-                None,
-            )
-        if isinstance(self._canonical_type(v.type), HirDictType):
-            v.dict_value_callable_abi = getattr(narrowed, "dict_value_callable_abi", None)
-            v.dict_value_list_elem_callable_abi = getattr(narrowed, "dict_value_list_elem_callable_abi", None)
-            v.dict_value_tuple_elem_callable_abis = getattr(narrowed, "dict_value_tuple_elem_callable_abis", None)
-            v.dict_value_tuple_elem_list_elem_callable_abis = getattr(narrowed, "dict_value_tuple_elem_list_elem_callable_abis", None)
-            v.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(narrowed, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
-            v.dict_value_tuple_elem_dict_value_callable_abis = getattr(narrowed, "dict_value_tuple_elem_dict_value_callable_abis", None)
-        if self._is_dict_view_iterator_type(self._canonical_type(v.type)):
-            v.dict_value_callable_abi = getattr(narrowed, "dict_value_callable_abi", None)
-            v.dict_value_list_elem_callable_abi = getattr(narrowed, "dict_value_list_elem_callable_abi", None)
-            v.dict_value_tuple_elem_callable_abis = getattr(narrowed, "dict_value_tuple_elem_callable_abis", None)
-            v.dict_value_tuple_elem_list_elem_callable_abis = getattr(narrowed, "dict_value_tuple_elem_list_elem_callable_abis", None)
-            v.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(narrowed, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
-            v.dict_value_tuple_elem_dict_value_callable_abis = getattr(narrowed, "dict_value_tuple_elem_dict_value_callable_abis", None)
-        if isinstance(self._canonical_type(v.type), HirSetType):
-            v.set_elem_callable_abi = getattr(narrowed, "set_elem_callable_abi", None)
-        if isinstance(self._canonical_type(v.type), HirTupleType):
-            v.tuple_elem_callable_abis = getattr(narrowed, "tuple_elem_callable_abis", None)
-            v.tuple_elem_list_elem_callable_abis = getattr(narrowed, "tuple_elem_list_elem_callable_abis", None)
-            v.tuple_elem_tuple_elem_callable_abis = getattr(narrowed, "tuple_elem_tuple_elem_callable_abis", None)
-            v.tuple_elem_dict_value_callable_abis = getattr(narrowed, "tuple_elem_dict_value_callable_abis", None)
-        elif getattr(narrowed, "tuple_elem_callable_abis", None) is not None:
-            v.tuple_elem_callable_abis = getattr(narrowed, "tuple_elem_callable_abis", None)
-        elif getattr(narrowed, "tuple_elem_list_elem_callable_abis", None) is not None:
-            v.tuple_elem_list_elem_callable_abis = getattr(narrowed, "tuple_elem_list_elem_callable_abis", None)
-        elif getattr(narrowed, "tuple_elem_tuple_elem_callable_abis", None) is not None:
-            v.tuple_elem_tuple_elem_callable_abis = getattr(narrowed, "tuple_elem_tuple_elem_callable_abis", None)
-        elif getattr(narrowed, "tuple_elem_dict_value_callable_abis", None) is not None:
-            v.tuple_elem_dict_value_callable_abis = getattr(narrowed, "tuple_elem_dict_value_callable_abis", None)
+        self._copy_callable_storage_abi(v, narrowed)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=v,
@@ -1007,30 +677,7 @@ class ExpressionLoweringMixin:
         if elem_addr is not None:
             v = self._current_func.new_var("subscript")
             v.type = expr.resolved_type
-            v.callable_abi = getattr(elem_addr, "callable_abi", None)
-            v.list_elem_callable_abi = getattr(elem_addr, "list_elem_callable_abi", None)
-            v.list_elem_list_elem_callable_abi = getattr(elem_addr, "list_elem_list_elem_callable_abi", None)
-            v.list_elem_tuple_elem_callable_abis = getattr(elem_addr, "list_elem_tuple_elem_callable_abis", None)
-            v.list_elem_tuple_elem_list_elem_callable_abis = getattr(elem_addr, "list_elem_tuple_elem_list_elem_callable_abis", None)
-            v.list_elem_tuple_elem_tuple_elem_callable_abis = getattr(elem_addr, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
-            v.list_elem_tuple_elem_dict_value_callable_abis = getattr(elem_addr, "list_elem_tuple_elem_dict_value_callable_abis", None)
-            v.list_elem_dict_value_callable_abi = getattr(elem_addr, "list_elem_dict_value_callable_abi", None)
-            v.list_elem_dict_value_list_elem_callable_abi = getattr(elem_addr, "list_elem_dict_value_list_elem_callable_abi", None)
-            v.list_elem_dict_value_tuple_elem_callable_abis = getattr(elem_addr, "list_elem_dict_value_tuple_elem_callable_abis", None)
-            v.list_elem_dict_value_tuple_elem_list_elem_callable_abis = getattr(elem_addr, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
-            v.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = getattr(elem_addr, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
-            v.list_elem_dict_value_tuple_elem_dict_value_callable_abis = getattr(elem_addr, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
-            v.dict_value_callable_abi = getattr(elem_addr, "dict_value_callable_abi", None)
-            v.dict_value_list_elem_callable_abi = getattr(elem_addr, "dict_value_list_elem_callable_abi", None)
-            v.dict_value_tuple_elem_callable_abis = getattr(elem_addr, "dict_value_tuple_elem_callable_abis", None)
-            v.dict_value_tuple_elem_list_elem_callable_abis = getattr(elem_addr, "dict_value_tuple_elem_list_elem_callable_abis", None)
-            v.dict_value_tuple_elem_tuple_elem_callable_abis = getattr(elem_addr, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
-            v.dict_value_tuple_elem_dict_value_callable_abis = getattr(elem_addr, "dict_value_tuple_elem_dict_value_callable_abis", None)
-            v.set_elem_callable_abi = getattr(elem_addr, "set_elem_callable_abi", None)
-            v.tuple_elem_callable_abis = getattr(elem_addr, "tuple_elem_callable_abis", None)
-            v.tuple_elem_list_elem_callable_abis = getattr(elem_addr, "tuple_elem_list_elem_callable_abis", None)
-            v.tuple_elem_tuple_elem_callable_abis = getattr(elem_addr, "tuple_elem_tuple_elem_callable_abis", None)
-            v.tuple_elem_dict_value_callable_abis = getattr(elem_addr, "tuple_elem_dict_value_callable_abis", None)
+            self._copy_callable_storage_abi(v, elem_addr)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LOAD,
                 dest=v,

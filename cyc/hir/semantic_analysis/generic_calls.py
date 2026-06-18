@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import fields, is_dataclass
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -34,6 +35,7 @@ from cyc.hir.nodes import (
     HirNewExpr,
     HirParam,
     HirPrimitiveType,
+    HirRaise,
     HirReturn,
     HirRefExpr,
     HirRefType,
@@ -46,6 +48,7 @@ from cyc.hir.nodes import (
     HirTernary,
     HirTupleType,
     HirTupleLiteral,
+    HirTry,
     HirType,
     HirTypeObjectType,
     HirUnaryOp,
@@ -263,12 +266,12 @@ class GenericCallInferenceMixin:
         vararg_template = func.params[vararg_index]
         post_params = [param for param in func.params[vararg_index + 1:] if not param.is_kwargs]
         vararg_args = list(args[call_vararg_start:])
-        post_defaults = {param.name: copy.deepcopy(param.default) for param in post_params if param.default is not None}
+        post_defaults = {param.name: self._clone_vararg_replacement(param.default) for param in post_params if param.default is not None}
         remaining_kwargs = dict(kwargs)
         consumed_post_kwargs: list[str] = []
         for name, value in kwargs.items():
             if name in post_defaults:
-                post_defaults[name] = copy.deepcopy(value)
+                post_defaults[name] = self._clone_vararg_replacement(value)
                 remaining_kwargs.pop(name, None)
                 consumed_post_kwargs.append(name)
             elif any(param.name == name for param in fixed_prefix[param_offset:]):
@@ -508,6 +511,10 @@ class GenericCallInferenceMixin:
             if node.value is not None:
                 node.value = self._substitute_kwargs_access(node.value, kwargs_name, replacements, runtime_replacement)
             return node
+        if isinstance(node, HirRaise):
+            if node.expr is not None:
+                node.expr = self._substitute_kwargs_access(node.expr, kwargs_name, replacements, runtime_replacement)
+            return node
         if isinstance(node, HirExprStmt):
             node.expr = self._substitute_kwargs_access(node.expr, kwargs_name, replacements, runtime_replacement)
             return node
@@ -585,9 +592,80 @@ class GenericCallInferenceMixin:
                 )
                 for cond, body in node.elif_clauses
             ]
-            node.else_body = [self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement) for stmt in node.else_body]
+            if node.else_body is not None:
+                node.else_body = [
+                    self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement)
+                    for stmt in node.else_body
+                ]
+            return node
+        if isinstance(node, HirWhile):
+            node.cond = self._substitute_kwargs_access(node.cond, kwargs_name, replacements, runtime_replacement)
+            node.body = [
+                self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement)
+                for stmt in node.body
+            ]
+            return node
+        if isinstance(node, HirFor):
+            node.iterable = self._substitute_kwargs_access(node.iterable, kwargs_name, replacements, runtime_replacement)
+            node.body = [
+                self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement)
+                for stmt in node.body
+            ]
+            return node
+        if isinstance(node, HirMatch):
+            node.subject = self._substitute_kwargs_access(node.subject, kwargs_name, replacements, runtime_replacement)
+            for case in node.cases:
+                self._substitute_kwargs_match_case(case, kwargs_name, replacements, runtime_replacement)
+            return node
+        if isinstance(node, HirTry):
+            node.body = [
+                self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement)
+                for stmt in node.body
+            ]
+            node.except_clauses = [
+                (
+                    exc_type,
+                    as_name,
+                    [self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement) for stmt in body],
+                )
+                for exc_type, as_name, body in node.except_clauses
+            ]
+            node.finally_body = [
+                self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement)
+                for stmt in node.finally_body
+            ]
             return node
         return node
+
+    def _substitute_kwargs_match_case(
+        self,
+        case,
+        kwargs_name: str,
+        replacements: dict[str, HirExpression],
+        runtime_replacement: HirExpression | None = None,
+    ) -> None:
+        if case.pattern_expr is not None:
+            case.pattern_expr = self._substitute_kwargs_access(
+                case.pattern_expr,
+                kwargs_name,
+                replacements,
+                runtime_replacement,
+            )
+        if case.guard is not None:
+            case.guard = self._substitute_kwargs_access(
+                case.guard,
+                kwargs_name,
+                replacements,
+                runtime_replacement,
+            )
+        case.body = [
+            self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement)
+            for stmt in case.body
+        ]
+        for element in getattr(case, "pattern_elements", []):
+            self._substitute_kwargs_match_case(element, kwargs_name, replacements, runtime_replacement)
+        for field in getattr(case, "pattern_fields", []):
+            self._substitute_kwargs_match_case(field, kwargs_name, replacements, runtime_replacement)
 
     def _rewrite_varargs_body(
         self,
@@ -601,18 +679,18 @@ class GenericCallInferenceMixin:
         for stmt in body:
             if isinstance(stmt, HirFor) and isinstance(stmt.iterable, HirNameRef) and stmt.iterable.name == vararg_name:
                 for index, param in enumerate(generated_params):
-                    loop_body = copy.deepcopy(stmt.body)
+                    loop_body = self._clone_vararg_template(stmt.body)
                     if func_name == "print":
                         loop_body = self._without_print_sep(loop_body)
                         if index > 0 and "sep" in defaults:
-                            rewritten.append(HirExprStmt(expr=HirCall(callee=HirNameRef(name="_print"), args=[copy.deepcopy(defaults["sep"])])))
+                            rewritten.append(HirExprStmt(expr=HirCall(callee=HirNameRef(name="_print"), args=[self._clone_vararg_replacement(defaults["sep"])])))
                     replacement = HirNameRef(name=param.name)
                     replacement.resolved_type = param.type_annotation
                     replacement.resolved_def = getattr(param, "_var_decl", None)
                     for inner in loop_body:
                         rewritten.append(self._substitute_vararg_names(inner, {stmt.targets[0]: replacement, **defaults}))
             else:
-                rewritten.append(self._substitute_vararg_names(copy.deepcopy(stmt), defaults))
+                rewritten.append(self._substitute_vararg_names(self._clone_vararg_template(stmt), defaults))
         return rewritten
 
     def _without_print_sep(self, body: list) -> list:
@@ -627,9 +705,38 @@ class GenericCallInferenceMixin:
             result.append(stmt)
         return result
 
+    def _clone_vararg_replacement(self, expr: HirExpression) -> HirExpression:
+        if isinstance(expr, HirNameRef):
+            cloned = HirNameRef(name=expr.name, resolved_def=expr.resolved_def)
+            if hasattr(expr, "resolved_type"):
+                cloned.resolved_type = copy.deepcopy(expr.resolved_type)
+            return cloned
+        return self._clone_vararg_template(expr)
+
+    def _clone_vararg_template(self, node):
+        if isinstance(node, HirNameRef):
+            return self._clone_vararg_replacement(node)
+        if isinstance(node, list):
+            return [self._clone_vararg_template(item) for item in node]
+        if isinstance(node, tuple):
+            return tuple(self._clone_vararg_template(item) for item in node)
+        if isinstance(node, dict):
+            return {
+                self._clone_vararg_template(key): self._clone_vararg_template(value)
+                for key, value in node.items()
+            }
+        if is_dataclass(node):
+            cloned = copy.copy(node)
+            for field in fields(node):
+                setattr(cloned, field.name, self._clone_vararg_template(getattr(node, field.name)))
+            if hasattr(node, "resolved_type"):
+                cloned.resolved_type = copy.deepcopy(node.resolved_type)
+            return cloned
+        return copy.deepcopy(node)
+
     def _substitute_vararg_names(self, node, replacements: dict[str, HirExpression]):
         if isinstance(node, HirNameRef) and node.name in replacements:
-            return copy.deepcopy(replacements[node.name])
+            return self._clone_vararg_replacement(replacements[node.name])
         if isinstance(node, HirVarDecl):
             if node.initializer is not None:
                 node.initializer = self._substitute_vararg_names(node.initializer, replacements)
@@ -641,6 +748,10 @@ class GenericCallInferenceMixin:
         if isinstance(node, HirReturn):
             if node.value is not None:
                 node.value = self._substitute_vararg_names(node.value, replacements)
+            return node
+        if isinstance(node, HirRaise):
+            if node.expr is not None:
+                node.expr = self._substitute_vararg_names(node.expr, replacements)
             return node
         if isinstance(node, HirExprStmt):
             node.expr = self._substitute_vararg_names(node.expr, replacements)
@@ -749,6 +860,18 @@ class GenericCallInferenceMixin:
             node.subject = self._substitute_vararg_names(node.subject, replacements)
             for case in node.cases:
                 self._substitute_vararg_match_case(case, replacements)
+            return node
+        if isinstance(node, HirTry):
+            node.body = [self._substitute_vararg_names(stmt, replacements) for stmt in node.body]
+            node.except_clauses = [
+                (
+                    exc_type,
+                    as_name,
+                    [self._substitute_vararg_names(stmt, replacements) for stmt in body],
+                )
+                for exc_type, as_name, body in node.except_clauses
+            ]
+            node.finally_body = [self._substitute_vararg_names(stmt, replacements) for stmt in node.finally_body]
             return node
         return node
 

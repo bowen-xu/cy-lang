@@ -449,7 +449,7 @@ class CallExpressionInferenceMixin:
                 f"{method_owner_type.name}.{expr.callee.name}",
                 expr,
                 resolve_type=self._resolve_type,
-                check_assignable=self._check_assignable,
+                check_assignable=self._check_explicit_numeric_conversion_assignable,
                 skip_self=True,
                 error_type=self._type_error_cls,
             )
@@ -555,7 +555,7 @@ class CallExpressionInferenceMixin:
                 f"{cls.name}.{expr.callee.name}",
                 expr,
                 resolve_type=self._resolve_type,
-                check_assignable=self._check_assignable,
+                check_assignable=self._check_explicit_numeric_conversion_assignable,
                 error_type=self._type_error_cls,
             )
         if expr.kw_unpack_args:
@@ -1041,7 +1041,7 @@ class CallExpressionInferenceMixin:
             self._infer_expr(arg)
             runtime_param_type = self._callable_runtime_param_type(param_type)
             arg = self._coerce_argument_expr(arg, runtime_param_type)
-            self._check_assignable(runtime_param_type, arg.resolved_type)
+            self._check_explicit_numeric_conversion_assignable(runtime_param_type, arg.resolved_type)
             coerced_args.append(arg)
         expr.args = coerced_args
         expr.resolved_type = self._resolve_type(func_type.return_type) if func_type.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)

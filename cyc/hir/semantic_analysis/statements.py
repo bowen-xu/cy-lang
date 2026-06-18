@@ -14,7 +14,13 @@ class StatementInferenceMixin:
             self._resolve_type_alias(stmt)
         elif isinstance(stmt, HirReturn):
             if stmt.value:
-                return_hint_type = self._current_return_type or self._current_return_constraint_type
+                return_constraint = getattr(self, "_current_return_constraint_type", None)
+                numeric_return_target = (
+                    return_constraint
+                    if return_constraint is not None and self._is_numeric_primitive_type(return_constraint)
+                    else None
+                )
+                return_hint_type = self._current_return_type or return_constraint
                 if return_hint_type and isinstance(stmt.value, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
                     stmt.value = self._infer_storage_expr(stmt.value, return_hint_type)
                 else:
@@ -28,19 +34,20 @@ class StatementInferenceMixin:
                     stmt.value = self._box_variant_expr(return_hint_type, stmt.value)
                 if self._infer_current_return_type and self._current_return_type is None:
                     if self._is_none_type(stmt.value.resolved_type):
-                        self._infer_current_return_none_seen = True
-                        return
+                        if return_constraint is None:
+                            self._infer_current_return_none_seen = True
+                            return
                     if self._infer_current_return_none_seen:
                         raise self._type_error_cls("Cannot mix bare return and value return in an inferred-return function")
-                    self._current_return_type = stmt.value.resolved_type
+                    self._current_return_type = numeric_return_target or stmt.value.resolved_type
                 elif self._infer_current_return_type and self._is_none_type(stmt.value.resolved_type):
                     raise self._type_error_cls("Cannot mix bare return and value return in an inferred-return function")
-                if self._current_return_type is None:
+                effective_return_type = numeric_return_target or self._current_return_type
+                if effective_return_type is None:
                     raise self._type_error_cls("Cannot return a value from a function without an explicit return type")
-                if self._current_return_type:
-                    return_constraint = getattr(self, "_current_return_constraint_type", None)
+                if effective_return_type:
                     if return_constraint is not None:
-                        self._check_assignable(return_constraint, stmt.value.resolved_type)
+                        self._check_explicit_numeric_conversion_assignable(return_constraint, stmt.value.resolved_type)
                     protocol_return = getattr(getattr(self, "_current_function", None), "_protocol_return_type", None)
                     if protocol_return is not None:
                         self._check_protocol_return_value(protocol_return, stmt.value)
@@ -69,10 +76,10 @@ class StatementInferenceMixin:
                             or not isinstance(value_type, HirVariantType)
                         ):
                             stmt.value = self._box_closed_interface_variant_expr(return_type, stmt.value)
-                    stmt.value = self._coerce_storage_value(stmt.value, self._current_return_type)
+                    stmt.value = self._coerce_storage_value(stmt.value, effective_return_type)
                     self._check_vref_return_does_not_escape_local(stmt.value)
-                    self._check_function_value_runtime_escape(self._current_return_type, stmt.value, context="return")
-                    self._check_assignable(self._current_return_type, stmt.value.resolved_type)
+                    self._check_function_value_runtime_escape(effective_return_type, stmt.value, context="return")
+                    self._check_explicit_numeric_conversion_assignable(effective_return_type, stmt.value.resolved_type)
             else:
                 return_constraint = getattr(self, "_current_return_constraint_type", None)
                 if return_constraint is not None and not self._is_none_type(return_constraint):

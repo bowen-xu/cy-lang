@@ -87,7 +87,7 @@ class TupleIteratorLoweringMixin:
         tuple_slot = self._tuple_iterator_tuple_slot(iter_var, iterator_type)
         tuple_var = mf.new_var("tuple_iter_tuple")
         tuple_var.type = tuple_type
-        tuple_var.tuple_elem_callable_abis = getattr(iter_var, "tuple_elem_callable_abis", None)
+        self._copy_callable_storage_abi(tuple_var, iter_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=tuple_var,
@@ -226,7 +226,7 @@ class TupleIteratorLoweringMixin:
         elem_addr = self._tuple_elem_addr(tuple_var, elem_type, index, "tuple_iter_elem")
         elem_val = self._current_func.new_var("tuple_iter_value")
         elem_val.type = elem_type
-        elem_val.callable_abi = getattr(elem_addr, "callable_abi", None)
+        self._copy_callable_storage_abi(elem_val, elem_addr)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=elem_val,
@@ -236,6 +236,8 @@ class TupleIteratorLoweringMixin:
         for target_name, _, source in target_specs:
             if source == "value":
                 value_to_store = self._coerce_tuple_iter_value(elem_val, elem_type, target_allocs[target_name].type)
+                if value_to_store is elem_val:
+                    self._copy_callable_storage_abi(target_allocs[target_name], elem_val)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind='var', value=value_to_store),
@@ -255,7 +257,7 @@ class TupleIteratorLoweringMixin:
     def _tuple_iterator_tuple_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar:
         slot = self._current_func.new_var("tuple_iter_tuple_slot")
         slot.type = self._tuple_iterator_tuple_type(iterator_type)
-        slot.tuple_elem_callable_abis = getattr(iter_var, "tuple_elem_callable_abis", None)
+        self._copy_callable_storage_abi(slot, iter_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=slot,

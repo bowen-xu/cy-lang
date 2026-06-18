@@ -299,7 +299,7 @@ all_grounded_functions()
 declare void @"_print"({i8*, i64})
 ```
 
-对于 `GroundedFunction(kind=INLINE_PRIMITIVE, inline_policy=ALWAYS)` 的 primitive operator，`_declare_externs()` 不生成 external declaration，而是通过 `cyc/codegen/inline_builtins.py` 生成 internal `alwaysinline` definition。O0 IR 可以保留对该 internal function 的 `call`，O1/O2/O3 后 residual checker 会要求这些 call / invoke / external declaration 全部消失。
+对于 `GroundedFunction(kind=INLINE_PRIMITIVE, inline_policy=ALWAYS)` 的 primitive operator，`_declare_externs()` 不生成 external declaration；`_emit_grounded_call()` 在实际用到该 primitive 时通过 `cyc/codegen/inline_builtins.py` 按需生成 internal `alwaysinline` definition。O0 IR 可以保留对已用 internal function 的 `call`，O1/O2/O3 后 residual checker 会要求这些 call / invoke / external declaration 全部消失。
 
 MIR CALL 到 LLVM CALL 在：
 

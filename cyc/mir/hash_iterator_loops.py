@@ -80,8 +80,17 @@ class HashIteratorLoopLoweringMixin:
 
         self._current_block = cond_block
         collection_addr = self._hash_iterator_collection_slot(iter_var, iterator_type, spec)
+        collection_callable_storage_abi = getattr(iter_var, "callable_storage_abi", None)
         collection_var = mf.new_var(f"{spec.prefix}_iter_collection")
         collection_var.type = spec.collection_type
+        if spec.addr_opcode == Opcode.SET_ELEM_ADDR and collection_callable_storage_abi is None:
+            collection_callable_storage_abi = self._callable_storage_abi_for_clean_signature(spec.collection_type)
+        collection_var.callable_storage_abi = collection_callable_storage_abi
+        elem_metadata = (
+            self._project_set_element_callable_metadata(iter_var, collection_callable_storage_abi)
+            if spec.addr_opcode == Opcode.SET_ELEM_ADDR
+            else {}
+        )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=collection_var,
@@ -129,17 +138,32 @@ class HashIteratorLoopLoweringMixin:
 
         value_addr = mf.new_var(f"{spec.prefix}_iter_addr")
         value_addr.type = spec.value_type
+        value_callable_storage_abi = (
+            self._callable_storage_child_abi(collection_callable_storage_abi, "set")
+            if spec.addr_opcode == Opcode.SET_ELEM_ADDR
+            else None
+        )
+        value_addr.callable_storage_abi = value_callable_storage_abi
+        if spec.addr_opcode == Opcode.SET_ELEM_ADDR:
+            self._apply_list_element_callable_metadata(value_addr, spec.value_type, **elem_metadata)
+        addr_meta = {
+            spec.addr_meta_key: spec.value_type,
+            "index": idx_val,
+        }
+        if collection_callable_storage_abi is not None:
+            addr_meta["callable_storage_abi"] = collection_callable_storage_abi
+            addr_meta.update(elem_metadata)
         self._current_block.instructions.append(MirInstr(
             opcode=spec.addr_opcode,
             dest=value_addr,
             lhs=MirOperand(kind='var', value=collection_var),
-            rhs=MirOperand(kind='const', value={
-                spec.addr_meta_key: spec.value_type,
-                "index": idx_val,
-            }),
+            rhs=MirOperand(kind='const', value=addr_meta),
         ))
         value_var = mf.new_var(f"{spec.prefix}_iter_value")
         value_var.type = spec.value_type
+        value_var.callable_storage_abi = value_callable_storage_abi
+        if spec.addr_opcode == Opcode.SET_ELEM_ADDR:
+            self._apply_list_element_callable_metadata(value_var, spec.value_type, **elem_metadata)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=value_var,

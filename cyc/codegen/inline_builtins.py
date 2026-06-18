@@ -6,34 +6,7 @@ import re
 
 import llvmlite.ir as ll
 
-from cyc.grounding.grounded import GroundedFunction, GroundedFunctionKind, InlinePolicy, Purity
-
-
-_BINARY_INLINE_PREFIXES = {
-    "_add_": "add",
-    "_sub_": "sub",
-    "_mul_": "mul",
-    "_truncdiv_": "truncdiv",
-    "_div_": "div",
-    "_mod_": "mod",
-    "_and_": "and",
-    "_or_": "or",
-    "_xor_": "xor",
-    "_shl_": "shl",
-    "_shr_": "shr",
-    "_eq_": "eq",
-    "_ne_": "ne",
-    "_lt_": "lt",
-    "_le_": "le",
-    "_gt_": "gt",
-    "_ge_": "ge",
-}
-
-_UNARY_INLINE_PREFIXES = {
-    "_pos_": "pos",
-    "_neg_": "neg",
-    "_invert_": "invert",
-}
+from cyc.grounding.grounded import GroundedFunction, Purity, inline_primitive_opcode, is_supported_inline_primitive
 
 _COMPARE_PREDICATES = {
     "eq": "==",
@@ -45,17 +18,6 @@ _COMPARE_PREDICATES = {
 }
 
 
-def is_supported_inline_primitive(grounded: GroundedFunction) -> bool:
-    if grounded.kind != GroundedFunctionKind.INLINE_PRIMITIVE:
-        return False
-    if grounded.inline_policy != InlinePolicy.ALWAYS:
-        return False
-    symbol = grounded.c_symbol or grounded.name
-    return any(symbol.startswith(prefix) for prefix in _BINARY_INLINE_PREFIXES) or any(
-        symbol.startswith(prefix) for prefix in _UNARY_INLINE_PREFIXES
-    )
-
-
 class InlineBuiltinCodegenMixin:
     """Emit internal always-inline LLVM bodies for selected grounded builtins."""
 
@@ -64,7 +26,8 @@ class InlineBuiltinCodegenMixin:
         existing = self._llvm_module.globals.get(symbol)
         if isinstance(existing, ll.Function) and not existing.is_declaration:
             return existing
-        if not is_supported_inline_primitive(grounded):
+        opcode = inline_primitive_opcode(grounded)
+        if opcode is None:
             raise NotImplementedError(f"Unsupported inline grounded builtin: {symbol}")
 
         ret_type = self._llvm_type_name(grounded.return_type)
@@ -82,8 +45,6 @@ class InlineBuiltinCodegenMixin:
         block = fn.append_basic_block("entry")
         saved_builder = self._builder
         self._builder = ll.IRBuilder(block)
-        opcode = self._inline_primitive_opcode(symbol)
-
         if opcode == "pos":
             (operand,) = fn.args
             operand.name = "operand"
@@ -180,15 +141,6 @@ class InlineBuiltinCodegenMixin:
         self._builder = saved_builder
         return fn
 
-    def _inline_primitive_opcode(self, symbol: str) -> str:
-        for prefix, opcode in _UNARY_INLINE_PREFIXES.items():
-            if symbol.startswith(prefix):
-                return opcode
-        for prefix, opcode in _BINARY_INLINE_PREFIXES.items():
-            if symbol.startswith(prefix):
-                return opcode
-        raise NotImplementedError(f"Unsupported inline primitive symbol: {symbol}")
-
     def _emit_inline_neg(self, operand: ll.Value, grounded: GroundedFunction) -> ll.Value:
         if self._is_float(operand):
             return self._builder.fsub(ll.Constant(operand.type, 0.0), operand, name="result")
@@ -268,28 +220,13 @@ class InlineBuiltinCodegenMixin:
         source_type_name: str,
         target_type_name: str | None = None,
     ) -> ll.Value:
-        if value.type == target_type:
-            return value
-        if isinstance(value.type, ll.IntType) and isinstance(target_type, ll.IntType):
-            if value.type.width < target_type.width:
-                if self._inline_type_is_unsigned(source_type_name):
-                    return self._builder.zext(value, target_type)
-                return self._builder.sext(value, target_type)
-            if value.type.width > target_type.width:
-                return self._builder.trunc(value, target_type)
-        if isinstance(value.type, ll.IntType) and isinstance(target_type, (ll.FloatType, ll.DoubleType)):
-            if self._inline_type_is_unsigned(source_type_name):
-                return self._builder.uitofp(value, target_type)
-            return self._builder.sitofp(value, target_type)
-        if isinstance(value.type, (ll.FloatType, ll.DoubleType)) and isinstance(target_type, ll.IntType):
-            if self._inline_type_is_unsigned(target_type_name or ""):
-                return self._builder.fptoui(value, target_type)
-            return self._builder.fptosi(value, target_type)
-        if isinstance(value.type, ll.FloatType) and isinstance(target_type, ll.DoubleType):
-            return self._builder.fpext(value, target_type)
-        if isinstance(value.type, ll.DoubleType) and isinstance(target_type, ll.FloatType):
-            return self._builder.fptrunc(value, target_type)
-        return value
+        converted = self._emit_inline_scalar_conversion(
+            value,
+            target_type,
+            source_unsigned=self._inline_type_is_unsigned(source_type_name),
+            target_unsigned=self._inline_type_is_unsigned(target_type_name or ""),
+        )
+        return value if converted is None else converted
 
     def _emit_inline_primitive_conversion(
         self,
@@ -300,6 +237,21 @@ class InlineBuiltinCodegenMixin:
         target_unsigned: bool = False,
     ) -> ll.Value | None:
         """Emit a primitive scalar conversion, or return None when not applicable."""
+        return self._emit_inline_scalar_conversion(
+            value,
+            target_type,
+            source_unsigned=source_unsigned,
+            target_unsigned=target_unsigned,
+        )
+
+    def _emit_inline_scalar_conversion(
+        self,
+        value: ll.Value,
+        target_type: ll.Type,
+        *,
+        source_unsigned: bool = False,
+        target_unsigned: bool = False,
+    ) -> ll.Value | None:
         if value.type == target_type:
             return value
         if isinstance(value.type, ll.IntType) and isinstance(target_type, ll.IntType):
@@ -311,7 +263,11 @@ class InlineBuiltinCodegenMixin:
         if isinstance(value.type, ll.IntType) and isinstance(target_type, (ll.FloatType, ll.DoubleType)):
             return self._builder.uitofp(value, target_type) if source_unsigned else self._builder.sitofp(value, target_type)
         if isinstance(value.type, (ll.FloatType, ll.DoubleType)) and isinstance(target_type, ll.IntType):
-            return self._builder.fptoui(value, target_type) if target_unsigned else self._builder.fptosi(value, target_type)
+            return self._emit_float_to_int_saturating_conversion(
+                value,
+                target_type,
+                target_unsigned=target_unsigned,
+            )
         if isinstance(value.type, ll.FloatType) and isinstance(target_type, ll.DoubleType):
             return self._builder.fpext(value, target_type)
         if isinstance(value.type, ll.DoubleType) and isinstance(target_type, ll.FloatType):
@@ -328,6 +284,37 @@ class InlineBuiltinCodegenMixin:
         if not match:
             return 64
         return int(match.group(1))
+
+    def _emit_float_to_int_saturating_conversion(
+        self,
+        value: ll.Value,
+        target_type: ll.IntType,
+        *,
+        target_unsigned: bool,
+    ) -> ll.Value:
+        intrinsic_name = (
+            f"llvm.fpto{'u' if target_unsigned else 's'}i.sat."
+            f"{self._llvm_intrinsic_int_suffix(target_type)}."
+            f"{self._llvm_intrinsic_float_suffix(value.type)}"
+        )
+        intrinsic = self._llvm_module.globals.get(intrinsic_name)
+        if intrinsic is None:
+            intrinsic = ll.Function(
+                self._llvm_module,
+                ll.FunctionType(target_type, [value.type]),
+                intrinsic_name,
+            )
+        return self._builder.call(intrinsic, [value], name="fptoui_sat" if target_unsigned else "fptosi_sat")
+
+    def _llvm_intrinsic_int_suffix(self, typ: ll.IntType) -> str:
+        return f"i{typ.width}"
+
+    def _llvm_intrinsic_float_suffix(self, typ: ll.Type) -> str:
+        if isinstance(typ, ll.FloatType):
+            return "f32"
+        if isinstance(typ, ll.DoubleType):
+            return "f64"
+        raise TypeError(f"unsupported floating-point LLVM type for conversion intrinsic: {typ}")
 
     def _inline_type_is_float_name(self, type_name: str) -> bool:
         return type_name.startswith("float")

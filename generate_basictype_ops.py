@@ -1,5 +1,7 @@
 from collections import defaultdict
 
+from cyc.grounding.grounded import INLINE_PRIMITIVE_BINARY_METHODS, INLINE_PRIMITIVE_UNARY_METHODS
+
 types = [
     "int8",
     "int16",
@@ -14,29 +16,6 @@ types = [
     "bool",
 ]
 
-inline_primitive_prefixes = (
-    "_pos_",
-    "_neg_",
-    "_invert_",
-    "_add_",
-    "_sub_",
-    "_mul_",
-    "_truncdiv_",
-    "_div_",
-    "_mod_",
-    "_and_",
-    "_or_",
-    "_xor_",
-    "_shl_",
-    "_shr_",
-    "_eq_",
-    "_ne_",
-    "_lt_",
-    "_le_",
-    "_gt_",
-    "_ge_",
-)
-
 # User-visible primitive operators must enter through this generated
 # grounding metadata first. If a new primitive symbol is meant to inline,
 # also add its LLVM body to cyc/codegen/inline_builtins.py and cover both
@@ -49,12 +28,19 @@ def grounding_call(
     symbol: str,
 ) -> str:
     extra = ""
-    if symbol.startswith(inline_primitive_prefixes):
+    support_source = ', support_source="support/basic_types.cpp"'
+    is_inline_primitive = (
+        len(params) == 1 and method in INLINE_PRIMITIVE_UNARY_METHODS
+    ) or (
+        len(params) == 2 and method in INLINE_PRIMITIVE_BINARY_METHODS
+    )
+    if is_inline_primitive:
         extra = ", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE"
+        support_source = ""
     params_repr = f'("{params[0]}")' if len(params) == 1 else f'("{params[0]}", "{params[1]}")'
     return (
         f'GroundedFunction("{method}", {params_repr}, "{rettyp}", '
-        f'"{symbol}", support_source="support/basic_types.cpp"{extra})'
+        f'"{symbol}"{support_source}{extra})'
     )
 
 

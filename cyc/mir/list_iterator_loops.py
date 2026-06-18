@@ -47,12 +47,21 @@ class ListIteratorLoopLoweringMixin:
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
-        elem_callable_abi = getattr(iter_var, "list_elem_callable_abi", None)
-        elem_list_elem_callable_abi = getattr(iter_var, "list_elem_list_elem_callable_abi", None)
-        elem_tuple_elem_callable_abis = getattr(iter_var, "list_elem_tuple_elem_callable_abis", None)
-        elem_dict_value_callable_abi = getattr(iter_var, "list_elem_dict_value_callable_abi", None)
-        elem_dict_value_list_elem_callable_abi = getattr(iter_var, "list_elem_dict_value_list_elem_callable_abi", None)
-        elem_dict_value_tuple_elem_callable_abis = getattr(iter_var, "list_elem_dict_value_tuple_elem_callable_abis", None)
+        list_callable_storage_abi = getattr(iter_var, "callable_storage_abi", None)
+        elem_callable_storage_abi = self._callable_storage_child_abi(list_callable_storage_abi, "list")
+        elem_metadata = self._project_list_element_callable_metadata(iter_var, list_callable_storage_abi)
+        elem_callable_abi = elem_metadata["elem_callable_abi"]
+        elem_list_elem_callable_abi = elem_metadata["elem_list_elem_callable_abi"]
+        elem_tuple_elem_callable_abis = elem_metadata["elem_tuple_elem_callable_abis"]
+        elem_tuple_elem_list_elem_callable_abis = elem_metadata["elem_tuple_elem_list_elem_callable_abis"]
+        elem_tuple_elem_tuple_elem_callable_abis = elem_metadata["elem_tuple_elem_tuple_elem_callable_abis"]
+        elem_tuple_elem_dict_value_callable_abis = elem_metadata["elem_tuple_elem_dict_value_callable_abis"]
+        elem_dict_value_callable_abi = elem_metadata["elem_dict_value_callable_abi"]
+        elem_dict_value_list_elem_callable_abi = elem_metadata["elem_dict_value_list_elem_callable_abi"]
+        elem_dict_value_tuple_elem_callable_abis = elem_metadata["elem_dict_value_tuple_elem_callable_abis"]
+        elem_dict_value_tuple_elem_list_elem_callable_abis = elem_metadata["elem_dict_value_tuple_elem_list_elem_callable_abis"]
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis = elem_metadata["elem_dict_value_tuple_elem_tuple_elem_callable_abis"]
+        elem_dict_value_tuple_elem_dict_value_callable_abis = elem_metadata["elem_dict_value_tuple_elem_dict_value_callable_abis"]
         for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
             if (
@@ -114,12 +123,7 @@ class ListIteratorLoopLoweringMixin:
         list_addr = self._list_iterator_list_slot(iter_var, iterator_type)
         list_var = mf.new_var("list_iter_list")
         list_var.type = self._list_iterator_list_type(iterator_type)
-        list_var.list_elem_callable_abi = elem_callable_abi
-        list_var.list_elem_list_elem_callable_abi = elem_list_elem_callable_abi
-        list_var.list_elem_tuple_elem_callable_abis = elem_tuple_elem_callable_abis
-        list_var.list_elem_dict_value_callable_abi = elem_dict_value_callable_abi
-        list_var.list_elem_dict_value_list_elem_callable_abi = elem_dict_value_list_elem_callable_abi
-        list_var.list_elem_dict_value_tuple_elem_callable_abis = elem_dict_value_tuple_elem_callable_abis
+        self._copy_callable_storage_abi(list_var, iter_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=list_var,
@@ -167,15 +171,22 @@ class ListIteratorLoopLoweringMixin:
 
         elem_addr = mf.new_var("list_iter_elem")
         elem_addr.type = elem_type
+        elem_addr.callable_storage_abi = elem_callable_storage_abi
         self._apply_list_element_callable_metadata(
             elem_addr,
             elem_type,
             elem_callable_abi=elem_callable_abi,
             elem_list_elem_callable_abi=elem_list_elem_callable_abi,
             elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+            elem_tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
+            elem_tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
+            elem_tuple_elem_dict_value_callable_abis=elem_tuple_elem_dict_value_callable_abis,
             elem_dict_value_callable_abi=elem_dict_value_callable_abi,
             elem_dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
             elem_dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
+            elem_dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
+            elem_dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+            elem_dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
         )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LIST_GET_ADDR,
@@ -184,25 +195,39 @@ class ListIteratorLoopLoweringMixin:
             rhs=MirOperand(kind='const', value={
                 "elem_type": elem_type,
                 "index": idx_val,
+                "callable_storage_abi": list_callable_storage_abi,
                 "elem_callable_abi": elem_callable_abi,
                 "elem_list_elem_callable_abi": elem_list_elem_callable_abi,
                 "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
+                "elem_tuple_elem_list_elem_callable_abis": elem_tuple_elem_list_elem_callable_abis,
+                "elem_tuple_elem_tuple_elem_callable_abis": elem_tuple_elem_tuple_elem_callable_abis,
+                "elem_tuple_elem_dict_value_callable_abis": elem_tuple_elem_dict_value_callable_abis,
                 "elem_dict_value_callable_abi": elem_dict_value_callable_abi,
                 "elem_dict_value_list_elem_callable_abi": elem_dict_value_list_elem_callable_abi,
                 "elem_dict_value_tuple_elem_callable_abis": elem_dict_value_tuple_elem_callable_abis,
+                "elem_dict_value_tuple_elem_list_elem_callable_abis": elem_dict_value_tuple_elem_list_elem_callable_abis,
+                "elem_dict_value_tuple_elem_tuple_elem_callable_abis": elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+                "elem_dict_value_tuple_elem_dict_value_callable_abis": elem_dict_value_tuple_elem_dict_value_callable_abis,
             }),
         ))
         elem_val = mf.new_var("list_iter_value")
         elem_val.type = elem_type
+        elem_val.callable_storage_abi = elem_callable_storage_abi
         self._apply_list_element_callable_metadata(
             elem_val,
             elem_type,
             elem_callable_abi=elem_callable_abi,
             elem_list_elem_callable_abi=elem_list_elem_callable_abi,
             elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+            elem_tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
+            elem_tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
+            elem_tuple_elem_dict_value_callable_abis=elem_tuple_elem_dict_value_callable_abis,
             elem_dict_value_callable_abi=elem_dict_value_callable_abi,
             elem_dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
             elem_dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
+            elem_dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
+            elem_dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+            elem_dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
         )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
@@ -238,6 +263,7 @@ class ListIteratorLoopLoweringMixin:
     def _list_iterator_list_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar:
         slot = self._current_func.new_var("list_iter_list_slot")
         slot.type = self._list_iterator_list_type(iterator_type)
+        self._copy_callable_storage_abi(slot, iter_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=slot,

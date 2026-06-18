@@ -27,10 +27,19 @@ class GlobalCodegenMixin:
             )
         elif (
             isinstance(global_var.type, HirTupleType)
-            and getattr(global_var, "tuple_elem_callable_abis", None) is not None
+            and (
+                getattr(global_var, "tuple_elem_callable_abis", None) is not None
+                or getattr(getattr(global_var, "callable_storage_abi", None), "kind", None) == "tuple"
+            )
         ):
+            storage_abi = getattr(global_var, "callable_storage_abi", None)
             llvm_type = self._llvm_tuple_type_for_abi(
                 global_var.type,
+                callable_storage_abi=(
+                    storage_abi
+                    if getattr(storage_abi, "kind", None) == "tuple"
+                    else None
+                ),
                 elem_callable_abis=getattr(global_var, "tuple_elem_callable_abis", None),
             )
         else:

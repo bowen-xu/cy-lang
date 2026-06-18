@@ -6,7 +6,7 @@ import llvmlite.ir as ll
 
 from cyc.codegen.vref_tables import VrefTableCodegenMixin
 from cyc.hir.nodes import HirFunction
-from cyc.mir.exception_abi import ExceptionStateSlots
+from cyc.mir.exception_abi import legacy_exception_state_arg_slots
 from cyc.mir.ir import MirOperand, Opcode
 from cyc.vref_abi import abi_identity_hash
 
@@ -321,8 +321,9 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
                 arg = self._coerce_value_to_type(arg, concrete_fn_type.args[idx + 1])
             args.append(arg)
         if not clean_abi:
-            if isinstance(exception_state, ExceptionStateSlots):
-                args.extend(self._exception_state_operands(exception_state, concrete_fn_type, len(args)))
+            state_slots = legacy_exception_state_arg_slots(exception_state)
+            if state_slots is not None:
+                args.extend(self._exception_state_operands(state_slots, concrete_fn_type, len(args)))
             else:
                 args.extend(self._local_exception_state_args())
         if isinstance(concrete_fn_type.return_type, ll.VoidType):
@@ -336,10 +337,10 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         state, _slots = self._alloc_local_exception_state("vref_exc_state")
         return [state]
 
-    def _exception_state_operands(self, state: ExceptionStateSlots, fn_type: ll.FunctionType, arg_count: int) -> list[ll.Value]:
+    def _exception_state_operands(self, state_slots, fn_type: ll.FunctionType, arg_count: int) -> list[ll.Value]:
         return [
             self._coerce_value_to_type(self._get_operand(MirOperand(kind="var", value=slot)), fn_type.args[arg_count + index])
-            for index, slot in enumerate(state.as_arg_list())
+            for index, slot in enumerate(state_slots)
         ]
 
     def _vref_table_slots(self, vtable_ptr: ll.Value, *, clean: bool, name: str) -> ll.Value:

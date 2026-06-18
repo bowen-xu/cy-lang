@@ -127,7 +127,7 @@ class ConstructorInferenceMixin:
                 f"{class_name}.__init__",
                 fake_call,
                 resolve_type=self._resolve_type,
-                check_assignable=self._check_assignable,
+                check_assignable=self._check_explicit_numeric_conversion_assignable,
                 skip_self=True,
                 error_type=self._type_error_cls,
             )
@@ -145,7 +145,7 @@ class ConstructorInferenceMixin:
                 arg = self._coerce_argument_for_param(arg, param, generic_params=ctor.generic_params)
                 expr.args[arg_index] = arg
                 fake_call.args[arg_index] = arg
-                self._check_assignable(param_type, arg.resolved_type)
+                self._check_explicit_numeric_conversion_assignable(param_type, arg.resolved_type)
         self._check_call_kwargs(ctor, fake_call)
         if self._function_has_class_constraint_params(ctor, skip_self=True):
             ctor = self._monomorphize_class_constraint_params(

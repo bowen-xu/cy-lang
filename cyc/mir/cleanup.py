@@ -120,6 +120,8 @@ class CleanupLoweringMixin:
             return bool(getattr(alloc, "_callable_env_moved", False))
         if kind == "tuple":
             return bool(getattr(alloc, "_tuple_env_moved", False))
+        if kind == "variant":
+            return bool(getattr(alloc, "_variant_moved", False))
         return False
 
     def _emit_class_destructor(self, var_name: str, cls_name: str | None):
@@ -188,94 +190,7 @@ class CleanupLoweringMixin:
             rhs=MirOperand(kind='const', value={
                 "kind": kind,
                 "type": container_type,
-                "elem_callable_abi": (
-                    getattr(alloc, "list_elem_callable_abi", None)
-                    if kind == "list"
-                    else getattr(alloc, "set_elem_callable_abi", None)
-                    if kind == "set"
-                    else None
-                ),
-                "elem_tuple_elem_callable_abis": (
-                    getattr(alloc, "list_elem_tuple_elem_callable_abis", None)
-                    if kind == "list"
-                    else None
-                ),
-                "elem_tuple_elem_list_elem_callable_abis": (
-                    getattr(alloc, "list_elem_tuple_elem_list_elem_callable_abis", None)
-                    if kind == "list"
-                    else None
-                ),
-                "elem_tuple_elem_tuple_elem_callable_abis": (
-                    getattr(alloc, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
-                    if kind == "list"
-                    else None
-                ),
-                "elem_tuple_elem_dict_value_callable_abis": (
-                    getattr(alloc, "list_elem_tuple_elem_dict_value_callable_abis", None)
-                    if kind == "list"
-                    else None
-                ),
-                "elem_list_elem_callable_abi": (
-                    getattr(alloc, "list_elem_list_elem_callable_abi", None)
-                    if kind == "list"
-                    else None
-                ),
-                "elem_dict_value_callable_abi": (
-                    getattr(alloc, "list_elem_dict_value_callable_abi", None)
-                    if kind == "list"
-                    else None
-                ),
-                "elem_dict_value_list_elem_callable_abi": (
-                    getattr(alloc, "list_elem_dict_value_list_elem_callable_abi", None)
-                    if kind == "list"
-                    else None
-                ),
-                "elem_dict_value_tuple_elem_callable_abis": (
-                    getattr(alloc, "list_elem_dict_value_tuple_elem_callable_abis", None)
-                    if kind == "list"
-                    else None
-                ),
-                "elem_dict_value_tuple_elem_list_elem_callable_abis": (
-                    getattr(alloc, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
-                    if kind == "list"
-                    else None
-                ),
-                "elem_dict_value_tuple_elem_tuple_elem_callable_abis": (
-                    getattr(alloc, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
-                    if kind == "list"
-                    else None
-                ),
-                "elem_dict_value_tuple_elem_dict_value_callable_abis": (
-                    getattr(alloc, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
-                    if kind == "list"
-                    else None
-                ),
-                "value_callable_abi": getattr(alloc, "dict_value_callable_abi", None) if kind == "dict" else None,
-                "value_list_elem_callable_abi": (
-                    getattr(alloc, "dict_value_list_elem_callable_abi", None)
-                    if kind == "dict"
-                    else None
-                ),
-                "value_tuple_elem_callable_abis": (
-                    getattr(alloc, "dict_value_tuple_elem_callable_abis", None)
-                    if kind == "dict"
-                    else None
-                ),
-                "value_tuple_elem_list_elem_callable_abis": (
-                    getattr(alloc, "dict_value_tuple_elem_list_elem_callable_abis", None)
-                    if kind == "dict"
-                    else None
-                ),
-                "value_tuple_elem_tuple_elem_callable_abis": (
-                    getattr(alloc, "dict_value_tuple_elem_tuple_elem_callable_abis", None)
-                    if kind == "dict"
-                    else None
-                ),
-                "value_tuple_elem_dict_value_callable_abis": (
-                    getattr(alloc, "dict_value_tuple_elem_dict_value_callable_abis", None)
-                    if kind == "dict"
-                    else None
-                ),
+                **self._container_free_callable_metadata(alloc, kind),
             }),
         ))
 
@@ -327,7 +242,13 @@ class CleanupLoweringMixin:
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.VARIANT_DESTROY,
             lhs=MirOperand(kind="var", value=alloc),
-            rhs=MirOperand(kind="const", value={"variant_type": variant_type}),
+            rhs=MirOperand(kind="const", value={
+                "variant_type": variant_type,
+                "member_callable_storage_abis": tuple(
+                    self._callable_storage_abi_for_clean_signature(member)
+                    for member in getattr(variant_type, "members", ())
+                ),
+            }),
         ))
 
     def _emit_type_object_owned_result_free(self, var_name: str) -> None:
@@ -348,6 +269,7 @@ class CleanupLoweringMixin:
             lhs=MirOperand(kind="var", value=alloc),
             rhs=MirOperand(kind="const", value={
                 "tuple_type": tuple_type,
+                "callable_storage_abi": getattr(alloc, "callable_storage_abi", None),
                 "tuple_elem_callable_abis": getattr(alloc, "tuple_elem_callable_abis", None),
                 "tuple_elem_list_elem_callable_abis": getattr(alloc, "tuple_elem_list_elem_callable_abis", None),
                 "tuple_elem_tuple_elem_callable_abis": getattr(alloc, "tuple_elem_tuple_elem_callable_abis", None),

@@ -172,7 +172,7 @@ class ObjectLifecycleCodegenMixin:
     ) -> None:
         flag_slot = exception_state_slot(exception_meta, "flag")
         if flag_slot is None:
-            raise KeyError("ExceptionState flag slot is missing")
+            raise KeyError("explicit exception flag slot is missing")
         flag_ptr = self._get_operand(MirOperand(kind="var", value=flag_slot))
         flag = self._builder.load(flag_ptr, name="new_array_ctor_exc_flag")
         has_exception = self._builder.icmp_unsigned("!=", flag, ll.Constant(self._int64, 0), name="new_array_ctor_has_exc")

@@ -14,8 +14,8 @@ from cyc.eh_abi import (
     EH_RETHROW_SYMBOL,
     EH_THROW_SYMBOL,
 )
+from cyc.grounding.grounded import is_supported_inline_primitive
 from cyc.grounding.grounding_space import all_grounded_functions
-from cyc.codegen.inline_builtins import is_supported_inline_primitive
 from cyc.vref_abi import (
     TYPE_OBJECT_OWNED_RESULT_ALLOC_SYMBOL,
     TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL,
@@ -48,7 +48,6 @@ class ExternDeclCodegenMixin:
         self._str_llvm_type = ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
         for grounded in all_grounded_functions():
             if is_supported_inline_primitive(grounded):
-                self._define_inline_builtin(grounded)
                 continue
             ll.Function(
                 self._llvm_module,

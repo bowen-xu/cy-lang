@@ -59,7 +59,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             name,
             expr,
             resolve_type=self._resolve_type,
-            check_assignable=self._check_assignable,
+            check_assignable=self._check_explicit_numeric_conversion_assignable,
             error_type=self._type_error_cls,
         )
 
@@ -112,7 +112,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             f"{module.name}.{expr.callee.name}",
             expr,
             resolve_type=self._resolve_type,
-            check_assignable=self._check_assignable,
+            check_assignable=self._check_explicit_numeric_conversion_assignable,
             error_type=self._type_error_cls,
         )
 
@@ -124,7 +124,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                 f"{cls.name}.{method_name}",
                 call,
                 resolve_type=self._resolve_type,
-                check_assignable=self._check_assignable,
+                check_assignable=self._check_explicit_numeric_conversion_assignable,
                 skip_self=True,
                 error_type=self._type_error_cls,
             )
@@ -142,7 +142,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                 param_type = self._resolve_type(param.type_annotation)
                 coerced = self._coerce_argument_expr(value, param_type)
                 call.kwargs[name] = coerced
-                self._check_assignable(param_type, coerced.resolved_type)
+                self._check_explicit_numeric_conversion_assignable(param_type, coerced.resolved_type)
 
     def _coerce_call_args(self, call: HirCall, func: HirFunction, *, skip_self: bool = False):
         param_offset = 1 if skip_self and func.params and func.params[0].name == 'self' else 0
@@ -291,7 +291,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                 self._raise_closed_interface_arg_error(source_label, source_name, param, param_type, arg.resolved_type, reason)
 
         self._check_function_value_runtime_escape(param_type, arg, context="argument")
-        self._check_assignable(param_type, arg.resolved_type)
+        self._check_explicit_numeric_conversion_assignable(param_type, arg.resolved_type)
         return arg
 
     def _raise_closed_interface_arg_error(
@@ -433,7 +433,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                 param_type = self._resolve_type(param.type_annotation)
             arg = self._coerce_argument_expr(arg, param_type)
             self._check_function_value_runtime_escape(param_type, arg, context="argument")
-            self._check_assignable(param_type, arg.resolved_type)
+            self._check_explicit_numeric_conversion_assignable(param_type, arg.resolved_type)
         return arg
 
     def _coerce_argument_expr(self, expr: HirExpression, expected_type: HirType) -> HirExpression:

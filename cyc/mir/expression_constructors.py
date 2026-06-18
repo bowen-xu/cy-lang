@@ -6,6 +6,7 @@ from typing import Any
 
 from cyc.hir.class_layout import class_base_field_offset
 from cyc.hir.nodes import *
+from cyc.mir.callable_storage_abi import CallableStorageAbi, legacy_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -19,7 +20,7 @@ class ConstructorExpressionLoweringMixin:
             tuple_type = self._canonical_type(expr.resolved_type)
             expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
             expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
-            if isinstance(expected_type, HirTupleType):
+            if isinstance(expected_type, HirTupleType) and repr(expected_type) == repr(tuple_type):
                 tuple_type = expected_type
             force_legacy_callable = self._force_legacy_callable_value_active()
             tuple_elem_callable_abis = (
@@ -76,12 +77,32 @@ class ConstructorExpressionLoweringMixin:
                 )
             ):
                 tuple_elem_dict_value_callable_abis = None
+            tuple_callable_storage_abi = (
+                self._literal_callable_storage_abi(expr, tuple_type)
+                if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
+                else None
+            )
+            tuple_metadata = self._merge_callable_storage_metadata(
+                legacy_callable_storage_fields_for_abi(tuple_callable_storage_abi),
+                {
+                    "tuple_elem_callable_abis": tuple_elem_callable_abis,
+                    "tuple_elem_list_elem_callable_abis": tuple_elem_list_elem_callable_abis,
+                    "tuple_elem_tuple_elem_callable_abis": tuple_elem_tuple_elem_callable_abis,
+                    "tuple_elem_dict_value_callable_abis": tuple_elem_dict_value_callable_abis,
+                },
+            )
+            tuple_elem_callable_abis = tuple_metadata.get("tuple_elem_callable_abis")
+            tuple_elem_list_elem_callable_abis = tuple_metadata.get("tuple_elem_list_elem_callable_abis")
+            tuple_elem_tuple_elem_callable_abis = tuple_metadata.get("tuple_elem_tuple_elem_callable_abis")
+            tuple_elem_dict_value_callable_abis = tuple_metadata.get("tuple_elem_dict_value_callable_abis")
             tmp_var = mf.new_var("tuple")
             tmp_var.type = expr.resolved_type
-            tmp_var.tuple_elem_callable_abis = tuple_elem_callable_abis
-            tmp_var.tuple_elem_list_elem_callable_abis = tuple_elem_list_elem_callable_abis
-            tmp_var.tuple_elem_tuple_elem_callable_abis = tuple_elem_tuple_elem_callable_abis
-            tmp_var.tuple_elem_dict_value_callable_abis = tuple_elem_dict_value_callable_abis
+            tmp_var.callable_storage_abi = tuple_callable_storage_abi
+            self._apply_projected_callable_storage_metadata(
+                tmp_var,
+                tuple_type,
+                tuple_metadata,
+            )
             tmp_var._address_value = True
             if self._tuple_needs_cleanup(expr.resolved_type):
                 tmp_var._tuple_env_owned = True
@@ -116,26 +137,14 @@ class ConstructorExpressionLoweringMixin:
                 )
                 gep_var = self._current_func.new_var("tup_gep")
                 gep_var.type = elem_t
-                if tuple_elem_callable_abis is not None and idx < len(tuple_elem_callable_abis):
-                    gep_var.callable_abi = tuple_elem_callable_abis[idx]
-                if (
-                    tuple_elem_list_elem_callable_abis is not None
-                    and idx < len(tuple_elem_list_elem_callable_abis)
-                    and tuple_elem_list_elem_callable_abis[idx] == "clean"
-                ):
-                    gep_var.list_elem_callable_abi = "clean"
-                if (
-                    tuple_elem_tuple_elem_callable_abis is not None
-                    and idx < len(tuple_elem_tuple_elem_callable_abis)
-                    and tuple_elem_tuple_elem_callable_abis[idx] is not None
-                ):
-                    gep_var.tuple_elem_callable_abis = tuple_elem_tuple_elem_callable_abis[idx]
-                if (
-                    tuple_elem_dict_value_callable_abis is not None
-                    and idx < len(tuple_elem_dict_value_callable_abis)
-                    and tuple_elem_dict_value_callable_abis[idx] == "clean"
-                ):
-                    self._apply_dict_container_callable_metadata(gep_var, elem_t)
+                elem_storage_abi = self._tuple_child_callable_storage_abi(tuple_callable_storage_abi, idx)
+                gep_var.callable_storage_abi = elem_storage_abi
+                elem_metadata = self._project_tuple_element_callable_metadata(
+                    tmp_var,
+                    idx,
+                    tuple_callable_storage_abi,
+                )
+                self._apply_projected_callable_storage_metadata(gep_var, elem_t, elem_metadata)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.GEP, dest=gep_var,
                     lhs=MirOperand(kind='var', value=tmp_var),
@@ -152,7 +161,7 @@ class ConstructorExpressionLoweringMixin:
             list_type = self._canonical_type(expr.resolved_type)
             expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
             expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
-            if isinstance(expected_type, HirListType):
+            if isinstance(expected_type, HirListType) and repr(expected_type) == repr(list_type):
                 list_type = expected_type
             if not isinstance(list_type, HirListType):
                 raise TypeError(f"Expected list type, got {list_type}")
@@ -365,7 +374,7 @@ class ConstructorExpressionLoweringMixin:
             ):
                 elem_dict_value_callable_abi = None
             if elem_dict_value_list_elem_callable_abi is not None and values and not all(
-                getattr(value, "dict_value_list_elem_callable_abi", None) == "clean"
+                self._value_matches_dict_value_list_callable_abi(value, list_type.inner)
                 for value in values
             ):
                 elem_dict_value_list_elem_callable_abi = None
@@ -389,26 +398,18 @@ class ConstructorExpressionLoweringMixin:
                 for value in values
             ):
                 elem_dict_value_tuple_elem_dict_value_callable_abis = None
-            v = self._current_func.new_var("list")
-            v.type = expr.resolved_type
-            v.list_elem_callable_abi = elem_callable_abi
-            v.list_elem_list_elem_callable_abi = elem_list_elem_callable_abi
-            v.list_elem_tuple_elem_callable_abis = elem_tuple_elem_callable_abis
-            v.list_elem_tuple_elem_list_elem_callable_abis = elem_tuple_elem_list_elem_callable_abis
-            v.list_elem_tuple_elem_tuple_elem_callable_abis = elem_tuple_elem_tuple_elem_callable_abis
-            v.list_elem_tuple_elem_dict_value_callable_abis = elem_tuple_elem_dict_value_callable_abis
-            v.list_elem_dict_value_callable_abi = elem_dict_value_callable_abi
-            v.list_elem_dict_value_list_elem_callable_abi = elem_dict_value_list_elem_callable_abi
-            v.list_elem_dict_value_tuple_elem_callable_abis = elem_dict_value_tuple_elem_callable_abis
-            v.list_elem_dict_value_tuple_elem_list_elem_callable_abis = elem_dict_value_tuple_elem_list_elem_callable_abis
-            v.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = elem_dict_value_tuple_elem_tuple_elem_callable_abis
-            v.list_elem_dict_value_tuple_elem_dict_value_callable_abis = elem_dict_value_tuple_elem_dict_value_callable_abis
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.LIST_NEW,
-                dest=v,
-                rhs=MirOperand(kind='const', value={
-                    "elem_type": list_type.inner,
-                    "values": values,
+            list_callable_storage_abi = (
+                self._literal_callable_storage_abi(expr, list_type)
+                if not force_legacy_callable
+                else None
+            )
+            list_metadata = self._project_list_element_callable_metadata(
+                None,
+                list_callable_storage_abi,
+            )
+            list_metadata = self._merge_callable_storage_metadata(
+                list_metadata,
+                {
                     "elem_callable_abi": elem_callable_abi,
                     "elem_list_elem_callable_abi": elem_list_elem_callable_abi,
                     "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
@@ -421,6 +422,20 @@ class ConstructorExpressionLoweringMixin:
                     "elem_dict_value_tuple_elem_list_elem_callable_abis": elem_dict_value_tuple_elem_list_elem_callable_abis,
                     "elem_dict_value_tuple_elem_tuple_elem_callable_abis": elem_dict_value_tuple_elem_tuple_elem_callable_abis,
                     "elem_dict_value_tuple_elem_dict_value_callable_abis": elem_dict_value_tuple_elem_dict_value_callable_abis,
+                },
+            )
+            v = self._current_func.new_var("list")
+            v.type = expr.resolved_type
+            v.callable_storage_abi = list_callable_storage_abi
+            self._apply_projected_callable_storage_metadata(v, list_type, list_metadata)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.LIST_NEW,
+                dest=v,
+                rhs=MirOperand(kind='const', value={
+                    "elem_type": list_type.inner,
+                    "values": values,
+                    "callable_storage_abi": list_callable_storage_abi,
+                    **list_metadata,
                 }),
             ))
             v._list_owned = True
@@ -430,7 +445,7 @@ class ConstructorExpressionLoweringMixin:
             dict_type = self._canonical_type(expr.resolved_type)
             expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
             expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
-            if isinstance(expected_type, HirDictType):
+            if isinstance(expected_type, HirDictType) and repr(expected_type) == repr(dict_type):
                 dict_type = expected_type
             if not isinstance(dict_type, HirDictType):
                 raise TypeError(f"Expected dict type, got {dict_type}")
@@ -559,14 +574,30 @@ class ConstructorExpressionLoweringMixin:
                 for _, value in entries
             ):
                 value_list_elem_callable_abi = None
+            dict_callable_storage_abi = (
+                self._literal_callable_storage_abi(expr, dict_type)
+                if not force_legacy_callable
+                else None
+            )
+            dict_metadata = self._project_dict_value_callable_metadata(
+                None,
+                dict_callable_storage_abi,
+            )
+            dict_metadata = self._merge_callable_storage_metadata(
+                dict_metadata,
+                {
+                    "value_callable_abi": value_callable_abi,
+                    "value_list_elem_callable_abi": value_list_elem_callable_abi,
+                    "value_tuple_elem_callable_abis": value_tuple_elem_callable_abis,
+                    "value_tuple_elem_list_elem_callable_abis": value_tuple_elem_list_elem_callable_abis,
+                    "value_tuple_elem_tuple_elem_callable_abis": value_tuple_elem_tuple_elem_callable_abis,
+                    "value_tuple_elem_dict_value_callable_abis": value_tuple_elem_dict_value_callable_abis,
+                },
+            )
             v = self._current_func.new_var("dict")
             v.type = expr.resolved_type
-            v.dict_value_callable_abi = value_callable_abi
-            v.dict_value_list_elem_callable_abi = value_list_elem_callable_abi
-            v.dict_value_tuple_elem_callable_abis = value_tuple_elem_callable_abis
-            v.dict_value_tuple_elem_list_elem_callable_abis = value_tuple_elem_list_elem_callable_abis
-            v.dict_value_tuple_elem_tuple_elem_callable_abis = value_tuple_elem_tuple_elem_callable_abis
-            v.dict_value_tuple_elem_dict_value_callable_abis = value_tuple_elem_dict_value_callable_abis
+            v.callable_storage_abi = dict_callable_storage_abi
+            self._apply_projected_callable_storage_metadata(v, dict_type, dict_metadata)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.DICT_NEW,
                 dest=v,
@@ -574,12 +605,8 @@ class ConstructorExpressionLoweringMixin:
                     "key_type": dict_type.key,
                     "value_type": dict_type.value,
                     "entries": entries,
-                    "value_callable_abi": value_callable_abi,
-                    "value_list_elem_callable_abi": value_list_elem_callable_abi,
-                    "value_tuple_elem_callable_abis": value_tuple_elem_callable_abis,
-                    "value_tuple_elem_list_elem_callable_abis": value_tuple_elem_list_elem_callable_abis,
-                    "value_tuple_elem_tuple_elem_callable_abis": value_tuple_elem_tuple_elem_callable_abis,
-                    "value_tuple_elem_dict_value_callable_abis": value_tuple_elem_dict_value_callable_abis,
+                    "callable_storage_abi": dict_callable_storage_abi,
+                    **dict_metadata,
                 }),
             ))
             v._dict_owned = True
@@ -587,27 +614,63 @@ class ConstructorExpressionLoweringMixin:
 
         elif isinstance(expr, HirSetLiteral):
             set_type = self._canonical_type(expr.resolved_type)
+            expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
+            expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
+            if isinstance(expected_type, HirSetType) and repr(expected_type) == repr(set_type):
+                set_type = expected_type
             if not isinstance(set_type, HirSetType):
                 raise TypeError(f"Expected set type, got {set_type}")
             elem_callable_abi = self._set_elem_callable_abi_for_clean_signature(set_type)
+            set_callable_storage_abi = (
+                self._literal_callable_storage_abi(expr, set_type)
+                if not self._force_legacy_callable_value_active()
+                else None
+            )
             values = []
             for element in expr.elements:
                 elem_val, _ = self._lower_expr_with_callable_abi_context(
                     element,
                     expected_type=set_type.inner,
-                    allow_clean_callable=elem_callable_abi == "clean",
+                    allow_clean_callable=(
+                        elem_callable_abi == "clean"
+                        or (
+                            set_callable_storage_abi is not None
+                            and set_callable_storage_abi.kind == "set"
+                            and bool(set_callable_storage_abi.children)
+                        )
+                    ),
                 )
                 values.append(elem_val)
             v = self._current_func.new_var("set")
             v.type = expr.resolved_type
-            v.set_elem_callable_abi = elem_callable_abi
+            v.callable_storage_abi = set_callable_storage_abi
+            set_metadata = self._project_set_element_callable_metadata(None, set_callable_storage_abi)
+            set_metadata = self._merge_callable_storage_metadata(
+                set_metadata,
+                {
+                    "elem_callable_abi": elem_callable_abi,
+                    "elem_list_elem_callable_abi": None,
+                    "elem_tuple_elem_callable_abis": None,
+                    "elem_tuple_elem_list_elem_callable_abis": None,
+                    "elem_tuple_elem_tuple_elem_callable_abis": None,
+                    "elem_tuple_elem_dict_value_callable_abis": None,
+                    "elem_dict_value_callable_abi": None,
+                    "elem_dict_value_list_elem_callable_abi": None,
+                    "elem_dict_value_tuple_elem_callable_abis": None,
+                    "elem_dict_value_tuple_elem_list_elem_callable_abis": None,
+                    "elem_dict_value_tuple_elem_tuple_elem_callable_abis": None,
+                    "elem_dict_value_tuple_elem_dict_value_callable_abis": None,
+                },
+            )
+            self._apply_projected_callable_storage_metadata(v, set_type, set_metadata)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.SET_NEW,
                 dest=v,
                 rhs=MirOperand(kind='const', value={
                     "elem_type": set_type.inner,
                     "values": values,
-                    "elem_callable_abi": elem_callable_abi,
+                    "callable_storage_abi": set_callable_storage_abi,
+                    **set_metadata,
                 }),
             ))
             v._set_owned = True
@@ -670,6 +733,9 @@ class ConstructorExpressionLoweringMixin:
                     "variant_type": expr.variant_type,
                     "selected_index": expr.selected_index,
                     "value_type": expr.value.resolved_type,
+                    "callable_storage_abi": getattr(value_var, "callable_storage_abi", None),
+                    "tuple_elem_callable_abis": getattr(value_var, "tuple_elem_callable_abis", None),
+                    "tuple_elem_tuple_elem_callable_abis": getattr(value_var, "tuple_elem_tuple_elem_callable_abis", None),
                 }),
             ))
             return v, expr.resolved_type
@@ -804,6 +870,85 @@ class ConstructorExpressionLoweringMixin:
             return self._lower_new_expr(expr)
 
         return None
+
+    def _literal_callable_storage_abi(
+        self,
+        expr: HirExpression,
+        typ,
+    ) -> CallableStorageAbi | None:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirFuncType):
+            return CallableStorageAbi.callable() if self._expr_lowers_to_clean_callable(expr) else None
+        if isinstance(expr, HirNameRef):
+            source = self._var_map.get(expr.name)
+            source_abi = getattr(source, "callable_storage_abi", None)
+            expected = self._callable_storage_abi_for_clean_signature(typ)
+            if (
+                source_abi is not None
+                and expected is not None
+                and source_abi.describe() == expected.describe()
+            ):
+                return source_abi
+            return None
+        if isinstance(typ, HirTupleType):
+            if not isinstance(expr, HirTupleLiteral):
+                return None
+            children: list[CallableStorageAbi | None] = []
+            for index, elem_type in enumerate(typ.elements):
+                expected_child = self._callable_storage_abi_for_clean_signature(elem_type)
+                if expected_child is None:
+                    children.append(None)
+                    continue
+                if index >= len(expr.elements):
+                    return None
+                child = self._literal_callable_storage_abi(expr.elements[index], elem_type)
+                if child is None:
+                    return None
+                children.append(child)
+            return CallableStorageAbi.tuple(tuple(children)) if any(child is not None for child in children) else None
+        if isinstance(typ, HirListType):
+            expected_child = self._callable_storage_abi_for_clean_signature(typ.inner)
+            if expected_child is None:
+                return None
+            if not isinstance(expr, HirListLiteral):
+                return None
+            for element in expr.elements:
+                child = self._literal_callable_storage_abi(element, typ.inner)
+                if child is None or child.describe() != expected_child.describe():
+                    return None
+            return CallableStorageAbi.list(expected_child)
+        if isinstance(typ, HirDictType):
+            expected_value = self._callable_storage_abi_for_clean_signature(typ.value)
+            if expected_value is None:
+                return None
+            if not isinstance(expr, HirDictLiteral):
+                return None
+            for _key, value in expr.entries:
+                child = self._literal_callable_storage_abi(value, typ.value)
+                if child is None or child.describe() != expected_value.describe():
+                    return None
+            return CallableStorageAbi.dict_value(expected_value)
+        if isinstance(typ, HirSetType):
+            expected_child = self._callable_storage_abi_for_clean_signature(typ.inner)
+            if expected_child is None:
+                return None
+            if not isinstance(expr, HirSetLiteral):
+                return None
+            for element in expr.elements:
+                child = self._literal_callable_storage_abi(element, typ.inner)
+                if child is None or child.describe() != expected_child.describe():
+                    return None
+            return CallableStorageAbi.set(expected_child)
+        return None
+
+    def _tuple_child_callable_storage_abi(
+        self,
+        abi: CallableStorageAbi | None,
+        index: int,
+    ) -> CallableStorageAbi | None:
+        if abi is None or abi.kind != "tuple" or index >= len(abi.children):
+            return None
+        return abi.children[index]
 
     def _tuple_literal_supports_clean_callable_abis(
         self,

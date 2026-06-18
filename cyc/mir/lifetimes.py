@@ -15,7 +15,7 @@ from cyc.mir.eh import (
     MirResumeTerminator,
     MirThrowTerminator,
 )
-from cyc.mir.exception_abi import exception_state_values
+from cyc.mir.exception_abi import exception_object_values
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -105,7 +105,7 @@ class LifetimeLoweringMixin:
             rhs=MirOperand(kind="const", value=meta),
         ))
         if meta.get("elem_ctor_exception") is not None:
-            self._emit_exception_check_after_call()
+            self._emit_explicit_exception_state_check_after_call()
         return var, expr.resolved_type
 
     def _lower_placement_new_array_expr(self, expr: HirNewExpr, target_type: HirArrayType):
@@ -144,7 +144,7 @@ class LifetimeLoweringMixin:
             rhs=MirOperand(kind="const", value=meta),
         ))
         if meta.get("elem_ctor_exception") is not None:
-            self._emit_exception_check_after_call()
+            self._emit_explicit_exception_state_check_after_call()
         if isinstance(placement_type, HirRefType):
             return place_var, expr.resolved_type
         result = self._current_func.new_var("placement_array")
@@ -331,7 +331,7 @@ class LifetimeLoweringMixin:
             dest=message,
         ))
         thrown_object = self._build_zero_cost_exception_object_from_values(
-            exception_state_values(
+            exception_object_values(
                 type_id=type_id,
                 message=message,
                 payload=payload,
@@ -422,5 +422,5 @@ class LifetimeLoweringMixin:
             }),
         ))
         if ctor_exception is not None:
-            self._emit_exception_check_after_call()
+            self._emit_explicit_exception_state_check_after_call()
         return var, expr.resolved_type

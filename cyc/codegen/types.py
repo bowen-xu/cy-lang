@@ -24,6 +24,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.codegen.values import LLVMValueCodegenMixin
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.exception_abi import (
     EXCEPTION_OBJECT_FIELDS,
     EXCEPTION_OBJECT_TYPE_NAME,
@@ -74,21 +75,39 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         self,
         hir_type: HirTupleType,
         *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
     ) -> ll.Type:
         elem_types = []
         for index, elem_type in enumerate(hir_type.elements):
+            elem_storage_abi = (
+                callable_storage_abi.children[index]
+                if callable_storage_abi is not None
+                and callable_storage_abi.kind == "tuple"
+                and index < len(callable_storage_abi.children)
+                else None
+            )
             elem_abi = elem_callable_abis[index] if elem_callable_abis and index < len(elem_callable_abis) else None
             elem_tuple_abis = (
                 elem_tuple_elem_callable_abis[index]
                 if elem_tuple_elem_callable_abis and index < len(elem_tuple_elem_callable_abis)
                 else None
             )
-            if isinstance(elem_type, HirFuncType) and elem_abi == "clean":
+            if isinstance(elem_type, HirFuncType) and (
+                elem_abi == "clean"
+                or (elem_storage_abi is not None and elem_storage_abi.kind == "callable")
+            ):
                 elem_types.append(self._llvm_callable_type_for_abi(elem_type, clean=True))
-            elif isinstance(elem_type, HirTupleType) and elem_tuple_abis is not None:
-                elem_types.append(self._llvm_tuple_type_for_abi(elem_type, elem_callable_abis=elem_tuple_abis))
+            elif isinstance(elem_type, HirTupleType) and (
+                elem_tuple_abis is not None
+                or (elem_storage_abi is not None and elem_storage_abi.kind == "tuple")
+            ):
+                elem_types.append(self._llvm_tuple_type_for_abi(
+                    elem_type,
+                    callable_storage_abi=elem_storage_abi if elem_storage_abi is not None and elem_storage_abi.kind == "tuple" else None,
+                    elem_callable_abis=elem_tuple_abis,
+                ))
             else:
                 elem_types.append(self._llvm_type(elem_type))
         return ll.LiteralStructType(elem_types or [self._int64])
@@ -313,6 +332,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         if isinstance(getattr(var, "type", None), HirTupleType):
             return self._llvm_tuple_type_for_abi(
                 var.type,
+                callable_storage_abi=getattr(var, "callable_storage_abi", None),
                 elem_callable_abis=getattr(var, "tuple_elem_callable_abis", None),
                 elem_tuple_elem_callable_abis=getattr(var, "tuple_elem_tuple_elem_callable_abis", None),
             )
@@ -321,6 +341,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             return ll.LiteralStructType([
                 ll.PointerType(self._llvm_tuple_type_for_abi(
                     tuple_type,
+                    callable_storage_abi=getattr(var, "callable_storage_abi", None),
                     elem_callable_abis=getattr(var, "tuple_elem_callable_abis", None),
                     elem_tuple_elem_callable_abis=getattr(var, "tuple_elem_tuple_elem_callable_abis", None),
                 )),
@@ -331,6 +352,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             storage_type = ll.LiteralStructType([
                 ll.PointerType(self._llvm_tuple_type_for_abi(
                     tuple_type,
+                    callable_storage_abi=getattr(var, "callable_storage_abi", None),
                     elem_callable_abis=getattr(var, "tuple_elem_callable_abis", None),
                     elem_tuple_elem_callable_abis=getattr(var, "tuple_elem_tuple_elem_callable_abis", None),
                 )),

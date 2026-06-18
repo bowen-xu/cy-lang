@@ -38,7 +38,7 @@ class CodegenValueTests(unittest.TestCase):
         parsed = llvm.parse_assembly(ir)
         parsed.verify()
 
-    def test_inline_primitive_conversion_float_to_unsigned_uses_target_signedness(self):
+    def test_inline_primitive_conversion_float_to_unsigned_uses_saturating_target_signedness(self):
         codegen = InlineConversionCodegen()
         fn = ll.Function(
             codegen._llvm_module,
@@ -58,12 +58,47 @@ class CodegenValueTests(unittest.TestCase):
         ir = str(codegen._llvm_module)
 
         self.assertIn('define i64 @"convert_float_to_uint64"', ir)
-        self.assertIn("fptoui double", ir)
-        self.assertNotIn("fptosi double", ir)
+        self.assertIn("llvm.fptoui.sat.i64.f64", ir)
+        self.assertNotIn("llvm.fptosi.sat.i64.f64", ir)
         parsed = llvm.parse_assembly(ir)
         parsed.verify()
 
-    def test_float_to_unsigned_return_uses_fptoui(self):
+    def test_inline_float_to_integer_saturating_intrinsics_cover_widths_and_float_types(self):
+        cases = [
+            ("f32", ll.FloatType()),
+            ("f64", ll.DoubleType()),
+        ]
+
+        for float_suffix, source_type in cases:
+            for width in (8, 16, 32, 64):
+                for target_unsigned, op_suffix in ((False, "s"), (True, "u")):
+                    with self.subTest(float_suffix=float_suffix, width=width, unsigned=target_unsigned):
+                        codegen = InlineConversionCodegen()
+                        target_type = ll.IntType(width)
+                        fn = ll.Function(
+                            codegen._llvm_module,
+                            ll.FunctionType(target_type, [source_type]),
+                            f"convert_{float_suffix}_{'u' if target_unsigned else 'i'}{width}",
+                        )
+                        block = fn.append_basic_block("entry")
+                        codegen._builder = ll.IRBuilder(block)
+                        value = codegen._emit_inline_primitive_conversion(
+                            fn.args[0],
+                            target_type,
+                            source_unsigned=False,
+                            target_unsigned=target_unsigned,
+                        )
+                        codegen._builder.ret(value)
+
+                        ir = str(codegen._llvm_module)
+                        expected = f"llvm.fpto{op_suffix}i.sat.i{width}.{float_suffix}"
+                        unexpected = f"llvm.fpto{'s' if target_unsigned else 'u'}i.sat.i{width}.{float_suffix}"
+                        self.assertIn(expected, ir)
+                        self.assertNotIn(unexpected, ir)
+                        parsed = llvm.parse_assembly(ir)
+                        parsed.verify()
+
+    def test_float_to_unsigned_return_uses_saturating_fptoui(self):
         float64_type = HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
         uint64_type = HirPrimitiveType(kind=PrimitiveKind.UINT64)
 
@@ -83,12 +118,12 @@ class CodegenValueTests(unittest.TestCase):
 
         ir = LLVMCodeGen("value_codegen").generate_ir(MirModule(name="value_codegen", functions=[func]))
 
-        self.assertIn("fptoui double", ir)
-        self.assertNotIn("fptosi double", ir)
+        self.assertIn("llvm.fptoui.sat.i64.f64", ir)
+        self.assertNotIn("llvm.fptosi.sat.i64.f64", ir)
         parsed = llvm.parse_assembly(ir)
         parsed.verify()
 
-    def test_float_to_unsigned_store_uses_fptoui(self):
+    def test_float_to_unsigned_store_uses_saturating_fptoui(self):
         float64_type = HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
         uint64_type = HirPrimitiveType(kind=PrimitiveKind.UINT64)
 
@@ -123,12 +158,12 @@ class CodegenValueTests(unittest.TestCase):
 
         ir = LLVMCodeGen("value_codegen").generate_ir(MirModule(name="value_codegen", functions=[func]))
 
-        self.assertIn("fptoui double", ir)
-        self.assertNotIn("fptosi double", ir)
+        self.assertIn("llvm.fptoui.sat.i64.f64", ir)
+        self.assertNotIn("llvm.fptosi.sat.i64.f64", ir)
         parsed = llvm.parse_assembly(ir)
         parsed.verify()
 
-    def test_float_to_unsigned_bitcast_uses_fptoui(self):
+    def test_float_to_unsigned_bitcast_uses_saturating_fptoui(self):
         float64_type = HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
         uint64_type = HirPrimitiveType(kind=PrimitiveKind.UINT64)
 
@@ -157,8 +192,8 @@ class CodegenValueTests(unittest.TestCase):
 
         ir = LLVMCodeGen("value_codegen").generate_ir(MirModule(name="value_codegen", functions=[func]))
 
-        self.assertIn("fptoui double", ir)
-        self.assertNotIn("fptosi double", ir)
+        self.assertIn("llvm.fptoui.sat.i64.f64", ir)
+        self.assertNotIn("llvm.fptosi.sat.i64.f64", ir)
         parsed = llvm.parse_assembly(ir)
         parsed.verify()
 

@@ -283,11 +283,12 @@ class TypeCheckSupportMixin:
                 PrimitiveKind.INT8, PrimitiveKind.INT16, PrimitiveKind.INT32, PrimitiveKind.INT64,
                 PrimitiveKind.UINT8, PrimitiveKind.UINT16, PrimitiveKind.UINT32, PrimitiveKind.UINT64,
             }
+            float_kinds = {PrimitiveKind.FLOAT32, PrimitiveKind.FLOAT64}
             if declared.kind in integer_kinds and inferred.kind in integer_kinds:
                 return
-            if declared.kind in (PrimitiveKind.FLOAT32, PrimitiveKind.FLOAT64) and inferred.kind in (PrimitiveKind.FLOAT32, PrimitiveKind.FLOAT64):
+            if declared.kind in float_kinds and inferred.kind in float_kinds:
                 return
-            if declared.kind == PrimitiveKind.FLOAT64 and inferred.kind in (PrimitiveKind.INT64, PrimitiveKind.INT32):
+            if declared.kind in float_kinds and inferred.kind in integer_kinds:
                 return
             raise self._type_error_cls(
                 f"Cannot assign {self._kind_name(inferred)} to {self._kind_name(declared)}"
@@ -307,6 +308,24 @@ class TypeCheckSupportMixin:
                 self._check_assignable(d, i)
             return
         raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
+
+    def _is_numeric_primitive_type(self, typ: HirType | None) -> bool:
+        typ = self._resolve_type(typ) if typ is not None else None
+        if not isinstance(typ, HirPrimitiveType):
+            return False
+        return typ.kind in {
+            PrimitiveKind.INT8, PrimitiveKind.INT16, PrimitiveKind.INT32, PrimitiveKind.INT64,
+            PrimitiveKind.UINT8, PrimitiveKind.UINT16, PrimitiveKind.UINT32, PrimitiveKind.UINT64,
+            PrimitiveKind.FLOAT32, PrimitiveKind.FLOAT64,
+        }
+
+    def _check_explicit_numeric_conversion_assignable(self, declared: HirType, inferred: HirType) -> None:
+        declared = self._resolve_type(declared)
+        inferred = self._resolve_type(inferred)
+        if isinstance(declared, HirPrimitiveType) and isinstance(inferred, HirPrimitiveType):
+            if self._is_numeric_primitive_type(declared) and self._is_numeric_primitive_type(inferred):
+                return
+        self._check_assignable(declared, inferred)
 
     def _type_object_static_interface_assignable(self, declared_inner: HirType, inferred_inner: HirType) -> bool:
         declared_inner = self._resolve_type(declared_inner)
@@ -393,9 +412,24 @@ class TypeCheckSupportMixin:
         inferred = self._resolve_type(inferred)
         if isinstance(declared, HirUnionType):
             for member in declared.members:
-                self._check_assignable(inferred, member)
+                self._check_callable_argument_assignable(inferred, member)
             return
-        self._check_assignable(inferred, declared)
+        self._check_callable_argument_assignable(inferred, declared)
+
+    def _check_callable_argument_assignable(self, parameter_type: HirType, argument_type: HirType) -> None:
+        parameter_type = self._resolve_type(parameter_type)
+        argument_type = self._resolve_type(argument_type)
+        if isinstance(parameter_type, HirPrimitiveType) and isinstance(argument_type, HirPrimitiveType):
+            integer_kinds = {
+                PrimitiveKind.INT8, PrimitiveKind.INT16, PrimitiveKind.INT32, PrimitiveKind.INT64,
+                PrimitiveKind.UINT8, PrimitiveKind.UINT16, PrimitiveKind.UINT32, PrimitiveKind.UINT64,
+            }
+            float_kinds = {PrimitiveKind.FLOAT32, PrimitiveKind.FLOAT64}
+            if parameter_type.kind in integer_kinds and argument_type.kind in float_kinds:
+                raise self._type_error_cls(
+                    f"Cannot assign {self._kind_name(argument_type)} to {self._kind_name(parameter_type)}"
+                )
+        self._check_assignable(parameter_type, argument_type)
 
     def _callable_runtime_param_type(self, param_type: HirType) -> HirType:
         param_type = self._resolve_type(param_type)

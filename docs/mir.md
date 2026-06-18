@@ -91,7 +91,7 @@ class MirOperand:
 | `SHR` | `d = a >> b` | 右移 |
 | `NEG` | `d = -a` | 取负 |
 
-这些 numeric opcode 不是用户可见 primitive operator 的默认 lowering 入口。当前用户源码中的 primitive `+`、`-`、`*`、`/`、`//`、`%`、比较、位运算和 shift 应先经过 HIR overload / grounding resolution；无用户 overload 时，MIR 以 `Opcode.CALL` 调用 `GroundedFunction(kind=INLINE_PRIMITIVE, inline_policy=ALWAYS)`，例如 `_add_int64_int64`。LLVM codegen 会为这类 symbol 生成 internal `alwaysinline` body，O1/O2/O3 后 residual checker 要求该 call 完全消失。
+这些 numeric opcode 不是用户可见 primitive operator 的默认 lowering 入口。当前用户源码中的 primitive `+`、`-`、`*`、`/`、`//`、`%`、比较、位运算和 shift 应先经过 HIR overload / grounding resolution；无用户 overload 时，MIR 以 `Opcode.CALL` 调用 `GroundedFunction(kind=INLINE_PRIMITIVE, inline_policy=ALWAYS)`，例如 `_add_int64_int64`。LLVM codegen 会在该 grounded call 实际出现时按需生成 internal `alwaysinline` body，O1/O2/O3 后 residual checker 要求该 call 完全消失。
 
 numeric opcode 仍可用于 compiler-internal 低级构造、inline builtin body 内部、地址/索引/offset 计算，或明确标注的 legacy fallback。新增用户语义路径时不应直接落到这些 opcode。
 

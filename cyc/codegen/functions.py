@@ -28,10 +28,19 @@ class FunctionCodegenMixin:
                 ret_type = self._llvm_callable_type_for_abi(func.return_type, clean=True)
             elif (
                 isinstance(func.return_type, HirTupleType)
-                and getattr(func, "return_tuple_elem_callable_abis", None) is not None
+                and (
+                    getattr(func, "return_tuple_elem_callable_abis", None) is not None
+                    or getattr(getattr(func, "return_callable_storage_abi", None), "kind", None) == "tuple"
+                )
             ):
+                storage_abi = getattr(func, "return_callable_storage_abi", None)
                 ret_type = self._llvm_tuple_type_for_abi(
                     func.return_type,
+                    callable_storage_abi=(
+                        storage_abi
+                        if getattr(storage_abi, "kind", None) == "tuple"
+                        else None
+                    ),
                     elem_callable_abis=getattr(func, "return_tuple_elem_callable_abis", None),
                 )
             else:
@@ -54,11 +63,20 @@ class FunctionCodegenMixin:
                     param_types.append(self._llvm_callable_type_for_abi(param.type, clean=True))
                 elif (
                     isinstance(param.type, HirTupleType)
-                    and getattr(param, "tuple_elem_callable_abis", None) is not None
+                    and (
+                        getattr(param, "tuple_elem_callable_abis", None) is not None
+                        or getattr(getattr(param, "callable_storage_abi", None), "kind", None) == "tuple"
+                    )
                 ):
+                    storage_abi = getattr(param, "callable_storage_abi", None)
                     param_types.append(
                         self._llvm_tuple_type_for_abi(
                             param.type,
+                            callable_storage_abi=(
+                                storage_abi
+                                if getattr(storage_abi, "kind", None) == "tuple"
+                                else None
+                            ),
                             elem_callable_abis=getattr(param, "tuple_elem_callable_abis", None),
                         )
                     )

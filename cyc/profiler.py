@@ -15,6 +15,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from cyc.mir.exception_abi import uses_explicit_exception_state_abi
+
 
 SCHEMA_VERSION = 1
 
@@ -404,7 +406,7 @@ def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
                 "name": getattr(func, "name", None),
                 "param_count": len(getattr(func, "params", []) or []),
                 "return_type": _type_text(getattr(func, "return_type", None)),
-                "uses_exception_abi": bool(getattr(func, "uses_exception_abi", False)),
+                "uses_explicit_exception_state_abi": uses_explicit_exception_state_abi(func),
                 "exception_lowering_mode": _type_text(getattr(func, "exception_lowering_mode", None)),
                 "personality": getattr(func, "personality", None),
                 "block_count": len(blocks),

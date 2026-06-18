@@ -6,9 +6,10 @@ import re
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirCrefType, HirFuncType, HirPrimitiveType, HirUnresolvedType, HirVariantType, PrimitiveKind
+from cyc.hir.nodes import HirCrefType, HirFuncType, HirPrimitiveType, HirTupleType, HirUnresolvedType, HirVariantType, PrimitiveKind
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 from cyc.hir.type_normalization import normalize_variant_type
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.exception_abi import exception_state_slot
 
 
@@ -47,9 +48,42 @@ class ContainerRuntimeUtilsMixin:
             return ll.Constant(hash_fn_type, None), ll.Constant(eq_fn_type, None)
         return self._hash_wrapper_for_class(cls_name), self._eq_wrapper_for_class(cls_name)
 
-    def _hash_lifecycle_callbacks_for_type(self, hir_type, *, callable_abi: str | None = None) -> tuple[ll.Value, ll.Value, ll.Value]:
+    def _hash_lifecycle_callbacks_for_type(
+        self,
+        hir_type,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> tuple[ll.Value, ll.Value, ll.Value]:
         hash_fn, eq_fn = self._hash_callbacks_for_type(hir_type)
         dtor_fn_type = ll.PointerType(ll.FunctionType(self._void, [ll.PointerType(self._int8)]))
+        if callable_storage_abi is not None:
+            dtor = self._cleanup_fn_for_type(
+                hir_type,
+                callable_storage_abi=callable_storage_abi,
+                callable_abi=callable_abi,
+            )
+            if dtor is not None:
+                return hash_fn, eq_fn, dtor
+        if isinstance(hir_type, HirTupleType) and (
+            tuple_elem_callable_abis is not None
+            or tuple_elem_list_elem_callable_abis is not None
+            or tuple_elem_tuple_elem_callable_abis is not None
+            or tuple_elem_dict_value_callable_abis is not None
+        ):
+            dtor = self._tuple_owned_dtor_for_type(
+                hir_type,
+                tuple_elem_callable_abis=tuple_elem_callable_abis,
+                tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
+                tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
+                tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
+            )
+            if dtor is not None:
+                return hash_fn, eq_fn, dtor
         if isinstance(hir_type, HirFuncType):
             return hash_fn, eq_fn, self._callable_dtor_for_type(hir_type, clean=callable_abi == "clean")
         if isinstance(hir_type, HirVariantType):
@@ -183,9 +217,15 @@ class ContainerRuntimeUtilsMixin:
         self._builder = saved_builder
         return wrapper
 
-    def _dtor_wrapper_for_variant(self, variant_type: HirVariantType) -> ll.Value:
+    def _dtor_wrapper_for_variant(
+        self,
+        variant_type: HirVariantType,
+        *,
+        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None = None,
+    ) -> ll.Value:
         variant_type = normalize_variant_type(variant_type, lambda typ: typ)
-        wrapper_name = f"__cy_dtor_variant_{self._hash_type_key(variant_type)}"
+        abi_suffix = "_clean" if member_callable_storage_abis is not None else ""
+        wrapper_name = f"__cy_dtor_variant{abi_suffix}_{self._hash_type_key(variant_type)}"
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
             return existing
@@ -202,7 +242,11 @@ class ContainerRuntimeUtilsMixin:
         raw = wrapper.args[0]
         raw.name = "raw"
         variant_ptr = self._builder.bitcast(raw, ll.PointerType(self._llvm_type(variant_type)), name="variant")
-        self._emit_variant_destroy_for_ptr(variant_ptr, variant_type)
+        self._emit_variant_destroy_for_ptr(
+            variant_ptr,
+            variant_type,
+            member_callable_storage_abis=member_callable_storage_abis,
+        )
         if not self._builder.block.is_terminated:
             self._builder.ret_void()
         self._builder = saved_builder
@@ -414,7 +458,7 @@ class ContainerRuntimeUtilsMixin:
         args.append(exc_state)
         flag_slot = exception_state_slot(slots, "flag")
         if flag_slot is None:
-            raise KeyError("ExceptionState flag slot is missing")
+            raise KeyError("explicit exception flag slot is missing")
         return args, flag_slot
 
     def _trap_if_hash_callback_raised(self, exc_flag: ll.Value | None, name: str) -> None:

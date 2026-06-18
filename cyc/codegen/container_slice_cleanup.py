@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+
 
 class ContainerSliceCleanupCodegenMixin:
     """Emit destructor loops for list slice replacement."""
@@ -30,9 +32,11 @@ class ContainerSliceCleanupCodegenMixin:
         elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
         dtor = self._cleanup_fn_for_type(
             elem_hir_type,
+            callable_storage_abi=callable_storage_abi,
             callable_abi=elem_list_elem_callable_abi if hasattr(elem_hir_type, "inner") else elem_callable_abi,
             tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
             tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
@@ -49,6 +53,7 @@ class ContainerSliceCleanupCodegenMixin:
             return
         elem_type = self._llvm_list_elem_type(
             elem_hir_type,
+            callable_storage_abi=callable_storage_abi,
             clean_callable=elem_callable_abi == "clean",
             tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
             tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,

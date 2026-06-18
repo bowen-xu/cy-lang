@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -50,11 +51,9 @@ class DictViewLoweringMixin:
             raise TypeError(f"dict view initializer expected dict view type, got {view_type}")
         source_expr = self._dict_view_source_expr(expr)
         dict_var, _ = self._lower_expr(source_expr)
-        view_var.dict_value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
-        view_var.dict_value_list_elem_callable_abi = getattr(dict_var, "dict_value_list_elem_callable_abi", None)
+        self._copy_callable_storage_abi(view_var, dict_var)
         dict_slot = self._dict_view_dict_slot(view_var, view_type)
-        dict_slot.dict_value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
-        dict_slot.dict_value_list_elem_callable_abi = getattr(dict_var, "dict_value_list_elem_callable_abi", None)
+        self._copy_callable_storage_abi(dict_slot, dict_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=dict_var),
@@ -85,8 +84,7 @@ class DictViewLoweringMixin:
     def _dict_view_dict_slot(self, view_var: MirVar, view_type: HirUnresolvedType) -> MirVar:
         slot = self._current_func.new_var("dict_view_dict_slot")
         slot.type = HirDictType(key=view_type.key, value=view_type.value)
-        slot.dict_value_callable_abi = getattr(view_var, "dict_value_callable_abi", None)
-        slot.dict_value_list_elem_callable_abi = getattr(view_var, "dict_value_list_elem_callable_abi", None)
+        self._copy_callable_storage_abi(slot, view_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=slot,
@@ -110,8 +108,7 @@ class DictViewLoweringMixin:
         dict_slot = self._dict_view_dict_slot(view_var, view_type)
         dict_var = self._current_func.new_var("dict_view_dict")
         dict_var.type = HirDictType(key=view_type.key, value=view_type.value)
-        dict_var.dict_value_callable_abi = getattr(view_var, "dict_value_callable_abi", None)
-        dict_var.dict_value_list_elem_callable_abi = getattr(view_var, "dict_value_list_elem_callable_abi", None)
+        self._copy_callable_storage_abi(dict_var, view_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=dict_var,
@@ -174,8 +171,10 @@ class DictViewLoweringMixin:
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
-        value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
-        value_list_elem_callable_abi = getattr(dict_var, "dict_value_list_elem_callable_abi", None)
+        dict_callable_storage_abi = getattr(dict_var, "callable_storage_abi", None)
+        value_metadata = self._project_dict_value_callable_metadata(dict_var, dict_callable_storage_abi)
+        value_callable_abi = value_metadata["value_callable_abi"]
+        value_list_elem_callable_abi = value_metadata["value_list_elem_callable_abi"]
         for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
             if self._dict_view_target_uses_clean_callable_value(view_type, target_type, source):
@@ -317,15 +316,16 @@ class DictViewLoweringMixin:
         return key_var
 
     def _lower_dict_view_value(self, dict_var: MirVar, value_type: HirType, idx_val: MirVar) -> MirVar:
-        value_callable_abi = getattr(dict_var, "dict_value_callable_abi", None)
-        value_list_elem_callable_abi = getattr(dict_var, "dict_value_list_elem_callable_abi", None)
+        dict_callable_storage_abi = getattr(dict_var, "callable_storage_abi", None)
+        value_callable_storage_abi = self._callable_storage_child_abi(dict_callable_storage_abi, "dict_value")
+        value_metadata = self._project_dict_value_callable_metadata(dict_var, dict_callable_storage_abi)
         value_addr = self._current_func.new_var("dict_view_value_addr")
         value_addr.type = value_type
+        value_addr.callable_storage_abi = value_callable_storage_abi
         self._apply_dict_value_callable_metadata(
             value_addr,
             value_type,
-            value_callable_abi=value_callable_abi,
-            value_list_elem_callable_abi=value_list_elem_callable_abi,
+            **value_metadata,
         )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.DICT_VALUE_ADDR,
@@ -334,17 +334,17 @@ class DictViewLoweringMixin:
             rhs=MirOperand(kind='const', value={
                 "value_type": value_type,
                 "index": idx_val,
-                "value_callable_abi": value_callable_abi,
-                "value_list_elem_callable_abi": value_list_elem_callable_abi,
+                "callable_storage_abi": dict_callable_storage_abi,
+                **value_metadata,
             }),
         ))
         value_var = self._current_func.new_var("dict_view_value")
         value_var.type = value_type
+        value_var.callable_storage_abi = value_callable_storage_abi
         self._apply_dict_value_callable_metadata(
             value_var,
             value_type,
-            value_callable_abi=value_callable_abi,
-            value_list_elem_callable_abi=value_list_elem_callable_abi,
+            **value_metadata,
         )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
@@ -384,6 +384,12 @@ class DictViewLoweringMixin:
     def _lower_dict_view_item_tuple(self, key_var: MirVar, value_var: MirVar, key_type: HirType, value_type: HirType, iter_type: HirType) -> MirVar:
         iter_var = self._current_func.new_var("dict_view_item")
         iter_var.type = iter_type
+        value_callable_storage_abi = getattr(value_var, "callable_storage_abi", None)
+        iter_var.callable_storage_abi = (
+            CallableStorageAbi.tuple((None, value_callable_storage_abi))
+            if value_callable_storage_abi is not None
+            else None
+        )
         iter_var.tuple_elem_callable_abis = (None, getattr(value_var, "callable_abi", None))
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=iter_var))
         key_elem = self._current_func.new_var("dict_view_item_key")
@@ -401,6 +407,7 @@ class DictViewLoweringMixin:
         ))
         value_elem = self._current_func.new_var("dict_view_item_value")
         value_elem.type = value_type
+        value_elem.callable_storage_abi = value_callable_storage_abi
         value_elem.callable_abi = getattr(value_var, "callable_abi", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,

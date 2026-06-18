@@ -33,16 +33,27 @@ class ContainsCallLoweringMixin:
 
     def _lower_hash_container_contains(self, obj, needle_expr, collection_type: HirDictType | HirSetType, result_type):
         obj_var, _ = self._lower_expr(obj)
-        needle_var, _ = self._lower_expr(needle_expr)
         result = self._current_func.new_var("contains")
         result.type = result_type
 
         if isinstance(collection_type, HirDictType):
+            needle_var, _ = self._lower_expr(needle_expr)
             opcode = Opcode.DICT_CONTAINS
             meta = {"key_type": collection_type.key, "key": needle_var}
         else:
+            needle_var, _ = self._lower_expr_with_callable_abi_context(
+                needle_expr,
+                expected_type=collection_type.inner,
+                allow_clean_callable=self._type_can_use_clean_callable_storage_context(collection_type.inner),
+            )
             opcode = Opcode.SET_CONTAINS
-            meta = {"elem_type": collection_type.inner, "value": needle_var}
+            set_callable_storage_abi = getattr(obj_var, "callable_storage_abi", None)
+            meta = {
+                "elem_type": collection_type.inner,
+                "value": needle_var,
+                "callable_storage_abi": set_callable_storage_abi,
+                **self._project_set_element_callable_metadata(obj_var, set_callable_storage_abi),
+            }
 
         self._current_block.instructions.append(MirInstr(
             opcode=opcode,

@@ -67,17 +67,17 @@ class ClassAssignLoweringMixin:
                 state=explicit_clean_bridge_state,
             )
             return True
-        uses_exception_abi = self._append_exception_abi_args_for_call(assign_func, callee, args)
+        uses_explicit_exception_state = self._append_exception_abi_args_for_call(assign_func, callee, args)
         call_var = self._current_func.new_var("assign")
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=callee),
             args=args,
             dest=call_var,
             return_type=None,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(assign_func, uses_exception_abi),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(assign_func, uses_explicit_exception_state),
         )
-        if uses_exception_abi and not emitted_invoke:
-            self._emit_exception_check_after_call()
+        if uses_explicit_exception_state and not emitted_invoke:
+            self._emit_explicit_exception_state_check_after_call()
         return True
 
     def _class_assign_callee(self, func: HirFunction) -> str:

@@ -1,6 +1,6 @@
-class Animal:
-    def speak(self) -> int64:
-        return 0
+class Animal(Protocol):
+    @interface
+    def speak(self) -> int64: ...
 
 class Dog(Animal):
     def __init__(self, score: int64):
@@ -16,8 +16,9 @@ class Cat(Animal):
     def speak(self) -> int64:
         return self.score
 
-def bump(x: ref[int64]):
+def bump(x: ref[int64]) -> int64:
     x() = x() + 1
+    return x()
 
 def read_only(x: cref[int64]) -> int64:
     return x + 1

@@ -135,17 +135,17 @@ class ConstructorCallLoweringMixin:
                 state=explicit_clean_bridge_state,
             )
             return
-        uses_exception_abi = self._append_exception_abi_args_for_call(ctor, callee, lowered_args)
+        uses_explicit_exception_state = self._append_exception_abi_args_for_call(ctor, callee, lowered_args)
         emitted_invoke = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=callee),
             args=lowered_args,
             dest=None,
             return_type=None,
             unwind_label=unwind_label,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(ctor, uses_exception_abi),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(ctor, uses_explicit_exception_state),
         )
-        if uses_exception_abi and not emitted_invoke:
-            self._emit_exception_check_after_call()
+        if uses_explicit_exception_state and not emitted_invoke:
+            self._emit_explicit_exception_state_check_after_call()
 
     def _constructor_call_needs_owned_arg_cleanup(self) -> bool:
         return (

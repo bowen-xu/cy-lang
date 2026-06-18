@@ -7,16 +7,16 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import llvmlite.binding as llvm
 
 from cyc.compiler import _run_post_inference_hir_passes, compile_file
 from cyc.compiler import CompileError
-from cyc.codegen.inline_builtins import is_supported_inline_primitive
 from cyc.codegen.llvm_gen import LLVMCodeGen
-from cyc.grounding.grounded import GroundedFunctionKind, InlinePolicy
-from cyc.grounding.grounding_space import all_grounded_functions
+from cyc.grounding.grounded import GroundedFunction, GroundedFunctionKind, InlinePolicy, is_supported_inline_primitive
+from cyc.grounding.grounding_space import all_grounded_functions, requires_runtime_support_source
 from cyc.hir.modules import load_semantic_hir
 from cyc.interface_abi import collect_interface_abi_manifests
 from cyc.mir.ir import Opcode
@@ -27,9 +27,9 @@ from cyc.optimization import (
     optimize_ir,
     parse_optimization_level,
 )
-from cyc.support import emit_object, ensure_support_ir, ir_needs_native_eh_execution, link_support_into_module, rename_main_for_native_runner
+from cyc.support import emit_object, ensure_support_ir, ir_needs_native_eh_execution, jit_execute, link_support_into_module, rename_main_for_native_runner
 from tests.integration.ref_model_helpers import ir_function
-from tools.compare_fibonacci_perf import assert_clean_fibonacci_hot_path
+from tools.compare_fibonacci_perf import assert_clean_fibonacci_hot_path, assert_direct_native_fibonacci_call
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -265,6 +265,57 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertEqual([], unsupported)
 
+    def test_inline_primitive_support_uses_grounded_name_not_c_symbol_prefix(self):
+        supported_with_custom_symbol = GroundedFunction(
+            "__add__",
+            ("int64", "int64"),
+            "int64",
+            "_cy_builtin_add64",
+            kind=GroundedFunctionKind.INLINE_PRIMITIVE,
+            inline_policy=InlinePolicy.ALWAYS,
+        )
+        unsupported_prefix_collision = GroundedFunction(
+            "__checked_add__",
+            ("int64", "int64"),
+            "int64",
+            "_add_checked_int64_int64",
+            kind=GroundedFunctionKind.INLINE_PRIMITIVE,
+            inline_policy=InlinePolicy.ALWAYS,
+        )
+
+        self.assertTrue(is_supported_inline_primitive(supported_with_custom_symbol))
+        self.assertFalse(is_supported_inline_primitive(unsupported_prefix_collision))
+
+    def test_inline_primitives_do_not_claim_runtime_support_source(self):
+        leaked = [
+            (grounded.c_symbol or grounded.name, grounded.support_source)
+            for grounded in all_grounded_functions()
+            if is_supported_inline_primitive(grounded) and grounded.support_source
+        ]
+
+        self.assertEqual([], leaked)
+
+    def test_runtime_support_source_filter_ignores_inline_primitives(self):
+        inline_func = GroundedFunction(
+            "__add__",
+            ("int64", "int64"),
+            "int64",
+            "_add_int64_int64",
+            support_source="support/basic_types.cpp",
+            kind=GroundedFunctionKind.INLINE_PRIMITIVE,
+            inline_policy=InlinePolicy.ALWAYS,
+        )
+        runtime_func = GroundedFunction(
+            "__str__",
+            ("int64",),
+            "str",
+            "_int64_to_str",
+            support_source="support/basic_types.cpp",
+        )
+
+        self.assertFalse(requires_runtime_support_source(inline_func))
+        self.assertTrue(requires_runtime_support_source(runtime_func))
+
     def test_generated_primitive_registry_is_in_sync_with_generator(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             output_dir = os.path.join(tmpdir, "cyc", "grounding")
@@ -293,18 +344,25 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertGreater(len(supported), 0)
         self.assertEqual(supported, inline_primitive_symbols())
 
-    def test_all_supported_inline_primitives_emit_verifiable_internal_bodies(self):
-        codegen = LLVMCodeGen("inline_primitives_probe")
+    def test_inline_primitives_are_not_eagerly_emitted(self):
+        codegen = LLVMCodeGen("inline_primitives_lazy_probe")
         ir = str(codegen.module)
 
-        supported = [
-            grounded.c_symbol or grounded.name
-            for grounded in all_grounded_functions()
-            if is_supported_inline_primitive(grounded)
-        ]
+        self.assertNotIn('"_add_int64_int64"', ir)
+        self.assertNotIn('"_sub_int64_int64"', ir)
+        self.assertNotIn("declare internal", ir)
+
+    def test_all_supported_inline_primitives_emit_verifiable_internal_bodies(self):
+        codegen = LLVMCodeGen("inline_primitives_probe")
+        supported = [grounded for grounded in all_grounded_functions() if is_supported_inline_primitive(grounded)]
 
         self.assertGreater(len(supported), 0)
-        for symbol in supported:
+        for grounded in supported:
+            symbol = grounded.c_symbol or grounded.name
+            codegen._define_inline_builtin(grounded)
+        ir = str(codegen.module)
+        for grounded in supported:
+            symbol = grounded.c_symbol or grounded.name
             signature = re.search(rf'^define [^\n]+ @"{re.escape(symbol)}"\([^\n]*$', ir, re.MULTILINE)
             self.assertIsNotNone(signature, symbol)
             signature_line = signature.group(0) if signature else ""
@@ -725,6 +783,15 @@ class OptimizationCliTests(unittest.TestCase):
                             return (x + y) * (y - x)
                         return (x & y) | (x ^ y)
 
+                    def quotient(x: int64, y: int64) -> int64:
+                        return x // y
+
+                    def ratio(x: int64, y: int64) -> float64:
+                        return x / y
+
+                    def remainder(x: int64, y: int64) -> int64:
+                        return x % y
+
                     def main() -> int64:
                         return math(3, 5)
                 """).lstrip())
@@ -745,6 +812,15 @@ class OptimizationCliTests(unittest.TestCase):
                 self.assertNotIn("_and_int64_int64", math_ir)
                 self.assertNotIn("_or_int64_int64", math_ir)
                 self.assertNotIn("_xor_int64_int64", math_ir)
+                quotient_ir = ir_function(ir, "quotient")
+                ratio_ir = ir_function(ir, "ratio")
+                remainder_ir = ir_function(ir, "remainder")
+                self.assertIn("sdiv i64", quotient_ir)
+                self.assertIn("fdiv double", ratio_ir)
+                self.assertIn("srem i64", remainder_ir)
+                self.assertNotIn("_truncdiv_int64_int64", quotient_ir)
+                self.assertNotIn("_div_int64_int64", ratio_ir)
+                self.assertNotIn("_mod_int64_int64", remainder_ir)
 
     def test_repository_fibonacci_hot_path_stays_clean(self):
         ir_o3 = compile_file(os.path.join(ROOT, "fibonacci.cy"), search_paths=[ROOT], compiled={}, opt_level=3)
@@ -1511,6 +1587,56 @@ class OptimizationCliTests(unittest.TestCase):
                         y: float64 = x
                         return y
 
+                    def unsigned_to_float(x: uint32) -> float64:
+                        y: float64 = x
+                        return y
+
+                    def float_to_signed(x: float64) -> int32:
+                        y: int32 = x
+                        return y
+
+                    def float_to_unsigned(x: float64) -> uint32:
+                        y: uint32 = x
+                        return y
+
+                    def return_float_to_signed(x: float64) -> int32:
+                        return x
+
+                    def call_runtime_float_to_unsigned(f: callable[[uint32], int64], x: float64) -> int64:
+                        return f(x)
+
+                    def take_unsigned(x: uint32) -> int64:
+                        return x
+
+                    def call_direct_float_to_unsigned(x: float64) -> int64:
+                        return take_unsigned(x)
+
+                    class ConversionBox:
+                        def __init__(self, value: uint32):
+                            self.value = value
+
+                    def construct_float_to_unsigned(x: float64) -> int64:
+                        box = ConversionBox(x)
+                        return box.value
+
+                    class ConversionRunner:
+                        def take(self, value: uint32) -> int64:
+                            return value
+
+                    def call_method_float_to_unsigned(x: float64) -> int64:
+                        runner = ConversionRunner()
+                        return runner.take(x)
+
+                    def select_numeric(x: int32) -> int64:
+                        return 10
+
+                    @overload
+                    def select_numeric(x: float64) -> int64:
+                        return 20
+
+                    def overload_exact_float_wins(x: float64) -> int64:
+                        return select_numeric(x)
+
                     def widen_float(x: float32) -> float64:
                         y: float64 = x
                         return y
@@ -1530,6 +1656,15 @@ class OptimizationCliTests(unittest.TestCase):
         widen_unsigned_o0 = ir_function(ir_o0, "widen_unsigned")
         narrow_integer_o0 = ir_function(ir_o0, "narrow_integer")
         signed_to_float_o0 = ir_function(ir_o0, "signed_to_float")
+        unsigned_to_float_o0 = ir_function(ir_o0, "unsigned_to_float")
+        float_to_signed_o0 = ir_function(ir_o0, "float_to_signed")
+        float_to_unsigned_o0 = ir_function(ir_o0, "float_to_unsigned")
+        return_float_to_signed_o0 = ir_function(ir_o0, "return_float_to_signed")
+        call_runtime_float_to_unsigned_o0 = ir_function(ir_o0, "call_runtime_float_to_unsigned")
+        call_direct_float_to_unsigned_o0 = ir_function(ir_o0, "call_direct_float_to_unsigned")
+        construct_float_to_unsigned_o0 = ir_function(ir_o0, "construct_float_to_unsigned")
+        call_method_float_to_unsigned_o0 = ir_function(ir_o0, "call_method_float_to_unsigned")
+        overload_exact_float_wins_o0 = ir_function(ir_o0, "overload_exact_float_wins")
         widen_float_o0 = ir_function(ir_o0, "widen_float")
         narrow_float_o0 = ir_function(ir_o0, "narrow_float")
 
@@ -1538,9 +1673,60 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertIn("trunc i64", narrow_integer_o0)
         self.assertIn("sitofp i32", signed_to_float_o0)
         self.assertNotIn("uitofp i32", signed_to_float_o0)
+        self.assertIn("uitofp i32", unsigned_to_float_o0)
+        self.assertNotIn("sitofp i32", unsigned_to_float_o0)
+        self.assertIn("llvm.fptosi.sat.i32.f64", float_to_signed_o0)
+        self.assertNotIn("llvm.fptoui.sat.i32.f64", float_to_signed_o0)
+        self.assertIn("llvm.fptoui.sat.i32.f64", float_to_unsigned_o0)
+        self.assertNotIn("llvm.fptosi.sat.i32.f64", float_to_unsigned_o0)
+        self.assertIn("llvm.fptosi.sat.i32.f64", return_float_to_signed_o0)
+        self.assertIn("llvm.fptoui.sat.i32.f64", call_runtime_float_to_unsigned_o0)
+        self.assertIn("llvm.fptoui.sat.i32.f64", call_direct_float_to_unsigned_o0)
+        self.assertIn("llvm.fptoui.sat.i32.f64", construct_float_to_unsigned_o0)
+        self.assertIn("llvm.fptoui.sat.i32.f64", call_method_float_to_unsigned_o0)
+        self.assertIn('call i64 @"select_numeric', overload_exact_float_wins_o0)
+        self.assertNotIn('call i64 @"select_numeric.1', overload_exact_float_wins_o0)
         self.assertIn("fpext float", widen_float_o0)
         self.assertIn("fptrunc double", narrow_float_o0)
         assert_no_inline_primitive_calls(ir_o3, 3)
+
+    def test_float_to_integer_conversions_are_saturating(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def to_i32(x: float64) -> int64:
+                        y: int32 = x
+                        return y
+
+                    def to_u32(x: float64) -> int64:
+                        y: uint32 = x
+                        return y
+
+                    def main() -> int64:
+                        zero = 0.0
+                        nan = zero / zero
+                        if to_i32(1.0e20) != 2147483647:
+                            return 1
+                        if to_i32(-1.0e20) != -2147483648:
+                            return 2
+                        if to_i32(nan) != 0:
+                            return 3
+                        if to_u32(1.0e20) != 4294967295:
+                            return 4
+                        if to_u32(-1.0) != 0:
+                            return 5
+                        if to_u32(nan) != 0:
+                            return 6
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=1)
+
+        self.assertIn("llvm.fptosi.sat.i32.f64", ir)
+        self.assertIn("llvm.fptoui.sat.i32.f64", ir)
+        linked = link_support_into_module(ir, opt_level=1)
+        self.assertEqual(jit_execute(linked, "main"), 0)
 
     def test_conversion_unsigned_tracking_is_function_local(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -1570,18 +1756,18 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertNotIn("zext i8", signed_ir)
         assert_no_inline_primitive_calls(ir_o3, 3)
 
-    def test_unsupported_primitive_conversions_remain_type_errors(self):
+    def test_non_numeric_primitive_conversions_remain_type_errors(self):
         cases = {
-            "float_to_signed_int": """
+            "str_to_int": """
                 def main() -> int64:
-                    x: float64 = 1.25
+                    x: str = "1"
                     y: int32 = x
                     return 0
             """,
-            "unsigned_int_to_float": """
+            "float_to_bool": """
                 def main() -> int64:
-                    x: uint32 = 1
-                    y: float64 = x
+                    x: float64 = 1.0
+                    y: bool = x
                     return 0
             """,
         }
@@ -3298,6 +3484,20 @@ class OptimizationCliTests(unittest.TestCase):
         fib_asm = asm_result.stdout[start:end]
         self.assertIn("bl\t_fib", fib_asm)
         self.assertNotIn("blr", fib_asm)
+
+    @unittest.skipUnless(platform.system() == "Darwin", "Mach-O assembly shape is Darwin-specific")
+    def test_repository_fibonacci_build_uses_direct_native_recursion_on_darwin(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = os.path.join(tmpdir, "fibonacci")
+            subprocess.run(
+                [CY, "build", "-O3", os.path.join(ROOT, "fibonacci.cy"), "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+            assert_direct_native_fibonacci_call(Path(output))
 
     def test_native_eh_execution_detection_requires_active_personality(self):
         support_only = textwrap.dedent("""

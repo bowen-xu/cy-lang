@@ -314,7 +314,7 @@ Call resolution JSON 建议：
 
 - functions
 - params / return type
-- `uses_exception_abi`
+- `uses_explicit_exception_state_abi`
 - exception lowering mode
 - block count
 - instruction count
@@ -331,7 +331,7 @@ MIR JSON node 建议：
   "name": "main",
   "params": [],
   "return_type": "int64",
-  "uses_exception_abi": false,
+  "uses_explicit_exception_state_abi": false,
   "exception_lowering_mode": "ZERO_COST",
   "block_count": 4,
   "instruction_count": 18,

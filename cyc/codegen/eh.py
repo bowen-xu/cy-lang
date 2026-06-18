@@ -19,7 +19,7 @@ from cyc.eh_abi import (
     eh_typeinfo_symbol,
 )
 from cyc.mir.exception_abi import EXCEPTION_OBJECT_FIELDS
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirVariantType
 from cyc.mir.eh import (
     MirBeginCatchInstr,
     MirBuildStrValueInstr,
@@ -71,15 +71,37 @@ class EHCodegenMixin:
         if not isinstance(terminator, MirInvokeTerminator):
             return False
         callee, fn_type, leading_args = self._resolve_invoke_callee(terminator)
+        callable_type = None
+        callee_mir_func = None
+        if terminator.callee.kind == "var":
+            callee_var = terminator.callee.value
+            if isinstance(getattr(callee_var, "type", None), HirFuncType):
+                callable_type = callee_var.type
+        elif terminator.callee.kind == "const":
+            callee_mir_func = getattr(self, "_mir_function_cache", {}).get(terminator.callee.value)
         args = [*leading_args]
         for index, arg in enumerate(terminator.args):
             target_index = len(args)
             target_type = fn_type.args[target_index] if target_index < len(fn_type.args) else None
             args.append(self._get_invoke_arg(arg, target_type=target_type))
-        coerced_args = [
-            self._coerce_value_to_type(arg, fn_type.args[idx])
-            for idx, arg in enumerate(args)
-        ]
+        coerced_args = []
+        for idx, arg in enumerate(args):
+            target_hir_type = None
+            callable_arg_index = idx - len(leading_args)
+            if (
+                callable_type is not None
+                and 0 <= callable_arg_index < len(callable_type.params)
+            ):
+                target_hir_type = callable_type.params[callable_arg_index]
+            elif callee_mir_func is not None and idx < len(callee_mir_func.params):
+                target_hir_type = callee_mir_func.params[idx].type
+            coerced_args.append(
+                self._coerce_value_to_type(
+                    arg,
+                    fn_type.args[idx],
+                    target_unsigned=self._is_unsigned_type(target_hir_type),
+                )
+            )
         normal_bb = self._block_cache[terminator.normal_label]
         unwind_bb = self._block_cache[terminator.unwind_label]
         result = self._builder.invoke(
@@ -351,6 +373,8 @@ class EHCodegenMixin:
             value = self._retain_set_for_value_boundary(value, arg.type, arg)
         elif isinstance(getattr(arg, "type", None), HirTupleType):
             value = self._retain_tuple_for_value_boundary(value, arg.type, arg)
+        elif isinstance(getattr(arg, "type", None), HirVariantType):
+            value = self._retain_variant_for_value_boundary(value, arg.type, arg)
         return value
 
     def _declare_eh_personalities(self, functions: list[MirFunction]) -> None:
