@@ -15,9 +15,6 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from cyc.mir.exception_abi import uses_explicit_exception_state_abi
-
-
 SCHEMA_VERSION = 1
 
 
@@ -399,6 +396,10 @@ def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
     for func in functions:
         func_id = f"mir:{mir_module.name}:func:{func.name}"
         blocks = getattr(func, "blocks", {}) or {}
+        exception_mode = getattr(func, "exception_lowering_mode", None)
+        uses_legacy_exception_state = (
+            getattr(exception_mode, "name", None) == "LEGACY_STATE"
+        )
         nodes.append(
             {
                 "id": func_id,
@@ -406,8 +407,8 @@ def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
                 "name": getattr(func, "name", None),
                 "param_count": len(getattr(func, "params", []) or []),
                 "return_type": _type_text(getattr(func, "return_type", None)),
-                "uses_explicit_exception_state_abi": uses_explicit_exception_state_abi(func),
-                "exception_lowering_mode": _type_text(getattr(func, "exception_lowering_mode", None)),
+                "uses_explicit_exception_state_abi": uses_legacy_exception_state,
+                "exception_lowering_mode": _type_text(exception_mode),
                 "personality": getattr(func, "personality", None),
                 "block_count": len(blocks),
                 "eh_region_count": len(getattr(func, "eh_regions", []) or []),

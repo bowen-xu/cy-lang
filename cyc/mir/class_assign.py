@@ -39,45 +39,14 @@ class ClassAssignLoweringMixin:
 
     def _emit_class_assign_call(self, assign_func: HirFunction, args: list[MirVar]) -> bool:
         callee = self._class_assign_callee(assign_func)
-        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
-            assign_func,
-            callee,
-            args,
-        )
-        if legacy_bridge_state is not None:
-            self._emit_call_with_zero_cost_legacy_bridge(
-                callee=MirOperand(kind="const", value=callee),
-                args=args,
-                dest=None,
-                return_type=None,
-                state=legacy_bridge_state,
-            )
-            return True
-        explicit_clean_bridge_state = getattr(
-            self,
-            "_prepare_explicit_state_clean_call_bridge",
-            lambda _func: None,
-        )(assign_func)
-        if explicit_clean_bridge_state is not None:
-            self._emit_call_with_explicit_state_clean_bridge(
-                callee=MirOperand(kind="const", value=callee),
-                args=args,
-                dest=None,
-                return_type=None,
-                state=explicit_clean_bridge_state,
-            )
-            return True
-        uses_explicit_exception_state = self._append_exception_abi_args_for_call(assign_func, callee, args)
         call_var = self._current_func.new_var("assign")
-        emitted_invoke = self._emit_call_or_invoke(
+        self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=callee),
             args=args,
             dest=call_var,
             return_type=None,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(assign_func, uses_explicit_exception_state),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(assign_func),
         )
-        if uses_explicit_exception_state and not emitted_invoke:
-            self._emit_explicit_exception_state_check_after_call()
         return True
 
     def _class_assign_callee(self, func: HirFunction) -> str:

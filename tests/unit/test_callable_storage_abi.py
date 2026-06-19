@@ -2849,6 +2849,38 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertIn("cy_list_free", ir)
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", ir)
 
+    def test_codegen_variant_destroy_derives_member_metadata_from_variant_storage_abi(self):
+        tuple_type = HirTupleType(elements=[HirListType(inner=CALLABLE_INT)])
+        variant_type = HirVariantType(members=[tuple_type, INT64])
+        variant_abi = clean_callable_storage_abi_for_type(variant_type)
+        codegen = LLVMCodeGen("variant_destroy_full_recursive_cleanup")
+        self._declare_cleanup_externs(codegen)
+        fn_type = ll.FunctionType(ll.VoidType(), [])
+        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        block = fn.append_basic_block("entry")
+        codegen._builder = ll.IRBuilder(block)
+        source = MirVar(name="%variant", type=variant_type)
+        variant_slot = codegen._builder.alloca(codegen._llvm_type(variant_type), name="variant_slot")
+        codegen._bind_mir_var(source, variant_slot)
+
+        codegen._emit_variant_destroy(MirInstr(
+            opcode=Opcode.VARIANT_DESTROY,
+            lhs=MirOperand(kind="var", value=source),
+            rhs=MirOperand(kind="const", value={
+                "variant_type": variant_type,
+                "callable_storage_abi": variant_abi,
+            }),
+        ))
+        if not codegen._builder.block.is_terminated:
+            codegen._builder.ret_void()
+        ir = str(codegen._llvm_module)
+
+        self.assertIn("i64 (i8*, i64)*", ir)
+        self.assertIn("__cy_callable_clean_dtor_", ir)
+        self.assertIn("cy_list_get_ref", ir)
+        self.assertIn("cy_list_free", ir)
+        self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", ir)
+
     def test_codegen_variant_copy_uses_member_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[HirListType(inner=CALLABLE_INT)])
         variant_type = HirVariantType(members=[tuple_type, INT64])

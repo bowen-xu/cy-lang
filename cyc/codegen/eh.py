@@ -354,13 +354,12 @@ class EHCodegenMixin:
         if hasattr(arg, "kind"):
             return self._get_operand(arg)
         value = self._lookup_mir_var(arg)
-        if self._call_arg_needs_legacy_to_clean_callable_adapter(arg, target_type):
-            value = self._emit_legacy_callable_to_clean_callable_value(
-                value,
-                arg.type,
-                f"{arg.name.strip('%')}_invoke_arg",
+        if self._call_arg_mixes_legacy_callable_value_with_clean_param(arg, target_type):
+            raise TypeError(
+                "legacy callable value cannot be passed to a clean callable invoke parameter; "
+                "migrate the callable storage to clean ABI or reject this boundary during lowering"
             )
-        elif isinstance(getattr(arg, "type", None), HirFuncType):
+        if isinstance(getattr(arg, "type", None), HirFuncType):
             if bool(getattr(arg, "_callable_env_owned", False)):
                 arg._callable_env_moved = True
             else:

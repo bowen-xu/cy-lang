@@ -797,6 +797,7 @@ class ConstructorExpressionLoweringMixin:
             ref_var, _ = self._lower_expr(expr.source)
             v = self._current_func.new_var("cref_load")
             v.type = expr.resolved_type
+            self._apply_ref_inner_callable_storage_abi(v, expr.resolved_type, ref_var)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.LOAD,
                 dest=v,

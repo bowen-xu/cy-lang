@@ -134,7 +134,7 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
         if owned_result is None:
             owned_result = self._interface_type_object_constructor_uses_owned_result(expr, getattr(expr, "resolved_type", None))
         if (
-            self._current_function_uses_explicit_exception_state_abi()
+            not self._current_function_can_use_clean_dynamic_dispatch()
             and constructor_may_unwind
         ):
             return False
@@ -784,14 +784,11 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
                 return False
         cases_may_unwind = self._type_object_static_cases_may_unwind(cases)
         if (
-            self._current_function_uses_explicit_exception_state_abi()
+            not self._current_function_can_use_clean_dynamic_dispatch()
             and cases_may_unwind
         ):
             return False
         for _actual_type, method in cases:
-            mangled = self._type_object_static_method_symbol(method)
-            if self._call_site_should_use_explicit_exception_abi(method, mangled):
-                return False
             if not self._type_object_static_method_has_exact_slot_abi(method, requirement):
                 return False
         return True
@@ -1049,44 +1046,13 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
         result.type = result_type
         owner_cls_name = getattr(method, "_owner_class_name", None) or self._variant_method_receiver_class(member_type)
         mangled = method.name if owner_cls_name is None or method.name.startswith(f"{owner_cls_name}__") else f"{owner_cls_name}__{method.name}"
-        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
-            method,
-            mangled,
-            lowered_args,
-        )
-        if legacy_bridge_state is not None:
-            self._emit_call_with_zero_cost_legacy_bridge(
-                callee=MirOperand(kind="const", value=mangled),
-                args=lowered_args,
-                dest=result,
-                return_type=result_type,
-                state=legacy_bridge_state,
-            )
-            return result
-        explicit_clean_bridge_state = getattr(
-            self,
-            "_prepare_explicit_state_clean_call_bridge",
-            lambda _func: None,
-        )(method)
-        if explicit_clean_bridge_state is not None:
-            self._emit_call_with_explicit_state_clean_bridge(
-                callee=MirOperand(kind="const", value=mangled),
-                args=lowered_args,
-                dest=result,
-                return_type=result_type,
-                state=explicit_clean_bridge_state,
-            )
-            return result
-        uses_explicit_exception_state = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
-        emitted_invoke = self._emit_call_or_invoke(
+        self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
             dest=result,
             return_type=result_type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_explicit_exception_state),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method),
         )
-        if uses_explicit_exception_state and not emitted_invoke:
-            self._emit_explicit_exception_state_check_after_call()
         return result
 
     def _emit_variant_member_staticmethod_call(self, expr: HirCall, method: HirFunction, result_type) -> MirVar:
@@ -1100,44 +1066,13 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
         result.type = result_type
         owner_cls_name = getattr(method, "_owner_class_name", None)
         mangled = method.name if owner_cls_name is None or method.name.startswith(f"{owner_cls_name}__") else f"{owner_cls_name}__{method.name}"
-        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
-            method,
-            mangled,
-            lowered_args,
-        )
-        if legacy_bridge_state is not None:
-            self._emit_call_with_zero_cost_legacy_bridge(
-                callee=MirOperand(kind="const", value=mangled),
-                args=lowered_args,
-                dest=result,
-                return_type=result_type,
-                state=legacy_bridge_state,
-            )
-            return result
-        explicit_clean_bridge_state = getattr(
-            self,
-            "_prepare_explicit_state_clean_call_bridge",
-            lambda _func: None,
-        )(method)
-        if explicit_clean_bridge_state is not None:
-            self._emit_call_with_explicit_state_clean_bridge(
-                callee=MirOperand(kind="const", value=mangled),
-                args=lowered_args,
-                dest=result,
-                return_type=result_type,
-                state=explicit_clean_bridge_state,
-            )
-            return result
-        uses_explicit_exception_state = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
-        emitted_invoke = self._emit_call_or_invoke(
+        self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
             dest=result,
             return_type=result_type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_explicit_exception_state),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method),
         )
-        if uses_explicit_exception_state and not emitted_invoke:
-            self._emit_explicit_exception_state_check_after_call()
         return result
 
     def _variant_method_object_addr(self, obj) -> MirVar | None:

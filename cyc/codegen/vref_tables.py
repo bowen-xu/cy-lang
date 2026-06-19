@@ -73,7 +73,7 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             return existing
 
         entries = [
-            self._vref_wrapper(actual_name, method)
+            self._vref_legacy_wrapper_or_unsupported_stub(actual_name, method)
             for method in methods
         ]
         clean_entries = [
@@ -124,6 +124,9 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         )
         self._vref_witness_lookup_entries[(target_key_hash, actual_type_id)] = existing
         return existing
+
+    def _vref_legacy_wrapper_or_unsupported_stub(self, actual_name: str, method) -> ll.Value:
+        return self._vref_unimplemented_stub(actual_name, method, clean=False)
 
     def _emit_vtable_handle(
         self,

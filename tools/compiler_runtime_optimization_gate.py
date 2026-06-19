@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
+import runpy
 import statistics
 import subprocess
 import sys
@@ -20,6 +22,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from cyc.optimization import llvm_global_name_reference_pattern, matched_llvm_global_name
+from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 
 DEFAULT_CY_GLOBS = (
     "*.cy",
@@ -29,6 +32,98 @@ DEFAULT_CY_GLOBS = (
 )
 DEFAULT_EXTRA_IR_GUARD_OPTS = ("-O1", "-O2")
 REQUIRED_GATE_COMMANDS = ("exception_abi", "fibonacci", "primitive_support", "destructor_policy")
+REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS = (
+    "append_exception_state_args",
+    "exception_lowering_mode_for_zero_cost_support",
+    "exception_state_slots",
+    "hidden_exception_param_vars",
+    "uses_explicit_exception_state_abi",
+)
+REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS = (
+    "_collect_legacy_callable_exception_abi_function_names",
+    "_call_site_should_use_explicit_exception_abi",
+    "_function_exception_lowering_mode",
+    "_function_requires_explicit_exception_state_fallback",
+    "_set_explicit_exception_state_abi_marker",
+)
+REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS = (
+    "_legacy_callable_exception_abi_function_names",
+    "_collect_legacy_callable_exception_abi_function_names",
+    "_call_arg_needs_legacy_to_clean_callable_adapter",
+    "_adapt_clean_callable_to_legacy_slot_if_needed",
+    "_clean_callable_adapter_copy_fn",
+    "_clean_callable_adapter_env_type",
+    "_clean_callable_adapter_release_fn",
+    "_clean_callable_legacy_adapter_fn",
+    "_emit_legacy_callable_adapter_exception_check",
+    "_emit_legacy_callable_to_clean_callable_value",
+    "_emit_clean_callable_to_legacy_callable_intrinsic",
+    "_emit_clean_callable_to_legacy_callable_value",
+    "_emit_vref_clean_wrapper_legacy_actual_exception_check",
+    "_emit_vref_clean_wrapper_bridge_exception_check",
+    "_emit_vref_legacy_slot_clean_target_adapter",
+    "_emit_vref_legacy_wrapper_clean_target_bridge",
+    "_vref_legacy_slot_needs_retired_callable_adapter",
+    "_vref_legacy_slot_type_needs_retired_callable_adapter",
+    "_vref_wrapper",
+    "_function_exception_lowering_mode",
+    "_lower_explicit_state_try",
+    "_legacy_callable_adapter_copy_fn",
+    "_legacy_callable_adapter_env_type",
+    "_legacy_callable_adapter_release_fn",
+    "_legacy_callable_clean_adapter_fn",
+    "_set_explicit_exception_state_abi_marker",
+    "__cy_legacy_callable_adapter_copy_",
+    "__cy_legacy_callable_adapter_release_",
+    "__cy_legacy_callable_clean_adapter_",
+    "__cy_clean_callable_adapter_copy_",
+    "__cy_clean_callable_adapter_release_",
+    "__cy_clean_callable_legacy_adapter_",
+    "bridge_exception_slots",
+    "clean_callable_legacy_adapter",
+    "clean_callable_legacy_adapter_caught",
+    "clean_callable_legacy_adapter_landing",
+    "clean_callable_legacy_adapter_lp",
+    "clean_callable_legacy_adapter_ok",
+    "_clean_callable_to_legacy_callable",
+    "legacy_callable_adapter_exc_flag",
+    "legacy_callable_adapter_exception_object",
+    "legacy_callable_adapter_has_exception",
+    "legacy_callable_adapter_ok",
+    "legacy_callable_adapter_throw",
+    "legacy_callable_bridge",
+    "legacy_callable_exception_abi_names",
+    "legacy_state_for_clean_target",
+    "legacy_actual_exception_slots",
+    "legacy_slot_state_for_clean_target",
+    "vref_bridge_exc_flag",
+    "vref_bridge_exception_object",
+    "vref_bridge_has_exception",
+    "vref_bridge_ok",
+    "vref_bridge_throw",
+    "vref_legacy_bridge",
+    "vref_legacy_bridge_caught",
+    "vref_legacy_bridge_landing",
+    "vref_legacy_bridge_lp",
+    "vref_legacy_bridge_ok",
+    "vref_legacy_bridge_result",
+    "vref_legacy_actual_adapter_exc_flag",
+    "vref_legacy_actual_adapter_exception_object",
+    "vref_legacy_actual_adapter_has_exception",
+    "vref_legacy_actual_adapter_ok",
+    "vref_legacy_actual_adapter_throw",
+    "vref_legacy_slot_adapter",
+    "vref_legacy_slot_adapter_caught",
+    "vref_legacy_slot_adapter_landing",
+    "vref_legacy_slot_adapter_lp",
+    "vref_legacy_slot_adapter_ok",
+    "vref_legacy_slot_adapter_result",
+)
+REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS = (
+    "hir_function_allows_explicit_exception_state_abi",
+    "hir_method_allows_explicit_exception_state_abi",
+)
+REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS: tuple[str, ...] = ()
 UNPROVEN_FULL_GOAL_REQUIREMENTS = (
     "complete zero-cost exception ABI migration",
     "removal of all legacy explicit-state shims and unsupported exception boundaries",
@@ -87,6 +182,102 @@ def _summary_schema_error(name: str, summary: dict[str, Any] | None) -> str | No
             return "exception_abi summary JSON is missing array field: legacy_exception_abi_api_usage.violations"
         if legacy_api_violations:
             return "exception_abi summary JSON reports legacy API usage violations"
+        removed_imports = legacy_api_usage.get("removed_imports")
+        if not isinstance(removed_imports, list) or not all(isinstance(item, str) for item in removed_imports):
+            return "exception_abi summary JSON is missing string array field: legacy_exception_abi_api_usage.removed_imports"
+        missing_removed_imports = sorted(set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS) - set(removed_imports))
+        if missing_removed_imports:
+            return "exception_abi summary JSON missing required removed legacy imports: " + ", ".join(missing_removed_imports)
+        removed_function_defs = legacy_api_usage.get("removed_function_defs")
+        if not isinstance(removed_function_defs, list) or not all(isinstance(item, str) for item in removed_function_defs):
+            return "exception_abi summary JSON is missing string array field: legacy_exception_abi_api_usage.removed_function_defs"
+        missing_removed_defs = sorted(set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS) - set(removed_function_defs))
+        if missing_removed_defs:
+            return "exception_abi summary JSON missing required removed legacy function defs: " + ", ".join(missing_removed_defs)
+        removed_internal_symbols = legacy_api_usage.get("removed_internal_symbols")
+        if not isinstance(removed_internal_symbols, list) or not all(isinstance(item, str) for item in removed_internal_symbols):
+            return "exception_abi summary JSON is missing string array field: legacy_exception_abi_api_usage.removed_internal_symbols"
+        missing_removed_internal = sorted(
+            set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS) - set(removed_internal_symbols)
+        )
+        if missing_removed_internal:
+            return (
+                "exception_abi summary JSON missing required removed legacy internal symbols: "
+                + ", ".join(missing_removed_internal)
+            )
+        centralized_eligibility_apis = legacy_api_usage.get("centralized_eligibility_apis")
+        if not isinstance(centralized_eligibility_apis, list) or not all(
+            isinstance(item, str) for item in centralized_eligibility_apis
+        ):
+            return (
+                "exception_abi summary JSON is missing string array field: "
+                "legacy_exception_abi_api_usage.centralized_eligibility_apis"
+            )
+        missing_eligibility_apis = sorted(
+            set(REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS) - set(centralized_eligibility_apis)
+        )
+        if missing_eligibility_apis:
+            return (
+                "exception_abi summary JSON missing required centralized legacy eligibility APIs: "
+                + ", ".join(missing_eligibility_apis)
+            )
+        legacy_callable_adapter_inventory = summary.get("legacy_callable_adapter_inventory")
+        if not isinstance(legacy_callable_adapter_inventory, dict):
+            return "exception_abi summary JSON is missing object field: legacy_callable_adapter_inventory"
+        adapter_allowed_symbols = legacy_callable_adapter_inventory.get("allowed_symbols")
+        if not isinstance(adapter_allowed_symbols, list) or not all(
+            isinstance(item, str) for item in adapter_allowed_symbols
+        ):
+            return (
+                "exception_abi summary JSON is missing string array field: "
+                "legacy_callable_adapter_inventory.allowed_symbols"
+            )
+        missing_allowed_adapter_symbols = sorted(
+            set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS) - set(adapter_allowed_symbols)
+        )
+        if missing_allowed_adapter_symbols:
+            return (
+                "exception_abi summary JSON missing required remaining legacy callable adapter symbols: "
+                + ", ".join(missing_allowed_adapter_symbols)
+            )
+        unexpected_allowed_adapter_symbols = sorted(
+            set(adapter_allowed_symbols) - set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS)
+        )
+        if unexpected_allowed_adapter_symbols:
+            return (
+                "exception_abi summary JSON reports retired remaining legacy callable adapter symbols: "
+                + ", ".join(unexpected_allowed_adapter_symbols)
+            )
+        adapter_total = legacy_callable_adapter_inventory.get("total")
+        if not isinstance(adapter_total, int):
+            return "exception_abi summary JSON is missing integer field: legacy_callable_adapter_inventory.total"
+        adapter_by_symbol = legacy_callable_adapter_inventory.get("by_symbol")
+        if not isinstance(adapter_by_symbol, dict) or not all(
+            isinstance(key, str) and isinstance(value, int)
+            for key, value in adapter_by_symbol.items()
+        ):
+            return (
+                "exception_abi summary JSON is missing object field: "
+                "legacy_callable_adapter_inventory.by_symbol"
+            )
+        missing_actual_adapter_symbols = sorted(
+            set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS) - set(adapter_by_symbol)
+        )
+        if missing_actual_adapter_symbols:
+            return (
+                "exception_abi summary JSON missing active remaining legacy callable adapter inventory: "
+                + ", ".join(missing_actual_adapter_symbols)
+            )
+        unexpected_actual_adapter_symbols = sorted(
+            set(adapter_by_symbol) - set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS)
+        )
+        if unexpected_actual_adapter_symbols:
+            return (
+                "exception_abi summary JSON reports active retired legacy callable adapter inventory: "
+                + ", ".join(unexpected_actual_adapter_symbols)
+            )
+        if adapter_total != sum(adapter_by_symbol.values()):
+            return "exception_abi summary JSON legacy callable adapter inventory total does not match by_symbol"
         if not isinstance(summary.get("source_residual_budget"), dict):
             return "exception_abi summary JSON is missing object field: source_residual_budget"
         budget_violations = summary.get("source_residual_budget_violations")
@@ -94,6 +285,18 @@ def _summary_schema_error(name: str, summary: dict[str, Any] | None) -> str | No
             return "exception_abi summary JSON is missing array field: source_residual_budget_violations"
         if budget_violations:
             return "exception_abi summary JSON reports source residual budget violations"
+        boundary_policy = summary.get("legacy_exception_abi_boundary_policy")
+        if not isinstance(boundary_policy, dict):
+            return "exception_abi summary JSON is missing object field: legacy_exception_abi_boundary_policy"
+        allowed_reasons = boundary_policy.get("allowed_reasons")
+        expected_reasons = sorted(ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS)
+        if not isinstance(allowed_reasons, list) or not all(isinstance(reason, str) for reason in allowed_reasons):
+            return "exception_abi summary JSON is missing string array field: legacy_exception_abi_boundary_policy.allowed_reasons"
+        if allowed_reasons != expected_reasons:
+            return (
+                "exception_abi summary JSON reports unexpected allowed legacy boundary reasons: "
+                + ", ".join(allowed_reasons)
+            )
         cy_sources = summary.get("cy_sources")
         if not isinstance(cy_sources, dict):
             return "exception_abi summary JSON is missing object field: cy_sources"
@@ -103,7 +306,14 @@ def _summary_schema_error(name: str, summary: dict[str, Any] | None) -> str | No
         files = totals.get("files")
         if not isinstance(files, int) or files <= 0:
             return "exception_abi summary JSON must report a positive cy_sources.totals.files count"
-        for field in ("explicit_files", "marker_files", "error_files", "explicit_functions", "marker_hits"):
+        for field in (
+            "explicit_files",
+            "marker_files",
+            "error_files",
+            "explicit_functions",
+            "marker_hits",
+            "legacy_callable_storage_targets",
+        ):
             value = totals.get(field)
             if not isinstance(value, int):
                 return f"exception_abi summary JSON is missing integer field: cy_sources.totals.{field}"
@@ -119,6 +329,11 @@ def _summary_schema_error(name: str, summary: dict[str, Any] | None) -> str | No
             return "exception_abi summary JSON is missing object field: cy_sources.legacy_marker_counts"
         if marker_counts:
             return "exception_abi summary JSON reports legacy marker counts despite clean totals"
+        legacy_target_counts = cy_sources.get("legacy_callable_storage_target_counts")
+        if not isinstance(legacy_target_counts, dict):
+            return "exception_abi summary JSON is missing object field: cy_sources.legacy_callable_storage_target_counts"
+        if legacy_target_counts:
+            return "exception_abi summary JSON reports legacy callable storage target counts despite clean totals"
         return None
     if name == "fibonacci":
         cpp_error = _validate_fibonacci_timing_section(summary.get("cpp"), "cpp")
@@ -208,6 +423,22 @@ def _summary_schema_error(name: str, summary: dict[str, Any] | None) -> str | No
             return "primitive_support support IR inline primitive references must be sorted and unique"
         if support_ir_refs:
             return "primitive_support summary JSON reports inline primitive references in support IR"
+        registry_sync = summary.get("generated_primitive_registry")
+        if not isinstance(registry_sync, dict):
+            return "primitive_support summary JSON is missing object field: generated_primitive_registry"
+        if registry_sync.get("in_sync") is not True:
+            return "primitive_support generated primitive registry is not in sync with generator"
+        for field in ("generator_path", "checked_in_path"):
+            if not isinstance(registry_sync.get(field), str) or not registry_sync[field]:
+                return f"primitive_support generated primitive registry summary is missing path field: {field}"
+        for field in ("generated_bytes", "checked_in_bytes"):
+            if not isinstance(registry_sync.get(field), int) or registry_sync[field] <= 0:
+                return f"primitive_support generated primitive registry summary is missing positive integer field: {field}"
+        generation_errors = summary.get("primitive_registry_generation_errors")
+        if not isinstance(generation_errors, list) or not all(isinstance(error, str) for error in generation_errors):
+            return "primitive_support summary JSON is missing array field: primitive_registry_generation_errors"
+        if generation_errors:
+            return "primitive_support summary JSON reports primitive registry generation errors"
         return None
     if name == "destructor_policy":
         if not isinstance(summary.get("passed"), bool):
@@ -303,6 +534,10 @@ def _validate_fibonacci_o0_inline_body_guard(value: Any, path: str) -> str | Non
         return f"fibonacci summary JSON is missing object field: {path}.checks"
     if checks.get("inline_body_module") is not True:
         return f"fibonacci O0 inline body module check did not pass: {path}"
+    if checks.get("used_inline_primitive_no_invoke") is not True:
+        return f"fibonacci O0 inline primitive calls must report no invoke edges: {path}"
+    if checks.get("used_inline_primitive_required_attrs") is not True:
+        return f"fibonacci O0 inline primitive definitions must report required attrs: {path}"
     registry_count = checks.get("inline_primitive_symbol_count")
     if not isinstance(registry_count, int) or registry_count <= 0:
         return f"fibonacci O0 inline body guard must report a positive registry symbol count: {path}"
@@ -461,12 +696,37 @@ def inline_primitive_support_ir_references(support_ir: str, symbols: frozenset[s
     return sorted(refs)
 
 
+def generated_primitive_registry_summary(*, root: Path) -> dict[str, Any]:
+    generator_path = root / "generate_basictype_ops.py"
+    checked_in_path = root / "cyc" / "grounding" / "primitive_types.py"
+    with tempfile.TemporaryDirectory(prefix="cy-primitive-registry-") as tmp:
+        tmp_path = Path(tmp)
+        output_dir = tmp_path / "cyc" / "grounding"
+        output_dir.mkdir(parents=True)
+        old_cwd = Path.cwd()
+        try:
+            os.chdir(tmp_path)
+            runpy.run_path(str(generator_path), run_name="__main__")
+        finally:
+            os.chdir(old_cwd)
+        generated = (output_dir / "primitive_types.py").read_text(encoding="utf-8")
+    checked_in = checked_in_path.read_text(encoding="utf-8")
+    return {
+        "in_sync": generated == checked_in,
+        "generator_path": str(generator_path),
+        "checked_in_path": str(checked_in_path),
+        "generated_bytes": len(generated.encode("utf-8")),
+        "checked_in_bytes": len(checked_in.encode("utf-8")),
+    }
+
+
 def primitive_support_guard_summary() -> dict[str, Any]:
     from cyc.grounding.grounded import is_supported_inline_primitive
     from cyc.grounding.grounding_space import all_grounded_functions, support_sources
     from cyc.optimization import inline_primitive_symbols
     from cyc.support import ensure_support_ir
 
+    errors: list[str] = []
     inline_primitives = [
         grounded
         for grounded in all_grounded_functions()
@@ -486,13 +746,26 @@ def primitive_support_guard_summary() -> dict[str, Any]:
         support_ir_path.read_text(encoding="utf-8"),
         symbols,
     )
+    try:
+        registry_sync = generated_primitive_registry_summary(root=ROOT)
+    except Exception as exc:  # pragma: no cover - defensive summary detail
+        registry_sync = {
+            "in_sync": False,
+            "generator_path": str(ROOT / "generate_basictype_ops.py"),
+            "checked_in_path": str(ROOT / "cyc" / "grounding" / "primitive_types.py"),
+            "generated_bytes": 0,
+            "checked_in_bytes": 0,
+        }
+        errors.append(f"primitive registry generation failed: {type(exc).__name__}: {exc}")
     return {
-        "passed": bool(inline_primitives) and not leaks and not support_ir_refs,
+        "passed": bool(inline_primitives) and not leaks and not support_ir_refs and registry_sync["in_sync"] and not errors,
         "inline_primitive_symbol_count": len(inline_primitives),
         "runtime_support_sources": sorted(support_sources()),
         "inline_primitive_support_source_leaks": leaks,
         "support_ir_path": str(support_ir_path),
         "support_ir_inline_primitive_references": support_ir_refs,
+        "generated_primitive_registry": registry_sync,
+        "primitive_registry_generation_errors": errors,
     }
 
 
@@ -712,7 +985,8 @@ def main() -> int:
             f"files={exception_totals.get('files')}, "
             f"explicit_files={exception_totals.get('explicit_files')}, "
             f"marker_files={exception_totals.get('marker_files')}, "
-            f"error_files={exception_totals.get('error_files')}"
+            f"error_files={exception_totals.get('error_files')}, "
+            f"legacy_callable_targets={exception_totals.get('legacy_callable_storage_targets')}"
         )
     if isinstance(fibonacci_ratio, (int, float)):
         print(f"Fibonacci Cy/C++ best ratio: {fibonacci_ratio:.3f}x")

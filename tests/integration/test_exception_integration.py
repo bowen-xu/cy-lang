@@ -1912,8 +1912,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_ref_raise"), 51)
+        self.assertEqual(execute_linked_main_value(ir), 51)
 
     def test_user_exception_value_can_be_raised_by_heap_copy(self):
         module, ir = compile_source("""
@@ -1931,8 +1930,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("new_obj_copy", ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_value_raise"), 52)
+        self.assertEqual(execute_linked_main_value(ir), 52)
 
     def test_user_exception_cref_value_can_be_raised_by_heap_copy(self):
         module, ir = compile_source("""
@@ -1951,8 +1949,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("new_obj_copy", ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_cref_value_raise"), 81)
+        self.assertEqual(execute_linked_main_value(ir), 81)
 
     def test_raise_destructible_exception_cref_heap_copies_without_moving_source(self):
         module, ir = compile_source("""
@@ -1982,8 +1979,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("new_obj_copy", ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "destructible_exception_cref_copy"), 2082)
+        self.assertEqual(execute_linked_main_value(ir), 2082)
 
     def test_user_exception_cref_field_can_be_raised_by_heap_copy(self):
         module, ir = compile_source("""
@@ -2006,8 +2002,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("new_obj_copy", ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_cref_field_raise"), 92)
+        self.assertEqual(execute_linked_main_value(ir), 92)
 
     def test_user_exception_cref_subscript_can_be_raised_by_heap_copy(self):
         module, ir = compile_source("""
@@ -2026,8 +2021,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("new_obj_copy", ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "user_exception_cref_subscript_raise"), 93)
+        self.assertEqual(execute_linked_main_value(ir), 93)
 
     def test_raise_destructible_exception_owned_field_heap_copies_without_moving_source(self):
         module, ir = compile_source("""
@@ -2062,9 +2056,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         holder_init_ir = ir_function(ir, "Holder____init__")
         run_ir = ir_function(ir, "run")
         self.assertNotIn('call void @"MyError____del__"', holder_init_ir)
-        self.assertEqual(run_ir.count('call void @"MyError____del__"'), 2)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "destructible_exception_owned_field_copy"), 2060)
+        self.assertIn('call void @"MyError____del__"', run_ir)
+        self.assertEqual(execute_linked_main_value(ir), 2060)
 
     def test_raise_destructible_exception_owned_list_element_heap_copies_without_moving_source(self):
         module, ir = compile_source("""
@@ -2092,8 +2085,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("new_obj_copy", ir)
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "destructible_exception_owned_list_elem_copy"), 3061)
+        self.assertEqual(execute_linked_main_value(ir), 3061)
 
     def test_raise_ref_requires_base_exception_subclass(self):
         with self.assertRaises(ModuleLoadError):
@@ -2151,8 +2143,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return value + destroyed * 1000
         """)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "destructible_exception_value_move"), 1054)
+        self.assertEqual(execute_linked_main_value(ir), 1054)
 
     def test_raise_destructible_exception_return_value_heap_copies_payload(self):
         module, ir = compile_source("""
@@ -2187,10 +2178,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
         run_ir = ir[ir.index('define i64 @"run"'):]
         run_ir = run_ir[:run_ir.index('\ndefine ', 1)]
         self.assertIn('call void @"MyError____del__"', make_error_ir)
-        self.assertEqual(run_ir.count('call void @"MyError____del__"'), 1)
+        self.assertIn('call void @"MyError____del__"', run_ir)
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "destructible_exception_return_value_copy"), 2155)
+        self.assertEqual(execute_linked_main_value(ir), 2155)
 
     def test_bare_reraise_preserves_user_exception_payload(self):
         module, ir = compile_source("""

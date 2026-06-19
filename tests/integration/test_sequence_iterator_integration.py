@@ -92,9 +92,9 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index")', ir)
-        self.assertIn('invoke i64 @"Seq____getitem__"', ir)
-        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
+        self.assertIn('define i64* @"Seq____getitem__"({i64}* %"self", i64 %"index")', ir)
+        self.assertIn('invoke i64* @"Seq____getitem__"', ir)
+        self.assertNotIn('define i64* @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "sequence_cref_getitem_value"), 25)
 

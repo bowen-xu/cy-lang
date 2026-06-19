@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import llvmlite.ir as ll
-from llvmlite.ir.instructions import CatchClause
 
-from cyc.eh_abi import EH_PERSONALITY_SYMBOL
 from cyc.hir.class_layout import class_linearization
 from cyc.hir.decorators import decorators_mark_const_method, decorators_mark_staticmethod
 from cyc.mir.exception_abi import exception_state_param_type
@@ -24,7 +22,6 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.protocol_defaults import protocol_default_function
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
-from cyc.mir.ir import MirOperand, MirVar
 from cyc.vref_abi import is_vref_protocol_method_name, vref_unimplemented_symbol, vref_wrapper_symbol
 
 
@@ -156,13 +153,10 @@ class VrefWrapperCodegenMixin:
             return []
         return list(reversed(class_linearization(cls, self._hir_class_map)))
 
-    def _vref_wrapper(self, actual_name: str, interface_method: HirFunction) -> ll.Value:
-        return self._vref_wrapper_for_abi(actual_name, interface_method, clean=False)
-
     def _vref_clean_wrapper(self, actual_name: str, interface_method: HirFunction) -> ll.Value:
-        return self._vref_wrapper_for_abi(actual_name, interface_method, clean=True)
+        return self._vref_wrapper_for_abi(actual_name, interface_method)
 
-    def _vref_wrapper_for_abi(self, actual_name: str, interface_method: HirFunction, *, clean: bool) -> ll.Value:
+    def _vref_wrapper_for_abi(self, actual_name: str, interface_method: HirFunction) -> ll.Value:
         impls_by_actual = getattr(interface_method, "_vref_impls_by_actual", {})
         actual_method = impls_by_actual.get(actual_name)
         if actual_method is None and (
@@ -181,20 +175,15 @@ class VrefWrapperCodegenMixin:
         if uses_protocol_default:
             actual_method = self._protocol_default_for_interface_method(interface_method)
         if actual_method is None:
-            return self._vref_unimplemented_stub(actual_name, interface_method, clean=clean)
-        if getattr(actual_method, "_interface_slot_instance", False) and (
-            clean or self._method_is_imported_dependency(actual_method)
-        ):
+            return self._vref_unimplemented_stub(actual_name, interface_method, clean=True)
+        if getattr(actual_method, "_interface_slot_instance", False):
             runtime_method = None
             if not getattr(actual_method, "_interface_slot_requires_wrapper", False):
                 runtime_method = self._find_vref_actual_runtime_method(
                     self._hir_class_map.get(actual_name),
                     interface_method,
                 )
-            if runtime_method is not None and (
-                not clean
-                or self._vref_runtime_method_can_replace_slot_instance(runtime_method, interface_method)
-            ):
+            if runtime_method is not None and self._vref_runtime_method_can_replace_slot_instance(runtime_method, interface_method):
                 runtime_owner = self._method_owner_name(runtime_method)
                 runtime_name = self._method_symbol_name(runtime_owner, runtime_method)
                 if self._func_cache.get(runtime_name) is not None:
@@ -209,17 +198,26 @@ class VrefWrapperCodegenMixin:
             actual_name=actual_name,
             owner_name=self._method_owner_name(interface_method),
             method_name=interface_method.name,
-            clean=clean,
+            clean=True,
         )
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
             return existing.bitcast(ll.PointerType(self._int8))
 
-        fn_type = (
-            self._vref_clean_wrapper_function_type(interface_method)
-            if clean
-            else self._vref_wrapper_function_type(interface_method)
-        )
+        fn_type = self._vref_clean_wrapper_function_type(interface_method)
+        value_params = self._vref_wrapper_value_param_count(interface_method)
+        real_value_param_count = self._vref_wrapper_value_param_count(actual_method)
+        call_arg_count = 1 + value_params
+        if call_arg_count < 1 + real_value_param_count:
+            missing_params = actual_method.params[call_arg_count:1 + real_value_param_count]
+            for param in missing_params:
+                if param.default is None:
+                    raise TypeError(f"Cannot build vref wrapper for {real_name}: missing argument {param.name}")
+            call_arg_count = 1 + real_value_param_count
+        if len(real_fn.function_type.args) == call_arg_count + 1:
+            return self._vref_unimplemented_stub(actual_name, interface_method, clean=True)
+        if len(real_fn.function_type.args) != call_arg_count:
+            raise TypeError(f"Cannot build clean vref wrapper for {real_name}: incompatible method ABI")
         wrapper = ll.Function(self._llvm_module, fn_type, wrapper_name)
         wrapper.linkage = "internal"
         self._func_cache[wrapper_name] = wrapper
@@ -236,69 +234,26 @@ class VrefWrapperCodegenMixin:
             adjusted_obj = self._adjust_class_pointer(obj, actual_name, owner_name)
             typed_obj = self._builder.bitcast(adjusted_obj, actual_self_type)
         args = [typed_obj]
-        value_params = self._vref_wrapper_value_param_count(interface_method)
         for idx, arg in enumerate(wrapper.args[1:1 + value_params]):
             target_type = real_fn.function_type.args[idx + 1]
             source_type = interface_method.params[idx + 1].type_annotation if idx + 1 < len(interface_method.params) else None
             args.append(self._coerce_vref_wrapper_arg(arg, source_type, target_type, f"{wrapper_name}_arg{idx}"))
-        real_value_param_count = self._vref_wrapper_value_param_count(actual_method)
         if len(args) < 1 + real_value_param_count:
             missing_params = actual_method.params[len(args):1 + real_value_param_count]
             for param in missing_params:
                 if param.default is None:
                     raise TypeError(f"Cannot build vref wrapper for {real_name}: missing argument {param.name}")
                 args.append(self._constant_from_hir_expr(param.default, real_fn.function_type.args[len(args)]))
-        bridge_exception_slots = None
-        legacy_state_for_clean_target = None
-        if not clean:
-            legacy_state = wrapper.args[1 + value_params]
-            if len(real_fn.function_type.args) == len(args):
-                legacy_state_for_clean_target = legacy_state
-            else:
-                args.append(legacy_state)
-        elif len(real_fn.function_type.args) == len(args) + 1:
-            exception_state, bridge_exception_slots = self._alloc_local_exception_state(
-                f"{wrapper_name}_exc_state",
-                state_type=real_fn.function_type.args[-1].pointee,
-            )
-            self._register_extra_personality_function(wrapper_name, EH_PERSONALITY_SYMBOL)
-            args.append(exception_state)
-        elif len(real_fn.function_type.args) != len(args):
-            raise TypeError(f"Cannot build clean vref wrapper for {real_name}: incompatible method ABI")
-        if not clean and legacy_state_for_clean_target is not None:
-            self._emit_vref_legacy_wrapper_clean_target_bridge(
-                wrapper,
-                wrapper_name,
-                real_fn,
-                args,
-                legacy_state_for_clean_target,
-                fn_type,
-            )
-            self._builder = saved_builder
-            return wrapper.bitcast(ll.PointerType(self._int8))
         if len(real_fn.function_type.args) != len(args):
             raise TypeError(f"Cannot build vref wrapper for {real_name}: incompatible method ABI")
-        if clean and bridge_exception_slots is None:
-            self._emit_vref_clean_wrapper_clean_target_call(
-                wrapper,
-                wrapper_name,
-                real_fn,
-                args,
-                fn_type,
-            )
-            self._builder = saved_builder
-            return wrapper.bitcast(ll.PointerType(self._int8))
-        if isinstance(real_fn.function_type.return_type, ll.VoidType):
-            self._builder.call(real_fn, args)
-            if bridge_exception_slots is not None:
-                self._emit_vref_clean_wrapper_bridge_exception_check(bridge_exception_slots)
-            self._builder.ret_void()
-        else:
-            result = self._builder.call(real_fn, args)
-            if bridge_exception_slots is not None:
-                self._emit_vref_clean_wrapper_bridge_exception_check(bridge_exception_slots)
-            result = self._coerce_value_to_type(result, fn_type.return_type)
-            self._builder.ret(result)
+        self._emit_vref_clean_wrapper_clean_target_call(
+            wrapper,
+            wrapper_name,
+            real_fn,
+            args,
+            fn_type,
+            interface_method.return_type,
+        )
         self._builder = saved_builder
         return wrapper.bitcast(ll.PointerType(self._int8))
 
@@ -309,13 +264,33 @@ class VrefWrapperCodegenMixin:
         real_fn: ll.Function,
         args: list[ll.Value],
         wrapper_type: ll.FunctionType,
+        return_type,
     ) -> None:
         result_name = "" if isinstance(real_fn.function_type.return_type, ll.VoidType) else "vref_clean_result"
         result = self._builder.call(real_fn, args, name=result_name)
         if isinstance(wrapper_type.return_type, ll.VoidType):
             self._builder.ret_void()
         else:
-            self._builder.ret(self._coerce_value_to_type(result, wrapper_type.return_type))
+            result = self._coerce_vref_wrapper_return(
+                result,
+                return_type,
+                wrapper_type.return_type,
+                f"{wrapper_name}_ret",
+            )
+            self._builder.ret(result)
+
+    def _coerce_vref_wrapper_return(self, result: ll.Value, hir_type, target_type: ll.Type, name: str) -> ll.Value:
+        if result.type == target_type:
+            return result
+        if isinstance(hir_type, HirFuncType):
+            legacy_type = self._llvm_callable_type_for_abi(hir_type, clean=False)
+            clean_type = self._llvm_callable_type_for_abi(hir_type, clean=True)
+            if str(result.type) == str(legacy_type) and str(target_type) == str(clean_type):
+                raise TypeError(
+                    "legacy callable return value cannot be exposed through a clean vref wrapper; "
+                    "migrate the actual method return ABI to clean callable or reject this vref slot during lowering"
+                )
+        return self._coerce_value_to_type(result, target_type)
 
     def _coerce_vref_wrapper_arg(self, arg: ll.Value, hir_type, target_type: ll.Type, name: str) -> ll.Value:
         if arg.type == target_type:
@@ -334,387 +309,56 @@ class VrefWrapperCodegenMixin:
             legacy_type = self._llvm_callable_type_for_abi(hir_type, clean=False)
             clean_type = self._llvm_callable_type_for_abi(hir_type, clean=True)
             if str(arg.type) == str(legacy_type) and str(target_type) == str(clean_type):
-                return self._emit_legacy_callable_to_clean_callable_value(arg, hir_type, name)
+                raise TypeError(
+                    "legacy callable argument cannot be passed through a vref legacy slot to a clean actual method; "
+                    "migrate the vref caller/slot to clean ABI or reject this boundary during lowering"
+                )
+        if isinstance(hir_type, HirTupleType):
+            converted = self._coerce_vref_tuple_wrapper_arg(arg, hir_type, target_type, name)
+            if converted is not None:
+                return converted
         return self._coerce_value_to_type(arg, target_type)
 
-    def _legacy_callable_adapter_env_type(self, hir_type: HirFuncType) -> ll.LiteralStructType:
-        return ll.LiteralStructType([
-            ll.PointerType(self._int8),
-            ll.PointerType(self._int8),
-            self._llvm_callable_type_for_abi(hir_type, clean=False),
-        ])
-
-    def _clean_callable_adapter_env_type(self, hir_type: HirFuncType) -> ll.LiteralStructType:
-        return ll.LiteralStructType([
-            ll.PointerType(self._int8),
-            ll.PointerType(self._int8),
-            self._llvm_callable_type_for_abi(hir_type, clean=True),
-        ])
-
-    def _emit_clean_callable_to_legacy_callable_intrinsic(self, instr, args_raw: list) -> None:
-        if len(args_raw) != 1 or not isinstance(args_raw[0], MirVar):
-            raise TypeError("_clean_callable_to_legacy_callable expects one callable MirVar")
-        source = args_raw[0]
-        hir_type = getattr(source, "type", None)
-        if not isinstance(hir_type, HirFuncType):
-            raise TypeError("_clean_callable_to_legacy_callable source must be callable")
-        clean_value = self._get_operand(MirOperand(kind="var", value=source))
-        legacy_value = self._emit_clean_callable_to_legacy_callable_value(
-            clean_value,
-            hir_type,
-            instr.dest.name.strip("%"),
-        )
-        self._bind_mir_var(instr.dest, legacy_value)
-        instr.dest._callable_env_owned = True
-
-    def _emit_clean_callable_to_legacy_callable_value(
+    def _coerce_vref_tuple_wrapper_arg(
         self,
-        clean_value: ll.Value,
-        hir_type: HirFuncType,
+        arg: ll.Value,
+        hir_type: HirTupleType,
+        target_type: ll.Type,
         name: str,
-    ) -> ll.Value:
-        env_type = self._clean_callable_adapter_env_type(hir_type)
-        raw = self._builder.call(
-            self._llvm_module.get_global("cy_alloc"),
-            [ll.Constant(self._int64, self._abi_sizeof(env_type)), ll.Constant(self._int64, 8)],
-            name=f"{name}_legacy_adapter_raw",
-        )
-        env = self._builder.bitcast(raw, ll.PointerType(env_type), name=f"{name}_legacy_adapter_env")
-        zero = ll.Constant(self._int32, 0)
-        copy_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 0)], name=f"{name}_copy_slot")
-        copy_fn = self._clean_callable_adapter_copy_fn(hir_type)
-        self._builder.store(self._builder.bitcast(copy_fn, ll.PointerType(self._int8)), copy_slot)
-        release_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 1)], name=f"{name}_release_slot")
-        release_fn = self._clean_callable_adapter_release_fn(hir_type)
-        self._builder.store(self._builder.bitcast(release_fn, ll.PointerType(self._int8)), release_slot)
-        value_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 2)], name=f"{name}_value_slot")
-        clean_value = self._coerce_value_to_type(clean_value, self._llvm_callable_type_for_abi(hir_type, clean=True))
-        self._builder.store(clean_value, value_slot)
-        legacy_value = ll.Constant(self._llvm_callable_type_for_abi(hir_type, clean=False), None)
-        bridge = self._clean_callable_legacy_adapter_fn(hir_type)
-        legacy_value = self._builder.insert_value(legacy_value, bridge, 0, name=f"{name}_legacy_code")
-        return self._builder.insert_value(legacy_value, raw, 1, name=f"{name}_legacy_callable")
-
-    def _clean_callable_adapter_copy_fn(self, hir_type: HirFuncType) -> ll.Function:
-        name = f"__cy_clean_callable_adapter_copy_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
-        existing = self._func_cache.get(name)
-        if isinstance(existing, ll.Function):
-            return existing
-        fn_type = ll.FunctionType(ll.PointerType(self._int8), [ll.PointerType(self._int8)])
-        fn = ll.Function(self._llvm_module, fn_type, name)
-        fn.linkage = "internal"
-        self._func_cache[name] = fn
-        saved_builder = self._builder
-        block = fn.append_basic_block("entry")
-        self._builder = ll.IRBuilder(block)
-        env_type = self._clean_callable_adapter_env_type(hir_type)
-        raw_arg = fn.args[0]
-        raw_arg.name = "env"
-        source = self._builder.bitcast(raw_arg, ll.PointerType(env_type), name="source")
-        new_raw = self._builder.call(
-            self._llvm_module.get_global("cy_alloc"),
-            [ll.Constant(self._int64, self._abi_sizeof(env_type)), ll.Constant(self._int64, 8)],
-            name="adapter_copy_raw",
-        )
-        dest = self._builder.bitcast(new_raw, ll.PointerType(env_type), name="dest")
-        zero = ll.Constant(self._int32, 0)
-        for field_index in (0, 1):
-            src_slot = self._builder.gep(source, [zero, ll.Constant(self._int32, field_index)])
-            dst_slot = self._builder.gep(dest, [zero, ll.Constant(self._int32, field_index)])
-            self._builder.store(self._builder.load(src_slot), dst_slot)
-        src_value_slot = self._builder.gep(source, [zero, ll.Constant(self._int32, 2)], name="source_value")
-        dst_value_slot = self._builder.gep(dest, [zero, ll.Constant(self._int32, 2)], name="dest_value")
-        clean_value = self._builder.load(src_value_slot, name="clean_value")
-        copied = self._emit_callable_copy_value(clean_value, hir_type, clean=True)
-        self._builder.store(copied, dst_value_slot)
-        self._builder.ret(new_raw)
-        self._builder = saved_builder
-        return fn
-
-    def _clean_callable_adapter_release_fn(self, hir_type: HirFuncType) -> ll.Function:
-        name = f"__cy_clean_callable_adapter_release_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
-        existing = self._func_cache.get(name)
-        if isinstance(existing, ll.Function):
-            return existing
-        fn_type = ll.FunctionType(self._void, [ll.PointerType(self._int8)])
-        fn = ll.Function(self._llvm_module, fn_type, name)
-        fn.linkage = "internal"
-        self._func_cache[name] = fn
-        saved_builder = self._builder
-        block = fn.append_basic_block("entry")
-        self._builder = ll.IRBuilder(block)
-        env_type = self._clean_callable_adapter_env_type(hir_type)
-        raw_arg = fn.args[0]
-        raw_arg.name = "env"
-        env = self._builder.bitcast(raw_arg, ll.PointerType(env_type), name="adapter_env")
-        zero = ll.Constant(self._int32, 0)
-        value_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 2)], name="adapter_value")
-        clean_value = self._builder.load(value_slot, name="clean_value")
-        self._emit_callable_free_value(clean_value, hir_type, clean=True)
-        self._builder.ret_void()
-        self._builder = saved_builder
-        return fn
-
-    def _clean_callable_legacy_adapter_fn(self, hir_type: HirFuncType) -> ll.Value:
-        name = f"__cy_clean_callable_legacy_adapter_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
-        existing = self._func_cache.get(name)
-        if isinstance(existing, ll.Function):
-            return existing
-        fn_type = self._llvm_function_type(hir_type)
-        fn = ll.Function(self._llvm_module, fn_type, name)
-        fn.linkage = "internal"
-        self._func_cache[name] = fn
-        self._register_extra_personality_function(name, EH_PERSONALITY_SYMBOL)
-        saved_builder = self._builder
-        entry = fn.append_basic_block("entry")
-        normal = fn.append_basic_block("clean_callable_legacy_adapter_ok")
-        unwind = fn.append_basic_block("clean_callable_legacy_adapter_landing")
-        self._builder = ll.IRBuilder(entry)
-        env_type = self._clean_callable_adapter_env_type(hir_type)
-        raw_env = fn.args[0]
-        raw_env.name = "env"
-        exception_state = fn.args[-1]
-        exception_state.name = "exc_state"
-        env = self._builder.bitcast(raw_env, ll.PointerType(env_type), name="adapter_env")
-        zero = ll.Constant(self._int32, 0)
-        value_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 2)], name="adapter_value")
-        clean_value = self._builder.load(value_slot, name="clean_value")
-        clean_type = self._llvm_callable_type_for_abi(hir_type, clean=True)
-        clean_value = self._coerce_value_to_type(clean_value, clean_type)
-        code = self._builder.extract_value(clean_value, 0, name="clean_callable_code")
-        clean_env = self._builder.extract_value(clean_value, 1, name="clean_callable_env")
-        pointee = getattr(code.type, "pointee", None)
-        if not isinstance(pointee, ll.FunctionType):
-            raise TypeError("clean callable adapter code pointer must have function type")
-        args = [clean_env]
-        for index, arg in enumerate(fn.args[1:-1], start=1):
-            args.append(self._coerce_value_to_type(arg, pointee.args[index]))
-        result_name = "" if isinstance(pointee.return_type, ll.VoidType) else "clean_callable_result"
-        result = self._builder.invoke(code, args, normal, unwind, name=result_name)
-
-        self._builder = ll.IRBuilder(normal)
-        if isinstance(fn_type.return_type, ll.VoidType):
-            self._builder.ret_void()
-        else:
-            self._builder.ret(self._coerce_value_to_type(result, fn_type.return_type))
-
-        self._builder = ll.IRBuilder(unwind)
-        landing = self._builder.landingpad(
-            self._landingpad_type,
-            name="clean_callable_legacy_adapter_lp",
-            cleanup=True,
-        )
-        landing.add_clause(CatchClause(ll.Constant(ll.PointerType(self._int8), None)))
-        caught = self._emit_begin_catch(landing, name="clean_callable_legacy_adapter_caught")
-        self._store_caught_exception_to_exception_state(
-            exception_state,
-            caught,
-            name="clean_callable_legacy_adapter",
-        )
-        self._emit_end_catch()
-        if isinstance(fn_type.return_type, ll.VoidType):
-            self._builder.ret_void()
-        else:
-            self._builder.ret(self._zero_llvm_constant(fn_type.return_type))
-        self._builder = saved_builder
-        return fn
-
-    def _emit_legacy_callable_to_clean_callable_value(
-        self,
-        legacy_value: ll.Value,
-        hir_type: HirFuncType,
-        name: str,
-    ) -> ll.Value:
-        env_type = self._legacy_callable_adapter_env_type(hir_type)
-        raw = self._builder.call(
-            self._llvm_module.get_global("cy_alloc"),
-            [ll.Constant(self._int64, self._abi_sizeof(env_type)), ll.Constant(self._int64, 8)],
-            name=f"{name}_clean_adapter_raw",
-        )
-        env = self._builder.bitcast(raw, ll.PointerType(env_type), name=f"{name}_clean_adapter_env")
-        zero = ll.Constant(self._int32, 0)
-        copy_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 0)], name=f"{name}_copy_slot")
-        copy_fn = self._legacy_callable_adapter_copy_fn(hir_type)
-        self._builder.store(self._builder.bitcast(copy_fn, ll.PointerType(self._int8)), copy_slot)
-        release_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 1)], name=f"{name}_release_slot")
-        release_fn = self._legacy_callable_adapter_release_fn(hir_type)
-        self._builder.store(self._builder.bitcast(release_fn, ll.PointerType(self._int8)), release_slot)
-        value_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 2)], name=f"{name}_value_slot")
-        copied = self._emit_callable_copy_value(legacy_value, hir_type, clean=False)
-        self._builder.store(copied, value_slot)
-        clean_value = ll.Constant(self._llvm_callable_type_for_abi(hir_type, clean=True), None)
-        bridge = self._legacy_callable_clean_adapter_fn(hir_type)
-        clean_value = self._builder.insert_value(clean_value, bridge, 0, name=f"{name}_clean_code")
-        return self._builder.insert_value(clean_value, raw, 1, name=f"{name}_clean_callable")
-
-    def _legacy_callable_adapter_copy_fn(self, hir_type: HirFuncType) -> ll.Function:
-        name = f"__cy_legacy_callable_adapter_copy_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
-        existing = self._func_cache.get(name)
-        if isinstance(existing, ll.Function):
-            return existing
-        fn_type = ll.FunctionType(ll.PointerType(self._int8), [ll.PointerType(self._int8)])
-        fn = ll.Function(self._llvm_module, fn_type, name)
-        fn.linkage = "internal"
-        self._func_cache[name] = fn
-        saved_builder = self._builder
-        block = fn.append_basic_block("entry")
-        self._builder = ll.IRBuilder(block)
-        env_type = self._legacy_callable_adapter_env_type(hir_type)
-        raw_arg = fn.args[0]
-        raw_arg.name = "env"
-        source = self._builder.bitcast(raw_arg, ll.PointerType(env_type), name="source")
-        new_raw = self._builder.call(
-            self._llvm_module.get_global("cy_alloc"),
-            [ll.Constant(self._int64, self._abi_sizeof(env_type)), ll.Constant(self._int64, 8)],
-            name="adapter_copy_raw",
-        )
-        dest = self._builder.bitcast(new_raw, ll.PointerType(env_type), name="dest")
-        zero = ll.Constant(self._int32, 0)
-        for field_index in (0, 1):
-            src_slot = self._builder.gep(source, [zero, ll.Constant(self._int32, field_index)])
-            dst_slot = self._builder.gep(dest, [zero, ll.Constant(self._int32, field_index)])
-            self._builder.store(self._builder.load(src_slot), dst_slot)
-        src_value_slot = self._builder.gep(source, [zero, ll.Constant(self._int32, 2)], name="source_value")
-        dst_value_slot = self._builder.gep(dest, [zero, ll.Constant(self._int32, 2)], name="dest_value")
-        legacy_value = self._builder.load(src_value_slot, name="legacy_value")
-        copied = self._emit_callable_copy_value(legacy_value, hir_type, clean=False)
-        self._builder.store(copied, dst_value_slot)
-        self._builder.ret(new_raw)
-        self._builder = saved_builder
-        return fn
-
-    def _legacy_callable_adapter_release_fn(self, hir_type: HirFuncType) -> ll.Function:
-        name = f"__cy_legacy_callable_adapter_release_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
-        existing = self._func_cache.get(name)
-        if isinstance(existing, ll.Function):
-            return existing
-        fn_type = ll.FunctionType(self._void, [ll.PointerType(self._int8)])
-        fn = ll.Function(self._llvm_module, fn_type, name)
-        fn.linkage = "internal"
-        self._func_cache[name] = fn
-        saved_builder = self._builder
-        block = fn.append_basic_block("entry")
-        self._builder = ll.IRBuilder(block)
-        env_type = self._legacy_callable_adapter_env_type(hir_type)
-        raw_arg = fn.args[0]
-        raw_arg.name = "env"
-        env = self._builder.bitcast(raw_arg, ll.PointerType(env_type), name="adapter_env")
-        zero = ll.Constant(self._int32, 0)
-        value_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 2)], name="adapter_value")
-        legacy_value = self._builder.load(value_slot, name="legacy_value")
-        self._emit_callable_free_value(legacy_value, hir_type, clean=False)
-        self._builder.ret_void()
-        self._builder = saved_builder
-        return fn
-
-    def _legacy_callable_clean_adapter_fn(self, hir_type: HirFuncType) -> ll.Value:
-        name = f"__cy_legacy_callable_clean_adapter_{abs(hash(repr(hir_type))) & 0xffffffff:x}"
-        existing = self._func_cache.get(name)
-        if isinstance(existing, ll.Function):
-            return existing
-        fn_type = self._llvm_clean_function_type(hir_type)
-        fn = ll.Function(self._llvm_module, fn_type, name)
-        fn.linkage = "internal"
-        self._func_cache[name] = fn
-        saved_builder = self._builder
-        block = fn.append_basic_block("entry")
-        self._builder = ll.IRBuilder(block)
-        env_type = self._legacy_callable_adapter_env_type(hir_type)
-        raw_env = fn.args[0]
-        raw_env.name = "env"
-        env = self._builder.bitcast(raw_env, ll.PointerType(env_type), name="adapter_env")
-        zero = ll.Constant(self._int32, 0)
-        value_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 2)], name="adapter_value")
-        legacy_value = self._builder.load(value_slot, name="legacy_value")
-        legacy_type = self._llvm_callable_type_for_abi(hir_type, clean=False)
-        legacy_value = self._coerce_value_to_type(legacy_value, legacy_type)
-        code = self._builder.extract_value(legacy_value, 0, name="legacy_callable_code")
-        legacy_env = self._builder.extract_value(legacy_value, 1, name="legacy_callable_env")
-        pointee = getattr(code.type, "pointee", None)
-        if not isinstance(pointee, ll.FunctionType):
-            raise TypeError("legacy callable adapter code pointer must have function type")
-        exception_state, bridge_exception_slots = self._alloc_local_exception_state(
-            f"{name}_exc_state",
-            state_type=pointee.args[-1].pointee,
-        )
-        args = [legacy_env]
-        for index, arg in enumerate(fn.args[1:], start=1):
-            args.append(self._coerce_value_to_type(arg, pointee.args[index]))
-        args.append(exception_state)
-        if isinstance(pointee.return_type, ll.VoidType):
-            self._builder.call(code, args)
-            self._emit_callable_clean_thunk_bridge_exception_check(bridge_exception_slots)
-            self._builder.ret_void()
-        else:
-            result = self._builder.call(code, args, name="legacy_callable_result")
-            self._emit_callable_clean_thunk_bridge_exception_check(bridge_exception_slots)
-            self._builder.ret(self._coerce_value_to_type(result, fn_type.return_type))
-        self._builder = saved_builder
-        return fn
-
-    def _emit_vref_legacy_wrapper_clean_target_bridge(
-        self,
-        wrapper: ll.Function,
-        wrapper_name: str,
-        real_fn: ll.Function,
-        args: list[ll.Value],
-        legacy_exception_state: ll.Value,
-        wrapper_type: ll.FunctionType,
-    ) -> None:
-        self._register_extra_personality_function(wrapper_name, EH_PERSONALITY_SYMBOL)
-        normal_block = wrapper.append_basic_block("vref_legacy_bridge_ok")
-        unwind_block = wrapper.append_basic_block("vref_legacy_bridge_landing")
-        result_name = "" if isinstance(real_fn.function_type.return_type, ll.VoidType) else "vref_legacy_bridge_result"
-        result = self._builder.invoke(real_fn, args, normal_block, unwind_block, name=result_name)
-
-        self._builder = ll.IRBuilder(normal_block)
-        if isinstance(wrapper_type.return_type, ll.VoidType):
-            self._builder.ret_void()
-        else:
-            self._builder.ret(self._coerce_value_to_type(result, wrapper_type.return_type))
-
-        self._builder = ll.IRBuilder(unwind_block)
-        landing = self._builder.landingpad(
-            self._landingpad_type,
-            name="vref_legacy_bridge_lp",
-            cleanup=True,
-        )
-        landing.add_clause(CatchClause(ll.Constant(ll.PointerType(self._int8), None)))
-        caught = self._emit_begin_catch(landing, name="vref_legacy_bridge_caught")
-        self._store_caught_exception_to_exception_state(
-            legacy_exception_state,
-            caught,
-            name="vref_legacy_bridge",
-        )
-        self._emit_end_catch()
-        if isinstance(wrapper_type.return_type, ll.VoidType):
-            self._builder.ret_void()
-        else:
-            self._builder.ret(self._zero_llvm_constant(wrapper_type.return_type))
-
-    def _emit_vref_clean_wrapper_bridge_exception_check(self, slots: dict[str, ll.Value]) -> None:
-        flag = self._builder.load(slots["flag"], name="vref_bridge_exc_flag")
-        has_exception = self._builder.icmp_unsigned(
-            "!=",
-            flag,
-            ll.Constant(flag.type, 0),
-            name="vref_bridge_has_exception",
-        )
-        current_block = self._builder.block
-        function = current_block.function
-        throw_block = function.append_basic_block("vref_bridge_throw")
-        normal_block = function.append_basic_block("vref_bridge_ok")
-        self._builder.cbranch(has_exception, throw_block, normal_block)
-
-        self._builder = ll.IRBuilder(throw_block)
-        exception_object = self._builder.bitcast(
-            slots["object"],
-            ll.PointerType(self._int8),
-            name="vref_bridge_exception_object",
-        )
-        self._emit_throw(exception_object)
-
-        self._builder = ll.IRBuilder(normal_block)
+    ) -> ll.Value | None:
+        if not isinstance(arg.type, ll.LiteralStructType) or not isinstance(target_type, ll.LiteralStructType):
+            return None
+        if len(arg.type.elements) != len(target_type.elements) or len(hir_type.elements) != len(target_type.elements):
+            return None
+        value = ll.Constant(target_type, None)
+        changed = False
+        for index, elem_hir_type in enumerate(hir_type.elements):
+            elem_value = self._builder.extract_value(arg, index, name=f"{name}_tuple_elem{index}")
+            target_elem_type = target_type.elements[index]
+            converted = elem_value
+            if isinstance(elem_hir_type, HirFuncType):
+                legacy_type = self._llvm_callable_type_for_abi(elem_hir_type, clean=False)
+                clean_type = self._llvm_callable_type_for_abi(elem_hir_type, clean=True)
+                if str(elem_value.type) == str(legacy_type) and str(target_elem_type) == str(clean_type):
+                    raise TypeError(
+                        "legacy callable tuple element cannot be passed through a vref legacy slot to a clean actual method; "
+                        "migrate the vref caller/slot to clean ABI or reject this boundary during lowering"
+                    )
+            elif isinstance(elem_hir_type, HirTupleType):
+                nested = self._coerce_vref_tuple_wrapper_arg(
+                    elem_value,
+                    elem_hir_type,
+                    target_elem_type,
+                    f"{name}_tuple_elem{index}",
+                )
+                if nested is not None:
+                    converted = nested
+            if converted.type != target_elem_type:
+                converted = self._coerce_value_to_type(converted, target_elem_type)
+            if converted is not elem_value or converted.type != elem_value.type:
+                changed = True
+            value = self._builder.insert_value(value, converted, index, name=f"{name}_tuple_coerced{index}")
+        return value if changed else None
 
     def _vref_unimplemented_stub(self, actual_name: str, interface_method: HirFunction, *, clean: bool = False) -> ll.Value:
         owner = self._method_owner_name(interface_method)
@@ -781,7 +425,12 @@ class VrefWrapperCodegenMixin:
         return ll.FunctionType(ret_type, params)
 
     def _vref_clean_wrapper_function_type(self, method: HirFunction) -> ll.FunctionType:
-        ret_type = self._llvm_type(method.return_type) if method.return_type is not None else self._void
+        if method.return_type is None:
+            ret_type = self._void
+        elif isinstance(method.return_type, HirFuncType):
+            ret_type = self._llvm_callable_type_for_abi(method.return_type, clean=True)
+        else:
+            ret_type = self._llvm_type(method.return_type)
         params = [ll.PointerType(self._int8)]
         for index, param in enumerate(method.params[1:], start=1):
             params.append(self._vref_wrapper_param_type(method, param.type_annotation, clean=True, param_index=index))

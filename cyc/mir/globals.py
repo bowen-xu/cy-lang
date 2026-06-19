@@ -276,6 +276,8 @@ class GlobalVariableLoweringMixin:
                 continue
             class_name = self._class_name_from_type(decl_type)
             if class_name is None:
+                if self._type_needs_cleanup(decl_type):
+                    self._emit_destructor_for_address(target, decl_type)
                 continue
             self._emit_class_destructor_for_addr(target, class_name)
 

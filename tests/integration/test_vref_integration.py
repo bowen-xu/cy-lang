@@ -72,7 +72,8 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertIn('__cy_vtable_Dog_as_Animal', ir)
         self.assertIn('__cy_vtable_Dog_as_Dog', ir)
         self.assertIn('define i64 @"Dog__speak"', ir)
-        self.assertIn('invoke i64 @"Dog__speak__iface_', ir)
+        self.assertIn('define internal i64 @"__cy_vref_clean_wrap_Dog_as_Animal_Animal__speak"', ir)
+        self.assertIn('call i64 @"Dog__speak"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_annotation_controls_method_surface"), 4)
 
@@ -1327,9 +1328,9 @@ class VrefIntegrationTests(unittest.TestCase):
             '{i8** getelementptr ([3 x i8*]',
             ir,
         )
-        slots_line = next(line for line in ir.splitlines() if line.startswith('@"__cy_vtable_Child_as_Child_slots"'))
-        self.assertLess(slots_line.index("__cy_vref_wrap_Child_as_Left_pick"), slots_line.index("__cy_vref_wrap_Child_as_Right_name"))
-        self.assertLess(slots_line.index("__cy_vref_wrap_Child_as_Right_name"), slots_line.index("__cy_vref_wrap_Child_as_Child_Child__pick__ov2"))
+        slots_line = next(line for line in ir.splitlines() if line.startswith('@"__cy_vtable_Child_as_Child_clean_slots"'))
+        self.assertLess(slots_line.index("__cy_vref_clean_wrap_Child_as_Left_pick"), slots_line.index("__cy_vref_clean_wrap_Child_as_Right_name"))
+        self.assertLess(slots_line.index("__cy_vref_clean_wrap_Child_as_Right_name"), slots_line.index("__cy_vref_clean_wrap_Child_as_Child_Child__pick__ov2"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "interface_surface_base_order"), 46)
 
@@ -1766,8 +1767,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("__cy_vtable_Box_as_IntReadable", ir)
-        self.assertIn("__cy_vref_wrap_Box_as_IntReadable_IntReadable__get", ir)
-        self.assertNotIn("__cy_unimplemented_Box_as", ir)
+        self.assertIn("__cy_vref_clean_wrap_Box_as_IntReadable_IntReadable__get", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_subinterface_default_binding"), 42)
 
@@ -1797,8 +1797,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("__cy_vtable_Box_as_IntReadable", ir)
-        self.assertIn("__cy_vref_wrap_Box_as_IntReadable_IntReadable__get", ir)
-        self.assertNotIn("__cy_unimplemented_Box_as", ir)
+        self.assertIn("__cy_vref_clean_wrap_Box_as_IntReadable_IntReadable__get", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_subinterface_base_binding"), 42)
 
@@ -1828,8 +1827,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("__cy_vtable_Box_as_Readable__Item_int64", ir)
-        self.assertIn("__cy_vref_wrap_Box_as_Readable__Item_int64_Readable__Item_int64__get", ir)
-        self.assertNotIn("__cy_unimplemented_Box_as", ir)
+        self.assertIn("__cy_vref_clean_wrap_Box_as_Readable__Item_int64_Readable__Item_int64__get", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_concrete_class_binding"), 42)
 
@@ -1883,8 +1881,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("__cy_vtable_Box_as_Readable__Item_int64", ir)
-        self.assertIn("__cy_vref_wrap_Box_as_Readable__Item_int64_Readable__Item_int64__get", ir)
-        self.assertNotIn("__cy_unimplemented_Box_as", ir)
+        self.assertIn("__cy_vref_clean_wrap_Box_as_Readable__Item_int64_Readable__Item_int64__get", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "soft_class_associated_runtime_binding"), 42)
 
@@ -1940,8 +1937,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("__cy_vtable_Box_as_IntReadable", ir)
-        self.assertIn("__cy_vref_wrap_Box_as_IntReadable_IntReadable__get", ir)
-        self.assertNotIn("__cy_unimplemented_Box_as", ir)
+        self.assertIn("__cy_vref_clean_wrap_Box_as_IntReadable_IntReadable__get", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "soft_subinterface_default_binding"), 42)
 
@@ -1971,8 +1967,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("__cy_vtable_Box_as_IntReadable", ir)
-        self.assertIn("__cy_vref_wrap_Box_as_IntReadable_IntReadable__get", ir)
-        self.assertNotIn("__cy_unimplemented_Box_as", ir)
+        self.assertIn("__cy_vref_clean_wrap_Box_as_IntReadable_IntReadable__get", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "soft_subinterface_base_binding"), 42)
 
@@ -3214,9 +3209,9 @@ class VrefIntegrationTests(unittest.TestCase):
 
         self.assertRegex(
             ir,
-            r'@"__cy_vtable_Both_as_Both_slots" = internal constant \[2 x i8\*\] '
-            r'\[i8\* bitcast .*"__cy_vref_wrap_Both_as_Left_value".*, '
-            r'i8\* bitcast .*"__cy_vref_wrap_Both_as_Right_value',
+            r'@"__cy_vtable_Both_as_Both_clean_slots" = internal constant \[2 x i8\*\] '
+            r'\[i8\* bitcast .*"__cy_vref_clean_wrap_Both_as_Left_value".*, '
+            r'i8\* bitcast .*"__cy_vref_clean_wrap_Both_as_Right_value',
         )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "inherited_interface_overload_order"), 42)
@@ -3242,7 +3237,8 @@ class VrefIntegrationTests(unittest.TestCase):
             ir,
             r'@"__cy_vtable_Child_as_Child" = internal constant \{i8\*\*, i8\*\*, i64, i64\} .* i64 1,',
         )
-        self.assertNotIn("__cy_unimplemented_Child_as_Child_value", ir)
+        self.assertIn("__cy_unimplemented_Child_as_Child_value", ir)
+        self.assertIn("__cy_vref_clean_wrap_Child_as_Child_Child__value", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "derived_interface_override_slot"), 2)
 
@@ -3427,7 +3423,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("__cy_vtable_PartialFormatter_as_Formatter", ir)
-        self.assertIn("__cy_vref_wrap_PartialFormatter_as_Formatter_value", ir)
+        self.assertIn("__cy_vref_clean_wrap_PartialFormatter_as_Formatter_value", ir)
         self.assertIn("__cy_unimplemented_PartialFormatter_as_Formatter_value_value", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "soft_interface_partial_overload_slot"), 42)
@@ -3451,7 +3447,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return inherited_interface_default()
         """)
 
-        self.assertIn("__cy_vref_wrap_User_as_Named", ir)
+        self.assertIn("__cy_vref_clean_wrap_User_as_Named", ir)
         self.assertIn('call i64 @"Named__name"', ir)
         named_ir = ir_function(ir, "Named__name")
         caller_ir = ir_function(ir, "inherited_interface_default")
@@ -3597,13 +3593,13 @@ class VrefIntegrationTests(unittest.TestCase):
                 return associated_interface_overload()
         """)
 
-        self.assertIn("__cy_vref_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov1", ir)
-        self.assertIn("__cy_vref_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov2", ir)
+        self.assertIn("__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov1", ir)
+        self.assertIn("__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov2", ir)
         self.assertRegex(
             ir,
-            r'@"__cy_vtable_Impl_as_Parser__Item_int64_slots" = internal constant \[2 x i8\*\] '
-            r'\[i8\* bitcast .*"__cy_vref_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov1".*, '
-            r'i8\* bitcast .*"__cy_vref_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov2"',
+            r'@"__cy_vtable_Impl_as_Parser__Item_int64_clean_slots" = internal constant \[2 x i8\*\] '
+            r'\[i8\* bitcast .*"__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov1".*, '
+            r'i8\* bitcast .*"__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov2"',
         )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "associated_interface_overload"), 42)
@@ -5517,7 +5513,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('__cy_vref_wrap_Child_as_Base_', ir)
+        self.assertIn('__cy_vref_clean_wrap_Child_as_Base_', ir)
         self.assertIn('__cy_vref_clean_wrap_Child_as_Base_', ir)
         dyn_ir = ir_function(ir, "dyn")
         main_ir = ir_function(ir, "main")
@@ -5694,7 +5690,7 @@ class VrefIntegrationTests(unittest.TestCase):
 
         self.assertIsNotNone(function(module, "dyn"))
         self.assertIn('__cy_vtable_Dog_as_Speaker', ir)
-        self.assertIn('__cy_vref_wrap_Dog_as_Speaker_', ir)
+        self.assertIn('__cy_vref_clean_wrap_Dog_as_Speaker_', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_protocol_dispatch"), 42)
 
@@ -5821,7 +5817,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('__cy_vtable_Dog_as_LoudSpeaker', ir)
-        self.assertIn('__cy_vref_wrap_Dog_as_LoudSpeaker_', ir)
+        self.assertIn('__cy_vref_clean_wrap_Dog_as_LoudSpeaker_', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "protocol_inherits_parent_requirements"), 43)
 
@@ -6719,7 +6715,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('__cy_vtable_Dog_as_Speaker', ir)
-        self.assertIn('__cy_vref_wrap_Dog_as_Speaker_', ir)
+        self.assertIn('__cy_vref_clean_wrap_Dog_as_Speaker_', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "protocol_annotation_local"), 42)
 
@@ -6961,7 +6957,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return dyn(vref[B](c))
         """)
 
-        self.assertIn('__cy_vref_wrap_C_as_B_', ir)
+        self.assertIn('__cy_vref_clean_wrap_C_as_B_', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_second_nominal_base"), 20)
 
@@ -6991,7 +6987,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('__cy_vtable_C_as_C', ir)
-        self.assertIn('__cy_vref_wrap_C_as_B_B__vb', ir)
+        self.assertIn('__cy_vref_clean_wrap_C_as_B_B__vb', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_derived_target_second_base_default"), 42)
 

@@ -7,24 +7,13 @@ from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
 from cyc.mir.eh import (
     MirInvokeTerminator,
 )
-from cyc.mir.exception_bridges import ExceptionBridgeLoweringMixin
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.call_attr import AttributeCallLoweringMixin
 from cyc.mir.call_builtins import BuiltinCallLoweringMixin
 
 
-class CallExpressionLoweringMixin(ExceptionBridgeLoweringMixin, AttributeCallLoweringMixin, BuiltinCallLoweringMixin):
+class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLoweringMixin):
     """Lower direct calls, method calls, constructors, and call-like deref."""
-
-    def _call_site_uses_clean_value_param_abi(self, func: HirFunction | None) -> bool:
-        if func is None:
-            return True
-        if hasattr(self, "_call_site_should_use_explicit_exception_abi"):
-            return not self._call_site_should_use_explicit_exception_abi(
-                func,
-                self._lowered_function_name(func),
-            )
-        return bool(getattr(self, "_function_supports_zero_cost_fast_path", lambda _func: False)(func))
 
     def _lower_call_expr(self, expr: HirCall):
         self._lower_call_unpack_temps(expr)
@@ -144,11 +133,8 @@ class CallExpressionLoweringMixin(ExceptionBridgeLoweringMixin, AttributeCallLow
                 )
             lowered_args.append(av)
         clean_callable_call = False
-        legacy_direct_bridge_state = None
-        explicit_clean_bridge_state = None
         if callee_value is not None:
             clean_callable_call = getattr(callee_value, "callable_abi", None) == "clean"
-            uses_explicit_exception_state = self._exc_state is not None and not clean_callable_call
             if clean_callable_call:
                 lowered_args = self._materialize_owned_call_args(
                     lowered_args,
@@ -156,12 +142,8 @@ class CallExpressionLoweringMixin(ExceptionBridgeLoweringMixin, AttributeCallLow
                     callee_params,
                     clean_callable_params=True,
                 )
-                explicit_clean_bridge_state = self._prepare_explicit_state_clean_runtime_callable_bridge()
-            elif self._uses_zero_cost_exceptions() and self._exc_state is None:
-                legacy_direct_bridge_state = self._prepare_zero_cost_runtime_callable_legacy_bridge(lowered_args)
-                uses_explicit_exception_state = True
-            if uses_explicit_exception_state:
-                self._append_legacy_exception_state_arg(lowered_args, self._exc_state)
+            else:
+                raise TypeError("unsupported runtime callable value without clean callable ABI")
         else:
             direct_call_uses_clean_params = self._call_site_uses_clean_value_param_abi(resolved_func)
             if getattr(self, "_uses_zero_cost_exceptions", lambda: False)() and self._exc_state is None:
@@ -171,20 +153,6 @@ class CallExpressionLoweringMixin(ExceptionBridgeLoweringMixin, AttributeCallLow
                     callee_params,
                     clean_callable_params=direct_call_uses_clean_params,
                 )
-            legacy_direct_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
-                resolved_func,
-                callee_name,
-                lowered_args,
-            )
-            uses_explicit_exception_state = legacy_direct_bridge_state is not None
-            if legacy_direct_bridge_state is None:
-                uses_explicit_exception_state = self._append_exception_abi_args_for_call(
-                    resolved_func,
-                    callee_name,
-                    lowered_args,
-                )
-            if not uses_explicit_exception_state:
-                explicit_clean_bridge_state = self._prepare_explicit_state_clean_call_bridge(resolved_func)
     
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
@@ -194,42 +162,28 @@ class CallExpressionLoweringMixin(ExceptionBridgeLoweringMixin, AttributeCallLow
             expr.resolved_type,
             result_targets,
         )
+        if self._runtime_callable_expr_is_legacy_boundary_source(expr):
+            v.legacy_callable_boundary = True
         call_callee = (
             MirOperand(kind='var', value=callee_value, type=callee_func_type)
             if callee_value is not None
             else MirOperand(kind='const', value=callee_name)
         )
-        if legacy_direct_bridge_state is not None:
-            self._emit_call_with_zero_cost_legacy_bridge(
-                callee=call_callee,
-                args=lowered_args,
-                dest=v,
-                return_type=expr.resolved_type,
-                state=legacy_direct_bridge_state,
-            )
-            return v, expr.resolved_type
-        if explicit_clean_bridge_state is not None:
-            self._emit_call_with_explicit_state_clean_bridge(
-                callee=call_callee,
-                args=lowered_args,
-                dest=v,
-                return_type=expr.resolved_type,
-                state=explicit_clean_bridge_state,
-            )
-            return v, expr.resolved_type
         emitted_invoke = self._emit_call_or_invoke(
             callee=call_callee,
             args=lowered_args,
             dest=v,
             return_type=expr.resolved_type,
             may_unwind_for_cleanup=(
-                self._call_may_unwind_for_function_cleanup(resolved_func, uses_explicit_exception_state)
+                self._call_may_unwind_for_function_cleanup(resolved_func)
                 or self._clean_callable_call_may_unwind_for_function_cleanup(clean_callable_call)
             ),
         )
-        if uses_explicit_exception_state and not emitted_invoke:
-            self._emit_explicit_exception_state_check_after_call()
         return v, expr.resolved_type
+
+    def _runtime_callable_expr_is_legacy_boundary_source(self, expr) -> bool:
+        source_checker = getattr(self, "_expr_is_legacy_callable_boundary_source", None)
+        return bool(source_checker is not None and source_checker(expr))
 
     def _materialize_owned_call_args(
         self,
@@ -336,17 +290,6 @@ class CallExpressionLoweringMixin(ExceptionBridgeLoweringMixin, AttributeCallLow
         ))
         return v, expr.resolved_type
 
-    def _append_exception_abi_args_for_call(self, func: HirFunction | None, callee_name: str, args: list) -> bool:
-        if not self._should_use_exception_abi_for_call(func, callee_name):
-            return False
-        return self._append_legacy_exception_state_arg(args, self._exc_state)
-
-    def _should_use_exception_abi_for_call(self, func: HirFunction | None, callee_name: str) -> bool:
-        if self._exc_state is None:
-            return False
-        lowered_name = self._lowered_function_name(func) if func is not None else callee_name
-        return self._call_site_should_use_explicit_exception_abi(func, lowered_name)
-
     def _emit_zero_cost_invoke_call(
         self,
         *,
@@ -421,9 +364,8 @@ class CallExpressionLoweringMixin(ExceptionBridgeLoweringMixin, AttributeCallLow
     def _call_may_unwind_for_function_cleanup(
         self,
         resolved_func: HirFunction | None,
-        uses_explicit_exception_state: bool,
     ) -> bool:
-        if uses_explicit_exception_state or not isinstance(resolved_func, HirFunction):
+        if not isinstance(resolved_func, HirFunction):
             return False
         if self._active_zero_cost_unwind_label() is not None:
             return False

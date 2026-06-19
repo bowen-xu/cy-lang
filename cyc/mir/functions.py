@@ -22,6 +22,8 @@ from cyc.hir.nodes import (
     HirConstType,
     HirConstrainedProtocolType,
     HirCall,
+    HirCrefExpr,
+    HirCrefLoadExpr,
     HirContinue,
     HirDel,
     HirExpression,
@@ -40,6 +42,7 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     PrimitiveKind,
     HirRaise,
+    HirRefExpr,
     HirReturn,
     HirListLiteral,
     HirListType,
@@ -60,6 +63,7 @@ from cyc.hir.nodes import (
     HirUnionType,
     HirUnresolvedType,
     HirUrefType,
+    HirVariantConsExpr,
     HirVariantType,
     HirVarDecl,
     HirVrefExpr,
@@ -68,7 +72,6 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.protocol_defaults import protocol_default_function
 from cyc.hir.traversal import direct_hir_children
-from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirCatchClause,
@@ -78,15 +81,8 @@ from cyc.mir.eh import (
     build_catch_landing_sequence,
 )
 from cyc.mir.exception_abi import (
+    ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
     ExceptionLoweringMode,
-    append_hidden_exception_params,
-    exception_lowering_mode_for_zero_cost_support,
-    function_exception_lowering_mode,
-    hir_function_allows_explicit_exception_state_abi,
-    hidden_exception_param_vars,
-    hir_method_allows_explicit_exception_state_abi,
-    set_explicit_exception_state_abi_marker,
-    uses_explicit_exception_state_abi,
 )
 from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
@@ -172,16 +168,18 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         self._module_lifecycle_zero_cost_enabled = self._module_lifecycle_supports_zero_cost_fast_path(hir_module)
         self._mark_clean_callable_field_storage(hir_module)
         self._prepare_vref_callable_param_abi_metadata(hir_module)
-        self._runtime_callable_function_names = self._collect_runtime_callable_function_names(hir_module)
+        self._legacy_callable_storage_target_names = self._collect_legacy_callable_storage_target_names(hir_module)
         self._runtime_vref_method_names = self._collect_runtime_vref_method_names(hir_module)
         self._runtime_vref_reachable_method_names = self._collect_runtime_vref_reachable_method_names(hir_module)
-        self._exception_abi_function_names = self._collect_exception_abi_function_names(hir_module)
         self._type_object_static_witness_tables = []
         self._type_object_constructor_tables = []
         self._type_object_static_witness_table_counter = 0
         self._type_object_constructor_table_counter = 0
         self._external_function_declaration_names = set()
-        mir = MirModule(name=hir_module.name)
+        mir = MirModule(
+            name=hir_module.name,
+            legacy_callable_storage_target_names=tuple(sorted(self._legacy_callable_storage_target_names)),
+        )
         mir.global_vars.extend(self._collect_module_globals(hir_module))
         for decl in hir_module.declarations:
             if isinstance(decl, HirFunction):
@@ -334,15 +332,12 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         return_type = self._function_effective_return_type(func)
         mf = MirFunction(name=self._lowered_function_name(func), return_type=return_type)
         self._configure_function_return_callable_abi(mf, func, return_type)
-        mf.exception_lowering_mode = self._function_exception_lowering_mode(func)
-        self._annotate_exception_abi_fallback_reason(mf, func)
-        self._reject_unsupported_exception_abi_fallback(mf, func)
         if cls is not None:
             mf.is_method = True
             mf.binds_receiver = self._method_binds_receiver(func)
-            set_explicit_exception_state_abi_marker(mf, func, mf.exception_lowering_mode, is_method=True)
+            self._configure_function_exception_abi_metadata(mf, func, is_method=True)
         else:
-            set_explicit_exception_state_abi_marker(mf, func, mf.exception_lowering_mode, is_method=False)
+            self._configure_function_exception_abi_metadata(mf, func, is_method=False)
         self._current_func = mf
         if cls is not None:
             if mf.binds_receiver:
@@ -354,8 +349,8 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         else:
             self._append_capture_params(func)
             self._append_user_param_vars(func.params)
-        if uses_explicit_exception_state_abi(mf):
-            append_hidden_exception_params(mf.params, hidden_exception_param_vars())
+        if self._mir_function_uses_explicit_exception_state_abi(mf):
+            mf.params.append(self._hidden_exception_param_vars().param)
 
         self._current_func = prev_current
         self._var_map = prev_var_map
@@ -387,12 +382,22 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             inner_storage_abi = self._callable_storage_abi_for_clean_signature(inner_type)
             if inner_storage_abi is not None:
                 mf.return_ref_inner_callable_storage_abi = inner_storage_abi
-                projected = legacy_callable_storage_fields_for_abi(inner_storage_abi)
+                projected = legacy_callable_storage_fields_for_abi(
+                    self._callable_storage_abi_for_clean_signature(return_type)
+                )
                 if isinstance(inner_type, HirFuncType):
-                    mf.return_ref_inner_callable_abi = projected.get("callable_abi")
+                    mf.return_ref_inner_callable_abi = projected.get("ref_inner_callable_abi")
                 elif isinstance(inner_type, HirTupleType):
-                    mf.return_ref_inner_tuple_elem_callable_abis = projected.get("tuple_elem_callable_abis")
-                    mf.return_ref_inner_tuple_elem_tuple_elem_callable_abis = projected.get("tuple_elem_tuple_elem_callable_abis")
+                    mf.return_ref_inner_tuple_elem_callable_abis = projected.get("ref_inner_tuple_elem_callable_abis")
+                    mf.return_ref_inner_tuple_elem_list_elem_callable_abis = projected.get(
+                        "ref_inner_tuple_elem_list_elem_callable_abis"
+                    )
+                    mf.return_ref_inner_tuple_elem_tuple_elem_callable_abis = projected.get(
+                        "ref_inner_tuple_elem_tuple_elem_callable_abis"
+                    )
+                    mf.return_ref_inner_tuple_elem_dict_value_callable_abis = projected.get(
+                        "ref_inner_tuple_elem_dict_value_callable_abis"
+                    )
 
     def _iter_namespace_class_declarations(self, hir_module: HirModule):
         seen: set[int] = set()
@@ -508,82 +513,6 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                     continue
                 self._lowered_protocol_default_names.add(default_func.name)
                 mir.functions.append(self._lower_function(default_func))
-
-    def _collect_exception_abi_function_names(self, hir_module: HirModule) -> set[str]:
-        names: set[str] = set()
-        functions: list[HirFunction] = []
-        for decl in hir_module.declarations:
-            if not isinstance(decl, HirFunction):
-                if isinstance(decl, HirClass):
-                    if self._is_generic_class_template(decl):
-                        continue
-                    for member in decl.members:
-                        if not isinstance(member, HirFunction):
-                            continue
-                        if self._is_generic_function_template(member):
-                            continue
-                        if self._is_kwargs_template(member):
-                            continue
-                        if self._is_union_param_template(member):
-                            continue
-                        if self._is_class_constraint_param_template(member):
-                            continue
-                        if self._is_duck_param_template(member):
-                            continue
-                        if self._is_signature_only_interface(member):
-                            continue
-                        if self._function_exception_lowering_mode(member) == ExceptionLoweringMode.ZERO_COST:
-                            continue
-                        if hir_method_allows_explicit_exception_state_abi(member):
-                            names.add(f"{decl.name}__{member.name}")
-                            functions.append(member)
-                elif isinstance(decl, HirProtocol):
-                    for method in getattr(decl, "_all_methods", decl.methods):
-                        default_func = protocol_default_function(decl, method)
-                        if (
-                            default_func is not None
-                            and self._function_exception_lowering_mode(default_func) != ExceptionLoweringMode.ZERO_COST
-                            and hir_function_allows_explicit_exception_state_abi(default_func)
-                        ):
-                            names.add(default_func.name)
-                            functions.append(default_func)
-                continue
-            if decl.name == "main" and self._function_exception_lowering_mode(decl) != ExceptionLoweringMode.ZERO_COST:
-                functions.append(decl)
-            if self._function_exception_lowering_mode(decl) == ExceptionLoweringMode.ZERO_COST:
-                functions.append(decl)
-                continue
-            if not hir_function_allows_explicit_exception_state_abi(decl):
-                functions.append(decl)
-                continue
-            if getattr(decl, '_owner_class_name', None) or self._is_class_member_alias(decl):
-                continue
-            if self._is_varargs_template(decl):
-                continue
-            if self._is_kwargs_template(decl):
-                continue
-            if self._is_generic_function_template(decl):
-                continue
-            if self._is_union_param_template(decl):
-                continue
-            if self._is_class_constraint_param_template(decl):
-                continue
-            if self._is_duck_param_template(decl):
-                continue
-            if self._is_signature_only_interface(decl):
-                continue
-            names.add(decl.name)
-            functions.append(decl)
-        for callable_name in getattr(self, "_runtime_callable_function_names", set()):
-            names.add(callable_name)
-        roots = set(names)
-        roots.update(
-            self._lowered_function_name(func)
-            for func in functions
-            if func.name == "main" and self._function_exception_lowering_mode(func) != ExceptionLoweringMode.ZERO_COST
-        )
-        self._close_exception_abi_call_graph(names, functions, roots)
-        return names
 
     def _collect_runtime_vref_method_names(self, hir_module: HirModule) -> set[str]:
         names: set[str] = set()
@@ -719,21 +648,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         return False
 
     def _vref_method_requires_legacy_actual_abi(self, method: HirFunction) -> bool:
-        if not self._function_supports_zero_cost_fast_path(method):
-            return True
-        if self._is_vref_protocol_method(method):
-            return False
-        if self._vref_method_has_top_level_callable_param(method):
-            return False
-        return self._function_may_unwind_in_zero_cost_context(method, set())
-
-    def _vref_method_has_top_level_callable_param(self, method: HirFunction) -> bool:
-        params = method.params[1:] if method.params and method.params[0].name == "self" else method.params
-        return any(
-            isinstance(self._canonical_type(param.type_annotation), HirFuncType)
-            for param in params
-            if not getattr(param, "is_args", False) and not getattr(param, "is_kwargs", False)
-        )
+        return not self._function_supports_zero_cost_fast_path(method)
 
     def _vref_runtime_class_actual_method(
         self,
@@ -1011,14 +926,14 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         except Exception:
             return None
 
-    def _collect_runtime_callable_function_names(self, hir_module: HirModule) -> set[str]:
-        """Functions stored behind runtime callable values must keep explicit ABI."""
+    def _collect_legacy_callable_storage_target_names(self, hir_module: HirModule) -> set[str]:
+        """Collect runtime callable targets that still require legacy storage ABI."""
         names: set[str] = set()
         functions = self._all_runtime_callable_scan_functions(hir_module)
         for func in functions:
             runtime_callable_names = self._runtime_callable_local_names(func)
             for stmt in self._walk_statements(func.body):
-                self._collect_runtime_callable_function_names_from_stmt(
+                self._collect_legacy_callable_storage_target_names_from_stmt(
                     stmt,
                     names,
                     current_func=func,
@@ -1026,7 +941,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 )
         for decl in hir_module.declarations:
             if isinstance(decl, HirVarDecl):
-                self._collect_runtime_callable_function_names_from_var_decl(decl, names)
+                self._collect_legacy_callable_storage_target_names_from_var_decl(decl, names)
         return names
 
     def _all_runtime_callable_scan_functions(self, hir_module: HirModule) -> list[HirFunction]:
@@ -1064,7 +979,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                     names.add(stmt.name)
         return names
 
-    def _collect_runtime_callable_function_names_from_stmt(
+    def _collect_legacy_callable_storage_target_names_from_stmt(
         self,
         stmt,
         names: set[str],
@@ -1073,29 +988,29 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         runtime_callable_names: set[str] | None = None,
     ) -> None:
         if isinstance(stmt, HirVarDecl):
-            self._collect_runtime_callable_function_names_from_var_decl(
+            self._collect_legacy_callable_storage_target_names_from_var_decl(
                 stmt,
                 names,
                 runtime_callable_names=runtime_callable_names,
             )
         elif isinstance(stmt, HirAssign):
-            self._collect_runtime_callable_function_names_from_expr(stmt.target, names)
-            self._collect_runtime_callable_function_names_from_expr(
+            self._collect_legacy_callable_storage_target_names_from_expr(stmt.target, names)
+            self._collect_legacy_callable_storage_target_names_from_expr(
                 stmt.value,
                 names,
                 expected_type=self._runtime_callable_assignment_target_type(stmt.target, current_func),
             )
         elif isinstance(stmt, HirReturn) and stmt.value is not None:
-            self._collect_runtime_callable_function_names_from_expr(
+            self._collect_legacy_callable_storage_target_names_from_expr(
                 stmt.value,
                 names,
                 expected_type=getattr(current_func, "return_type", None),
             )
         else:
             for expr in self._stmt_expressions(stmt):
-                self._collect_runtime_callable_function_names_from_expr(expr, names)
+                self._collect_legacy_callable_storage_target_names_from_expr(expr, names)
 
-    def _collect_runtime_callable_function_names_from_var_decl(
+    def _collect_legacy_callable_storage_target_names_from_var_decl(
         self,
         decl: HirVarDecl,
         names: set[str],
@@ -1110,7 +1025,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         ):
             return
         target_type = self._canonical_type(decl.type_annotation or getattr(decl, "resolved_type", None))
-        self._collect_runtime_callable_function_names_from_expr(
+        self._collect_legacy_callable_storage_target_names_from_expr(
             decl.initializer,
             names,
             expected_type=target_type,
@@ -1156,7 +1071,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             if not param.is_args and not param.is_kwargs
         )
 
-    def _collect_runtime_callable_function_names_from_expr(
+    def _collect_legacy_callable_storage_target_names_from_expr(
         self,
         expr: HirExpression,
         names: set[str],
@@ -1179,33 +1094,17 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         expr_type = self._canonical_type(getattr(expr, "resolved_type", None))
         if expected_type is None:
             expected_type = expr_type
+        expected_storage_abi = (
+            self._callable_storage_abi_for_clean_signature(expected_type)
+            if allow_clean_callable
+            else None
+        )
         if isinstance(expr, HirListLiteral):
             element_expected = expected_type.inner if isinstance(expected_type, (HirListType, HirSetType)) else None
-            element_allow_clean = allow_clean_callable and (
-                isinstance(self._canonical_type(element_expected), HirFuncType)
-                or (
-                    isinstance(expected_type, HirListType)
-                    and self._list_elem_tuple_callable_abis_for_clean_signature(expected_type) is not None
-                )
-                or (
-                    isinstance(expected_type, HirListType)
-                    and self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(expected_type) is not None
-                )
-                or (
-                    isinstance(expected_type, HirListType)
-                    and self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(expected_type) is not None
-                )
-                or (
-                    isinstance(expected_type, HirListType)
-                    and self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(expected_type) is not None
-                )
-                or (
-                    isinstance(expected_type, HirListType)
-                    and self._list_elem_dict_value_callable_abi_for_clean_signature(expected_type) is not None
-                )
-            )
+            element_storage_abi = self._clean_callable_storage_child_abi(expected_storage_abi, "list", 0)
+            element_allow_clean = element_storage_abi is not None and element_storage_abi.has_clean_callable()
             for element in expr.elements:
-                self._collect_runtime_callable_function_names_from_expr(
+                self._collect_legacy_callable_storage_target_names_from_expr(
                     element,
                     names,
                     expected_type=element_expected,
@@ -1214,107 +1113,122 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return
         if isinstance(expr, HirTupleLiteral):
             expected_elements = expected_type.elements if isinstance(expected_type, HirTupleType) else []
-            expected_elem_callable_abis = (
-                self._tuple_type_callable_abis_for_clean_signature(expected_type)
-                if isinstance(expected_type, HirTupleType) and allow_clean_callable
-                else None
-            )
-            expected_elem_list_abis = (
-                self._tuple_type_list_elem_callable_abis_for_clean_signature(expected_type)
-                if isinstance(expected_type, HirTupleType) and allow_clean_callable
-                else None
-            )
-            expected_elem_tuple_abis = (
-                self._tuple_type_tuple_elem_callable_abis_for_clean_signature(expected_type)
-                if isinstance(expected_type, HirTupleType) and allow_clean_callable
-                else None
-            )
-            expected_elem_dict_abis = (
-                self._tuple_type_dict_value_callable_abis_for_clean_signature(expected_type)
-                if isinstance(expected_type, HirTupleType) and allow_clean_callable
-                else None
-            )
             for index, element in enumerate(expr.elements):
-                self._collect_runtime_callable_function_names_from_expr(
+                element_storage_abi = self._clean_callable_storage_child_abi(
+                    expected_storage_abi,
+                    "tuple",
+                    index,
+                )
+                self._collect_legacy_callable_storage_target_names_from_expr(
                     element,
                     names,
                     expected_type=expected_elements[index] if index < len(expected_elements) else None,
                     allow_clean_callable=(
-                        (
-                            expected_elem_callable_abis is not None
-                            and index < len(expected_elem_callable_abis)
-                            and expected_elem_callable_abis[index] == "clean"
-                        )
-                        or (
-                            expected_elem_list_abis is not None
-                            and index < len(expected_elem_list_abis)
-                            and expected_elem_list_abis[index] == "clean"
-                        )
-                        or (
-                            expected_elem_tuple_abis is not None
-                            and index < len(expected_elem_tuple_abis)
-                            and expected_elem_tuple_abis[index] is not None
-                        )
-                        or (
-                            expected_elem_dict_abis is not None
-                            and index < len(expected_elem_dict_abis)
-                            and expected_elem_dict_abis[index] == "clean"
-                        )
+                        element_storage_abi is not None and element_storage_abi.has_clean_callable()
                     ),
                 )
             return
         if isinstance(expr, HirSetLiteral):
             element_expected = expected_type.inner if isinstance(expected_type, HirSetType) else None
+            element_storage_abi = self._clean_callable_storage_child_abi(expected_storage_abi, "set", 0)
+            element_allow_clean = element_storage_abi is not None and element_storage_abi.has_clean_callable()
             for element in expr.elements:
-                self._collect_runtime_callable_function_names_from_expr(
+                self._collect_legacy_callable_storage_target_names_from_expr(
                     element,
                     names,
                     expected_type=element_expected,
-                    allow_clean_callable=False,
+                    allow_clean_callable=element_allow_clean,
                 )
             return
         if isinstance(expr, HirDictLiteral):
             key_expected = expected_type.key if isinstance(expected_type, HirDictType) else None
             value_expected = expected_type.value if isinstance(expected_type, HirDictType) else None
-            value_allow_clean = (
-                isinstance(expected_type, HirDictType)
-                and (
-                    self._dict_value_callable_abi_for_clean_signature(expected_type) == "clean"
-                    or self._dict_value_list_elem_callable_abi_for_clean_signature(expected_type) is not None
-                    or self._dict_value_tuple_callable_abis_for_clean_signature(expected_type) is not None
-                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(expected_type) is not None
-                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(expected_type) is not None
-                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(expected_type) is not None
-                )
-                and allow_clean_callable
-            )
+            value_storage_abi = self._clean_callable_storage_child_abi(expected_storage_abi, "dict_value", 0)
+            value_allow_clean = value_storage_abi is not None and value_storage_abi.has_clean_callable()
             for key, value in expr.entries:
-                self._collect_runtime_callable_function_names_from_expr(
+                self._collect_legacy_callable_storage_target_names_from_expr(
                     key,
                     names,
                     expected_type=key_expected,
                     allow_clean_callable=False,
                 )
-                self._collect_runtime_callable_function_names_from_expr(
+                self._collect_legacy_callable_storage_target_names_from_expr(
                     value,
                     names,
                     expected_type=value_expected,
                     allow_clean_callable=value_allow_clean,
                 )
             return
+        if isinstance(expr, HirVariantConsExpr):
+            index = getattr(expr, "selected_index", None)
+            variant_type = expected_type if isinstance(expected_type, HirVariantType) else expr.variant_type
+            member_expected = (
+                variant_type.members[index]
+                if isinstance(variant_type, HirVariantType)
+                and index is not None
+                and 0 <= index < len(variant_type.members)
+                else None
+            )
+            member_storage_abi = (
+                self._clean_callable_storage_child_abi(expected_storage_abi, "variant", index)
+                if index is not None
+                else None
+            )
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                expr.value,
+                names,
+                expected_type=member_expected,
+                allow_clean_callable=member_storage_abi is not None and member_storage_abi.has_clean_callable(),
+            )
+            return
+        if isinstance(expr, (HirRefExpr, HirCrefExpr)):
+            target_expected = (
+                expected_type.inner
+                if isinstance(expected_type, (HirRefType, HirCrefType))
+                else None
+            )
+            target_storage_abi = self._clean_callable_storage_child_abi(expected_storage_abi, "ref", 0)
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                expr.target,
+                names,
+                expected_type=target_expected,
+                allow_clean_callable=target_storage_abi is not None and target_storage_abi.has_clean_callable(),
+            )
+            return
+        if isinstance(expr, HirCrefLoadExpr):
+            source_expected = (
+                HirCrefType(inner=expected_type)
+                if expected_type is not None
+                else None
+            )
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                expr.source,
+                names,
+                expected_type=source_expected,
+                allow_clean_callable=expected_storage_abi is not None and expected_storage_abi.has_clean_callable(),
+            )
+            return
         if isinstance(expr, HirCall):
-            self._collect_runtime_callable_function_names_from_call(expr, names)
+            self._collect_legacy_callable_storage_target_names_from_call(expr, names)
         if isinstance(expr, HirNewExpr):
-            self._collect_runtime_callable_function_names_from_new(expr, names)
+            self._collect_legacy_callable_storage_target_names_from_new(expr, names)
         if callable_context:
             return
         for node in self._walk_expressions(expr):
             if node is expr:
                 continue
-            self._collect_runtime_callable_function_names_from_expr(node, names)
+            self._collect_legacy_callable_storage_target_names_from_expr(node, names)
 
-    def _collect_runtime_callable_function_names_from_call(self, expr: HirCall, names: set[str]) -> None:
-        if self._collect_runtime_callable_function_names_from_vref_call(expr, names):
+    def _clean_callable_storage_child_abi(self, abi, kind: str, index: int):
+        if abi is None or getattr(abi, "kind", None) != kind:
+            return None
+        children = getattr(abi, "children", ()) or ()
+        if index < 0 or index >= len(children):
+            return None
+        return children[index]
+
+    def _collect_legacy_callable_storage_target_names_from_call(self, expr: HirCall, names: set[str]) -> None:
+        if self._collect_legacy_callable_storage_target_names_from_vref_call(expr, names):
             return
         targets = self._call_target_functions(expr)
         target_skip_self: list[tuple[HirFunction, bool]] = [(target, False) for target in targets]
@@ -1325,14 +1239,14 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         if not target_skip_self:
             return
         for resolved, skip_self in target_skip_self:
-            self._collect_runtime_callable_function_names_from_call_target(
+            self._collect_legacy_callable_storage_target_names_from_call_target(
                 expr,
                 names,
                 resolved,
                 skip_self=skip_self,
             )
 
-    def _collect_runtime_callable_function_names_from_call_target(
+    def _collect_legacy_callable_storage_target_names_from_call_target(
         self,
         expr: HirCall,
         names: set[str],
@@ -1355,7 +1269,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             param_index = index + receiver_offset
             supplied_param_indices.add(param_index)
             expected = params[param_index].type_annotation if param_index < len(params) else None
-            self._collect_runtime_callable_function_names_from_expr(
+            self._collect_legacy_callable_storage_target_names_from_expr(
                 arg,
                 names,
                 expected_type=expected,
@@ -1371,7 +1285,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 ),
                 None,
             )
-            self._collect_runtime_callable_function_names_from_expr(
+            self._collect_legacy_callable_storage_target_names_from_expr(
                 arg,
                 names,
                 expected_type=expected,
@@ -1383,14 +1297,14 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             if param.default is None:
                 continue
             expected = param.type_annotation or getattr(param, "resolved_type", None)
-            self._collect_runtime_callable_function_names_from_expr(
+            self._collect_legacy_callable_storage_target_names_from_expr(
                 param.default,
                 names,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
             )
 
-    def _collect_runtime_callable_function_names_from_vref_call(self, expr: HirCall, names: set[str]) -> bool:
+    def _collect_legacy_callable_storage_target_names_from_vref_call(self, expr: HirCall, names: set[str]) -> bool:
         callee = getattr(expr, "callee", None)
         if not isinstance(callee, HirAttr):
             return False
@@ -1414,7 +1328,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 self._vref_dynamic_call_can_use_clean_abi(expr)
                 and self._vref_method_param_uses_clean_callable_abi(method, param_index)
             )
-            self._collect_runtime_callable_function_names_from_expr(
+            self._collect_legacy_callable_storage_target_names_from_expr(
                 arg,
                 names,
                 expected_type=expected,
@@ -1436,7 +1350,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 and self._vref_dynamic_call_can_use_clean_abi(expr)
                 and self._vref_method_param_uses_clean_callable_abi(method, param_index)
             )
-            self._collect_runtime_callable_function_names_from_expr(
+            self._collect_legacy_callable_storage_target_names_from_expr(
                 arg,
                 names,
                 expected_type=expected,
@@ -1454,7 +1368,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 self._vref_dynamic_call_can_use_clean_abi(expr)
                 and self._vref_method_param_uses_clean_callable_abi(method, param_index)
             )
-            self._collect_runtime_callable_function_names_from_expr(
+            self._collect_legacy_callable_storage_target_names_from_expr(
                 param.default,
                 names,
                 expected_type=expected,
@@ -1462,7 +1376,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             )
         return True
 
-    def _collect_runtime_callable_function_names_from_new(self, expr: HirNewExpr, names: set[str]) -> None:
+    def _collect_legacy_callable_storage_target_names_from_new(self, expr: HirNewExpr, names: set[str]) -> None:
         ctor = getattr(expr, "resolved_ctor", None)
         if not isinstance(ctor, HirFunction):
             return
@@ -1477,7 +1391,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             param_index = index + receiver_offset
             supplied_param_indices.add(param_index)
             expected = params[param_index].type_annotation if param_index < len(params) else None
-            self._collect_runtime_callable_function_names_from_expr(
+            self._collect_legacy_callable_storage_target_names_from_expr(
                 arg,
                 names,
                 expected_type=expected,
@@ -1493,7 +1407,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 ),
                 None,
             )
-            self._collect_runtime_callable_function_names_from_expr(
+            self._collect_legacy_callable_storage_target_names_from_expr(
                 arg,
                 names,
                 expected_type=expected,
@@ -1507,7 +1421,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             if param.default is None:
                 continue
             expected = param.type_annotation or getattr(param, "resolved_type", None)
-            self._collect_runtime_callable_function_names_from_expr(
+            self._collect_legacy_callable_storage_target_names_from_expr(
                 param.default,
                 names,
                 expected_type=expected,
@@ -1536,12 +1450,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             captured_type = captured.type_annotation or getattr(captured, "resolved_type", None)
             if id(captured) in by_ref_ids:
                 captured_type = HirRefType(inner=captured_type)
-            if (
-                self._type_is_top_level_callable_list(captured_type)
-                or self._type_is_top_level_callable_tuple(captured_type)
-                or self._type_is_top_level_callable_dict_value(captured_type)
-                or self._type_is_top_level_callable_set(captured_type)
-            ):
+            if self._type_can_use_clean_callable_storage_context(captured_type):
                 continue
             if not self._type_supports_zero_cost_fast_path(captured_type):
                 return False
@@ -1550,11 +1459,9 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
     def _function_returns_clean_callable_value(self, func: HirFunction) -> bool:
         if not isinstance(func.return_type, HirFuncType):
             return False
-        if self._function_exception_lowering_mode(func) != ExceptionLoweringMode.ZERO_COST:
-            return False
         clean_locals: set[str] = self._clean_callable_param_names(func)
         saw_return = False
-        for stmt in self._walk_statements(func.body):
+        for stmt in self._walk_reachable_statements(func.body):
             if isinstance(stmt, HirVarDecl):
                 decl_type = stmt.type_annotation or getattr(stmt, "resolved_type", None)
                 if isinstance(self._canonical_type(decl_type), HirFuncType):
@@ -1570,24 +1477,17 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 saw_return = True
                 if not self._expr_is_clean_callable_value(stmt.value, clean_locals):
                     return False
-        return saw_return
+        return self._clean_callable_return_layout_has_verified_exits(func, saw_return)
 
-    def _function_returns_clean_callable_list_value(
-        self,
-        func: HirFunction,
-        *,
-        require_zero_cost_mode: bool = True,
-    ) -> bool:
+    def _function_returns_clean_callable_list_value(self, func: HirFunction) -> bool:
         return_type = self._canonical_type(getattr(func, "return_type", None))
         if not self._type_is_top_level_callable_list(return_type):
-            return False
-        if require_zero_cost_mode and self._function_exception_lowering_mode(func) != ExceptionLoweringMode.ZERO_COST:
             return False
         clean_callable_names: set[str] = self._clean_callable_param_names(func)
         clean_callable_list_names: set[str] = self._clean_callable_list_param_names(func)
         clean_callable_tuple_names: set[str] = self._clean_callable_tuple_param_names(func)
         saw_return = False
-        for stmt in self._walk_statements(func.body):
+        for stmt in self._walk_reachable_statements(func.body):
             if isinstance(stmt, HirVarDecl):
                 if self._list_decl_uses_clean_callable_storage(
                     stmt,
@@ -1638,25 +1538,18 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                     clean_callable_tuple_names,
                 ):
                     return False
-        return saw_return
+        return self._clean_callable_return_layout_has_verified_exits(func, saw_return)
 
-    def _function_returns_clean_callable_dict_value(
-        self,
-        func: HirFunction,
-        *,
-        require_zero_cost_mode: bool = True,
-    ) -> bool:
+    def _function_returns_clean_callable_dict_value(self, func: HirFunction) -> bool:
         return_type = self._canonical_type(getattr(func, "return_type", None))
         if not self._type_is_top_level_callable_dict_value(return_type):
-            return False
-        if require_zero_cost_mode and self._function_exception_lowering_mode(func) != ExceptionLoweringMode.ZERO_COST:
             return False
         clean_callable_names: set[str] = self._clean_callable_param_names(func)
         clean_callable_list_names: set[str] = self._clean_callable_list_param_names(func)
         clean_callable_dict_names: set[str] = self._clean_callable_dict_param_names(func)
         clean_callable_tuple_names: set[str] = self._clean_callable_tuple_param_names(func)
         saw_return = False
-        for stmt in self._walk_statements(func.body):
+        for stmt in self._walk_reachable_statements(func.body):
             if isinstance(stmt, HirVarDecl):
                 if self._dict_decl_uses_clean_callable_storage(
                     stmt,
@@ -1710,23 +1603,16 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                     clean_callable_list_names,
                 ):
                     return False
-        return saw_return
+        return self._clean_callable_return_layout_has_verified_exits(func, saw_return)
 
-    def _function_returns_clean_callable_set_value(
-        self,
-        func: HirFunction,
-        *,
-        require_zero_cost_mode: bool = True,
-    ) -> bool:
+    def _function_returns_clean_callable_set_value(self, func: HirFunction) -> bool:
         return_type = self._canonical_type(getattr(func, "return_type", None))
         if not self._type_is_top_level_callable_set(return_type):
-            return False
-        if require_zero_cost_mode and self._function_exception_lowering_mode(func) != ExceptionLoweringMode.ZERO_COST:
             return False
         clean_callable_names: set[str] = self._clean_callable_param_names(func)
         clean_callable_set_names: set[str] = self._clean_callable_set_param_names(func)
         saw_return = False
-        for stmt in self._walk_statements(func.body):
+        for stmt in self._walk_reachable_statements(func.body):
             if isinstance(stmt, HirVarDecl):
                 if self._set_decl_uses_clean_callable_storage(
                     stmt,
@@ -1760,22 +1646,15 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                     clean_callable_set_names,
                 ):
                     return False
-        return saw_return
+        return self._clean_callable_return_layout_has_verified_exits(func, saw_return)
 
-    def _function_returns_clean_callable_tuple_value(
-        self,
-        func: HirFunction,
-        *,
-        require_zero_cost_mode: bool = True,
-    ) -> bool:
+    def _function_returns_clean_callable_tuple_value(self, func: HirFunction) -> bool:
         if not self._type_is_top_level_callable_tuple(getattr(func, "return_type", None)):
-            return False
-        if require_zero_cost_mode and self._function_exception_lowering_mode(func) != ExceptionLoweringMode.ZERO_COST:
             return False
         clean_callable_names: set[str] = self._clean_callable_param_names(func)
         clean_callable_tuple_names: set[str] = self._clean_callable_tuple_param_names(func)
         saw_return = False
-        for stmt in self._walk_statements(func.body):
+        for stmt in self._walk_reachable_statements(func.body):
             if isinstance(stmt, HirVarDecl):
                 if self._tuple_decl_uses_clean_callable_storage(
                     stmt,
@@ -1809,7 +1688,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                     clean_callable_tuple_names,
                 ):
                     return False
-        return saw_return
+        return self._clean_callable_return_layout_has_verified_exits(func, saw_return)
 
     def _function_returns_clean_ref_callable_storage_value(self, func: HirFunction) -> bool:
         return_type = self._canonical_type(getattr(func, "return_type", None))
@@ -1819,12 +1698,15 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return False
         clean_ref_names = self._clean_ref_callable_storage_param_names(func)
         saw_return = False
-        for stmt in self._walk_statements(func.body):
+        for stmt in self._walk_reachable_statements(func.body):
             if isinstance(stmt, HirReturn):
                 saw_return = True
                 if not self._expr_is_clean_ref_callable_storage_value(stmt.value, clean_ref_names):
                     return False
-        return saw_return
+        return self._clean_callable_return_layout_has_verified_exits(func, saw_return)
+
+    def _clean_callable_return_layout_has_verified_exits(self, func: HirFunction, saw_return: bool) -> bool:
+        return saw_return or not self._function_support_body_can_fallthrough(getattr(func, "body", []))
 
     def _clean_ref_callable_storage_param_names(self, func: HirFunction | None) -> set[str]:
         if not isinstance(func, HirFunction):
@@ -1858,6 +1740,12 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return False
         if self._expr_is_clean_ref_callable_deref(expr):
             return True
+        if isinstance(expr, HirCrefLoadExpr):
+            result_type = self._canonical_type(getattr(expr, "resolved_type", None))
+            return (
+                isinstance(result_type, HirFuncType)
+                and self._expr_is_clean_ref_callable_storage_source(expr.source)
+            )
         target = getattr(expr, "_function_value_target", None)
         if self._callable_target_can_use_clean_abi(target):
             return True
@@ -1915,7 +1803,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             isinstance(callee_type, (HirRefType, HirCrefType))
             and isinstance(canonical_type(callee_type.inner), HirTupleType)
             and isinstance(result_type, HirTupleType)
-            and self._tuple_type_callable_abis_for_clean_signature(result_type) is not None
+            and self._type_is_top_level_callable_tuple(result_type)
         )
 
     def _expr_is_clean_ref_callable_storage_source(self, expr: HirExpression | None) -> bool:
@@ -1925,36 +1813,32 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             canonical_type = getattr(self, "_canonical_type", lambda typ: typ)
             result_type = canonical_type(getattr(expr, "resolved_type", None))
             obj_type = canonical_type(getattr(expr.obj, "resolved_type", None))
-            tuple_ref_inner_abis = getattr(
-                self,
-                "_tuple_type_ref_inner_callable_abis_for_clean_signature",
-                lambda typ: None,
-            )
             storage_abi_for_type = getattr(self, "_callable_storage_abi_for_clean_signature", lambda typ: None)
             storage_abi = storage_abi_for_type(obj_type)
             if isinstance(obj_type, HirListType):
                 child_abi = self._callable_storage_child_abi(storage_abi, "list")
             elif isinstance(obj_type, HirDictType):
                 child_abi = self._callable_storage_child_abi(storage_abi, "dict_value")
+            elif isinstance(obj_type, HirTupleType):
+                child_abi = self._tuple_static_subscript_callable_storage_child_abi(expr, storage_abi)
             else:
                 child_abi = None
+            result_inner_storage_abi = (
+                storage_abi_for_type(result_type.inner)
+                if isinstance(result_type, (HirRefType, HirCrefType))
+                else None
+            )
             ref_child_is_clean = (
                 child_abi is not None
                 and getattr(child_abi, "kind", None) == "ref"
                 and bool(getattr(child_abi, "children", ()))
                 and child_abi.children[0] is not None
-                and getattr(child_abi.children[0], "kind", None) == "callable"
+                and result_inner_storage_abi is not None
+                and child_abi.children[0].has_clean_callable()
             )
             return (
                 isinstance(result_type, (HirRefType, HirCrefType))
-                and isinstance(canonical_type(result_type.inner), HirFuncType)
-                and (
-                    (
-                        isinstance(obj_type, HirTupleType)
-                        and tuple_ref_inner_abis(obj_type) is not None
-                    )
-                    or ref_child_is_clean
-                )
+                and ref_child_is_clean
             )
         if not isinstance(expr, HirCall):
             return False
@@ -1969,7 +1853,21 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return False
         return all(self._function_returns_clean_ref_callable_storage_value(target) for target in targets)
 
-    def _expr_is_legacy_callable_bridge_source(self, expr: HirExpression | None) -> bool:
+    def _tuple_static_subscript_callable_storage_child_abi(self, expr: HirSubscript, storage_abi):
+        if storage_abi is None or getattr(storage_abi, "kind", None) != "tuple":
+            return None
+        index_expr = getattr(expr, "index", None)
+        if not isinstance(index_expr, HirLiteral) or getattr(index_expr, "kind", None) != "int":
+            return None
+        index = getattr(index_expr, "value", None)
+        if not isinstance(index, int):
+            return None
+        children = getattr(storage_abi, "children", ()) or ()
+        if index < 0 or index >= len(children):
+            return None
+        return children[index]
+
+    def _expr_is_legacy_callable_boundary_source(self, expr: HirExpression | None) -> bool:
         if not isinstance(expr, HirCall):
             return False
         if self._call_has_runtime_kwargs_unpack(expr):
@@ -2288,6 +2186,18 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return False
         if not expr.elements:
             return True
+        expected_storage_abi = self._callable_storage_abi_for_clean_signature(list_type)
+        if (
+            expected_storage_abi is not None
+            and getattr(expected_storage_abi, "kind", None) == "list"
+            and self._expr_matches_clean_callable_storage(
+                expr,
+                list_type,
+                expected_storage_abi,
+                clean_locals,
+            )
+        ):
+            return True
         if isinstance(self._canonical_type(list_type.inner), HirFuncType):
             return all(self._expr_is_clean_callable_value(element, clean_locals) for element in expr.elements)
         if self._list_elem_list_elem_callable_abi_for_clean_signature(list_type) == "clean":
@@ -2505,6 +2415,18 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         dict_type = self._canonical_type(getattr(expr, "resolved_type", None))
         if not isinstance(dict_type, HirDictType):
             return False
+        expected_storage_abi = self._callable_storage_abi_for_clean_signature(dict_type)
+        if (
+            expected_storage_abi is not None
+            and getattr(expected_storage_abi, "kind", None) == "dict_value"
+            and self._expr_matches_clean_callable_storage(
+                expr,
+                dict_type,
+                expected_storage_abi,
+                clean_locals,
+            )
+        ):
+            return True
         if self._dict_value_callable_abi_for_clean_signature(dict_type) == "clean":
             return all(self._expr_is_clean_callable_value(value, clean_locals) for _, value in expr.entries)
         if self._dict_value_list_elem_callable_abi_for_clean_signature(dict_type) == "clean":
@@ -2649,6 +2571,13 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 return False
             targets = self._call_target_functions(expr)
             return bool(targets) and all(self._function_returns_clean_callable_tuple_value(resolved) for resolved in targets)
+        if isinstance(expr, HirCrefLoadExpr):
+            result_type = self._canonical_type(getattr(expr, "resolved_type", None))
+            return (
+                isinstance(result_type, HirTupleType)
+                and self._type_is_top_level_callable_tuple(result_type)
+                and self._expr_is_clean_ref_callable_storage_source(expr.source)
+            )
         if isinstance(expr, HirAttr):
             return self._class_field_uses_clean_callable_tuple_storage(
                 self._class_hint_for_expr(expr.obj),
@@ -2714,6 +2643,18 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         tuple_type = self._canonical_type(getattr(expr, "resolved_type", None))
         if not isinstance(tuple_type, HirTupleType):
             return False
+        expected_storage_abi = self._callable_storage_abi_for_clean_signature(tuple_type)
+        if (
+            expected_storage_abi is not None
+            and getattr(expected_storage_abi, "kind", None) == "tuple"
+            and self._expr_matches_clean_callable_storage(
+                expr,
+                tuple_type,
+                expected_storage_abi,
+                clean_locals,
+            )
+        ):
+            return True
         for index, element_type in enumerate(tuple_type.elements):
             element_type = self._canonical_type(element_type)
             if isinstance(element_type, HirFuncType):
@@ -2819,6 +2760,9 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return self._expr_is_clean_callable_value(expr, clean_locals)
         if isinstance(expr, HirNameRef):
             return False
+        if expected.kind == "ref" and isinstance(typ, (HirRefType, HirCrefType)) and isinstance(expr, (HirRefExpr, HirCrefExpr)):
+            child = expected.children[0] if expected.children else None
+            return self._expr_matches_clean_callable_storage(expr.target, typ.inner, child, clean_locals)
         if expected.kind == "tuple" and isinstance(typ, HirTupleType) and isinstance(expr, HirTupleLiteral):
             for index, child in enumerate(expected.children):
                 if child is None:
@@ -2842,6 +2786,14 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         if expected.kind == "set" and isinstance(typ, HirSetType) and isinstance(expr, HirSetLiteral):
             child = expected.children[0] if expected.children else None
             return all(self._expr_matches_clean_callable_storage(element, typ.inner, child, clean_locals) for element in expr.elements)
+        if expected.kind == "variant" and isinstance(typ, HirVariantType) and isinstance(expr, HirVariantConsExpr):
+            index = getattr(expr, "selected_index", None)
+            if index is None or index < 0 or index >= len(typ.members) or index >= len(expected.children):
+                return False
+            child = expected.children[index]
+            if child is None:
+                return True
+            return self._expr_matches_clean_callable_storage(expr.value, typ.members[index], child, clean_locals)
         return False
 
     def _expr_is_clean_callable_tuple_element(
@@ -2885,7 +2837,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             )
         }
 
-    def _legacy_callable_bridge_param_names(self, func: HirFunction | None) -> set[str]:
+    def _legacy_callable_boundary_param_names(self, func: HirFunction | None) -> set[str]:
         if not isinstance(func, HirFunction):
             return set()
         return {
@@ -2898,6 +2850,10 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
     def _type_has_top_level_callable_storage_kind(self, typ: HirType | None, kind: str) -> bool:
         abi = self._callable_storage_abi_for_clean_signature(typ)
         return abi is not None and getattr(abi, "kind", None) == kind
+
+    def _type_has_clean_callable_storage(self, typ: HirType | None) -> bool:
+        abi = self._callable_storage_abi_for_clean_signature(typ)
+        return abi is not None and abi.has_clean_callable()
 
     def _type_is_top_level_callable_list(self, typ: HirType | None) -> bool:
         return self._type_has_top_level_callable_storage_kind(typ, "list")
@@ -3029,46 +2985,6 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             if self._type_is_top_level_callable_tuple(decl.type_annotation or getattr(decl, "resolved_type", None))
         }
 
-    def _close_exception_abi_call_graph(
-        self,
-        names: set[str],
-        functions: list[HirFunction],
-        roots: set[str],
-    ) -> None:
-        changed = True
-        while changed:
-            changed = False
-            for func in functions:
-                caller_name = self._lowered_function_name(func)
-                if caller_name not in roots:
-                    continue
-                for callee in self._direct_called_functions(func):
-                    callee_name = self._lowered_function_name(callee)
-                    if callee_name in names or not self._explicit_caller_should_absorb_callee_abi(callee):
-                        continue
-                    names.add(callee_name)
-                    roots.add(callee_name)
-                    changed = True
-
-    def _explicit_caller_should_absorb_callee_abi(self, func: HirFunction | None) -> bool:
-        if func is None:
-            return False
-        if func.name == "main":
-            return False
-        if not hir_function_allows_explicit_exception_state_abi(func):
-            return False
-        if self._function_exception_lowering_mode(func) == ExceptionLoweringMode.ZERO_COST:
-            return False
-        return True
-
-    def _call_site_uses_clean_value_param_abi(self, func: HirFunction | None) -> bool:
-        if func is None:
-            return True
-        return not self._call_site_should_use_explicit_exception_abi(
-            func,
-            self._lowered_function_name(func),
-        )
-
     def _direct_called_functions(self, func: HirFunction) -> list[HirFunction]:
         called: list[HirFunction] = []
         called_ids: set[int] = set()
@@ -3175,8 +3091,10 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         """Lower a method. First param (self) is a struct pointer with no alloca."""
         prev_exc_state = self._exc_state
         prev_origin_module = self._current_function_origin_module
+        prev_hir_func = getattr(self, "_current_hir_func", None)
         prev_match_narrowing_stack = list(getattr(self, "_match_narrowing_stack", []))
         self._current_function_origin_module = getattr(func, "_origin_module_name", None)
+        self._current_hir_func = func
         self._var_map = {}
         self._cleanup_vars = []
         self._by_ref_capture_names = set()
@@ -3186,9 +3104,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         self._configure_function_return_callable_abi(mf, func, return_type)
         mf.is_method = True
         mf.binds_receiver = self._method_binds_receiver(func)
-        mf.exception_lowering_mode = self._function_exception_lowering_mode(func)
-        self._annotate_exception_abi_fallback_reason(mf, func)
-        set_explicit_exception_state_abi_marker(mf, func, mf.exception_lowering_mode, is_method=True)
+        self._configure_function_exception_abi_metadata(mf, func, is_method=True)
         self._configure_exception_lowering(mf)
         self._current_func = mf
 
@@ -3234,6 +3150,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
 
         self._exc_state = prev_exc_state
         self._current_function_origin_module = prev_origin_module
+        self._current_hir_func = prev_hir_func
         self._match_narrowing_stack = prev_match_narrowing_stack
         return mf
 
@@ -3275,10 +3192,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         return_type = self._function_effective_return_type(func)
         mf = MirFunction(name=func.name, return_type=return_type)
         self._configure_function_return_callable_abi(mf, func, return_type)
-        mf.exception_lowering_mode = self._function_exception_lowering_mode(func)
-        self._annotate_exception_abi_fallback_reason(mf, func)
-        self._reject_unsupported_exception_abi_fallback(mf, func)
-        set_explicit_exception_state_abi_marker(mf, func, mf.exception_lowering_mode, is_method=False)
+        self._configure_function_exception_abi_metadata(mf, func, is_method=False)
         self._configure_exception_lowering(mf)
         self._current_func = mf
 
@@ -3358,13 +3272,13 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         if mf.exception_lowering_mode == ExceptionLoweringMode.ZERO_COST:
             self._exc_state = None
             return
-        if uses_explicit_exception_state_abi(mf):
-            hidden = hidden_exception_param_vars()
-            append_hidden_exception_params(mf.params, hidden)
+        if self._mir_function_uses_explicit_exception_state_abi(mf):
+            hidden = self._hidden_exception_param_vars()
+            mf.params.append(hidden.param)
             self._bind_exception_state_param_slots(hidden)
             return
 
-        self._exc_state = self._alloc_exception_state("entry_exc_state")
+        raise TypeError(f"unsupported exception lowering mode: {mf.exception_lowering_mode!r}")
 
     def _configure_exception_lowering(self, mf: MirFunction) -> None:
         if (
@@ -3373,16 +3287,19 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         ):
             mf.personality = DEFAULT_EH_PERSONALITY
 
-    def _function_exception_lowering_mode(self, func: HirFunction) -> ExceptionLoweringMode:
-        return function_exception_lowering_mode(
-            func,
-            self._function_supports_zero_cost_fast_path,
-            lowered_name=self._lowered_function_name(func),
-            forced_explicit_names=getattr(self, "_exception_abi_function_names", set()),
-        )
+    def _configure_function_exception_abi_metadata(
+        self,
+        mf: MirFunction,
+        func: HirFunction,
+        *,
+        is_method: bool,
+    ) -> None:
+        mf.exception_lowering_mode = ExceptionLoweringMode.ZERO_COST
+        self._annotate_exception_abi_fallback_reason(mf, func)
+        self._reject_unsupported_exception_abi_fallback(mf, func)
 
     def _annotate_exception_abi_fallback_reason(self, mf: MirFunction, func: HirFunction) -> None:
-        if mf.exception_lowering_mode == ExceptionLoweringMode.ZERO_COST:
+        if self._function_supports_zero_cost_fast_path(func):
             mf.explicit_exception_abi_reason = None
             return
         mf.explicit_exception_abi_reason = (
@@ -3403,12 +3320,25 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 f"{getattr(func, 'source_name', None) or func.name}: unsupported user exception payload ref escape; "
                 "an except-bound user exception ref is only valid inside the handler"
             )
+        if (
+            reason is not None
+            and not self._legacy_exception_abi_reason_is_allowed_boundary(reason)
+        ):
+            raise TypeError(
+                f"{getattr(func, 'source_name', None) or func.name}: unsupported zero-cost exception boundary "
+                f"({reason or 'unknown'}); this function must use zero-cost exception lowering "
+                "or be rejected at the boundary"
+            )
+
+    def _legacy_exception_abi_reason_is_allowed_boundary(self, reason: str | None) -> bool:
+        return reason in ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 
     def _function_explicit_exception_abi_reason(self, func: HirFunction) -> str | None:
         lowered_name = self._lowered_function_name(func)
-        forced_explicit = lowered_name in getattr(self, "_exception_abi_function_names", set())
+        if self._is_legacy_callable_storage_target_name(lowered_name):
+            return "legacy_callable_storage_target"
         if getattr(func, "_builtin_module", None):
-            return "forced_explicit_exception_abi_symbol" if forced_explicit else None
+            return None
         if lowered_name in getattr(self, "_runtime_vref_method_names", set()):
             return "runtime_vref_method_boundary"
         owner_class_name = getattr(func, "_owner_class_name", None)
@@ -3439,10 +3369,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             param_type = param.type_annotation or getattr(param, "resolved_type", None)
             if (
                 not self._type_supports_zero_cost_fast_path(param_type)
-                and not self._type_is_top_level_callable_list(param_type)
-                and not self._type_is_top_level_callable_dict_value(param_type)
-                and not self._type_is_top_level_callable_set(param_type)
-                and not self._type_is_top_level_callable_tuple(param_type)
+                and not self._type_can_use_clean_callable_storage_context(param_type)
                 and not self._type_is_top_level_vref_list(param_type)
                 and not self._type_is_top_level_vref_dict_value(param_type)
                 and not self._type_is_top_level_vref_tuple(param_type)
@@ -3451,10 +3378,11 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 return f"unsupported_param_type:{param.name}"
         if (
             not self._type_supports_zero_cost_fast_path(func.return_type)
-            and not self._function_returns_clean_callable_list_value(func, require_zero_cost_mode=False)
-            and not self._function_returns_clean_callable_dict_value(func, require_zero_cost_mode=False)
-            and not self._function_returns_clean_callable_set_value(func, require_zero_cost_mode=False)
-            and not self._function_returns_clean_callable_tuple_value(func, require_zero_cost_mode=False)
+            and not self._type_can_use_clean_callable_storage_context(func.return_type)
+            and not self._function_returns_clean_callable_list_value(func)
+            and not self._function_returns_clean_callable_dict_value(func)
+            and not self._function_returns_clean_callable_set_value(func)
+            and not self._function_returns_clean_callable_tuple_value(func)
             and not self._type_is_top_level_vref_list(func.return_type)
             and not self._type_is_top_level_vref_dict_value(func.return_type)
             and not self._type_is_top_level_vref_tuple(func.return_type)
@@ -3462,7 +3390,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         ):
             return "unsupported_return_type"
         if self._function_supports_zero_cost_fast_path(func):
-            return "forced_explicit_exception_abi_symbol" if forced_explicit else None
+            return None
         if self._function_has_unsupported_catch_binding_payload_access(func):
             return "unsupported_catch_binding_payload_access"
         if self._function_has_unsupported_user_exception_payload_ref_escape(func):
@@ -3487,7 +3415,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 clean_callable_set_iterator_names=clean_context["callable_set_iterator"],
                 clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
                 clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
-                legacy_callable_bridge_names=clean_context["legacy_callable_bridge"],
+                legacy_callable_boundary_names=clean_context["legacy_callable_boundary"],
             )
             for caught_name, as_name, body in stmt.except_clauses:
                 if self._zero_cost_catch_binding_needs_dynamic_payload(caught_name, as_name, body, thrown_names):
@@ -3624,6 +3552,8 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             self._zero_cost_support_stack = support_stack
 
     def _function_supports_zero_cost_fast_path_uncached(self, func: HirFunction) -> bool:
+        if self._is_legacy_callable_storage_target(func):
+            return False
         if getattr(func, "_builtin_module", None):
             return True
         if self._lowered_function_name(func) in getattr(self, "_runtime_vref_method_names", set()):
@@ -3654,10 +3584,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             param_type = param.type_annotation or getattr(param, "resolved_type", None)
             if (
                 not self._type_supports_zero_cost_fast_path(param_type)
-                and not self._type_is_top_level_callable_list(param_type)
-                and not self._type_is_top_level_callable_dict_value(param_type)
-                and not self._type_is_top_level_callable_set(param_type)
-                and not self._type_is_top_level_callable_tuple(param_type)
+                and not self._type_can_use_clean_callable_storage_context(param_type)
                 and not self._type_is_top_level_vref_list(param_type)
                 and not self._type_is_top_level_vref_dict_value(param_type)
                 and not self._type_is_top_level_vref_tuple(param_type)
@@ -3666,15 +3593,18 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 return False
         if (
             not self._type_supports_zero_cost_fast_path(func.return_type)
-            and not self._function_returns_clean_callable_list_value(func, require_zero_cost_mode=False)
-            and not self._function_returns_clean_callable_dict_value(func, require_zero_cost_mode=False)
-            and not self._function_returns_clean_callable_set_value(func, require_zero_cost_mode=False)
-            and not self._function_returns_clean_callable_tuple_value(func, require_zero_cost_mode=False)
+            and not self._type_can_use_clean_callable_storage_context(func.return_type)
+            and not self._function_returns_clean_callable_list_value(func)
+            and not self._function_returns_clean_callable_dict_value(func)
+            and not self._function_returns_clean_callable_set_value(func)
+            and not self._function_returns_clean_callable_tuple_value(func)
             and not self._type_is_top_level_vref_list(func.return_type)
             and not self._type_is_top_level_vref_dict_value(func.return_type)
             and not self._type_is_top_level_vref_tuple(func.return_type)
             and not self._type_is_clean_vref_storage_container(func.return_type)
         ):
+            return False
+        if self._function_has_unsupported_catch_binding_payload_access(func):
             return False
         if self._function_has_unsupported_user_exception_payload_ref_escape(func):
             return False
@@ -3705,7 +3635,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             "callable_set_iterator": set(),
             "callable_tuple_iterator": set(),
             "callable_dict_view_iterator": set(),
-            "legacy_callable_bridge": self._legacy_callable_bridge_param_names(func),
+            "legacy_callable_boundary": self._legacy_callable_boundary_param_names(func),
             "vref_list_iterator": set(),
             "vref_dict_view_iterator": set(),
         }
@@ -3837,12 +3767,26 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 clean_callable_list_iterator_names=clean_context["callable_list_iterator"],
                 clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
                 clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
-                legacy_callable_bridge_names=clean_context["legacy_callable_bridge"],
+                legacy_callable_boundary_names=clean_context["legacy_callable_boundary"],
             )
         if (
             isinstance(stmt, HirRaise)
             and id(stmt) not in zero_cost_try_raise_ids
-            and not self._raise_supports_zero_cost_fast_path(stmt, visiting=visiting)
+            and not self._raise_supports_zero_cost_fast_path(
+                stmt,
+                visiting=visiting,
+                current_func=func,
+                clean_callable_names=clean_context["callable"],
+                clean_callable_list_names=clean_context["callable_list"],
+                clean_callable_dict_names=clean_context["callable_dict"],
+                clean_callable_set_names=clean_context["callable_set"],
+                clean_callable_tuple_names=clean_context["callable_tuple"],
+                clean_callable_list_iterator_names=clean_context["callable_list_iterator"],
+                clean_callable_set_iterator_names=clean_context["callable_set_iterator"],
+                clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
+                clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
+                legacy_callable_boundary_names=clean_context["legacy_callable_boundary"],
+            )
         ):
             return False
         if isinstance(stmt, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(stmt):
@@ -4010,7 +3954,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             clean_callable_set_iterator_names=clean_context["callable_set_iterator"],
             clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
             clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
-            legacy_callable_bridge_names=clean_context["legacy_callable_bridge"],
+            legacy_callable_boundary_names=clean_context["legacy_callable_boundary"],
             allow_clean_vref_dispatch=True,
         ):
             return False
@@ -4026,7 +3970,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             clean_callable_set_iterator_names=clean_context["callable_set_iterator"],
             clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
             clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
-            legacy_callable_bridge_names=clean_context["legacy_callable_bridge"],
+            legacy_callable_boundary_names=clean_context["legacy_callable_boundary"],
         )
 
     def _update_zero_cost_support_context_from_for_targets(
@@ -4247,15 +4191,15 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 initializer_is_clean_callable
                 or self._callable_target_can_use_clean_abi(initializer_alias_target)
             )
-            initializer_is_legacy_bridge = self._expr_is_legacy_callable_bridge_source(stmt.initializer)
+            initializer_is_legacy_boundary = self._expr_is_legacy_callable_boundary_source(stmt.initializer)
             if not force_legacy_callable_storage and initializer_is_clean_callable:
                 clean_context["callable"].add(stmt.name)
             else:
                 clean_context["callable"].discard(stmt.name)
-            if initializer_is_legacy_bridge or (force_legacy_callable_storage and initializer_is_clean_callable):
-                clean_context["legacy_callable_bridge"].add(stmt.name)
+            if initializer_is_legacy_boundary or (force_legacy_callable_storage and initializer_is_clean_callable):
+                clean_context["legacy_callable_boundary"].add(stmt.name)
             else:
-                clean_context["legacy_callable_bridge"].discard(stmt.name)
+                clean_context["legacy_callable_boundary"].discard(stmt.name)
 
     def _update_zero_cost_support_context_from_assign(
         self,
@@ -4279,10 +4223,10 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 clean_context["callable"].add(target_name)
             else:
                 clean_context["callable"].discard(target_name)
-            if self._expr_is_legacy_callable_bridge_source(stmt.value):
-                clean_context["legacy_callable_bridge"].add(target_name)
+            if self._expr_is_legacy_callable_boundary_source(stmt.value):
+                clean_context["legacy_callable_boundary"].add(target_name)
             else:
-                clean_context["legacy_callable_bridge"].discard(target_name)
+                clean_context["legacy_callable_boundary"].discard(target_name)
         if target_name and isinstance(target_type, HirListType):
             if self._expr_is_clean_callable_list_value(
                 stmt.value,
@@ -4428,9 +4372,10 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return all(
                 decorators_mark_overload([decorator])
                 or decorators_mark_interface([decorator])
+                or decorators_mark_staticmethod([decorator])
                 for decorator in calls
             )
-        return names <= {"overload", "interface"}
+        return names <= {"staticmethod", "overload", "interface"}
 
     def _method_decorators_support_zero_cost_fast_path(self, func: HirFunction) -> bool:
         calls = getattr(func, "decorator_calls", None) or []
@@ -4809,123 +4754,55 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
     def _sequence_protocol_stmt_supports_zero_cost_fast_path(self, stmt) -> bool:
         len_method = getattr(stmt, "_sequence_len_func", None)
         getitem_method = getattr(stmt, "_sequence_getitem_func", None)
-        receiver = self._sequence_protocol_stmt_receiver_expr(stmt)
-        allow_legacy_bridge = not isinstance(
-            self._canonical_type(getattr(receiver, "resolved_type", None)),
-            HirVrefType,
-        )
         return self._sequence_protocol_methods_support_zero_cost_fast_path(
             len_method,
             getitem_method,
-            allow_legacy_bridge=allow_legacy_bridge,
         )
-
-    def _sequence_protocol_stmt_receiver_expr(self, stmt):
-        receiver = getattr(stmt, "_cref_protocol_receiver", None)
-        if receiver is not None:
-            return receiver
-        iterable = getattr(stmt, "iterable", None)
-        if (
-            isinstance(iterable, HirCall)
-            and isinstance(iterable.callee, HirNameRef)
-            and iterable.callee.name == "enumerate"
-            and iterable.args
-        ):
-            return iterable.args[0]
-        return iterable
 
     def _sequence_protocol_methods_support_zero_cost_fast_path(
         self,
         len_method,
         getitem_method,
-        *,
-        allow_legacy_bridge: bool,
     ) -> bool:
         return (
-            self._sequence_protocol_method_supports_zero_cost_fast_path(
-                len_method,
-                allow_legacy_bridge=allow_legacy_bridge,
-            )
-            and self._sequence_protocol_method_supports_zero_cost_fast_path(
-                getitem_method,
-                allow_legacy_bridge=allow_legacy_bridge,
-            )
+            self._sequence_protocol_method_supports_zero_cost_fast_path(len_method)
+            and self._sequence_protocol_method_supports_zero_cost_fast_path(getitem_method)
         )
 
     def _sequence_protocol_method_supports_zero_cost_fast_path(
         self,
         method,
-        *,
-        allow_legacy_bridge: bool,
     ) -> bool:
         if not isinstance(method, HirFunction):
             return False
-        if not hir_function_allows_explicit_exception_state_abi(method):
-            return True
-        if self._function_supports_zero_cost_fast_path(method):
-            return True
-        return allow_legacy_bridge and self._static_function_can_use_zero_cost_legacy_bridge(method)
+        return self._function_supports_zero_cost_fast_path(method)
 
     def _iterator_protocol_stmt_supports_zero_cost_fast_path(self, stmt) -> bool:
         iter_method = getattr(stmt, "_iterator_iter_func", None)
         next_method = getattr(stmt, "_iterator_next_func", None)
         if not isinstance(iter_method, HirFunction) or not isinstance(next_method, HirFunction):
             return False
-        receiver = self._iterator_protocol_stmt_receiver_expr(stmt)
-        allow_iter_legacy_bridge = not isinstance(
-            self._canonical_type(getattr(receiver, "resolved_type", None)),
-            HirVrefType,
-        )
-        if not self._iterator_iter_method_supports_zero_cost_fast_path(
-            iter_method,
-            allow_legacy_bridge=allow_iter_legacy_bridge,
-        ):
+        if not self._iterator_iter_method_supports_zero_cost_fast_path(iter_method):
             return False
-        if not self._iterator_next_method_supports_zero_cost_fast_path(
-            next_method,
-            allow_legacy_bridge=allow_iter_legacy_bridge,
-        ):
+        if not self._iterator_next_method_supports_zero_cost_fast_path(next_method):
             return False
         return True
-
-    def _iterator_protocol_stmt_receiver_expr(self, stmt):
-        iterable = getattr(stmt, "iterable", None)
-        if (
-            isinstance(iterable, HirCall)
-            and isinstance(iterable.callee, HirNameRef)
-            and iterable.callee.name == "enumerate"
-            and iterable.args
-        ):
-            return iterable.args[0]
-        return iterable
 
     def _iterator_iter_method_supports_zero_cost_fast_path(
         self,
         method,
-        *,
-        allow_legacy_bridge: bool,
     ) -> bool:
         if not isinstance(method, HirFunction):
             return False
-        if not hir_function_allows_explicit_exception_state_abi(method):
-            return True
-        if self._function_supports_zero_cost_fast_path(method):
-            return True
-        return allow_legacy_bridge and self._static_function_can_use_zero_cost_legacy_bridge(method)
+        return self._function_supports_zero_cost_fast_path(method)
 
     def _iterator_next_method_supports_zero_cost_fast_path(
         self,
         method,
-        *,
-        allow_legacy_bridge: bool,
     ) -> bool:
         if not isinstance(method, HirFunction):
             return False
-        if not hir_function_allows_explicit_exception_state_abi(method):
-            return True
-        if self._function_supports_zero_cost_fast_path(method):
-            return True
-        return allow_legacy_bridge and self._static_function_can_use_zero_cost_legacy_bridge(method)
+        return self._function_supports_zero_cost_fast_path(method)
 
     def _local_var_decl_supports_zero_cost_fast_path(
         self,
@@ -4951,7 +4828,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             if (
                 self._callable_decl_has_later_legacy_redefinition(stmt, current_func)
                 and (
-                    self._expr_is_legacy_callable_bridge_source(stmt.initializer)
+                    self._expr_is_legacy_callable_boundary_source(stmt.initializer)
                     or self._expr_is_clean_callable_value_or_storage_element(
                         stmt.initializer,
                         clean_callable_names=clean_callable_names,
@@ -4970,7 +4847,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             )
             if (
                 stmt.name not in clean_callable_names
-                and self._expr_is_legacy_callable_bridge_source(stmt.initializer)
+                and self._expr_is_legacy_callable_boundary_source(stmt.initializer)
             ):
                 return True
             return self._expr_is_clean_callable_value_or_storage_element(
@@ -4982,6 +4859,17 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             )
         if self._type_supports_zero_cost_fast_path(typ):
             return True
+        storage_abi = self._callable_storage_abi_for_clean_signature(typ)
+        if storage_abi is not None:
+            if stmt.initializer is None:
+                return True
+            if self._expr_matches_clean_callable_storage(
+                stmt.initializer,
+                typ,
+                storage_abi,
+                self._clean_callable_param_names(current_func),
+            ):
+                return self._function_signature_supports_no_unwind_container_fast_path(current_func)
         if isinstance(typ, HirTupleType) and self._tuple_decl_uses_clean_callable_storage(
             stmt,
             self._clean_callable_param_names(current_func),
@@ -5321,7 +5209,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 clean_callable_list_iterator_names=clean_context["callable_list_iterator"],
                 clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
                 clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
-                legacy_callable_bridge_names=clean_context["legacy_callable_bridge"],
+                legacy_callable_boundary_names=clean_context["legacy_callable_boundary"],
                 allow_clean_vref_dispatch=True,
             ):
                 return False
@@ -5381,22 +5269,10 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 return False
         return (
             self._type_supports_zero_cost_fast_path(func.return_type)
-            or self._function_returns_clean_callable_list_value(
-                func,
-                require_zero_cost_mode=False,
-            )
-            or self._function_returns_clean_callable_dict_value(
-                func,
-                require_zero_cost_mode=False,
-            )
-            or self._function_returns_clean_callable_set_value(
-                func,
-                require_zero_cost_mode=False,
-            )
-            or self._function_returns_clean_callable_tuple_value(
-                func,
-                require_zero_cost_mode=False,
-            )
+            or self._function_returns_clean_callable_list_value(func)
+            or self._function_returns_clean_callable_dict_value(func)
+            or self._function_returns_clean_callable_set_value(func)
+            or self._function_returns_clean_callable_tuple_value(func)
             or self._type_is_top_level_vref_list(func.return_type)
             or self._type_is_top_level_vref_dict_value(func.return_type)
             or self._type_is_top_level_vref_tuple(func.return_type)
@@ -5417,7 +5293,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         clean_callable_set_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
-        legacy_callable_bridge_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
         if self._assign_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt):
             return True
@@ -5436,7 +5312,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                legacy_callable_bridge_names=legacy_callable_bridge_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
             ):
                 return True
         return False
@@ -5484,7 +5360,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         clean_callable_set_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
-        legacy_callable_bridge_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
         allow_clean_vref_dispatch: bool = False,
     ) -> bool:
         for expr in self._stmt_expressions(stmt):
@@ -5500,7 +5376,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                legacy_callable_bridge_names=legacy_callable_bridge_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
                 allow_clean_vref_dispatch=allow_clean_vref_dispatch,
             ):
                 return True
@@ -6028,11 +5904,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         if not self._is_list_iterator_type(typ):
             return False
         value_type = self._canonical_type(self._list_iterator_value_type(typ))
-        if (
-            not isinstance(value_type, HirFuncType)
-            and not self._type_is_top_level_callable_list(value_type)
-            and not self._type_is_top_level_callable_dict_value(value_type)
-        ):
+        if not self._type_has_clean_callable_storage(value_type):
             return False
         return self._expr_is_clean_callable_list_iterator_value(
             stmt.initializer,
@@ -6052,7 +5924,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         if not self._is_set_iterator_type(typ):
             return False
         value_type = self._canonical_type(self._set_iterator_value_type(typ))
-        if not isinstance(value_type, HirFuncType):
+        if not self._type_has_clean_callable_storage(value_type):
             return False
         return self._expr_is_clean_callable_set_iterator_value(
             stmt.initializer,
@@ -6511,7 +6383,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         typ = self._canonical_type(stmt.type_annotation or getattr(stmt, "resolved_type", None))
         if not self._is_tuple_iterator_type(typ):
             return False
-        if not isinstance(self._canonical_type(self._tuple_iterator_value_type(typ)), HirFuncType):
+        if not self._type_has_clean_callable_storage(self._tuple_iterator_value_type(typ)):
             return False
         return self._expr_is_clean_callable_tuple_iterator_value(
             stmt.initializer,
@@ -6597,22 +6469,11 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return False
         if typ.name == "dict.values.iterator":
             value_type = self._canonical_type(self._dict_view_iterator_value_type(typ))
-            if (
-                not isinstance(value_type, HirFuncType)
-                and not self._type_is_top_level_callable_list(value_type)
-                and not self._type_is_top_level_callable_dict_value(value_type)
-            ):
+            if not self._type_has_clean_callable_storage(value_type):
                 return False
         elif typ.name == "dict.items.iterator":
             value_type = self._canonical_type(self._dict_view_iterator_value_type(typ))
-            if (
-                not isinstance(value_type, HirTupleType)
-                or len(value_type.elements) < 2
-                or (
-                    not isinstance(self._canonical_type(value_type.elements[1]), HirFuncType)
-                    and not self._type_is_top_level_callable_dict_value(value_type.elements[1])
-                )
-            ):
+            if not self._type_has_clean_callable_storage(value_type):
                 return False
         else:
             return False
@@ -6887,7 +6748,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         clean_callable_set_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
-        legacy_callable_bridge_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
         allow_clean_vref_dispatch: bool = False,
     ) -> bool:
         return (
@@ -6907,7 +6768,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                legacy_callable_bridge_names=legacy_callable_bridge_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
             )
         )
 
@@ -6951,11 +6812,52 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 return True
         if not isinstance(callee.obj, HirVrefExpr):
             return False
-        if self._expr_creates_cleanup_temporary(callee.obj.target):
+        if (
+            self._expr_creates_cleanup_temporary(callee.obj.target)
+            and not self._vref_expr_cleanup_temporary_can_use_clean_abi(callee.obj.target)
+        ):
             return False
         actual_cls = self._vref_expr_actual_class(callee.obj)
-        actual_method = self._find_vref_clean_actual_method(actual_cls, interface_method)
-        return isinstance(actual_method, HirFunction)
+        if actual_cls is None:
+            return False
+        actual_method = self._vref_runtime_class_actual_method(actual_cls, interface_method)
+        if isinstance(actual_method, HirFunction):
+            return True
+        # The vtable builder emits clean unimplemented stubs for soft interface
+        # mismatches/default misses, so callers can still use the clean slot.
+        return True
+
+    def _vref_expr_cleanup_temporary_can_use_clean_abi(self, expr: HirExpression) -> bool:
+        if self._vref_expr_class_value_call_cleanup_temporary_can_use_clean_abi(expr):
+            return True
+        if self._expr_may_unwind_before_assignment_completes(expr, set()):
+            return False
+        return True
+
+    def _vref_expr_class_value_call_cleanup_temporary_can_use_clean_abi(self, expr: HirExpression) -> bool:
+        if not isinstance(expr, HirCall):
+            return False
+        callee = getattr(expr, "callee", None)
+        if not isinstance(callee, HirNameRef):
+            return False
+        target = getattr(callee, "resolved_def", None)
+        if isinstance(target, HirVarDecl):
+            target = getattr(target, "_class_alias", None)
+        if not isinstance(target, HirClass):
+            return False
+        if getattr(expr, "kw_unpack_args", None) or getattr(expr, "kwargs", None):
+            return False
+        if not self._class_value_storage_supports_zero_cost_fast_path(target):
+            return False
+        if self._new_receiver_class_value_requires_cleanup(getattr(expr, "resolved_type", None)):
+            return False
+        for arg in list(getattr(expr, "args", []) or []):
+            if self._expr_creates_cleanup_temporary(arg):
+                return False
+            if self._expr_may_unwind_before_assignment_completes(arg, set()):
+                return False
+        targets = self._call_target_functions(expr)
+        return all(self._function_supports_zero_cost_fast_path(resolved) for resolved in targets)
 
     def _effective_vref_receiver_expr(self, expr: HirExpression) -> HirExpression:
         if isinstance(expr, HirGenericClassTypeObjectExpr):
@@ -7467,7 +7369,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         clean_callable_set_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
-        legacy_callable_bridge_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
         for node in self._walk_expressions(expr):
             if not isinstance(node, HirCall):
@@ -7504,7 +7406,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                     )
                 ):
                     continue
-                if self._expr_is_top_level_legacy_callable_bridge_value(callee, legacy_callable_bridge_names):
+                if self._expr_is_top_level_legacy_callable_boundary_value(callee, legacy_callable_boundary_names):
                     continue
                 if self._expr_is_legacy_callable_storage_element(callee):
                     continue
@@ -7538,17 +7440,17 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return any(self._type_contains_raw_dynamic_callable_storage(member) for member in typ.members)
         return False
 
-    def _expr_is_top_level_legacy_callable_bridge_value(
+    def _expr_is_top_level_legacy_callable_boundary_value(
         self,
         expr: HirExpression | None,
-        legacy_callable_bridge_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
         if not isinstance(expr, HirNameRef):
             return False
-        if expr.name in (legacy_callable_bridge_names or set()):
+        if expr.name in (legacy_callable_boundary_names or set()):
             return True
         resolved = getattr(expr, "resolved_def", None)
-        return isinstance(resolved, HirVarDecl) and self._expr_is_legacy_callable_bridge_source(
+        return isinstance(resolved, HirVarDecl) and self._expr_is_legacy_callable_boundary_source(
             getattr(resolved, "initializer", None)
         )
 
@@ -7566,7 +7468,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         clean_callable_set_iterator_names: set[str] | None = None,
         clean_callable_tuple_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
-        legacy_callable_bridge_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
         for node in self._walk_expressions(expr):
             if (
@@ -7609,7 +7511,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             ):
                 continue
-            if self._expr_is_top_level_legacy_callable_bridge_value(callee, legacy_callable_bridge_names):
+            if self._expr_is_top_level_legacy_callable_boundary_value(callee, legacy_callable_boundary_names):
                 continue
             for resolved in self._call_target_functions(node):
                 if not isinstance(resolved, HirFunction) or resolved is current_func:
@@ -7624,14 +7526,9 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         if len_method is None and getitem_method is None:
             return False
         receiver = getattr(expr, "_cref_membership_receiver", getattr(expr, "right", None))
-        allow_legacy_bridge = not isinstance(
-            self._canonical_type(getattr(receiver, "resolved_type", None)),
-            HirVrefType,
-        )
         return not self._sequence_protocol_methods_support_zero_cost_fast_path(
             len_method,
             getitem_method,
-            allow_legacy_bridge=allow_legacy_bridge,
         )
 
     def _operator_expr_calls_unbridgeable_explicit_exception_abi_function(self, expr) -> bool:
@@ -7639,18 +7536,14 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         return self._static_function_uses_unbridgeable_explicit_exception_abi(resolved)
 
     def _static_function_uses_unbridgeable_explicit_exception_abi(self, resolved) -> bool:
-        if not self._function_requires_explicit_exception_state_fallback(resolved):
-            return False
-        return not self._static_function_can_use_zero_cost_legacy_bridge(resolved)
+        return self._function_is_unsupported_exception_abi_boundary(resolved)
 
     def _call_target_uses_unbridgeable_explicit_exception_abi(
         self,
         call: HirCall,
         resolved,
     ) -> bool:
-        if not self._function_requires_explicit_exception_state_fallback(resolved):
-            return False
-        return not self._static_call_can_use_zero_cost_legacy_bridge(call, resolved)
+        return self._function_is_unsupported_exception_abi_boundary(resolved)
 
     def _protocol_method_expr_calls_unbridgeable_explicit_exception_abi_function(self, expr) -> bool:
         method = None
@@ -7670,72 +7563,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             receiver = getattr(expr, "_cref_protocol_receiver", expr.args[0] if expr.args else None)
         else:
             return False
-        allow_legacy_bridge = not isinstance(
-            self._canonical_type(getattr(receiver, "resolved_type", None)),
-            HirVrefType,
-        )
-        return not self._sequence_protocol_method_supports_zero_cost_fast_path(
-            method,
-            allow_legacy_bridge=allow_legacy_bridge,
-        )
-
-    def _static_function_can_use_zero_cost_legacy_bridge(self, resolved: HirFunction) -> bool:
-        origin_module = getattr(resolved, "_origin_module_name", None)
-        if (
-            origin_module is not None
-            and origin_module != getattr(self, "_module_name", None)
-            and getattr(self, "_externalize_imported_dependencies", False)
-        ):
-            return False
-        lowered_name = self._lowered_function_name(resolved)
-        return self._call_site_should_use_explicit_exception_abi(resolved, lowered_name)
-
-    def _static_call_can_use_zero_cost_legacy_bridge(
-        self,
-        call: HirCall,
-        resolved: HirFunction,
-    ) -> bool:
-        origin_module = getattr(resolved, "_origin_module_name", None)
-        if (
-            origin_module is not None
-            and origin_module != getattr(self, "_module_name", None)
-            and getattr(self, "_externalize_imported_dependencies", False)
-        ):
-            return False
-        if self._call_has_runtime_kwargs_unpack(call):
-            return False
-        lowered_name = self._lowered_function_name(resolved)
-        if not self._call_site_should_use_explicit_exception_abi(resolved, lowered_name):
-            return False
-
-        for case in (getattr(call, "_interface_type_object_constructor_cases", []) or []):
-            if isinstance(case, dict) and case.get("ctor") is resolved:
-                return True
-        for case in (getattr(call, "_variant_type_object_constructor_cases", []) or []):
-            if isinstance(case, dict) and case.get("ctor") is resolved:
-                return True
-
-        callee = getattr(call, "callee", None)
-        if isinstance(callee, HirNameRef):
-            return (
-                getattr(call, "resolved_func", None) is resolved
-                or getattr(call, "resolved_ctor", None) is resolved
-                or getattr(callee, "resolved_def", None) is resolved
-            )
-        if isinstance(callee, HirAttr):
-            return (
-                getattr(call, "resolved_func", None) is resolved
-                or getattr(call, "resolved_ctor", None) is resolved
-                or any(
-                    len(case) >= 3 and case[2] is resolved
-                    for case in (getattr(call, "_variant_method_cases", []) or [])
-                )
-                or any(
-                    len(case) >= 2 and case[1] is resolved
-                    for case in (getattr(call, "_type_object_static_method_cases", []) or [])
-                )
-            )
-        return getattr(call, "resolved_ctor", None) is resolved
+        return not self._sequence_protocol_method_supports_zero_cost_fast_path(method)
 
     def _call_has_runtime_kwargs_unpack(self, call: HirCall) -> bool:
         return bool(getattr(call, "_runtime_kwarg_sources", None) or getattr(call, "kw_unpack_args", None))
@@ -7864,10 +7692,16 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         if isinstance(typ, HirUnresolvedType):
             if typ.name == "slice":
                 return True
+            if self._is_list_iterator_type(typ):
+                return self._type_supports_zero_cost_fast_path(self._list_iterator_value_type(typ))
+            if self._is_set_iterator_type(typ):
+                return self._type_supports_zero_cost_fast_path(self._set_iterator_value_type(typ))
             if self._is_array_iterator_type(typ):
                 return self._type_supports_zero_cost_fast_path(self._array_iterator_value_type(typ))
             if self._is_tuple_iterator_type(typ):
                 return self._type_supports_zero_cost_fast_path(self._tuple_iterator_value_type(typ))
+            if self._is_dict_view_iterator_type(typ):
+                return self._type_supports_zero_cost_fast_path(self._dict_view_iterator_value_type(typ))
             if typ.name in getattr(self, "_classes", {}):
                 return self._class_value_storage_supports_zero_cost_fast_path(self._classes[typ.name])
             return typ.name in {
@@ -8055,10 +7889,16 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         if isinstance(typ, (HirVariantType, HirUnionType)):
             return any(self._type_contains_explicit_dynamic_exception_abi(member) for member in typ.members)
         if isinstance(typ, HirUnresolvedType):
+            if self._is_list_iterator_type(typ):
+                return self._type_contains_explicit_dynamic_exception_abi(self._list_iterator_value_type(typ))
+            if self._is_set_iterator_type(typ):
+                return self._type_contains_explicit_dynamic_exception_abi(self._set_iterator_value_type(typ))
             if self._is_array_iterator_type(typ):
                 return self._type_contains_explicit_dynamic_exception_abi(self._array_iterator_value_type(typ))
             if self._is_tuple_iterator_type(typ):
                 return self._type_contains_explicit_dynamic_exception_abi(self._tuple_iterator_value_type(typ))
+            if self._is_dict_view_iterator_type(typ):
+                return self._type_contains_explicit_dynamic_exception_abi(self._dict_view_iterator_value_type(typ))
         if isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_classes", {}):
             fields = (
                 getattr(self._classes[typ.name], "_field_types", {})
@@ -8084,13 +7924,25 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         class_name = self._class_name_from_type(typ)
         if class_name is not None:
             return self._module_global_class_initializer_is_zero_cost_safe(decl, class_name)
-        if self._type_needs_cleanup(typ):
-            if not self._type_is_top_level_callable_tuple(typ):
-                return False
+        if not self._module_global_cleanup_is_zero_cost_safe(typ):
+            return False
         initializer = getattr(decl, "initializer", None)
         if initializer is None:
             return True
         return self._module_global_initializer_is_zero_cost_safe(initializer)
+
+    def _module_global_cleanup_is_zero_cost_safe(self, typ: HirType | None) -> bool:
+        typ = self._canonical_type(typ)
+        if not self._type_needs_cleanup(typ):
+            return True
+        if self._variant_needs_cleanup(typ) or self._tuple_needs_cleanup(typ):
+            return self._type_supports_zero_cost_fast_path(
+                typ,
+                allow_top_level_dynamic_data=True,
+            )
+        if isinstance(typ, (HirListType, HirDictType, HirSetType)):
+            return self._runtime_container_signature_supports_zero_cost_fast_path(typ)
+        return False
 
     def _module_global_initializer_is_zero_cost_safe(self, initializer: HirExpression) -> bool:
         for node in self._walk_expressions(initializer):
@@ -8270,6 +8122,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         return mf
 
     def _begin_internal_module_function(self, name: str) -> MirFunction:
+        exception_lowering_mode = self._internal_module_function_exception_lowering_mode(name)
         self._saved_internal_module_state = (
             self._current_func,
             self._current_block,
@@ -8283,14 +8136,12 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         self._cleanup_vars = []
         self._by_ref_capture_names = set()
         self._current_function_origin_module = None
-        exception_lowering_mode = self._internal_module_function_exception_lowering_mode(name)
         mf = MirFunction(
             name=name,
             return_type=None,
             exception_lowering_mode=exception_lowering_mode,
         )
-        if exception_lowering_mode != ExceptionLoweringMode.ZERO_COST:
-            mf.explicit_exception_abi_reason = "module_lifecycle_boundary"
+        mf.explicit_exception_abi_reason = None
         self._configure_exception_lowering(mf)
         self._current_func = mf
         entry = mf.new_block("entry")
@@ -8300,8 +8151,14 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         return mf
 
     def _internal_module_function_exception_lowering_mode(self, name: str) -> ExceptionLoweringMode:
-        return exception_lowering_mode_for_zero_cost_support(
-            self._internal_module_function_supports_zero_cost_lifecycle(name)
+        if name not in {MODULE_INIT_FUNCTION_NAME, MODULE_FINI_FUNCTION_NAME}:
+            raise ValueError(f"Unsupported internal module lifecycle function: {name}")
+        if self._internal_module_function_supports_zero_cost_lifecycle(name):
+            return ExceptionLoweringMode.ZERO_COST
+        raise TypeError(
+            f"{name}: unsupported zero-cost module lifecycle boundary "
+            "(module_lifecycle_boundary); internal module lifecycle functions must use zero-cost exception lowering "
+            "or be rejected at the boundary"
         )
 
     def _internal_module_function_supports_zero_cost_lifecycle(self, name: str) -> bool:
@@ -8393,6 +8250,12 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 for _, _, except_body in stmt.except_clauses:
                     yield from self._walk_statements(except_body)
                 yield from self._walk_statements(stmt.finally_body)
+
+    def _walk_reachable_statements(self, body):
+        for stmt in body:
+            yield from self._walk_statements([stmt])
+            if not self._function_support_stmt_can_fallthrough(stmt):
+                break
 
     def _walk_top_level_statements(self, body):
         yield from body

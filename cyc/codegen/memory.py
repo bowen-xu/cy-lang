@@ -311,7 +311,15 @@ class MemoryCodegenMixin:
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
         if isinstance(element_type, HirVariantType):
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_variant")
-            copied = self._retain_variant_for_value_boundary(element, element_type)
+            copied = self._retain_variant_for_value_boundary(
+                element,
+                element_type,
+                callable_storage_abi=(
+                    callable_storage_abi
+                    if callable_storage_abi is not None and callable_storage_abi.kind == "variant"
+                    else None
+                ),
+            )
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
         if isinstance(element_type, HirTupleType):
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_nested")

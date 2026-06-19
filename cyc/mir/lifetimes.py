@@ -90,7 +90,6 @@ class LifetimeLoweringMixin:
             allocation_meta = dict(meta)
             allocation_meta["elem_ctor"] = None
             allocation_meta["elem_ctor_args"] = []
-            allocation_meta["elem_ctor_exception"] = None
             allocation_meta["skip_elem_ctor"] = True
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.NEW_ARRAY,
@@ -104,8 +103,6 @@ class LifetimeLoweringMixin:
             dest=var,
             rhs=MirOperand(kind="const", value=meta),
         ))
-        if meta.get("elem_ctor_exception") is not None:
-            self._emit_explicit_exception_state_check_after_call()
         return var, expr.resolved_type
 
     def _lower_placement_new_array_expr(self, expr: HirNewExpr, target_type: HirArrayType):
@@ -119,7 +116,6 @@ class LifetimeLoweringMixin:
             allocation_meta = dict(meta)
             allocation_meta["elem_ctor"] = None
             allocation_meta["elem_ctor_args"] = []
-            allocation_meta["elem_ctor_exception"] = None
             allocation_meta["skip_elem_ctor"] = True
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.PLACEMENT_ARRAY,
@@ -143,8 +139,6 @@ class LifetimeLoweringMixin:
             lhs=MirOperand(kind="var", value=place_var),
             rhs=MirOperand(kind="const", value=meta),
         ))
-        if meta.get("elem_ctor_exception") is not None:
-            self._emit_explicit_exception_state_check_after_call()
         if isinstance(placement_type, HirRefType):
             return place_var, expr.resolved_type
         result = self._current_func.new_var("placement_array")
@@ -175,21 +169,12 @@ class LifetimeLoweringMixin:
             for arg in self._complete_call_args(ctor, [], {}, skip_self=True):
                 arg_var, _ = self._lower_expr(arg)
                 ctor_args.append(arg_var)
-        ctor_exception = None
-        if ctor is not None and elem_class_name is not None:
-            ctor_exception = self._constructor_exception_meta(
-                ctor,
-                self._constructor_name(elem_class_name, ctor),
-            )
-            if ctor_exception is not None:
-                ctor_exception["owns_storage"] = owns_storage
         return {
             "array_type": target_type,
             "values": values,
             "elem_class_name": elem_class_name,
             "elem_ctor": ctor,
             "elem_ctor_args": ctor_args,
-            "elem_ctor_exception": ctor_exception,
         }
 
     def _array_default_ctors_use_zero_cost(self, meta: dict) -> bool:
@@ -407,10 +392,6 @@ class LifetimeLoweringMixin:
             )
             return var, expr.resolved_type
 
-        ctor_exception = self._constructor_exception_meta(
-            ctor,
-            self._constructor_name(class_name, ctor),
-        )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.NEW_OBJECT,
             dest=var,
@@ -418,9 +399,6 @@ class LifetimeLoweringMixin:
                 "class_name": class_name,
                 "args": lowered_args,
                 "ctor": ctor,
-                "ctor_exception": ctor_exception,
             }),
         ))
-        if ctor_exception is not None:
-            self._emit_explicit_exception_state_check_after_call()
         return var, expr.resolved_type

@@ -8,11 +8,9 @@ from cyc.mir.exception_abi import (
     EXCEPTION_STATE_FIELDS,
     ExceptionObjectSlots,
     ExceptionObjectValues,
-    exception_state_object_slots,
-    exception_state_slots,
+    LegacyExplicitStateSlots,
     exception_state_value_type,
     exception_object_value_field,
-    exception_state_value_slot,
     exception_object_values,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -61,7 +59,7 @@ class ExplicitExceptionOpsMixin:
         state_var = MirVar(name=f"%{name}", type=exception_state_value_type())
         self._current_func.locals.append(state_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=state_var))
-        slots = exception_state_slots(name, abi_arg=state_var)
+        slots = LegacyExplicitStateSlots.for_prefix(name, abi_arg=state_var)
         self._bind_exception_state_field_slots(state_var, slots)
         self._store_inactive_exception_state(
             slots,
@@ -134,28 +132,43 @@ class ExplicitExceptionOpsMixin:
         source,
         name: str,
     ) -> ExceptionObjectValues:
-        return self._load_exception_object_values(exception_state_object_slots(source), name)
+        return self._load_exception_object_values(self._exception_state_object_slots(source), name)
 
     def _load_exception_state_flag(self, source, name: str) -> MirVar:
         return self._load_int64(source.flag, name)
 
     def _load_exception_state_type_id(self, source, name: str) -> MirVar:
-        return self._load_int64(exception_state_value_slot(source, "type_id"), name)
+        return self._load_int64(self._exception_state_value_slot(source, "type_id"), name)
 
     def _load_exception_state_message(self, source, name: str) -> MirVar:
-        return self._load_str(exception_state_value_slot(source, "message"), name)
+        return self._load_str(self._exception_state_value_slot(source, "message"), name)
 
     def _load_exception_state_payload(self, source, name: str) -> MirVar:
-        return self._load_payload(exception_state_value_slot(source, "payload"), name)
+        return self._load_payload(self._exception_state_value_slot(source, "payload"), name)
 
     def _exception_state_object_value(self, source) -> MirVar:
-        return exception_state_object_slots(source).object
+        return self._exception_state_object_slots(source).object
 
     def _exception_state_payload_class_name(self, source) -> str | None:
         return getattr(source, "payload_class_name", None)
 
-    def _exception_state_object_slots(self, source):
-        return exception_state_object_slots(source)
+    def _exception_state_object_slots(self, source) -> ExceptionObjectSlots:
+        return ExceptionObjectSlots(
+            object=source.object,
+            type_id=source.type_id,
+            message=source.message,
+            payload=source.payload,
+            payload_class_name=source.payload_class_name,
+        )
+
+    def _exception_state_value_slot(self, source, field_name: str) -> MirVar:
+        if field_name == "type_id":
+            return source.type_id
+        if field_name == "message":
+            return source.message
+        if field_name == "payload":
+            return source.payload
+        raise KeyError(f"Unknown exception state value field {field_name}")
 
     def _exception_state_propagates_to_caller(self, source) -> bool:
         return bool(getattr(source, "propagates_to_caller", False))
@@ -245,7 +258,7 @@ class ExplicitExceptionOpsMixin:
     ) -> None:
         self._store_int64(target.flag, 1, flag_name)
         self._store_active_exception_object(
-            exception_state_object_slots(target),
+            self._exception_state_object_slots(target),
             values,
             type_name=type_name,
             message_name=message_name,
@@ -286,7 +299,7 @@ class ExplicitExceptionOpsMixin:
     ) -> None:
         self._store_int64(target.flag, 0, flag_name)
         self._store_inactive_exception_object(
-            exception_state_object_slots(target),
+            self._exception_state_object_slots(target),
             type_name=type_name,
             message_name=message_name,
         )

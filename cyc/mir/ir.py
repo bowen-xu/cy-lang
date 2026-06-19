@@ -124,6 +124,7 @@ class MirVar:
     type: Any = None  # LLVM type (filled during codegen)
     type_hint: str | None = None  # Class name for struct types
     callable_abi: str | None = None  # "clean" for zero-cost callable values; None keeps legacy ABI
+    legacy_callable_boundary: bool = False  # True only for callable values known to require legacy storage
     callable_storage_abi: Any = None  # recursive clean callable storage ABI metadata
     list_elem_callable_abi: str | None = None  # "clean" when list[callable] elements use clean callable layout
     list_elem_list_elem_callable_abi: str | None = None  # "clean" when list[list[callable]] inner elements use clean callable layout
@@ -149,6 +150,12 @@ class MirVar:
     tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None  # per-element list[callable] ABI metadata for tuple storage
     tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None  # per-element dict[..., callable] ABI metadata for tuple storage
     tuple_elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None  # per-element ref[callable]/cref[callable] inner ABI metadata for tuple storage
+    ref_inner_callable_abi: str | None = None  # "clean" when ref[callable]/cref[callable] points at clean callable storage
+    ref_inner_callable_storage_abi: Any = None  # recursive clean callable storage ABI metadata for ref/cref inner storage
+    ref_inner_tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # ref[tuple[callable]] inner tuple ABI metadata
+    ref_inner_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None  # ref[tuple[list[callable]]] inner tuple-list ABI metadata
+    ref_inner_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None  # ref[tuple[tuple[callable]]] inner tuple-tuple ABI metadata
+    ref_inner_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None  # ref[tuple[dict[..., callable]]] inner tuple-dict ABI metadata
     vref_abi: str | None = None  # "clean" when vref dynamic dispatch may use clean slots
     vref_actual_type: Any = None
 
@@ -193,8 +200,9 @@ class MirFunction:
     return_ref_inner_callable_abi: str | None = None
     return_ref_inner_callable_storage_abi: Any = None
     return_ref_inner_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
+    return_ref_inner_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None
     return_ref_inner_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None
-    uses_explicit_exception_state_abi: bool = False
+    return_ref_inner_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None
     exception_lowering_mode: Any = None
     explicit_exception_abi_reason: str | None = None
     personality: str | None = None
@@ -281,3 +289,4 @@ class MirModule:
     global_vars: list[MirGlobalVar] = field(default_factory=list)
     type_object_static_witness_tables: list[MirTypeObjectStaticWitnessTable] = field(default_factory=list)
     type_object_constructor_tables: list[MirTypeObjectConstructorTable] = field(default_factory=list)
+    legacy_callable_storage_target_names: tuple[str, ...] = ()

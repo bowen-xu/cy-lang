@@ -233,6 +233,9 @@ def _legacy_ref_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict[s
     fields: dict[str, object] = {}
     if direct is not None:
         fields[f"{prefix}_callable_abi"] = direct
+    if abi is not None and abi.kind == "tuple":
+        for key, value in _legacy_tuple_fields(abi, prefix=f"{prefix}_tuple_elem").items():
+            fields[key] = value
     return fields
 
 

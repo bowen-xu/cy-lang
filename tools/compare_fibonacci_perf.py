@@ -135,6 +135,7 @@ def inline_primitive_o0_body_summary(ir: str, symbols: frozenset[str] | None = N
         raise RuntimeError("Inline primitive registry is empty")
 
     used: set[str] = set()
+    invoked: set[str] = set()
     declared: set[str] = set()
     definitions: dict[str, str] = {}
     for line in ir.splitlines():
@@ -143,6 +144,8 @@ def inline_primitive_o0_body_summary(ir: str, symbols: frozenset[str] | None = N
             symbol = matched_llvm_global_name(call_match)
             if symbol in symbols:
                 used.add(symbol)
+                if re.search(r"\binvoke\b", line):
+                    invoked.add(symbol)
         define_match = LLVM_DEFINE_REF_RE.search(line)
         if define_match:
             symbol = matched_llvm_global_name(define_match, quoted_group=2, unquoted_group=3)
@@ -156,6 +159,10 @@ def inline_primitive_o0_body_summary(ir: str, symbols: frozenset[str] | None = N
 
     if not used:
         raise RuntimeError("Fibonacci O0 IR did not call any inline primitive")
+    if invoked:
+        preview = ", ".join(sorted(invoked)[:8])
+        more = "" if len(invoked) <= 8 else f", ... ({len(invoked)} total)"
+        raise RuntimeError(f"Inline primitive O0 call used invoke instead of direct call: {preview}{more}")
     if declared:
         preview = ", ".join(sorted(declared)[:8])
         more = "" if len(declared) <= 8 else f", ... ({len(declared)} total)"
@@ -167,20 +174,22 @@ def inline_primitive_o0_body_summary(ir: str, symbols: frozenset[str] | None = N
         more = "" if len(missing_defs) <= 8 else f", ... ({len(missing_defs)} total)"
         raise RuntimeError(f"Inline primitive O0 call lacks a definition: {preview}{more}")
 
+    required_attrs = ("internal", "alwaysinline", "nounwind", "readnone")
     bad_defs = sorted(
         symbol
         for symbol in used
-        if not re.search(r"\binternal\b", definitions[symbol])
-        or not re.search(r"\balwaysinline\b", definitions[symbol])
+        if any(not re.search(rf"\b{attr}\b", definitions[symbol]) for attr in required_attrs)
     )
     if bad_defs:
         preview = ", ".join(bad_defs[:8])
         more = "" if len(bad_defs) <= 8 else f", ... ({len(bad_defs)} total)"
-        raise RuntimeError(f"Inline primitive O0 definition is not internal alwaysinline: {preview}{more}")
+        raise RuntimeError(f"Inline primitive O0 definition is missing required attrs {required_attrs}: {preview}{more}")
 
     return {
         "inline_body_module": True,
         "inline_primitive_symbol_count": len(symbols),
+        "used_inline_primitive_no_invoke": True,
+        "used_inline_primitive_required_attrs": True,
         "used_inline_primitive_symbol_count": len(used),
         "used_inline_primitive_symbols": sorted(used),
     }

@@ -84,20 +84,17 @@ class InlineBuiltinCodegenMixin:
             lhs, rhs = fn.args
             lhs.name = "lhs"
             rhs.name = "rhs"
-            lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
-            result = self._builder.fadd(lhs, rhs, name="result") if self._is_float(lhs) else self._emit_inline_integer_arithmetic("add", lhs, rhs, grounded)
+            result = self._emit_inline_add_sub_mul(opcode, lhs, rhs, ret_type, grounded)
         elif opcode == "sub":
             lhs, rhs = fn.args
             lhs.name = "lhs"
             rhs.name = "rhs"
-            lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
-            result = self._builder.fsub(lhs, rhs, name="result") if self._is_float(lhs) else self._emit_inline_integer_arithmetic("sub", lhs, rhs, grounded)
+            result = self._emit_inline_add_sub_mul(opcode, lhs, rhs, ret_type, grounded)
         elif opcode == "mul":
             lhs, rhs = fn.args
             lhs.name = "lhs"
             rhs.name = "rhs"
-            lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
-            result = self._builder.fmul(lhs, rhs, name="result") if self._is_float(lhs) else self._emit_inline_integer_arithmetic("mul", lhs, rhs, grounded)
+            result = self._emit_inline_add_sub_mul(opcode, lhs, rhs, ret_type, grounded)
         elif opcode == "mod":
             lhs, rhs = fn.args
             lhs.name = "lhs"
@@ -111,25 +108,12 @@ class InlineBuiltinCodegenMixin:
             lhs, rhs = fn.args
             lhs.name = "lhs"
             rhs.name = "rhs"
-            lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
-            if opcode == "and":
-                result = self._builder.and_(lhs, rhs, name="result")
-            elif opcode == "or":
-                result = self._builder.or_(lhs, rhs, name="result")
-            else:
-                result = self._builder.xor(lhs, rhs, name="result")
+            result = self._emit_inline_bitwise(opcode, lhs, rhs, ret_type, grounded)
         elif opcode in {"shl", "shr"}:
             lhs, rhs = fn.args
             lhs.name = "lhs"
             rhs.name = "rhs"
-            lhs = self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0], grounded.return_type)
-            rhs = self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1], grounded.return_type)
-            if opcode == "shl":
-                result = self._builder.shl(lhs, rhs, name="result")
-            elif self._inline_type_is_unsigned(grounded.return_type):
-                result = self._builder.lshr(lhs, rhs, name="result")
-            else:
-                result = self._builder.ashr(lhs, rhs, name="result")
+            result = self._emit_inline_shift(opcode, lhs, rhs, ret_type, grounded)
         elif opcode in _COMPARE_PREDICATES:
             lhs, rhs = fn.args
             lhs.name = "lhs"
@@ -149,6 +133,24 @@ class InlineBuiltinCodegenMixin:
     def _emit_inline_invert(self, operand: ll.Value) -> ll.Value:
         return self._builder.xor(operand, ll.Constant(operand.type, -1), name="result")
 
+    def _emit_inline_add_sub_mul(
+        self,
+        opcode: str,
+        lhs: ll.Value,
+        rhs: ll.Value,
+        ret_type: ll.Type,
+        grounded: GroundedFunction,
+    ) -> ll.Value:
+        lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
+        if self._is_float(lhs):
+            if opcode == "add":
+                return self._builder.fadd(lhs, rhs, name="result")
+            if opcode == "sub":
+                return self._builder.fsub(lhs, rhs, name="result")
+            if opcode == "mul":
+                return self._builder.fmul(lhs, rhs, name="result")
+        return self._emit_inline_integer_arithmetic(opcode, lhs, rhs, grounded)
+
     def _emit_inline_integer_arithmetic(
         self,
         opcode: str,
@@ -165,6 +167,41 @@ class InlineBuiltinCodegenMixin:
         else:
             raise NotImplementedError(f"Unsupported integer arithmetic opcode: {opcode}")
         return result
+
+    def _emit_inline_bitwise(
+        self,
+        opcode: str,
+        lhs: ll.Value,
+        rhs: ll.Value,
+        ret_type: ll.Type,
+        grounded: GroundedFunction,
+    ) -> ll.Value:
+        lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
+        if opcode == "and":
+            return self._builder.and_(lhs, rhs, name="result")
+        if opcode == "or":
+            return self._builder.or_(lhs, rhs, name="result")
+        if opcode == "xor":
+            return self._builder.xor(lhs, rhs, name="result")
+        raise NotImplementedError(f"Unsupported bitwise inline opcode: {opcode}")
+
+    def _emit_inline_shift(
+        self,
+        opcode: str,
+        lhs: ll.Value,
+        rhs: ll.Value,
+        ret_type: ll.Type,
+        grounded: GroundedFunction,
+    ) -> ll.Value:
+        lhs = self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0], grounded.return_type)
+        rhs = self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1], grounded.return_type)
+        if opcode == "shl":
+            return self._builder.shl(lhs, rhs, name="result")
+        if opcode == "shr" and self._inline_type_is_unsigned(grounded.return_type):
+            return self._builder.lshr(lhs, rhs, name="result")
+        if opcode == "shr":
+            return self._builder.ashr(lhs, rhs, name="result")
+        raise NotImplementedError(f"Unsupported shift inline opcode: {opcode}")
 
     def _coerce_inline_arithmetic_operands(
         self,

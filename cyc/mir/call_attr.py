@@ -65,48 +65,13 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
         self._mark_attr_call_callable_return_abi(v, expr.resolved_func)
-        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
-            expr.resolved_func,
-            callee_name,
-            lowered_args,
-        )
-        if legacy_bridge_state is not None:
-            self._emit_call_with_zero_cost_legacy_bridge(
-                callee=MirOperand(kind='const', value=callee_name),
-                args=lowered_args,
-                dest=v,
-                return_type=expr.resolved_type,
-                state=legacy_bridge_state,
-            )
-            return v, expr.resolved_type
-        explicit_clean_bridge_state = getattr(
-            self,
-            "_prepare_explicit_state_clean_call_bridge",
-            lambda _func: None,
-        )(expr.resolved_func)
-        if explicit_clean_bridge_state is not None:
-            self._emit_call_with_explicit_state_clean_bridge(
-                callee=MirOperand(kind='const', value=callee_name),
-                args=lowered_args,
-                dest=v,
-                return_type=expr.resolved_type,
-                state=explicit_clean_bridge_state,
-            )
-            return v, expr.resolved_type
-        uses_explicit_exception_state = self._append_exception_abi_args_for_call(
-            expr.resolved_func,
-            callee_name,
-            lowered_args,
-        )
-        emitted_invoke = self._emit_call_or_invoke(
+        self._emit_call_or_invoke(
             callee=MirOperand(kind='const', value=callee_name),
             args=lowered_args,
             dest=v,
             return_type=expr.resolved_type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(expr.resolved_func, uses_explicit_exception_state),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(expr.resolved_func),
         )
-        if uses_explicit_exception_state and not emitted_invoke:
-            self._emit_explicit_exception_state_check_after_call()
         return v, expr.resolved_type
 
     def _lower_class_staticmethod_call(self, expr: HirCall):
@@ -141,48 +106,13 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
         self._mark_attr_call_callable_return_abi(v, resolved_method)
-        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
-            resolved_method,
-            mangled,
-            lowered_args,
-        )
-        if legacy_bridge_state is not None:
-            self._emit_call_with_zero_cost_legacy_bridge(
-                callee=MirOperand(kind="const", value=mangled),
-                args=lowered_args,
-                dest=v,
-                return_type=expr.resolved_type,
-                state=legacy_bridge_state,
-            )
-            return v, expr.resolved_type
-        explicit_clean_bridge_state = getattr(
-            self,
-            "_prepare_explicit_state_clean_call_bridge",
-            lambda _func: None,
-        )(resolved_method)
-        if explicit_clean_bridge_state is not None:
-            self._emit_call_with_explicit_state_clean_bridge(
-                callee=MirOperand(kind="const", value=mangled),
-                args=lowered_args,
-                dest=v,
-                return_type=expr.resolved_type,
-                state=explicit_clean_bridge_state,
-            )
-            return v, expr.resolved_type
-        uses_explicit_exception_state = self._append_exception_abi_args_for_call(
-            resolved_method,
-            mangled,
-            lowered_args,
-        )
-        emitted_invoke = self._emit_call_or_invoke(
+        self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
             dest=v,
             return_type=expr.resolved_type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_method, uses_explicit_exception_state),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_method),
         )
-        if uses_explicit_exception_state and not emitted_invoke:
-            self._emit_explicit_exception_state_check_after_call()
         return v, expr.resolved_type
 
     def _lower_vref_method_call(self, expr: HirCall, obj, method_name: str):
@@ -191,14 +121,11 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
         if resolved_method is None:
             raise NotImplementedError(f"unresolved vref method call: {method_name}")
         vref_call_can_use_clean_abi = self._vref_dynamic_call_can_use_clean_abi(expr)
-        current_uses_explicit_abi = self._current_function_uses_explicit_exception_state_abi()
-        clean_vref_call = vref_call_can_use_clean_abi and not current_uses_explicit_abi
-        explicit_clean_vref_bridge = (
+        clean_vref_call = (
             vref_call_can_use_clean_abi
-            and current_uses_explicit_abi
-            and self._exc_state is not None
+            and self._current_function_can_use_clean_dynamic_dispatch()
         )
-        use_clean_vref_slot = clean_vref_call or explicit_clean_vref_bridge
+        use_clean_vref_slot = clean_vref_call
         if use_clean_vref_slot:
             obj_var.vref_abi = "clean"
         method_args = self._complete_call_args(resolved_method, list(expr.args), expr.kwargs, skip_self=True)
@@ -215,6 +142,11 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
             load_class_value_args=True,
         )
         uses_explicit_exception_state = self._exc_state is not None and not use_clean_vref_slot
+        if not use_clean_vref_slot and not uses_explicit_exception_state:
+            name = getattr(resolved_method, "source_name", None) or getattr(resolved_method, "name", None) or method_name
+            raise TypeError(
+                f"{name}: unsupported legacy vref dynamic call without explicit exception state"
+            )
         if use_clean_vref_slot:
             lowered_args = self._materialize_owned_attr_call_args(
                 lowered_args,
@@ -234,12 +166,29 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
             meta["exception_state"] = self._exc_state
         v = self._current_func.new_var("vcall")
         v.type = expr.resolved_type
+        result_type = self._canonical_type(expr.resolved_type)
+        if clean_vref_call:
+            self._mark_callable_result_storage_abi(
+                v,
+                result_type,
+                returns_clean_callable=isinstance(result_type, HirFuncType),
+                returns_clean_list=isinstance(result_type, HirListType),
+                returns_clean_dict=isinstance(result_type, HirDictType),
+                returns_clean_set=isinstance(result_type, HirSetType),
+                returns_clean_tuple=isinstance(result_type, HirTupleType),
+            )
+        else:
+            self._mark_callable_result_storage_abi_from_function(
+                v,
+                result_type,
+                resolved_method,
+            )
         active_unwind_label = self._active_zero_cost_call_unwind_label() if clean_vref_call else None
         cleanup_unwind_label = None
         if active_unwind_label is None and self._clean_vref_call_may_unwind_for_function_cleanup(clean_vref_call):
             cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)
         clean_invoke_unwind_label = active_unwind_label or cleanup_unwind_label
-        if clean_invoke_unwind_label is not None or explicit_clean_vref_bridge:
+        if clean_invoke_unwind_label is not None:
             raw_obj = self._current_func.new_var("vref_obj")
             raw_obj.type = HirUrefType()
             self._current_block.instructions.append(MirInstr(
@@ -260,15 +209,6 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
                     "vref_abi": "clean",
                 }),
             ))
-            if explicit_clean_vref_bridge:
-                self._emit_call_with_explicit_state_clean_bridge(
-                    callee=MirOperand(kind='var', value=fn_var),
-                    args=[raw_obj, *lowered_args],
-                    dest=v,
-                    return_type=expr.resolved_type,
-                    state=self._exc_state,
-                )
-                return v, expr.resolved_type
             self._emit_zero_cost_invoke_call(
                 callee=MirOperand(kind='var', value=fn_var),
                 args=[raw_obj, *lowered_args],
@@ -505,48 +445,13 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
         self._mark_attr_call_callable_return_abi(v, resolved_method)
-        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
-            resolved_method,
-            mangled,
-            lowered_args,
-        )
-        if legacy_bridge_state is not None:
-            self._emit_call_with_zero_cost_legacy_bridge(
-                callee=MirOperand(kind='const', value=mangled),
-                args=lowered_args,
-                dest=v,
-                return_type=expr.resolved_type,
-                state=legacy_bridge_state,
-            )
-            return v, expr.resolved_type
-        explicit_clean_bridge_state = getattr(
-            self,
-            "_prepare_explicit_state_clean_call_bridge",
-            lambda _func: None,
-        )(resolved_method)
-        if explicit_clean_bridge_state is not None:
-            self._emit_call_with_explicit_state_clean_bridge(
-                callee=MirOperand(kind='const', value=mangled),
-                args=lowered_args,
-                dest=v,
-                return_type=expr.resolved_type,
-                state=explicit_clean_bridge_state,
-            )
-            return v, expr.resolved_type
-        uses_explicit_exception_state = self._append_exception_abi_args_for_call(
-            resolved_method,
-            mangled,
-            lowered_args,
-        )
-        emitted_invoke = self._emit_call_or_invoke(
+        self._emit_call_or_invoke(
             callee=MirOperand(kind='const', value=mangled),
             args=lowered_args,
             dest=v,
             return_type=expr.resolved_type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_method, uses_explicit_exception_state),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_method),
         )
-        if uses_explicit_exception_state and not emitted_invoke:
-            self._emit_explicit_exception_state_check_after_call()
         return v, expr.resolved_type
 
     def _owner_class_name_for_resolved_method(self, receiver_cls_name: str, method: HirFunction | None) -> str | None:

@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import llvmlite.ir as ll
-from llvmlite.ir.instructions import CatchClause
 
-from cyc.eh_abi import EH_PERSONALITY_SYMBOL
 from cyc.codegen.callable_storage_meta import child_callable_storage_abi, with_legacy_callable_storage_fields
 from cyc.codegen.unicode_grapheme_data import (
     EXTENDED_PICTOGRAPHIC_RANGES,
@@ -73,10 +71,6 @@ class CallCodegenMixin:
 
         if func_name == "_closure_value":
             self._emit_closure_value(instr, args_raw)
-            return True
-
-        if func_name == "_clean_callable_to_legacy_callable":
-            self._emit_clean_callable_to_legacy_callable_intrinsic(instr, args_raw)
             return True
 
         if instr.lhs.kind == "var":
@@ -578,13 +572,12 @@ class CallCodegenMixin:
                 target_hir_type = mir_func.params[idx].type
             if isinstance(arg, MirVar):
                 value = self._get_operand(MirOperand(kind="var", value=arg))
-                if self._call_arg_needs_legacy_to_clean_callable_adapter(arg, target_type):
-                    value = self._emit_legacy_callable_to_clean_callable_value(
-                        value,
-                        arg.type,
-                        f"{arg.name.strip('%')}_arg",
+                if self._call_arg_mixes_legacy_callable_value_with_clean_param(arg, target_type):
+                    raise TypeError(
+                        "legacy callable value cannot be passed to a clean callable parameter; "
+                        "migrate the callable storage to clean ABI or reject this boundary during lowering"
                     )
-                elif isinstance(getattr(arg, "type", None), HirFuncType):
+                if isinstance(getattr(arg, "type", None), HirFuncType):
                     if bool(getattr(arg, "_callable_env_owned", False)):
                         arg._callable_env_moved = True
                     else:
@@ -628,7 +621,7 @@ class CallCodegenMixin:
             elif isinstance(getattr(instr.dest, "type", None), HirTupleType):
                 instr.dest._tuple_env_owned = True
 
-    def _call_arg_needs_legacy_to_clean_callable_adapter(self, arg: MirVar, target_type: ll.Type | None) -> bool:
+    def _call_arg_mixes_legacy_callable_value_with_clean_param(self, arg: MirVar, target_type: ll.Type | None) -> bool:
         hir_type = getattr(arg, "type", None)
         if target_type is None or not isinstance(hir_type, HirFuncType):
             return False
@@ -744,34 +737,18 @@ class CallCodegenMixin:
             if param_idx < len(real_fn.function_type.args):
                 arg = self._coerce_value_to_type(arg, real_fn.function_type.args[param_idx])
             real_args.append(arg)
-        bridge_exception_slots = None
-        legacy_state_for_clean_target = None
         if not clean and len(real_fn.function_type.args) == len(real_args) - 1:
-            legacy_state_for_clean_target = real_args.pop()
-        if clean and len(real_fn.function_type.args) == len(real_args) + 1:
-            exception_state, bridge_exception_slots = self._alloc_local_exception_state(
-                f"{thunk_name}_exc_state",
-                state_type=real_fn.function_type.args[-1].pointee,
+            raise TypeError(
+                f"legacy callable thunk {thunk_name} cannot target clean exception ABI function {fn_name}"
             )
-            real_args.append(exception_state)
+        if clean and len(real_fn.function_type.args) == len(real_args) + 1:
+            raise TypeError(
+                f"clean callable thunk {thunk_name} cannot target legacy explicit exception ABI function {fn_name}"
+            )
         elif len(real_fn.function_type.args) != len(real_args):
             raise TypeError(f"Cannot build callable thunk for {fn_name}: incompatible function ABI")
 
-        if legacy_state_for_clean_target is not None:
-            self._emit_callable_legacy_thunk_clean_target_bridge(
-                thunk,
-                thunk_name,
-                real_fn,
-                real_args,
-                legacy_state_for_clean_target,
-                thunk_type,
-            )
-            self._builder = saved_builder
-            return thunk
-
         result = self._builder.call(real_fn, real_args)
-        if bridge_exception_slots is not None:
-            self._emit_callable_clean_thunk_bridge_exception_check(bridge_exception_slots)
         if isinstance(thunk_type.return_type, ll.VoidType):
             self._builder.ret_void()
         else:
@@ -833,46 +810,6 @@ class CallCodegenMixin:
                 return index
         return None
 
-    def _emit_callable_legacy_thunk_clean_target_bridge(
-        self,
-        thunk: ll.Function,
-        thunk_name: str,
-        real_fn: ll.Function,
-        real_args: list[ll.Value],
-        legacy_exception_state: ll.Value,
-        thunk_type: ll.FunctionType,
-    ) -> None:
-        self._register_extra_personality_function(thunk_name, EH_PERSONALITY_SYMBOL)
-        normal_block = thunk.append_basic_block("callable_legacy_bridge_ok")
-        unwind_block = thunk.append_basic_block("callable_legacy_bridge_landing")
-        result_name = "" if isinstance(real_fn.function_type.return_type, ll.VoidType) else "callable_legacy_bridge_result"
-        result = self._builder.invoke(real_fn, real_args, normal_block, unwind_block, name=result_name)
-
-        self._builder = ll.IRBuilder(normal_block)
-        if isinstance(thunk_type.return_type, ll.VoidType):
-            self._builder.ret_void()
-        else:
-            self._builder.ret(self._coerce_value_to_type(result, thunk_type.return_type))
-
-        self._builder = ll.IRBuilder(unwind_block)
-        landing = self._builder.landingpad(
-            self._landingpad_type,
-            name="callable_legacy_bridge_lp",
-            cleanup=True,
-        )
-        landing.add_clause(CatchClause(ll.Constant(ll.PointerType(self._int8), None)))
-        caught = self._emit_begin_catch(landing, name="callable_legacy_bridge_caught")
-        self._store_caught_exception_to_exception_state(
-            legacy_exception_state,
-            caught,
-            name="callable_legacy_bridge",
-        )
-        self._emit_end_catch()
-        if isinstance(thunk_type.return_type, ll.VoidType):
-            self._builder.ret_void()
-        else:
-            self._builder.ret(self._zero_llvm_constant(thunk_type.return_type))
-
     def _zero_llvm_constant(self, typ: ll.Type) -> ll.Constant:
         if isinstance(typ, (ll.LiteralStructType, ll.ArrayType)):
             return ll.Constant(typ, None)
@@ -881,30 +818,6 @@ class CallCodegenMixin:
         if isinstance(typ, (ll.FloatType, ll.DoubleType)):
             return ll.Constant(typ, 0.0)
         return ll.Constant(typ, 0)
-
-    def _emit_callable_clean_thunk_bridge_exception_check(self, slots: dict[str, ll.Value]) -> None:
-        flag = self._builder.load(slots["flag"], name="callable_bridge_exc_flag")
-        has_exception = self._builder.icmp_unsigned(
-            "!=",
-            flag,
-            ll.Constant(flag.type, 0),
-            name="callable_bridge_has_exception",
-        )
-        current_block = self._builder.block
-        function = current_block.function
-        throw_block = function.append_basic_block("callable_bridge_throw")
-        normal_block = function.append_basic_block("callable_bridge_ok")
-        self._builder.cbranch(has_exception, throw_block, normal_block)
-
-        self._builder = ll.IRBuilder(throw_block)
-        exception_object = self._builder.bitcast(
-            slots["object"],
-            ll.PointerType(self._int8),
-            name="callable_bridge_exception_object",
-        )
-        self._emit_throw(exception_object)
-
-        self._builder = ll.IRBuilder(normal_block)
 
     def _closure_capture_call_arg(
         self,

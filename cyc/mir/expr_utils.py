@@ -13,6 +13,7 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 _CALLABLE_STORAGE_METADATA_FIELDS = (
     "callable_storage_abi",
     "callable_abi",
+    "legacy_callable_boundary",
     "list_elem_callable_abi",
     "list_elem_list_elem_callable_abi",
     "list_elem_tuple_elem_callable_abis",
@@ -51,7 +52,9 @@ _CALLABLE_STORAGE_METADATA_FIELDS = (
     "ref_inner_callable_abi",
     "ref_inner_callable_storage_abi",
     "ref_inner_tuple_elem_callable_abis",
+    "ref_inner_tuple_elem_list_elem_callable_abis",
     "ref_inner_tuple_elem_tuple_elem_callable_abis",
+    "ref_inner_tuple_elem_dict_value_callable_abis",
 )
 
 
@@ -167,17 +170,11 @@ class ExpressionHelperMixin:
         ref_storage_abi = self._callable_storage_abi_for_clean_signature(result_type.inner)
         if ref_storage_abi is None:
             return
-        projected = legacy_callable_storage_fields_for_abi(ref_storage_abi)
-        ref_callable_abi = projected.get("callable_abi")
-        tuple_elem_abis = projected.get("tuple_elem_callable_abis")
-        tuple_elem_tuple_abis = projected.get("tuple_elem_tuple_elem_callable_abis")
+        projected = legacy_callable_storage_fields_for_abi(
+            self._callable_storage_abi_for_clean_signature(result_type)
+        )
         result.ref_inner_callable_storage_abi = ref_storage_abi
-        if ref_callable_abi is not None:
-            result.ref_inner_callable_abi = ref_callable_abi
-        if tuple_elem_abis is not None:
-            result.ref_inner_tuple_elem_callable_abis = tuple_elem_abis
-        if tuple_elem_tuple_abis is not None:
-            result.ref_inner_tuple_elem_tuple_elem_callable_abis = tuple_elem_tuple_abis
+        self._apply_projected_callable_storage_metadata(result, result_type, projected)
 
     def _mark_clean_callable_list_storage_abi(self, result: MirVar, list_type: HirListType) -> None:
         self._mark_clean_callable_storage_abi(result, list_type)
@@ -217,12 +214,10 @@ class ExpressionHelperMixin:
         if callable_storage_abi is None:
             return
         result.ref_inner_callable_storage_abi = callable_storage_abi
-        projected = legacy_callable_storage_fields_for_abi(callable_storage_abi)
-        if isinstance(inner_type, HirFuncType):
-            result.ref_inner_callable_abi = projected.get("callable_abi")
-        elif isinstance(inner_type, HirTupleType):
-            result.ref_inner_tuple_elem_callable_abis = projected.get("tuple_elem_callable_abis")
-            result.ref_inner_tuple_elem_tuple_elem_callable_abis = projected.get("tuple_elem_tuple_elem_callable_abis")
+        projected = legacy_callable_storage_fields_for_abi(
+            self._callable_storage_abi_for_clean_signature(ref_type)
+        )
+        self._apply_projected_callable_storage_metadata(result, ref_type, projected)
 
     def _apply_ref_inner_callable_storage_abi(self, target: MirVar, target_type: HirType | None, ref_var: MirVar) -> None:
         callable_storage_abi = getattr(ref_var, "ref_inner_callable_storage_abi", None)
@@ -274,7 +269,7 @@ class ExpressionHelperMixin:
             if value is not None:
                 setattr(target, field, value)
 
-    def _adapt_clean_callable_to_legacy_slot_if_needed(
+    def _reject_clean_callable_to_legacy_slot_if_needed(
         self,
         alloc: MirVar,
         value: MirVar,
@@ -295,16 +290,10 @@ class ExpressionHelperMixin:
         value.callable_abi = "clean"
         if not force_legacy_slot:
             return value
-        legacy_value = self._current_func.new_var("callable_legacy_adapter")
-        legacy_value.type = alloc_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL,
-            dest=legacy_value,
-            lhs=MirOperand(kind="const", value="_clean_callable_to_legacy_callable"),
-            rhs=MirOperand(kind="const", value=[value]),
-        ))
-        legacy_value._callable_env_owned = True
-        return legacy_value
+        raise NotImplementedError(
+            "clean callable value cannot be written into legacy callable storage; "
+            "migrate the storage to clean callable ABI or reject this boundary before MIR lowering"
+        )
 
     def _has_registered_cleanup_owner(self, var_name: str) -> bool:
         return any(name == var_name for _kind, name, _metadata in getattr(self, "_cleanup_vars", []))
@@ -519,6 +508,34 @@ class ExpressionHelperMixin:
             and metadata.get("ref_inner_callable_abi") is not None
         ):
             target.ref_inner_callable_abi = metadata.get("ref_inner_callable_abi")
+        if (
+            isinstance(target_type, (HirRefType, HirCrefType))
+            and isinstance(self._canonical_type(target_type.inner), HirTupleType)
+        ):
+            if metadata.get("ref_inner_tuple_elem_callable_abis") is not None:
+                target.ref_inner_tuple_elem_callable_abis = metadata.get("ref_inner_tuple_elem_callable_abis")
+            if metadata.get("ref_inner_tuple_elem_list_elem_callable_abis") is not None:
+                target.ref_inner_tuple_elem_list_elem_callable_abis = metadata.get(
+                    "ref_inner_tuple_elem_list_elem_callable_abis"
+                )
+            if metadata.get("ref_inner_tuple_elem_tuple_elem_callable_abis") is not None:
+                target.ref_inner_tuple_elem_tuple_elem_callable_abis = metadata.get(
+                    "ref_inner_tuple_elem_tuple_elem_callable_abis"
+                )
+            if metadata.get("ref_inner_tuple_elem_dict_value_callable_abis") is not None:
+                target.ref_inner_tuple_elem_dict_value_callable_abis = metadata.get(
+                    "ref_inner_tuple_elem_dict_value_callable_abis"
+                )
+        target_storage_abi = getattr(target, "callable_storage_abi", None)
+        if (
+            isinstance(target_type, (HirRefType, HirCrefType))
+            and target_storage_abi is not None
+            and getattr(target_storage_abi, "kind", None) == "ref"
+            and bool(getattr(target_storage_abi, "children", ()))
+        ):
+            inner_storage_abi = target_storage_abi.children[0]
+            if inner_storage_abi is not None:
+                target.ref_inner_callable_storage_abi = inner_storage_abi
         elem_callable_abi = metadata.get("elem_callable_abi")
         if isinstance(target_type, HirSetType):
             elem_callable_abi = None

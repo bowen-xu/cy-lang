@@ -9,31 +9,38 @@ import unittest
 from pathlib import Path
 
 from tools.audit_exception_abi_residuals import (
+    CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS,
     CyFileExceptionAbiAudit,
     IrLegacyMarkerFunction,
+    LegacyCallableAdapterInventoryHit,
     LegacyApiUsageHit,
     MirExceptionAbiFunction,
+    REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS,
     ResidualHit,
     category_counts,
     cy_file_exception_abi_batch_summary_dict,
     format_cy_file_exception_abi_batch_summary,
     format_ir_legacy_exception_marker_summary,
+    format_legacy_callable_adapter_inventory,
     format_legacy_api_usage_violations,
     format_mir_exception_abi_summary,
+    legacy_exception_abi_boundary_policy_summary_dict,
     format_residual_details,
     format_residual_summary,
     ir_legacy_exception_marker_counts,
     ir_legacy_exception_marker_functions,
+    legacy_callable_adapter_inventory_summary_dict,
     legacy_api_usage_summary_dict,
     mir_exception_abi_functions,
     parse_source_residual_budget,
     residual_summary_dict,
     scan_exception_abi_residuals,
     scan_legacy_exception_abi_api_usage,
+    scan_remaining_legacy_callable_adapter_inventory,
     source_residual_budget_violations,
     uncategorized_residuals,
 )
-from cyc.mir.exception_abi import ExceptionLoweringMode
+from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS, ExceptionLoweringMode
 from cyc.mir.ir import MirFunction, MirModule
 
 
@@ -51,7 +58,6 @@ MAX_RESIDUALS_BY_CATEGORY = {
     "exception_state_ops": 0,
     "iterator_local_state": 0,
     "codegen_legacy_layout_boundary": 0,
-    "diagnostic_metadata": 0,
     "transitional_docstring": 0,
 }
 MAX_TOTAL_RESIDUALS = sum(MAX_RESIDUALS_BY_CATEGORY.values())
@@ -128,6 +134,103 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
 
         self.assertEqual(violations, [])
 
+    def test_legacy_exception_abi_api_usage_rejects_removed_api_reintroduction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source_dir = root / "cyc" / "mir"
+            source_dir.mkdir(parents=True)
+            (source_dir / "bad.py").write_text(
+                textwrap.dedent(
+                    """
+                    from cyc.mir.exception_abi import exception_state_slots
+                    from cyc.mir.exception_abi import hir_function_allows_explicit_exception_state_abi
+
+                    def _call_site_should_use_explicit_exception_abi(self, func, name):
+                        return False
+
+                    def uses_scattered_eligibility(func):
+                        return hir_function_allows_explicit_exception_state_abi(func)
+
+                    def _collect_legacy_callable_exception_abi_function_names(self, module):
+                        self._legacy_callable_exception_abi_function_names = set()
+                        return getattr(self, "_legacy_callable_exception_abi_function_names")
+
+                    def _function_exception_lowering_mode(self, func):
+                        return "ZERO_COST"
+
+                    def _call_arg_needs_legacy_to_clean_callable_adapter(self, arg, target_type):
+                        return False
+
+                    def _set_explicit_exception_state_abi_marker(self, mir_func, hir_func, mode):
+                        mir_func.uses_explicit_exception_state_abi = True
+
+                    def uses_old_callable_bridge_metadata(legacy_callable_bridge):
+                        self.legacy_callable_bridge = legacy_callable_bridge
+                        return getattr(self, "legacy_callable_bridge")
+
+                    def _emit_vref_legacy_wrapper_clean_target_bridge(self):
+                        legacy_state_for_clean_target = "vref_legacy_bridge_ok"
+                        return legacy_state_for_clean_target
+
+                    def _emit_vref_clean_wrapper_bridge_exception_check(self):
+                        bridge_exception_slots = "vref_bridge_exc_flag"
+                        return bridge_exception_slots
+
+                    def _emit_legacy_callable_to_clean_callable_value(self):
+                        legacy_callable_adapter_exc_flag = "__cy_legacy_callable_clean_adapter_"
+                        return legacy_callable_adapter_exc_flag
+
+                    def _legacy_callable_clean_adapter_fn(self):
+                        return "_legacy_callable_adapter_env_type"
+                    """
+                ),
+                encoding="utf-8",
+            )
+
+            violations = scan_legacy_exception_abi_api_usage(root)
+
+        by_api_usage = {(hit.api, hit.usage) for hit in violations}
+        self.assertIn(("exception_state_slots", "import"), by_api_usage)
+        self.assertIn(("hir_function_allows_explicit_exception_state_abi", "centralized_import"), by_api_usage)
+        self.assertIn(("hir_function_allows_explicit_exception_state_abi", "centralized_name"), by_api_usage)
+        self.assertIn(("_call_site_should_use_explicit_exception_abi", "function_def"), by_api_usage)
+        self.assertIn(("_collect_legacy_callable_exception_abi_function_names", "function_def"), by_api_usage)
+        self.assertIn(("_function_exception_lowering_mode", "function_def"), by_api_usage)
+        self.assertIn(("_call_arg_needs_legacy_to_clean_callable_adapter", "function_def"), by_api_usage)
+        self.assertIn(("_set_explicit_exception_state_abi_marker", "function_def"), by_api_usage)
+        self.assertIn(("legacy_callable_bridge", "argument"), by_api_usage)
+        self.assertIn(("legacy_callable_bridge", "attribute"), by_api_usage)
+        self.assertIn(("legacy_callable_bridge", "string"), by_api_usage)
+        self.assertIn(("_emit_vref_legacy_wrapper_clean_target_bridge", "function_def"), by_api_usage)
+        self.assertIn(("legacy_state_for_clean_target", "name"), by_api_usage)
+        self.assertIn(("vref_legacy_bridge_ok", "string"), by_api_usage)
+        self.assertIn(("_emit_vref_clean_wrapper_bridge_exception_check", "function_def"), by_api_usage)
+        self.assertIn(("bridge_exception_slots", "name"), by_api_usage)
+        self.assertIn(("vref_bridge_exc_flag", "string"), by_api_usage)
+        self.assertIn(("_emit_legacy_callable_to_clean_callable_value", "function_def"), by_api_usage)
+        self.assertIn(("legacy_callable_adapter_exc_flag", "name"), by_api_usage)
+        self.assertIn(("__cy_legacy_callable_clean_adapter_", "string"), by_api_usage)
+        self.assertIn(("_legacy_callable_clean_adapter_fn", "function_def"), by_api_usage)
+        self.assertIn(("_legacy_callable_adapter_env_type", "string"), by_api_usage)
+        self.assertIn(("_legacy_callable_exception_abi_function_names", "attribute"), by_api_usage)
+        self.assertIn(("_legacy_callable_exception_abi_function_names", "string"), by_api_usage)
+        self.assertTrue(
+            all(
+                hit.allowed_paths == ()
+                for hit in violations
+                if hit.api not in CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
+            )
+        )
+        eligibility_hits = [
+            hit
+            for hit in violations
+            if hit.api == "hir_function_allows_explicit_exception_state_abi"
+        ]
+        self.assertTrue(eligibility_hits)
+        self.assertTrue(
+            all("cyc/mir/exception_context.py" in hit.allowed_paths for hit in eligibility_hits)
+        )
+
     def test_legacy_api_usage_summary_dict_reports_violations(self):
         data = legacy_api_usage_summary_dict(
             [
@@ -135,17 +238,102 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
                     path="cyc/mir/example.py",
                     line=12,
                     column=5,
-                    api="append_exception_state_args",
+                    api="hidden_exception_param_vars",
                     usage="import",
-                    allowed_paths=("cyc/mir/exception_bridges.py",),
+                    allowed_paths=("cyc/mir/functions.py",),
                 )
             ]
         )
 
         self.assertEqual(data["total"], 1)
-        self.assertEqual(data["by_api"], {"append_exception_state_args": 1})
+        self.assertEqual(data["by_api"], {"hidden_exception_param_vars": 1})
+        self.assertIn("hidden_exception_param_vars", data["removed_imports"])
+        self.assertIn("_call_site_should_use_explicit_exception_abi", data["removed_function_defs"])
+        self.assertIn("_legacy_callable_exception_abi_function_names", data["removed_internal_symbols"])
+        self.assertIn("_function_exception_lowering_mode", data["removed_internal_symbols"])
+        self.assertIn("_lower_explicit_state_try", data["removed_internal_symbols"])
+        self.assertIn("_call_arg_needs_legacy_to_clean_callable_adapter", data["removed_internal_symbols"])
+        self.assertIn("_set_explicit_exception_state_abi_marker", data["removed_internal_symbols"])
+        self.assertIn("_emit_vref_legacy_wrapper_clean_target_bridge", data["removed_internal_symbols"])
+        self.assertIn("_emit_vref_clean_wrapper_bridge_exception_check", data["removed_internal_symbols"])
+        self.assertIn("_emit_vref_clean_wrapper_legacy_actual_exception_check", data["removed_internal_symbols"])
+        self.assertIn("_emit_vref_legacy_slot_clean_target_adapter", data["removed_internal_symbols"])
+        self.assertIn("_vref_wrapper", data["removed_internal_symbols"])
+        self.assertIn("legacy_callable_bridge", data["removed_internal_symbols"])
+        self.assertIn("vref_legacy_bridge_ok", data["removed_internal_symbols"])
+        self.assertIn("vref_bridge_exc_flag", data["removed_internal_symbols"])
+        self.assertIn("vref_legacy_actual_adapter_exc_flag", data["removed_internal_symbols"])
+        self.assertIn("vref_legacy_slot_adapter_ok", data["removed_internal_symbols"])
+        self.assertIn("_emit_legacy_callable_to_clean_callable_value", data["removed_internal_symbols"])
+        self.assertIn("_legacy_callable_clean_adapter_fn", data["removed_internal_symbols"])
+        self.assertIn("__cy_legacy_callable_clean_adapter_", data["removed_internal_symbols"])
+        self.assertIn("legacy_callable_adapter_exc_flag", data["removed_internal_symbols"])
+        self.assertIn("_adapt_clean_callable_to_legacy_slot_if_needed", data["removed_internal_symbols"])
+        self.assertIn("_emit_clean_callable_to_legacy_callable_intrinsic", data["removed_internal_symbols"])
+        self.assertIn("_clean_callable_legacy_adapter_fn", data["removed_internal_symbols"])
+        self.assertIn("__cy_clean_callable_legacy_adapter_", data["removed_internal_symbols"])
+        self.assertEqual(
+            data["centralized_eligibility_apis"],
+            sorted(CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS),
+        )
         self.assertEqual(data["violations"][0]["path"], "cyc/mir/example.py")
-        self.assertEqual(data["violations"][0]["allowed_paths"], ["cyc/mir/exception_bridges.py"])
+        self.assertEqual(data["violations"][0]["allowed_paths"], ["cyc/mir/functions.py"])
+
+    def test_remaining_legacy_callable_adapter_inventory_is_empty_after_boundary_removal(self):
+        root = Path(__file__).resolve().parents[2]
+
+        hits = scan_remaining_legacy_callable_adapter_inventory(root)
+        data = legacy_callable_adapter_inventory_summary_dict(hits)
+
+        self.assertEqual(data["total"], 0)
+        self.assertEqual(data["allowed_symbols"], sorted(REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS))
+        self.assertEqual(data["by_symbol"], {})
+        self.assertEqual(data["paths"], [])
+
+    def test_legacy_callable_adapter_inventory_summary_dict_reports_hits(self):
+        data = legacy_callable_adapter_inventory_summary_dict(
+            [
+                LegacyCallableAdapterInventoryHit(
+                    path="cyc/codegen/example.py",
+                    line=12,
+                    column=5,
+                    symbol="_emit_legacy_callable_to_clean_callable_value",
+                    text="self._emit_legacy_callable_to_clean_callable_value(value, ty, name)",
+                )
+            ]
+        )
+
+        self.assertEqual(data["total"], 1)
+        self.assertEqual(data["by_symbol"], {"_emit_legacy_callable_to_clean_callable_value": 1})
+        self.assertEqual(data["paths"], ["cyc/codegen/example.py"])
+        self.assertEqual(data["allowed_symbols"], [])
+        self.assertEqual(data["hits"][0]["path"], "cyc/codegen/example.py")
+
+    def test_format_legacy_callable_adapter_inventory_reports_total(self):
+        formatted = format_legacy_callable_adapter_inventory(
+            [
+                LegacyCallableAdapterInventoryHit(
+                    path="cyc/codegen/example.py",
+                    line=12,
+                    column=5,
+                    symbol="_legacy_callable_clean_adapter_fn",
+                    text="def _legacy_callable_clean_adapter_fn(self):",
+                )
+            ]
+        )
+
+        self.assertIn("Remaining legacy callable adapter inventory:", formatted)
+        self.assertIn("_legacy_callable_clean_adapter_fn: 1", formatted)
+        self.assertIn("Total: 1", formatted)
+
+    def test_legacy_exception_abi_boundary_policy_summary_reports_allowed_reasons(self):
+        data = legacy_exception_abi_boundary_policy_summary_dict()
+
+        self.assertEqual(
+            data["allowed_reasons"],
+            sorted(ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS),
+        )
+        self.assertEqual(data["allowed_reasons"], [])
 
     def test_format_legacy_api_usage_violations(self):
         formatted = format_legacy_api_usage_violations(
@@ -260,13 +448,11 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
                 MirFunction(
                     name="legacy",
                     exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
-                    uses_explicit_exception_state_abi=True,
                     explicit_exception_abi_reason="unsupported_param_type:f",
                 ),
                 MirFunction(
                     name="local_state_main",
                     exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
-                    uses_explicit_exception_state_abi=False,
                 ),
             ],
         )
@@ -278,7 +464,7 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertIn("- zero_cost: 1", summary)
         self.assertIn("- explicit_state: 2", summary)
         self.assertIn("- legacy: explicit_state (hidden-state-param, reason=unsupported_param_type:f)", summary)
-        self.assertIn("- local_state_main: explicit_state", summary)
+        self.assertIn("- local_state_main: explicit_state (hidden-state-param)", summary)
 
     def test_ir_legacy_exception_marker_inventory_reports_bridge_residuals(self):
         ir = """
@@ -350,6 +536,7 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
                         counts=Counter({"call_exc_flag": 1}),
                     ),
                 ),
+                legacy_callable_storage_targets=("legacy_target",),
             ),
             CyFileExceptionAbiAudit(
                 path=root / "bad.cy",
@@ -362,8 +549,9 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
 
         summary = format_cy_file_exception_abi_batch_summary(audits, root=root)
 
-        self.assertIn("- clean.cy: clean (functions=2, explicit=0, markers=0)", summary)
-        self.assertIn("- legacy.cy: legacy (functions=3, explicit=1, markers=1)", summary)
+        self.assertIn("- clean.cy: clean (functions=2, explicit=0, markers=0, legacy_callable_targets=0)", summary)
+        self.assertIn("- legacy.cy: legacy (functions=3, explicit=1, markers=1, legacy_callable_targets=1)", summary)
+        self.assertIn("  legacy-callable-target: legacy_target", summary)
         self.assertIn(
             "  explicit: legacy: explicit_state hidden-state-param reason=unsupported_body_or_dynamic_abi_boundary",
             summary,
@@ -371,13 +559,16 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertIn("  marker: legacy: call_exc_flag=1", summary)
         self.assertIn("- bad.cy: error: Type error", summary)
         self.assertIn(
-            "Totals: files=3, explicit_files=1, marker_files=1, error_files=1, explicit_functions=1, marker_hits=1",
+            "Totals: files=3, explicit_files=1, marker_files=1, error_files=1, "
+            "explicit_functions=1, marker_hits=1, legacy_callable_storage_targets=1",
             summary,
         )
         self.assertIn("Explicit-state fallback reasons:", summary)
         self.assertIn("- unsupported_body_or_dynamic_abi_boundary: 1", summary)
         self.assertIn("Legacy marker counts:", summary)
         self.assertIn("- call_exc_flag: 1", summary)
+        self.assertIn("Legacy callable storage targets:", summary)
+        self.assertIn("- legacy_target: 1", summary)
 
     def test_cy_file_batch_summary_can_omit_per_file_details(self):
         root = Path("/repo")
@@ -406,6 +597,7 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
                         counts=Counter({"call_exc_flag": 1}),
                     ),
                 ),
+                legacy_callable_storage_targets=("legacy_target",),
             ),
         ]
 
@@ -414,13 +606,16 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertNotIn("clean.cy", summary)
         self.assertNotIn("legacy.cy", summary)
         self.assertIn(
-            "Totals: files=2, explicit_files=1, marker_files=1, error_files=0, explicit_functions=1, marker_hits=1",
+            "Totals: files=2, explicit_files=1, marker_files=1, error_files=0, "
+            "explicit_functions=1, marker_hits=1, legacy_callable_storage_targets=1",
             summary,
         )
         self.assertIn("Explicit-state fallback reasons:", summary)
         self.assertIn("- unsupported_body_or_dynamic_abi_boundary: 1", summary)
         self.assertIn("Legacy marker counts:", summary)
         self.assertIn("- call_exc_flag: 1", summary)
+        self.assertIn("Legacy callable storage targets:", summary)
+        self.assertIn("- legacy_target: 1", summary)
 
     def test_cy_file_batch_summary_dict_reports_gate_totals(self):
         root = Path("/repo")
@@ -449,6 +644,7 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
                         counts=Counter({"call_exc_flag": 1}),
                     ),
                 ),
+                legacy_callable_storage_targets=("legacy_target",),
             ),
         ]
 
@@ -457,9 +653,12 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertEqual(data["totals"]["files"], 2)
         self.assertEqual(data["totals"]["explicit_files"], 1)
         self.assertEqual(data["totals"]["marker_files"], 1)
+        self.assertEqual(data["totals"]["legacy_callable_storage_targets"], 1)
         self.assertEqual(data["explicit_fallback_reasons"]["unsupported_body_or_dynamic_abi_boundary"], 1)
         self.assertEqual(data["legacy_marker_counts"]["call_exc_flag"], 1)
+        self.assertEqual(data["legacy_callable_storage_target_counts"]["legacy_target"], 1)
         self.assertEqual(data["files"][0]["status"], "clean")
+        self.assertEqual(data["files"][1]["legacy_callable_storage_targets"], ["legacy_target"])
         self.assertEqual(data["files"][1]["status"], "legacy")
         self.assertEqual(data["files"][1]["explicit_functions"][0]["name"], "legacy")
 
@@ -680,29 +879,27 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
 
         self.assertEqual(leaked, [])
 
-    def test_explicit_state_arg_append_is_bridge_scoped(self):
+    def test_legacy_exception_state_arg_append_public_helper_is_removed(self):
         root = Path(__file__).resolve().parents[2]
-        allowed = {
-            "cyc/mir/exception_abi.py",
-            "cyc/mir/exception_bridges.py",
-        }
         leaked = []
         for path in (root / "cyc" / "mir").rglob("*.py"):
             rel = path.relative_to(root).as_posix()
-            if rel in allowed:
-                continue
             text = path.read_text(encoding="utf-8")
             if "append_exception_state_args" in text:
                 leaked.append(rel)
 
         self.assertEqual(leaked, [])
 
-    def test_explicit_state_metadata_query_is_policy_scoped(self):
+    def test_exception_abi_public_migration_helpers_are_removed(self):
         root = Path(__file__).resolve().parents[2]
-        allowed = {
-            "cyc/mir/exception_context.py",
-            "cyc/mir/functions.py",
-            "cyc/profiler.py",
+        removed_names = {
+            "exception_state_slots",
+            "exception_lowering_mode_for_zero_cost_support",
+            "function_requires_explicit_exception_state_fallback",
+            "hidden_exception_param_vars",
+            "legacy_exception_state_arg_slots",
+            "set_explicit_exception_state_abi_marker",
+            "uses_explicit_exception_state_abi",
         }
         leaked = []
         for path in (root / "cyc").rglob("*.py"):
@@ -713,27 +910,47 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
                     continue
                 if node.module != "cyc.mir.exception_abi":
                     continue
-                if any(alias.name == "uses_explicit_exception_state_abi" for alias in node.names):
-                    if rel not in allowed:
-                        leaked.append(rel)
+                imported_removed = sorted(alias.name for alias in node.names if alias.name in removed_names)
+                if imported_removed:
+                    leaked.append(f"{rel}:{','.join(imported_removed)}")
 
         self.assertEqual(leaked, [])
 
-    def test_call_site_explicit_state_policy_is_context_scoped(self):
+    def test_call_site_legacy_exception_policy_helper_is_removed(self):
         root = Path(__file__).resolve().parents[2]
         leaked = []
         for path in (root / "cyc").rglob("*.py"):
             rel = path.relative_to(root).as_posix()
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
-                if isinstance(node, ast.FunctionDef) and node.name == "_call_site_should_use_explicit_exception_abi":
+                if isinstance(node, ast.FunctionDef) and node.name == "_call_site_uses_legacy_exception_abi":
+                    leaked.append(rel)
+                if isinstance(node, ast.Call):
+                    func = node.func
+                    if isinstance(func, ast.Attribute) and func.attr == "_call_site_uses_legacy_exception_abi":
+                        leaked.append(rel)
+
+        self.assertEqual(sorted(set(leaked)), [])
+
+    def test_call_site_clean_value_param_policy_is_context_scoped(self):
+        root = Path(__file__).resolve().parents[2]
+        leaked = []
+        for path in (root / "cyc").rglob("*.py"):
+            rel = path.relative_to(root).as_posix()
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.FunctionDef) and node.name == "_call_site_uses_clean_value_param_abi":
                     if rel != "cyc/mir/exception_context.py":
                         leaked.append(rel)
 
         self.assertEqual(leaked, [])
 
-    def test_function_explicit_state_fallback_policy_is_context_scoped(self):
+    def test_function_exception_boundary_policy_helpers_are_context_scoped(self):
         root = Path(__file__).resolve().parents[2]
+        policy_names = {
+            "_function_is_unsupported_exception_abi_boundary",
+            "_current_function_can_use_clean_dynamic_dispatch",
+        }
         leaked = []
         for path in (root / "cyc").rglob("*.py"):
             rel = path.relative_to(root).as_posix()
@@ -741,10 +958,10 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
             for node in ast.walk(tree):
                 if (
                     isinstance(node, ast.FunctionDef)
-                    and node.name == "_function_requires_explicit_exception_state_fallback"
+                    and node.name in policy_names
                     and rel != "cyc/mir/exception_context.py"
                 ):
-                    leaked.append(rel)
+                    leaked.append((rel, node.name))
 
         self.assertEqual(leaked, [])
 
@@ -763,20 +980,124 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
 
         self.assertEqual(leaked, [])
 
-    def test_mixed_abi_bridge_keeps_exception_state_opaque(self):
+    def test_mixed_abi_bridge_mixin_is_removed(self):
         root = Path(__file__).resolve().parents[2]
-        path = root / "cyc" / "mir" / "exception_bridges.py"
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        leaked = []
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.ImportFrom):
-                continue
-            if node.module != "cyc.mir.exception_abi":
-                continue
-            if any(alias.name == "LegacyExplicitStateSlots" for alias in node.names):
-                leaked.append("cyc/mir/exception_bridges.py")
+        self.assertFalse((root / "cyc" / "mir" / "exception_bridges.py").exists())
 
-        self.assertEqual(leaked, [])
+    def test_explicit_state_clean_bridge_helpers_are_removed(self):
+        root = Path(__file__).resolve().parents[2]
+        names = {
+            "ExceptionBridgeLoweringMixin",
+            "_append_legacy_exception_state_arg",
+            "_prepare_explicit_state_clean_call_bridge",
+            "_emit_call_with_explicit_state_clean_bridge",
+            "_iterator_next_needs_explicit_state_clean_bridge",
+            "_emit_explicit_state_clean_iterator_next",
+            "_new_clean_bridge_landing",
+            "_emit_clean_bridge_landing_to_state",
+            "_append_exception_abi_args_for_call",
+            "_should_use_exception_abi_for_call",
+            "_constructor_exception_meta",
+            "_append_constructor_exception_args",
+            "_emit_array_ctor_exception_edge",
+            "ctor_exception",
+            "elem_ctor_exception",
+            "_local_exception_state_args",
+            "vref_exc_state",
+            "entry_exc_state",
+            "_emit_callable_legacy_thunk_clean_target_bridge",
+        }
+        leaked = []
+        for path in (root / "cyc").rglob("*.py"):
+            rel = path.relative_to(root).as_posix()
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ClassDef) and node.name in names:
+                    leaked.append(rel)
+                if isinstance(node, ast.FunctionDef) and node.name in names:
+                    leaked.append(rel)
+                if isinstance(node, ast.ImportFrom) and node.module == "cyc.mir.exception_bridges":
+                    leaked.append(rel)
+                if isinstance(node, ast.Call):
+                    func = node.func
+                    if isinstance(func, ast.Attribute) and func.attr in names:
+                        leaked.append(rel)
+                if isinstance(node, ast.Attribute) and node.attr in names:
+                    leaked.append(rel)
+                if isinstance(node, ast.Constant) and node.value in names:
+                    leaked.append(rel)
+
+        self.assertEqual(sorted(set(leaked)), [])
+
+    def test_direct_legacy_call_bridge_prepare_helper_is_removed(self):
+        root = Path(__file__).resolve().parents[2]
+        leaked = []
+        for path in (root / "cyc" / "mir").rglob("*.py"):
+            rel = path.relative_to(root).as_posix()
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.FunctionDef) and node.name == "_prepare_zero_cost_legacy_call_bridge":
+                    leaked.append(rel)
+                if isinstance(node, ast.Call):
+                    func = node.func
+                    if isinstance(func, ast.Attribute) and func.attr == "_prepare_zero_cost_legacy_call_bridge":
+                        leaked.append(rel)
+
+        self.assertEqual(sorted(set(leaked)), [])
+
+    def test_generic_zero_cost_legacy_call_bridge_names_are_removed(self):
+        root = Path(__file__).resolve().parents[2]
+        removed_names = {
+            "_emit_call_with_zero_cost_legacy_bridge",
+            "_emit_zero_cost_legacy_call_exception_bridge",
+            "_static_function_can_use_zero_cost_legacy_bridge",
+            "_static_call_can_use_zero_cost_legacy_bridge",
+        }
+        leaked = []
+        for path in (root / "cyc" / "mir").rglob("*.py"):
+            rel = path.relative_to(root).as_posix()
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.FunctionDef) and node.name in removed_names:
+                    leaked.append(rel)
+                if isinstance(node, ast.Call):
+                    func = node.func
+                    if isinstance(func, ast.Attribute) and func.attr in removed_names:
+                        leaked.append(rel)
+
+        self.assertEqual(sorted(set(leaked)), [])
+
+    def test_runtime_callable_legacy_bridge_helpers_are_removed(self):
+        root = Path(__file__).resolve().parents[2]
+        removed_names = {
+            "_prepare_zero_cost_runtime_callable_legacy_bridge",
+            "_emit_runtime_callable_with_zero_cost_legacy_bridge",
+            "_emit_zero_cost_runtime_callable_exception_bridge",
+        }
+        leaked = []
+        for path in (root / "cyc" / "mir").rglob("*.py"):
+            rel = path.relative_to(root).as_posix()
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.FunctionDef) and node.name in removed_names:
+                    leaked.append(rel)
+                if isinstance(node, ast.Call):
+                    func = node.func
+                    if isinstance(func, ast.Attribute) and func.attr in removed_names:
+                        leaked.append(rel)
+
+        self.assertEqual(sorted(set(leaked)), [])
+
+    def test_legacy_callable_bridge_metadata_name_is_removed(self):
+        root = Path(__file__).resolve().parents[2]
+        leaked = []
+        for path in (root / "cyc" / "mir").rglob("*.py"):
+            rel = path.relative_to(root).as_posix()
+            text = path.read_text(encoding="utf-8")
+            if "legacy_callable_bridge" in text:
+                leaked.append(rel)
+
+        self.assertEqual(sorted(set(leaked)), [])
 
     def test_exception_lowering_uses_state_ops_for_state_layout_reads(self):
         root = Path(__file__).resolve().parents[2]

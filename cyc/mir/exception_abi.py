@@ -20,6 +20,7 @@ EXCEPTION_STATE_TYPE_NAME = "LegacyExplicitState"
 EXCEPTION_OBJECT_TYPE_NAME = "ExceptionObject"
 EXCEPTION_RECORD_TYPE_NAME = "ExceptionRecord"
 EXCLUDED_METHOD_NAMES = {"__del__"}
+ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS = frozenset()
 
 
 class ExceptionLoweringMode(Enum):
@@ -85,6 +86,32 @@ class LegacyExplicitStateSlots:
     abi_arg: MirVar | None = None
     propagates_to_caller: bool = False
     payload_class_name: str | None = None
+
+    @classmethod
+    def for_prefix(
+        cls,
+        prefix: str,
+        *,
+        abi_arg: MirVar | None = None,
+        propagates_to_caller: bool = False,
+    ) -> "LegacyExplicitStateSlots":
+        state_slots = {
+            field.name: MirVar(name=f"%{prefix}_{_exception_state_slot_suffix(field.name)}", type=field.type)
+            for field in EXCEPTION_STATE_FIELDS
+        }
+        object_slots = {
+            field.name: MirVar(name=f"%{prefix}_{_exception_state_slot_suffix(field.name)}", type=field.type)
+            for field in EXCEPTION_OBJECT_FIELDS
+        }
+        return cls(
+            flag=state_slots["flag"],
+            object=state_slots["object"],
+            type_id=object_slots["type_id"],
+            message=object_slots["message"],
+            payload=object_slots["payload"],
+            abi_arg=abi_arg,
+            propagates_to_caller=propagates_to_caller,
+        )
 
     def field_slots(self) -> list[MirVar]:
         return [self.flag, self.object]
@@ -225,16 +252,6 @@ def exception_state_slot(slots: dict[str, object], field_name: str):
     return slots.get(field_name)
 
 
-def exception_state_object_slots(state: LegacyExplicitStateSlots) -> ExceptionObjectSlots:
-    return ExceptionObjectSlots(
-        object=state.object,
-        type_id=state.type_id,
-        message=state.message,
-        payload=state.payload,
-        payload_class_name=state.payload_class_name,
-    )
-
-
 def exception_object_slot(slots: ExceptionObjectSlots, field_name: str) -> MirVar | None:
     if field_name == "object":
         return slots.object
@@ -247,13 +264,6 @@ def exception_object_slot(slots: ExceptionObjectSlots, field_name: str) -> MirVa
     if field_name == "payload":
         return slots.payload
     return None
-
-
-def exception_state_value_slot(state: LegacyExplicitStateSlots, field_name: str) -> MirVar:
-    slot = exception_object_slot(exception_state_object_slots(state), field_name)
-    if slot is None or field_name == "object":
-        raise KeyError(f"Unknown exception state value field {field_name}")
-    return slot
 
 
 def exception_object_field(field_name: str) -> ExceptionAbiField | None:
@@ -339,49 +349,8 @@ def exception_object_slots(prefix: str | MirVar, *, payload_class_name: str | No
     )
 
 
-def exception_state_slots(
-    prefix: str,
-    *,
-    abi_arg: MirVar | None = None,
-    propagates_to_caller: bool = False,
-) -> LegacyExplicitStateSlots:
-    state_slots = {
-        field.name: MirVar(name=f"%{prefix}_{_exception_state_slot_suffix(field.name)}", type=field.type)
-        for field in EXCEPTION_STATE_FIELDS
-    }
-    object_slots = {
-        field.name: MirVar(name=f"%{prefix}_{_exception_state_slot_suffix(field.name)}", type=field.type)
-        for field in EXCEPTION_OBJECT_FIELDS
-    }
-    return LegacyExplicitStateSlots(
-        flag=state_slots["flag"],
-        object=state_slots["object"],
-        type_id=object_slots["type_id"],
-        message=object_slots["message"],
-        payload=object_slots["payload"],
-        abi_arg=abi_arg,
-        propagates_to_caller=propagates_to_caller,
-    )
-
-
 def exception_state_param_type() -> HirRefType:
     return HirRefType(exception_state_value_type())
-
-
-def hidden_exception_param_vars() -> HiddenLegacyExplicitStateParam:
-    param = MirVar(name=f"%{EXC_STATE_PARAM}", type=exception_state_param_type())
-    return HiddenLegacyExplicitStateParam(
-        param=param,
-        slots=exception_state_slots(
-            EXC_STATE_PARAM,
-            abi_arg=param,
-            propagates_to_caller=True,
-        ),
-    )
-
-
-def append_hidden_exception_params(params: list[MirVar], hidden: HiddenLegacyExplicitStateParam) -> None:
-    params.append(hidden.param)
 
 
 def method_public_name(func: HirFunction) -> str:
@@ -400,37 +369,6 @@ def hir_function_allows_explicit_exception_state_abi(func: HirFunction) -> bool:
     return True
 
 
-def function_requires_explicit_exception_state_fallback(
-    func,
-    supports_zero_cost,
-) -> bool:
-    return (
-        isinstance(func, HirFunction)
-        and hir_function_allows_explicit_exception_state_abi(func)
-        and not supports_zero_cost(func)
-    )
-
-
-def exception_lowering_mode_for_zero_cost_support(supports_zero_cost: bool) -> ExceptionLoweringMode:
-    return ExceptionLoweringMode.ZERO_COST if supports_zero_cost else ExceptionLoweringMode.LEGACY_STATE
-
-
-def function_exception_lowering_mode(
-    func,
-    supports_zero_cost,
-    *,
-    lowered_name: str | None = None,
-    forced_explicit_names: set[str] | frozenset[str] | None = None,
-) -> ExceptionLoweringMode:
-    """Choose the exception lowering mode through the centralized ABI policy."""
-    forced_explicit_names = forced_explicit_names or frozenset()
-    if lowered_name is not None and lowered_name in forced_explicit_names:
-        return ExceptionLoweringMode.LEGACY_STATE
-    return exception_lowering_mode_for_zero_cost_support(
-        isinstance(func, HirFunction) and supports_zero_cost(func)
-    )
-
-
 def hir_method_allows_explicit_exception_state_abi(func: HirFunction) -> bool:
     return method_public_name(func) not in EXCLUDED_METHOD_NAMES
 
@@ -446,43 +384,3 @@ def hir_function_uses_explicit_exception_abi_for_mode(
     if is_method:
         return hir_method_allows_explicit_exception_state_abi(func)
     return hir_function_allows_explicit_exception_state_abi(func)
-
-
-def set_explicit_exception_state_abi_marker(
-    mir_func,
-    hir_func: HirFunction,
-    mode: ExceptionLoweringMode,
-    *,
-    is_method: bool,
-) -> None:
-    """Set the migration-period explicit-state ABI marker on a MIR function."""
-
-    mir_func.uses_explicit_exception_state_abi = hir_function_uses_explicit_exception_abi_for_mode(
-        hir_func,
-        mode,
-        is_method=is_method,
-    )
-
-
-def uses_explicit_exception_state_abi(func) -> bool:
-    mode = getattr(func, "exception_lowering_mode", DEFAULT_EXCEPTION_LOWERING_MODE)
-    if mode is None:
-        mode = DEFAULT_EXCEPTION_LOWERING_MODE
-    return mode == ExceptionLoweringMode.LEGACY_STATE and bool(getattr(func, "uses_explicit_exception_state_abi", False))
-
-
-def append_exception_state_args(args: list[MirVar], state: LegacyExplicitStateSlots | None) -> bool:
-    if state is None:
-        return False
-    state_args = state.as_arg_list()
-    if len(args) >= len(state_args) and args[-len(state_args):] == state_args:
-        return False
-    args.extend(state_args)
-    return True
-
-
-def legacy_exception_state_arg_slots(state) -> list[MirVar] | None:
-    """Return MIR argument slots for the migration-period explicit state, if present."""
-    if not isinstance(state, LegacyExplicitStateSlots):
-        return None
-    return state.as_arg_list()

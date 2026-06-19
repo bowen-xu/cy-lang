@@ -30,7 +30,7 @@ class VariableLoweringMixin:
                         )
                     else:
                         val, _ = self._lower_expr(decl.initializer)
-                    val = self._adapt_clean_callable_to_legacy_slot_if_needed(
+                    val = self._reject_clean_callable_to_legacy_slot_if_needed(
                         alloc,
                         val,
                         decl.initializer,
@@ -108,6 +108,8 @@ class VariableLoweringMixin:
             and self._callable_decl_has_later_legacy_redefinition(decl)
         )
         if isinstance(self._canonical_type(decl_type), HirFuncType):
+            if force_legacy_callable_storage or self._expr_is_legacy_callable_boundary_source(decl.initializer):
+                alloc_var.legacy_callable_boundary = True
             initializer_target = getattr(decl.initializer, "resolved_def", None) if decl.initializer is not None else None
             if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(initializer_target):
                 alloc_var.callable_abi = "clean"
@@ -169,7 +171,7 @@ class VariableLoweringMixin:
                 and not force_legacy_callable_storage
             ):
                 alloc_var.callable_abi = "clean"
-            val = self._adapt_clean_callable_to_legacy_slot_if_needed(
+            val = self._reject_clean_callable_to_legacy_slot_if_needed(
                 alloc_var,
                 val,
                 decl.initializer,
@@ -198,28 +200,43 @@ class VariableLoweringMixin:
     ) -> bool:
         if getattr(decl, "_is_redefinition", False):
             return False
+        return self._callable_name_has_later_legacy_assignment(
+            decl.name,
+            current_func=current_func,
+            start_after=decl,
+            redefinition_only=True,
+        )
+
+    def _callable_name_has_later_legacy_assignment(
+        self,
+        name: str,
+        *,
+        current_func: HirFunction | None = None,
+        start_after=None,
+        redefinition_only: bool = False,
+    ) -> bool:
         current_func = current_func or getattr(self, "_current_hir_func", None)
         if not isinstance(current_func, HirFunction):
             return False
-        seen_decl = False
+        seen_start = start_after is None
         for stmt in self._walk_statements(getattr(current_func, "body", [])):
-            if stmt is decl:
-                seen_decl = True
+            if stmt is start_after:
+                seen_start = True
                 continue
-            if not seen_decl:
+            if not seen_start:
                 continue
             if (
                 isinstance(stmt, HirVarDecl)
-                and getattr(stmt, "_is_redefinition", False)
-                and stmt.name == decl.name
-                and self._expr_is_legacy_callable_bridge_source(stmt.initializer)
+                and (not redefinition_only or getattr(stmt, "_is_redefinition", False))
+                and stmt.name == name
+                and self._expr_is_legacy_callable_boundary_source(stmt.initializer)
             ):
                 return True
             if (
                 isinstance(stmt, HirAssign)
                 and isinstance(stmt.target, HirNameRef)
-                and stmt.target.name == decl.name
-                and self._expr_is_legacy_callable_bridge_source(stmt.value)
+                and stmt.target.name == name
+                and self._expr_is_legacy_callable_boundary_source(stmt.value)
             ):
                 return True
         return False
@@ -229,25 +246,11 @@ class VariableLoweringMixin:
         param: HirParam,
         current_func: HirFunction | None = None,
     ) -> bool:
-        current_func = current_func or getattr(self, "_current_hir_func", None)
-        if not isinstance(current_func, HirFunction):
-            return False
-        for stmt in self._walk_statements(getattr(current_func, "body", [])):
-            if (
-                isinstance(stmt, HirVarDecl)
-                and getattr(stmt, "_is_redefinition", False)
-                and stmt.name == param.name
-                and self._expr_is_legacy_callable_bridge_source(stmt.initializer)
-            ):
-                return True
-            if (
-                isinstance(stmt, HirAssign)
-                and isinstance(stmt.target, HirNameRef)
-                and stmt.target.name == param.name
-                and self._expr_is_legacy_callable_bridge_source(stmt.value)
-            ):
-                return True
-        return False
+        return self._callable_name_has_later_legacy_assignment(
+            param.name,
+            current_func=current_func,
+            redefinition_only=True,
+        )
 
     def _tuple_iterator_decl_callable_abis(self, decl: HirVarDecl, decl_type) -> tuple[str | None, ...] | None:
         iterator_type = self._canonical_type(decl_type)
@@ -314,6 +317,8 @@ class VariableLoweringMixin:
         decl_type = decl.resolved_type
         alloc_var = MirVar(name=f"%{decl.name}_addr", type=decl_type)
         force_legacy_callable_storage = self._callable_decl_has_later_legacy_redefinition(decl)
+        if force_legacy_callable_storage or not self._callable_target_can_use_clean_abi(decl._function_alias):
+            alloc_var.legacy_callable_boundary = True
         if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(decl._function_alias):
             alloc_var.callable_abi = "clean"
         self._current_func.locals.append(alloc_var)
@@ -325,6 +330,8 @@ class VariableLoweringMixin:
         value.type = decl_type
         if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(target):
             value.callable_abi = "clean"
+        elif alloc_var.legacy_callable_boundary:
+            value.legacy_callable_boundary = True
         captured_args = []
         if getattr(target, "captured_vars", None):
             by_ref_ids = {id(captured) for captured in getattr(target, "captured_by_ref", [])}

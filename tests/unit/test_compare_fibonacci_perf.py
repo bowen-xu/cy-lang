@@ -147,10 +147,52 @@ class CompareFibonacciPerfTests(unittest.TestCase):
             {
                 "inline_body_module": True,
                 "inline_primitive_symbol_count": 1,
+                "used_inline_primitive_no_invoke": True,
+                "used_inline_primitive_required_attrs": True,
                 "used_inline_primitive_symbol_count": 1,
                 "used_inline_primitive_symbols": ["_sub_int64_int64"],
             },
         )
+
+    def test_inline_primitive_o0_body_summary_rejects_invoke_callsite(self):
+        ir = textwrap.dedent("""
+            define i64 @fibonacci(i64 %n) personality i8* null {
+            entry:
+              %next = invoke i64 @"_sub_int64_int64"(i64 %n, i64 1)
+                      to label %ok unwind label %bad
+            ok:
+              ret i64 %next
+            bad:
+              unreachable
+            }
+
+            define internal i64 @"_sub_int64_int64"(i64 %lhs, i64 %rhs) alwaysinline nounwind readnone {
+            entry:
+              %result = sub i64 %lhs, %rhs
+              ret i64 %result
+            }
+        """)
+
+        with self.assertRaisesRegex(RuntimeError, "used invoke instead of direct call.*_sub_int64_int64"):
+            inline_primitive_o0_body_summary(ir, frozenset({"_sub_int64_int64"}))
+
+    def test_inline_primitive_o0_body_summary_requires_nounwind_readnone_attrs(self):
+        ir = textwrap.dedent("""
+            define i64 @fibonacci(i64 %n) {
+            entry:
+              %next = call i64 @"_sub_int64_int64"(i64 %n, i64 1)
+              ret i64 %next
+            }
+
+            define internal i64 @"_sub_int64_int64"(i64 %lhs, i64 %rhs) alwaysinline {
+            entry:
+              %result = sub i64 %lhs, %rhs
+              ret i64 %result
+            }
+        """)
+
+        with self.assertRaisesRegex(RuntimeError, "missing required attrs.*_sub_int64_int64"):
+            inline_primitive_o0_body_summary(ir, frozenset({"_sub_int64_int64"}))
 
     def test_inline_primitive_o0_body_summary_rejects_external_declaration(self):
         ir = textwrap.dedent("""

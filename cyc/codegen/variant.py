@@ -209,6 +209,11 @@ class VariantCodegenMixin:
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         variant_type = meta.get("variant_type")
         member_callable_storage_abis = meta.get("member_callable_storage_abis")
+        if member_callable_storage_abis is None:
+            member_callable_storage_abis = self._variant_member_callable_storage_abis(
+                variant_type,
+                callable_storage_abi=meta.get("callable_storage_abi"),
+            )
         if not hasattr(variant_ptr.type, "pointee"):
             slot = self._builder.alloca(self._llvm_type(variant_type), name="variant_destroy_slot")
             self._builder.store(variant_ptr, slot)

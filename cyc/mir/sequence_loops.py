@@ -197,16 +197,7 @@ class SequenceLoopLoweringMixin(ExceptionAbiContextMixin):
 
     def _emit_sequence_protocol_method_call(self, obj_var: MirVar, method, args: list[MirVar], result: MirVar) -> None:
         if isinstance(self._canonical_type(obj_var.type), HirVrefType):
-            current_uses_explicit_abi = self._current_function_uses_explicit_exception_state_abi()
             if self._sequence_vref_call_uses_clean_abi(method):
-                if current_uses_explicit_abi and self._exc_state is not None:
-                    self._emit_explicit_state_clean_vref_sequence_method_invoke(
-                        obj_var,
-                        method,
-                        args,
-                        result,
-                    )
-                    return
                 if self._emit_clean_vref_sequence_method_invoke(obj_var, method, args, result):
                     return
                 meta = {
@@ -222,7 +213,15 @@ class SequenceLoopLoweringMixin(ExceptionAbiContextMixin):
                     rhs=MirOperand(kind='const', value=meta),
                 ))
                 return
-            uses_explicit_exception_state = current_uses_explicit_abi and self._exc_state is not None
+            uses_explicit_exception_state = (
+                self._current_function_uses_explicit_exception_state_abi()
+                and self._exc_state is not None
+            )
+            if not uses_explicit_exception_state:
+                name = getattr(method, "source_name", None) or getattr(method, "name", None) or "vref sequence method"
+                raise TypeError(
+                    f"{name}: unsupported legacy vref sequence protocol call without explicit exception state"
+                )
             meta = {
                 "method": method,
                 "args": args,
@@ -240,84 +239,18 @@ class SequenceLoopLoweringMixin(ExceptionAbiContextMixin):
             return
         lowered_args = [obj_var, *args]
         mangled = self._mangle_method_name(method)
-        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
-            method,
-            mangled,
-            lowered_args,
-        )
-        if legacy_bridge_state is not None:
-            self._emit_call_with_zero_cost_legacy_bridge(
-                callee=MirOperand(kind='const', value=mangled),
-                args=lowered_args,
-                dest=result,
-                return_type=result.type,
-                state=legacy_bridge_state,
-            )
-            return
-        explicit_clean_bridge_state = getattr(
-            self,
-            "_prepare_explicit_state_clean_call_bridge",
-            lambda _func: None,
-        )(method)
-        if explicit_clean_bridge_state is not None:
-            self._emit_call_with_explicit_state_clean_bridge(
-                callee=MirOperand(kind='const', value=mangled),
-                args=lowered_args,
-                dest=result,
-                return_type=result.type,
-                state=explicit_clean_bridge_state,
-            )
-            return
-        uses_explicit_exception_state = self._append_exception_abi_args_for_call(method, mangled, lowered_args)
-        emitted_invoke = self._emit_call_or_invoke(
+        self._emit_call_or_invoke(
             callee=MirOperand(kind='const', value=mangled),
             args=lowered_args,
             dest=result,
             return_type=result.type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_explicit_exception_state),
-        )
-        if uses_explicit_exception_state and not emitted_invoke:
-            self._emit_explicit_exception_state_check_after_call()
-
-    def _emit_explicit_state_clean_vref_sequence_method_invoke(
-        self,
-        obj_var: MirVar,
-        method,
-        args: list[MirVar],
-        result: MirVar,
-    ) -> None:
-        target_type = self._canonical_type(obj_var.type).inner
-        raw_obj = self._current_func.new_var("vref_obj")
-        raw_obj.type = HirUrefType()
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.VREF_CALL,
-            dest=raw_obj,
-            lhs=MirOperand(kind="var", value=obj_var),
-            rhs=MirOperand(kind="const", value={"extract_raw_object": True}),
-        ))
-        fn_var = self._current_func.new_var("vref_fn")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.VREF_CALL,
-            dest=fn_var,
-            lhs=MirOperand(kind="var", value=obj_var),
-            rhs=MirOperand(kind="const", value={
-                "extract_method_ptr": True,
-                "method": method,
-                "target_type": target_type,
-                "vref_abi": "clean",
-            }),
-        ))
-        self._emit_call_with_explicit_state_clean_bridge(
-            callee=MirOperand(kind="var", value=fn_var),
-            args=[raw_obj, *args],
-            dest=result,
-            return_type=result.type,
-            state=self._exc_state,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method),
         )
 
     def _sequence_vref_call_uses_clean_abi(self, method) -> bool:
-        current_uses_explicit_abi = self._current_function_uses_explicit_exception_state_abi()
-        if not self._uses_zero_cost_exceptions() and not current_uses_explicit_abi:
+        if not self._current_function_can_use_clean_dynamic_dispatch():
+            return False
+        if not self._uses_zero_cost_exceptions():
             return False
         return method is not None
 

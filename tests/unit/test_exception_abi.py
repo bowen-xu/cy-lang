@@ -2,14 +2,13 @@ import unittest
 
 from cyc.hir.nodes import HirFunction, HirPrimitiveType, HirRefType, HirUrefType, PrimitiveKind
 from cyc.mir.exception_abi import (
+    ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
     DEFAULT_EXCEPTION_LOWERING_MODE,
     EXCEPTION_OBJECT_FIELDS,
     EXCEPTION_RECORD_FIELDS,
     EXCEPTION_STATE_FIELDS,
     ExceptionLoweringMode,
     LegacyExplicitStateSlots,
-    append_exception_state_args,
-    append_hidden_exception_params,
     except_binding_object_slots,
     except_binding_state,
     except_binding_state_slot,
@@ -17,102 +16,40 @@ from cyc.mir.exception_abi import (
     exception_object_field_type,
     exception_object_slots,
     exception_object_value_type,
-    exception_state_object_slots,
     exception_record_field_index,
     exception_record_field_type,
     exception_state_field_index,
     exception_state_field_type,
     exception_state_slot,
-    exception_lowering_mode_for_zero_cost_support,
     exception_object_value_field,
-    exception_state_value_slot,
     exception_object_values,
-    exception_state_slots,
-    function_exception_lowering_mode,
     hir_function_allows_explicit_exception_state_abi,
     hir_method_allows_explicit_exception_state_abi,
     hir_function_uses_explicit_exception_abi_for_mode,
-    hidden_exception_param_vars,
-    set_explicit_exception_state_abi_marker,
     set_except_binding_state,
-    uses_explicit_exception_state_abi,
 )
+from cyc.mir.exception_context import ExceptionAbiContextMixin
+from cyc.mir.exception_state_ops import ExplicitExceptionOpsMixin
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 
 class ExceptionAbiTests(unittest.TestCase):
-    def test_hidden_exception_params_round_trip(self):
-        params = [MirVar(name="%value", type=HirPrimitiveType(kind=PrimitiveKind.INT64))]
-        state = hidden_exception_param_vars()
+    def test_hidden_exception_param_factory_round_trip(self):
+        state = ExceptionAbiContextMixin()._hidden_exception_param_vars()
 
-        append_hidden_exception_params(params, state)
-
-        self.assertEqual(params[-1].name, state.param.name)
+        self.assertEqual(state.param.name, "%__cy_legacy_exc_state")
         self.assertEqual([slot.name for slot in state.slots.field_slots()], ["%__cy_legacy_exc_state_flag", "%__cy_legacy_exc_state_object"])
         self.assertTrue(state.slots.propagates_to_caller)
 
-    def test_append_exception_state_args_is_idempotent_for_state_tail(self):
-        ptr_type = HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))
-        state = LegacyExplicitStateSlots(
-            flag=MirVar(name="%flag", type=ptr_type),
-            object=MirVar(name="%object", type=ptr_type),
-            type_id=MirVar(name="%type", type=ptr_type),
-            message=MirVar(name="%message", type=ptr_type),
-            payload=MirVar(name="%payload", type=ptr_type),
-            abi_arg=MirVar(name="%state", type=ptr_type),
-        )
-        args = [MirVar(name="%value", type=HirPrimitiveType(kind=PrimitiveKind.INT64))]
-
-        self.assertTrue(append_exception_state_args(args, state))
-        self.assertFalse(append_exception_state_args(args, state))
-
-        self.assertEqual([arg.name for arg in args], ["%value", "%state"])
-        self.assertEqual([slot.name for slot in state.field_slots()], ["%flag", "%object"])
-
     def test_exception_lowering_mode_defaults_to_zero_cost(self):
-        func = MirFunction(name="leaf", uses_explicit_exception_state_abi=True)
+        context = ExceptionAbiContextMixin()
+        func = MirFunction(name="leaf")
 
         self.assertEqual(DEFAULT_EXCEPTION_LOWERING_MODE, ExceptionLoweringMode.ZERO_COST)
-        self.assertFalse(uses_explicit_exception_state_abi(func))
+        self.assertFalse(context._mir_function_uses_explicit_exception_state_abi(func))
 
         func.exception_lowering_mode = ExceptionLoweringMode.LEGACY_STATE
-        self.assertTrue(uses_explicit_exception_state_abi(func))
-
-    def test_function_exception_lowering_policy_centralizes_legacy_boundaries(self):
-        leaf = HirFunction(name="leaf", params=[], return_type=None, body=[])
-        unsupported = HirFunction(name="unsupported", params=[], return_type=None, body=[])
-        forced = HirFunction(name="forced", params=[], return_type=None, body=[])
-
-        def supports_zero_cost(func):
-            return func is not unsupported
-
-        self.assertEqual(
-            function_exception_lowering_mode(leaf, supports_zero_cost, lowered_name="leaf"),
-            ExceptionLoweringMode.ZERO_COST,
-        )
-        self.assertEqual(
-            function_exception_lowering_mode(unsupported, supports_zero_cost, lowered_name="unsupported"),
-            ExceptionLoweringMode.LEGACY_STATE,
-        )
-        self.assertEqual(
-            function_exception_lowering_mode(
-                forced,
-                supports_zero_cost,
-                lowered_name="forced",
-                forced_explicit_names={"forced"},
-            ),
-            ExceptionLoweringMode.LEGACY_STATE,
-        )
-
-    def test_exception_lowering_mode_for_zero_cost_support_names_fallback(self):
-        self.assertEqual(
-            exception_lowering_mode_for_zero_cost_support(True),
-            ExceptionLoweringMode.ZERO_COST,
-        )
-        self.assertEqual(
-            exception_lowering_mode_for_zero_cost_support(False),
-            ExceptionLoweringMode.LEGACY_STATE,
-        )
+        self.assertTrue(context._mir_function_uses_explicit_exception_state_abi(func))
 
     def test_hir_function_explicit_abi_marker_depends_on_selected_mode(self):
         func = HirFunction(name="helper", params=[], return_type=None, body=[])
@@ -132,49 +69,6 @@ class ExceptionAbiTests(unittest.TestCase):
             )
         )
 
-    def test_set_explicit_exception_state_abi_marker_centralizes_mir_metadata(self):
-        helper = HirFunction(name="helper", params=[], return_type=None, body=[])
-        main = HirFunction(name="main", params=[], return_type=None, body=[])
-        destructor = HirFunction(name="Box____del__", params=[], return_type=None, body=[])
-        destructor._owner_class_name = "Box"
-        destructor.source_name = "__del__"
-
-        helper_mir = MirFunction(name="helper", exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE)
-        set_explicit_exception_state_abi_marker(
-            helper_mir,
-            helper,
-            helper_mir.exception_lowering_mode,
-            is_method=False,
-        )
-        self.assertTrue(helper_mir.uses_explicit_exception_state_abi)
-
-        clean_mir = MirFunction(name="clean", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST)
-        set_explicit_exception_state_abi_marker(
-            clean_mir,
-            helper,
-            clean_mir.exception_lowering_mode,
-            is_method=False,
-        )
-        self.assertFalse(clean_mir.uses_explicit_exception_state_abi)
-
-        main_mir = MirFunction(name="main", exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE)
-        set_explicit_exception_state_abi_marker(
-            main_mir,
-            main,
-            main_mir.exception_lowering_mode,
-            is_method=False,
-        )
-        self.assertFalse(main_mir.uses_explicit_exception_state_abi)
-
-        del_mir = MirFunction(name="Box____del__", exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE)
-        set_explicit_exception_state_abi_marker(
-            del_mir,
-            destructor,
-            del_mir.exception_lowering_mode,
-            is_method=True,
-        )
-        self.assertFalse(del_mir.uses_explicit_exception_state_abi)
-
     def test_hir_explicit_state_abi_policy_names_legacy_boundary(self):
         main = HirFunction(name="main", params=[], return_type=None, body=[])
         helper = HirFunction(name="helper", params=[], return_type=None, body=[])
@@ -189,6 +83,10 @@ class ExceptionAbiTests(unittest.TestCase):
         self.assertTrue(hir_function_allows_explicit_exception_state_abi(helper))
         self.assertTrue(hir_method_allows_explicit_exception_state_abi(normal_method))
         self.assertFalse(hir_method_allows_explicit_exception_state_abi(excluded_method))
+        self.assertEqual(
+            ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
+            frozenset(),
+        )
 
     def test_exception_record_descriptor_field_order(self):
         self.assertEqual([field.name for field in EXCEPTION_RECORD_FIELDS], ["message", "type_id", "payload"])
@@ -253,7 +151,10 @@ class ExceptionAbiTests(unittest.TestCase):
         self.assertEqual(getattr(exception_state_field_type("object"), "name", None), "ExceptionObject")
 
     def test_exception_state_slots_follow_descriptor_order_and_types(self):
-        slots = exception_state_slots("local_exc", abi_arg=MirVar(name="%state", type=HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))))
+        slots = LegacyExplicitStateSlots.for_prefix(
+            "local_exc",
+            abi_arg=MirVar(name="%state", type=HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))),
+        )
 
         self.assertEqual([slot.name for slot in slots.field_slots()], ["%local_exc_flag", "%local_exc_object"])
         self.assertIsInstance(slots.flag.type, HirPrimitiveType)
@@ -267,18 +168,20 @@ class ExceptionAbiTests(unittest.TestCase):
         self.assertEqual(slots.as_arg_list()[0].name, "%state")
 
     def test_exception_state_value_slot_helper_uses_object_field_names(self):
-        slots = exception_state_slots("caught")
+        slots = LegacyExplicitStateSlots.for_prefix("caught")
+        ops = ExplicitExceptionOpsMixin()
 
-        self.assertEqual(exception_state_value_slot(slots, "type_id").name, "%caught_type")
-        self.assertEqual(exception_state_value_slot(slots, "message").name, "%caught_message")
-        self.assertEqual(exception_state_value_slot(slots, "payload").name, "%caught_payload")
+        self.assertEqual(ops._exception_state_value_slot(slots, "type_id").name, "%caught_type")
+        self.assertEqual(ops._exception_state_value_slot(slots, "message").name, "%caught_message")
+        self.assertEqual(ops._exception_state_value_slot(slots, "payload").name, "%caught_payload")
         with self.assertRaises(KeyError):
-            exception_state_value_slot(slots, "flag")
+            ops._exception_state_value_slot(slots, "flag")
 
     def test_exception_state_object_slots_group_nested_object_fields(self):
-        slots = exception_state_slots("caught")
+        slots = LegacyExplicitStateSlots.for_prefix("caught")
+        ops = ExplicitExceptionOpsMixin()
 
-        object_slots = exception_state_object_slots(slots)
+        object_slots = ops._exception_state_object_slots(slots)
 
         self.assertEqual(object_slots.object.name, "%caught_object")
         self.assertEqual(object_slots.type_id.name, "%caught_type")
@@ -331,7 +234,7 @@ class ExceptionAbiTests(unittest.TestCase):
             pass
 
         decl = Decl()
-        slots = exception_state_slots("caught")
+        slots = LegacyExplicitStateSlots.for_prefix("caught")
 
         set_except_binding_state(decl, slots, payload_class_name="MyError")
         binding = except_binding_state(decl)

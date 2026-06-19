@@ -129,7 +129,7 @@ class AssignmentLoweringMixin:
                 if isinstance(stmt.value, HirBinOp) and stmt.value.op in ('+', '-') and hasattr(alloc, 'type_hint') and alloc.type_hint == 'ref':
                     self._lower_ref_ptr_arith(stmt, alloc, val)
                     return
-                val = self._adapt_clean_callable_to_legacy_slot_if_needed(
+                val = self._reject_clean_callable_to_legacy_slot_if_needed(
                     alloc,
                     val,
                     stmt.value,

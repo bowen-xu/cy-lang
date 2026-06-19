@@ -118,18 +118,13 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
                 type_name="iter_exc_type_none",
                 message_name="iter_exc_message_empty",
             )
-            if self._iterator_next_needs_explicit_state_clean_bridge(next_method):
-                self._emit_explicit_state_clean_iterator_next(
-                    iter_obj,
-                    next_method,
-                    value_var,
-                    next_state,
-                    body_block,
-                    merge_block,
+            if self._function_may_unwind_in_zero_cost_context(next_method, set()):
+                name = getattr(next_method, "source_name", None) or getattr(next_method, "name", None) or self._mangle_method_name(next_method)
+                raise TypeError(
+                    f"{name}: unsupported clean iterator protocol __next__ with legacy iterator exception state"
                 )
-            else:
-                self._emit_iterator_method_call(iter_obj, next_method, [], value_var, next_state, check_after=False)
-                self._emit_iterator_exception_dispatch(next_state, body_block, merge_block)
+            self._emit_iterator_method_call(iter_obj, next_method, [], value_var, next_state, check_after=False)
+            self._emit_iterator_exception_dispatch(next_state, body_block, merge_block)
 
         self._current_block = body_block
         if idx_alloc is not None:
@@ -196,85 +191,7 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
             return False
         if self._exc_state is not None:
             return False
-        mangled = self._mangle_method_name(next_method)
-        if self._is_vref_type(iter_obj.type):
-            return not self._call_site_should_use_explicit_exception_abi(next_method, mangled)
-        return not self._call_site_should_use_explicit_exception_abi(next_method, mangled)
-
-    def _iterator_next_needs_explicit_state_clean_bridge(self, next_method) -> bool:
-        if self._exc_state is None:
-            return False
-        mangled = self._mangle_method_name(next_method)
-        if self._call_site_should_use_explicit_exception_abi(next_method, mangled):
-            return False
-        return self._function_may_unwind_in_zero_cost_context(next_method, set())
-
-    def _emit_explicit_state_clean_iterator_next(
-        self,
-        iter_obj: MirVar,
-        next_method,
-        value_var: MirVar,
-        state,
-        body_block,
-        merge_block,
-    ) -> None:
-        mf = self._current_func
-        landing_block, landing_pad = self._new_clean_bridge_landing("clean_iter_next_exception_landing")
-
-        if self._is_vref_type(iter_obj.type):
-            target_type = self._canonical_type(iter_obj.type).inner
-            raw_obj = self._current_func.new_var("vref_obj")
-            raw_obj.type = HirUrefType()
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.VREF_CALL,
-                dest=raw_obj,
-                lhs=MirOperand(kind="var", value=iter_obj),
-                rhs=MirOperand(kind="const", value={"extract_raw_object": True}),
-            ))
-            fn_var = self._current_func.new_var("vref_fn")
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.VREF_CALL,
-                dest=fn_var,
-                lhs=MirOperand(kind="var", value=iter_obj),
-                rhs=MirOperand(kind="const", value={
-                    "extract_method_ptr": True,
-                    "method": next_method,
-                    "target_type": target_type,
-                    "vref_abi": "clean",
-                }),
-            ))
-            self._emit_call_or_invoke(
-                callee=MirOperand(kind="var", value=fn_var),
-                args=[raw_obj],
-                dest=value_var,
-                return_type=value_var.type,
-                unwind_label=landing_block.label,
-            )
-        else:
-            mangled = self._mangle_method_name(next_method)
-            self._emit_call_or_invoke(
-                callee=MirOperand(kind="const", value=mangled),
-                args=[iter_obj],
-                dest=value_var,
-                return_type=value_var.type,
-                unwind_label=landing_block.label,
-            )
-        normal_block = self._current_block
-        exception_check_block = mf.new_block("clean_iter_next_exception_check")
-
-        self._emit_clean_bridge_landing_to_state(
-            landing_block,
-            landing_pad,
-            state,
-            flag_name="clean_iter_next_exc_on",
-            next_label=exception_check_block.label,
-        )
-
-        self._current_block = normal_block
-        self._emit_iterator_exception_dispatch(state, body_block, merge_block)
-
-        self._current_block = exception_check_block
-        self._emit_iterator_exception_only_dispatch(state, merge_block)
+        return True
 
     def _emit_zero_cost_iterator_next(
         self,
@@ -395,17 +312,7 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
         check_after: bool,
     ) -> None:
         if self._is_vref_type(obj_var.type):
-            current_uses_explicit_abi = self._current_function_uses_explicit_exception_state_abi()
             if self._iterator_vref_call_uses_clean_abi(method):
-                if current_uses_explicit_abi and exc_state is not None and check_after:
-                    self._emit_explicit_state_clean_vref_iterator_method_invoke(
-                        obj_var,
-                        method,
-                        args,
-                        result,
-                        exc_state,
-                    )
-                    return
                 if self._emit_clean_vref_iterator_method_invoke(obj_var, method, args, result):
                     return
                 self._current_block.instructions.append(MirInstr(
@@ -420,6 +327,11 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
                     }),
                 ))
                 return
+            if exc_state is None:
+                name = getattr(method, "source_name", None) or getattr(method, "name", None) or "vref iterator method"
+                raise TypeError(
+                    f"{name}: unsupported legacy vref iterator protocol call without explicit exception state"
+                )
             meta = {"method": method, "args": args}
             if exc_state is not None:
                 meta["exception_state"] = exc_state
@@ -435,80 +347,25 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
 
         lowered_args = [obj_var, *args]
         mangled = self._mangle_method_name(method)
-        uses_explicit_exception_state = self._call_site_should_use_explicit_exception_abi(method, mangled)
-        legacy_bridge_state = None
-        if uses_explicit_exception_state:
-            if exc_state is None:
-                legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
-                    method,
-                    mangled,
-                    lowered_args,
-                )
-            else:
-                self._append_legacy_exception_state_arg(lowered_args, exc_state)
-        elif exc_state is not None and check_after and self._function_may_unwind_in_zero_cost_context(method, set()):
-            self._emit_call_with_explicit_state_clean_bridge(
-                callee=MirOperand(kind="const", value=mangled),
-                args=lowered_args,
-                dest=result,
-                return_type=result.type,
-                state=exc_state,
+        if exc_state is not None and check_after and self._function_may_unwind_in_zero_cost_context(method, set()):
+            name = getattr(method, "source_name", None) or getattr(method, "name", None) or mangled
+            raise TypeError(
+                f"{name}: unsupported clean iterator protocol helper with legacy iterator exception state"
             )
-            return
-        emitted_invoke = self._emit_call_or_invoke(
+        self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
             dest=result,
             return_type=result.type,
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method, uses_explicit_exception_state),
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method),
         )
-        if legacy_bridge_state is not None:
-            self._emit_zero_cost_legacy_call_exception_bridge(legacy_bridge_state)
-        elif check_after and uses_explicit_exception_state and not emitted_invoke:
-            self._emit_explicit_exception_state_check_after_call()
 
     def _iterator_vref_call_uses_clean_abi(self, method) -> bool:
-        current_uses_explicit_abi = self._current_function_uses_explicit_exception_state_abi()
-        if not self._uses_zero_cost_exceptions() and not current_uses_explicit_abi:
+        if not self._current_function_can_use_clean_dynamic_dispatch():
+            return False
+        if not self._uses_zero_cost_exceptions():
             return False
         return method is not None
-
-    def _emit_explicit_state_clean_vref_iterator_method_invoke(
-        self,
-        obj_var: MirVar,
-        method,
-        args: list[MirVar],
-        result: MirVar,
-        state,
-    ) -> None:
-        target_type = self._canonical_type(obj_var.type).inner
-        raw_obj = self._current_func.new_var("vref_obj")
-        raw_obj.type = HirUrefType()
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.VREF_CALL,
-            dest=raw_obj,
-            lhs=MirOperand(kind="var", value=obj_var),
-            rhs=MirOperand(kind="const", value={"extract_raw_object": True}),
-        ))
-        fn_var = self._current_func.new_var("vref_fn")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.VREF_CALL,
-            dest=fn_var,
-            lhs=MirOperand(kind="var", value=obj_var),
-            rhs=MirOperand(kind="const", value={
-                "extract_method_ptr": True,
-                "method": method,
-                "target_type": target_type,
-                "vref_abi": "clean",
-            }),
-        ))
-        self._emit_call_with_explicit_state_clean_bridge(
-            callee=MirOperand(kind="var", value=fn_var),
-            args=[raw_obj, *args],
-            dest=result,
-            return_type=result.type,
-            state=state,
-        )
 
     def _emit_clean_vref_iterator_method_invoke(
         self,

@@ -13,6 +13,13 @@ import sys
 from typing import Any
 
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
+
+
 TOKENS: tuple[str, ...] = (
     "ExceptionState",
     "__cy_exc_state",
@@ -50,6 +57,15 @@ class LegacyApiUsageHit:
 
 
 @dataclass(frozen=True)
+class LegacyCallableAdapterInventoryHit:
+    path: str
+    line: int
+    column: int
+    symbol: str
+    text: str
+
+
+@dataclass(frozen=True)
 class MirExceptionAbiFunction:
     name: str
     mode: str
@@ -70,6 +86,7 @@ class CyFileExceptionAbiAudit:
     total_functions: int
     explicit_functions: tuple[MirExceptionAbiFunction, ...]
     marker_functions: tuple[IrLegacyMarkerFunction, ...]
+    legacy_callable_storage_targets: tuple[str, ...] = ()
     error: str | None = None
 
 
@@ -136,8 +153,8 @@ CATEGORIES: tuple[ResidualCategory, ...] = (
     ),
     ResidualCategory(
         name="mixed_abi_bridge_helpers",
-        paths=frozenset({"cyc/mir/exception_bridges.py"}),
-        reason="centralized migration-period bridges between zero-cost and explicit-state calls",
+        paths=frozenset(),
+        reason="removed migration-period mixed ABI bridge helpers; this category must remain empty",
     ),
     ResidualCategory(
         name="exception_lowering_helpers",
@@ -171,11 +188,6 @@ CATEGORIES: tuple[ResidualCategory, ...] = (
         reason="LLVM lowering for legacy state/layout bridge boundaries",
     ),
     ResidualCategory(
-        name="diagnostic_metadata",
-        paths=frozenset({"cyc/profiler.py"}),
-        reason="diagnostic reporting of selected exception ABI mode",
-    ),
-    ResidualCategory(
         name="transitional_docstring",
         paths=frozenset({"cyc/mir/eh.py"}),
         reason="non-lowering module note about the legacy explicit ABI",
@@ -195,29 +207,123 @@ DEFAULT_SOURCE_RESIDUAL_BUDGET: dict[str, int] = {
     for category in CATEGORIES
 }
 
-LEGACY_EXCEPTION_ABI_IMPORT_ALLOWLIST: dict[str, frozenset[str]] = {
-    "append_exception_state_args": frozenset({"cyc/mir/exception_bridges.py"}),
-    "append_hidden_exception_params": frozenset({"cyc/mir/functions.py"}),
-    "exception_state_object_slots": frozenset({"cyc/mir/exception_state_ops.py"}),
-    "exception_state_slots": frozenset({"cyc/mir/exception_state_ops.py"}),
-    "exception_state_value_slot": frozenset({"cyc/mir/exception_state_ops.py"}),
-    "function_requires_explicit_exception_state_fallback": frozenset({"cyc/mir/exception_context.py"}),
-    "hidden_exception_param_vars": frozenset({"cyc/mir/functions.py"}),
-    "legacy_exception_state_arg_slots": frozenset({"cyc/codegen/vref.py"}),
-    "set_explicit_exception_state_abi_marker": frozenset({"cyc/mir/functions.py"}),
-    "uses_explicit_exception_state_abi": frozenset(
-        {
-            "cyc/mir/exception_context.py",
-            "cyc/mir/functions.py",
-            "cyc/profiler.py",
-        }
-    ),
-}
+REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS: frozenset[str] = frozenset(
+    {
+        "append_exception_state_args",
+        "append_hidden_exception_params",
+        "exception_lowering_mode_for_zero_cost_support",
+        "exception_state_object_slots",
+        "exception_state_slots",
+        "exception_state_value_slot",
+        "function_requires_explicit_exception_state_fallback",
+        "hidden_exception_param_vars",
+        "legacy_exception_state_arg_slots",
+        "set_explicit_exception_state_abi_marker",
+        "uses_explicit_exception_state_abi",
+    }
+)
 
-LEGACY_EXCEPTION_ABI_FUNCTION_DEF_ALLOWLIST: dict[str, frozenset[str]] = {
-    "_call_site_should_use_explicit_exception_abi": frozenset({"cyc/mir/exception_context.py"}),
-    "_function_requires_explicit_exception_state_fallback": frozenset({"cyc/mir/exception_context.py"}),
-}
+REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS: frozenset[str] = REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS | frozenset(
+    {
+        "_call_site_should_use_explicit_exception_abi",
+        "_collect_legacy_callable_exception_abi_function_names",
+        "_function_exception_lowering_mode",
+        "_function_requires_explicit_exception_state_fallback",
+        "_set_explicit_exception_state_abi_marker",
+    }
+)
+
+REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS: frozenset[str] = frozenset(
+    {
+        "_legacy_callable_exception_abi_function_names",
+        "_collect_legacy_callable_exception_abi_function_names",
+        "_call_arg_needs_legacy_to_clean_callable_adapter",
+        "_adapt_clean_callable_to_legacy_slot_if_needed",
+        "_clean_callable_adapter_copy_fn",
+        "_clean_callable_adapter_env_type",
+        "_clean_callable_adapter_release_fn",
+        "_clean_callable_legacy_adapter_fn",
+        "_emit_legacy_callable_adapter_exception_check",
+        "_emit_legacy_callable_to_clean_callable_value",
+        "_emit_clean_callable_to_legacy_callable_intrinsic",
+        "_emit_clean_callable_to_legacy_callable_value",
+        "_function_exception_lowering_mode",
+        "_lower_explicit_state_try",
+        "_emit_vref_clean_wrapper_legacy_actual_exception_check",
+        "_emit_vref_clean_wrapper_bridge_exception_check",
+        "_emit_vref_legacy_slot_clean_target_adapter",
+        "_emit_vref_legacy_wrapper_clean_target_bridge",
+        "_vref_legacy_slot_needs_retired_callable_adapter",
+        "_vref_legacy_slot_type_needs_retired_callable_adapter",
+        "_vref_wrapper",
+        "_legacy_callable_adapter_copy_fn",
+        "_legacy_callable_adapter_env_type",
+        "_legacy_callable_adapter_release_fn",
+        "_legacy_callable_clean_adapter_fn",
+        "_set_explicit_exception_state_abi_marker",
+        "__cy_legacy_callable_adapter_copy_",
+        "__cy_legacy_callable_adapter_release_",
+        "__cy_legacy_callable_clean_adapter_",
+        "__cy_clean_callable_adapter_copy_",
+        "__cy_clean_callable_adapter_release_",
+        "__cy_clean_callable_legacy_adapter_",
+        "bridge_exception_slots",
+        "clean_callable_legacy_adapter",
+        "clean_callable_legacy_adapter_caught",
+        "clean_callable_legacy_adapter_landing",
+        "clean_callable_legacy_adapter_lp",
+        "clean_callable_legacy_adapter_ok",
+        "_clean_callable_to_legacy_callable",
+        "legacy_callable_adapter_exc_flag",
+        "legacy_callable_adapter_exception_object",
+        "legacy_callable_adapter_has_exception",
+        "legacy_callable_adapter_ok",
+        "legacy_callable_adapter_throw",
+        "legacy_callable_bridge",
+        "legacy_callable_exception_abi_names",
+        "legacy_state_for_clean_target",
+        "legacy_actual_exception_slots",
+        "legacy_slot_state_for_clean_target",
+        "vref_bridge_exc_flag",
+        "vref_bridge_exception_object",
+        "vref_bridge_has_exception",
+        "vref_bridge_ok",
+        "vref_bridge_throw",
+        "vref_legacy_bridge",
+        "vref_legacy_bridge_caught",
+        "vref_legacy_bridge_landing",
+        "vref_legacy_bridge_lp",
+        "vref_legacy_bridge_ok",
+        "vref_legacy_bridge_result",
+        "vref_legacy_actual_adapter_exc_flag",
+        "vref_legacy_actual_adapter_exception_object",
+        "vref_legacy_actual_adapter_has_exception",
+        "vref_legacy_actual_adapter_ok",
+        "vref_legacy_actual_adapter_throw",
+        "vref_legacy_slot_adapter",
+        "vref_legacy_slot_adapter_caught",
+        "vref_legacy_slot_adapter_landing",
+        "vref_legacy_slot_adapter_lp",
+        "vref_legacy_slot_adapter_ok",
+        "vref_legacy_slot_adapter_result",
+    }
+)
+
+CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS: frozenset[str] = frozenset(
+    {
+        "hir_function_allows_explicit_exception_state_abi",
+        "hir_method_allows_explicit_exception_state_abi",
+    }
+)
+
+REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS: frozenset[str] = frozenset()
+
+LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS: frozenset[str] = frozenset(
+    {
+        "cyc/mir/exception_abi.py",
+        "cyc/mir/exception_context.py",
+    }
+)
 
 
 def _relative_source_path(path: Path, root: Path) -> str:
@@ -229,8 +335,6 @@ def _central_exception_abi_category(token: str, line: str) -> str:
         return "central_hidden_state_param"
     if token == "EXPLICIT_STATE":
         return "central_explicit_mode_policy"
-    if "append_exception_state_args" in line:
-        return "central_exception_state_bridge_args"
     if "isinstance(state, LegacyExplicitStateSlots)" in line:
         return "central_exception_state_bridge_args"
     if "HiddenLegacyExplicitStateParam" in line:
@@ -240,8 +344,6 @@ def _central_exception_abi_category(token: str, line: str) -> str:
     if "LegacyExplicitStateSlots" in line:
         return "central_exception_state_layout"
     if "hidden_exception_param_vars" in line:
-        return "central_hidden_state_param"
-    if "append_hidden_exception_params" in line:
         return "central_hidden_state_param"
     if token == "ExceptionState":
         return "central_exception_state_layout"
@@ -297,33 +399,160 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module == "cyc.mir.exception_abi":
                 for alias in node.names:
-                    allowed_paths = LEGACY_EXCEPTION_ABI_IMPORT_ALLOWLIST.get(alias.name)
-                    if allowed_paths is None or rel_path in allowed_paths:
-                        continue
+                    if alias.name in REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS:
+                        hits.append(
+                            LegacyApiUsageHit(
+                                path=rel_path,
+                                line=node.lineno,
+                                column=node.col_offset + 1,
+                                api=alias.name,
+                                usage="import",
+                                allowed_paths=(),
+                            )
+                        )
+                    if (
+                        alias.name in CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
+                        and rel_path not in LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS
+                    ):
+                        hits.append(
+                            LegacyApiUsageHit(
+                                path=rel_path,
+                                line=node.lineno,
+                                column=node.col_offset + 1,
+                                api=alias.name,
+                                usage="centralized_import",
+                                allowed_paths=tuple(sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)),
+                            )
+                        )
+            if isinstance(node, ast.FunctionDef):
+                if (
+                    node.name in REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS
+                    or node.name in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS
+                ):
                     hits.append(
                         LegacyApiUsageHit(
                             path=rel_path,
                             line=node.lineno,
                             column=node.col_offset + 1,
-                            api=alias.name,
-                            usage="import",
-                            allowed_paths=tuple(sorted(allowed_paths)),
+                            api=node.name,
+                            usage="function_def",
+                            allowed_paths=(),
                         )
                     )
-            if isinstance(node, ast.FunctionDef):
-                allowed_paths = LEGACY_EXCEPTION_ABI_FUNCTION_DEF_ALLOWLIST.get(node.name)
-                if allowed_paths is None or rel_path in allowed_paths:
-                    continue
+            if isinstance(node, ast.Attribute) and node.attr in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
                 hits.append(
                     LegacyApiUsageHit(
                         path=rel_path,
                         line=node.lineno,
                         column=node.col_offset + 1,
-                        api=node.name,
-                        usage="function_def",
-                        allowed_paths=tuple(sorted(allowed_paths)),
+                        api=node.attr,
+                        usage="attribute",
+                        allowed_paths=(),
                     )
                 )
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr in CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
+                and rel_path not in LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS
+            ):
+                hits.append(
+                    LegacyApiUsageHit(
+                        path=rel_path,
+                        line=node.lineno,
+                        column=node.col_offset + 1,
+                        api=node.attr,
+                        usage="centralized_attribute",
+                        allowed_paths=tuple(sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)),
+                    )
+                )
+            if isinstance(node, ast.Name) and node.id in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
+                hits.append(
+                    LegacyApiUsageHit(
+                        path=rel_path,
+                        line=node.lineno,
+                        column=node.col_offset + 1,
+                        api=node.id,
+                        usage="name",
+                        allowed_paths=(),
+                    )
+                )
+            if (
+                isinstance(node, ast.Name)
+                and node.id in CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
+                and rel_path not in LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS
+            ):
+                hits.append(
+                    LegacyApiUsageHit(
+                        path=rel_path,
+                        line=node.lineno,
+                        column=node.col_offset + 1,
+                        api=node.id,
+                        usage="centralized_name",
+                        allowed_paths=tuple(sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)),
+                    )
+                )
+            if isinstance(node, ast.arg) and node.arg in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
+                hits.append(
+                    LegacyApiUsageHit(
+                        path=rel_path,
+                        line=node.lineno,
+                        column=node.col_offset + 1,
+                        api=node.arg,
+                        usage="argument",
+                        allowed_paths=(),
+                    )
+                )
+            if isinstance(node, ast.keyword) and node.arg in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
+                hits.append(
+                    LegacyApiUsageHit(
+                        path=rel_path,
+                        line=node.lineno,
+                        column=node.col_offset + 1,
+                        api=node.arg,
+                        usage="keyword",
+                        allowed_paths=(),
+                    )
+                )
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if node.value in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
+                    hits.append(
+                        LegacyApiUsageHit(
+                            path=rel_path,
+                            line=node.lineno,
+                            column=node.col_offset + 1,
+                            api=node.value,
+                            usage="string",
+                            allowed_paths=(),
+                        )
+                    )
+    return hits
+
+
+def scan_remaining_legacy_callable_adapter_inventory(root: Path) -> list[LegacyCallableAdapterInventoryHit]:
+    """Return the explicitly tracked remaining legacy-callable-to-clean adapter boundary."""
+
+    root = root.resolve()
+    hits: list[LegacyCallableAdapterInventoryHit] = []
+    for path in sorted((root / "cyc").rglob("*.py")):
+        rel_path = _relative_source_path(path, root)
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except UnicodeDecodeError:
+            lines = path.read_text().splitlines()
+        for line_no, line in enumerate(lines, 1):
+            for symbol in REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS:
+                start = line.find(symbol)
+                while start != -1:
+                    hits.append(
+                        LegacyCallableAdapterInventoryHit(
+                            path=rel_path,
+                            line=line_no,
+                            column=start + 1,
+                            symbol=symbol,
+                            text=line.strip(),
+                        )
+                    )
+                    start = line.find(symbol, start + len(symbol))
     return hits
 
 
@@ -407,6 +636,10 @@ def legacy_api_usage_summary_dict(hits: list[LegacyApiUsageHit]) -> dict[str, An
     return {
         "total": len(hits),
         "by_api": dict(sorted(Counter(hit.api for hit in hits).items())),
+        "removed_imports": sorted(REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS),
+        "removed_function_defs": sorted(REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS),
+        "removed_internal_symbols": sorted(REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS),
+        "centralized_eligibility_apis": sorted(CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS),
         "violations": [
             {
                 "path": hit.path,
@@ -418,6 +651,34 @@ def legacy_api_usage_summary_dict(hits: list[LegacyApiUsageHit]) -> dict[str, An
             }
             for hit in hits
         ],
+    }
+
+
+def legacy_callable_adapter_inventory_summary_dict(
+    hits: list[LegacyCallableAdapterInventoryHit],
+) -> dict[str, Any]:
+    counts = Counter(hit.symbol for hit in hits)
+    return {
+        "total": len(hits),
+        "by_symbol": dict(sorted(counts.items())),
+        "allowed_symbols": sorted(REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS),
+        "paths": sorted({hit.path for hit in hits}),
+        "hits": [
+            {
+                "path": hit.path,
+                "line": hit.line,
+                "column": hit.column,
+                "symbol": hit.symbol,
+                "text": hit.text,
+            }
+            for hit in hits
+        ],
+    }
+
+
+def legacy_exception_abi_boundary_policy_summary_dict() -> dict[str, Any]:
+    return {
+        "allowed_reasons": sorted(ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS),
     }
 
 
@@ -462,6 +723,18 @@ def format_legacy_api_usage_violations(hits: list[LegacyApiUsageHit]) -> str:
     return "\n".join(lines)
 
 
+def format_legacy_callable_adapter_inventory(hits: list[LegacyCallableAdapterInventoryHit]) -> str:
+    lines = ["Remaining legacy callable adapter inventory:"]
+    if not hits:
+        lines.append("- none")
+        return "\n".join(lines)
+    counts = Counter(hit.symbol for hit in hits)
+    for symbol, count in sorted(counts.items()):
+        lines.append(f"- {symbol}: {count}")
+    lines.append(f"Total: {len(hits)}")
+    return "\n".join(lines)
+
+
 def mir_exception_abi_functions(mir_module: Any) -> list[MirExceptionAbiFunction]:
     functions: list[MirExceptionAbiFunction] = []
     for func in getattr(mir_module, "functions", []):
@@ -472,7 +745,7 @@ def mir_exception_abi_functions(mir_module: Any) -> list[MirExceptionAbiFunction
             MirExceptionAbiFunction(
                 name=getattr(func, "name", "<unknown>"),
                 mode=mode,
-                uses_explicit_state=bool(getattr(func, "uses_explicit_exception_state_abi", False)),
+                uses_explicit_state=(mode == "explicit_state"),
                 external=bool(getattr(func, "is_external_declaration", False)),
                 fallback_reason=getattr(func, "explicit_exception_abi_reason", None),
             )
@@ -604,6 +877,9 @@ def audit_cy_file_exception_abi(
 ) -> CyFileExceptionAbiAudit:
     mir_module = lower_cy_file_to_mir(path, root=root, search_paths=search_paths)
     functions = mir_exception_abi_functions(mir_module)
+    legacy_callable_storage_targets = tuple(
+        sorted(getattr(mir_module, "legacy_callable_storage_target_names", ()) or ())
+    )
     explicit = tuple(
         item
         for item in functions
@@ -616,6 +892,7 @@ def audit_cy_file_exception_abi(
         total_functions=len(functions),
         explicit_functions=explicit,
         marker_functions=markers,
+        legacy_callable_storage_targets=legacy_callable_storage_targets,
     )
 
 
@@ -656,8 +933,10 @@ def format_cy_file_exception_abi_batch_summary(
     error_files = 0
     explicit_function_count = 0
     marker_hit_count = 0
+    legacy_callable_storage_target_count = 0
     explicit_reason_counts: Counter[str] = Counter()
     marker_counts: Counter[str] = Counter()
+    legacy_callable_storage_target_counts: Counter[str] = Counter()
 
     for audit in audits:
         rel_path = _format_cy_audit_path(audit.path, root)
@@ -669,12 +948,15 @@ def format_cy_file_exception_abi_batch_summary(
 
         explicit_count = len(audit.explicit_functions)
         marker_count = sum(sum(function.counts.values()) for function in audit.marker_functions)
+        legacy_target_count = len(audit.legacy_callable_storage_targets)
         explicit_function_count += explicit_count
         marker_hit_count += marker_count
+        legacy_callable_storage_target_count += legacy_target_count
         for function in audit.explicit_functions:
             explicit_reason_counts[function.fallback_reason or "<missing>"] += 1
         for function in audit.marker_functions:
             marker_counts.update(function.counts)
+        legacy_callable_storage_target_counts.update(audit.legacy_callable_storage_targets)
         if explicit_count:
             explicit_files += 1
         if marker_count:
@@ -684,8 +966,11 @@ def format_cy_file_exception_abi_batch_summary(
             status = "clean" if explicit_count == 0 and marker_count == 0 else "legacy"
             lines.append(
                 f"- {rel_path}: {status} "
-                f"(functions={audit.total_functions}, explicit={explicit_count}, markers={marker_count})"
+                f"(functions={audit.total_functions}, explicit={explicit_count}, "
+                f"markers={marker_count}, legacy_callable_targets={legacy_target_count})"
             )
+            for target in audit.legacy_callable_storage_targets:
+                lines.append(f"  legacy-callable-target: {target}")
             for function in audit.explicit_functions:
                 suffix_parts = []
                 if function.uses_explicit_state:
@@ -708,7 +993,8 @@ def format_cy_file_exception_abi_batch_summary(
         f"marker_files={marker_files}, "
         f"error_files={error_files}, "
         f"explicit_functions={explicit_function_count}, "
-        f"marker_hits={marker_hit_count}"
+        f"marker_hits={marker_hit_count}, "
+        f"legacy_callable_storage_targets={legacy_callable_storage_target_count}"
     )
     if explicit_reason_counts:
         lines.append("Explicit-state fallback reasons:")
@@ -718,6 +1004,10 @@ def format_cy_file_exception_abi_batch_summary(
         lines.append("Legacy marker counts:")
         for marker, count in sorted(marker_counts.items()):
             lines.append(f"- {marker}: {count}")
+    if legacy_callable_storage_target_counts:
+        lines.append("Legacy callable storage targets:")
+        for target, count in sorted(legacy_callable_storage_target_counts.items()):
+            lines.append(f"- {target}: {count}")
     return "\n".join(lines)
 
 
@@ -731,15 +1021,19 @@ def cy_file_exception_abi_batch_summary_dict(
     error_files = 0
     explicit_function_count = 0
     marker_hit_count = 0
+    legacy_callable_storage_target_count = 0
     explicit_reason_counts: Counter[str] = Counter()
     marker_counts: Counter[str] = Counter()
+    legacy_callable_storage_target_counts: Counter[str] = Counter()
     files: list[dict[str, Any]] = []
 
     for audit in audits:
         explicit_count = len(audit.explicit_functions)
         marker_count = sum(sum(function.counts.values()) for function in audit.marker_functions)
+        legacy_target_count = len(audit.legacy_callable_storage_targets)
         explicit_function_count += explicit_count
         marker_hit_count += marker_count
+        legacy_callable_storage_target_count += legacy_target_count
         if audit.error is not None:
             error_files += 1
         if explicit_count:
@@ -750,6 +1044,7 @@ def cy_file_exception_abi_batch_summary_dict(
             explicit_reason_counts[function.fallback_reason or "<missing>"] += 1
         for function in audit.marker_functions:
             marker_counts.update(function.counts)
+        legacy_callable_storage_target_counts.update(audit.legacy_callable_storage_targets)
 
         files.append(
             {
@@ -779,6 +1074,7 @@ def cy_file_exception_abi_batch_summary_dict(
                     }
                     for function in audit.marker_functions
                 ],
+                "legacy_callable_storage_targets": list(audit.legacy_callable_storage_targets),
                 "error": audit.error,
             }
         )
@@ -791,9 +1087,11 @@ def cy_file_exception_abi_batch_summary_dict(
             "error_files": error_files,
             "explicit_functions": explicit_function_count,
             "marker_hits": marker_hit_count,
+            "legacy_callable_storage_targets": legacy_callable_storage_target_count,
         },
         "explicit_fallback_reasons": dict(sorted(explicit_reason_counts.items())),
         "legacy_marker_counts": dict(sorted(marker_counts.items())),
+        "legacy_callable_storage_target_counts": dict(sorted(legacy_callable_storage_target_counts.items())),
         "files": files,
     }
 
@@ -886,7 +1184,10 @@ def main() -> int:
 
     hits = scan_exception_abi_residuals(args.root)
     legacy_api_violations = scan_legacy_exception_abi_api_usage(args.root)
+    legacy_callable_adapter_inventory = scan_remaining_legacy_callable_adapter_inventory(args.root)
     print(format_residual_summary(hits))
+    print()
+    print(format_legacy_callable_adapter_inventory(legacy_callable_adapter_inventory))
     if args.list_residuals:
         print()
         print(format_residual_details(hits))
@@ -971,6 +1272,10 @@ def main() -> int:
                 {
                     "compiler_source": residual_summary_dict(hits),
                     "legacy_exception_abi_api_usage": legacy_api_usage_summary_dict(legacy_api_violations),
+                    "legacy_callable_adapter_inventory": legacy_callable_adapter_inventory_summary_dict(
+                        legacy_callable_adapter_inventory
+                    ),
+                    "legacy_exception_abi_boundary_policy": legacy_exception_abi_boundary_policy_summary_dict(),
                     "cy_sources": cy_file_exception_abi_batch_summary_dict(cy_audits, root=args.root),
                     "source_residual_budget": source_budget if args.enforce_source_budget else None,
                     "source_residual_budget_violations": budget_violations,

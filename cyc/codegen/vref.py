@@ -6,7 +6,7 @@ import llvmlite.ir as ll
 
 from cyc.codegen.vref_tables import VrefTableCodegenMixin
 from cyc.hir.nodes import HirFunction
-from cyc.mir.exception_abi import legacy_exception_state_arg_slots
+from cyc.mir.exception_abi import LegacyExplicitStateSlots
 from cyc.mir.ir import MirOperand, Opcode
 from cyc.vref_abi import abi_identity_hash
 
@@ -321,21 +321,16 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
                 arg = self._coerce_value_to_type(arg, concrete_fn_type.args[idx + 1])
             args.append(arg)
         if not clean_abi:
-            state_slots = legacy_exception_state_arg_slots(exception_state)
-            if state_slots is not None:
-                args.extend(self._exception_state_operands(state_slots, concrete_fn_type, len(args)))
+            if isinstance(exception_state, LegacyExplicitStateSlots):
+                args.extend(self._exception_state_operands(exception_state.as_arg_list(), concrete_fn_type, len(args)))
             else:
-                args.extend(self._local_exception_state_args())
+                raise TypeError("legacy vref dynamic call requires explicit exception state")
         if isinstance(concrete_fn_type.return_type, ll.VoidType):
             self._builder.call(fn, args)
         else:
             result = self._builder.call(fn, args, name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, result)
             self._mark_unsigned(result, instr.dest.type)
-
-    def _local_exception_state_args(self) -> list[ll.Value]:
-        state, _slots = self._alloc_local_exception_state("vref_exc_state")
-        return [state]
 
     def _exception_state_operands(self, state_slots, fn_type: ll.FunctionType, arg_count: int) -> list[ll.Value]:
         return [

@@ -73,6 +73,7 @@ class FunctionParamLoweringMixin:
         )
         if force_legacy_callable_storage:
             alloc_var.callable_abi = None
+            alloc_var.legacy_callable_boundary = True
         self._current_func.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
         borrowed_capture = bool(getattr(param, "_captured_by_value", False))
@@ -84,15 +85,10 @@ class FunctionParamLoweringMixin:
             param_var._variant_owned = True
         stored_value = param_var
         if force_legacy_callable_storage:
-            stored_value = self._current_func.new_var("callable_legacy_adapter")
-            stored_value.type = param.type_annotation
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.CALL,
-                dest=stored_value,
-                lhs=MirOperand(kind="const", value="_clean_callable_to_legacy_callable"),
-                rhs=MirOperand(kind="const", value=[param_var]),
-            ))
-            stored_value._callable_env_owned = True
+            raise NotImplementedError(
+                "clean callable parameter cannot be materialized into legacy callable storage; "
+                "migrate the later redefinition/storage to clean callable ABI or reject this boundary before MIR lowering"
+            )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=stored_value),

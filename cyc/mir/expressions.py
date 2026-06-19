@@ -394,62 +394,22 @@ class ExpressionLoweringMixin:
 
         v = self._current_func.new_var("opcall")
         v.type = expr.resolved_type
-        legacy_bridge_state = self._prepare_zero_cost_legacy_call_bridge(
-            resolved_func,
-            callee_name,
-            lowered_args,
-        )
-        if legacy_bridge_state is not None:
-            self._emit_call_with_zero_cost_legacy_bridge(
-                callee=MirOperand(kind="const", value=callee_name),
-                args=lowered_args,
-                dest=v,
-                return_type=expr.resolved_type,
-                state=legacy_bridge_state,
-            )
-            return v, expr.resolved_type
-        explicit_clean_bridge_state = getattr(
-            self,
-            "_prepare_explicit_state_clean_call_bridge",
-            lambda _func: None,
-        )(resolved_func)
-        if explicit_clean_bridge_state is not None:
-            self._emit_call_with_explicit_state_clean_bridge(
-                callee=MirOperand(kind="const", value=callee_name),
-                args=lowered_args,
-                dest=v,
-                return_type=expr.resolved_type,
-                state=explicit_clean_bridge_state,
-            )
-            return v, expr.resolved_type
-        uses_explicit_exception_state = self._append_exception_abi_args_for_call(
-            resolved_func,
-            callee_name,
-            lowered_args,
-        )
         operator_may_unwind = self._operator_call_may_unwind_in_zero_cost_context(resolved_func)
-        if (
-            not uses_explicit_exception_state
-            and not operator_args_need_cleanup
-            and not operator_may_unwind
-        ):
+        if not operator_args_need_cleanup and not operator_may_unwind:
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.CALL,
                 dest=v,
                 lhs=MirOperand(kind="const", value=callee_name),
                 rhs=MirOperand(kind="const", value=lowered_args),
             ))
-            emitted_invoke = False
         else:
-            emitted_invoke = self._emit_call_or_invoke(
+            self._emit_call_or_invoke(
                 callee=MirOperand(kind="const", value=callee_name),
                 args=lowered_args,
                 dest=v,
                 return_type=expr.resolved_type,
-                may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_func, uses_explicit_exception_state),
+                may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(resolved_func),
             )
-        if uses_explicit_exception_state and not emitted_invoke:
-            self._emit_explicit_exception_state_check_after_call()
         return v, expr.resolved_type
 
     def _operator_call_may_unwind_in_zero_cost_context(self, resolved_func) -> bool:
