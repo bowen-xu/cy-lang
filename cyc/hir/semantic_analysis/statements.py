@@ -20,6 +20,14 @@ class StatementInferenceMixin:
                     if return_constraint is not None and self._is_numeric_primitive_type(return_constraint)
                     else None
                 )
+                storage_return_target = (
+                    return_constraint
+                    if isinstance(
+                        self._resolve_type(return_constraint),
+                        (HirRefType, HirCrefType, HirVrefType, HirUrefType),
+                    )
+                    else None
+                )
                 return_hint_type = self._current_return_type or return_constraint
                 if return_hint_type and isinstance(stmt.value, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
                     stmt.value = self._infer_storage_expr(stmt.value, return_hint_type)
@@ -39,10 +47,10 @@ class StatementInferenceMixin:
                             return
                     if self._infer_current_return_none_seen:
                         raise self._type_error_cls("Cannot mix bare return and value return in an inferred-return function")
-                    self._current_return_type = numeric_return_target or stmt.value.resolved_type
+                    self._current_return_type = numeric_return_target or storage_return_target or stmt.value.resolved_type
                 elif self._infer_current_return_type and self._is_none_type(stmt.value.resolved_type):
                     raise self._type_error_cls("Cannot mix bare return and value return in an inferred-return function")
-                effective_return_type = numeric_return_target or self._current_return_type
+                effective_return_type = numeric_return_target or storage_return_target or self._current_return_type
                 if effective_return_type is None:
                     raise self._type_error_cls("Cannot return a value from a function without an explicit return type")
                 if effective_return_type:

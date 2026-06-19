@@ -125,6 +125,10 @@ class EHCodegenMixin:
             exception_object = ll.Constant(ll.PointerType(self._int8), None)
         elif exception_object.type != ll.PointerType(self._int8):
             exception_object = self._coerce_value_to_type(exception_object, ll.PointerType(self._int8))
+        if terminator.unwind_label is None:
+            self._builder.call(throw, [exception_object])
+            self._builder.unreachable()
+            return
         normal_bb = self._block_cache[terminator.normal_label] if terminator.normal_label else None
         if normal_bb is None:
             normal_bb = self._builder.function.append_basic_block("throw_unreachable")

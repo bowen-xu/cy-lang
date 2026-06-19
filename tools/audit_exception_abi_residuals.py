@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import ast
+import json
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,11 +40,22 @@ class ResidualHit:
 
 
 @dataclass(frozen=True)
+class LegacyApiUsageHit:
+    path: str
+    line: int
+    column: int
+    api: str
+    usage: str
+    allowed_paths: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class MirExceptionAbiFunction:
     name: str
     mode: str
     uses_explicit_state: bool
     external: bool
+    fallback_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -62,6 +75,7 @@ class CyFileExceptionAbiAudit:
 
 IR_LEGACY_MARKERS: tuple[str, ...] = (
     "__cy_exc_state",
+    "__cy_legacy_exc_state",
     "call_exc_flag",
     "legacy_callable_exc_state",
     "legacy_call_exc_state",
@@ -73,7 +87,27 @@ CATEGORIES: tuple[ResidualCategory, ...] = (
     ResidualCategory(
         name="central_abi_definition",
         paths=frozenset({"cyc/mir/exception_abi.py"}),
-        reason="central definitions for the migration-period explicit exception ABI",
+        reason="uncategorized central explicit exception ABI definitions; split before accepting growth",
+    ),
+    ResidualCategory(
+        name="central_hidden_state_param",
+        paths=frozenset(),
+        reason="central hidden explicit-state parameter name and hidden parameter helper definitions",
+    ),
+    ResidualCategory(
+        name="central_exception_state_layout",
+        paths=frozenset(),
+        reason="central migration-period ExceptionState layout and slot projection definitions",
+    ),
+    ResidualCategory(
+        name="central_explicit_mode_policy",
+        paths=frozenset(),
+        reason="central lowering-mode policy references to the explicit-state ABI mode",
+    ),
+    ResidualCategory(
+        name="central_exception_state_bridge_args",
+        paths=frozenset(),
+        reason="central explicit-state bridge argument append/type-check helper",
     ),
     ResidualCategory(
         name="mir_metadata",
@@ -154,10 +188,71 @@ CATEGORY_BY_PATH: dict[str, ResidualCategory] = {
     for category in CATEGORIES
     for path in category.paths
 }
+CATEGORY_BY_NAME: dict[str, ResidualCategory] = {category.name: category for category in CATEGORIES}
+
+DEFAULT_SOURCE_RESIDUAL_BUDGET: dict[str, int] = {
+    category.name: 0
+    for category in CATEGORIES
+}
+
+LEGACY_EXCEPTION_ABI_IMPORT_ALLOWLIST: dict[str, frozenset[str]] = {
+    "append_exception_state_args": frozenset({"cyc/mir/exception_bridges.py"}),
+    "append_hidden_exception_params": frozenset({"cyc/mir/functions.py"}),
+    "exception_state_object_slots": frozenset({"cyc/mir/exception_state_ops.py"}),
+    "exception_state_slots": frozenset({"cyc/mir/exception_state_ops.py"}),
+    "exception_state_value_slot": frozenset({"cyc/mir/exception_state_ops.py"}),
+    "function_requires_explicit_exception_state_fallback": frozenset({"cyc/mir/exception_context.py"}),
+    "hidden_exception_param_vars": frozenset({"cyc/mir/functions.py"}),
+    "legacy_exception_state_arg_slots": frozenset({"cyc/codegen/vref.py"}),
+    "set_explicit_exception_state_abi_marker": frozenset({"cyc/mir/functions.py"}),
+    "uses_explicit_exception_state_abi": frozenset(
+        {
+            "cyc/mir/exception_context.py",
+            "cyc/mir/functions.py",
+            "cyc/profiler.py",
+        }
+    ),
+}
+
+LEGACY_EXCEPTION_ABI_FUNCTION_DEF_ALLOWLIST: dict[str, frozenset[str]] = {
+    "_call_site_should_use_explicit_exception_abi": frozenset({"cyc/mir/exception_context.py"}),
+    "_function_requires_explicit_exception_state_fallback": frozenset({"cyc/mir/exception_context.py"}),
+}
 
 
 def _relative_source_path(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
+
+
+def _central_exception_abi_category(token: str, line: str) -> str:
+    if token == "__cy_exc_state":
+        return "central_hidden_state_param"
+    if token == "EXPLICIT_STATE":
+        return "central_explicit_mode_policy"
+    if "append_exception_state_args" in line:
+        return "central_exception_state_bridge_args"
+    if "isinstance(state, LegacyExplicitStateSlots)" in line:
+        return "central_exception_state_bridge_args"
+    if "HiddenLegacyExplicitStateParam" in line:
+        return "central_hidden_state_param"
+    if "slots: LegacyExplicitStateSlots" in line:
+        return "central_hidden_state_param"
+    if "LegacyExplicitStateSlots" in line:
+        return "central_exception_state_layout"
+    if "hidden_exception_param_vars" in line:
+        return "central_hidden_state_param"
+    if "append_hidden_exception_params" in line:
+        return "central_hidden_state_param"
+    if token == "ExceptionState":
+        return "central_exception_state_layout"
+    return "central_abi_definition"
+
+
+def _category_for_residual_hit(rel_path: str, token: str, line: str) -> str | None:
+    if rel_path == "cyc/mir/exception_abi.py":
+        return _central_exception_abi_category(token, line)
+    category = CATEGORY_BY_PATH.get(rel_path)
+    return category.name if category is not None else None
 
 
 def scan_exception_abi_residuals(root: Path) -> list[ResidualHit]:
@@ -165,7 +260,6 @@ def scan_exception_abi_residuals(root: Path) -> list[ResidualHit]:
     hits: list[ResidualHit] = []
     for path in sorted((root / "cyc").rglob("*.py")):
         rel_path = _relative_source_path(path, root)
-        category = CATEGORY_BY_PATH.get(rel_path)
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
         except UnicodeDecodeError:
@@ -181,10 +275,55 @@ def scan_exception_abi_residuals(root: Path) -> list[ResidualHit]:
                             column=start + 1,
                             token=token,
                             text=line.strip(),
-                            category=category.name if category is not None else None,
+                            category=_category_for_residual_hit(rel_path, token, line),
                         )
                     )
                     start = line.find(token, start + len(token))
+    return hits
+
+
+def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
+    """Return legacy explicit-state ABI API uses outside their narrow owners."""
+
+    root = root.resolve()
+    hits: list[LegacyApiUsageHit] = []
+    for path in sorted((root / "cyc").rglob("*.py")):
+        rel_path = _relative_source_path(path, root)
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except UnicodeDecodeError:
+            tree = ast.parse(path.read_text())
+
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module == "cyc.mir.exception_abi":
+                for alias in node.names:
+                    allowed_paths = LEGACY_EXCEPTION_ABI_IMPORT_ALLOWLIST.get(alias.name)
+                    if allowed_paths is None or rel_path in allowed_paths:
+                        continue
+                    hits.append(
+                        LegacyApiUsageHit(
+                            path=rel_path,
+                            line=node.lineno,
+                            column=node.col_offset + 1,
+                            api=alias.name,
+                            usage="import",
+                            allowed_paths=tuple(sorted(allowed_paths)),
+                        )
+                    )
+            if isinstance(node, ast.FunctionDef):
+                allowed_paths = LEGACY_EXCEPTION_ABI_FUNCTION_DEF_ALLOWLIST.get(node.name)
+                if allowed_paths is None or rel_path in allowed_paths:
+                    continue
+                hits.append(
+                    LegacyApiUsageHit(
+                        path=rel_path,
+                        line=node.lineno,
+                        column=node.col_offset + 1,
+                        api=node.name,
+                        usage="function_def",
+                        allowed_paths=tuple(sorted(allowed_paths)),
+                    )
+                )
     return hits
 
 
@@ -196,6 +335,44 @@ def category_counts(hits: list[ResidualHit]) -> Counter[str]:
     return Counter(hit.category or "uncategorized" for hit in hits)
 
 
+def source_residual_budget_violations(
+    hits: list[ResidualHit],
+    budget: dict[str, int] | None = None,
+) -> list[str]:
+    budget = DEFAULT_SOURCE_RESIDUAL_BUDGET if budget is None else budget
+    counts = category_counts(hits)
+    violations: list[str] = []
+    for category_name, count in sorted(counts.items()):
+        allowed = budget.get(category_name, 0)
+        if count > allowed:
+            violations.append(f"{category_name}: {count} > {allowed}")
+    for category_name, allowed in sorted(budget.items()):
+        if allowed < 0:
+            violations.append(f"{category_name}: budget must be non-negative")
+    return violations
+
+
+def parse_source_residual_budget(overrides: list[str] | None) -> dict[str, int]:
+    budget = dict(DEFAULT_SOURCE_RESIDUAL_BUDGET)
+    for item in overrides or []:
+        if "=" not in item:
+            raise ValueError(f"Invalid source residual budget override: {item}")
+        category_name, raw_count = item.split("=", 1)
+        category_name = category_name.strip()
+        if not category_name:
+            raise ValueError(f"Invalid source residual budget category: {item}")
+        if category_name not in CATEGORY_BY_NAME:
+            raise ValueError(f"Unknown source residual budget category: {category_name}")
+        try:
+            count = int(raw_count)
+        except ValueError as exc:
+            raise ValueError(f"Invalid source residual budget count for {category_name}: {raw_count}") from exc
+        if count < 0:
+            raise ValueError(f"Source residual budget for {category_name} must be non-negative")
+        budget[category_name] = count
+    return budget
+
+
 def format_residual_summary(hits: list[ResidualHit]) -> str:
     counts = category_counts(hits)
     lines = ["Exception ABI residual summary:"]
@@ -205,6 +382,83 @@ def format_residual_summary(hits: list[ResidualHit]) -> str:
     if counts["uncategorized"]:
         lines.append(f"- uncategorized: {counts['uncategorized']}")
     lines.append(f"Total: {len(hits)}")
+    return "\n".join(lines)
+
+
+def residual_summary_dict(hits: list[ResidualHit]) -> dict[str, Any]:
+    counts = category_counts(hits)
+    return {
+        "total": len(hits),
+        "by_category": dict(sorted(counts.items())),
+        "uncategorized": [
+            {
+                "path": hit.path,
+                "line": hit.line,
+                "column": hit.column,
+                "token": hit.token,
+                "text": hit.text,
+            }
+            for hit in uncategorized_residuals(hits)
+        ],
+    }
+
+
+def legacy_api_usage_summary_dict(hits: list[LegacyApiUsageHit]) -> dict[str, Any]:
+    return {
+        "total": len(hits),
+        "by_api": dict(sorted(Counter(hit.api for hit in hits).items())),
+        "violations": [
+            {
+                "path": hit.path,
+                "line": hit.line,
+                "column": hit.column,
+                "api": hit.api,
+                "usage": hit.usage,
+                "allowed_paths": list(hit.allowed_paths),
+            }
+            for hit in hits
+        ],
+    }
+
+
+def format_residual_details(hits: list[ResidualHit]) -> str:
+    lines = ["Exception ABI residual details:"]
+    if not hits:
+        lines.append("- none")
+        return "\n".join(lines)
+
+    categories_by_name = {category.name: category for category in CATEGORIES}
+    grouped: dict[str, list[ResidualHit]] = {}
+    for hit in hits:
+        grouped.setdefault(hit.category or "uncategorized", []).append(hit)
+
+    ordered_category_names = [category.name for category in CATEGORIES]
+    if "uncategorized" in grouped:
+        ordered_category_names.append("uncategorized")
+
+    for category_name in ordered_category_names:
+        category_hits = grouped.get(category_name)
+        if not category_hits:
+            continue
+        category = categories_by_name.get(category_name)
+        reason = category.reason if category is not None else "not categorized; migrate or classify before accepting"
+        lines.append(f"- {category_name}: {len(category_hits)} ({reason})")
+        for hit in category_hits:
+            lines.append(f"  {hit.path}:{hit.line}:{hit.column}: {hit.token}: {hit.text}")
+    return "\n".join(lines)
+
+
+def format_legacy_api_usage_violations(hits: list[LegacyApiUsageHit]) -> str:
+    lines = ["Legacy exception ABI API usage violations:"]
+    if not hits:
+        lines.append("- none")
+        return "\n".join(lines)
+    for hit in hits:
+        allowed = ", ".join(hit.allowed_paths) if hit.allowed_paths else "<none>"
+        lines.append(
+            f"- {hit.path}:{hit.line}:{hit.column}: {hit.api} "
+            f"({hit.usage}; allowed: {allowed})"
+        )
     return "\n".join(lines)
 
 
@@ -220,6 +474,7 @@ def mir_exception_abi_functions(mir_module: Any) -> list[MirExceptionAbiFunction
                 mode=mode,
                 uses_explicit_state=bool(getattr(func, "uses_explicit_exception_state_abi", False)),
                 external=bool(getattr(func, "is_external_declaration", False)),
+                fallback_reason=getattr(func, "explicit_exception_abi_reason", None),
             )
         )
     return sorted(functions, key=lambda item: item.name)
@@ -245,6 +500,8 @@ def format_mir_exception_abi_summary(mir_module: Any) -> str:
                 suffix.append("hidden-state-param")
             if item.external:
                 suffix.append("external")
+            if item.fallback_reason:
+                suffix.append(f"reason={item.fallback_reason}")
             detail = f" ({', '.join(suffix)})" if suffix else ""
             lines.append(f"- {item.name}: {item.mode}{detail}")
     else:
@@ -362,6 +619,24 @@ def audit_cy_file_exception_abi(
     )
 
 
+def audit_cy_file_exception_abi_catching_error(
+    path: Path,
+    *,
+    root: Path,
+    search_paths: list[str] | None = None,
+) -> CyFileExceptionAbiAudit:
+    try:
+        return audit_cy_file_exception_abi(path, root=root, search_paths=search_paths)
+    except Exception as exc:
+        return CyFileExceptionAbiAudit(
+            path=path,
+            total_functions=0,
+            explicit_functions=(),
+            marker_functions=(),
+            error=str(exc).splitlines()[0],
+        )
+
+
 def _format_cy_audit_path(path: Path, root: Path) -> str:
     try:
         return path.resolve().relative_to(root.resolve()).as_posix()
@@ -373,6 +648,7 @@ def format_cy_file_exception_abi_batch_summary(
     audits: list[CyFileExceptionAbiAudit],
     *,
     root: Path,
+    include_files: bool = True,
 ) -> str:
     lines = ["Cy source exception ABI summary:"]
     explicit_files = 0
@@ -380,37 +656,50 @@ def format_cy_file_exception_abi_batch_summary(
     error_files = 0
     explicit_function_count = 0
     marker_hit_count = 0
+    explicit_reason_counts: Counter[str] = Counter()
+    marker_counts: Counter[str] = Counter()
 
     for audit in audits:
         rel_path = _format_cy_audit_path(audit.path, root)
         if audit.error is not None:
             error_files += 1
-            lines.append(f"- {rel_path}: error: {audit.error}")
+            if include_files:
+                lines.append(f"- {rel_path}: error: {audit.error}")
             continue
 
         explicit_count = len(audit.explicit_functions)
         marker_count = sum(sum(function.counts.values()) for function in audit.marker_functions)
         explicit_function_count += explicit_count
         marker_hit_count += marker_count
+        for function in audit.explicit_functions:
+            explicit_reason_counts[function.fallback_reason or "<missing>"] += 1
+        for function in audit.marker_functions:
+            marker_counts.update(function.counts)
         if explicit_count:
             explicit_files += 1
         if marker_count:
             marker_files += 1
 
-        status = "clean" if explicit_count == 0 and marker_count == 0 else "legacy"
-        lines.append(
-            f"- {rel_path}: {status} "
-            f"(functions={audit.total_functions}, explicit={explicit_count}, markers={marker_count})"
-        )
-        for function in audit.explicit_functions:
-            suffix = " hidden-state-param" if function.uses_explicit_state else ""
-            lines.append(f"  explicit: {function.name}: {function.mode}{suffix}")
-        for function in audit.marker_functions:
-            marker_text = ", ".join(
-                f"{marker}={count}"
-                for marker, count in sorted(function.counts.items())
+        if include_files:
+            status = "clean" if explicit_count == 0 and marker_count == 0 else "legacy"
+            lines.append(
+                f"- {rel_path}: {status} "
+                f"(functions={audit.total_functions}, explicit={explicit_count}, markers={marker_count})"
             )
-            lines.append(f"  marker: {function.name}: {marker_text}")
+            for function in audit.explicit_functions:
+                suffix_parts = []
+                if function.uses_explicit_state:
+                    suffix_parts.append("hidden-state-param")
+                if function.fallback_reason:
+                    suffix_parts.append(f"reason={function.fallback_reason}")
+                suffix = f" {' '.join(suffix_parts)}" if suffix_parts else ""
+                lines.append(f"  explicit: {function.name}: {function.mode}{suffix}")
+            for function in audit.marker_functions:
+                marker_text = ", ".join(
+                    f"{marker}={count}"
+                    for marker, count in sorted(function.counts.items())
+                )
+                lines.append(f"  marker: {function.name}: {marker_text}")
 
     lines.append(
         "Totals: "
@@ -421,7 +710,92 @@ def format_cy_file_exception_abi_batch_summary(
         f"explicit_functions={explicit_function_count}, "
         f"marker_hits={marker_hit_count}"
     )
+    if explicit_reason_counts:
+        lines.append("Explicit-state fallback reasons:")
+        for reason, count in sorted(explicit_reason_counts.items()):
+            lines.append(f"- {reason}: {count}")
+    if marker_counts:
+        lines.append("Legacy marker counts:")
+        for marker, count in sorted(marker_counts.items()):
+            lines.append(f"- {marker}: {count}")
     return "\n".join(lines)
+
+
+def cy_file_exception_abi_batch_summary_dict(
+    audits: list[CyFileExceptionAbiAudit],
+    *,
+    root: Path,
+) -> dict[str, Any]:
+    explicit_files = 0
+    marker_files = 0
+    error_files = 0
+    explicit_function_count = 0
+    marker_hit_count = 0
+    explicit_reason_counts: Counter[str] = Counter()
+    marker_counts: Counter[str] = Counter()
+    files: list[dict[str, Any]] = []
+
+    for audit in audits:
+        explicit_count = len(audit.explicit_functions)
+        marker_count = sum(sum(function.counts.values()) for function in audit.marker_functions)
+        explicit_function_count += explicit_count
+        marker_hit_count += marker_count
+        if audit.error is not None:
+            error_files += 1
+        if explicit_count:
+            explicit_files += 1
+        if marker_count:
+            marker_files += 1
+        for function in audit.explicit_functions:
+            explicit_reason_counts[function.fallback_reason or "<missing>"] += 1
+        for function in audit.marker_functions:
+            marker_counts.update(function.counts)
+
+        files.append(
+            {
+                "path": _format_cy_audit_path(audit.path, root),
+                "status": (
+                    "error"
+                    if audit.error is not None
+                    else "legacy"
+                    if explicit_count or marker_count
+                    else "clean"
+                ),
+                "total_functions": audit.total_functions,
+                "explicit_functions": [
+                    {
+                        "name": function.name,
+                        "mode": function.mode,
+                        "uses_explicit_state": function.uses_explicit_state,
+                        "external": function.external,
+                        "fallback_reason": function.fallback_reason,
+                    }
+                    for function in audit.explicit_functions
+                ],
+                "marker_functions": [
+                    {
+                        "name": function.name,
+                        "counts": dict(sorted(function.counts.items())),
+                    }
+                    for function in audit.marker_functions
+                ],
+                "error": audit.error,
+            }
+        )
+
+    return {
+        "totals": {
+            "files": len(audits),
+            "explicit_files": explicit_files,
+            "marker_files": marker_files,
+            "error_files": error_files,
+            "explicit_functions": explicit_function_count,
+            "marker_hits": marker_hit_count,
+        },
+        "explicit_fallback_reasons": dict(sorted(explicit_reason_counts.items())),
+        "legacy_marker_counts": dict(sorted(marker_counts.items())),
+        "files": files,
+    }
 
 
 def _expand_cy_globs(root: Path, patterns: list[str] | None) -> list[Path]:
@@ -476,19 +850,82 @@ def main() -> int:
         default=None,
         help="Extra Cy import search path for --cy-file. Can be passed more than once.",
     )
+    parser.add_argument(
+        "--summary-only",
+        action="store_true",
+        help="For Cy file audits, print only aggregate totals, fallback reasons, and marker counts.",
+    )
+    parser.add_argument(
+        "--list-residuals",
+        action="store_true",
+        help="Print categorized compiler-source residual hits with file, line, token, and category reason.",
+    )
+    parser.add_argument(
+        "--summary-json",
+        type=Path,
+        default=None,
+        help="Write a machine-readable exception ABI residual audit summary to this JSON file.",
+    )
+    parser.add_argument(
+        "--enforce-source-budget",
+        action="store_true",
+        help="Fail if compiler-source residual counts exceed the current migration budget.",
+    )
+    parser.add_argument(
+        "--source-budget",
+        action="append",
+        default=None,
+        metavar="CATEGORY=COUNT",
+        help="Override one compiler-source residual budget category. Can be passed more than once.",
+    )
     args = parser.parse_args()
+    try:
+        source_budget = parse_source_residual_budget(args.source_budget)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
 
     hits = scan_exception_abi_residuals(args.root)
+    legacy_api_violations = scan_legacy_exception_abi_api_usage(args.root)
     print(format_residual_summary(hits))
+    if args.list_residuals:
+        print()
+        print(format_residual_details(hits))
     cy_files = _dedupe_paths((args.cy_file or []) + _expand_cy_globs(args.root, args.cy_glob))
+    single_file_audit: CyFileExceptionAbiAudit | None = None
+    cy_audits: list[CyFileExceptionAbiAudit] = []
     if len(cy_files) == 1 and not args.cy_glob:
         print()
         search_paths = args.search_path if args.search_path else None
-        mir_module = lower_cy_file_to_mir(cy_files[0], root=args.root, search_paths=search_paths)
-        print(format_mir_exception_abi_summary(mir_module))
-        print()
-        ir = compile_cy_file_to_ir(cy_files[0], root=args.root, search_paths=search_paths)
-        print(format_ir_legacy_exception_marker_summary(ir))
+        single_file_audit = audit_cy_file_exception_abi_catching_error(
+            cy_files[0],
+            root=args.root,
+            search_paths=search_paths,
+        )
+        cy_audits = [single_file_audit]
+        if single_file_audit.error is not None:
+            print(
+                format_cy_file_exception_abi_batch_summary(
+                    [single_file_audit],
+                    root=args.root,
+                    include_files=not args.summary_only,
+                )
+            )
+        if args.summary_only:
+            if single_file_audit.error is None:
+                print(
+                    format_cy_file_exception_abi_batch_summary(
+                        [single_file_audit],
+                        root=args.root,
+                        include_files=False,
+                    )
+                )
+        else:
+            if single_file_audit.error is None:
+                mir_module = lower_cy_file_to_mir(cy_files[0], root=args.root, search_paths=search_paths)
+                print(format_mir_exception_abi_summary(mir_module))
+                print()
+                ir = compile_cy_file_to_ir(cy_files[0], root=args.root, search_paths=search_paths)
+                print(format_ir_legacy_exception_marker_summary(ir))
     elif cy_files:
         print()
         search_paths = args.search_path if args.search_path else None
@@ -508,18 +945,58 @@ def main() -> int:
                         error=str(exc).splitlines()[0],
                     )
                 )
-        print(format_cy_file_exception_abi_batch_summary(audits, root=args.root))
+        cy_audits = audits
+        print(
+            format_cy_file_exception_abi_batch_summary(
+                audits,
+                root=args.root,
+                include_files=not args.summary_only,
+            )
+        )
     unknown = uncategorized_residuals(hits)
+    budget_violations = source_residual_budget_violations(hits, source_budget) if args.enforce_source_budget else []
     failed_cy_audit = False
     if cy_files and not (len(cy_files) == 1 and not args.cy_glob):
         failed_cy_audit = any(audit.error is not None or audit.explicit_functions or audit.marker_functions for audit in audits)
-    if not unknown and not failed_cy_audit:
+    if single_file_audit is not None:
+        failed_cy_audit = (
+            single_file_audit.error is not None
+            or bool(single_file_audit.explicit_functions)
+            or bool(single_file_audit.marker_functions)
+        )
+    if args.summary_json is not None:
+        args.summary_json.parent.mkdir(parents=True, exist_ok=True)
+        args.summary_json.write_text(
+            json.dumps(
+                {
+                    "compiler_source": residual_summary_dict(hits),
+                    "legacy_exception_abi_api_usage": legacy_api_usage_summary_dict(legacy_api_violations),
+                    "cy_sources": cy_file_exception_abi_batch_summary_dict(cy_audits, root=args.root),
+                    "source_residual_budget": source_budget if args.enforce_source_budget else None,
+                    "source_residual_budget_violations": budget_violations,
+                    "passed": not unknown and not legacy_api_violations and not budget_violations and not failed_cy_audit,
+                },
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    if not unknown and not legacy_api_violations and not budget_violations and not failed_cy_audit:
         return 0
     if unknown:
         print()
         print("Uncategorized residuals:")
         for hit in unknown:
             print(f"{hit.path}:{hit.line}:{hit.column}: {hit.token}: {hit.text}")
+    if legacy_api_violations:
+        print()
+        print(format_legacy_api_usage_violations(legacy_api_violations))
+    if budget_violations:
+        print()
+        print("Source residual budget violations:")
+        for violation in budget_violations:
+            print(f"- {violation}")
     return 1
 
 

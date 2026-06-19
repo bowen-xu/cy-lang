@@ -349,7 +349,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         class_name = self._type_name(hir_type)
         if class_name is None:
             return None
-        return self._func_cache.get(f"{class_name}____del__")
+        return self._class_destructor_function(class_name)
 
     def _cleanup_fn_for_type(
         self,

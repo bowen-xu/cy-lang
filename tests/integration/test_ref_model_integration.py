@@ -4000,8 +4000,8 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return len(e.message)
         """)
 
-        self.assertNotIn('__cy_exc_state', ir_function(ir, "fail"))
-        self.assertNotIn('__cy_exc_state', ir_function(ir, "apply"))
+        self.assertNotIn('__cy_legacy_exc_state', ir_function(ir, "fail"))
+        self.assertNotIn('__cy_legacy_exc_state', ir_function(ir, "apply"))
         self.assertNotIn('call_exc_flag', ir_function(ir, "apply"))
         self.assertEqual(execute_linked_main_value(ir), 3)
 
@@ -4105,8 +4105,8 @@ class RefModelIntegrationTests(unittest.TestCase):
                     return len(e.message)
         """)
 
-        self.assertNotIn('__cy_exc_state', ir_function(ir, "fail"))
-        self.assertNotIn('__cy_exc_state', ir_function(ir, "main"))
+        self.assertNotIn('__cy_legacy_exc_state', ir_function(ir, "fail"))
+        self.assertNotIn('__cy_legacy_exc_state', ir_function(ir, "main"))
         self.assertNotIn('entry_exc_state', ir_function(ir, "main"))
         self.assertNotIn('call_exc_flag', ir_function(ir, "main"))
         self.assertIn('invoke i64 %"invoke_callable_code"', ir_function(ir, "main"))
@@ -4244,10 +4244,12 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         apply_ir = ir_function(ir, "apply")
         main_ir = ir_function(ir, "main")
-        self.assertNotIn("__cy_exc_state", apply_ir)
+        self.assertNotIn("__cy_legacy_exc_state", apply_ir)
         self.assertNotIn("call_exc_flag", apply_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertIn("__cy_callable_clean_thunk_main__local_add_", ir)
+        self.assertNotIn("__cy_callable_thunk_main__local_add_", ir)
         self.assertIn("invoke i64 @\"apply\"({i64 (i8*, i64)*, i8*}", main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "ref_capturing_local_function_runtime_arg_live_scope"), 1121)
@@ -4934,8 +4936,8 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         self.assertRegex(ir, r'define i64 @"score[^"]*"\(i64 %"value"\)')
         self.assertRegex(ir, r'define i64 @"score[^"]*"\(double %"value"\)')
-        self.assertNotIn("__cy_exc_state", ir_function(ir, "score__union_value_int64"))
-        self.assertNotIn("__cy_exc_state", ir_function(ir, "score__union_value_float64"))
+        self.assertNotIn("__cy_legacy_exc_state", ir_function(ir, "score__union_value_int64"))
+        self.assertNotIn("__cy_legacy_exc_state", ir_function(ir, "score__union_value_float64"))
         self.assertNotIn('define i64 @"score"({i64, [8 x i8]}', ir)
 
         linked = link_support_into_module(ir)
@@ -5210,7 +5212,7 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return apply(score)
         """)
 
-        self.assertNotIn("__cy_exc_state", ir_function(ir, "apply"))
+        self.assertNotIn("__cy_legacy_exc_state", ir_function(ir, "apply"))
         self.assertNotIn("callable_temp_cleanup_addr", ir_function(ir, "main"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "callable_union_captured_local"), 78)
@@ -5231,12 +5233,12 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return runner.apply(score)
         """)
 
-        self.assertNotIn("__cy_exc_state", ir_function(ir, "Runner__apply"))
+        self.assertNotIn("__cy_legacy_exc_state", ir_function(ir, "Runner__apply"))
         self.assertNotIn("callable_temp_cleanup_addr", ir_function(ir, "main"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "method_callable_clean_captured_local"), 78)
 
-    def test_method_callable_parameter_adapts_ref_capturing_local_function(self):
+    def test_method_callable_parameter_passes_ref_capturing_local_function_without_adapter(self):
         module, ir = compile_source("""
             class Runner:
                 def apply(self, f: callable[[int64], int64], value: int64) -> int64:
@@ -5255,14 +5257,15 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         apply_ir = ir_function(ir, "Runner__apply")
         main_ir = ir_function(ir, "main")
-        self.assertNotIn("__cy_exc_state", apply_ir)
+        self.assertNotIn("__cy_legacy_exc_state", apply_ir)
         self.assertNotIn("call_exc_flag", apply_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertIn("__cy_callable_clean_thunk_main__local_add_", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "method_callable_ref_captured_local"), 1121)
 
-    def test_constructor_callable_parameter_adapts_ref_capturing_local_function(self):
+    def test_constructor_callable_parameter_passes_ref_capturing_local_function_without_adapter(self):
         module, ir = compile_source("""
             class Box:
                 value: int64
@@ -5282,10 +5285,11 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         init_ir = ir_function(ir, "Box____init__")
         main_ir = ir_function(ir, "main")
-        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertNotIn("call_exc_flag", init_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertIn("__cy_callable_clean_thunk_main__local_add_", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "constructor_callable_ref_captured_local"), 1121)
 
@@ -5305,12 +5309,12 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return runner + score
         """)
 
-        self.assertNotIn("__cy_exc_state", ir_function(ir, "Runner____add__"))
+        self.assertNotIn("__cy_legacy_exc_state", ir_function(ir, "Runner____add__"))
         self.assertNotIn("callable_temp_cleanup_addr", ir_function(ir, "main"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "operator_callable_clean_captured_local"), 78)
 
-    def test_operator_callable_parameter_adapts_ref_capturing_local_function(self):
+    def test_operator_callable_parameter_passes_ref_capturing_local_function_without_adapter(self):
         module, ir = compile_source("""
             class Runner:
                 def __add__(self, f: callable[[int64], int64]) -> int64:
@@ -5329,14 +5333,15 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         add_ir = ir_function(ir, "Runner____add__")
         main_ir = ir_function(ir, "main")
-        self.assertNotIn("__cy_exc_state", add_ir)
+        self.assertNotIn("__cy_legacy_exc_state", add_ir)
         self.assertNotIn("call_exc_flag", add_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertIn("__cy_callable_clean_thunk_main__local_add_", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "operator_callable_ref_captured_local"), 131)
 
-    def test_staticmethod_callable_parameter_adapts_ref_capturing_local_function(self):
+    def test_staticmethod_callable_parameter_passes_ref_capturing_local_function_without_adapter(self):
         module, ir = compile_source("""
             class Runner:
                 @staticmethod
@@ -5355,14 +5360,15 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         apply_ir = ir_function(ir, "Runner__apply")
         main_ir = ir_function(ir, "main")
-        self.assertNotIn("__cy_exc_state", apply_ir)
+        self.assertNotIn("__cy_legacy_exc_state", apply_ir)
         self.assertNotIn("call_exc_flag", apply_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertIn("__cy_callable_clean_thunk_main__local_add_", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "staticmethod_callable_ref_captured_local"), 1121)
 
-    def test_module_qualified_callable_parameter_adapts_ref_capturing_local_function(self):
+    def test_module_qualified_callable_parameter_passes_ref_capturing_local_function_without_adapter(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             dep_path = os.path.join(tmpdir, "dep.cy")
             with open(dep_path, "w") as f:
@@ -5390,14 +5396,15 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         run_ir = ir_function(ir, "run")
         main_ir = ir_function(ir, "main")
-        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertIn("__cy_callable_clean_thunk_main__local_add_", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "module_qualified_callable_ref_captured_local"), 1121)
 
-    def test_imported_callable_parameter_adapts_ref_capturing_local_function(self):
+    def test_imported_callable_parameter_passes_ref_capturing_local_function_without_adapter(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             dep_path = os.path.join(tmpdir, "dep.cy")
             with open(dep_path, "w") as f:
@@ -5425,10 +5432,11 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         run_ir = ir_function(ir, "dep__run")
         main_ir = ir_function(ir, "main")
-        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertIn("__cy_callable_clean_thunk_main__local_add_", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "imported_callable_ref_captured_local"), 1121)
 

@@ -47,6 +47,11 @@ _CALLABLE_STORAGE_METADATA_FIELDS = (
     "tuple_elem_tuple_elem_callable_abis",
     "tuple_elem_list_elem_callable_abis",
     "tuple_elem_dict_value_callable_abis",
+    "tuple_elem_ref_inner_callable_abis",
+    "ref_inner_callable_abi",
+    "ref_inner_callable_storage_abi",
+    "ref_inner_tuple_elem_callable_abis",
+    "ref_inner_tuple_elem_tuple_elem_callable_abis",
 )
 
 
@@ -117,6 +122,7 @@ class ExpressionHelperMixin:
             returns_clean_tuple=isinstance(result_type, HirTupleType)
             and self._function_returns_clean_callable_tuple_value(func),
         )
+        self._mark_ref_inner_callable_result_storage_abi_from_functions(result, result_type, [func])
 
     def _mark_callable_result_storage_abi_from_functions(
         self,
@@ -145,6 +151,33 @@ class ExpressionHelperMixin:
             and has_funcs
             and all(self._function_returns_clean_callable_tuple_value(func) for func in funcs),
         )
+        self._mark_ref_inner_callable_result_storage_abi_from_functions(result, result_type, funcs)
+
+    def _mark_ref_inner_callable_result_storage_abi_from_functions(
+        self,
+        result: MirVar,
+        result_type: HirType | None,
+        funcs: list[HirFunction],
+    ) -> None:
+        result_type = self._canonical_type(result_type)
+        if not funcs or not isinstance(result_type, (HirRefType, HirCrefType)):
+            return
+        if not all(self._function_returns_clean_ref_callable_storage_value(func) for func in funcs):
+            return
+        ref_storage_abi = self._callable_storage_abi_for_clean_signature(result_type.inner)
+        if ref_storage_abi is None:
+            return
+        projected = legacy_callable_storage_fields_for_abi(ref_storage_abi)
+        ref_callable_abi = projected.get("callable_abi")
+        tuple_elem_abis = projected.get("tuple_elem_callable_abis")
+        tuple_elem_tuple_abis = projected.get("tuple_elem_tuple_elem_callable_abis")
+        result.ref_inner_callable_storage_abi = ref_storage_abi
+        if ref_callable_abi is not None:
+            result.ref_inner_callable_abi = ref_callable_abi
+        if tuple_elem_abis is not None:
+            result.ref_inner_tuple_elem_callable_abis = tuple_elem_abis
+        if tuple_elem_tuple_abis is not None:
+            result.ref_inner_tuple_elem_tuple_elem_callable_abis = tuple_elem_tuple_abis
 
     def _mark_clean_callable_list_storage_abi(self, result: MirVar, list_type: HirListType) -> None:
         self._mark_clean_callable_storage_abi(result, list_type)
@@ -159,6 +192,7 @@ class ExpressionHelperMixin:
         self._mark_clean_callable_storage_abi(result, tuple_type)
 
     def _mark_clean_callable_storage_abi(self, result: MirVar, typ: HirType | None) -> None:
+        typ = self._canonical_type(typ)
         callable_storage_abi = self._callable_storage_abi_for_clean_signature(typ)
         result.callable_storage_abi = callable_storage_abi
         self._apply_projected_callable_storage_metadata(
@@ -166,13 +200,65 @@ class ExpressionHelperMixin:
             typ,
             legacy_callable_storage_fields_for_abi(callable_storage_abi),
         )
+        if isinstance(typ, HirTupleType):
+            tuple_ref_inner_abis = self._tuple_type_ref_inner_callable_abis_for_clean_signature(typ)
+            if tuple_ref_inner_abis is not None:
+                result.tuple_elem_ref_inner_callable_abis = tuple_ref_inner_abis
 
     def _callable_storage_abi_for_clean_signature(self, typ: HirType | None):
         return clean_callable_storage_abi_for_type(typ, canonical_type=self._canonical_type)
 
+    def _mark_ref_inner_clean_callable_storage_abi(self, result: MirVar, ref_type: HirType | None) -> None:
+        ref_type = self._canonical_type(ref_type)
+        if not isinstance(ref_type, (HirRefType, HirCrefType)):
+            return
+        inner_type = self._canonical_type(ref_type.inner)
+        callable_storage_abi = self._callable_storage_abi_for_clean_signature(inner_type)
+        if callable_storage_abi is None:
+            return
+        result.ref_inner_callable_storage_abi = callable_storage_abi
+        projected = legacy_callable_storage_fields_for_abi(callable_storage_abi)
+        if isinstance(inner_type, HirFuncType):
+            result.ref_inner_callable_abi = projected.get("callable_abi")
+        elif isinstance(inner_type, HirTupleType):
+            result.ref_inner_tuple_elem_callable_abis = projected.get("tuple_elem_callable_abis")
+            result.ref_inner_tuple_elem_tuple_elem_callable_abis = projected.get("tuple_elem_tuple_elem_callable_abis")
+
+    def _apply_ref_inner_callable_storage_abi(self, target: MirVar, target_type: HirType | None, ref_var: MirVar) -> None:
+        callable_storage_abi = getattr(ref_var, "ref_inner_callable_storage_abi", None)
+        if callable_storage_abi is None:
+            return
+        target.callable_storage_abi = callable_storage_abi
+        projected = legacy_callable_storage_fields_for_abi(callable_storage_abi)
+        self._apply_projected_callable_storage_metadata(target, target_type, projected)
+
     def _type_can_use_clean_callable_storage_context(self, typ: HirType | None) -> bool:
         typ = self._canonical_type(typ)
-        return isinstance(typ, HirFuncType) or self._callable_storage_abi_for_clean_signature(typ) is not None
+        return (
+            isinstance(typ, HirFuncType)
+            or self._callable_storage_abi_for_clean_signature(typ) is not None
+            or self._tuple_type_ref_inner_callable_abis_for_clean_signature(typ) is not None
+        )
+
+    def _tuple_type_ref_inner_callable_abis_for_clean_signature(
+        self,
+        tuple_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        tuple_type = self._canonical_type(tuple_type)
+        if not isinstance(tuple_type, HirTupleType):
+            return None
+        values: list[str | None] = []
+        for elem_type in tuple_type.elements:
+            elem_type = self._canonical_type(elem_type)
+            if (
+                isinstance(elem_type, (HirRefType, HirCrefType))
+                and isinstance(self._canonical_type(elem_type.inner), HirFuncType)
+            ):
+                values.append("clean")
+            else:
+                values.append(None)
+        result = tuple(values)
+        return result if any(value is not None for value in result) else None
 
     def _copy_callable_storage_abi(self, target: MirVar, source: MirVar | None) -> None:
         if source is None:
@@ -187,6 +273,41 @@ class ExpressionHelperMixin:
             value = getattr(source, field, None)
             if value is not None:
                 setattr(target, field, value)
+
+    def _adapt_clean_callable_to_legacy_slot_if_needed(
+        self,
+        alloc: MirVar,
+        value: MirVar,
+        source_expr: HirExpression | None = None,
+        *,
+        force_legacy_slot: bool = False,
+    ) -> MirVar:
+        alloc_type = self._canonical_type(getattr(alloc, "type", None))
+        if not isinstance(alloc_type, HirFuncType):
+            return value
+        if getattr(alloc, "callable_abi", None) == "clean":
+            return value
+        source_is_clean = getattr(value, "callable_abi", None) == "clean"
+        if not source_is_clean and hasattr(self, "_expr_is_clean_callable_value"):
+            source_is_clean = bool(self._expr_is_clean_callable_value(source_expr))
+        if not source_is_clean:
+            return value
+        value.callable_abi = "clean"
+        if not force_legacy_slot:
+            return value
+        legacy_value = self._current_func.new_var("callable_legacy_adapter")
+        legacy_value.type = alloc_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CALL,
+            dest=legacy_value,
+            lhs=MirOperand(kind="const", value="_clean_callable_to_legacy_callable"),
+            rhs=MirOperand(kind="const", value=[value]),
+        ))
+        legacy_value._callable_env_owned = True
+        return legacy_value
+
+    def _has_registered_cleanup_owner(self, var_name: str) -> bool:
+        return any(name == var_name for _kind, name, _metadata in getattr(self, "_cleanup_vars", []))
 
     def _callable_storage_child_abi(self, abi, expected_kind: str):
         if (
@@ -225,6 +346,7 @@ class ExpressionHelperMixin:
         if list_callable_storage_abi is None and list_var is not None:
             list_callable_storage_abi = getattr(list_var, "callable_storage_abi", None)
         projected = legacy_callable_storage_fields_for_abi(list_callable_storage_abi)
+        elem_storage_abi = self._callable_storage_child_abi(list_callable_storage_abi, "list")
         field_map = (
             ("elem_callable_abi", "list_elem_callable_abi"),
             ("elem_list_elem_callable_abi", "list_elem_list_elem_callable_abi"),
@@ -239,15 +361,18 @@ class ExpressionHelperMixin:
             ("elem_dict_value_tuple_elem_tuple_elem_callable_abis", "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis"),
             ("elem_dict_value_tuple_elem_dict_value_callable_abis", "list_elem_dict_value_tuple_elem_dict_value_callable_abis"),
         )
-        return {
+        metadata = {
             key: self._callable_storage_legacy_field(projected, key, list_var, source_key)
             for key, source_key in field_map
         }
+        metadata["elem_ref_inner_callable_abi"] = self._ref_inner_callable_abi_for_storage_abi(elem_storage_abi)
+        return metadata
 
     def _project_dict_value_callable_metadata(self, dict_var: MirVar | None, dict_callable_storage_abi=None) -> dict[str, object]:
         if dict_callable_storage_abi is None and dict_var is not None:
             dict_callable_storage_abi = getattr(dict_var, "callable_storage_abi", None)
         projected = legacy_callable_storage_fields_for_abi(dict_callable_storage_abi)
+        value_storage_abi = self._callable_storage_child_abi(dict_callable_storage_abi, "dict_value")
         field_map = (
             ("value_callable_abi", "dict_value_callable_abi"),
             ("value_list_elem_callable_abi", "dict_value_list_elem_callable_abi"),
@@ -256,10 +381,23 @@ class ExpressionHelperMixin:
             ("value_tuple_elem_tuple_elem_callable_abis", "dict_value_tuple_elem_tuple_elem_callable_abis"),
             ("value_tuple_elem_dict_value_callable_abis", "dict_value_tuple_elem_dict_value_callable_abis"),
         )
-        return {
+        metadata = {
             key: self._callable_storage_legacy_field(projected, key, dict_var, source_key)
             for key, source_key in field_map
         }
+        metadata["value_ref_inner_callable_abi"] = self._ref_inner_callable_abi_for_storage_abi(value_storage_abi)
+        return metadata
+
+    def _ref_inner_callable_abi_for_storage_abi(self, abi) -> str | None:
+        if (
+            abi is not None
+            and getattr(abi, "kind", None) == "ref"
+            and bool(getattr(abi, "children", ()))
+            and abi.children[0] is not None
+            and getattr(abi.children[0], "kind", None) == "callable"
+        ):
+            return "clean"
+        return None
 
     def _project_set_element_callable_metadata(self, set_var: MirVar | None, set_callable_storage_abi=None) -> dict[str, object]:
         if set_callable_storage_abi is None and set_var is not None:
@@ -327,6 +465,7 @@ class ExpressionHelperMixin:
             ("elem_list_elem_callable_abi", "tuple_elem_list_elem_callable_abis"),
             ("elem_tuple_elem_callable_abis", "tuple_elem_tuple_elem_callable_abis"),
             ("value_callable_abi", "tuple_elem_dict_value_callable_abis"),
+            ("ref_inner_callable_abi", "tuple_elem_ref_inner_callable_abis"),
         )
         metadata = {
             key: projected.get(key) if projected.get(key) is not None else indexed(source_key)
@@ -374,6 +513,12 @@ class ExpressionHelperMixin:
         target_type = self._canonical_type(target_type)
         if metadata.get("callable_abi") is not None:
             target.callable_abi = metadata.get("callable_abi")
+        if (
+            isinstance(target_type, (HirRefType, HirCrefType))
+            and isinstance(self._canonical_type(target_type.inner), HirFuncType)
+            and metadata.get("ref_inner_callable_abi") is not None
+        ):
+            target.ref_inner_callable_abi = metadata.get("ref_inner_callable_abi")
         elem_callable_abi = metadata.get("elem_callable_abi")
         if isinstance(target_type, HirSetType):
             elem_callable_abi = None
@@ -447,6 +592,8 @@ class ExpressionHelperMixin:
                 target.tuple_elem_tuple_elem_callable_abis = metadata.get("tuple_elem_tuple_elem_callable_abis")
             if metadata.get("tuple_elem_dict_value_callable_abis") is not None:
                 target.tuple_elem_dict_value_callable_abis = metadata.get("tuple_elem_dict_value_callable_abis")
+            if metadata.get("tuple_elem_ref_inner_callable_abis") is not None:
+                target.tuple_elem_ref_inner_callable_abis = metadata.get("tuple_elem_ref_inner_callable_abis")
 
     def _apply_class_field_callable_storage_metadata(
         self,
@@ -786,10 +933,17 @@ class ExpressionHelperMixin:
         elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_ref_inner_callable_abi: str | None = None,
     ) -> None:
         elem_type = self._canonical_type(elem_type)
         if elem_callable_abi is not None:
             target.callable_abi = elem_callable_abi
+        if (
+            isinstance(elem_type, (HirRefType, HirCrefType))
+            and isinstance(self._canonical_type(elem_type.inner), HirFuncType)
+            and elem_ref_inner_callable_abi is not None
+        ):
+            target.ref_inner_callable_abi = elem_ref_inner_callable_abi
         if isinstance(elem_type, HirListType):
             inner = self._canonical_type(elem_type.inner)
             if isinstance(inner, HirFuncType):
@@ -867,15 +1021,25 @@ class ExpressionHelperMixin:
         value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        value_ref_inner_callable_abi: str | None = None,
     ) -> None:
         value_type = self._canonical_type(value_type)
         if isinstance(value_type, HirFuncType) and value_callable_abi is not None:
             target.callable_abi = value_callable_abi
+        if (
+            isinstance(value_type, (HirRefType, HirCrefType))
+            and isinstance(self._canonical_type(value_type.inner), HirFuncType)
+            and value_ref_inner_callable_abi is not None
+        ):
+            target.ref_inner_callable_abi = value_ref_inner_callable_abi
         if isinstance(value_type, HirListType):
             self._apply_list_element_callable_metadata(
                 target,
                 value_type,
-                elem_list_elem_callable_abi=value_list_elem_callable_abi,
+                elem_list_elem_callable_abi=(
+                    value_list_elem_callable_abi
+                    or self._list_elem_list_elem_callable_abi_for_clean_signature(value_type)
+                ),
                 elem_tuple_elem_callable_abis=value_tuple_elem_callable_abis,
                 elem_tuple_elem_list_elem_callable_abis=value_tuple_elem_list_elem_callable_abis,
                 elem_tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
@@ -1339,7 +1503,10 @@ class ExpressionHelperMixin:
             '&': Opcode.AND, '|': Opcode.OR, '^': Opcode.XOR,
             '<<': Opcode.SHL, '>>': Opcode.SHR,
         }
-        return mapping.get(op, Opcode.ADD)
+        try:
+            return mapping[op]
+        except KeyError as exc:
+            raise ValueError(f"Unsupported direct numeric opcode fallback for operator {op!r}") from exc
 
     def _get_operator_method(self, op: str) -> str | None:
         """Map an operator to the primitive method name used by grounding."""

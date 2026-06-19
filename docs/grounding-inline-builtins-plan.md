@@ -146,15 +146,19 @@ source operator
 
 - `GroundedFunction` 已能承载 kind、inline policy、purity 等 metadata。
 - `cyc/codegen/inline_builtins.py` 是 inline primitive body 的集中入口。
-- primitive arithmetic、comparison、bitwise、shift 已有 MIR grounded-call、O0 internal body / call 与 O1+ residual checker 回归；bitwise / shift 已明确覆盖 `and` / `or` / `xor` / `shl` / signed `ashr` / unsigned `lshr`。
+- primitive arithmetic、comparison、bitwise、shift 已有 MIR grounded-call、O0 internal body / call 与 O1+ residual checker 回归；MIR 入口矩阵覆盖 int、float、bool 和 mixed primitive 的代表 operator，确保用户可见 primitive operator 表达为 grounded inline call 而不是 numeric opcode；bitwise / shift 已明确覆盖 `and` / `or` / `xor` / `shl` / signed `ashr` / unsigned `lshr`。
 - scalar conversion 已有集中 codegen 和源级 IR 回归；当前覆盖 integer widen/narrow、integer-to-float、显式目标类型场景中的 float-to-int/uint（变量标注初始化、返回注解、runtime callable 参数、普通 function / method / constructor 参数）、float widen/narrow，并锁住 `sext` / `zext` / `trunc` / `sitofp` / `uitofp` / saturating `llvm.fptosi.sat` / `llvm.fptoui.sat` / `fpext` / `fptrunc` 的 signedness 选择。分支合并和非数值 conversion 仍是编译期错误；`float -> int/uint` 语义已定义为 `NaN -> 0`，越界 clamp 到目标整数边界。
-- 旧 C++ arithmetic support header 已不应重新成为 primitive arithmetic 的主要实现；support IR 已有回归确认不会声明或定义 inline primitive fallback，`INLINE_PRIMITIVE + ALWAYS` 的 registry 条目也不再携带 C++ `support_source`，`support_sources()` 对误标的 inline primitive 也会显式过滤。
+- 旧 C++ arithmetic support header 已不应重新成为 primitive arithmetic 的主要实现；support IR 已有回归确认不会引用任何 registry-derived inline primitive fallback symbol（包括 call / invoke / declaration / definition / global reference），`INLINE_PRIMITIVE + ALWAYS` 的 registry 条目也不再携带 C++ `support_source`，`support_sources()` 对误标的 inline primitive 也会显式过滤。
 - `generate_basictype_ops.py` 已生成 `GroundedFunctionKind.INLINE_PRIMITIVE`、`InlinePolicy.ALWAYS` 和 `Purity.READNONE` metadata；测试会在临时目录重新运行 generator，并和 checked-in `cyc/grounding/primitive_types.py` 做全文比较，避免 generator / registry 漂移。
 - `cyc/optimization.py` 已从 grounding registry 派生 inline primitive residual symbol 集合；测试会断言 residual checker 的 symbol 集等于所有 `is_supported_inline_primitive(...)` symbol，避免未来新增 inline primitive 时漏扫。
+- compiler/runtime 总门禁现在会读取 Fibonacci summary 中的 `guards.ir.checks.inline_primitive_module`、`guards.ir_extra[*].checks.inline_primitive_module` 和 `inline_primitive_symbol_count`。这把 registry-derived inline primitive residual checker 是否实际运行变成机器可读验收条件：`-O1`、`-O2`、`-O3` 都必须实际运行并通过，且 symbol count 必须为正，不能只靠性能 ratio 或热函数局部 grep 证明 primitive lowering 干净。
+- 同一总门禁还会读取 `guards.ir_o0`。`compare_fibonacci_perf.py` 会扫描 `fibonacci.cy` 的 O0 IR 中实际调用的 inline primitive symbol，要求它们都有 `internal alwaysinline` definition 且没有 external declaration。这直接锁住“语义上是 grounded call，O0 目标是 internal inline body”的 lowering 形态，而不只是在优化后观察 residual 是否消失。
+- O0 summary 中会同时记录 registry-derived inline primitive symbol 总数和 Fibonacci O0 IR 中实际使用的 symbol 集合。used symbol 列表必须和 used symbol count 一致，并且按字典序去重排序；used count 也不能超过 registry count。这样新增或删除 Fibonacci 热路径中的 primitive 使用时，门禁 artifact 能直接显示具体 symbol 集合和 registry 总量，而不是只给出不可审计的数量。
 - `is_supported_inline_primitive(...)` / `inline_primitive_opcode(...)` 的支持性判定已经进入 `cyc/grounding/grounded.py`，规则是 grounded magic function 名称和参数 arity，例如 `__add__` / 二元、`__neg__` / 一元，而不是 C symbol 前缀。`c_symbol` 只决定 LLVM 输出名字，不再决定某个 builtin 是否拥有 inline body；generator、codegen、extern declaration 和 optimization residual checker 复用同一 grounded metadata helper。测试覆盖自定义输出 symbol 仍可 inline、前缀碰撞的 unsupported builtin 不会被误放行。
 - `cyc/codegen/inline_builtins.py` 的 body 生成已经改为按需触发：`_declare_externs()` 会跳过 inline primitive，实际 `_emit_grounded_call()` 遇到 supported inline primitive 时才生成对应 internal `alwaysinline` definition。空模块不再携带 1798 个未使用 builtin body；全集 body 可生成性仍由测试显式遍历 registry 验证，residual checker 也继续扫描全集 symbol。
 - opcode 边界已同步到 `docs/compiler-pipeline.md`、`docs/mir.md` 和 `docs/architecture.md`：用户可见 primitive operator 的默认路径是 overload / grounding -> MIR `CALL` -> internal always-inline body；`Opcode.ADD/SUB/...` 只保留给 compiler-internal 低级构造、inline body 内部或明确 legacy fallback。
-- Fibonacci IR 哨兵已经用于确认 `_add/_sub/_mul/_div/_mod` 等 helper 不残留在热路径。
+- direct numeric opcode fallback 已改为 fail-fast：`_map_binop()` 不再把未知 operator 静默映射为 `Opcode.ADD`。这保证未来新增用户可见 operator 时，如果没有经过 overload / grounding 解析到 inline builtin 或明确内部 fallback，会在 MIR lowering 阶段暴露错误，而不是生成错误的加法 opcode。
+- Fibonacci IR 哨兵已经用于确认 `_add/_sub/_mul/_div/_mod` 等 helper 不残留在热路径，并会对同一个优化后 IR 模块调用 registry-derived residual checker，拒绝 inline primitive 的 call / invoke / declaration / symbol reference 在其它模块位置残留。
 
 当前关键约束：
 
@@ -859,3 +863,5 @@ python -m py_compile cyc/codegen/inline_builtins.py cyc/optimization.py cyc/grou
 - [x] B5：清理 runtime arithmetic 双路径。
 - [x] B6：O1/O2/O3 residual call 检查覆盖所有 inline primitive。
 - [x] B7：文档固化 MIR opcode 边界和新增 primitive 扩展流程。
+- [x] B7 guard：未知 direct numeric opcode fallback fail-fast，不允许新增 operator 静默退化为 `Opcode.ADD`。
+- [x] B7 import guard：跨模块 import 程序中，依赖模块和入口模块的 primitive operator 均走 inline grounded builtin；O3 后由 registry-derived residual checker 确认无 call / invoke / symbol reference 残留。

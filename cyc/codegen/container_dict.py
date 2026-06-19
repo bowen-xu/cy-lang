@@ -9,7 +9,7 @@ from cyc.codegen.callable_storage_meta import bind_dict_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_dict_value_metadata_from_meta
 from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
 from cyc.codegen.callable_storage_meta import with_legacy_callable_storage_fields
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirTupleType
+from cyc.hir.nodes import HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirTupleType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, Opcode
 
@@ -268,6 +268,16 @@ class DictContainerCodegenMixin:
             or (callable_storage_abi is not None and callable_storage_abi.kind == "callable")
         ):
             return self._llvm_clean_callable_type(hir_type)
+        if (
+            isinstance(hir_type, (HirRefType, HirCrefType))
+            and isinstance(getattr(hir_type, "inner", None), HirFuncType)
+            and callable_storage_abi is not None
+            and callable_storage_abi.kind == "ref"
+            and bool(callable_storage_abi.children)
+            and callable_storage_abi.children[0] is not None
+            and callable_storage_abi.children[0].kind == "callable"
+        ):
+            return ll.PointerType(self._llvm_clean_callable_type(hir_type.inner))
         if isinstance(hir_type, HirTupleType) and (
             tuple_elem_callable_abis is not None
             or tuple_elem_tuple_elem_callable_abis is not None

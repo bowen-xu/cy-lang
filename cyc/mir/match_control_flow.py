@@ -6,6 +6,7 @@ from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.match_patterns import tuple_pattern_matches_arity
 from cyc.hir.nodes import (
     HirIsinstance,
+    HirFuncType,
     HirMatch,
     HirNameRef,
     HirPrimitiveType,
@@ -15,6 +16,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
+from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_pattern_lowering import MatchPatternLoweringMixin
 
@@ -225,6 +227,8 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
             self._var_map[case.bind_name] = member_addr
             return
         alloc = MirVar(name=f"%{case.bind_name}_addr", type=bind_type)
+        self._mark_clean_callable_storage_abi(alloc, bind_type)
+        self._mark_match_binding_clean_callable_value(alloc, bind_type)
         self._current_func.locals.append(alloc)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
         subject_value = self._current_func.new_var("match_bind_subject")
@@ -235,6 +239,8 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
             lhs=MirOperand(kind="var", value=subject_slot),
         ))
         bind_value = self._lower_match_binding_value(stmt, subject_value, bind_type)
+        self._mark_clean_callable_storage_abi(bind_value, bind_type)
+        self._mark_match_binding_clean_callable_value(bind_value, bind_type)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=bind_value),
@@ -290,14 +296,21 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
                 lhs=MirOperand(kind="var", value=subject_slot),
             ))
             narrowed_value = self._lower_match_binding_value(stmt, subject_value, narrowed_type)
+            self._mark_clean_callable_storage_abi(narrowed_value, narrowed_type)
+            self._mark_match_binding_clean_callable_value(narrowed_value, narrowed_type)
             narrowed_var = self._current_func.new_var("match_narrow_subject_addr")
             narrowed_var.type = narrowed_type
+            self._mark_clean_callable_storage_abi(narrowed_var, narrowed_type)
+            self._mark_match_binding_clean_callable_value(narrowed_var, narrowed_type)
             self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=narrowed_var))
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=narrowed_value),
                 rhs=MirOperand(kind="var", value=narrowed_var),
             ))
+        else:
+            self._mark_clean_callable_storage_abi(narrowed_var, narrowed_type)
+            self._mark_match_binding_clean_callable_value(narrowed_var, narrowed_type)
         if narrowed_name:
             self._var_map[narrowed_name] = narrowed_var
         return narrowed_var
@@ -366,10 +379,25 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
                     "variant_type": subject_type,
                     "member_index": member_index,
                     "member_type": bind_type,
+                    **self._match_binding_callable_storage_metadata(bind_type),
                 }),
             ))
+            self._mark_clean_callable_storage_abi(result, bind_type)
+            self._mark_match_binding_clean_callable_value(result, bind_type)
             return result
         return subject_value
+
+    def _match_binding_callable_storage_metadata(self, bind_type) -> dict[str, object]:
+        callable_storage_abi = self._callable_storage_abi_for_clean_signature(bind_type)
+        if callable_storage_abi is None:
+            return {}
+        metadata = legacy_callable_storage_fields_for_abi(callable_storage_abi)
+        metadata["callable_storage_abi"] = callable_storage_abi
+        return metadata
+
+    def _mark_match_binding_clean_callable_value(self, var: MirVar, bind_type) -> None:
+        if isinstance(self._canonical_type(bind_type), HirFuncType):
+            var.callable_abi = "clean"
 
     def _lower_variant_subset_binding_value(
         self,

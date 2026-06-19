@@ -464,7 +464,7 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         entry_block = helper.append_basic_block("entry")
         self._builder = ll.IRBuilder(entry_block)
         raw_ptr = helper.args[0]
-        dtor = self._func_cache.get(f"{class_name}____del__")
+        dtor = self._class_destructor_function(class_name)
         if dtor is not None:
             typed_ptr = self._builder.bitcast(raw_ptr, ll.PointerType(struct_type), name="type_object_result_drop_ptr")
             self._builder.call(dtor, [typed_ptr])

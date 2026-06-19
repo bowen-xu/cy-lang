@@ -484,6 +484,10 @@ class VariantCodegenMixin:
     def _tuple_member_needs_owned_cleanup(self, member_type) -> bool:
         if isinstance(member_type, (HirFuncType, HirListType, HirDictType, HirSetType)):
             return True
+        if isinstance(member_type, HirUnresolvedType) and member_type.name in self._class_types:
+            return True
+        if isinstance(member_type, HirVariantType):
+            return self._variant_member_type_needs_cleanup(member_type)
         if isinstance(member_type, HirTupleType):
             return any(self._tuple_member_needs_owned_cleanup(element) for element in member_type.elements)
         return False
@@ -628,7 +632,7 @@ class VariantCodegenMixin:
         return tuple(normalized_abis) if any(abi is not None for abi in normalized_abis) else None
 
     def _emit_variant_member_destructor(self, variant_ptr, class_name: str) -> None:
-        dtor = self._func_cache.get(f"{class_name}____del__")
+        dtor = self._class_destructor_function(class_name)
         if dtor is None:
             return
         data_ptr = self._builder.gep(
@@ -696,7 +700,7 @@ class VariantCodegenMixin:
         if callable_only and not self._tuple_member_needs_callable_cleanup(member_type):
             return
         if isinstance(member_type, HirUnresolvedType) and member_type.name in self._class_types:
-            dtor = self._func_cache.get(f"{member_type.name}____del__")
+            dtor = self._class_destructor_function(member_type.name)
             if dtor is not None:
                 self._builder.call(dtor, [typed_ptr])
             return

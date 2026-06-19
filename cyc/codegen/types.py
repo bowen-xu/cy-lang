@@ -78,6 +78,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         callable_storage_abi: CallableStorageAbi | None = None,
         elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ll.Type:
         elem_types = []
         for index, elem_type in enumerate(hir_type.elements):
@@ -94,11 +95,31 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
                 if elem_tuple_elem_callable_abis and index < len(elem_tuple_elem_callable_abis)
                 else None
             )
+            elem_ref_inner_abi = (
+                elem_ref_inner_callable_abis[index]
+                if elem_ref_inner_callable_abis and index < len(elem_ref_inner_callable_abis)
+                else None
+            )
             if isinstance(elem_type, HirFuncType) and (
                 elem_abi == "clean"
                 or (elem_storage_abi is not None and elem_storage_abi.kind == "callable")
             ):
                 elem_types.append(self._llvm_callable_type_for_abi(elem_type, clean=True))
+            elif (
+                isinstance(elem_type, (HirRefType, HirCrefType))
+                and isinstance(getattr(elem_type, "inner", None), HirFuncType)
+                and (
+                    elem_ref_inner_abi == "clean"
+                    or (
+                        elem_storage_abi is not None
+                        and elem_storage_abi.kind == "ref"
+                        and bool(elem_storage_abi.children)
+                        and elem_storage_abi.children[0] is not None
+                        and elem_storage_abi.children[0].kind == "callable"
+                    )
+                )
+            ):
+                elem_types.append(ll.PointerType(self._llvm_clean_callable_type(elem_type.inner)))
             elif isinstance(elem_type, HirTupleType) and (
                 elem_tuple_abis is not None
                 or (elem_storage_abi is not None and elem_storage_abi.kind == "tuple")
@@ -329,12 +350,30 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
     def _llvm_type_for_mir_var(self, var) -> ll.Type:
         if isinstance(getattr(var, "type", None), HirFuncType):
             return self._llvm_callable_type_for_abi(var.type, clean=self._callable_value_uses_clean_abi(var))
+        if (
+            isinstance(getattr(var, "type", None), (HirRefType, HirCrefType))
+            and isinstance(getattr(var.type, "inner", None), HirFuncType)
+            and getattr(var, "ref_inner_callable_abi", None) == "clean"
+        ):
+            return ll.PointerType(self._llvm_clean_callable_type(var.type.inner))
+        if (
+            isinstance(getattr(var, "type", None), (HirRefType, HirCrefType))
+            and isinstance(getattr(var.type, "inner", None), HirTupleType)
+            and getattr(var, "ref_inner_callable_storage_abi", None) is not None
+        ):
+            return ll.PointerType(self._llvm_tuple_type_for_abi(
+                var.type.inner,
+                callable_storage_abi=getattr(var, "ref_inner_callable_storage_abi", None),
+                elem_callable_abis=getattr(var, "ref_inner_tuple_elem_callable_abis", None),
+                elem_tuple_elem_callable_abis=getattr(var, "ref_inner_tuple_elem_tuple_elem_callable_abis", None),
+            ))
         if isinstance(getattr(var, "type", None), HirTupleType):
             return self._llvm_tuple_type_for_abi(
                 var.type,
                 callable_storage_abi=getattr(var, "callable_storage_abi", None),
                 elem_callable_abis=getattr(var, "tuple_elem_callable_abis", None),
                 elem_tuple_elem_callable_abis=getattr(var, "tuple_elem_tuple_elem_callable_abis", None),
+                elem_ref_inner_callable_abis=getattr(var, "tuple_elem_ref_inner_callable_abis", None),
             )
         if isinstance(getattr(var, "type", None), HirUnresolvedType) and var.type.name == "tuple.iterator.storage":
             tuple_type = HirTupleType(elements=list(getattr(var.type, "elements", [])))
@@ -344,6 +383,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
                     callable_storage_abi=getattr(var, "callable_storage_abi", None),
                     elem_callable_abis=getattr(var, "tuple_elem_callable_abis", None),
                     elem_tuple_elem_callable_abis=getattr(var, "tuple_elem_tuple_elem_callable_abis", None),
+                    elem_ref_inner_callable_abis=getattr(var, "tuple_elem_ref_inner_callable_abis", None),
                 )),
                 self._int64,
             ])
@@ -355,6 +395,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
                     callable_storage_abi=getattr(var, "callable_storage_abi", None),
                     elem_callable_abis=getattr(var, "tuple_elem_callable_abis", None),
                     elem_tuple_elem_callable_abis=getattr(var, "tuple_elem_tuple_elem_callable_abis", None),
+                    elem_ref_inner_callable_abis=getattr(var, "tuple_elem_ref_inner_callable_abis", None),
                 )),
                 self._int64,
             ])

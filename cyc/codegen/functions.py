@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.hir.nodes import HirTupleType, HirUnresolvedType
+from cyc.hir.nodes import HirCrefType, HirFuncType, HirRefType, HirTupleType, HirUnresolvedType
 from cyc.mir.eh import MirResumeTerminator
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, Opcode
 
@@ -27,9 +27,27 @@ class FunctionCodegenMixin:
             if getattr(func, "return_callable_abi", None) == "clean":
                 ret_type = self._llvm_callable_type_for_abi(func.return_type, clean=True)
             elif (
+                isinstance(func.return_type, (HirRefType, HirCrefType))
+                and isinstance(getattr(func.return_type, "inner", None), HirFuncType)
+                and getattr(func, "return_ref_inner_callable_abi", None) == "clean"
+            ):
+                ret_type = ll.PointerType(self._llvm_clean_callable_type(func.return_type.inner))
+            elif (
+                isinstance(func.return_type, (HirRefType, HirCrefType))
+                and isinstance(getattr(func.return_type, "inner", None), HirTupleType)
+                and getattr(func, "return_ref_inner_callable_storage_abi", None) is not None
+            ):
+                ret_type = ll.PointerType(self._llvm_tuple_type_for_abi(
+                    func.return_type.inner,
+                    callable_storage_abi=getattr(func, "return_ref_inner_callable_storage_abi", None),
+                    elem_callable_abis=getattr(func, "return_ref_inner_tuple_elem_callable_abis", None),
+                    elem_tuple_elem_callable_abis=getattr(func, "return_ref_inner_tuple_elem_tuple_elem_callable_abis", None),
+                ))
+            elif (
                 isinstance(func.return_type, HirTupleType)
                 and (
                     getattr(func, "return_tuple_elem_callable_abis", None) is not None
+                    or getattr(func, "return_tuple_elem_ref_inner_callable_abis", None) is not None
                     or getattr(getattr(func, "return_callable_storage_abi", None), "kind", None) == "tuple"
                 )
             ):
@@ -42,6 +60,7 @@ class FunctionCodegenMixin:
                         else None
                     ),
                     elem_callable_abis=getattr(func, "return_tuple_elem_callable_abis", None),
+                    elem_ref_inner_callable_abis=getattr(func, "return_tuple_elem_ref_inner_callable_abis", None),
                 )
             else:
                 ret_type = self._llvm_type(func.return_type)
@@ -59,12 +78,30 @@ class FunctionCodegenMixin:
             elif isinstance(param.type, ll.Type):
                 param_types.append(param.type)
             elif param.type is not None:
-                if self._callable_value_uses_clean_abi(param):
+                if (
+                    isinstance(param.type, (HirRefType, HirCrefType))
+                    and isinstance(getattr(param.type, "inner", None), HirFuncType)
+                    and getattr(param, "ref_inner_callable_abi", None) == "clean"
+                ):
+                    param_types.append(ll.PointerType(self._llvm_clean_callable_type(param.type.inner)))
+                elif (
+                    isinstance(param.type, (HirRefType, HirCrefType))
+                    and isinstance(getattr(param.type, "inner", None), HirTupleType)
+                    and getattr(param, "ref_inner_callable_storage_abi", None) is not None
+                ):
+                    param_types.append(ll.PointerType(self._llvm_tuple_type_for_abi(
+                        param.type.inner,
+                        callable_storage_abi=getattr(param, "ref_inner_callable_storage_abi", None),
+                        elem_callable_abis=getattr(param, "ref_inner_tuple_elem_callable_abis", None),
+                        elem_tuple_elem_callable_abis=getattr(param, "ref_inner_tuple_elem_tuple_elem_callable_abis", None),
+                    )))
+                elif self._callable_value_uses_clean_abi(param):
                     param_types.append(self._llvm_callable_type_for_abi(param.type, clean=True))
                 elif (
                     isinstance(param.type, HirTupleType)
                     and (
                         getattr(param, "tuple_elem_callable_abis", None) is not None
+                        or getattr(param, "tuple_elem_ref_inner_callable_abis", None) is not None
                         or getattr(getattr(param, "callable_storage_abi", None), "kind", None) == "tuple"
                     )
                 ):
@@ -78,6 +115,7 @@ class FunctionCodegenMixin:
                                 else None
                             ),
                             elem_callable_abis=getattr(param, "tuple_elem_callable_abis", None),
+                            elem_ref_inner_callable_abis=getattr(param, "tuple_elem_ref_inner_callable_abis", None),
                         )
                     )
                 else:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import *
+from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
 from cyc.mir.eh import (
     MirInvokeTerminator,
 )
@@ -55,7 +56,6 @@ class CallExpressionLoweringMixin(ExceptionBridgeLoweringMixin, AttributeCallLow
             struct_var = self._current_func.new_var(f"{class_name}_ctor")
             struct_var.type = expr.resolved_type
             struct_var.type_hint = class_name
-            self._cleanup_vars.append(("class", struct_var.name, class_name))
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.ALLOCA, dest=struct_var,
             ))
@@ -66,6 +66,8 @@ class CallExpressionLoweringMixin(ExceptionBridgeLoweringMixin, AttributeCallLow
                 ctor=ctor,
                 args=self._lower_constructor_arg_exprs(ctor, expr),
             )
+            if self._current_block.terminator is None:
+                self._cleanup_vars.append(("class", struct_var.name, class_name))
             return struct_var, None
 
         if getattr(expr, "_type_object_zero_call", False):
@@ -250,12 +252,35 @@ class CallExpressionLoweringMixin(ExceptionBridgeLoweringMixin, AttributeCallLow
             transfer_callable_ownership = isinstance(param_type, HirFuncType) and (
                 not param_uses_clean_callable or getattr(arg_var, "callable_abi", None) == "clean"
             )
+            if (
+                isinstance(param_type, HirTupleType)
+                and self._tuple_needs_cleanup(param_type)
+                and not bool(getattr(arg_var, "_tuple_env_owned", False))
+            ):
+                copy_v = self._current_func.new_var("tuple_arg")
+                copy_v.type = param_type
+                self._copy_callable_storage_abi_preserving_existing(copy_v, arg_var)
+                tuple_storage_abi = getattr(arg_var, "callable_storage_abi", None)
+                tuple_metadata = legacy_callable_storage_fields_for_abi(tuple_storage_abi)
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.TUPLE_COPY,
+                    dest=copy_v,
+                    lhs=MirOperand(kind="var", value=arg_var),
+                    rhs=MirOperand(kind="const", value={
+                        "type": param_type,
+                        "callable_storage_abi": tuple_storage_abi,
+                        **tuple_metadata,
+                    }),
+                ))
+                arg_var = copy_v
             materialized_args.append(
                 self._materialize_owned_subscript_source(
                     arg_var,
                     getattr(arg_expr, "resolved_type", None) or getattr(arg_expr, "type", None),
                     transfer_callable_ownership=transfer_callable_ownership,
+                    transfer_container_ownership=False,
                     transfer_tuple_ownership=isinstance(param_type, HirTupleType),
+                    transfer_variant_ownership=isinstance(param_type, HirVariantType),
                 )
             )
         return materialized_args
@@ -301,6 +326,9 @@ class CallExpressionLoweringMixin(ExceptionBridgeLoweringMixin, AttributeCallLow
             return ref_var, expr.resolved_type
         v = self._current_func.new_var("deref")
         v.type = expr.resolved_type
+        if isinstance(inner_type, HirFuncType) and getattr(ref_var, "ref_inner_callable_abi", None) == "clean":
+            v.callable_abi = "clean"
+        self._apply_ref_inner_callable_storage_abi(v, expr.resolved_type, ref_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=v,

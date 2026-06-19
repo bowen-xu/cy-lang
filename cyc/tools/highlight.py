@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from antlr4 import CommonTokenStream, InputStream, ParseTreeWalker, Token
@@ -14,6 +15,10 @@ from cyc.grammar.antlr.CyLexer import CyLexer
 from cyc.grammar.antlr.CyListener import CyListener
 from cyc.grammar.antlr.CyParser import CyParser
 from cyc.hir.builtin_symbols import builtin_semantic_type
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+BUILTINS_DIR = PROJECT_ROOT / "builtins"
 
 
 @dataclass(frozen=True)
@@ -173,9 +178,26 @@ def _collect_declarations(source: str) -> SymbolDeclarationListener:
     return declaration_listener
 
 
+def _builtin_module_files() -> list[dict[str, str]]:
+    if not BUILTINS_DIR.is_dir():
+        return []
+
+    module_files: list[dict[str, str]] = []
+    for path in sorted(BUILTINS_DIR.glob("*.cy")):
+        try:
+            source = path.read_text(encoding="utf8")
+        except OSError:
+            continue
+        module_files.append({
+            "path": path.relative_to(PROJECT_ROOT).as_posix(),
+            "source": source,
+        })
+    return module_files
+
+
 def _build_module_symbol_index(files: list[dict[str, Any]]) -> dict[str, dict[str, Symbol]]:
     modules: dict[str, dict[str, Symbol]] = {}
-    for file in files:
+    for file in [*_builtin_module_files(), *files]:
         path = str(file.get("path") or file.get("filename") or "")
         source = str(file.get("source") or "")
         if not path or not source:

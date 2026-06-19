@@ -1,0 +1,65 @@
+name: Compiler Runtime Optimization
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Fibonacci sample count
+        required: true
+        default: "3"
+      max_ratio:
+        description: Maximum allowed Cy/C++ best-time ratio
+        required: true
+        default: "1.25"
+
+jobs:
+  compiler-runtime-optimization:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install system toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Select gate parameters
+        run: |
+          runs="${{ github.event.inputs.runs }}"
+          max_ratio="${{ github.event.inputs.max_ratio }}"
+          if [ -z "$runs" ]; then
+            runs="3"
+          fi
+          if [ -z "$max_ratio" ]; then
+            max_ratio="1.25"
+          fi
+          echo "CY_GATE_RUNS=$runs" >> "$GITHUB_ENV"
+          echo "CY_GATE_MAX_RATIO=$max_ratio" >> "$GITHUB_ENV"
+
+      - name: Run compiler/runtime optimization gate
+        run: |
+          python tools/compiler_runtime_optimization_gate.py \
+            --runs "$CY_GATE_RUNS" \
+            --max-ratio "$CY_GATE_MAX_RATIO" \
+            --summary-json cy-compiler-runtime-gate.json
+
+      - name: Upload gate summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cy-compiler-runtime-gate
+          path: cy-compiler-runtime-gate.json
+          if-no-files-found: ignore

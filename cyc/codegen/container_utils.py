@@ -93,7 +93,7 @@ class ContainerRuntimeUtilsMixin:
         cls_name = self._hashable_class_name(hir_type)
         if cls_name is None:
             return hash_fn, eq_fn, ll.Constant(dtor_fn_type, None)
-        dtor = self._func_cache.get(f"{cls_name}____del__")
+        dtor = self._class_destructor_function(cls_name)
         if dtor is None:
             return hash_fn, eq_fn, ll.Constant(dtor_fn_type, None)
         return hash_fn, eq_fn, self._dtor_wrapper_for_class(cls_name, dtor)
@@ -507,6 +507,38 @@ class ContainerRuntimeUtilsMixin:
             raise TypeError(f"Cannot assign {inferred} to {declared}")
 
     def _class_method_symbol(self, cls_name: str, method) -> str:
-        if method.name.startswith(f"{cls_name}__"):
-            return method.name
-        return f"{cls_name}__{method.name}"
+        origin_module = getattr(method, "_origin_module_name", None)
+        if origin_module and method.name.startswith(f"{origin_module}__"):
+            base_name = method.name
+        elif method.name.startswith(f"{cls_name}__"):
+            base_name = method.name
+        else:
+            base_name = f"{cls_name}__{method.name}"
+        if (
+            origin_module
+            and origin_module != getattr(self, "_module_name", None)
+            and not base_name.startswith(f"{origin_module}__")
+        ):
+            external_name = f"{origin_module}__{base_name}"
+            if self._func_cache.get(external_name) is not None:
+                return external_name
+            if self._func_cache.get(base_name) is not None:
+                return base_name
+            return external_name
+        return base_name
+
+    def _class_destructor_symbol(self, cls_name: str) -> str | None:
+        cls = getattr(self, "_hir_class_map", {}).get(cls_name)
+        if cls is None:
+            legacy_name = f"{cls_name}____del__"
+            return legacy_name if self._func_cache.get(legacy_name) is not None else None
+        for member in getattr(cls, "members", ()):
+            if getattr(member, "name", None) == "__del__" or getattr(member, "source_name", None) == "__del__":
+                return self._class_method_symbol(cls_name, member)
+        return None
+
+    def _class_destructor_function(self, cls_name: str):
+        symbol = self._class_destructor_symbol(cls_name)
+        if symbol is None:
+            return None
+        return self._func_cache.get(symbol)

@@ -325,7 +325,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
             main_ir.index('array_ctor_cleanup_landing_1:'):main_ir.index('invoke_normal_1:')
         ]
         self.assertNotIn("new_array_ctor_failed_ptr", placement_cleanup)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
@@ -715,8 +715,8 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"cy_end_catch"', cleanup_ir)
         self.assertIn('invoke void @"cy_throw"', cleanup_ir)
         self.assertIn('unwind label %"main_uncaught_landing"', cleanup_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertNotIn("call_exception_cleanup", main_ir)
 

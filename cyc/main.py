@@ -2,9 +2,9 @@
 """Cy compiler command-line entry point.
 
 Usage:
-    python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--dependency-ir FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
-    python -m cyc.main build [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy> [-o output]
-    python -m cyc.main ir [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
+    python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
+    python -m cyc.main build [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy> [-o output]
+    python -m cyc.main ir [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
 """
 
 from __future__ import annotations
@@ -36,9 +36,18 @@ class DependencySourceArtifacts:
     interface_abi_irs: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class CommonCompilerOptions:
+    opt_level: int = 0
+    profile_config: object | None = None
+    link_inputs: LinkInputPaths = LinkInputPaths()
+    typeflow_return_gate: str = "off"
+
+
 def _parse_common_args(args: list[str]):
     from cyc.optimization import parse_optimization_level
     from cyc.profiler import CompilerProfileConfig
+    from typeflow.cy_bridge import CyTypeFlowBridgeError, normalize_cy_typeflow_return_gate_mode
 
     remaining = []
     opt_level = 0
@@ -50,6 +59,7 @@ def _parse_common_args(args: list[str]):
     dependency_source_paths: list[str] = []
     discover_dependency_source_imports = False
     interface_abi_ir_paths: list[str] = []
+    typeflow_return_gate: str | None = None
     i = 0
     while i < len(args):
         arg = args[i]
@@ -73,6 +83,13 @@ def _parse_common_args(args: list[str]):
             profile_snapshots = args[i]
         elif arg.startswith("--profile-snapshots="):
             profile_snapshots = arg.split("=", 1)[1]
+        elif arg == "--typeflow-return-gate":
+            i += 1
+            if i >= len(args):
+                _usage_error("--typeflow-return-gate expects off, audit, enforce, or apply")
+            typeflow_return_gate = args[i]
+        elif arg.startswith("--typeflow-return-gate="):
+            typeflow_return_gate = arg.split("=", 1)[1]
         elif arg == "--dependency-ir":
             i += 1
             if i >= len(args):
@@ -108,17 +125,26 @@ def _parse_common_args(args: list[str]):
         i += 1
     if profile_snapshots not in {"off", "summary", "full"}:
         _usage_error("--profile-snapshots expects off, summary, or full")
+    try:
+        typeflow_return_gate = normalize_cy_typeflow_return_gate_mode(typeflow_return_gate)
+    except CyTypeFlowBridgeError as e:
+        _usage_error(str(e))
     profile_config = CompilerProfileConfig(
         enabled=profile_enabled,
         output_dir=profile_dir,
         snapshots=profile_snapshots,
     )
-    return remaining, opt_level, profile_config, LinkInputPaths(
-        dependency_ir_paths=tuple(dependency_ir_paths),
-        dependency_object_paths=tuple(dependency_object_paths),
-        dependency_source_paths=tuple(dependency_source_paths),
-        discover_dependency_source_imports=discover_dependency_source_imports,
-        interface_abi_ir_paths=tuple(interface_abi_ir_paths),
+    return remaining, CommonCompilerOptions(
+        opt_level=opt_level,
+        profile_config=profile_config,
+        link_inputs=LinkInputPaths(
+            dependency_ir_paths=tuple(dependency_ir_paths),
+            dependency_object_paths=tuple(dependency_object_paths),
+            dependency_source_paths=tuple(dependency_source_paths),
+            discover_dependency_source_imports=discover_dependency_source_imports,
+            interface_abi_ir_paths=tuple(interface_abi_ir_paths),
+        ),
+        typeflow_return_gate=typeflow_return_gate,
     )
 
 
@@ -168,6 +194,7 @@ def _dependency_source_artifacts(
     *,
     opt_level: int,
     profiler=None,
+    typeflow_return_gate: str = "off",
     externalize_imports: bool = False,
     qualify_public_functions: bool = False,
 ) -> DependencySourceArtifacts:
@@ -190,6 +217,7 @@ def _dependency_source_artifacts(
             include_entry_declarations=False,
             externalize_imported_dependencies=externalize_imports,
             opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
             profiler=profiler,
         )
         module_name = os.path.splitext(os.path.basename(abs_path))[0]
@@ -239,6 +267,7 @@ def _dependency_source_import_artifacts(
     *,
     opt_level: int,
     profiler=None,
+    typeflow_return_gate: str = "off",
 ) -> DependencySourceArtifacts:
     if not link_inputs.discover_dependency_source_imports:
         return DependencySourceArtifacts()
@@ -249,6 +278,7 @@ def _dependency_source_import_artifacts(
         LinkInputPaths(dependency_source_paths=import_paths),
         opt_level=opt_level,
         profiler=profiler,
+        typeflow_return_gate=typeflow_return_gate,
         externalize_imports=True,
         qualify_public_functions=True,
     )
@@ -260,6 +290,7 @@ def _dependency_source_import_abi_irs(
     *,
     opt_level: int,
     profiler=None,
+    typeflow_return_gate: str = "off",
 ) -> list[str]:
     if not link_inputs.discover_dependency_source_imports:
         return []
@@ -283,6 +314,7 @@ def _dependency_source_import_abi_irs(
             compiled={},
             include_entry_declarations=False,
             opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
             profiler=profiler,
         )
         abi_irs.append(dependency_ir)
@@ -404,6 +436,7 @@ def _dependency_source_public_function_symbols(path: str) -> set[str]:
         and (decl.source_name or decl.name) != "main"
         and not (decl.source_name or decl.name).startswith("_")
     }
+    exported_magic_methods = {"__init__", "__del__", "__hash__", "__eq__"}
     for decl in hir_module.declarations:
         if not isinstance(decl, HirClass):
             continue
@@ -411,7 +444,7 @@ def _dependency_source_public_function_symbols(path: str) -> set[str]:
             if not isinstance(member, HirFunction):
                 continue
             source_name = member.source_name or member.name
-            if source_name == "__init__" or not source_name.startswith("_"):
+            if source_name in exported_magic_methods or not source_name.startswith("_"):
                 symbols.add(f"{decl.name}__{member.name}")
     return symbols
 
@@ -518,7 +551,14 @@ def _usage_error(message: str) -> None:
     sys.exit(1)
 
 
-def run_file(filepath: str, *, opt_level: int = 0, profile_config=None, link_inputs: LinkInputPaths | None = None) -> None:
+def run_file(
+    filepath: str,
+    *,
+    opt_level: int = 0,
+    profile_config=None,
+    link_inputs: LinkInputPaths | None = None,
+    typeflow_return_gate: str = "off",
+) -> None:
     from cyc.compiler import CompileError, compile_file
     from cyc.profiler import create_compiler_profiler
     from cyc.support import execute_linked_ir, link_support_into_module
@@ -537,12 +577,18 @@ def run_file(filepath: str, *, opt_level: int = 0, profile_config=None, link_inp
                 "--dependency-object and --dependency-source are only supported by `build` and `ir`; "
                 "`run` uses JIT execution"
             )
-        ir_str = compile_file(filepath, opt_level=opt_level, profiler=profiler)
+        ir_str = compile_file(
+            filepath,
+            opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=profiler,
+        )
         dependency_source_import_abi_irs = _dependency_source_import_abi_irs(
             filepath,
             link_inputs,
             opt_level=opt_level,
             profiler=profiler,
+            typeflow_return_gate=typeflow_return_gate,
         )
         linked_ir = link_support_into_module(
             ir_str,
@@ -562,7 +608,14 @@ def run_file(filepath: str, *, opt_level: int = 0, profile_config=None, link_inp
     print(f"exit code: {result}", file=sys.stderr)
 
 
-def emit_ir(filepath: str, *, opt_level: int = 0, profile_config=None, link_inputs: LinkInputPaths | None = None) -> None:
+def emit_ir(
+    filepath: str,
+    *,
+    opt_level: int = 0,
+    profile_config=None,
+    link_inputs: LinkInputPaths | None = None,
+    typeflow_return_gate: str = "off",
+) -> None:
     from cyc.compiler import CompileError, compile_file
     from cyc.profiler import create_compiler_profiler
     from cyc.support import link_support_into_module
@@ -575,12 +628,18 @@ def emit_ir(filepath: str, *, opt_level: int = 0, profile_config=None, link_inpu
     )
     try:
         link_inputs = link_inputs or LinkInputPaths()
-        ir_str = compile_file(filepath, opt_level=opt_level, profiler=profiler)
+        ir_str = compile_file(
+            filepath,
+            opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=profiler,
+        )
         dependency_irs = _read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency")
         dependency_source_artifacts = _dependency_source_artifacts(
             link_inputs,
             opt_level=opt_level,
             profiler=profiler,
+            typeflow_return_gate=typeflow_return_gate,
         )
         dependency_object_abi_irs = _dependency_object_abi_irs(link_inputs)
         dependency_source_import_abi_irs = _dependency_source_import_abi_irs(
@@ -588,6 +647,7 @@ def emit_ir(filepath: str, *, opt_level: int = 0, profile_config=None, link_inpu
             link_inputs,
             opt_level=opt_level,
             profiler=profiler,
+            typeflow_return_gate=typeflow_return_gate,
         )
         abi_only_irs = _read_ir_inputs(link_inputs.interface_abi_ir_paths, label="interface ABI")
         linkable_abi_irs = [
@@ -619,6 +679,7 @@ def build_file(
     opt_level: int = 0,
     profile_config=None,
     link_inputs: LinkInputPaths | None = None,
+    typeflow_return_gate: str = "off",
 ) -> None:
     from cyc.compiler import CompileError
     from cyc.profiler import create_compiler_profiler
@@ -639,17 +700,20 @@ def build_file(
             link_inputs,
             opt_level=opt_level,
             profiler=profiler,
+            typeflow_return_gate=typeflow_return_gate,
         )
         ir_str = compile_file(
             filepath,
             externalize_imported_dependencies=bool(dependency_source_import_artifacts.object_paths),
             opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
             profiler=profiler,
         )
         dependency_source_artifacts = _dependency_source_artifacts(
             link_inputs,
             opt_level=opt_level,
             profiler=profiler,
+            typeflow_return_gate=typeflow_return_gate,
         )
         dependency_object_paths = (
             *link_inputs.dependency_object_paths,
@@ -686,19 +750,31 @@ def main() -> None:
 
     command = sys.argv[1]
     if command == "run" and len(sys.argv) >= 3:
-        args, opt_level, profile_config, link_inputs = _parse_common_args(sys.argv[2:])
+        args, options = _parse_common_args(sys.argv[2:])
         if len(args) != 1:
             _usage_error("run expects exactly one input file")
-        run_file(args[0], opt_level=opt_level, profile_config=profile_config, link_inputs=link_inputs)
+        run_file(
+            args[0],
+            opt_level=options.opt_level,
+            profile_config=options.profile_config,
+            link_inputs=options.link_inputs,
+            typeflow_return_gate=options.typeflow_return_gate,
+        )
         return
     if command == "ir" and len(sys.argv) >= 3:
-        args, opt_level, profile_config, link_inputs = _parse_common_args(sys.argv[2:])
+        args, options = _parse_common_args(sys.argv[2:])
         if len(args) != 1:
             _usage_error("ir expects exactly one input file")
-        emit_ir(args[0], opt_level=opt_level, profile_config=profile_config, link_inputs=link_inputs)
+        emit_ir(
+            args[0],
+            opt_level=options.opt_level,
+            profile_config=options.profile_config,
+            link_inputs=options.link_inputs,
+            typeflow_return_gate=options.typeflow_return_gate,
+        )
         return
     if command == "build" and len(sys.argv) >= 3:
-        args, opt_level, profile_config, link_inputs = _parse_common_args(sys.argv[2:])
+        args, options = _parse_common_args(sys.argv[2:])
         output = None
         if "-o" in args:
             idx = args.index("-o")
@@ -708,7 +784,14 @@ def main() -> None:
             args = args[:idx] + args[idx + 2:]
         if len(args) != 1:
             _usage_error("build expects exactly one input file")
-        build_file(args[0], output, opt_level=opt_level, profile_config=profile_config, link_inputs=link_inputs)
+        build_file(
+            args[0],
+            output,
+            opt_level=options.opt_level,
+            profile_config=options.profile_config,
+            link_inputs=options.link_inputs,
+            typeflow_return_gate=options.typeflow_return_gate,
+        )
         return
 
     print(f"Unknown command: {command}")

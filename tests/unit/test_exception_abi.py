@@ -7,7 +7,7 @@ from cyc.mir.exception_abi import (
     EXCEPTION_RECORD_FIELDS,
     EXCEPTION_STATE_FIELDS,
     ExceptionLoweringMode,
-    ExceptionStateSlots,
+    LegacyExplicitStateSlots,
     append_exception_state_args,
     append_hidden_exception_params,
     except_binding_object_slots,
@@ -48,12 +48,12 @@ class ExceptionAbiTests(unittest.TestCase):
         append_hidden_exception_params(params, state)
 
         self.assertEqual(params[-1].name, state.param.name)
-        self.assertEqual([slot.name for slot in state.slots.field_slots()], ["%__cy_exc_state_flag", "%__cy_exc_state_object"])
+        self.assertEqual([slot.name for slot in state.slots.field_slots()], ["%__cy_legacy_exc_state_flag", "%__cy_legacy_exc_state_object"])
         self.assertTrue(state.slots.propagates_to_caller)
 
     def test_append_exception_state_args_is_idempotent_for_state_tail(self):
         ptr_type = HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))
-        state = ExceptionStateSlots(
+        state = LegacyExplicitStateSlots(
             flag=MirVar(name="%flag", type=ptr_type),
             object=MirVar(name="%object", type=ptr_type),
             type_id=MirVar(name="%type", type=ptr_type),
@@ -75,7 +75,7 @@ class ExceptionAbiTests(unittest.TestCase):
         self.assertEqual(DEFAULT_EXCEPTION_LOWERING_MODE, ExceptionLoweringMode.ZERO_COST)
         self.assertFalse(uses_explicit_exception_state_abi(func))
 
-        func.exception_lowering_mode = ExceptionLoweringMode.EXPLICIT_STATE
+        func.exception_lowering_mode = ExceptionLoweringMode.LEGACY_STATE
         self.assertTrue(uses_explicit_exception_state_abi(func))
 
     def test_function_exception_lowering_policy_centralizes_legacy_boundaries(self):
@@ -92,7 +92,7 @@ class ExceptionAbiTests(unittest.TestCase):
         )
         self.assertEqual(
             function_exception_lowering_mode(unsupported, supports_zero_cost, lowered_name="unsupported"),
-            ExceptionLoweringMode.EXPLICIT_STATE,
+            ExceptionLoweringMode.LEGACY_STATE,
         )
         self.assertEqual(
             function_exception_lowering_mode(
@@ -101,7 +101,7 @@ class ExceptionAbiTests(unittest.TestCase):
                 lowered_name="forced",
                 forced_explicit_names={"forced"},
             ),
-            ExceptionLoweringMode.EXPLICIT_STATE,
+            ExceptionLoweringMode.LEGACY_STATE,
         )
 
     def test_exception_lowering_mode_for_zero_cost_support_names_fallback(self):
@@ -111,7 +111,7 @@ class ExceptionAbiTests(unittest.TestCase):
         )
         self.assertEqual(
             exception_lowering_mode_for_zero_cost_support(False),
-            ExceptionLoweringMode.EXPLICIT_STATE,
+            ExceptionLoweringMode.LEGACY_STATE,
         )
 
     def test_hir_function_explicit_abi_marker_depends_on_selected_mode(self):
@@ -127,7 +127,7 @@ class ExceptionAbiTests(unittest.TestCase):
         self.assertTrue(
             hir_function_uses_explicit_exception_abi_for_mode(
                 func,
-                ExceptionLoweringMode.EXPLICIT_STATE,
+                ExceptionLoweringMode.LEGACY_STATE,
                 is_method=False,
             )
         )
@@ -139,7 +139,7 @@ class ExceptionAbiTests(unittest.TestCase):
         destructor._owner_class_name = "Box"
         destructor.source_name = "__del__"
 
-        helper_mir = MirFunction(name="helper", exception_lowering_mode=ExceptionLoweringMode.EXPLICIT_STATE)
+        helper_mir = MirFunction(name="helper", exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE)
         set_explicit_exception_state_abi_marker(
             helper_mir,
             helper,
@@ -157,7 +157,7 @@ class ExceptionAbiTests(unittest.TestCase):
         )
         self.assertFalse(clean_mir.uses_explicit_exception_state_abi)
 
-        main_mir = MirFunction(name="main", exception_lowering_mode=ExceptionLoweringMode.EXPLICIT_STATE)
+        main_mir = MirFunction(name="main", exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE)
         set_explicit_exception_state_abi_marker(
             main_mir,
             main,
@@ -166,7 +166,7 @@ class ExceptionAbiTests(unittest.TestCase):
         )
         self.assertFalse(main_mir.uses_explicit_exception_state_abi)
 
-        del_mir = MirFunction(name="Box____del__", exception_lowering_mode=ExceptionLoweringMode.EXPLICIT_STATE)
+        del_mir = MirFunction(name="Box____del__", exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE)
         set_explicit_exception_state_abi_marker(
             del_mir,
             destructor,

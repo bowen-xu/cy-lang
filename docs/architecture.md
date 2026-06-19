@@ -17,7 +17,8 @@
 │  │                  HIR Semantic Analysis                 │ │
 │  │  Builtins/Imports -> NameResolver -> TypeInferrer      │ │
 │  │  -> ConstEvaluator -> Monomorphizer                    │ │
-│  │  -> NameResolver -> TypeInferrer                       │ │
+│  │  -> NameResolver -> TypeInferrer -> Canonicalizer      │ │
+│  │  -> conditional NameResolver / TypeInferrer            │ │
 │  └─────────────────────────────────────────────┬──────────┘ │
 │                                                │            │
 │  ┌─────────────────────────────────────────────▼──────────┐ │
@@ -109,6 +110,9 @@ NameResolver
 -> Monomorphizer
 -> NameResolver
 -> TypeInferrer
+-> HirCanonicalizer
+-> 如果 HIR 被改写，再运行 NameResolver
+-> 如果 HIR 被改写，再运行 TypeInferrer
 ```
 
 `NameResolver` 负责把 `HirNameRef` 绑定到具体定义节点，例如参数、局部变量、函数、class、builtin、grounded function 等。
@@ -130,6 +134,8 @@ NameResolver
 - 默认参数/关键字参数相关展开。
 
 第二轮 `NameResolver` 和 `TypeInferrer` 是必要的，因为 monomorphization 会生成新的 HIR 函数和表达式。
+
+`HirCanonicalizer` 位于 `cyc/hir/canonicalize.py`，用于 post-inference 的保守规范化。当前它会在已证明 signed integer 变量非负的线性路径上，把连续两个 identity base case 合并成 `if n < 2: return n`，让后续 LLVM O3 更容易生成干净的 Fibonacci-style base-case 退出形态。该 pass 只在实际改写时标记 `changed`；compiler 仅在 `changed` 为真时重跑 post-canonicalize name resolution / type inference。compiler profiler 同步记录 `hir.post_inference.canonicalize.changed` event，便于从 profile 输出判断该模块是否触发了 canonicalize rewrite。
 
 ### Stage 5: MIR Lowering
 

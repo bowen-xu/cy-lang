@@ -148,6 +148,7 @@ class MirVar:
     tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None  # per-element tuple[callable] ABI metadata for tuple storage
     tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None  # per-element list[callable] ABI metadata for tuple storage
     tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None  # per-element dict[..., callable] ABI metadata for tuple storage
+    tuple_elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None  # per-element ref[callable]/cref[callable] inner ABI metadata for tuple storage
     vref_abi: str | None = None  # "clean" when vref dynamic dispatch may use clean slots
     vref_actual_type: Any = None
 
@@ -188,8 +189,14 @@ class MirFunction:
     return_callable_abi: str | None = None
     return_callable_storage_abi: Any = None
     return_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
+    return_tuple_elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None
+    return_ref_inner_callable_abi: str | None = None
+    return_ref_inner_callable_storage_abi: Any = None
+    return_ref_inner_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
+    return_ref_inner_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None
     uses_explicit_exception_state_abi: bool = False
     exception_lowering_mode: Any = None
+    explicit_exception_abi_reason: str | None = None
     personality: str | None = None
     eh_regions: list[Any] = field(default_factory=list)
     landing_blocks: dict[str, Any] = field(default_factory=dict)

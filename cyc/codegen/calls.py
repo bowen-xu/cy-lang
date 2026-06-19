@@ -1449,7 +1449,7 @@ class CallCodegenMixin:
         if isinstance(hir_type, HirTupleType):
             return any(self._closure_capture_needs_release(element) for element in hir_type.elements)
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in self._class_types:
-            return self._func_cache.get(f"{hir_type.name}____del__") is not None
+            return self._class_destructor_function(hir_type.name) is not None
         return False
 
     def _emit_closure_capture_release_from_slot(
@@ -1521,7 +1521,7 @@ class CallCodegenMixin:
             )
             return
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in self._class_types:
-            dtor = self._func_cache.get(f"{hir_type.name}____del__")
+            dtor = self._class_destructor_function(hir_type.name)
             if dtor is not None:
                 self._builder.call(dtor, [slot])
 

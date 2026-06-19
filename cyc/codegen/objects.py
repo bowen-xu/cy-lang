@@ -92,7 +92,7 @@ class ObjectLifecycleCodegenMixin:
 
         obj = self._coerce_value_to_type(obj, ll.PointerType(struct_type))
         self._trap_if_null(obj, "null_del")
-        dtor = self._func_cache.get(f"{class_name}____del__")
+        dtor = self._class_destructor_function(class_name)
         if dtor is not None:
             self._builder.call(dtor, [obj])
         self._emit_dealloc(obj, "del_ptr")
@@ -188,14 +188,14 @@ class ObjectLifecycleCodegenMixin:
 
     def _emit_array_element_dtors(self, array_ptr, array_type, meta: dict) -> None:
         class_name = meta.get("elem_class_name")
-        dtor = self._func_cache.get(f"{class_name}____del__") if class_name else None
+        dtor = self._class_destructor_function(class_name) if class_name else None
         if dtor is None:
             return
         count = self._array_static_size(array_type)
         self._emit_array_element_dtors_prefix(array_ptr, class_name, count)
 
     def _emit_array_element_dtors_prefix(self, array_ptr, class_name: str | None, count: int) -> None:
-        dtor = self._func_cache.get(f"{class_name}____del__") if class_name else None
+        dtor = self._class_destructor_function(class_name) if class_name else None
         if dtor is None:
             return
         for idx in range(count - 1, -1, -1):

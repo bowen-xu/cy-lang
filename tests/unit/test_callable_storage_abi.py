@@ -15,6 +15,8 @@ from cyc.hir.nodes import (
     HirReturn,
     HirSetLiteral,
     HirSetType,
+    HirCrefType,
+    HirRefType,
     HirAttr,
     HirBinOp,
     HirCall,
@@ -132,6 +134,24 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         self.assertEqual(fields["value_tuple_elem_dict_value_callable_abis"], ("clean", None))
         self.assertEqual(fields["value_tuple_elem_tuple_elem_callable_abis"], (None, ("clean",)))
+
+    def test_recursive_model_projects_ref_callable_legacy_fields(self):
+        ref_callable = HirRefType(inner=CALLABLE_INT)
+        cref_callable = HirCrefType(inner=CALLABLE_INT)
+
+        list_fields = legacy_callable_storage_fields_for_abi(
+            clean_callable_storage_abi_for_type(HirListType(inner=ref_callable))
+        )
+        dict_fields = legacy_callable_storage_fields_for_abi(
+            clean_callable_storage_abi_for_type(HirDictType(key=INT64, value=cref_callable))
+        )
+        tuple_fields = legacy_callable_storage_fields_for_abi(
+            clean_callable_storage_abi_for_type(HirTupleType(elements=[ref_callable, INT64, cref_callable]))
+        )
+
+        self.assertEqual(list_fields["elem_ref_inner_callable_abi"], "clean")
+        self.assertEqual(dict_fields["value_ref_inner_callable_abi"], "clean")
+        self.assertEqual(tuple_fields["tuple_elem_ref_inner_callable_abis"], ("clean", None, "clean"))
 
     def test_recursive_model_projects_set_child_legacy_fields(self):
         typ = HirSetType(inner=HirTupleType(elements=[CALLABLE_INT]))

@@ -1560,7 +1560,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertNotIn("__cy_exc_state", ir_function(ir, "fail"))
+        self.assertNotIn("__cy_legacy_exc_state", ir_function(ir, "fail"))
         self.assertIn('invoke i64 @"fail"', ir_function(ir, "main"))
         self.assertEqual(execute_linked_main_value(ir), 9)
 
@@ -1873,7 +1873,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertNotIn("__cy_exc_state", ir_function(ir, "fail"))
+        self.assertNotIn("__cy_legacy_exc_state", ir_function(ir, "fail"))
         self.assertIn('invoke i64 @"fail"', ir_function(ir, "main"))
         self.assertEqual(execute_linked_main_value(ir), 17)
 
@@ -2296,7 +2296,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 103)
 
@@ -2336,7 +2336,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"Replacement____init__"', main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 103)
 
@@ -2376,7 +2376,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"Replacement____init__"', main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 103)
 
@@ -2416,7 +2416,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"Replacement____init__"', main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 103)
 
@@ -2460,7 +2460,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('invoke {i8*, i64} @"keep"', main_ir)
         self.assertIn('invoke void @"Replacement____init__"', main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 103)
 
@@ -2777,7 +2777,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('landingpad {i8*, i32}', main_ir)
         self.assertIn('call i8* @"cy_begin_catch"', main_ir)
         self.assertIn('call void @"cy_end_catch"()', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
@@ -2794,7 +2794,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         self.assertIn('define i64 @"fail"()', ir)
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertNotIn("call_exception_cleanup", main_ir)
         self.assertIn('invoke i64 @"fail"()', main_ir)
@@ -2825,7 +2825,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke i64 @"middle"()', main_ir)
         self.assertIn('landingpad {i8*, i32}', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 11)
 
@@ -2854,7 +2854,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertNotIn("__cy_exc_state", ir_function(ir, "middle"))
+        self.assertNotIn("__cy_legacy_exc_state", ir_function(ir, "middle"))
         self.assertIn('invoke i64 @"middle"', ir_function(ir, "main"))
         self.assertEqual(execute_linked_main_value(ir), 11)
 
@@ -2917,8 +2917,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('landingpad {i8*, i32}', main_ir)
         self.assertIn('call i8* @"cy_begin_catch"', main_ir)
         self.assertIn('call void @"cy_end_catch"()', main_ir)
-        self.assertNotIn("__cy_exc_state", fail_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
@@ -2946,8 +2946,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('invoke void @"Box____assign__"', main_ir)
         self.assertIn('%"b_addr"', main_ir)
         self.assertIn('landingpad {i8*, i32}', main_ir)
-        self.assertNotIn("__cy_exc_state", assign_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", assign_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
@@ -2989,7 +2989,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('invoke void @"Box____assign__"', run_ir)
         self.assertIn("function_cleanup_landing", run_ir)
         self.assertIn('call void @"Tracked____del__"', run_ir)
-        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         self.assertEqual(execute_linked_main(ir), 1)
 
@@ -3048,8 +3048,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke i64 @"Box____add__"', main_ir)
         self.assertIn('landingpad {i8*, i32}', main_ir)
-        self.assertNotIn("__cy_exc_state", add_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", add_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
@@ -3091,7 +3091,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('invoke i64 @"Box____add__"', run_ir)
         self.assertIn("function_cleanup_landing", run_ir)
         self.assertIn('call void @"Tracked____del__"', run_ir)
-        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         self.assertEqual(execute_linked_main(ir), 1)
 
@@ -3154,8 +3154,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn("variant_method_case1:", main_ir)
         self.assertIn('invoke i64 @"B__fail"', main_ir)
         self.assertIn('landingpad {i8*, i32}', main_ir)
-        self.assertNotIn("__cy_exc_state", b_fail_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", b_fail_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
@@ -3182,8 +3182,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('landingpad {i8*, i32}', main_ir)
         self.assertIn('call i8* @"cy_begin_catch"', main_ir)
         self.assertIn('call void @"cy_end_catch"()', main_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
@@ -3220,7 +3220,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('invoke void @"Box____init__"', run_ir)
         self.assertIn("function_cleanup_landing", run_ir)
         self.assertIn('call void @"Tracked____del__"', run_ir)
-        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         self.assertEqual(execute_linked_main(ir), 1)
 
@@ -3250,8 +3250,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('invoke void @"cy_throw"', main_ir)
         self.assertIn('landingpad {i8*, i32}', main_ir)
         self.assertIn('call void @"cy_end_catch"()', main_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
@@ -3280,8 +3280,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('array_ctor_cleanup_landing:', main_ir)
         self.assertIn("new_array_ctor_failed_ptr", main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
@@ -3316,8 +3316,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn('call i8* @"cy_begin_catch"', cleanup_ir)
         self.assertNotIn('invoke void @"cy_throw"', cleanup_ir)
         self.assertIn('invoke i64 @"make"()', main_ir)
-        self.assertNotIn("__cy_exc_state", make_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
@@ -3365,7 +3365,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"Tracked____del__"', ctor_ir)
         self.assertIn('call void @"cy_dealloc"', cleanup_ir)
         self.assertIn('invoke void @"cy_throw"', cleanup_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertEqual(execute_linked_main(ir), 1)
 
     def test_user_exception_payload_constructor_no_unwind_call_keeps_later_field_cleanup(self):
@@ -3416,7 +3416,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"Tracked____del__"', ctor_ir)
         self.assertIn('call void @"cy_dealloc"', cleanup_ir)
         self.assertIn('invoke void @"cy_throw"', cleanup_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertEqual(execute_linked_main(ir), 1)
 
     def test_user_exception_payload_constructor_normal_only_finally_keeps_later_field_cleanup(self):
@@ -3471,7 +3471,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"Tracked____del__"', ctor_ir)
         self.assertIn('call void @"cy_dealloc"', cleanup_ir)
         self.assertIn('invoke void @"cy_throw"', cleanup_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertEqual(execute_linked_main(ir), 1)
 
     def test_user_exception_payload_constructor_if_else_definite_fields_are_cleaned(self):
@@ -3525,7 +3525,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertGreaterEqual(ctor_ir.count('call void @"Tracked____del__"'), 2)
         self.assertIn('call void @"cy_dealloc"', cleanup_ir)
         self.assertIn('invoke void @"cy_throw"', cleanup_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertEqual(execute_linked_main(ir), 11)
 
     def test_user_exception_payload_constructor_match_wildcard_definite_fields_are_cleaned(self):
@@ -3580,7 +3580,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertGreaterEqual(ctor_ir.count('call void @"Tracked____del__"'), 2)
         self.assertIn('call void @"cy_dealloc"', cleanup_ir)
         self.assertIn('invoke void @"cy_throw"', cleanup_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertEqual(execute_linked_main(ir), 11)
 
     def test_user_exception_payload_constructor_match_bool_literals_definite_fields_are_cleaned(self):
@@ -3635,7 +3635,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertGreaterEqual(ctor_ir.count('call void @"Tracked____del__"'), 2)
         self.assertIn('call void @"cy_dealloc"', cleanup_ir)
         self.assertIn('invoke void @"cy_throw"', cleanup_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertEqual(execute_linked_main(ir), 11)
 
     def test_user_exception_payload_constructor_partial_if_fields_are_cleaned_by_runtime_flags(self):
@@ -3690,7 +3690,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('payload_ctor_cleanup_landing:', run_case_ir)
         cleanup_ir = run_case_ir[run_case_ir.index("payload_ctor_cleanup_landing:"):]
         self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
-        self.assertNotIn("__cy_exc_state", run_case_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_case_ir)
         self.assertEqual(execute_linked_main_value(ir), 1110)
 
     def test_user_exception_payload_constructor_direct_raise_cleans_initialized_fields_by_runtime_flags(self):
@@ -3739,8 +3739,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
         self.assertIn('br i1', ctor_ir)
         self.assertIn('call void @"Tracked____del__"', ctor_ir)
-        self.assertNotIn("__cy_exc_state", run_case_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_case_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
         self.assertEqual(execute_linked_main_value(ir), 1110)
 
     def test_user_exception_payload_constructor_direct_raise_cleanup_resumes_from_helper(self):
@@ -3797,8 +3797,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn('call i8* @"cy_begin_catch"', cleanup_ir)
         self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
         self.assertIn('call void @"Tracked____del__"', ctor_ir)
-        self.assertNotIn("__cy_exc_state", make_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
         self.assertEqual(execute_linked_main_value(ir), 1110)
 
     def test_user_exception_payload_constructor_direct_raise_allows_local_message(self):
@@ -3847,8 +3847,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('payload_ctor_cleanup_landing:', run_case_ir)
         self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
         self.assertIn('call void @"Tracked____del__"', ctor_ir)
-        self.assertNotIn("__cy_exc_state", run_case_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_case_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
         self.assertEqual(execute_linked_main_value(ir), 11031003)
 
     def test_user_exception_payload_constructor_direct_raise_evaluates_self_message_before_cleanup(self):
@@ -3889,8 +3889,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('payload_ctor_cleanup_landing:', main_ir)
         self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
         self.assertIn('call void @"Tracked____del__"', ctor_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
         self.assertEqual(execute_linked_main_value(ir), 1003)
 
     def test_user_exception_payload_constructor_direct_raise_allows_message_helper(self):
@@ -3935,8 +3935,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
         self.assertIn('call {i8*, i64} @"echo"', ctor_ir)
         self.assertIn('call void @"Tracked____del__"', ctor_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
         self.assertEqual(execute_linked_main_value(ir), 1003)
 
     def test_user_exception_payload_constructor_direct_raise_message_helper_unwind_cleans_fields(self):
@@ -3982,8 +3982,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('invoke {i8*, i64} @"fail_message"', ctor_ir)
         self.assertIn('function_cleanup_landing:', ctor_ir)
         self.assertIn('call void @"Tracked____del__"', ctor_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
         self.assertEqual(execute_linked_main_value(ir), 1004)
 
     def test_user_exception_payload_constructor_failure_skips_uninitialized_field_cleanup(self):
@@ -4027,7 +4027,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"cy_dealloc"', cleanup_ir)
         self.assertIn('invoke void @"cy_throw"', cleanup_ir)
         self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertEqual(execute_linked_main(ir), 0)
 
     def test_user_exception_payload_constructor_failure_skips_field_when_rhs_call_throws(self):
@@ -4070,7 +4070,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"cy_dealloc"', cleanup_ir)
         self.assertIn('invoke void @"cy_throw"', cleanup_ir)
         self.assertNotIn('call void @"Tracked____del__"', cleanup_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertEqual(execute_linked_main(ir), 0)
 
     def test_new_array_constructor_exception_cleanup_resumes_to_outer_handler(self):
@@ -4105,8 +4105,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn('call i8* @"cy_begin_catch"', cleanup_ir)
         self.assertNotIn('invoke void @"cy_throw"', cleanup_ir)
         self.assertIn('invoke i64 @"make"()', main_ir)
-        self.assertNotIn("__cy_exc_state", make_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
@@ -4147,7 +4147,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"Counter____del__"', cleanup_ir)
         self.assertIn("new_array_ctor_failed_ptr", cleanup_ir)
         self.assertIn('resume {i8*, i32}', cleanup_ir)
-        self.assertNotIn("__cy_exc_state", make_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertNotIn("call_exc_flag", make_ir)
         self.assertEqual(execute_linked_main(ir), 1)
 
@@ -4170,7 +4170,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn("main_uncaught_trap:", main_ir)
         self.assertIn('call void @"cy_end_catch"()', main_ir)
         self.assertIn('call void @"cy_panic_null_ref"()', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
 
     def test_method_exception_propagates_through_method_chain(self):
@@ -4212,9 +4212,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('invoke i64 @"Box__middle"({i64}* %"b_addr")', main_ir)
         self.assertIn('landingpad {i8*, i32}', main_ir)
         self.assertIn('call void @"cy_end_catch"()', main_ir)
-        self.assertNotIn("__cy_exc_state", leaf_ir)
-        self.assertNotIn("__cy_exc_state", middle_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", leaf_ir)
+        self.assertNotIn("__cy_legacy_exc_state", middle_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 11)
 
@@ -4314,7 +4314,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('invoke i64 @"Box__fail"', run_ir)
         self.assertIn("function_cleanup_landing", run_ir)
         self.assertIn('call void @"Tracked____del__"', run_ir)
-        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         self.assertEqual(execute_linked_main(ir), 1)
 
@@ -4478,11 +4478,56 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_destructor_cannot_call_plain_helper_until_destructor_unwind_is_defined(self):
+    def test_destructor_can_call_static_no_unwind_helper(self):
+        module, ir = compile_source("""
+            def helper() -> int64:
+                return 1
+
+            class Box:
+                def __del__(self):
+                    helper()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('call i64 @"helper"()', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", del_ir)
+        self.assertNotIn("call_exc_flag", del_ir)
+        self.assertEqual(execute_linked_main(ir), 0)
+
+    def test_destructor_can_call_static_no_unwind_helper_chain(self):
+        module, ir = compile_source("""
+            def leaf(x: int64) -> int64:
+                return x + 1
+
+            def helper() -> int64:
+                return leaf(1) + 2
+
+            class Box:
+                def __del__(self):
+                    helper()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        del_ir = ir_function(ir, "Box____del__")
+        helper_ir = ir_function(ir, "helper")
+        self.assertIn('call i64 @"helper"()', del_ir)
+        self.assertIn('call i64 @"leaf"(i64 1)', helper_ir)
+        self.assertNotIn("__cy_legacy_exc_state", del_ir)
+        self.assertNotIn("call_exc_flag", del_ir)
+        self.assertEqual(execute_linked_main(ir), 0)
+
+    def test_destructor_cannot_call_recursive_helper(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 def helper() -> int64:
-                    return 1
+                    return helper()
 
                 class Box:
                     def __del__(self):

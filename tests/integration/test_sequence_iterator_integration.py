@@ -65,8 +65,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index")', ir)
         self.assertIn('invoke i64 @"Seq____len__"({i64}* %"values_addr")', ir)
         self.assertIn('invoke i64 @"Seq____getitem__"({i64}* %"values_addr", i64 0)', ir)
-        self.assertNotIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
-        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
+        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_methods"), 25)
 
@@ -94,7 +94,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
 
         self.assertIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index")', ir)
         self.assertIn('invoke i64 @"Seq____getitem__"', ir)
-        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "sequence_cref_getitem_value"), 25)
 
@@ -120,7 +120,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
 
         self.assertIn('define i64* @"Seq____getitem__"({i64}* %"self", i64 %"index")', ir)
         self.assertIn('invoke i64* @"Seq____getitem__"', ir)
-        self.assertNotIn('define i64* @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define i64* @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "sequence_ref_getitem_lvalue"), 22)
 
@@ -141,7 +141,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
 
         self.assertIn('define void @"Seq____setitem__"({i64}* %"self", i64 %"index", i64 %"value")', ir)
         self.assertIn('invoke void @"Seq____setitem__"({i64}* %"values_addr", i64 3, i64 9)', ir)
-        self.assertNotIn('define void @"Seq____setitem__"({i64}* %"self", i64 %"index", i64 %"value", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define void @"Seq____setitem__"({i64}* %"self", i64 %"index", i64 %"value", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_setitem_int_index"), 12)
 
@@ -180,7 +180,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('invoke void @"Window____setitem__"', ir)
-        self.assertNotIn('__cy_exc_state', ir_function(ir, "Window____setitem__"))
+        self.assertNotIn('__cy_legacy_exc_state', ir_function(ir, "Window____setitem__"))
         self.assertIn('{i64, i64, i64, i1, i1, i1}', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_setitem_slice"), 37)
@@ -203,7 +203,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
 
         self.assertIn('define void @"Seq____setitem__"({i64}* %"self", i64 %"index", i64 %"value")', ir)
         self.assertIn('invoke void @"Seq____setitem__"', ir)
-        self.assertNotIn('define void @"Seq____setitem__"({i64}* %"self", i64 %"index", i64 %"value", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define void @"Seq____setitem__"({i64}* %"self", i64 %"index", i64 %"value", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "ref_sequence_setitem"), 9)
 
@@ -325,7 +325,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('invoke i64 @"Window____getitem__"', ir)
-        self.assertNotIn('__cy_exc_state', ir_function(ir, "Window____getitem__"))
+        self.assertNotIn('__cy_legacy_exc_state', ir_function(ir, "Window____getitem__"))
         self.assertIn('{i64, i64, i64, i1, i1, i1}', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_getitem_slice"), 42)
@@ -377,7 +377,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('invoke i64 @"Window____getitem__"', ir)
-        self.assertNotIn('__cy_exc_state', ir_function(ir, "Window____getitem__"))
+        self.assertNotIn('__cy_legacy_exc_state', ir_function(ir, "Window____getitem__"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_getitem_explicit_slice"), 253)
 
@@ -404,7 +404,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn('invoke i64 @"Window____getitem__"', ir)
-        self.assertNotIn('__cy_exc_state', ir_function(ir, "Window____getitem__"))
+        self.assertNotIn('__cy_legacy_exc_state', ir_function(ir, "Window____getitem__"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "ref_getitem_slice"), 236)
 
@@ -458,7 +458,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
 
         self.assertIn('define i64 @"Seq____len__"({i64}* %"self")', ir)
         self.assertIn('invoke i64 @"Seq____len__"', ir)
-        self.assertNotIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         self.assertEqual(result.returncode, 7)
 
     def test_class_sequence_getitem_exception_can_be_caught(self):
@@ -485,7 +485,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
 
         self.assertIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index")', ir)
         self.assertIn('invoke i64 @"Seq____getitem__"', ir)
-        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         self.assertEqual(result.returncode, 11)
 
     def test_sequence_len_exception_cleans_function_scope_before_propagating(self):
@@ -528,7 +528,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertIn('invoke i64 @"Seq____len__"', run_ir)
         self.assertIn("function_cleanup_landing", run_ir)
         self.assertIn('call void @"Tracked____del__"', run_ir)
-        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         self.assertEqual(result.returncode, 1)
 
@@ -575,7 +575,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertIn('invoke i64 @"Seq____getitem__"', run_ir)
         self.assertIn("function_cleanup_landing", run_ir)
         self.assertIn('call void @"Tracked____del__"', run_ir)
-        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         self.assertEqual(result.returncode, 1)
 
@@ -602,7 +602,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertIn("for_seq_cond", ir)
         self.assertIn('invoke i64 @"Seq____len__"({i64}* %"', ir)
         self.assertIn('invoke i64 @"Seq____getitem__"({i64}* %"', ir)
-        self.assertNotIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_for"), 15)
 
@@ -853,7 +853,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertIn("for_seq_cond", ir)
         self.assertIn('invoke i64 @"Seq____len__"({i64}* %"', ir)
         self.assertIn('invoke i64 @"Seq____getitem__"({i64}* %"', ir)
-        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_sequence_enumerate"), 18)
 
@@ -906,8 +906,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
 
         self.assertIn('invoke i64 @"Seq____len__"({i64}* %"', ir)
         self.assertIn('invoke i64 @"Seq____getitem__"({i64}* %"', ir)
-        self.assertNotIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
-        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define i64 @"Seq____len__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
+        self.assertNotIn('define i64 @"Seq____getitem__"({i64}* %"self", i64 %"index", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cref_sequence_len_for_enumerate"), 192)
 
@@ -998,7 +998,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertIn("for_iter_next_eh_landing", ir)
         self.assertIn("for_iter_next_eh_stop", ir)
         self.assertIn("for_iter_merge", ir)
-        self.assertNotIn('define i64 @"EmptyIter____next__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define i64 @"EmptyIter____next__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         self.assertNotIn('%"iter_exc_state"', ir)
         self.assertEqual(result.returncode, 0)
 
@@ -1129,7 +1129,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertIn('invoke {i64}* @"Iter____iter__"', ir)
         self.assertIn('unwind label %"zero_try_landing"', ir)
         self.assertNotIn('%"iter_exc_state"', ir)
-        self.assertNotIn('define {i64}* @"Iter____iter__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state")', ir)
+        self.assertNotIn('define {i64}* @"Iter____iter__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         self.assertEqual(result.returncode, 3)
 
     def test_iterator_protocol_iter_exception_cleans_try_scope_before_handler(self):

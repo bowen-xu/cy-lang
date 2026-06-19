@@ -1397,4 +1397,124 @@ class CallExpressionInferenceMixin:
         public_name = getattr(target, "source_name", None) or getattr(target, "name", None)
         if public_name == "__del__" or getattr(target, "name", None) == "main":
             return False
+        return not self._destructor_target_is_static_no_unwind(target, set())
+
+    def _destructor_target_is_static_no_unwind(self, target: HirFunction, visiting: set[int]) -> bool:
+        target_id = id(target)
+        if target_id in visiting:
+            return False
+        public_name = getattr(target, "source_name", None) or getattr(target, "name", None)
+        if public_name == "__del__" or getattr(target, "name", None) == "main":
+            return True
+        if public_name == "__init__":
+            return False
+        if getattr(target, "is_interface_abi", False) or getattr(target, "_interface_slot_instance", False):
+            return False
+        if getattr(target, "is_external", False) or getattr(target, "is_runtime", False):
+            return False
+        body = getattr(target, "body", None)
+        if body is None:
+            return False
+        visiting.add(target_id)
+        try:
+            return not self._destructor_body_may_unwind(body, visiting)
+        finally:
+            visiting.remove(target_id)
+
+    def _destructor_body_may_unwind(self, body, visiting: set[int]) -> bool:
+        return any(self._destructor_stmt_may_unwind(stmt, visiting) for stmt in body)
+
+    def _destructor_stmt_may_unwind(self, stmt, visiting: set[int]) -> bool:
+        if isinstance(stmt, HirRaise):
+            return True
+        if isinstance(stmt, HirVarDecl):
+            return stmt.initializer is not None and self._destructor_expr_may_unwind(stmt.initializer, visiting)
+        if isinstance(stmt, HirAssign):
+            return self._destructor_expr_may_unwind(stmt.target, visiting) or self._destructor_expr_may_unwind(stmt.value, visiting)
+        if isinstance(stmt, HirReturn):
+            return stmt.value is not None and self._destructor_expr_may_unwind(stmt.value, visiting)
+        if isinstance(stmt, HirExprStmt):
+            return self._destructor_expr_may_unwind(stmt.expr, visiting)
+        if isinstance(stmt, HirIf):
+            if self._destructor_expr_may_unwind(stmt.cond, visiting):
+                return True
+            if self._destructor_body_may_unwind(stmt.then_body, visiting):
+                return True
+            for cond, body in stmt.elif_clauses:
+                if self._destructor_expr_may_unwind(cond, visiting) or self._destructor_body_may_unwind(body, visiting):
+                    return True
+            return bool(stmt.else_body) and self._destructor_body_may_unwind(stmt.else_body, visiting)
+        if isinstance(stmt, HirWhile):
+            return self._destructor_expr_may_unwind(stmt.cond, visiting) or self._destructor_body_may_unwind(stmt.body, visiting)
+        if isinstance(stmt, HirFor):
+            return self._destructor_expr_may_unwind(stmt.iterable, visiting) or self._destructor_body_may_unwind(stmt.body, visiting)
+        if isinstance(stmt, HirMatch):
+            if self._destructor_expr_may_unwind(stmt.subject, visiting):
+                return True
+            for case in stmt.cases:
+                if case.guard is not None and self._destructor_expr_may_unwind(case.guard, visiting):
+                    return True
+                if self._destructor_body_may_unwind(case.body, visiting):
+                    return True
+            return False
+        if isinstance(stmt, (HirBreak, HirContinue, HirPass, HirNonlocal, HirGlobal)):
+            return False
+        # Manual del and try/finally require destructor-unwind policy; keep them outside
+        # this no-unwind helper fast path.
+        return True
+
+    def _destructor_expr_may_unwind(self, expr, visiting: set[int]) -> bool:
+        if expr is None or isinstance(expr, (HirLiteral, HirNameRef)):
+            return False
+        if isinstance(expr, HirCall):
+            if not isinstance(expr.callee, HirNameRef):
+                return True
+            target = getattr(expr, "resolved_func", None)
+            if target is None and isinstance(getattr(expr.callee, "resolved_def", None), HirFunction):
+                target = expr.callee.resolved_def
+            if not isinstance(target, HirFunction) or not self._destructor_target_is_static_no_unwind(target, visiting):
+                return True
+            return any(self._destructor_expr_may_unwind(arg, visiting) for arg in expr.args) or any(
+                self._destructor_expr_may_unwind(arg, visiting) for arg in expr.kwargs.values()
+            ) or any(self._destructor_expr_may_unwind(arg, visiting) for arg in expr.kw_unpack_args)
+        if isinstance(expr, HirBinOp):
+            return self._destructor_expr_may_unwind(expr.left, visiting) or self._destructor_expr_may_unwind(expr.right, visiting)
+        if isinstance(expr, HirUnaryOp):
+            return self._destructor_expr_may_unwind(expr.operand, visiting)
+        if isinstance(expr, HirTernary):
+            return (
+                self._destructor_expr_may_unwind(expr.cond, visiting)
+                or self._destructor_expr_may_unwind(expr.true_val, visiting)
+                or self._destructor_expr_may_unwind(expr.false_val, visiting)
+            )
+        if isinstance(expr, HirSubscript):
+            return self._destructor_expr_may_unwind(expr.obj, visiting) or self._destructor_expr_may_unwind(expr.index, visiting)
+        if isinstance(expr, HirAttr):
+            return self._destructor_expr_may_unwind(expr.obj, visiting)
+        if isinstance(expr, HirSlice):
+            return any(
+                part is not None and self._destructor_expr_may_unwind(part, visiting)
+                for part in (expr.start, expr.stop, expr.step)
+            )
+        if isinstance(expr, (HirListLiteral, HirTupleLiteral, HirSetLiteral)):
+            return any(self._destructor_expr_may_unwind(element, visiting) for element in expr.elements)
+        if isinstance(expr, HirDictLiteral):
+            return any(
+                self._destructor_expr_may_unwind(key, visiting) or self._destructor_expr_may_unwind(value, visiting)
+                for key, value in expr.entries
+            )
+        if isinstance(expr, (HirRefExpr, HirCrefExpr, HirCrefLoadExpr)):
+            return self._destructor_expr_may_unwind(getattr(expr, "target", None) or getattr(expr, "source", None), visiting)
+        if isinstance(expr, HirUnsafeCastExpr):
+            return self._destructor_expr_may_unwind(expr.value, visiting)
+        if isinstance(expr, (HirIsinstance, HirTypeExpr)):
+            return self._destructor_expr_may_unwind(expr.expr, visiting)
+        if isinstance(expr, HirHasattr):
+            return self._destructor_expr_may_unwind(expr.obj, visiting)
+        if isinstance(expr, HirVariantConsExpr):
+            return self._destructor_expr_may_unwind(expr.value, visiting)
+        if isinstance(expr, HirStarArg):
+            return self._destructor_expr_may_unwind(expr.value, visiting)
+        if isinstance(expr, HirKwStarArg):
+            return self._destructor_expr_may_unwind(expr.value, visiting)
         return True

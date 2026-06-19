@@ -25,7 +25,9 @@ class LvalueLoweringMixin:
         typ,
         *,
         transfer_callable_ownership: bool = False,
+        transfer_container_ownership: bool = False,
         transfer_tuple_ownership: bool = False,
+        transfer_variant_ownership: bool = False,
     ) -> MirVar:
         typ = self._canonical_type(typ)
         kind = None
@@ -45,7 +47,11 @@ class LvalueLoweringMixin:
             return value
         if kind == "callable" and transfer_callable_ownership:
             return value
+        if kind in {"list", "dict", "set"} and transfer_container_ownership:
+            return value
         if kind == "tuple" and transfer_tuple_ownership:
+            return value
+        if kind == "variant" and transfer_variant_ownership:
             return value
 
         slot = self._current_func.new_var(f"{kind}_temp_cleanup_addr")

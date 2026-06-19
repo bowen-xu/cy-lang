@@ -168,7 +168,10 @@ class ExpressionLoweringMixin:
         if getattr(alloc, "type_hint", None) and self._class_name_from_type(expr.resolved_type or getattr(alloc, "type", None)) is not None:
             return alloc, None
 
-        if isinstance(self._canonical_type(expr.resolved_type or getattr(alloc, "type", None)), HirFuncType):
+        expr_storage_type = self._canonical_type(expr.resolved_type or getattr(alloc, "type", None))
+        if isinstance(expr_storage_type, HirFuncType):
+            pass
+        elif isinstance(expr_storage_type, (HirListType, HirDictType, HirSetType, HirTupleType, HirVariantType)):
             pass
         else:
             for param in self._current_func.params:

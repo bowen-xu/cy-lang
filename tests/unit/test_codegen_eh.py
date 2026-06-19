@@ -9,7 +9,7 @@ import llvmlite.binding as llvm
 import llvmlite.ir as ll
 
 from cyc.codegen.llvm_gen import LLVMCodeGen
-from cyc.compiler import compile_file
+from cyc.compiler import CompileError, compile_file
 from cyc.eh_abi import (
     EH_BEGIN_CATCH_SYMBOL,
     EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL,
@@ -91,8 +91,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"__cy_throw_ValueError_0"', fail_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn(f'invoke i64 @"{match.group(1)}"', handled_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -150,8 +150,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn(f'invoke i64 @"{match.group(1)}"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -202,8 +202,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_generic_int64"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertNotIn('define i64 @"fail_generic"(', ir)
-            self.assertNotIn("__cy_exc_state", generic_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", generic_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -254,8 +254,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_duck__duck_value_int64"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertNotIn('define i64 @"fail_duck"(', ir)
-            self.assertNotIn("__cy_exc_state", duck_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", duck_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -306,8 +306,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_union__union_value_int64"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertNotIn('define i64 @"fail_union"(', ir)
-            self.assertNotIn("__cy_exc_state", union_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", union_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -351,8 +351,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"__cy_throw_ValueError_0"', fail_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn(f'invoke i64 @"{match.group(1)}"', handled_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -410,8 +410,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn(f'invoke i64 @"{match.group(1)}"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -456,8 +456,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('invoke i8* @"make_kwargs"', handled_ir)
             self.assertIn('invoke i64 @"add"', handled_ir)
-            self.assertNotIn("__cy_exc_state", add_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", add_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -518,8 +518,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('"vref_clean_slots"', handled_ir)
             self.assertRegex(handled_ir, r'invoke i64 %"vref_fn\d*"')
             self.assertIn('call void @"cy_dict_free"', handled_ir)
-            self.assertNotIn("__cy_exc_state", make_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", make_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -575,7 +575,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('"vref_clean_slots"', handled_ir)
             self.assertRegex(handled_ir, r'invoke i64 %"vref_fn\d*"')
             self.assertIn('call void @"cy_dict_free"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -633,7 +633,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('"vref_clean_slots"', handled_ir)
             self.assertRegex(handled_ir, r'invoke i64 %"vref_fn\d*"')
             self.assertIn('call void @"cy_dict_free"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -689,7 +689,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertRegex(handled_ir, r'invoke i64 %"vref_fn\d*"')
             self.assertIn('call void @"cy_dict_free"', handled_ir)
             self.assertIn('call void @"cy_list_free"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -744,7 +744,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('"vref_clean_slots"', handled_ir)
             self.assertRegex(handled_ir, r'invoke i64 %"vref_fn\d*"')
             self.assertIn('call void @"cy_dict_free"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -803,7 +803,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertRegex(handled_ir, r'invoke i64 %"vref_fn\d*"')
             self.assertIn('call void @"cy_dict_free"', handled_ir)
             self.assertIn('call void @"cy_list_free"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -856,8 +856,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dict_free"', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", choose_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", choose_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -932,7 +932,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertEqual(len(thunk.function_type.args), 2)
         self.assertNotIn(str(codegen._llvm_type(exception_state_param_type())), [str(arg) for arg in thunk.function_type.args])
         self.assertIn('call i64 @"inc"(i64 %".2")', thunk_ir)
-        self.assertNotIn("__cy_exc_state", thunk_ir)
+        self.assertNotIn("__cy_legacy_exc_state", thunk_ir)
         self.assertNotIn("call_exc_flag", thunk_ir)
         llvm.parse_assembly(str(codegen._llvm_module)).verify()
 
@@ -1001,7 +1001,7 @@ class CodegenEHTests(unittest.TestCase):
         caller_ir = str(caller)
         self.assertIn('call i64 %"callable_code"', caller_ir)
         self.assertNotIn(str(codegen._llvm_type(exception_state_param_type())), caller_ir)
-        self.assertNotIn("__cy_exc_state", caller_ir)
+        self.assertNotIn("__cy_legacy_exc_state", caller_ir)
         self.assertNotIn("call_exc_flag", caller_ir)
         llvm.parse_assembly(str(codegen._llvm_module)).verify()
 
@@ -1159,7 +1159,7 @@ class CodegenEHTests(unittest.TestCase):
             name="main",
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
             uses_explicit_exception_state_abi=False,
-            exception_lowering_mode=ExceptionLoweringMode.EXPLICIT_STATE,
+            exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
         )
         entry = main.new_block("entry")
         entry.terminator = MirInstr(
@@ -1187,7 +1187,7 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
         self.assertIn('define i64 @"leaf"()', ir)
-        self.assertNotIn('__cy_exc_state', ir)
+        self.assertNotIn('__cy_legacy_exc_state', ir)
         self.assertNotIn("call_exc_flag", ir)
 
     def test_module_overload_functions_keep_zero_cost_signature(self):
@@ -1215,8 +1215,8 @@ class CodegenEHTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         self.assertIn('define i64 @"pick__ov1"(i64 %"x")', pick_int_ir)
         self.assertIn('define i64 @"pick__ov2"(i1 %"x")', pick_bool_ir)
-        self.assertNotIn("__cy_exc_state", pick_int_ir)
-        self.assertNotIn("__cy_exc_state", pick_bool_ir)
+        self.assertNotIn("__cy_legacy_exc_state", pick_int_ir)
+        self.assertNotIn("__cy_legacy_exc_state", pick_bool_ir)
         self.assertNotIn("call_exc_flag", pick_int_ir)
         self.assertNotIn("call_exc_flag", pick_bool_ir)
         self.assertIn('invoke i64 @"pick__ov1"(i64 41)', main_ir)
@@ -1248,8 +1248,8 @@ class CodegenEHTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         self.assertIn('define void @"Box____init__"({i64}* %"self", i64 %"value")', ctor_ir)
         self.assertIn('define i64 @"Box__get"({i64}* %"self")', get_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
-        self.assertNotIn("__cy_exc_state", get_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", get_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertIn('invoke void @"Box____init__"({i64}* %"box_addr", i64 41)', main_ir)
         self.assertIn('invoke i64 @"Box__get"({i64}* %"box_addr")', main_ir)
@@ -1286,9 +1286,9 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"normalize"(i64 %"value")', normalize_ir)
         self.assertIn('define void @"Box____init__"({i64}* %"self", i64 %"value")', ctor_ir)
         self.assertIn('define i64 @"make"()', make_ir)
-        self.assertNotIn("__cy_exc_state", normalize_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
-        self.assertNotIn("__cy_exc_state", make_ir)
+        self.assertNotIn("__cy_legacy_exc_state", normalize_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertNotIn("call_exc_flag", normalize_ir)
         self.assertNotIn("call_exc_flag", ctor_ir)
         self.assertNotIn("call_exc_flag", make_ir)
@@ -1333,10 +1333,10 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define void @"Box____init__"({i64}* %"self", i64 %"value")', ctor_ir)
         self.assertIn('define i64 @"make"()', make_ir)
         self.assertIn('call i64 @"inc"', normalize_ir)
-        self.assertNotIn("__cy_exc_state", inc_ir)
-        self.assertNotIn("__cy_exc_state", normalize_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
-        self.assertNotIn("__cy_exc_state", make_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inc_ir)
+        self.assertNotIn("__cy_legacy_exc_state", normalize_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertNotIn("call_exc_flag", normalize_ir)
         self.assertNotIn("call_exc_flag", ctor_ir)
         self.assertNotIn("call_exc_flag", make_ir)
@@ -1374,8 +1374,8 @@ class CodegenEHTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         self.assertIn('define i64 @"grow"(i8* %"values")', grow_ir)
         self.assertIn('define i8* @"make_values"()', make_ir)
-        self.assertNotIn("__cy_exc_state", grow_ir)
-        self.assertNotIn("__cy_exc_state", make_ir)
+        self.assertNotIn("__cy_legacy_exc_state", grow_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertNotIn("call_exc_flag", grow_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         llvm.parse_assembly(ir).verify()
@@ -1414,8 +1414,8 @@ class CodegenEHTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         self.assertIn('define i64 @"grow"(i8* %"values")', grow_ir)
         self.assertIn('define i8* @"make_values"()', make_ir)
-        self.assertNotIn("__cy_exc_state", grow_ir)
-        self.assertNotIn("__cy_exc_state", make_ir)
+        self.assertNotIn("__cy_legacy_exc_state", grow_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertNotIn("call_exc_flag", grow_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         llvm.parse_assembly(ir).verify()
@@ -1454,8 +1454,8 @@ class CodegenEHTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         self.assertIn('define i64 @"grow"(i8* %"values")', grow_ir)
         self.assertIn('define i8* @"make_values"()', make_ir)
-        self.assertNotIn("__cy_exc_state", grow_ir)
-        self.assertNotIn("__cy_exc_state", make_ir)
+        self.assertNotIn("__cy_legacy_exc_state", grow_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertNotIn("call_exc_flag", grow_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         llvm.parse_assembly(ir).verify()
@@ -1515,10 +1515,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"normalize"', ctor_ir)
             self.assertIn('call void @"Box____init__"', make_ir)
             self.assertIn('invoke i64 @"make"', handled_ir)
-            self.assertNotIn("__cy_exc_state", normalize_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
-            self.assertNotIn("__cy_exc_state", make_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", normalize_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", make_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", normalize_ir)
             self.assertNotIn("call_exc_flag", ctor_ir)
             self.assertNotIn("call_exc_flag", make_ir)
@@ -1588,11 +1588,11 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', normalize_ir)
             self.assertIn('call i64 @"normalize"', ctor_ir)
             self.assertIn('invoke i64 @"make"', handled_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", normalize_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
-            self.assertNotIn("__cy_exc_state", make_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", normalize_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", make_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", normalize_ir)
             self.assertNotIn("call_exc_flag", ctor_ir)
             self.assertNotIn("call_exc_flag", make_ir)
@@ -1640,8 +1640,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call_exception_cleanup:', apply_ir)
             self.assertIn('call void @"cy_list_free"', apply_ir)
             self.assertIn('invoke void @"cy_rethrow"', apply_ir)
-            self.assertNotIn('__cy_exc_state', fail_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -1690,9 +1690,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            self.assertNotIn('__cy_exc_state', handled_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handled_ir)
             self.assertNotIn('call_exc_flag', handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -1747,8 +1747,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("call_exception_cleanup:", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
-            self.assertNotIn("__cy_exc_state", dep_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", dep_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -1801,9 +1801,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn("zero_try_catch_0_RuntimeError:", handled_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -1845,7 +1845,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("call_exception_cleanup:", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -1887,7 +1887,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("call_exception_cleanup:", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -1936,9 +1936,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn("zero_try_catch_0_RuntimeError:", handled_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -1979,8 +1979,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call_exception_cleanup:', apply_ir)
             self.assertIn('call void @"cy_list_free"', apply_ir)
             self.assertIn('invoke void @"cy_rethrow"', apply_ir)
-            self.assertNotIn('__cy_exc_state', ctor_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', ctor_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -2035,9 +2035,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            self.assertNotIn('__cy_exc_state', handled_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handled_ir)
             self.assertNotIn('call_exc_flag', handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -2070,7 +2070,7 @@ class CodegenEHTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("entry_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
 
@@ -2094,7 +2094,7 @@ class CodegenEHTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("entry_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
 
@@ -2118,7 +2118,7 @@ class CodegenEHTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("entry_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
 
@@ -2149,7 +2149,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"Box____init__"({i64}* %"item_addr", i64 41)', main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("entry_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
 
@@ -2178,10 +2178,10 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"leaf"()', ir)
         self.assertIn('define i64 @"handled"() personality', ir)
         leaf_ir = ir[ir.index('define i64 @"leaf"()'):ir.index('define i64 @"handled"')]
-        self.assertNotIn("__cy_exc_state", leaf_ir)
+        self.assertNotIn("__cy_legacy_exc_state", leaf_ir)
         handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
         self.assertIn('call void @"cy_end_catch"()', handled_ir)
-        self.assertNotIn("__cy_exc_state", handled_ir)
+        self.assertNotIn("__cy_legacy_exc_state", handled_ir)
 
     def test_main_local_try_without_module_lifecycle_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -2207,7 +2207,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"cy_throw"', main_ir)
             self.assertIn('call void @"cy_end_catch"()', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -2249,7 +2249,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke void @"__cy_module_fini"()', main_ir)
         self.assertNotIn('call void @"__cy_module_init"()', main_ir)
         self.assertNotIn('call void @"__cy_module_fini"()', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
 
     def test_unrelated_generic_class_does_not_disable_module_lifecycle_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -2281,13 +2281,13 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"__cy_module_init"()', main_ir)
         self.assertIn('invoke void @"__cy_module_fini"()', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertIn('define void @"__cy_module_init"()', init_ir)
-        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertNotIn("call_exc_flag", init_ir)
         self.assertIn('define void @"__cy_module_fini"()', fini_ir)
-        self.assertNotIn("__cy_exc_state", fini_ir)
+        self.assertNotIn("__cy_legacy_exc_state", fini_ir)
         self.assertNotIn("call_exc_flag", fini_ir)
 
     def test_unrelated_type_alias_does_not_disable_module_lifecycle_zero_cost(self):
@@ -2318,13 +2318,13 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"__cy_module_init"()', main_ir)
         self.assertIn('invoke void @"__cy_module_fini"()', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertIn('define void @"__cy_module_init"()', init_ir)
-        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertNotIn("call_exc_flag", init_ir)
         self.assertIn('define void @"__cy_module_fini"()', fini_ir)
-        self.assertNotIn("__cy_exc_state", fini_ir)
+        self.assertNotIn("__cy_legacy_exc_state", fini_ir)
         self.assertNotIn("call_exc_flag", fini_ir)
 
     def test_namespace_import_does_not_disable_module_lifecycle_zero_cost(self):
@@ -2359,13 +2359,13 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"__cy_module_init"()', main_ir)
         self.assertIn('invoke void @"__cy_module_fini"()', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertIn('define void @"__cy_module_init"()', init_ir)
-        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertNotIn("call_exc_flag", init_ir)
         self.assertIn('define void @"__cy_module_fini"()', fini_ir)
-        self.assertNotIn("__cy_exc_state", fini_ir)
+        self.assertNotIn("__cy_legacy_exc_state", fini_ir)
         self.assertNotIn("call_exc_flag", fini_ir)
 
     def test_manual_del_with_restricted_destructor_stays_zero_cost(self):
@@ -2401,10 +2401,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"run"()', run_ir)
             self.assertIn('call void @"Box____del__"', run_ir)
             self.assertIn('call void @"cy_dealloc"', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -2458,10 +2458,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail"', run_ir)
             self.assertIn('call void @"Box____del__"', run_ir)
             self.assertIn('call void @"cy_dealloc"', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -2511,10 +2511,10 @@ class CodegenEHTests(unittest.TestCase):
             del_ir = run_ir[run_ir.index('null_del_array_ok:'):run_ir.index('null_del_array_trap:')]
             self.assertEqual(del_ir.count('call void @"Box____del__"'), 2)
             self.assertIn('call void @"cy_dealloc"', del_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -2567,10 +2567,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail"', run_ir)
             self.assertGreaterEqual(run_ir.count('call void @"Box____del__"'), 2)
             self.assertGreaterEqual(run_ir.count('call void @"cy_dealloc"'), 2)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertIn('define i64 @"main"()', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -2618,10 +2618,10 @@ class CodegenEHTests(unittest.TestCase):
             assign_ir = ir_function(ir, "Box____assign__")
             self.assertIn('define i64 @"run"() personality', run_ir)
             self.assertIn('@"Box____assign__"', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertIn('define void @"Box____assign__"', assign_ir)
-            self.assertNotIn("__cy_exc_state", assign_ir)
+            self.assertNotIn("__cy_legacy_exc_state", assign_ir)
             self.assertNotIn("call_exc_flag", assign_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -2671,7 +2671,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke void @"__cy_module_fini"()', main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
         self.assertIn('call void @"cy_end_catch"()', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("entry_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
 
@@ -2680,14 +2680,14 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke void @"Box____init__"', init_ir)
         self.assertIn("module_global_ctor_cleanup_landing", init_ir)
         self.assertIn("resume {i8*, i32}", init_ir)
-        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertNotIn("entry_exc_state", init_ir)
         self.assertNotIn("call_exc_flag", init_ir)
 
         fini_ir = ir_function(ir, "__cy_module_fini")
         self.assertIn('define void @"__cy_module_fini"()', fini_ir)
         self.assertIn('call void @"Box____del__"', fini_ir)
-        self.assertNotIn("__cy_exc_state", fini_ir)
+        self.assertNotIn("__cy_legacy_exc_state", fini_ir)
         self.assertNotIn("entry_exc_state", fini_ir)
 
     def test_main_local_try_with_plain_class_module_global_uses_zero_cost(self):
@@ -2721,7 +2721,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke void @"__cy_module_init"()', main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
         self.assertIn('call void @"cy_end_catch"()', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
 
         init_start = ir.index('define void @"__cy_module_init"()')
         init_end = ir.find("\ndefine ", init_start + 1)
@@ -2729,7 +2729,7 @@ class CodegenEHTests(unittest.TestCase):
             init_end = len(ir)
         init_ir = ir[init_start:init_end]
         self.assertNotIn("entry_exc_state", init_ir)
-        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertRegex(init_ir, r'invoke void @"Box____init__"\([^,\n]+\)')
         self.assertIn("module_global_ctor_cleanup_landing", init_ir)
         self.assertIn("resume {i8*, i32}", init_ir)
@@ -2771,22 +2771,22 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertIn('invoke i64 @"Box__run"({{i64 (i8*, i64)*, i8*}}* @"case__box")', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_inc_', ir)
             self.assertIn('invoke void @"Box____init__"({{i64 (i8*, i64)*, i8*}}* @"case__box", {i64 (i8*, i64)*, i8*}', init_ir)
             self.assertIn("module_global_ctor_cleanup_landing", init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Box____init__"({{i64 (i8*, i64)*, i8*}}* %"self", {i64 (i8*, i64)*, i8*} %"f")', box_init_ir)
             self.assertIn('store {i64 (i8*, i64)*, i8*}', box_init_ir)
-            self.assertNotIn("__cy_exc_state", box_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", box_init_ir)
             self.assertIn('define i64 @"Box__run"({{i64 (i8*, i64)*, i8*}}* %"self")', box_run_ir)
             self.assertIn('%"callable_code" = extractvalue {i64 (i8*, i64)*, i8*}', box_run_ir)
             self.assertIn('call i64 %"callable_code"(i8* %"callable_env", i64 41)', box_run_ir)
-            self.assertNotIn("__cy_exc_state", box_run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", box_run_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -2834,21 +2834,21 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertGreaterEqual(main_ir.count('invoke i64 %"invoke_callable_code'), 2)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Box____init__"', init_ir)
             self.assertIn("module_global_ctor_cleanup_landing", init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Box____init__"({i8*, i8*}* %"self", i8* %"funcs", i8* %"handlers")', box_init_ir)
-            self.assertNotIn("__cy_exc_state", box_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", box_init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
-            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -2903,19 +2903,19 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertGreaterEqual(main_ir.count('invoke i64 %"invoke_callable_code'), 2)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertNotIn("legacy_callable_exc_state", main_ir)
             self.assertIn('define i8* @"Box__get_funcs"({i8*}* %"self")', get_funcs_ir)
-            self.assertNotIn("__cy_exc_state", get_funcs_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_funcs_ir)
             self.assertIn('define void @"Box____init__"({i8*}* %"self", i8* %"funcs")', box_init_ir)
-            self.assertNotIn("__cy_exc_state", box_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", box_init_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('call void @"cy_list_free"', fini_ir)
-            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             llvm.parse_assembly(ir).verify()
 
@@ -2964,21 +2964,21 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertGreaterEqual(main_ir.count('invoke i64 %"invoke_callable_code'), 2)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Box____init__"', init_ir)
             self.assertIn("module_global_ctor_cleanup_landing", init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Box____init__"({i8*, i8*}* %"self", i8* %"funcs", i8* %"handlers")', box_init_ir)
-            self.assertNotIn("__cy_exc_state", box_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", box_init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
-            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3026,21 +3026,21 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertGreaterEqual(main_ir.count('invoke i64 %"invoke_callable_code'), 2)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Box____init__"', init_ir)
             self.assertIn("module_global_ctor_cleanup_landing", init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Box____init__"({i8*, i8*}* %"self", i8* %"funcs", i8* %"handlers")', box_init_ir)
-            self.assertNotIn("__cy_exc_state", box_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", box_init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
-            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', ir)
             llvm.parse_assembly(ir).verify()
 
@@ -3099,15 +3099,15 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i8* @"Box__get_funcs"({i8*, i8*}* @"case__box")', main_ir)
             self.assertIn('invoke i8* @"Box__get_handlers"({i8*, i8*}* @"case__box")', main_ir)
             self.assertGreaterEqual(main_ir.count('invoke i64 %"invoke_callable_code'), 2)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define i8* @"Box__get_funcs"({i8*, i8*}* %"self")', get_funcs_ir)
-            self.assertNotIn("__cy_exc_state", get_funcs_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_funcs_ir)
             self.assertIn('define i8* @"Box__get_handlers"({i8*, i8*}* %"self")', get_handlers_ir)
-            self.assertNotIn("__cy_exc_state", get_handlers_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_handlers_ir)
             self.assertIn('define void @"Box____init__"({i8*, i8*}* %"self", i8* %"funcs", i8* %"handlers")', box_init_ir)
-            self.assertNotIn("__cy_exc_state", box_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", box_init_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3163,13 +3163,13 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(main_ir.count('invoke i64 %"invoke_callable_code'), 2)
             self.assertGreaterEqual(main_ir.count('call void @"cy_list_free"'), 1)
             self.assertGreaterEqual(main_ir.count('call void @"cy_dict_free"'), 1)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define i8* @"Box__get_funcs"({i8*, i8*}* %"self")', get_funcs_ir)
-            self.assertNotIn("__cy_exc_state", get_funcs_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_funcs_ir)
             self.assertIn('define i8* @"Box__get_handlers"({i8*, i8*}* %"self")', get_handlers_ir)
-            self.assertNotIn("__cy_exc_state", get_handlers_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_handlers_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3232,19 +3232,19 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(main_ir.count('invoke i64 %"invoke_callable_code'), 4)
             self.assertGreaterEqual(main_ir.count('call void @"cy_list_free"'), 1)
             self.assertGreaterEqual(main_ir.count('call void @"cy_dict_free"'), 1)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define i8* @"Box__get_funcs"({i8*, i8*}* %"self")', get_funcs_ir)
-            self.assertNotIn("__cy_exc_state", get_funcs_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_funcs_ir)
             self.assertIn('define i8* @"Box__get_handlers"({i8*, i8*}* %"self")', get_handlers_ir)
-            self.assertNotIn("__cy_exc_state", get_handlers_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_handlers_ir)
             self.assertIn('define void @"Box____init__"({i8*, i8*}* %"self", i8* %"funcs", i8* %"handlers")', box_init_ir)
-            self.assertNotIn("__cy_exc_state", box_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", box_init_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
-            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3304,21 +3304,21 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i8* @"Box__get_funcs"({i8*, i8*}* @"case__box")', main_ir)
             self.assertIn('invoke i8* @"Box__get_handlers"({i8*, i8*}* @"case__box")', main_ir)
             self.assertGreaterEqual(main_ir.count('invoke i64 %"invoke_callable_code'), 2)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define i8* @"Box__get_funcs"({i8*, i8*}* %"self")', get_funcs_ir)
-            self.assertNotIn("__cy_exc_state", get_funcs_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_funcs_ir)
             self.assertIn('define i8* @"Box__get_handlers"({i8*, i8*}* %"self")', get_handlers_ir)
-            self.assertNotIn("__cy_exc_state", get_handlers_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_handlers_ir)
             self.assertIn('define void @"Box____init__"({i8*, i8*}* %"self", i8* %"funcs", i8* %"handlers")', box_init_ir)
-            self.assertNotIn("__cy_exc_state", box_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", box_init_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
-            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3374,13 +3374,13 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(main_ir.count('invoke i64 %"invoke_callable_code'), 2)
             self.assertGreaterEqual(main_ir.count('call void @"cy_list_free"'), 1)
             self.assertGreaterEqual(main_ir.count('call void @"cy_dict_free"'), 1)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define i8* @"Box__get_funcs"({i8*, i8*}* %"self")', get_funcs_ir)
-            self.assertNotIn("__cy_exc_state", get_funcs_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_funcs_ir)
             self.assertIn('define i8* @"Box__get_handlers"({i8*, i8*}* %"self")', get_handlers_ir)
-            self.assertNotIn("__cy_exc_state", get_handlers_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_handlers_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3444,10 +3444,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i8* @"Box__get_funcs"({i8*}* @"case__box")', convert_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', convert_ir)
             self.assertIn('invoke void @"Replacement____init__"', convert_ir)
-            self.assertNotIn("__cy_exc_state", convert_ir)
+            self.assertNotIn("__cy_legacy_exc_state", convert_ir)
             self.assertNotIn("call_exc_flag", convert_ir)
             self.assertIn('invoke i64 @"convert"()', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -3496,21 +3496,21 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertIn('invoke void @"__cy_module_fini"()', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Box____init__"({{{i64 (i8*, i64)*, i8*}, {i64 (i8*, i64)*, i8*}}}* @"case__box", {{i64 (i8*, i64)*, i8*}, {i64 (i8*, i64)*, i8*}}', init_ir)
             self.assertIn("module_global_ctor_cleanup_landing", init_ir)
             self.assertIn('@"case__funcs"', init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('@"case__funcs"', fini_ir)
-            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             self.assertIn('define void @"Box____init__"({{{i64 (i8*, i64)*, i8*}, {i64 (i8*, i64)*, i8*}}}* %"self", {{i64 (i8*, i64)*, i8*}, {i64 (i8*, i64)*, i8*}} %"funcs")', box_init_ir)
-            self.assertNotIn("__cy_exc_state", box_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", box_init_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_inc_', ir)
             llvm.parse_assembly(ir).verify()
@@ -3564,17 +3564,17 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', main_ir)
             self.assertIn('invoke i64 %"vref_fn', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Holder____init__"({{i8*, {i8**, i8**, i64, i64}*}}* @"case__holder", {i8*, {i8**, i8**, i64, i64}*}', init_ir)
             self.assertIn("module_global_ctor_cleanup_landing", init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Holder____init__"({{i8*, {i8**, i8**, i64, i64}*}}* %"self", {i8*, {i8**, i8**, i64, i64}*} %"item")', holder_init_ir)
-            self.assertNotIn("__cy_exc_state", holder_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", holder_init_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3626,17 +3626,17 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', main_ir)
             self.assertIn('invoke i64 %"vref_fn', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Holder____init__"({{{i8*, {i8**, i8**, i64, i64}*}, {i8*, {i8**, i8**, i64, i64}*}}}* @"case__holder", {{i8*, {i8**, i8**, i64, i64}*}, {i8*, {i8**, i8**, i64, i64}*}}', init_ir)
             self.assertIn("module_global_ctor_cleanup_landing", init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Holder____init__"({{{i8*, {i8**, i8**, i64, i64}*}, {i8*, {i8**, i8**, i64, i64}*}}}* %"self", {{i8*, {i8**, i8**, i64, i64}*}, {i8*, {i8**, i8**, i64, i64}*}} %"items")', holder_init_ir)
-            self.assertNotIn("__cy_exc_state", holder_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", holder_init_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3689,20 +3689,20 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', main_ir)
             self.assertIn('invoke i64 %"vref_fn', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Holder____init__"({i8*}* @"case__holder", i8* %"list', init_ir)
             self.assertIn("module_global_ctor_cleanup_landing", init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Holder____init__"({i8*}* %"self", i8* %"items")', holder_init_ir)
-            self.assertNotIn("__cy_exc_state", holder_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", holder_init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('call void @"cy_list_free"', fini_ir)
-            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3755,20 +3755,20 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', main_ir)
             self.assertIn('invoke i64 %"vref_fn', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Holder____init__"({i8*}* @"case__holder", i8* %"dict', init_ir)
             self.assertIn("module_global_ctor_cleanup_landing", init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Holder____init__"({i8*}* %"self", i8* %"items")', holder_init_ir)
-            self.assertNotIn("__cy_exc_state", holder_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", holder_init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
-            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3823,21 +3823,21 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertGreaterEqual(main_ir.count('extractvalue {i8**, i8**, i64, i64} %"vtable'), 2)
             self.assertGreaterEqual(main_ir.count('invoke i64 %"vref_fn'), 2)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Holder____init__"({i8*, i8*}* @"case__holder", i8* %"list', init_ir)
             self.assertIn("module_global_ctor_cleanup_landing", init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Holder____init__"({i8*, i8*}* %"self", i8* %"list_items", i8* %"dict_items")', holder_init_ir)
-            self.assertNotIn("__cy_exc_state", holder_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", holder_init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
-            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3892,22 +3892,22 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
             self.assertGreaterEqual(main_ir.count('extractvalue {i8**, i8**, i64, i64} %"vtable'), 2)
             self.assertGreaterEqual(main_ir.count('invoke i64 %"vref_fn'), 2)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Holder____init__"({i8*, i8*}* @"case__holder", i8* %"list', init_ir)
             self.assertIn("module_global_ctor_cleanup_landing", init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Holder____init__"({i8*, i8*}* %"self", i8* %"list_items", i8* %"dict_items")', holder_init_ir)
-            self.assertNotIn("__cy_exc_state", holder_init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", holder_init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('call void @"__cy_list_dtor_', fini_ir)
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
-            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -3973,19 +3973,19 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i8* @"Holder__get_dict_items"({i8*, i8*}* @"case__holder")', main_ir)
             self.assertGreaterEqual(main_ir.count('extractvalue {i8**, i8**, i64, i64} %"vtable'), 2)
             self.assertGreaterEqual(main_ir.count('invoke i64 %"vref_fn'), 2)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define i8* @"Holder__get_list_items"({i8*, i8*}* %"self")', get_list_ir)
-            self.assertNotIn("__cy_exc_state", get_list_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_list_ir)
             self.assertIn('define i8* @"Holder__get_dict_items"({i8*, i8*}* %"self")', get_dict_ir)
-            self.assertNotIn("__cy_exc_state", get_dict_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_dict_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
-            self.assertNotIn("__cy_exc_state", fini_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -4048,13 +4048,13 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(main_ir.count('invoke i64 %"vref_fn'), 2)
             self.assertGreaterEqual(main_ir.count('call void @"cy_list_free"'), 1)
             self.assertGreaterEqual(main_ir.count('call void @"cy_dict_free"'), 1)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define i8* @"Holder__get_list_items"({i8*, i8*}* %"self")', get_list_ir)
-            self.assertNotIn("__cy_exc_state", get_list_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_list_ir)
             self.assertIn('define i8* @"Holder__get_dict_items"({i8*, i8*}* %"self")', get_dict_ir)
-            self.assertNotIn("__cy_exc_state", get_dict_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_dict_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -4106,18 +4106,18 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"__cy_module_init"()', main_ir)
         self.assertIn('invoke void @"cy_throw"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("entry_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertIn('define void @"__cy_module_init"() personality', init_ir)
         self.assertIn('invoke void @"User____init__"', init_ir)
-        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertNotIn("entry_exc_state", init_ir)
         self.assertNotIn("call_exc_flag", init_ir)
-        self.assertNotIn("__cy_exc_state", user_init_ir)
-        self.assertNotIn("__cy_exc_state", user_name_ir)
+        self.assertNotIn("__cy_legacy_exc_state", user_init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", user_name_ir)
 
-    def test_module_global_class_ignores_unrelated_legacy_sibling_method(self):
+    def test_module_global_class_ignores_unrelated_clean_callable_sibling_method(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -4152,21 +4152,24 @@ class CodegenEHTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         init_ir = ir_function(ir, "__cy_module_init")
         ctor_ir = ir_function(ir, "Box____init__")
-        legacy_ir = ir_function(ir, "Box__legacy_boundary")
+        sibling_ir = ir_function(ir, "Box__legacy_boundary")
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"__cy_module_init"()', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertIn('define void @"__cy_module_init"() personality', init_ir)
         self.assertIn('invoke void @"Box____init__"', init_ir)
-        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertNotIn("call_exc_flag", init_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
         self.assertIn(
-            'define {i64 (i8*, i64, {i64, {i64, {i8*, i64}, i8*}}*)*, i8*} @"Box__legacy_boundary"({i64}* %"self")',
-            legacy_ir,
+            'define {i64 (i8*, i64)*, i8*} @"Box__legacy_boundary"({i64}* %"self")',
+            sibling_ir,
         )
-        self.assertNotIn("__cy_exc_state", legacy_ir)
+        self.assertIn('define internal i64 @"__cy_callable_clean_thunk_Box__legacy_boundary__local_fail_if_', ir)
+        self.assertNotIn('define internal i64 @"__cy_callable_thunk_Box__legacy_boundary__local_fail_if_', ir)
+        self.assertNotIn("__cy_legacy_exc_state", sibling_ir)
+        self.assertNotIn("call_exc_flag", sibling_ir)
 
     def test_main_local_try_with_container_leaf_constructor_arg_module_global_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -4206,7 +4209,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('resume {i8*, i32}', init_ir)
         self.assertIn('define void @"__cy_module_init"() personality', init_ir)
         self.assertNotIn('%"entry_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', init_ir)
-        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertNotIn("call_exc_flag", init_ir)
 
     def test_main_local_try_with_deep_callable_constructor_arg_module_global_uses_zero_cost(self):
@@ -4259,18 +4262,18 @@ class CodegenEHTests(unittest.TestCase):
         legacy_ir = ir_function(ir, "legacy")
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"__cy_module_init"()', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("entry_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
-        self.assertNotIn('__cy_exc_state', legacy_ir)
+        self.assertNotIn('__cy_legacy_exc_state', legacy_ir)
         self.assertIn('define void @"__cy_module_init"() personality', init_ir)
         self.assertIn('invoke i64 @"legacy"(i8*', init_ir)
         self.assertRegex(init_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
         self.assertIn("resume {i8*, i32}", init_ir)
         self.assertNotIn('%"legacy_call_exc_state"', init_ir)
         self.assertNotIn('legacy_call_exception:', init_ir)
-        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertNotIn("entry_exc_state", init_ir)
         llvm.parse_assembly(ir).verify()
 
@@ -4299,11 +4302,11 @@ class CodegenEHTests(unittest.TestCase):
         init_ir = ir_function(ir, "__cy_module_init")
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke void @"__cy_module_init"()', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertIn('define void @"__cy_module_init"()', init_ir)
         self.assertIn('call i64 @"seed"()', init_ir)
-        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertNotIn("call_exc_flag", init_ir)
 
     def test_main_local_try_with_class_global_before_call_initializer_uses_zero_cost_cleanup(self):
@@ -4349,13 +4352,13 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_ir = init_ir[cleanup_start:cleanup_end]
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Box____init__"', init_ir)
             self.assertIn('invoke i64 @"fail"()', init_ir)
             self.assertIn('call void @"Box____del__"', cleanup_ir)
             self.assertIn("resume {i8*, i32}", cleanup_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -4413,7 +4416,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail"()', init_ir)
             self.assertIn('call void @"First____del__"', cleanup_ir)
             self.assertIn("resume {i8*, i32}", cleanup_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -4449,12 +4452,12 @@ class CodegenEHTests(unittest.TestCase):
             init_ir = ir_function(ir, "__cy_module_init")
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Box____init__"', init_ir)
             self.assertIn('invoke void @"Box____assign__"', init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -4521,7 +4524,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"Box____del__"({i64}* @"case__a")', cleanup_ir)
             self.assertNotIn('call void @"Box____del__"({i64}* @"case__b")', cleanup_ir)
             self.assertIn("resume {i8*, i32}", cleanup_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -4571,10 +4574,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('%"entry_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Box____assign__"({i64}* %"self", {i64}* %"other")', assign_ir)
-            self.assertNotIn("__cy_exc_state", assign_ir)
+            self.assertNotIn("__cy_legacy_exc_state", assign_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
 
-    def test_main_local_try_with_legacy_class_global_constructor_uses_bridge(self):
+    def test_main_local_try_with_clean_class_global_constructor_uses_cleanup_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -4623,25 +4626,27 @@ class CodegenEHTests(unittest.TestCase):
             ctor_ir = ir_function(ir, "Box____init__")
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"Box____init__"({i64}* %"self") personality', ctor_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', ctor_ir)
-            self.assertIn('legacy_call_exception:', ctor_ir)
-            self.assertIn('invoke void @"cy_throw"', ctor_ir)
-            self.assertNotIn('__cy_exc_state', ctor_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"', ctor_ir)
+            self.assertIn('zero_finally_cleanup:', ctor_ir)
+            self.assertIn('resume {i8*, i32}', ctor_ir)
+            self.assertNotIn('%"legacy_callable_exc_state"', ctor_ir)
+            self.assertNotIn('legacy_call_exception:', ctor_ir)
+            self.assertNotIn('__cy_legacy_exc_state', ctor_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Box____init__"({i64}* @"case__box"', init_ir)
             self.assertRegex(init_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
             self.assertIn("resume {i8*, i32}", init_ir)
             self.assertNotIn('%"legacy_call_exc_state"', init_ir)
             self.assertNotIn('legacy_call_exception:', init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             llvm.parse_assembly(ir).verify()
 
-    def test_main_local_try_with_legacy_class_global_assign_uses_bridge(self):
+    def test_main_local_try_with_clean_class_global_assign_uses_cleanup_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -4696,14 +4701,16 @@ class CodegenEHTests(unittest.TestCase):
             assign_ir = ir_function(ir, "Box____assign__")
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define void @"Box____assign__"({i64}* %"self", {i64}* %"other") personality', assign_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', assign_ir)
-            self.assertIn('legacy_call_exception:', assign_ir)
-            self.assertIn('invoke void @"cy_throw"', assign_ir)
-            self.assertNotIn('__cy_exc_state', assign_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"', assign_ir)
+            self.assertIn('zero_finally_cleanup:', assign_ir)
+            self.assertIn('resume {i8*, i32}', assign_ir)
+            self.assertNotIn('%"legacy_callable_exc_state"', assign_ir)
+            self.assertNotIn('legacy_call_exception:', assign_ir)
+            self.assertNotIn('__cy_legacy_exc_state', assign_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Box____assign__"', init_ir)
             self.assertIn('call void @"Box____del__"({i64}* @"case__a")', init_ir)
@@ -4712,11 +4719,11 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("resume {i8*, i32}", init_ir)
             self.assertNotIn('%"legacy_call_exc_state"', init_ir)
             self.assertNotIn('legacy_call_exception:', init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             llvm.parse_assembly(ir).verify()
 
-    def test_main_local_try_with_legacy_module_global_initializer_uses_bridge(self):
+    def test_main_local_try_with_clean_module_global_initializer_uses_cleanup_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -4762,21 +4769,23 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "legacy")
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define i64 @"legacy"() personality', legacy_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', legacy_ir)
-            self.assertIn('legacy_call_exception:', legacy_ir)
-            self.assertIn('invoke void @"cy_throw"', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"', legacy_ir)
+            self.assertIn('zero_finally_cleanup:', legacy_ir)
+            self.assertIn('resume {i8*, i32}', legacy_ir)
+            self.assertNotIn('%"legacy_callable_exc_state"', legacy_ir)
+            self.assertNotIn('legacy_call_exception:', legacy_ir)
+            self.assertNotIn('__cy_legacy_exc_state', legacy_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke i64 @"legacy"()', init_ir)
             self.assertRegex(init_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
             self.assertIn("resume {i8*, i32}", init_ir)
             self.assertNotIn('%"legacy_call_exc_state"', init_ir)
             self.assertNotIn('legacy_call_exception:', init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -4827,18 +4836,18 @@ class CodegenEHTests(unittest.TestCase):
             legacy_ir = ir_function(ir, "dep__legacy")
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"__cy_module_init"()', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("entry_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             self.assertIn('define i64 @"dep__legacy"(i8* %"values")', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            self.assertNotIn('__cy_legacy_exc_state', legacy_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke i64 @"dep__legacy"', init_ir)
             self.assertRegex(init_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
             self.assertIn("resume {i8*, i32}", init_ir)
             self.assertNotIn('%"legacy_call_exc_state"', init_ir)
             self.assertNotIn('legacy_call_exception:', init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -4860,7 +4869,7 @@ class CodegenEHTests(unittest.TestCase):
 
         keep_ir = ir_function(ir, "keep")
         self.assertIn('define i64 @"keep"({i64 (i8*, i64)*, i8*} %"f") personality', keep_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', keep_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', keep_ir)
         self.assertNotIn("call_exc_flag", keep_ir)
 
     def test_returned_callable_target_uses_clean_callable_abi(self):
@@ -4884,8 +4893,8 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define {i64 (i8*, i64)*, i8*} @"make"()', make_ir)
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', ir)
         self.assertIn('call i64 @"inc"(i64 %".2")', ir)
-        self.assertNotIn("__cy_exc_state", inc_ir)
-        self.assertNotIn("__cy_exc_state", make_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inc_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertNotIn("call_exc_flag", make_ir)
         llvm.parse_assembly(ir).verify()
 
@@ -4927,9 +4936,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", forward_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", forward_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -4979,9 +4988,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", forward_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", forward_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -5025,9 +5034,9 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_dec_', ir)
         self.assertIn('call i64 @"inc"(i64 %".2")', ir)
         self.assertIn('call i64 @"dec"(i64 %".2")', ir)
-        self.assertNotIn("__cy_exc_state", inc_ir)
-        self.assertNotIn("__cy_exc_state", dec_ir)
-        self.assertNotIn("__cy_exc_state", choose_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inc_ir)
+        self.assertNotIn("__cy_legacy_exc_state", dec_ir)
+        self.assertNotIn("__cy_legacy_exc_state", choose_ir)
         self.assertNotIn("call_exc_flag", choose_ir)
         llvm.parse_assembly(ir).verify()
 
@@ -5069,8 +5078,8 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('%"invoke_callable_code" = extractvalue {i64 (i8*, i64)*, i8*} %"load', apply_ir)
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
         self.assertIn('unwind label %"zero_try_landing"', apply_ir)
-        self.assertNotIn("__cy_exc_state", fail_ir)
-        self.assertNotIn("__cy_exc_state", apply_ir)
+        self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+        self.assertNotIn("__cy_legacy_exc_state", apply_ir)
         self.assertNotIn("call_exc_flag", apply_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -5117,9 +5126,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -5173,9 +5182,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -5222,16 +5231,16 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             init_ir = ir_function(ir, "Box____init__")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertIn('define void @"Box____init__"', init_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertIn('define i64 @"apply"', apply_ir)
             self.assertIn("personality", apply_ir)
             self.assertIn("tuple_dyn_case0:", apply_ir)
             self.assertIn("tuple_dyn_case1:", apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -5304,8 +5313,8 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_make_fail__local_inner_0_', ir)
         self.assertNotIn('define internal i64 @"__cy_callable_thunk_make_fail__local_inner_0_', ir)
-        self.assertNotIn("__cy_exc_state", make_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
         self.assertNotIn("call_exc_flag", ctor_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -5357,10 +5366,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
-            self.assertNotIn("__cy_exc_state", get_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -5403,9 +5412,9 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"Box__get"', get_ir)
         self.assertIn('define i64 @"use"', use_ir)
         self.assertIn('call i64 @"Box__get"', use_ir)
-        self.assertNotIn("__cy_exc_state", get_ir)
+        self.assertNotIn("__cy_legacy_exc_state", get_ir)
         self.assertNotIn("call_exc_flag", get_ir)
-        self.assertNotIn("__cy_exc_state", use_ir)
+        self.assertNotIn("__cy_legacy_exc_state", use_ir)
         self.assertNotIn("call_exc_flag", use_ir)
         llvm.parse_assembly(ir).verify()
 
@@ -5501,10 +5510,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
-            self.assertNotIn("__cy_exc_state", get_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", get_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -5557,9 +5566,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_make_fail__local_fail_if_0_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_make_fail__local_fail_if_0_', ir)
-            self.assertNotIn("__cy_exc_state", make_ir)
-            self.assertNotIn("__cy_exc_state", nested_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", make_ir)
+            self.assertNotIn("__cy_legacy_exc_state", nested_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -5617,7 +5626,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', caller_ir)
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', caller_ir)
             self.assertIn('invoke i64 @"caller"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", caller_ir)
+            self.assertNotIn("__cy_legacy_exc_state", caller_ir)
             self.assertNotIn("call_exc_flag", caller_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -5630,7 +5639,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_by_ref_captured_callable_result_keeps_legacy_value_without_polluting_factory(self):
+    def test_by_ref_captured_callable_result_uses_clean_value_without_polluting_factory(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -5661,18 +5670,19 @@ class CodegenEHTests(unittest.TestCase):
             make_ir = ir_function(ir, "make_fail")
             apply_ir = ir_function(ir, "apply")
             self.assertIn(
-                'define {i64 (i8*, i64, {i64, {i64, {i8*, i64}, i8*}}*)*, i8*} @"make_fail"()',
+                'define {i64 (i8*, i64)*, i8*} @"make_fail"()',
                 make_ir,
             )
-            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', make_ir)
+            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', make_ir)
             self.assertNotIn("call_exc_flag", make_ir)
-            self.assertIn('@"__cy_callable_thunk_make_fail__local_fail_if_', make_ir)
+            self.assertIn('@"__cy_callable_clean_thunk_make_fail__local_fail_if_', make_ir)
+            self.assertNotIn('@"__cy_callable_thunk_make_fail__local_fail_if_', make_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', apply_ir)
-            self.assertIn('legacy_call_exception:', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', apply_ir)
+            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
+            self.assertNotIn("legacy_callable_exc_state", apply_ir)
+            self.assertNotIn("legacy_call_exception", apply_ir)
             llvm.parse_assembly(ir).verify()
 
     def test_zero_cost_caller_bridges_legacy_callable_value_exception_state(self):
@@ -5706,17 +5716,17 @@ class CodegenEHTests(unittest.TestCase):
             make_ir = ir_function(ir, "make_fail")
             apply_ir = ir_function(ir, "apply")
             self.assertIn(
-                'define {i64 (i8*, i64, {i64, {i64, {i8*, i64}, i8*}}*)*, i8*} @"make_fail"()',
+                'define {i64 (i8*, i64)*, i8*} @"make_fail"()',
                 make_ir,
             )
-            self.assertIn('@"__cy_callable_thunk_make_fail__local_fail_if_', make_ir)
+            self.assertIn('@"__cy_callable_clean_thunk_make_fail__local_fail_if_', make_ir)
+            self.assertNotIn('@"__cy_callable_thunk_make_fail__local_fail_if_', make_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', apply_ir)
-            self.assertIn('legacy_call_exception:', apply_ir)
-            self.assertIn('invoke void @"cy_throw"', apply_ir)
             self.assertIn('zero_try_catch_0_BaseException:', apply_ir)
-            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', apply_ir)
+            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
+            self.assertNotIn("legacy_callable_exc_state", apply_ir)
+            self.assertNotIn("legacy_call_exception", apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -5760,15 +5770,15 @@ class CodegenEHTests(unittest.TestCase):
             make_ir = ir_function(ir, "make_fail")
             apply_ir = ir_function(ir, "apply")
             self.assertIn(
-                'define {i64 (i8*, i64, {i64, {i64, {i8*, i64}, i8*}}*)*, i8*} @"make_fail"()',
+                'define {i64 (i8*, i64)*, i8*} @"make_fail"()',
                 make_ir,
             )
             self.assertIn('define i64 @"apply"() personality', apply_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', apply_ir)
-            self.assertIn('legacy_call_exception:', apply_ir)
             self.assertIn('zero_try_catch_0_BaseException:', apply_ir)
-            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', apply_ir)
+            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
+            self.assertNotIn("legacy_callable_exc_state", apply_ir)
+            self.assertNotIn("legacy_call_exception", apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -5811,16 +5821,15 @@ class CodegenEHTests(unittest.TestCase):
             make_ir = ir_function(ir, "make_fail")
             apply_ir = ir_function(ir, "apply")
             self.assertIn(
-                'define {i64 (i8*, i64, {i64, {i64, {i8*, i64}, i8*}}*)*, i8*} @"make_fail"()',
+                'define {i64 (i8*, i64)*, i8*} @"make_fail"()',
                 make_ir,
             )
             self.assertIn('define i64 @"apply"() personality', apply_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', apply_ir)
-            self.assertIn('legacy_call_exception:', apply_ir)
             self.assertIn('zero_try_catch_0_BaseException:', apply_ir)
-            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', apply_ir)
-            self.assertIn('%"legacy_call_flag', apply_ir)
+            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
+            self.assertNotIn("legacy_callable_exc_state", apply_ir)
+            self.assertNotIn("legacy_call_exception", apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -5877,13 +5886,13 @@ class CodegenEHTests(unittest.TestCase):
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
             self.assertIn('define i64 @"apply"() personality', apply_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', apply_ir)
             self.assertIn('zero_finally_cleanup:', apply_ir)
-            self.assertIn('legacy_call_exception:', apply_ir)
             self.assertIn('resume {i8*, i32}', apply_ir)
             self.assertIn('invoke i64 @"apply"()', handled_ir)
-            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', apply_ir)
+            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
+            self.assertNotIn("legacy_callable_exc_state", apply_ir)
+            self.assertNotIn("legacy_call_exception", apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -5942,13 +5951,13 @@ class CodegenEHTests(unittest.TestCase):
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
             self.assertIn('define i64 @"apply"() personality', apply_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', apply_ir)
             self.assertIn('zero_finally_cleanup:', apply_ir)
-            self.assertIn('legacy_call_exception:', apply_ir)
             self.assertIn('resume {i8*, i32}', apply_ir)
             self.assertIn('invoke i64 @"apply"()', handled_ir)
-            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', apply_ir)
+            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
+            self.assertNotIn("legacy_callable_exc_state", apply_ir)
+            self.assertNotIn("legacy_call_exception", apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -5960,7 +5969,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_callable_param_rebound_to_legacy_callable_result_uses_local_bridge(self):
+    def test_clean_callable_param_rebound_to_by_ref_callable_result_stays_clean(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -5999,11 +6008,12 @@ class CodegenEHTests(unittest.TestCase):
 
             consume_ir = ir_function(ir, "consume")
             self.assertIn('define i64 @"consume"({i64 (i8*, i64)*, i8*} %"f") personality', consume_ir)
-            self.assertIn("__cy_clean_callable_legacy_adapter_", consume_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', consume_ir)
+            self.assertNotIn("__cy_clean_callable_legacy_adapter_", consume_ir)
+            self.assertNotIn("legacy_callable_exc_state", consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', consume_ir)
-            self.assertIn('%"legacy_call_flag', consume_ir)
-            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', consume_ir)
+            self.assertIn('zero_finally_cleanup:', consume_ir)
+            self.assertNotIn('%"legacy_call_flag', consume_ir)
+            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', consume_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -6015,7 +6025,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_callable_param_legacy_slot_adapter_catches_clean_target_exception(self):
+    def test_clean_callable_param_rebind_to_by_ref_callable_keeps_clean_target_exception(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -6051,16 +6061,12 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             apply_ir = ir_function(ir, "apply")
-            adapter_start = ir.index('define internal i64 @"__cy_clean_callable_legacy_adapter_')
-            adapter_end = ir.find("\ndefine ", adapter_start + 1)
-            adapter_ir = ir[adapter_start:] if adapter_end == -1 else ir[adapter_start:adapter_end]
             self.assertIn('define i64 @"apply"({i64 (i8*, i64)*, i8*} %"f") personality', apply_ir)
-            self.assertIn("__cy_clean_callable_legacy_adapter_", apply_ir)
+            self.assertNotIn("__cy_clean_callable_legacy_adapter_", ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', apply_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', apply_ir)
-            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', apply_ir)
-            self.assertIn('landingpad {i8*, i32}', adapter_ir)
-            self.assertIn('call void @"cy_end_catch"', adapter_ir)
+            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
+            self.assertNotIn("legacy_callable_exc_state", apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -6072,7 +6078,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 7)
 
-    def test_clean_callable_local_rebound_to_legacy_callable_result_uses_local_bridge(self):
+    def test_clean_callable_local_rebound_to_by_ref_callable_result_stays_clean(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -6110,10 +6116,10 @@ class CodegenEHTests(unittest.TestCase):
 
             consume_ir = ir_function(ir, "consume")
             self.assertIn('define i64 @"consume"() personality', consume_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', consume_ir)
-            self.assertIn('%"legacy_call_flag', consume_ir)
-            self.assertNotIn("__cy_exc_state", consume_ir)
+            self.assertNotIn("legacy_callable_exc_state", consume_ir)
+            self.assertNotIn('%"legacy_call_flag', consume_ir)
+            self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -6167,7 +6173,7 @@ class CodegenEHTests(unittest.TestCase):
             consume_ir = ir_function(ir, "consume")
             self.assertIn('define i64 @"consume"() personality', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', consume_ir)
-            self.assertNotIn("__cy_exc_state", consume_ir)
+            self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             self.assertNotIn("call_exc_flag", consume_ir)
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
             llvm.parse_assembly(ir).verify()
@@ -6181,7 +6187,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_module_attr_callable_local_rebound_to_legacy_callable_result_uses_local_bridge(self):
+    def test_module_attr_callable_local_rebound_to_by_ref_callable_result_stays_clean(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             helper_path = os.path.join(tmpdir, "helpers.cy")
@@ -6222,10 +6228,10 @@ class CodegenEHTests(unittest.TestCase):
 
             consume_ir = ir_function(ir, "consume")
             self.assertIn('define i64 @"consume"() personality', consume_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', consume_ir)
-            self.assertIn('%"legacy_call_flag', consume_ir)
-            self.assertNotIn("__cy_exc_state", consume_ir)
+            self.assertNotIn("legacy_callable_exc_state", consume_ir)
+            self.assertNotIn('%"legacy_call_flag', consume_ir)
+            self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -6256,10 +6262,10 @@ class CodegenEHTests(unittest.TestCase):
         inc_ir = ir_function(ir, "inc")
         alias_ir = ir_function(ir, "use_alias")
         self.assertIn('define i64 @"inc"(i64 %"x")', inc_ir)
-        self.assertNotIn("__cy_exc_state", inc_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inc_ir)
         self.assertIn('call i64 @"inc"(i64 41)', alias_ir)
         self.assertNotIn('%"f_addr"', alias_ir)
-        self.assertNotIn("__cy_exc_state", alias_ir)
+        self.assertNotIn("__cy_legacy_exc_state", alias_ir)
         self.assertNotIn("call_exc_flag", alias_ir)
         llvm.parse_assembly(ir).verify()
 
@@ -6295,10 +6301,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"inc"(i64 %"x")', ir_function(ir, "inc"))
             self.assertIn('call i64 @"inc"(i64 41)', use_alias_ir)
             self.assertNotIn('%"f_addr"', use_alias_ir)
-            self.assertNotIn("__cy_exc_state", use_alias_ir)
+            self.assertNotIn("__cy_legacy_exc_state", use_alias_ir)
             self.assertNotIn("call_exc_flag", use_alias_ir)
             self.assertIn('invoke i64 @"inc"(i64 41)', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -6342,7 +6348,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', ir)
             self.assertIn('ret {i64 (i8*, i64)*, i8*}', factory_ir)
             self.assertNotIn('%"f_addr"', factory_ir)
-            self.assertNotIn("__cy_exc_state", factory_ir)
+            self.assertNotIn("__cy_legacy_exc_state", factory_ir)
             self.assertNotIn("call_exc_flag", factory_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -6383,7 +6389,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('@"case__f" = internal global {i64 (i8*, i64)*, i8*}', ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 41)', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -6423,9 +6429,9 @@ class CodegenEHTests(unittest.TestCase):
         use_ir = ir_function(ir, "use")
         self.assertIn('define i64 @"inc"(i64 %"x")', inc_ir)
         self.assertIn('define i64 @"consume"({i64 (i8*, i64)*, i8*} %"f") personality', consume_ir)
-        self.assertNotIn('%"__cy_exc_state"', consume_ir.split("{", 1)[0])
+        self.assertNotIn('%"__cy_legacy_exc_state"', consume_ir.split("{", 1)[0])
         self.assertIn('call i64 @"consume"(', use_ir)
-        self.assertNotIn("__cy_exc_state", use_ir)
+        self.assertNotIn("__cy_legacy_exc_state", use_ir)
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', ir)
         self.assertIn('call i64 @"inc"(i64 %".2")', ir)
         llvm.parse_assembly(ir).verify()
@@ -6463,9 +6469,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"apply"(', main_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', ir)
             self.assertIn('call i64 @"inc"(i64 %".2")', ir)
-            self.assertNotIn("__cy_exc_state", inc_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inc_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -6518,8 +6524,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"(', handled_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
@@ -6575,7 +6581,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
             self.assertIn('call void @"cy_list_free"', apply_ir)
             self.assertIn('invoke void @"cy_rethrow"', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -6636,9 +6642,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            self.assertNotIn('__cy_exc_state', handled_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handled_ir)
             self.assertNotIn('call_exc_flag', handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -6676,7 +6682,7 @@ class CodegenEHTests(unittest.TestCase):
             normal_start = apply_ir.index('invoke_normal:')
             normal_ir = apply_ir[normal_start:]
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -6732,7 +6738,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_set_free"', normal_ir)
             self.assertIn('call void @"cy_dict_free"', normal_ir)
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -6787,9 +6793,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertLess(cleanup_ir.index('call void @"cy_dict_free"'), cleanup_ir.index('call void @"cy_list_free"'))
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            self.assertNotIn('__cy_exc_state', handled_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handled_ir)
             self.assertNotIn('call_exc_flag', handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -6841,7 +6847,7 @@ class CodegenEHTests(unittest.TestCase):
             normal_start = apply_ir.index('invoke_normal:')
             normal_ir = apply_ir[normal_start:]
             self.assertIn('call void @"__cy_list_dtor_', normal_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -6893,7 +6899,7 @@ class CodegenEHTests(unittest.TestCase):
             normal_start = apply_ir.index('invoke_normal:')
             normal_ir = apply_ir[normal_start:]
             self.assertIn('call void @"__cy_list_dtor_', normal_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -6945,7 +6951,7 @@ class CodegenEHTests(unittest.TestCase):
             normal_start = apply_ir.index('invoke_normal:')
             normal_ir = apply_ir[normal_start:]
             self.assertIn('call void @"__cy_tuple_dtor_', normal_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -6996,7 +7002,7 @@ class CodegenEHTests(unittest.TestCase):
             normal_start = apply_ir.index('invoke_normal:')
             normal_ir = apply_ir[normal_start:]
             self.assertIn('call void @"__cy_tuple_dtor_', normal_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -7049,8 +7055,8 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
         self.assertIn('call void @"cy_list_free"', apply_ir)
         self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
-        self.assertNotIn('__cy_exc_state', fail_ir)
-        self.assertNotIn('__cy_exc_state', apply_ir)
+        self.assertNotIn('__cy_legacy_exc_state', fail_ir)
+        self.assertNotIn('__cy_legacy_exc_state', apply_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7090,7 +7096,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"apply"(i8* %"values") personality', apply_ir)
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
         self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-        self.assertNotIn('__cy_exc_state', apply_ir)
+        self.assertNotIn('__cy_legacy_exc_state', apply_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7134,7 +7140,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"run"() personality', run_ir)
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
-        self.assertNotIn('__cy_exc_state', run_ir)
+        self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7178,7 +7184,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"run"() personality', run_ir)
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
-        self.assertNotIn('__cy_exc_state', run_ir)
+        self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7220,7 +7226,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"run"() personality', run_ir)
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
-        self.assertNotIn('__cy_exc_state', run_ir)
+        self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7262,7 +7268,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"run"() personality', run_ir)
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
-        self.assertNotIn('__cy_exc_state', run_ir)
+        self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7306,7 +7312,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"run"() personality', run_ir)
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
-        self.assertNotIn('__cy_exc_state', run_ir)
+        self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7350,7 +7356,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"run"() personality', run_ir)
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
-        self.assertNotIn('__cy_exc_state', run_ir)
+        self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7394,7 +7400,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"run"() personality', run_ir)
         self.assertRegex(run_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
-        self.assertNotIn('__cy_exc_state', run_ir)
+        self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7436,7 +7442,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"apply"() personality', apply_ir)
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
         self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-        self.assertNotIn('__cy_exc_state', apply_ir)
+        self.assertNotIn('__cy_legacy_exc_state', apply_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7482,7 +7488,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7540,7 +7546,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7587,17 +7593,17 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIsNotNone(clean_thunk_match)
         clean_thunk_ir = ir_function(ir, clean_thunk_match.group(1))
         self.assertIn('define i64 @"fail"(i64 %"x")', fail_ir)
-        self.assertNotIn('__cy_exc_state', fail_ir)
+        self.assertNotIn('__cy_legacy_exc_state', fail_ir)
         self.assertIn('define i64 @"apply"() personality', apply_ir)
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
         self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
         self.assertIn('call i64 @"fail"(i64 %".2")', clean_thunk_ir)
-        self.assertNotIn('__cy_exc_state', clean_thunk_ir)
+        self.assertNotIn('__cy_legacy_exc_state', clean_thunk_ir)
         self.assertNotIn('call void @"cy_throw"', clean_thunk_ir)
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
         self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
         self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
-        self.assertNotIn('__cy_exc_state', apply_ir)
+        self.assertNotIn('__cy_legacy_exc_state', apply_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7649,8 +7655,8 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
         self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
-        self.assertNotIn('__cy_exc_state', make_ir)
-        self.assertNotIn('__cy_exc_state', apply_ir)
+        self.assertNotIn('__cy_legacy_exc_state', make_ir)
+        self.assertNotIn('__cy_legacy_exc_state', apply_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -7687,12 +7693,12 @@ class CodegenEHTests(unittest.TestCase):
 
         fail_ir = ir_function(ir, "fail")
         apply_ir = ir_function(ir, "apply")
-        self.assertNotIn('__cy_exc_state', fail_ir)
+        self.assertNotIn('__cy_legacy_exc_state', fail_ir)
         self.assertIn('define i64 @"apply"(i8* %"values") personality', apply_ir)
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
         self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
         self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
-        self.assertNotIn('__cy_exc_state', apply_ir)
+        self.assertNotIn('__cy_legacy_exc_state', apply_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
         self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -7726,12 +7732,12 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"(i8* %"values") personality', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -7773,12 +7779,12 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -7821,12 +7827,12 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -7870,12 +7876,12 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('call void @"__cy_tuple_dtor_', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -7918,12 +7924,12 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('call void @"__cy_tuple_dtor_', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -7970,13 +7976,13 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('call void @"cy_list_set_slice"', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('call void @"__cy_tuple_dtor_', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -8020,11 +8026,11 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -8067,11 +8073,11 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -8118,12 +8124,12 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('call void @"cy_list_set_slice"', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -8170,13 +8176,13 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i8* @"make_values"()', make_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -8223,11 +8229,11 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -8281,12 +8287,12 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertEqual(apply_ir.count('= invoke i64 %"invoke_callable_code'), 2)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('zero_try_1_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -8336,7 +8342,7 @@ class CodegenEHTests(unittest.TestCase):
             )
             self.assertIsNotNone(clean_thunk_match)
             clean_thunk_ir = ir_function(ir, clean_thunk_match.group(1))
-            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', fail_ir)
+            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', fail_ir)
             self.assertNotIn("call_exc_flag", fail_ir)
             self.assertIn('define i64 @"apply"({i64 (i8*, i64)*, i8*} %"f") personality', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -8345,7 +8351,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"fail"(i64 %".2")', clean_thunk_ir)
             self.assertNotIn('%"callable_bridge_exc_flag" = load i64', clean_thunk_ir)
             self.assertNotIn('call void @"cy_throw"', clean_thunk_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -8396,7 +8402,7 @@ class CodegenEHTests(unittest.TestCase):
             )
             self.assertIsNotNone(clean_thunk_match)
             clean_thunk_ir = ir_function(ir, clean_thunk_match.group(1))
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"({i64 (i8*, i64)*, i8*} %"f") personality', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
@@ -8405,7 +8411,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('landingpad {i8*, i32} cleanup', clean_thunk_ir)
             self.assertNotIn('call void @"cy_throw"', clean_thunk_ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", consume_ir)
+            self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             self.assertNotIn("call_exc_flag", consume_ir)
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
             llvm.parse_assembly(ir).verify()
@@ -8450,13 +8456,13 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
-            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertIn('define i64 @"consume"({i64 (i8*, i64)*, i8*} %"f") personality', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
             self.assertIn('zero_try_catch_0_BaseException:', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", consume_ir)
+            self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             self.assertNotIn("call_exc_flag", consume_ir)
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
             llvm.parse_assembly(ir).verify()
@@ -8502,13 +8508,13 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
-            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertIn('define i64 @"consume"() personality', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
             self.assertIn('zero_try_catch_0_BaseException:', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", consume_ir)
+            self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             self.assertNotIn("call_exc_flag", consume_ir)
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
             llvm.parse_assembly(ir).verify()
@@ -8564,8 +8570,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_BaseException:', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", choose_ir)
-            self.assertNotIn("__cy_exc_state", consume_ir)
+            self.assertNotIn("__cy_legacy_exc_state", choose_ir)
+            self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             self.assertNotIn("call_exc_flag", consume_ir)
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
             llvm.parse_assembly(ir).verify()
@@ -8579,7 +8585,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_direct_callee_exception_state(self):
+    def test_zero_cost_caller_handles_clean_direct_callee_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -8612,11 +8618,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             legacy_ir = ir_function(ir, "legacy")
             self.assertIn('define i64 @"fail"()', fail_ir)
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"legacy"', legacy_ir)
-            self.assertIn("__cy_exc_state", legacy_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('invoke i64 @"fail"()', legacy_ir)
-            self.assertIn('clean_call_exception_landing:', legacy_ir)
+            self.assertIn('zero_try_landing:', legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
             self.assertIn('call i64 @"cy_caught_exception_type_id"', legacy_ir)
             self.assertIn('call void @"cy_end_catch"', legacy_ir)
@@ -8631,7 +8637,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_runtime_callable_exception_state(self):
+    def test_zero_cost_caller_handles_clean_runtime_callable_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -8665,11 +8671,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             legacy_ir = ir_function(ir, "legacy")
             self.assertIn('define i64 @"fail"()', fail_ir)
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"legacy"', legacy_ir)
-            self.assertIn("__cy_exc_state", legacy_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(', legacy_ir)
-            self.assertIn('clean_call_exception_landing:', legacy_ir)
+            self.assertIn('zero_try_landing:', legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
             self.assertIn('call i64 @"cy_caught_exception_type_id"', legacy_ir)
             self.assertIn('call void @"cy_end_catch"', legacy_ir)
@@ -8684,7 +8690,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_vref_call_exception_state(self):
+    def test_zero_cost_caller_handles_clean_vref_call_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -8724,12 +8730,12 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "Impl__fail")
             legacy_ir = ir_function(ir, "legacy")
             self.assertIn('define i64 @"Impl__fail"', fail_ir)
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"legacy"', legacy_ir)
-            self.assertIn("__cy_exc_state", legacy_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', legacy_ir)
             self.assertIn('invoke i64 %"vref_fn', legacy_ir)
-            self.assertIn('clean_call_exception_landing:', legacy_ir)
+            self.assertIn('zero_try_landing:', legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
             self.assertIn('call i64 @"cy_caught_exception_type_id"', legacy_ir)
             self.assertIn('call void @"cy_end_catch"', legacy_ir)
@@ -8744,7 +8750,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_attribute_callee_exception_state(self):
+    def test_zero_cost_caller_handles_clean_attribute_callee_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -8798,16 +8804,16 @@ class CodegenEHTests(unittest.TestCase):
             legacy_static_ir = ir_function(ir, "legacy_static")
             self.assertIn('define i64 @"Box__fail"', fail_ir)
             self.assertIn('define i64 @"Box__static_fail"()', static_fail_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", static_fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", static_fail_ir)
             self.assertIn('define i64 @"legacy_method"', legacy_method_ir)
-            self.assertIn("__cy_exc_state", legacy_method_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_method_ir)
             self.assertIn('define i64 @"legacy_static"', legacy_static_ir)
-            self.assertIn("__cy_exc_state", legacy_static_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_static_ir)
             self.assertIn('invoke i64 @"Box__fail"', legacy_method_ir)
             self.assertIn('invoke i64 @"Box__static_fail"()', legacy_static_ir)
-            self.assertIn("clean_call_exception_landing", legacy_method_ir)
-            self.assertIn("clean_call_exception_landing", legacy_static_ir)
+            self.assertIn("zero_try_landing", legacy_method_ir)
+            self.assertIn("zero_try_landing", legacy_static_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_method_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_static_ir)
             llvm.parse_assembly(ir).verify()
@@ -8821,7 +8827,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_module_attr_callee_exception_state(self):
+    def test_zero_cost_caller_handles_clean_module_attr_callee_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             dep_path = os.path.join(tmpdir, "dep.cy")
@@ -8860,11 +8866,11 @@ class CodegenEHTests(unittest.TestCase):
             dep_fail_ir = ir_function(ir, "fail")
             legacy_ir = ir_function(ir, "legacy")
             self.assertIn('define i64 @"fail"()', dep_fail_ir)
-            self.assertNotIn("__cy_exc_state", dep_fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", dep_fail_ir)
             self.assertIn('define i64 @"legacy"', legacy_ir)
-            self.assertIn("__cy_exc_state", legacy_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('invoke i64 @"fail"()', legacy_ir)
-            self.assertIn("clean_call_exception_landing", legacy_ir)
+            self.assertIn("zero_try_landing", legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -8877,7 +8883,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_constructor_and_assign_exception_state(self):
+    def test_zero_cost_caller_handles_clean_constructor_and_assign_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -8937,16 +8943,16 @@ class CodegenEHTests(unittest.TestCase):
             legacy_assign_ir = ir_function(ir, "legacy_assign")
             self.assertIn('define void @"FailingBox____init__"', ctor_ir)
             self.assertIn('define void @"Cell____assign__"', assign_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
-            self.assertNotIn("__cy_exc_state", assign_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", assign_ir)
             self.assertIn('define i64 @"legacy_ctor"', legacy_ctor_ir)
-            self.assertIn("__cy_exc_state", legacy_ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_ctor_ir)
             self.assertIn('define i64 @"legacy_assign"', legacy_assign_ir)
-            self.assertIn("__cy_exc_state", legacy_assign_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_assign_ir)
             self.assertIn('invoke void @"FailingBox____init__"', legacy_ctor_ir)
             self.assertIn('invoke void @"Cell____assign__"', legacy_assign_ir)
-            self.assertIn("clean_call_exception_landing", legacy_ctor_ir)
-            self.assertIn("clean_call_exception_landing", legacy_assign_ir)
+            self.assertIn("zero_try_landing", legacy_ctor_ir)
+            self.assertIn("zero_try_landing", legacy_assign_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -8958,7 +8964,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_sequence_helper_exception_state(self):
+    def test_zero_cost_caller_handles_clean_sequence_helper_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -8997,11 +9003,11 @@ class CodegenEHTests(unittest.TestCase):
             getitem_ir = ir_function(ir, "Seq____getitem__")
             legacy_ir = ir_function(ir, "legacy_sequence")
             self.assertIn('define i64 @"Seq____getitem__"', getitem_ir)
-            self.assertNotIn("__cy_exc_state", getitem_ir)
+            self.assertNotIn("__cy_legacy_exc_state", getitem_ir)
             self.assertIn('define i64 @"legacy_sequence"', legacy_ir)
-            self.assertIn("__cy_exc_state", legacy_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('invoke i64 @"Seq____getitem__"', legacy_ir)
-            self.assertIn("clean_call_exception_landing", legacy_ir)
+            self.assertIn("zero_try_landing", legacy_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -9013,7 +9019,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_sequence_setitem_exception_state(self):
+    def test_zero_cost_caller_handles_clean_sequence_setitem_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -9048,11 +9054,11 @@ class CodegenEHTests(unittest.TestCase):
             setitem_ir = ir_function(ir, "Seq____setitem__")
             legacy_ir = ir_function(ir, "legacy_sequence")
             self.assertIn('define void @"Seq____setitem__"', setitem_ir)
-            self.assertNotIn("__cy_exc_state", setitem_ir)
+            self.assertNotIn("__cy_legacy_exc_state", setitem_ir)
             self.assertIn('define i64 @"legacy_sequence"', legacy_ir)
-            self.assertIn("__cy_exc_state", legacy_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('invoke void @"Seq____setitem__"', legacy_ir)
-            self.assertIn("clean_call_exception_landing", legacy_ir)
+            self.assertIn("zero_try_landing", legacy_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -9064,7 +9070,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_vref_sequence_helper_exception_state(self):
+    def test_zero_cost_caller_handles_clean_vref_sequence_helper_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -9112,12 +9118,12 @@ class CodegenEHTests(unittest.TestCase):
             getitem_ir = ir_function(ir, "FailingSequence____getitem__")
             legacy_ir = ir_function(ir, "legacy_sequence")
             self.assertIn('define i64 @"FailingSequence____getitem__"', getitem_ir)
-            self.assertNotIn("__cy_exc_state", getitem_ir)
+            self.assertNotIn("__cy_legacy_exc_state", getitem_ir)
             self.assertIn('define i64 @"legacy_sequence"', legacy_ir)
-            self.assertIn("__cy_exc_state", legacy_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', legacy_ir)
             self.assertIn('invoke i64 %"vref_fn', legacy_ir)
-            self.assertIn("clean_call_exception_landing", legacy_ir)
+            self.assertIn("zero_try_landing", legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -9130,7 +9136,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_vref_sequence_setitem_exception_state(self):
+    def test_zero_cost_caller_handles_clean_vref_sequence_setitem_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -9170,12 +9176,12 @@ class CodegenEHTests(unittest.TestCase):
             setitem_ir = ir_function(ir, "FailingSequence____setitem__")
             legacy_ir = ir_function(ir, "legacy_sequence")
             self.assertIn('define void @"FailingSequence____setitem__"', setitem_ir)
-            self.assertNotIn("__cy_exc_state", setitem_ir)
+            self.assertNotIn("__cy_legacy_exc_state", setitem_ir)
             self.assertIn('define i64 @"legacy_sequence"', legacy_ir)
-            self.assertIn("__cy_exc_state", legacy_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', legacy_ir)
             self.assertIn('invoke void %"vref_fn', legacy_ir)
-            self.assertIn("clean_call_exception_landing", legacy_ir)
+            self.assertIn("zero_try_landing", legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -9188,7 +9194,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_operator_helper_exception_state(self):
+    def test_zero_cost_caller_handles_clean_operator_helper_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -9229,11 +9235,11 @@ class CodegenEHTests(unittest.TestCase):
             add_ir = ir_function(ir, "Box____add__")
             legacy_ir = ir_function(ir, "legacy_operator")
             self.assertIn('define i64 @"Box____add__"', add_ir)
-            self.assertNotIn("__cy_exc_state", add_ir)
+            self.assertNotIn("__cy_legacy_exc_state", add_ir)
             self.assertIn('define i64 @"legacy_operator"', legacy_ir)
-            self.assertIn("__cy_exc_state", legacy_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('invoke i64 @"Box____add__"', legacy_ir)
-            self.assertIn("clean_call_exception_landing", legacy_ir)
+            self.assertIn("zero_try_landing", legacy_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -9245,7 +9251,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_iterator_next_exception_state(self):
+    def test_zero_cost_caller_handles_clean_iterator_next_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -9315,14 +9321,15 @@ class CodegenEHTests(unittest.TestCase):
             stop_ir = ir_function(ir, "legacy_stop")
             fail_ir = ir_function(ir, "legacy_fail")
             self.assertIn('define i64 @"Iter____next__"', next_ir)
-            self.assertNotIn("__cy_exc_state", next_ir)
+            self.assertNotIn("__cy_legacy_exc_state", next_ir)
             for helper_ir in (stop_ir, fail_ir):
                 self.assertIn('define i64 @"legacy_', helper_ir)
-                self.assertIn("__cy_exc_state", helper_ir)
+                self.assertNotIn("__cy_legacy_exc_state", helper_ir)
                 self.assertIn('invoke i64 @"Iter____next__"', helper_ir)
-                self.assertIn("clean_iter_next_exception_landing", helper_ir)
-                self.assertIn("clean_iter_next_exception_check", helper_ir)
-                self.assertIn("for_iter_propagate", helper_ir)
+                self.assertIn("for_iter_next_eh_landing", helper_ir)
+                self.assertIn("for_iter_next_eh_stop", helper_ir)
+                self.assertIn("for_iter_next_eh_unmatched", helper_ir)
+                self.assertIn("zero_try_landing", helper_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -9334,7 +9341,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_vref_iterator_next_exception_state(self):
+    def test_zero_cost_caller_handles_clean_vref_iterator_next_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -9415,16 +9422,17 @@ class CodegenEHTests(unittest.TestCase):
             stop_ir = ir_function(ir, "legacy_stop")
             fail_ir = ir_function(ir, "legacy_fail")
             self.assertIn('define i64 @"ChildIter____next__"', next_ir)
-            self.assertNotIn("__cy_exc_state", next_ir)
+            self.assertNotIn("__cy_legacy_exc_state", next_ir)
             for helper_ir in (stop_ir, fail_ir):
                 self.assertIn('define i64 @"legacy_', helper_ir)
-                self.assertIn("__cy_exc_state", helper_ir)
+                self.assertNotIn("__cy_legacy_exc_state", helper_ir)
                 self.assertIn("vref_clean_slots", helper_ir)
                 self.assertIn("extractvalue {i8**, i8**, i64, i64}", helper_ir)
                 self.assertIn('invoke i64 %"vref_fn', helper_ir)
-                self.assertIn("clean_iter_next_exception_landing", helper_ir)
-                self.assertIn("clean_iter_next_exception_check", helper_ir)
-                self.assertIn("for_iter_propagate", helper_ir)
+                self.assertIn("for_iter_next_eh_landing", helper_ir)
+                self.assertIn("for_iter_next_eh_stop", helper_ir)
+                self.assertIn("for_iter_next_eh_unmatched", helper_ir)
+                self.assertIn("zero_try_landing", helper_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -9436,7 +9444,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_vref_iterator_iter_exception_state(self):
+    def test_zero_cost_caller_handles_clean_vref_iterator_iter_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -9490,12 +9498,12 @@ class CodegenEHTests(unittest.TestCase):
             iter_ir = ir_function(ir, "ChildIter____iter__")
             legacy_ir = ir_function(ir, "legacy_iter")
             self.assertIn('define {i8*, {i8**, i8**, i64, i64}*} @"ChildIter____iter__"', iter_ir)
-            self.assertNotIn("__cy_exc_state", iter_ir)
+            self.assertNotIn("__cy_legacy_exc_state", iter_ir)
             self.assertIn('define i64 @"legacy_iter"', legacy_ir)
-            self.assertIn("__cy_exc_state", legacy_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn("vref_clean_slots", legacy_ir)
             self.assertIn('invoke {i8*, {i8**, i8**, i64, i64}*} %"vref_fn', legacy_ir)
-            self.assertIn("clean_call_exception_landing", legacy_ir)
+            self.assertIn("zero_try_landing", legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -9508,7 +9516,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_iterator_iter_exception_state(self):
+    def test_zero_cost_caller_handles_clean_iterator_iter_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -9548,11 +9556,11 @@ class CodegenEHTests(unittest.TestCase):
             iter_ir = ir_function(ir, "Iter____iter__")
             legacy_ir = ir_function(ir, "legacy_iter")
             self.assertIn('define {i64}* @"Iter____iter__"', iter_ir)
-            self.assertNotIn("__cy_exc_state", iter_ir)
+            self.assertNotIn("__cy_legacy_exc_state", iter_ir)
             self.assertIn('define i64 @"legacy_iter"', legacy_ir)
-            self.assertIn("__cy_exc_state", legacy_ir)
+            self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('invoke {i64}* @"Iter____iter__"', legacy_ir)
-            self.assertIn("clean_call_exception_landing", legacy_ir)
+            self.assertIn("zero_try_landing", legacy_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -9590,11 +9598,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -9636,11 +9644,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -9687,13 +9695,13 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i8* @"make_values"()', make_ir)
             self.assertRegex(apply_ir, r'(call|invoke) i8\* @"make_values"\(\)')
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -9774,7 +9782,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 63)
@@ -9832,7 +9840,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -9892,7 +9900,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -9924,11 +9932,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"(i8* %"values", i64 %"key") personality', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -9972,11 +9980,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"(i8* %"values", i64 %"key") personality', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10020,13 +10028,13 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"(i8* %"values", i64 %"idx") personality', apply_ir)
             self.assertIn('tuple_dyn_case0:', apply_ir)
             self.assertIn('tuple_dyn_case1:', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10070,13 +10078,13 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"(i8* %"values", i64 %"idx") personality', apply_ir)
             self.assertIn('tuple_dyn_case0:', apply_ir)
             self.assertIn('tuple_dyn_case1:', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10119,11 +10127,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10166,11 +10174,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
             self.assertRegex(consume_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10213,11 +10221,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
             self.assertRegex(consume_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10260,11 +10268,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
             self.assertRegex(consume_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10308,11 +10316,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10356,11 +10364,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
             self.assertRegex(consume_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10404,11 +10412,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"(i8* %"values") personality', consume_ir)
             self.assertRegex(consume_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10455,15 +10463,15 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i8* @"make_values"()', make_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
             self.assertIn('define i64 @"apply"(i64 %"idx") personality', apply_ir)
             self.assertIn('tuple_dyn_case0:', apply_ir)
             self.assertIn('tuple_dyn_case1:', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10509,15 +10517,15 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i8* @"make_values"()', make_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
             self.assertIn('define i64 @"apply"(i64 %"idx") personality', apply_ir)
             self.assertIn('tuple_dyn_case0:', apply_ir)
             self.assertIn('tuple_dyn_case1:', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10558,11 +10566,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"({{i64 (i8*, i64)*, i8*}} %"values") personality', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10609,13 +10617,13 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define {{i64 (i8*, i64)*, i8*}} @"make_values"()', make_ir)
             self.assertRegex(apply_ir, r'(call|invoke) \{\{i64 \(i8\*, i64\)\*, i8\*\}\} @"make_values"\(\)')
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10683,7 +10691,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -10743,7 +10751,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -10774,13 +10782,13 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"({{i64 (i8*, i64)*, i8*}, {i64 (i8*, i64)*, i8*}} %"values", i64 %"idx") personality', apply_ir)
             self.assertIn('tuple_dyn_case0:', apply_ir)
             self.assertIn('tuple_dyn_case1:', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10822,13 +10830,13 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"({{i64 (i8*, i64)*, i8*}, {i64 (i8*, i64)*, i8*}} %"values", i64 %"idx") personality', apply_ir)
             self.assertIn('tuple_dyn_case0:', apply_ir)
             self.assertIn('tuple_dyn_case1:', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10872,10 +10880,10 @@ class CodegenEHTests(unittest.TestCase):
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
             self.assertIn('define {{i64 (i8*, i64)*, i8*}} @"make_values"()', make_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10919,12 +10927,12 @@ class CodegenEHTests(unittest.TestCase):
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
             self.assertIn('define {{i64 (i8*, i64)*, i8*}, {i64 (i8*, i64)*, i8*}} @"make_values"()', make_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
             self.assertIn('tuple_dyn_case0:', apply_ir)
             self.assertIn('tuple_dyn_case1:', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -10966,11 +10974,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"({{i64 (i8*, i64)*, i8*}} %"values") personality', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -11013,11 +11021,11 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"({{i64 (i8*, i64)*, i8*}} %"values") personality', consume_ir)
             self.assertRegex(consume_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -11066,17 +11074,17 @@ class CodegenEHTests(unittest.TestCase):
             )
             self.assertIsNotNone(clean_thunk_match)
             clean_thunk_ir = ir_function(ir, clean_thunk_match.group(1))
-            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertIn('define i64 @"consume"({i64 (i8*, i64)*, i8*} %"f") personality', consume_ir)
             self.assertIn('%"values_addr" = alloca {{i64 (i8*, i64)*, i8*}}', consume_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', consume_ir)
             self.assertIn('zero_try_catch_0_ValueError:', consume_ir)
-            self.assertNotIn("__cy_exc_state", consume_ir)
+            self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             self.assertNotIn("call_exc_flag", consume_ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertIn('call i64 @"fail"(i64 %".2")', clean_thunk_ir)
-            self.assertNotIn("__cy_exc_state", clean_thunk_ir)
+            self.assertNotIn("__cy_legacy_exc_state", clean_thunk_ir)
             self.assertIn('invoke i64 @"consume"({i64 (i8*, i64)*, i8*}', main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -11152,13 +11160,13 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"consume"({i64 (i8*, i64)*, i8*} %"f")', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('call void @"__cy_callable_clean_dtor_', consume_ir)
             self.assertIn('invoke i64 @"consume"({i64 (i8*, i64)*, i8*}', main_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -11214,9 +11222,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", forward_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", forward_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -11254,13 +11262,13 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "Tool__consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"Tool__consume"({i64 (i8*, i64)*, i8*} %"f")', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('call void @"__cy_callable_clean_dtor_', consume_ir)
             self.assertIn('invoke i64 @"Tool__consume"({i64 (i8*, i64)*, i8*}', main_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -11312,9 +11320,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", forward_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", forward_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -11352,13 +11360,13 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             consume_ir = ir_function(ir, "Tool__consume")
             main_ir = ir_function(ir, "main")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"Tool__consume"({i64}* %"self", {i64 (i8*, i64)*, i8*} %"f")', consume_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('call void @"__cy_callable_clean_dtor_', consume_ir)
             self.assertIn('invoke i64 @"Tool__consume"({i64}* %"tool_addr", {i64 (i8*, i64)*, i8*}', main_ir)
-            self.assertNotIn('__cy_exc_state', consume_ir)
+            self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -11407,13 +11415,13 @@ class CodegenEHTests(unittest.TestCase):
             )
             self.assertIsNotNone(clean_thunk_match)
             clean_thunk_ir = ir_function(ir, clean_thunk_match.group(1))
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"Impl__run"({i64}* %"self", {i64 (i8*, i64)*, i8*} %"f"', run_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('call i64 @"fail"(i64 %".2")', clean_thunk_ir)
             self.assertNotIn('cy_begin_catch', clean_thunk_ir)
-            self.assertNotIn('__cy_exc_state', run_ir)
+            self.assertNotIn('__cy_legacy_exc_state', run_ir)
             self.assertNotIn('call_exc_flag', run_ir)
             self.assertIn('function_ptr', main_ir)
             self.assertIn('@"__cy_callable_clean_thunk_fail_', main_ir)
@@ -11474,13 +11482,13 @@ class CodegenEHTests(unittest.TestCase):
 
             fail_ir = ir_function(ir, "fail")
             apply_ir = ir_function(ir, "apply")
-            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertIn('define i64 @"apply"({i8*, {i8**, i8**, i64, i64}*} %"runner") personality', apply_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', apply_ir)
             self.assertEqual(apply_ir.count('= invoke i64 %"invoke_callable_code'), 2)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('zero_try_1_catch_0_ValueError:', apply_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("cy_call_legacy_callable_bridge", apply_ir)
             self.assertNotIn("legacy_callable_exc_state", apply_ir)
@@ -11533,10 +11541,10 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             run_ir = ir_function(ir, "Impl__run")
             handle_ir = ir_function(ir, "handle")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"Impl__run"({i64}* %"self", {i64 (i8*, i64)*, i8*} %"f") personality', run_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
-            self.assertNotIn('__cy_exc_state', run_ir)
+            self.assertNotIn('__cy_legacy_exc_state', run_ir)
             self.assertNotIn('call_exc_flag', run_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -11545,7 +11553,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('bitcast i8* %"vref_fn_erased" to i64 (i8*, {i64 (i8*, i64)*, i8*})*', handle_ir)
             self.assertIn('invoke i64 %"vref_fn', handle_ir)
             self.assertIn('unwind label %"zero_try_landing"', handle_ir)
-            self.assertNotIn('__cy_exc_state', handle_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handle_ir)
             self.assertNotIn('call_exc_flag', handle_ir)
             legacy_wrapper_ir = ir_function(ir, "__cy_vref_wrap_Impl_as_Runner_run")
             clean_wrapper_ir = ir_function(ir, "__cy_vref_clean_wrap_Impl_as_Runner_run")
@@ -11605,18 +11613,18 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "Impl__run")
             handle_ir = ir_function(ir, "handle")
             clean_wrapper_ir = ir_function(ir, "__cy_vref_clean_wrap_Impl_as_Runner_run")
-            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertIn('define i64 @"Impl__run"({i64}* %"self", {{i64 (i8*, i64)*, i8*}} %"funcs", i8* %"fallbacks") personality', run_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertIn('define internal i64 @"__cy_vref_clean_wrap_Impl_as_Runner_run"(i8* %"obj", {{i64 (i8*, i64)*, i8*}}', clean_wrapper_ir)
             self.assertIn(', i8*', clean_wrapper_ir.split("\n", 1)[0])
-            self.assertNotIn("__cy_exc_state", clean_wrapper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", clean_wrapper_ir)
             self.assertIn('bitcast i8* %"vref_fn_erased" to i64 (i8*, {{i64 (i8*, i64)*, i8*}}, i8*)*', handle_ir)
             self.assertIn('invoke i64 %"vref_fn', handle_ir)
             self.assertIn('unwind label %"zero_try_landing"', handle_ir)
-            self.assertNotIn("__cy_exc_state", handle_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handle_ir)
             self.assertNotIn("call_exc_flag", handle_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -11670,10 +11678,10 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "Impl__run")
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"Impl__run"({i64}* %"self", {i64 (i8*, i64)*, i8*} %"f") personality', run_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
-            self.assertNotIn('__cy_exc_state', run_ir)
+            self.assertNotIn('__cy_legacy_exc_state', run_ir)
             self.assertNotIn('call_exc_flag', run_ir)
             self.assertIn('define i64 @"apply"({i8*, {i8**, i8**, i64, i64}*} %"runner") personality', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -11685,11 +11693,11 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('function_cleanup_landing:', apply_ir)
             self.assertIn('call void @"cy_list_free"', apply_ir)
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
-            self.assertNotIn('__cy_exc_state', handled_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handled_ir)
             self.assertNotIn('call_exc_flag', handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -11747,7 +11755,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -11798,7 +11806,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -11849,7 +11857,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -11905,7 +11913,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -11958,7 +11966,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -12011,7 +12019,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -12078,7 +12086,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"vref_fn', handle_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-            self.assertNotIn('__cy_exc_state', handle_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handle_ir)
             self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -12138,7 +12146,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"MyError____del__"', handle_ir)
         self.assertIn('zero_try_catch_0_MyError:', handle_ir)
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 1)
@@ -12217,7 +12225,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"vref_fn', handle_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-            self.assertNotIn('__cy_exc_state', handle_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handle_ir)
             self.assertNotIn('call_exc_flag', handle_ir)
         self.assertIn('call void @"cy_list_free"', handle_list_ir)
         self.assertIn('call void @"cy_dict_free"', handle_dict_ir)
@@ -12300,7 +12308,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"pick"', handle_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-            self.assertNotIn('__cy_exc_state', handle_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handle_ir)
             self.assertNotIn('call_exc_flag', handle_ir)
         self.assertIn('call void @"cy_list_free"', handle_list_ir)
         self.assertIn('call void @"cy_dict_free"', handle_dict_ir)
@@ -12390,7 +12398,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_rethrow"', handle_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-            self.assertNotIn('__cy_exc_state', handle_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handle_ir)
             self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -12445,7 +12453,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_list_free"', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -12487,7 +12495,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -12529,7 +12537,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -12571,7 +12579,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -12630,7 +12638,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -12710,7 +12718,7 @@ class CodegenEHTests(unittest.TestCase):
             expected_args = '(i8* %"values")' if name != "handle_return" else "()"
             self.assertIn(f'define i64 @"{name}"{expected_args} personality', fn_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
         self.assertIn('define i8* @"make_values"()', ir_function(ir, "make_values"))
         llvm.parse_assembly(ir).verify()
@@ -12780,7 +12788,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 123)
@@ -12835,7 +12843,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
         llvm.parse_assembly(ir).verify()
@@ -12891,7 +12899,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
         llvm.parse_assembly(ir).verify()
@@ -12948,7 +12956,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
         llvm.parse_assembly(ir).verify()
@@ -13004,7 +13012,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
         llvm.parse_assembly(ir).verify()
@@ -13060,7 +13068,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
         llvm.parse_assembly(ir).verify()
@@ -13116,13 +13124,13 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 81)
 
-    def test_zero_cost_catch_body_deep_legacy_callable_storage_uses_local_bridge(self):
+    def test_zero_cost_catch_body_deep_tuple_callable_storage_uses_clean_storage(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -13156,13 +13164,116 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
 
         handle_ir = ir_function(ir, "handle")
+        main_ir = ir_function(ir, "main")
         self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
-        self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', handle_ir)
-        self.assertIn('invoke i64 %"invoke_callable_code"', handle_ir)
-        self.assertIn('legacy_call_exception:', handle_ir)
-        self.assertIn('invoke void @"cy_throw"', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertIn("__cy_callable_clean_thunk_fail_", main_ir)
+        self.assertNotIn("__cy_callable_thunk_fail_", main_ir)
+        self.assertNotIn("callable_legacy_bridge", ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        self.assertNotIn('legacy_callable_exc_state', handle_ir)
+        self.assertNotIn('legacy_call_exception:', handle_ir)
+        self.assertNotIn('cy_call_legacy_callable_bridge', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 40)
+
+    def test_zero_cost_catch_body_deep_list_tuple_callable_storage_uses_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: list[tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0][0][0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def main() -> int64:
+                        values: list[tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]] = [({0: (((fail,),),)},)]
+                        return handle(values)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertIn("__cy_callable_clean_thunk_fail_", main_ir)
+        self.assertNotIn("__cy_callable_thunk_fail_", main_ir)
+        self.assertNotIn("callable_legacy_bridge", ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        self.assertNotIn('legacy_callable_exc_state', handle_ir)
+        self.assertNotIn('legacy_call_exception:', handle_ir)
+        self.assertNotIn('cy_call_legacy_callable_bridge', handle_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 40)
+
+    def test_zero_cost_catch_body_deep_dict_tuple_callable_storage_uses_clean_storage(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError
+                        return x
+
+                    def handle(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
+                        try:
+                            try:
+                                raise ValueError
+                            except ValueError:
+                                return values[0][0][0][0][0][0](1)
+                        except BaseException:
+                            return 40
+                        return 0
+
+                    def main() -> int64:
+                        values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]] = {0: ({0: (((fail,),),)},)}
+                        return handle(values)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        handle_ir = ir_function(ir, "handle")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
+        self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
+        self.assertIn("__cy_callable_clean_thunk_fail_", main_ir)
+        self.assertNotIn("__cy_callable_thunk_fail_", main_ir)
+        self.assertNotIn("callable_legacy_bridge", ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
+        self.assertNotIn('call_exc_flag', handle_ir)
+        self.assertNotIn('legacy_callable_exc_state', handle_ir)
+        self.assertNotIn('legacy_call_exception:', handle_ir)
+        self.assertNotIn('cy_call_legacy_callable_bridge', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 40)
 
@@ -13207,23 +13318,24 @@ class CodegenEHTests(unittest.TestCase):
         handle_ir = ir_function(ir, "handle")
         main_ir = ir_function(ir, "main")
         self.assertIn('define {i8*} @"make_values"()', make_ir)
-        self.assertNotIn('__cy_exc_state', make_ir)
+        self.assertNotIn('__cy_legacy_exc_state', make_ir)
         self.assertIn('define i64 @"legacy"({i8*} %"values")', legacy_ir)
-        self.assertNotIn('__cy_exc_state', legacy_ir)
+        self.assertNotIn('__cy_legacy_exc_state', legacy_ir)
         self.assertIn('define i64 @"handle"({i8*} %"values") personality', handle_ir)
-        self.assertIn('invoke i64 @"legacy"({i8*} %"values")', handle_ir)
+        self.assertIn('%"tuple_copy_value', handle_ir)
+        self.assertRegex(handle_ir, r'invoke i64 @"legacy"\(\{i8\*\} %"tuple_copy_value(?:\.\d+)?"\)')
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         self.assertNotIn('legacy_call_exc_state', handle_ir)
         self.assertIn('define i64 @"main"()', main_ir)
         self.assertIn('invoke {i8*} @"make_values"()', main_ir)
         self.assertIn('invoke i64 @"handle"({i8*}', main_ir)
-        self.assertNotIn('__cy_exc_state', main_ir)
+        self.assertNotIn('__cy_legacy_exc_state', main_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_zero_cost_top_level_variant_raw_callable_storage_is_opaque_data(self):
+    def test_zero_cost_variant_callable_storage_arg_is_copied_before_throwing_call(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -13264,19 +13376,21 @@ class CodegenEHTests(unittest.TestCase):
         handle_ir = ir_function(ir, "handle")
         main_ir = ir_function(ir, "main")
         self.assertIn('define {i64, [8 x i8]} @"make_values"()', make_ir)
-        self.assertNotIn('__cy_exc_state', make_ir)
+        self.assertNotIn('__cy_legacy_exc_state', make_ir)
         self.assertIn('define i64 @"legacy"({i64, [8 x i8]} %"values")', legacy_ir)
-        self.assertNotIn('__cy_exc_state', legacy_ir)
+        self.assertNotIn('__cy_legacy_exc_state', legacy_ir)
         self.assertIn('define i64 @"handle"({i64, [8 x i8]} %"values") personality', handle_ir)
-        self.assertIn('invoke i64 @"legacy"({i64, [8 x i8]} %"values")', handle_ir)
+        self.assertIn('%"variant_copy_value" = load {i64, [8 x i8]}, {i64, [8 x i8]}* %"variant_copy_slot"', handle_ir)
+        self.assertIn('invoke i64 @"legacy"({i64, [8 x i8]} %"variant_copy_value")', handle_ir)
+        self.assertNotIn('variant_temp_cleanup_addr', handle_ir)
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         self.assertNotIn('legacy_call_exc_state', handle_ir)
         self.assertIn('define i64 @"main"()', main_ir)
         self.assertIn('invoke {i64, [8 x i8]} @"make_values"()', main_ir)
         self.assertIn('invoke i64 @"handle"({i64, [8 x i8]}', main_ir)
-        self.assertNotIn('__cy_exc_state', main_ir)
+        self.assertNotIn('__cy_legacy_exc_state', main_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
 
@@ -13330,7 +13444,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
         llvm.parse_assembly(ir).verify()
@@ -13439,7 +13553,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
         llvm.parse_assembly(ir).verify()
@@ -13495,7 +13609,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
             self.assertNotIn('legacy_callable_exc_state', fn_ir)
@@ -13594,7 +13708,7 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 166)
@@ -13681,7 +13795,7 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', fn_ir)
             self.assertIn('zero_try_catch_0_ValueError:', fn_ir)
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
-            self.assertNotIn('__cy_exc_state', fn_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 166)
@@ -13724,7 +13838,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -13769,7 +13883,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertIn('zero_try_0_catch_cleanup_landing:', handle_ir)
         self.assertIn('call void @"cy_list_free"', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -13813,7 +13927,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -13857,7 +13971,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertRegex(handle_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -13902,7 +14016,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertIn('zero_try_0_catch_cleanup_landing:', handle_ir)
         self.assertIn('call void @"cy_dict_free"', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -13945,7 +14059,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -13989,7 +14103,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -14032,7 +14146,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertRegex(handle_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -14076,7 +14190,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertRegex(handle_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -14120,7 +14234,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertIn('zero_try_0_catch_cleanup_landing:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -14163,7 +14277,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -14207,7 +14321,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -14250,7 +14364,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -14293,7 +14407,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -14336,7 +14450,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -14383,7 +14497,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -14431,7 +14545,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', handle_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
-        self.assertNotIn('__cy_exc_state', handle_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -14473,13 +14587,13 @@ class CodegenEHTests(unittest.TestCase):
             )
             self.assertIsNotNone(clean_thunk_match)
             clean_thunk_ir = ir_function(ir, clean_thunk_match.group(1))
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"Impl__run"({i64}* %"self", {i64 (i8*, i64)*, i8*} %"f"', run_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('call i64 @"fail"(i64 %".2")', clean_thunk_ir)
             self.assertNotIn('cy_begin_catch', clean_thunk_ir)
-            self.assertNotIn('__cy_exc_state', run_ir)
+            self.assertNotIn('__cy_legacy_exc_state', run_ir)
             self.assertNotIn('call_exc_flag', run_ir)
             self.assertIn('function_ptr', main_ir)
             self.assertIn('@"__cy_callable_clean_thunk_fail_', main_ir)
@@ -14536,10 +14650,10 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "Impl__run")
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"Impl__run"({i64}* %"self", {i64 (i8*, i64)*, i8*} %"f") personality', run_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
-            self.assertNotIn('__cy_exc_state', run_ir)
+            self.assertNotIn('__cy_legacy_exc_state', run_ir)
             self.assertNotIn('call_exc_flag', run_ir)
             self.assertIn('define i64 @"apply"({i8*, {i8**, i8**, i64, i64}*} %"runner") personality', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
@@ -14551,11 +14665,11 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('function_cleanup_landing:', apply_ir)
             self.assertIn('call void @"cy_list_free"', apply_ir)
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
-            self.assertNotIn('__cy_exc_state', handled_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handled_ir)
             self.assertNotIn('call_exc_flag', handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -14568,7 +14682,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_vref_clean_callable_param_adapts_ref_capturing_local_function(self):
+    def test_vref_clean_callable_param_passes_ref_capturing_local_function_without_adapter(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -14608,17 +14722,17 @@ class CodegenEHTests(unittest.TestCase):
 
             apply_ir = ir_function(ir, "apply")
             run_ir = ir_function(ir, "Impl__run")
-            self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
-            self.assertIn("callable_temp_cleanup_addr", apply_ir)
+            self.assertNotIn("__cy_legacy_callable_clean_adapter_", apply_ir)
+            self.assertNotIn("callable_temp_cleanup_addr", apply_ir)
             self.assertIn('define i64 @"Impl__run"({i64}* %"self", {i64 (i8*, i64)*, i8*} %"f") personality', run_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', apply_ir)
             self.assertIn('bitcast i8* %"vref_fn_erased" to i64 (i8*, {i64 (i8*, i64)*, i8*})*', apply_ir)
-            self.assertIn('invoke i64 %"vref_fn', apply_ir)
+            self.assertIn('call i64 %"vref_fn', apply_ir)
             self.assertNotIn("legacy_call_exc_state", apply_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -14659,8 +14773,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertIn('invoke i64 @"apply"(', main_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -14706,12 +14820,12 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', handle_ir)
             self.assertIn("zero_finally_cleanup", handle_ir)
-            self.assertNotIn('__cy_exc_state', handle_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handle_ir)
             self.assertNotIn('call_exc_flag', handle_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertRegex(main_ir, r'%"call\d+" = invoke i64 @"handle"\(i8\* %"[^\"]+"\)')
             self.assertNotIn('legacy_call_exc_state', main_ir)
-            self.assertNotIn('__cy_exc_state', main_ir)
+            self.assertNotIn('__cy_legacy_exc_state', main_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -14763,7 +14877,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"fail"(i8* %"values")', fail_ir)
             self.assertIn('call void @"cy_list_free"', fail_ir)
             self.assertIn('call void @"cy_throw"', fail_ir)
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(i8\* %"[^\"]+"\)')
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
@@ -14772,7 +14886,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -14824,7 +14938,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"fail"(i8* %"values")', fail_ir)
             self.assertIn('call void @"cy_dict_free"', fail_ir)
             self.assertIn('call void @"cy_throw"', fail_ir)
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(i8\* %"[^\"]+"\)')
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
@@ -14833,7 +14947,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -14891,7 +15005,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"fail"(i8* %"values")', fail_ir)
             self.assertIn('call void @"cy_set_free"', fail_ir)
             self.assertIn('call void @"cy_throw"', fail_ir)
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(i8\* %"[^\"]+"\)')
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
@@ -14900,7 +15014,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -14955,7 +15069,7 @@ class CodegenEHTests(unittest.TestCase):
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
             self.assertIn('define i8* @"make_values"()', make_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i8\* @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
@@ -14965,7 +15079,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15020,7 +15134,7 @@ class CodegenEHTests(unittest.TestCase):
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
             self.assertIn('define i8* @"make_values"()', make_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i8\* @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
@@ -15030,7 +15144,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15091,7 +15205,7 @@ class CodegenEHTests(unittest.TestCase):
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
             self.assertIn('define i8* @"make_values"()', make_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i8\* @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
@@ -15101,7 +15215,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15154,7 +15268,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', fail_ir)
             self.assertIn('call void @"cy_dict_free"', fail_ir)
             self.assertIn('call void @"cy_throw"', fail_ir)
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(i8\* %"[^\"]+", i8\* %"[^\"]+"\)')
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
@@ -15164,7 +15278,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15219,7 +15333,7 @@ class CodegenEHTests(unittest.TestCase):
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
             self.assertIn('define i8* @"make_values"()', make_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i8\* @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
@@ -15229,7 +15343,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15282,7 +15396,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal void @"__cy_tuple_dtor_', ir)
             self.assertIn('call void @"__cy_tuple_dtor_', fail_ir)
             self.assertIn('call void @"cy_throw"', fail_ir)
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(i8\* %"[^\"]+"\)')
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
@@ -15291,7 +15405,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15347,7 +15461,7 @@ class CodegenEHTests(unittest.TestCase):
             apply_ir = ir_function(ir, "apply")
             self.assertIn('define i8* @"make_values"()', make_ir)
             self.assertIn('define internal void @"__cy_tuple_dtor_', ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i8\* @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
@@ -15357,7 +15471,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15409,7 +15523,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"fail"({i8*} %"values")', fail_ir)
             self.assertIn('call void @"cy_list_free"', fail_ir)
             self.assertIn('call void @"cy_throw"', fail_ir)
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\({i8\*} %"[^\"]+"\)')
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
@@ -15417,7 +15531,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15472,7 +15586,7 @@ class CodegenEHTests(unittest.TestCase):
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
             self.assertIn('define {i8*} @"make_values"()', make_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke {i8\*} @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
@@ -15482,7 +15596,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15534,7 +15648,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"fail"({i64, [8 x i8]} %"values")', fail_ir)
             self.assertIn('call void @"cy_list_free"', fail_ir)
             self.assertIn('call void @"cy_throw"', fail_ir)
-            self.assertNotIn('__cy_exc_state', fail_ir)
+            self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\({i64, \[8 x i8\]} %"[^\"]+"\)')
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
@@ -15542,7 +15656,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15602,7 +15716,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15657,7 +15771,7 @@ class CodegenEHTests(unittest.TestCase):
             make_ir = ir_function(ir, "make_values")
             apply_ir = ir_function(ir, "apply")
             self.assertIn('define {i64, [8 x i8]} @"make_values"()', make_ir)
-            self.assertNotIn('__cy_exc_state', make_ir)
+            self.assertNotIn('__cy_legacy_exc_state', make_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke {i64, \[8 x i8\]} @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
@@ -15667,7 +15781,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
-            self.assertNotIn('__cy_exc_state', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15715,13 +15829,13 @@ class CodegenEHTests(unittest.TestCase):
             main_ir = ir_function(ir, "main")
             self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', handle_ir)
-            self.assertNotIn('__cy_exc_state', handle_ir)
+            self.assertNotIn('__cy_legacy_exc_state', handle_ir)
             self.assertIn('define i64 @"run"() personality', run_ir)
             self.assertRegex(run_ir, r'%"call\d+" = invoke i64 @"handle"\(i8\* %"[^\"]+"\)')
             self.assertIn('unwind label %"function_cleanup_landing"', run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertNotIn('legacy_call_exc_state', run_ir)
-            self.assertNotIn('__cy_exc_state', run_ir)
+            self.assertNotIn('__cy_legacy_exc_state', run_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke i64 @"run"()', main_ir)
             llvm.parse_assembly(ir).verify()
@@ -15778,13 +15892,13 @@ class CodegenEHTests(unittest.TestCase):
             main_ir = ir_function(ir, "main")
             self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            self.assertNotIn('__cy_legacy_exc_state', legacy_ir)
             self.assertIn('define i64 @"run"() personality', run_ir)
             self.assertRegex(run_ir, r'%"call\d+" = invoke i64 @"legacy"\(i8\* %"[^\"]+"\)')
             self.assertIn('unwind label %"function_cleanup_landing"', run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertNotIn('legacy_call_exc_state', run_ir)
-            self.assertNotIn('__cy_exc_state', run_ir)
+            self.assertNotIn('__cy_legacy_exc_state', run_ir)
             self.assertIn('invoke i64 @"run"()', main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -15838,11 +15952,11 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "run")
             self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            self.assertNotIn('__cy_legacy_exc_state', legacy_ir)
             self.assertIn('define i64 @"run"(i1 %"flag") personality', run_ir)
             self.assertIn('@"legacy"(i8*', run_ir)
             self.assertNotIn('legacy_call_exc_state', run_ir)
-            self.assertNotIn('__cy_exc_state', run_ir)
+            self.assertNotIn('__cy_legacy_exc_state', run_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15898,11 +16012,11 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "run")
             self.assertIn('define i64 @"legacy"(i8* %"values") personality', legacy_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            self.assertNotIn('__cy_legacy_exc_state', legacy_ir)
             self.assertIn('define i64 @"run"() personality', run_ir)
             self.assertIn('invoke i64 @"legacy"', run_ir)
             self.assertNotIn('legacy_call_exc_state', run_ir)
-            self.assertNotIn('__cy_exc_state', run_ir)
+            self.assertNotIn('__cy_legacy_exc_state', run_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -15956,7 +16070,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"run"() personality', run_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', run_ir)
             self.assertIn("zero_finally_cleanup", run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -16007,7 +16121,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"run"() personality', run_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', run_ir)
             self.assertIn('call void @"mark"()', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -16065,11 +16179,11 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "run")
             self.assertIn('define i64 @"legacy"(i8* %"values") personality', legacy_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            self.assertNotIn('__cy_legacy_exc_state', legacy_ir)
             self.assertIn('define i64 @"run"() personality', run_ir)
             self.assertIn('invoke i64 @"legacy"', run_ir)
             self.assertNotIn('legacy_call_exc_state', run_ir)
-            self.assertNotIn('__cy_exc_state', run_ir)
+            self.assertNotIn('__cy_legacy_exc_state', run_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -16147,12 +16261,12 @@ class CodegenEHTests(unittest.TestCase):
             run_fail_ir = ir_function(ir, "run_fail")
             self.assertIn('define i64 @"legacy"(i8* %"values") personality', legacy_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            self.assertNotIn('__cy_legacy_exc_state', legacy_ir)
             for function_ir in (run_ok_ir, run_fail_ir):
                 self.assertIn('personality', function_ir)
                 self.assertIn('invoke i64 @"legacy"', function_ir)
                 self.assertNotIn('legacy_call_exc_state', function_ir)
-                self.assertNotIn('__cy_exc_state', function_ir)
+                self.assertNotIn('__cy_legacy_exc_state', function_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -16326,10 +16440,10 @@ class CodegenEHTests(unittest.TestCase):
                     callee_ir = ir_function(ir, callee)
                     self.assertIn("personality", callee_ir)
                     self.assertIn('invoke i64 %"invoke_callable_code"', callee_ir)
-                    self.assertNotIn('__cy_exc_state', callee_ir)
+                    self.assertNotIn('__cy_legacy_exc_state', callee_ir)
                     self.assertIn(f'invoke i64 @"{callee}"', main_ir)
                     self.assertNotIn('legacy_call_exc_state', main_ir)
-                    self.assertNotIn('__cy_exc_state', main_ir)
+                    self.assertNotIn('__cy_legacy_exc_state', main_ir)
                     llvm.parse_assembly(ir).verify()
 
                     linked = link_support_into_module(ir)
@@ -16409,14 +16523,14 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail_case")
             self.assertIn('define i64 @"Iter____next__"({i64, i64}* %"self") personality', next_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', next_ir)
-            self.assertNotIn('__cy_exc_state', next_ir)
+            self.assertNotIn('__cy_legacy_exc_state', next_ir)
             for helper_ir in (stop_ir, fail_ir):
                 self.assertIn('personality', helper_ir)
                 self.assertIn('invoke i64 @"Iter____next__"', helper_ir)
                 self.assertIn('for_iter_next_eh_stop:', helper_ir)
                 self.assertIn('for_iter_next_eh_unmatched:', helper_ir)
                 self.assertIn('invoke void @"cy_rethrow"', helper_ir)
-                self.assertNotIn('__cy_exc_state', helper_ir)
+                self.assertNotIn('__cy_legacy_exc_state', helper_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -16472,14 +16586,14 @@ class CodegenEHTests(unittest.TestCase):
             call_ir = ir_function(ir, "call")
             self.assertIn('define i64 @"A__version"(i64 %"x") personality', actual_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', actual_ir)
-            self.assertNotIn('__cy_exc_state', actual_ir)
+            self.assertNotIn('__cy_legacy_exc_state', actual_ir)
             self.assertIn('define i64 @"call"(i64 %"t") personality', call_ir)
             self.assertIn('invoke i64 %"type_object_static_call_fn"', call_ir)
             self.assertIn('unwind label %"zero_try_landing"', call_ir)
             self.assertNotIn("type_object_static_case", call_ir)
             self.assertNotIn('legacy_call_exc_state', call_ir)
             self.assertNotIn('legacy_call_exception:', call_ir)
-            self.assertNotIn('__cy_exc_state', call_ir)
+            self.assertNotIn('__cy_legacy_exc_state', call_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -16491,7 +16605,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_explicit_caller_bridges_clean_type_object_static_dispatch_exception_state(self):
+    def test_zero_cost_caller_handles_clean_type_object_static_dispatch_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -16531,12 +16645,13 @@ class CodegenEHTests(unittest.TestCase):
             actual_ir = ir_function(ir, "A__version")
             call_ir = ir_function(ir, "call")
             self.assertIn('define i64 @"A__version"()', actual_ir)
-            self.assertNotIn("__cy_exc_state", actual_ir)
+            self.assertNotIn("__cy_legacy_exc_state", actual_ir)
             self.assertIn('define i64 @"call"', call_ir)
-            self.assertIn("__cy_exc_state", call_ir)
-            self.assertIn("type_object_static_case", call_ir)
-            self.assertIn('invoke i64 @"A__version', call_ir)
-            self.assertIn("clean_call_exception_landing", call_ir)
+            self.assertNotIn("__cy_legacy_exc_state", call_ir)
+            self.assertIn("type_object_static_table_call", call_ir)
+            self.assertIn("type_object_static_call_fn", call_ir)
+            self.assertIn('invoke i64 %"type_object_static_call_fn"', call_ir)
+            self.assertIn("zero_try_landing", call_ir)
             self.assertIn('call i8* @"cy_begin_catch"', call_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -16591,7 +16706,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('{i64 (i8*, i64)*, i8*} %"f"', actual_ir)
             self.assertIn('to i64 ({i64 (i8*, i64)*, i8*})*', call_ir)
             self.assertIn('call i64 %"type_object_static_call_fn"({i64 (i8*, i64)*, i8*} %"function_ptr', call_ir)
-            self.assertNotIn("__cy_exc_state", call_ir)
+            self.assertNotIn("__cy_legacy_exc_state", call_ir)
             llvm.parse_assembly(ir).verify()
 
         self.assertEqual(result.returncode, 42)
@@ -16641,12 +16756,12 @@ class CodegenEHTests(unittest.TestCase):
                 call_ir,
                 r'call i64 %"type_object_static_call_fn"\(\{\{i64 \(i8\*, i64\)\*, i8\*\}\} %"[^"]+"\)',
             )
-            self.assertNotIn("__cy_exc_state", call_ir)
+            self.assertNotIn("__cy_legacy_exc_state", call_ir)
             llvm.parse_assembly(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
-    def test_type_object_static_fallback_callable_param_adapts_ref_capturing_local_function(self):
+    def test_type_object_static_callable_param_passes_ref_capturing_local_function_without_adapter(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -16686,15 +16801,15 @@ class CodegenEHTests(unittest.TestCase):
 
             call_ir = ir_function(ir, "call")
             actual_ir = ir_function(ir, "A__run")
-            self.assertNotIn("type_object_static_call_fn", call_ir)
-            self.assertIn("type_object_static_case", call_ir)
-            self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
-            self.assertIn("callable_temp_cleanup_addr", call_ir)
+            self.assertIn("type_object_static_call_fn", call_ir)
+            self.assertNotIn("type_object_static_case", call_ir)
+            self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
+            self.assertNotIn("callable_temp_cleanup_addr", call_ir)
             self.assertIn('{i64 (i8*, i64)*, i8*} %"f"', actual_ir)
-            self.assertIn('invoke i64 @"A__run', call_ir)
+            self.assertIn('invoke i64 %"type_object_static_call_fn"', call_ir)
             self.assertIn('{i64 (i8*, i64)*, i8*} %"function_ptr', call_ir)
             self.assertNotIn("legacy_call_exc_state", call_ir)
-            self.assertNotIn("__cy_exc_state", call_ir)
+            self.assertNotIn("__cy_legacy_exc_state", call_ir)
             llvm.parse_assembly(ir).verify()
 
         self.assertEqual(result.returncode, 131)
@@ -16730,7 +16845,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("list_temp_cleanup_addr", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertLess(run_ir.index('call i64 @"Box__count"'), run_ir.index('call void @"cy_list_free"'))
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -16773,7 +16888,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("call_exception_cleanup:", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -16822,9 +16937,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn("zero_try_catch_0_RuntimeError:", handled_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -16865,7 +16980,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"A__use"', run_ir)
             self.assertIn("list_temp_cleanup_addr", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -16913,7 +17028,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("call_exception_cleanup:", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -16967,9 +17082,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn("zero_try_catch_0_RuntimeError:", handled_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17012,7 +17127,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"Box__count"', run_ir)
             self.assertIn("list_temp_cleanup_addr", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17062,7 +17177,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("call_exception_cleanup:", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17118,9 +17233,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn("zero_try_catch_0_RuntimeError:", handled_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17171,7 +17286,7 @@ class CodegenEHTests(unittest.TestCase):
                 run_ir.index("variant_type_ctor_case0:")
             ]
             self.assertNotIn('call void @"cy_list_free"', merge_to_case)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17244,7 +17359,7 @@ class CodegenEHTests(unittest.TestCase):
                 r'  %"list_cleanup\d+" = load i8\*, i8\*\* %"list_temp_cleanup_addr\d+"\n'
                 r'  call void @"cy_list_free"',
             )
-            self.assertNotIn("__cy_exc_state", make_ir)
+            self.assertNotIn("__cy_legacy_exc_state", make_ir)
             self.assertNotIn("call_exc_flag", make_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17322,7 +17437,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('unwind label %"function_cleanup_landing"', make_ir)
             self.assertIn('invoke {i64, [8 x i8]} @"make"', main_ir)
             self.assertIn("zero_try_catch_0_ValueError:", main_ir)
-            self.assertNotIn("__cy_exc_state", make_ir)
+            self.assertNotIn("__cy_legacy_exc_state", make_ir)
             self.assertNotIn("call_exc_flag", make_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17373,7 +17488,7 @@ class CodegenEHTests(unittest.TestCase):
                 r'  %"list_cleanup\d+" = load i8\*, i8\*\* %"list_temp_cleanup_addr\d+"\n'
                 r'  call void @"cy_list_free"',
             )
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17423,7 +17538,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("list_temp_cleanup_addr", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17470,7 +17585,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 %"type_object_static_call_fn"', run_ir)
             self.assertIn("list_temp_cleanup_addr", run_ir)
             self.assertIn('call void @"cy_list_free"', run_ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17528,9 +17643,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn("zero_try_catch_0_RuntimeError:", handled_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17584,7 +17699,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("to void (i64*, i8*, i64, {i64 (i8*, i64)*, i8*})*", make_ir)
             self.assertIn('call void %"type_object_ctor_box_fn"', make_ir)
             self.assertIn("__cy_type_object_constructor_box_", ir)
-            self.assertNotIn("__cy_exc_state", make_ir)
+            self.assertNotIn("__cy_legacy_exc_state", make_ir)
             llvm.parse_assembly(ir).verify()
 
         self.assertEqual(result.returncode, 42)
@@ -17637,12 +17752,12 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('{{i64 (i8*, i64)*, i8*}} %"funcs"', init_ir)
             self.assertIn("to void (i64*, i8*, i64, {{i64 (i8*, i64)*, i8*}})*", make_ir)
             self.assertIn('call void %"type_object_ctor_box_fn"', make_ir)
-            self.assertNotIn("__cy_exc_state", make_ir)
+            self.assertNotIn("__cy_legacy_exc_state", make_ir)
             llvm.parse_assembly(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
-    def test_type_object_constructor_callable_param_adapts_ref_capturing_local_function(self):
+    def test_type_object_constructor_callable_param_passes_ref_capturing_local_function_without_adapter(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17685,19 +17800,19 @@ class CodegenEHTests(unittest.TestCase):
 
             main_ir = ir_function(ir, "main")
             init_ir = ir_function(ir, "Dog____init__")
-            self.assertNotIn("type_object_ctor_box_fn", main_ir)
-            self.assertIn("interface_type_ctor_case", main_ir)
-            self.assertIn("__cy_legacy_callable_clean_adapter_", ir)
-            self.assertIn("callable_temp_cleanup_addr", main_ir)
+            self.assertIn("type_object_ctor_box_fn", main_ir)
+            self.assertIn('invoke void %"type_object_ctor_box_fn"', main_ir)
+            self.assertNotIn("interface_type_ctor_case", main_ir)
+            self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
+            self.assertNotIn("callable_temp_cleanup_addr", main_ir)
             self.assertIn('{i64 (i8*, i64)*, i8*} %"f"', init_ir)
-            self.assertIn('invoke void @"Dog____init__"', main_ir)
             self.assertNotIn("legacy_call_exc_state", main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             llvm.parse_assembly(ir).verify()
 
         self.assertEqual(result.returncode, 131)
 
-    def test_explicit_caller_bridges_clean_type_object_constructor_dispatch_exception_state(self):
+    def test_zero_cost_caller_handles_clean_type_object_constructor_dispatch_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17740,13 +17855,13 @@ class CodegenEHTests(unittest.TestCase):
             ctor_ir = ir_function(ir, "Dog____init__")
             call_ir = ir_function(ir, "call")
             self.assertIn('define void @"Dog____init__"({i64}* %"self")', ctor_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertIn('define i64 @"call"', call_ir)
-            self.assertIn("__cy_exc_state", call_ir)
-            self.assertIn("interface_type_ctor_case", call_ir)
-            self.assertNotIn("type_object_ctor_box_fn", call_ir)
-            self.assertIn('invoke void @"Dog____init__"', call_ir)
-            self.assertIn("clean_call_exception_landing", call_ir)
+            self.assertNotIn("__cy_legacy_exc_state", call_ir)
+            self.assertIn("interface_type_ctor_table_call", call_ir)
+            self.assertIn("type_object_ctor_box_fn", call_ir)
+            self.assertIn('invoke void %"type_object_ctor_box_fn"', call_ir)
+            self.assertIn("zero_try_landing", call_ir)
             self.assertIn('call i8* @"cy_begin_catch"', call_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17759,7 +17874,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_zero_cost_constructor_and_assign_to_legacy_callees_use_bridge(self):
+    def test_zero_cost_constructor_and_assign_to_clean_callees_use_cleanup_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         cases = {
             "constructor": (
@@ -17842,14 +17957,16 @@ class CodegenEHTests(unittest.TestCase):
                         self.assertIn('define void @"Box____assign__"({i64}* %"self", {i64}* %"other") personality', callee_ir)
                     else:
                         self.assertIn('define void @"Box____init__"({i64}* %"self", i8* %"values") personality', callee_ir)
-                    self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', callee_ir)
-                    self.assertIn('legacy_call_exception:', callee_ir)
-                    self.assertIn('invoke void @"cy_throw"', callee_ir)
-                    self.assertNotIn('__cy_exc_state', callee_ir)
+                    self.assertIn('invoke i64 %"invoke_callable_code"', callee_ir)
+                    self.assertIn('zero_finally_cleanup:', callee_ir)
+                    self.assertIn('resume {i8*, i32}', callee_ir)
+                    self.assertNotIn('%"legacy_callable_exc_state"', callee_ir)
+                    self.assertNotIn('legacy_call_exception:', callee_ir)
+                    self.assertNotIn('__cy_legacy_exc_state', callee_ir)
                     self.assertNotIn('%"legacy_call_exc_state"', main_ir)
                     self.assertNotIn('%"legacy_call_flag', main_ir)
                     self.assertNotIn('legacy_call_exception:', main_ir)
-                    self.assertNotIn('__cy_exc_state', main_ir)
+                    self.assertNotIn('__cy_legacy_exc_state', main_ir)
                     llvm.parse_assembly(ir).verify()
 
                     linked = link_support_into_module(ir)
@@ -17860,7 +17977,7 @@ class CodegenEHTests(unittest.TestCase):
                     result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
                     self.assertEqual(result.returncode, 42)
 
-    def test_zero_cost_constructor_body_direct_legacy_helper_uses_bridge(self):
+    def test_zero_cost_constructor_body_deep_callable_storage_helper_uses_clean_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17872,7 +17989,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
+                    def helper(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         raise RuntimeError("boom")
                         return 0
 
@@ -17886,7 +18003,7 @@ class CodegenEHTests(unittest.TestCase):
 
                         def __init__(self):
                             self.item = Tracked()
-                            legacy({0: ({0: (((fail,),),)},)})
+                            helper({0: ({0: (((fail,),),)},)})
 
                     def handled() -> int64:
                         try:
@@ -17903,18 +18020,18 @@ class CodegenEHTests(unittest.TestCase):
 
             handled_ir = ir_function(ir, "handled")
             ctor_ir = ir_function(ir, "Box____init__")
-            legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            helper_ir = ir_function(ir, "helper")
+            self.assertIn('define i64 @"helper"(i8* %"values")', helper_ir)
+            self.assertNotIn('__cy_legacy_exc_state', helper_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('define void @"Box____init__"', ctor_ir)
-            self.assertIn('invoke i64 @"legacy"', ctor_ir)
+            self.assertIn('invoke i64 @"helper"', ctor_ir)
             self.assertNotIn('%"legacy_call_exc_state"', ctor_ir)
             self.assertNotIn('legacy_call_exception:', ctor_ir)
             self.assertIn('call void @"Tracked____del__"', ctor_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -17927,13 +18044,13 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 104)
 
-    def test_zero_cost_imported_source_legacy_callee_uses_bridge(self):
+    def test_zero_cost_imported_source_deep_callable_storage_callee_uses_clean_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             dep_path = os.path.join(tmpdir, "dep.cy")
             with open(dep_path, "w") as f:
                 f.write(textwrap.dedent("""
-                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
+                    def helper(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         raise RuntimeError
                         return 1
                 """).lstrip())
@@ -17941,27 +18058,27 @@ class CodegenEHTests(unittest.TestCase):
             path = os.path.join(tmpdir, "case.cy")
             with open(path, "w") as f:
                 f.write(textwrap.dedent("""
-                    from dep import legacy
+                    from dep import helper
 
                     def main() -> int64:
                         try:
-                            return legacy({})
+                            return helper({})
                         except BaseException:
                             return 42
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
-            legacy_ir = ir_function(ir, "dep__legacy")
+            helper_ir = ir_function(ir, "dep__helper")
             main_ir = ir_function(ir, "main")
-            self.assertIn('define i64 @"dep__legacy"(i8* %"values")', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            self.assertIn('define i64 @"dep__helper"(i8* %"values")', helper_ir)
+            self.assertNotIn('__cy_legacy_exc_state', helper_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
-            self.assertIn('invoke i64 @"dep__legacy"', main_ir)
+            self.assertIn('invoke i64 @"dep__helper"', main_ir)
             self.assertNotIn('%"legacy_call_exc_state"', main_ir)
             self.assertNotIn('%"legacy_call_flag', main_ir)
             self.assertNotIn('legacy_call_exception:', main_ir)
-            self.assertNotIn('__cy_exc_state', main_ir)
+            self.assertNotIn('__cy_legacy_exc_state', main_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -17973,7 +18090,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_zero_cost_new_array_element_legacy_constructor_uses_cleanup_bridge(self):
+    def test_zero_cost_new_array_element_clean_constructor_uses_cleanup_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -18011,17 +18128,19 @@ class CodegenEHTests(unittest.TestCase):
             ctor_ir = ir_function(ir, "Box____init__")
             main_ir = ir_function(ir, "main")
             self.assertIn('define void @"Box____init__"({i64}* %"self") personality', ctor_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', ctor_ir)
-            self.assertIn('legacy_call_exception:', ctor_ir)
-            self.assertIn('invoke void @"cy_throw"', ctor_ir)
-            self.assertNotIn('__cy_exc_state', ctor_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"', ctor_ir)
+            self.assertIn('zero_finally_cleanup:', ctor_ir)
+            self.assertIn('resume {i8*, i32}', ctor_ir)
+            self.assertNotIn('%"legacy_callable_exc_state"', ctor_ir)
+            self.assertNotIn('legacy_call_exception:', ctor_ir)
+            self.assertNotIn('__cy_legacy_exc_state', ctor_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke void @"Box____init__"', main_ir)
             self.assertIn('unwind label %"array_ctor_cleanup_landing', main_ir)
             self.assertIn('array_ctor_cleanup_landing:', main_ir)
             self.assertNotIn('%"legacy_call_exc_state"', main_ir)
             self.assertNotIn('legacy_call_exception:', main_ir)
-            self.assertNotIn('__cy_exc_state', main_ir)
+            self.assertNotIn('__cy_legacy_exc_state', main_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -18033,7 +18152,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_zero_cost_placement_array_element_legacy_constructor_uses_cleanup_bridge(self):
+    def test_zero_cost_placement_array_element_clean_constructor_uses_cleanup_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -18077,10 +18196,12 @@ class CodegenEHTests(unittest.TestCase):
             ctor_ir = ir_function(ir, "Box____init__")
             main_ir = ir_function(ir, "main")
             self.assertIn('define void @"Box____init__"({i64}* %"self") personality', ctor_ir)
-            self.assertIn('%"legacy_callable_exc_state" = alloca {i64, {i64, {i8*, i64}, i8*}}', ctor_ir)
-            self.assertIn('legacy_call_exception:', ctor_ir)
-            self.assertIn('invoke void @"cy_throw"', ctor_ir)
-            self.assertNotIn('__cy_exc_state', ctor_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"', ctor_ir)
+            self.assertIn('zero_finally_cleanup:', ctor_ir)
+            self.assertIn('resume {i8*, i32}', ctor_ir)
+            self.assertNotIn('%"legacy_callable_exc_state"', ctor_ir)
+            self.assertNotIn('legacy_call_exception:', ctor_ir)
+            self.assertNotIn('__cy_legacy_exc_state', ctor_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertEqual(main_ir.count('call i8* @"cy_alloc"'), 1)
             self.assertIn('invoke void @"Box____init__"', main_ir)
@@ -18089,7 +18210,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('array_ctor_cleanup_landing_1:', main_ir)
             self.assertNotIn('%"legacy_call_exc_state"', main_ir)
             self.assertNotIn('legacy_call_exception:', main_ir)
-            self.assertNotIn('__cy_exc_state', main_ir)
+            self.assertNotIn('__cy_legacy_exc_state', main_ir)
             cleanup_start = main_ir.index('array_ctor_cleanup_landing_1:')
             cleanup_end = main_ir.index('zero_try_0_catch_cleanup_landing:', cleanup_start)
             placement_cleanup_ir = main_ir[cleanup_start:cleanup_end]
@@ -18156,9 +18277,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertIn('invoke i64 @"apply"(', handled_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
@@ -18220,7 +18341,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"mark"', cleanup_ir)
             self.assertIn('call void @"cy_list_free"', cleanup_ir)
             self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', apply_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -18292,10 +18413,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertIn('invoke i64 @"apply"(', handled_ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
@@ -18360,9 +18481,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"mark"', apply_ir)
             self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"(', handled_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -18451,15 +18572,15 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('invoke i64 %"vref_fn', function_ir)
                 self.assertIn('unwind label %"zero_finally_cleanup"', function_ir)
                 self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', function_ir)
-                self.assertNotIn("__cy_exc_state", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
             self.assertIn('call i64 @"mark_list"', apply_list_ir)
             self.assertIn('call i64 @"mark_dict"', apply_dict_ir)
             self.assertIn('invoke i64 @"apply_list"(', handled_list_ir)
             self.assertIn('invoke i64 @"apply_dict"(', handled_dict_ir)
-            self.assertNotIn("__cy_exc_state", handled_list_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_list_ir)
             self.assertNotIn("call_exc_flag", handled_list_ir)
-            self.assertNotIn("__cy_exc_state", handled_dict_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_dict_ir)
             self.assertNotIn("call_exc_flag", handled_dict_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -18523,9 +18644,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertIn('invoke i64 @"apply"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
@@ -18590,7 +18711,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', apply_ir)
             self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -18678,14 +18799,14 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
 
         run_ir = ir_function(ir, "run")
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', run_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', run_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', run_ir)
         self.assertIn('bitcast i8* %"vref_fn_erased" to i64 (i8*)*', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
         impl_ir = ir_function(ir, "Impl__run")
         clean_wrapper_ir = ir_function(ir, "__cy_vref_clean_wrap_Impl_as_Base_Base__run")
         legacy_wrapper_ir = ir_function(ir, "__cy_vref_wrap_Impl_as_Base_Base__run")
-        self.assertNotIn("__cy_exc_state", impl_ir)
+        self.assertNotIn("__cy_legacy_exc_state", impl_ir)
         self.assertNotIn('%"__cy_vref_clean_wrap_Impl_as_Base_Base__run_exc_state"', clean_wrapper_ir)
         self.assertIn('call i64 @"Impl__run', clean_wrapper_ir)
         self.assertNotIn("landingpad", clean_wrapper_ir)
@@ -18734,7 +18855,7 @@ class CodegenEHTests(unittest.TestCase):
 
         handled_ir = ir_function(ir, "handled")
         self.assertIn('define i64 @"handled"({i64}* %"x") personality', handled_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', handled_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', handled_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', handled_ir)
         self.assertIn('invoke i64 %"vref_fn', handled_ir)
         self.assertIn('unwind label %"zero_try_landing"', handled_ir)
@@ -18742,8 +18863,8 @@ class CodegenEHTests(unittest.TestCase):
         fail_ir = ir_function(ir, "Impl__fail")
         clean_wrapper_ir = ir_function(ir, "__cy_vref_clean_wrap_Impl_as_Base_Base__fail")
         legacy_wrapper_ir = ir_function(ir, "__cy_vref_wrap_Impl_as_Base_Base__fail")
-        self.assertNotIn('__cy_exc_state', fail_ir)
-        self.assertNotIn('__cy_exc_state', clean_wrapper_ir)
+        self.assertNotIn('__cy_legacy_exc_state', fail_ir)
+        self.assertNotIn('__cy_legacy_exc_state', clean_wrapper_ir)
         self.assertNotIn('call_exc_flag', clean_wrapper_ir)
         self.assertNotIn('call void @"cy_throw"', clean_wrapper_ir)
         self.assertIn('call i64 @"Impl__fail', clean_wrapper_ir)
@@ -18800,7 +18921,7 @@ class CodegenEHTests(unittest.TestCase):
             end = len(ir)
         dyn_ir = ir[start:end]
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
@@ -18852,14 +18973,14 @@ class CodegenEHTests(unittest.TestCase):
         seed_ir = ir_function(ir, "seed")
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
         self.assertIn('define i64 @"seed"()', seed_ir)
-        self.assertNotIn("__cy_exc_state", seed_ir)
+        self.assertNotIn("__cy_legacy_exc_state", seed_ir)
         self.assertIn('invoke i64 @"seed"()', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('bitcast i8* %"vref_fn_erased" to i64 (i8*, i64)*', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -18914,7 +19035,7 @@ class CodegenEHTests(unittest.TestCase):
         apply_ir = ir_function(ir, "apply")
         handled_ir = ir_function(ir, "handled")
         self.assertIn('define i64 @"apply"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', apply_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', apply_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', apply_ir)
         self.assertIn('invoke i64 %"vref_fn', apply_ir)
         self.assertIn('unwind label %"function_cleanup_landing"', apply_ir)
@@ -18923,7 +19044,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
         self.assertIn('invoke i64 @"apply"(', handled_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
-        self.assertNotIn('__cy_exc_state', handled_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handled_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -18995,13 +19116,13 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('function_cleanup_landing:', function_ir)
             self.assertIn('call void @"cy_list_free"', function_ir)
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', function_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_list"(', handled_list_ir)
         self.assertIn('invoke i64 @"apply_dict"(', handled_dict_ir)
-        self.assertNotIn('__cy_exc_state', handled_list_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handled_list_ir)
         self.assertNotIn('call_exc_flag', handled_list_ir)
-        self.assertNotIn('__cy_exc_state', handled_dict_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handled_dict_ir)
         self.assertNotIn('call_exc_flag', handled_dict_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 68)
@@ -19076,13 +19197,13 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', function_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_list"(', handled_list_ir)
         self.assertIn('invoke i64 @"apply_dict"(', handled_dict_ir)
-        self.assertNotIn('__cy_exc_state', handled_list_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handled_list_ir)
         self.assertNotIn('call_exc_flag', handled_list_ir)
-        self.assertNotIn('__cy_exc_state', handled_dict_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handled_dict_ir)
         self.assertNotIn('call_exc_flag', handled_dict_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 68)
@@ -19156,7 +19277,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('function_cleanup_landing:', apply_seed_ir)
         self.assertIn('call void @"cy_list_free"', apply_seed_ir)
         self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_seed_ir)
-        self.assertNotIn('__cy_exc_state', apply_seed_ir)
+        self.assertNotIn('__cy_legacy_exc_state', apply_seed_ir)
         self.assertNotIn('call_exc_flag', apply_seed_ir)
         self.assertIn('define i64 @"apply_method"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', apply_method_ir)
         self.assertIn('call i64 @"seed_ok"()', apply_method_ir)
@@ -19166,7 +19287,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('function_cleanup_landing:', apply_method_ir)
         self.assertIn('call void @"cy_list_free"', apply_method_ir)
         self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_method_ir)
-        self.assertNotIn('__cy_exc_state', apply_method_ir)
+        self.assertNotIn('__cy_legacy_exc_state', apply_method_ir)
         self.assertNotIn('call_exc_flag', apply_method_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -19219,7 +19340,7 @@ class CodegenEHTests(unittest.TestCase):
         cleanup_ir = dyn_ir[cleanup_start:cleanup_end]
         self.assertIn('call void @"cy_list_free"', cleanup_ir)
         self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
-        self.assertNotIn('__cy_exc_state', dyn_ir)
+        self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -19282,7 +19403,7 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
             self.assertIn('call void @"cy_list_free"', cleanup_ir)
             self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -19352,7 +19473,7 @@ class CodegenEHTests(unittest.TestCase):
             normal_ir = function_ir[normal_start:normal_end]
             self.assertIn('call void @"cy_dict_free"', normal_ir)
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -19426,7 +19547,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', normal_ir)
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -19490,8 +19611,8 @@ class CodegenEHTests(unittest.TestCase):
         make_dict_ir = ir_function(ir, "make_dict")
         self.assertIn('define i8* @"make_list"({i64}* %"p")', make_list_ir)
         self.assertIn('define i8* @"make_dict"({i64}* %"p")', make_dict_ir)
-        self.assertNotIn('__cy_exc_state', make_list_ir)
-        self.assertNotIn('__cy_exc_state', make_dict_ir)
+        self.assertNotIn('__cy_legacy_exc_state', make_list_ir)
+        self.assertNotIn('__cy_legacy_exc_state', make_dict_ir)
         self.assertIn('define internal void @"__cy_list_dtor_', ir)
         for function_ir in (list_ir, dict_ir):
             self.assertIn("personality", function_ir)
@@ -19516,7 +19637,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', normal_ir)
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertGreaterEqual(list_ir.count('call void @"cy_list_free"'), 2)
         self.assertGreaterEqual(dict_ir.count('call void @"cy_dict_free"'), 2)
@@ -19594,8 +19715,8 @@ class CodegenEHTests(unittest.TestCase):
         make_dict_ir = ir_function(ir, "make_dict")
         self.assertIn('define i8* @"make_list"({i64}* %"p")', make_list_ir)
         self.assertIn('define i8* @"make_dict"({i64}* %"p")', make_dict_ir)
-        self.assertNotIn('__cy_exc_state', make_list_ir)
-        self.assertNotIn('__cy_exc_state', make_dict_ir)
+        self.assertNotIn('__cy_legacy_exc_state', make_list_ir)
+        self.assertNotIn('__cy_legacy_exc_state', make_dict_ir)
         self.assertIn('define internal void @"__cy_list_dtor_', ir)
         for function_ir in (list_ir, dict_ir):
             self.assertIn("personality", function_ir)
@@ -19614,7 +19735,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_list"', handled_list_ir)
         self.assertIn('invoke i64 @"apply_dict"', handled_dict_ir)
@@ -19688,8 +19809,8 @@ class CodegenEHTests(unittest.TestCase):
         get_dict_ir = ir_function(ir, "Holder__get_dict_items")
         self.assertIn('define i8* @"Holder__get_list_items"', get_list_ir)
         self.assertIn('define i8* @"Holder__get_dict_items"', get_dict_ir)
-        self.assertNotIn('__cy_exc_state', get_list_ir)
-        self.assertNotIn('__cy_exc_state', get_dict_ir)
+        self.assertNotIn('__cy_legacy_exc_state', get_list_ir)
+        self.assertNotIn('__cy_legacy_exc_state', get_dict_ir)
         self.assertIn('define internal void @"__cy_list_dtor_', ir)
         self.assertIn('invoke i8* @"Holder__get_list_items"', list_ir)
         self.assertIn('invoke i8* @"Holder__get_dict_items"', dict_ir)
@@ -19716,7 +19837,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', normal_ir)
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertGreaterEqual(list_ir.count('call void @"cy_list_free"'), 2)
         self.assertGreaterEqual(dict_ir.count('call void @"cy_dict_free"'), 2)
@@ -19800,8 +19921,8 @@ class CodegenEHTests(unittest.TestCase):
         get_dict_ir = ir_function(ir, "Holder__get_dict_items")
         self.assertIn('define i8* @"Holder__get_list_items"', get_list_ir)
         self.assertIn('define i8* @"Holder__get_dict_items"', get_dict_ir)
-        self.assertNotIn('__cy_exc_state', get_list_ir)
-        self.assertNotIn('__cy_exc_state', get_dict_ir)
+        self.assertNotIn('__cy_legacy_exc_state', get_list_ir)
+        self.assertNotIn('__cy_legacy_exc_state', get_dict_ir)
         self.assertIn('define internal void @"__cy_list_dtor_', ir)
         for function_ir in (list_ir, dict_ir):
             self.assertIn("personality", function_ir)
@@ -19820,7 +19941,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_list"', handled_list_ir)
         self.assertIn('invoke i64 @"apply_dict"', handled_dict_ir)
@@ -19900,7 +20021,7 @@ class CodegenEHTests(unittest.TestCase):
         list_ir = ir_function(ir, "dyn_list")
         dict_ir = ir_function(ir, "dyn_dict")
         pick_ir = ir_function(ir, "pick")
-        self.assertNotIn("__cy_exc_state", pick_ir)
+        self.assertNotIn("__cy_legacy_exc_state", pick_ir)
         for function_ir in (list_ir, dict_ir):
             self.assertIn("personality", function_ir)
             self.assertIn('invoke i64 @"pick"', function_ir)
@@ -19908,7 +20029,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"vref_fn', function_ir)
             self.assertIn('zero_try_catch_0_ValueError:', function_ir)
             self.assertIn('call void @"cy_list_free"', function_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('call void @"cy_dict_free"', dict_ir)
         llvm.parse_assembly(ir).verify()
@@ -20005,7 +20126,7 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
             self.assertIn('call void @"cy_list_free"', cleanup_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('call void @"cy_dict_free"', dict_ir)
         self.assertIn('invoke i64 @"apply_list"', handled_list_ir)
@@ -20086,7 +20207,7 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
             self.assertIn('call void @"cy_list_free"', cleanup_ir)
             self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('call void @"cy_dict_free"', dict_ir)
         llvm.parse_assembly(ir).verify()
@@ -20174,7 +20295,7 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
             self.assertIn('call void @"cy_list_free"', cleanup_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('call void @"cy_dict_free"', dict_ir)
         self.assertIn('invoke i64 @"apply_list"', handled_list_ir)
@@ -20229,7 +20350,7 @@ class CodegenEHTests(unittest.TestCase):
             normal_start = function_ir.index('invoke_normal:')
             normal_ir = function_ir[normal_start:]
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 5)
@@ -20273,7 +20394,7 @@ class CodegenEHTests(unittest.TestCase):
         normal_start = dyn_ir.index('invoke_normal:')
         normal_ir = dyn_ir[normal_start:]
         self.assertIn('call void @"cy_list_free"', normal_ir)
-        self.assertNotIn('__cy_exc_state', dyn_ir)
+        self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 2)
@@ -20331,7 +20452,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_list_free"', cleanup_ir)
         self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('__cy_exc_state', dyn_ir)
+        self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -20396,7 +20517,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_list_free"', cleanup_ir)
         self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('__cy_exc_state', dyn_ir)
+        self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -20487,7 +20608,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', normal_ir)
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -20582,13 +20703,13 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_call_result"(', handled_call_ir)
         self.assertIn('invoke i64 @"apply_method_result"(', handled_method_ir)
-        self.assertNotIn('__cy_exc_state', handled_call_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handled_call_ir)
         self.assertNotIn('call_exc_flag', handled_call_ir)
-        self.assertNotIn('__cy_exc_state', handled_method_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handled_method_ir)
         self.assertNotIn('call_exc_flag', handled_method_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -20647,7 +20768,7 @@ class CodegenEHTests(unittest.TestCase):
         normal_ir = dyn_ir[normal_start:normal_end]
         self.assertIn('call void @"cy_dict_free"', normal_ir)
         self.assertIn('call void @"cy_list_free"', normal_ir)
-        self.assertNotIn('__cy_exc_state', dyn_ir)
+        self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -20707,7 +20828,7 @@ class CodegenEHTests(unittest.TestCase):
         normal_start = dyn_ir.index('invoke_normal:')
         normal_ir = dyn_ir[normal_start:]
         self.assertIn('call void @"__cy_list_dtor_', normal_ir)
-        self.assertNotIn('__cy_exc_state', dyn_ir)
+        self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -20766,7 +20887,7 @@ class CodegenEHTests(unittest.TestCase):
         normal_start = dyn_ir.index('invoke_normal:')
         normal_ir = dyn_ir[normal_start:]
         self.assertIn('call void @"__cy_list_dtor_', normal_ir)
-        self.assertNotIn('__cy_exc_state', dyn_ir)
+        self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -20826,7 +20947,7 @@ class CodegenEHTests(unittest.TestCase):
         normal_start = dyn_ir.index('invoke_normal:')
         normal_ir = dyn_ir[normal_start:]
         self.assertIn('call void @"__cy_tuple_dtor_', normal_ir)
-        self.assertNotIn('__cy_exc_state', dyn_ir)
+        self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -20883,7 +21004,7 @@ class CodegenEHTests(unittest.TestCase):
         normal_start = dyn_ir.index('invoke_normal:')
         normal_ir = dyn_ir[normal_start:]
         self.assertIn('call void @"__cy_tuple_dtor_', normal_ir)
-        self.assertNotIn('__cy_exc_state', dyn_ir)
+        self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -20963,7 +21084,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_set_free"', tuple_dtor_ir)
         self.assertNotIn('cy_set_elem_ref', tuple_dtor_ir)
         self.assertIn('invoke void @"cy_rethrow"', dyn_ir)
-        self.assertNotIn('__cy_exc_state', dyn_ir)
+        self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 49)
@@ -21031,7 +21152,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_set_free"', dyn_ir)
         self.assertIn('invoke void @"cy_rethrow"', dyn_ir)
         self.assertNotIn('call i8* @"cy_set_elem_ref"', dyn_ir)
-        self.assertNotIn('__cy_exc_state', dyn_ir)
+        self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 49)
@@ -21089,7 +21210,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -21147,7 +21268,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -21199,7 +21320,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -21247,7 +21368,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -21295,7 +21416,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -21369,7 +21490,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', normal_ir)
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -21449,7 +21570,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_ref"', handled_ref_ir)
         self.assertIn('invoke i64 @"apply_cref"', handled_cref_ir)
@@ -21530,7 +21651,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', normal_ir)
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -21613,7 +21734,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_ref"', handled_ref_ir)
         self.assertIn('invoke i64 @"apply_cref"', handled_cref_ir)
@@ -21666,7 +21787,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -21717,7 +21838,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -21791,7 +21912,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', normal_ir)
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn("tuple_dyn_case0:", dynamic_ir)
         self.assertIn("tuple_dyn_case1:", dynamic_ir)
@@ -21873,7 +21994,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn("tuple_dyn_case0:", dynamic_ir)
         self.assertIn("tuple_dyn_case1:", dynamic_ir)
@@ -21926,7 +22047,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -21974,7 +22095,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22022,13 +22143,13 @@ class CodegenEHTests(unittest.TestCase):
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i8* @"make_items"({i64}* %"p")', make_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', make_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', make_ir)
         self.assertIn('define i64 @"dyn_slot"({i64}* %"p", i64 %"idx") personality', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22077,7 +22198,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22125,7 +22246,7 @@ class CodegenEHTests(unittest.TestCase):
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i8* @"make_items"({i64}* %"p")', make_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', make_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', make_ir)
         self.assertIn('define i64 @"dyn_slot"({i64}* %"p", i64 %"idx") personality', dyn_ir)
         self.assertIn('tuple_dyn_case0:', dyn_ir)
         self.assertIn('tuple_dyn_case1:', dyn_ir)
@@ -22133,7 +22254,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22180,7 +22301,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22229,7 +22350,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22277,7 +22398,7 @@ class CodegenEHTests(unittest.TestCase):
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i8* @"make_items"({i64}* %"p")', make_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', make_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', make_ir)
         self.assertIn('define i64 @"dyn_slot"({i64}* %"p", i64 %"key", i64 %"idx") personality', dyn_ir)
         self.assertIn('tuple_dyn_case0:', dyn_ir)
         self.assertIn('tuple_dyn_case1:', dyn_ir)
@@ -22285,7 +22406,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22333,13 +22454,13 @@ class CodegenEHTests(unittest.TestCase):
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i8* @"make_items"({i64}* %"p")', make_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', make_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', make_ir)
         self.assertIn('define i64 @"dyn_slot"({i64}* %"p", i64 %"key") personality', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22387,7 +22508,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22437,7 +22558,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22486,7 +22607,7 @@ class CodegenEHTests(unittest.TestCase):
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i8* @"make_items"({i64}* %"p")', make_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', make_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', make_ir)
         self.assertIn('define i64 @"dyn_loop"({i64}* %"p", i64 %"idx") personality', dyn_ir)
         self.assertIn('tuple_dyn_case0:', dyn_ir)
         self.assertIn('tuple_dyn_case1:', dyn_ir)
@@ -22494,7 +22615,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22542,7 +22663,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22592,7 +22713,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22640,7 +22761,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22690,7 +22811,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22738,7 +22859,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22788,7 +22909,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22837,7 +22958,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22888,7 +23009,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22937,7 +23058,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -22988,7 +23109,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -23037,7 +23158,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -23088,7 +23209,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -23138,7 +23259,7 @@ class CodegenEHTests(unittest.TestCase):
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i8* @"make_items"({i64}* %"p")', make_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', make_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', make_ir)
         self.assertIn('define i64 @"dyn_loop"({i64}* %"p", i64 %"idx") personality', dyn_ir)
         self.assertIn('tuple_dyn_case0:', dyn_ir)
         self.assertIn('tuple_dyn_case1:', dyn_ir)
@@ -23146,7 +23267,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -23194,7 +23315,7 @@ class CodegenEHTests(unittest.TestCase):
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define {{i8*, {i8**, i8**, i64, i64}*}, {i8*, {i8**, i8**, i64, i64}*}} @"make_items"({i64}* %"p")', make_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', make_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', make_ir)
         self.assertIn('define i64 @"dyn_slot"({i64}* %"p", i64 %"idx") personality', dyn_ir)
         self.assertIn('tuple_dyn_case0:', dyn_ir)
         self.assertIn('tuple_dyn_case1:', dyn_ir)
@@ -23202,7 +23323,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -23254,7 +23375,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -23305,7 +23426,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -23360,12 +23481,12 @@ class CodegenEHTests(unittest.TestCase):
         get_items_ir = ir_function(ir, "Box__get_items")
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define {{i8*, {i8**, i8**, i64, i64}*}, {i8*, {i8**, i8**, i64, i64}*}} @"Box__get_items"', get_items_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', get_items_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', get_items_ir)
         self.assertIn('define i64 @"dyn_slot"', dyn_ir)
         self.assertIn("personality", dyn_ir)
         self.assertIn("tuple_dyn_case0:", dyn_ir)
         self.assertIn("tuple_dyn_case1:", dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
@@ -23464,7 +23585,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', normal_ir)
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -23564,7 +23685,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_call_result"', handled_call_ir)
         self.assertIn('invoke i64 @"apply_method_result"', handled_method_ir)
@@ -23601,7 +23722,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"dyn_slot"({{i8*, {i8**, i8**, i64, i64}*}}* %"x") personality', dyn_ir)
         self.assertIn('invoke void @"cy_throw"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError', dyn_ir)
-        self.assertNotIn("__cy_exc_state", dyn_ir)
+        self.assertNotIn("__cy_legacy_exc_state", dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
         llvm.parse_assembly(ir).verify()
 
@@ -23633,7 +23754,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"dyn_slot"({{i8*, {i8**, i8**, i64, i64}*}}* %"x") personality', dyn_ir)
         self.assertIn('invoke void @"cy_throw"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError', dyn_ir)
-        self.assertNotIn("__cy_exc_state", dyn_ir)
+        self.assertNotIn("__cy_legacy_exc_state", dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
         llvm.parse_assembly(ir).verify()
 
@@ -23657,12 +23778,515 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
         keep_ir = ir_function(ir, "keep")
-        self.assertIn('define i64 @"keep"({i64 (i8*, i64, {i64, {i64, {i8*, i64}, i8*}}*)*, i8*}* %"slot") personality', keep_ir)
+        self.assertIn('define i64 @"keep"({i64 (i8*, i64)*, i8*}* %"slot") personality', keep_ir)
         self.assertIn('invoke void @"cy_throw"', keep_ir)
         self.assertIn('zero_try_catch_0_ValueError', keep_ir)
-        self.assertNotIn("__cy_exc_state", keep_ir)
+        self.assertNotIn("__cy_legacy_exc_state", keep_ir)
         self.assertNotIn("call_exc_flag", keep_ir)
         llvm.parse_assembly(ir).verify()
+
+    def test_ref_callable_deref_call_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def read_slot(slot: ref[callable[[int64], int64]]) -> int64:
+                        f = slot()
+                        return f(41)
+
+                    def main() -> int64:
+                        f: callable[[int64], int64] = inc
+                        return read_slot(ref(f))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        read_ir = ir_function(ir, "read_slot")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"read_slot"({i64 (i8*, i64)*, i8*}* %"slot") personality', read_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 41)', read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
+        self.assertNotIn("call_exc_flag", read_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_ref_cref_tuple_callable_deref_call_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def read_ref(slot: ref[tuple[callable[[int64], int64]]]) -> int64:
+                        funcs = slot()
+                        f = funcs[0]
+                        return f(20)
+
+                    def read_cref(slot: cref[tuple[callable[[int64], int64]]]) -> int64:
+                        return slot()[0](21)
+
+                    def main() -> int64:
+                        funcs: tuple[callable[[int64], int64]] = (inc,)
+                        return read_ref(ref(funcs)) + read_cref(cref(funcs))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        read_ref_ir = ir_function(ir, "read_ref")
+        read_cref_ir = ir_function(ir, "read_cref")
+        main_ir = ir_function(ir, "main")
+        clean_tuple_ref = '{{i64 (i8*, i64)*, i8*}}*'
+        self.assertIn(f'define i64 @"read_ref"({clean_tuple_ref} %"slot") personality', read_ref_ir)
+        self.assertIn(f'define i64 @"read_cref"({clean_tuple_ref} %"slot")', read_cref_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 20)', read_ref_ir)
+        self.assertIn('call i64 %"callable_code"(i8* %"callable_env", i64 21)', read_cref_ir)
+        for function_ir in (read_ref_ir, read_cref_ir):
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
+            self.assertNotIn("call_exc_flag", function_ir)
+            self.assertNotIn("legacy_call_exc_state", function_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 43)
+
+    def test_tuple_ref_cref_callable_element_deref_call_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def read_ref(slots: tuple[ref[callable[[int64], int64]]]) -> int64:
+                        return slots[0]()(20)
+
+                    def read_cref(slots: tuple[cref[callable[[int64], int64]]]) -> int64:
+                        f = slots[0]()
+                        return f(21)
+
+                    def main() -> int64:
+                        f: callable[[int64], int64] = inc
+                        refs: tuple[ref[callable[[int64], int64]]] = (ref(f),)
+                        crefs: tuple[cref[callable[[int64], int64]]] = (cref(f),)
+                        return read_ref(refs) + read_cref(crefs)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        read_ref_ir = ir_function(ir, "read_ref")
+        read_cref_ir = ir_function(ir, "read_cref")
+        main_ir = ir_function(ir, "main")
+        clean_ref_tuple = '{{i64 (i8*, i64)*, i8*}*}'
+        self.assertIn(f'define i64 @"read_ref"({clean_ref_tuple} %"slots")', read_ref_ir)
+        self.assertIn(f'define i64 @"read_cref"({clean_ref_tuple} %"slots")', read_cref_ir)
+        self.assertIn('call i64 %"callable_code"(i8* %"callable_env", i64 20)', read_ref_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 21)', read_cref_ir)
+        for function_ir in (read_ref_ir, read_cref_ir, main_ir):
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
+            self.assertNotIn("call_exc_flag", function_ir)
+            self.assertNotIn("legacy_call_exc_state", function_ir)
+            self.assertNotIn("legacy_callable_exc_state", function_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 43)
+
+    def test_list_dict_ref_cref_callable_element_deref_call_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def read_list(slots: list[ref[callable[[int64], int64]]]) -> int64:
+                        return slots[0]()(20)
+
+                    def read_dict(slots: dict[int64, cref[callable[[int64], int64]]]) -> int64:
+                        f = slots[1]()
+                        return f(21)
+
+                    def main() -> int64:
+                        f: callable[[int64], int64] = inc
+                        refs: list[ref[callable[[int64], int64]]] = [ref(f)]
+                        crefs: dict[int64, cref[callable[[int64], int64]]] = {1: cref(f)}
+                        return read_list(refs) + read_dict(crefs)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        read_list_ir = ir_function(ir, "read_list")
+        read_dict_ir = ir_function(ir, "read_dict")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 20)', read_list_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 21)', read_dict_ir)
+        for function_ir in (read_list_ir, read_dict_ir, main_ir):
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
+            self.assertNotIn("call_exc_flag", function_ir)
+            self.assertNotIn("legacy_call_exc_state", function_ir)
+            self.assertNotIn("legacy_callable_exc_state", function_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 43)
+
+    def test_nested_list_dict_ref_cref_callable_element_deref_call_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def read_list(slots: list[list[ref[callable[[int64], int64]]]]) -> int64:
+                        return slots[0][0]()(20)
+
+                    def read_dict(slots: dict[int64, list[cref[callable[[int64], int64]]]]) -> int64:
+                        return slots[1][0]()(21)
+
+                    def main() -> int64:
+                        f: callable[[int64], int64] = inc
+                        refs: list[list[ref[callable[[int64], int64]]]] = [[ref(f)]]
+                        crefs: dict[int64, list[cref[callable[[int64], int64]]]] = {1: [cref(f)]}
+                        return read_list(refs) + read_dict(crefs)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        read_list_ir = ir_function(ir, "read_list")
+        read_dict_ir = ir_function(ir, "read_dict")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 20)', read_list_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 21)', read_dict_ir)
+        for function_ir in (read_list_ir, read_dict_ir, main_ir):
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
+            self.assertNotIn("call_exc_flag", function_ir)
+            self.assertNotIn("legacy_call_exc_state", function_ir)
+            self.assertNotIn("legacy_callable_exc_state", function_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 43)
+
+    def test_variant_callable_match_binding_call_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError("boom")
+                        return x
+
+                    def run(value: variant[callable[[int64], int64], int64]) -> int64:
+                        match value:
+                            case callable[[int64], int64] as f:
+                                return f(5)
+                            case int64 as n:
+                                return n
+                        return 0
+
+                    def main() -> int64:
+                        value: variant[callable[[int64], int64], int64] = fail
+                        try:
+                            return run(value)
+                        except RuntimeError:
+                            return 42
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        run_ir = ir_function(ir, "run")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"run"({i64, [16 x i8]} %"value") personality', run_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 5)', run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
+        self.assertNotIn("call_exc_flag", run_ir)
+        self.assertNotIn("legacy_call_exc_state", run_ir)
+        self.assertNotIn("legacy_callable_exc_state", run_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_returned_ref_callable_storage_preserves_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def identity_callable(slot: ref[callable[[int64], int64]]) -> ref[callable[[int64], int64]]:
+                        return slot
+
+                    def identity_tuple(slot: ref[tuple[callable[[int64], int64]]]) -> ref[tuple[callable[[int64], int64]]]:
+                        return slot
+
+                    def read_callable(slot: ref[callable[[int64], int64]]) -> int64:
+                        f = identity_callable(slot)()
+                        return f(20)
+
+                    def read_tuple(slot: ref[tuple[callable[[int64], int64]]]) -> int64:
+                        funcs = identity_tuple(slot)()
+                        return funcs[0](21)
+
+                    def main() -> int64:
+                        f: callable[[int64], int64] = inc
+                        funcs: tuple[callable[[int64], int64]] = (inc,)
+                        return read_callable(ref(f)) + read_tuple(ref(funcs))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        identity_callable_ir = ir_function(ir, "identity_callable")
+        identity_tuple_ir = ir_function(ir, "identity_tuple")
+        read_callable_ir = ir_function(ir, "read_callable")
+        read_tuple_ir = ir_function(ir, "read_tuple")
+        self.assertIn('define {i64 (i8*, i64)*, i8*}* @"identity_callable"({i64 (i8*, i64)*, i8*}* %"slot")', identity_callable_ir)
+        self.assertIn('define {{i64 (i8*, i64)*, i8*}}* @"identity_tuple"({{i64 (i8*, i64)*, i8*}}* %"slot")', identity_tuple_ir)
+        self.assertIn('call {i64 (i8*, i64)*, i8*}* @"identity_callable"({i64 (i8*, i64)*, i8*}* %"slot")', read_callable_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 20)', read_callable_ir)
+        self.assertIn('call {{i64 (i8*, i64)*, i8*}}* @"identity_tuple"({{i64 (i8*, i64)*, i8*}}* %"slot")', read_tuple_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 21)', read_tuple_ir)
+        for function_ir in (identity_callable_ir, identity_tuple_ir, read_callable_ir, read_tuple_ir):
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
+            self.assertNotIn("call_exc_flag", function_ir)
+            self.assertNotIn("legacy_call_exc_state", function_ir)
+            self.assertNotIn("legacy_callable_exc_state", function_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 43)
+
+    def test_zero_cost_catch_body_ref_callable_deref_call_unwinds_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError("new")
+                        return x
+
+                    def inner(slot: ref[callable[[int64], int64]]) -> int64:
+                        try:
+                            raise ValueError("old")
+                        except ValueError:
+                            return slot()(1)
+                        return 0
+
+                    def main() -> int64:
+                        f: callable[[int64], int64] = fail
+                        try:
+                            return inner(ref(f))
+                        except BaseException:
+                            return 42
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        inner_ir = ir_function(ir, "inner")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"inner"({i64 (i8*, i64)*, i8*}* %"slot") personality', inner_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', inner_ir)
+        self.assertIn("zero_try_catch_0_ValueError", inner_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_cref_callable_deref_call_unwinds_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError("new")
+                        return x
+
+                    def inner(slot: cref[callable[[int64], int64]]) -> int64:
+                        try:
+                            raise ValueError("old")
+                        except ValueError:
+                            return slot()(1)
+                        return 0
+
+                    def main() -> int64:
+                        f: callable[[int64], int64] = fail
+                        try:
+                            return inner(cref(f))
+                        except BaseException:
+                            return 42
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        inner_ir = ir_function(ir, "inner")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"inner"({i64 (i8*, i64)*, i8*}* %"slot") personality', inner_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', inner_ir)
+        self.assertIn("zero_try_catch_0_ValueError", inner_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_finally_ref_callable_deref_call_runs_finally_then_unwinds(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    marker: int64 = 0
+
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError("new")
+                        return x
+
+                    def inner(slot: ref[callable[[int64], int64]]) -> int64:
+                        try:
+                            return slot()(1)
+                        finally:
+                            global marker
+                            marker = marker + 1
+                        return 0
+
+                    def main() -> int64:
+                        f: callable[[int64], int64] = fail
+                        try:
+                            return inner(ref(f))
+                        except RuntimeError:
+                            return marker + 41
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        inner_ir = ir_function(ir, "inner")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"inner"({i64 (i8*, i64)*, i8*}* %"slot") personality', inner_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', inner_ir)
+        self.assertIn("zero_finally_cleanup:", inner_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_finally_cref_callable_deref_call_runs_finally_then_unwinds(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    marker: int64 = 0
+
+                    def fail(x: int64) -> int64:
+                        raise RuntimeError("new")
+                        return x
+
+                    def inner(slot: cref[callable[[int64], int64]]) -> int64:
+                        try:
+                            return slot()(1)
+                        finally:
+                            global marker
+                            marker = marker + 1
+                        return 0
+
+                    def main() -> int64:
+                        f: callable[[int64], int64] = fail
+                        try:
+                            return inner(cref(f))
+                        except RuntimeError:
+                            return marker + 41
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        inner_ir = ir_function(ir, "inner")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('define i64 @"inner"({i64 (i8*, i64)*, i8*}* %"slot") personality', inner_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', inner_ir)
+        self.assertIn("zero_finally_cleanup:", inner_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_owned_runtime_containers_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -23721,11 +24345,15 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('personality i32 (i32, i32, i64, i8*, i8*)* @"__cy_personality_v0"', func_ir)
             self.assertIn(f'call i64 @"{len_symbol}"', func_ir)
             self.assertIn(f'call void @"{free_symbol}"', func_ir)
+            catch_ir = func_ir[
+                func_ir.index("zero_try_catch_0_ValueError:"):
+                func_ir.index("zero_try_0_catch_cleanup_landing:")
+            ]
             self.assertLess(
-                func_ir.index(f'call i64 @"{len_symbol}"'),
-                func_ir.index(f'call void @"{free_symbol}"'),
+                catch_ir.index(f'call i64 @"{len_symbol}"'),
+                catch_ir.index(f'call void @"{free_symbol}"'),
             )
-            self.assertNotIn('__cy_exc_state', func_ir)
+            self.assertNotIn('__cy_legacy_exc_state', func_ir)
             self.assertNotIn('call_exc_flag', func_ir)
             self.assertEqual(result.returncode, expected_exit_code, result.stderr)
 
@@ -23764,7 +24392,7 @@ class CodegenEHTests(unittest.TestCase):
         read_ir = ir[start:end]
         self.assertIn('define i64 @"read"({i64}* %"x") personality', read_ir)
         self.assertIn('invoke void @"cy_throw"', read_ir)
-        self.assertNotIn("__cy_exc_state", read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
 
     def test_try_function_with_cref_to_destructible_class_uses_zero_cost_signature(self):
@@ -23799,11 +24427,11 @@ class CodegenEHTests(unittest.TestCase):
         read_ir = ir_function(ir, "read")
         self.assertIn('define i64 @"read"({i64}* %"x") personality', read_ir)
         self.assertIn('invoke i64 @"Box__get"', read_ir)
-        self.assertNotIn("__cy_exc_state", read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
         get_ir = ir_function(ir, "Box__get")
         self.assertIn('define i64 @"Box__get"({i64}* %"self")', get_ir)
-        self.assertNotIn("__cy_exc_state", get_ir)
+        self.assertNotIn("__cy_legacy_exc_state", get_ir)
         self.assertNotIn("call_exc_flag", get_ir)
 
     def test_try_function_with_staticmethod_call_uses_zero_cost_signature(self):
@@ -23830,11 +24458,11 @@ class CodegenEHTests(unittest.TestCase):
         read_ir = ir_function(ir, "read")
         self.assertIn('define i64 @"read"(i64 %"value") personality', read_ir)
         self.assertIn('invoke i64 @"Math__inc"', read_ir)
-        self.assertNotIn("__cy_exc_state", read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
         inc_ir = ir_function(ir, "Math__inc")
         self.assertIn('define i64 @"Math__inc"(i64 %"value")', inc_ir)
-        self.assertNotIn("__cy_exc_state", inc_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inc_ir)
         self.assertNotIn("call_exc_flag", inc_ir)
 
     def test_try_function_with_inherited_class_staticmethod_uses_zero_cost_signature(self):
@@ -23867,11 +24495,11 @@ class CodegenEHTests(unittest.TestCase):
         read_ir = ir_function(ir, "read")
         self.assertIn('define i64 @"read"(i64 %"value") personality', read_ir)
         self.assertIn('invoke i64 @"Child__inc"', read_ir)
-        self.assertNotIn("__cy_exc_state", read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
         inc_ir = ir_function(ir, "Child__inc")
         self.assertIn('define i64 @"Child__inc"(i64 %"value")', inc_ir)
-        self.assertNotIn("__cy_exc_state", inc_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inc_ir)
         self.assertNotIn("call_exc_flag", inc_ir)
 
     def test_try_function_with_inherited_class_receiver_method_uses_zero_cost_signature(self):
@@ -23903,11 +24531,11 @@ class CodegenEHTests(unittest.TestCase):
         run_ir = ir_function(ir, "run")
         self.assertIn('define i64 @"run"({i64}* %"child") personality', run_ir)
         self.assertIn('invoke i64 @"Child__read"', run_ir)
-        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         read_ir = ir_function(ir, "Child__read")
         self.assertIn('define i64 @"Child__read"({i64}* %"self")', read_ir)
-        self.assertNotIn("__cy_exc_state", read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
 
     def test_try_function_with_protocol_impl_staticmethod_uses_zero_cost_signature(self):
@@ -23944,11 +24572,11 @@ class CodegenEHTests(unittest.TestCase):
         read_ir = ir_function(ir, "read")
         self.assertIn('define i64 @"read"(i64 %"value") personality', read_ir)
         self.assertIn('invoke i64 @"Box__inc"', read_ir)
-        self.assertNotIn("__cy_exc_state", read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
         inc_ir = ir_function(ir, "Box__inc")
         self.assertIn('define i64 @"Box__inc"(i64 %"value")', inc_ir)
-        self.assertNotIn("__cy_exc_state", inc_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inc_ir)
         self.assertNotIn("call_exc_flag", inc_ir)
 
     def test_try_function_with_protocol_impl_receiver_method_uses_zero_cost_signature(self):
@@ -23981,11 +24609,11 @@ class CodegenEHTests(unittest.TestCase):
         run_ir = ir_function(ir, "run")
         self.assertIn('define i64 @"run"({i64}* %"box") personality', run_ir)
         self.assertIn('invoke i64 @"Box__size"', run_ir)
-        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         size_ir = ir_function(ir, "Box__size")
         self.assertIn('define i64 @"Box__size"({i64}* %"self")', size_ir)
-        self.assertNotIn("__cy_exc_state", size_ir)
+        self.assertNotIn("__cy_legacy_exc_state", size_ir)
         self.assertNotIn("call_exc_flag", size_ir)
 
     def test_try_function_with_class_method_on_vref_field_class_uses_zero_cost_when_field_unused(self):
@@ -24023,10 +24651,10 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"drive"(', run_ir)
         self.assertIn("personality", run_ir)
         self.assertIn('invoke i64 @"Box__read"', run_ir)
-        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         self.assertIn('define i64 @"Box__read"(', read_ir)
-        self.assertNotIn("__cy_exc_state", read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
 
     def test_try_function_with_vref_field_dynamic_call_uses_clean_slot(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -24076,12 +24704,12 @@ class CodegenEHTests(unittest.TestCase):
         run_ir = ir_function(ir, "drive")
         read_ir = ir_function(ir, "Box__read")
         self.assertIn('define i64 @"Box__read"({{i8*, {i8**, i8**, i64, i64}*}}* %"self")', read_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', read_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', read_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', read_ir)
         self.assertIn('%"vref_fn', read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
         self.assertIn('define i64 @"drive"({{i8*, {i8**, i8**, i64, i64}*}}* %"box") personality', run_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', run_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', run_ir)
         self.assertIn('invoke i64 @"Box__read"', run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         llvm.parse_assembly(ir).verify()
@@ -24131,7 +24759,7 @@ class CodegenEHTests(unittest.TestCase):
 
         read_ir = ir_function(ir, "Box__read")
         self.assertIn('define i64 @"Box__read"({{i8*, {i8**, i8**, i64, i64}*}}* %"self") personality', read_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', read_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', read_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', read_ir)
         self.assertIn('invoke i64 %"vref_fn', read_ir)
         self.assertIn('unwind label %"zero_try_landing"', read_ir)
@@ -24191,7 +24819,7 @@ class CodegenEHTests(unittest.TestCase):
         read_ir = ir_function(ir, "Box__read")
         self.assertIn('define i64 @"Box__read"', read_ir)
         self.assertIn("personality", read_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', read_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', read_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', read_ir)
         self.assertIn('invoke i64 %"vref_fn', read_ir)
         self.assertIn('unwind label %"zero_try_landing"', read_ir)
@@ -24281,7 +24909,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', normal_ir)
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -24374,13 +25002,13 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"Box__apply_item"', handled_item_ir)
         self.assertIn('invoke i64 @"Outer__apply_nested"', handled_nested_ir)
-        self.assertNotIn('__cy_exc_state', handled_item_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handled_item_ir)
         self.assertNotIn('call_exc_flag', handled_item_ir)
-        self.assertNotIn('__cy_exc_state', handled_nested_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handled_nested_ir)
         self.assertNotIn('call_exc_flag', handled_nested_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -24434,7 +25062,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn("personality", read_ir)
         self.assertIn("tuple_dyn_case0:", read_ir)
         self.assertIn("tuple_dyn_case1:", read_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', read_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', read_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', read_ir)
         self.assertIn('invoke i64 %"vref_fn', read_ir)
         self.assertIn('unwind label %"zero_try_landing"', read_ir)
@@ -24527,7 +25155,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', normal_ir)
             self.assertIn('call void @"cy_list_free"', normal_ir)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -24623,13 +25251,13 @@ class CodegenEHTests(unittest.TestCase):
             self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
             self.assertIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
-            self.assertNotIn('__cy_exc_state', function_ir)
+            self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"Box__apply_item"', handled_item_ir)
         self.assertIn('invoke i64 @"Outer__apply_nested"', handled_nested_ir)
-        self.assertNotIn('__cy_exc_state', handled_item_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handled_item_ir)
         self.assertNotIn('call_exc_flag', handled_item_ir)
-        self.assertNotIn('__cy_exc_state', handled_nested_ir)
+        self.assertNotIn('__cy_legacy_exc_state', handled_nested_ir)
         self.assertNotIn('call_exc_flag', handled_nested_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -24682,7 +25310,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -24742,7 +25370,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -24797,7 +25425,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -24853,7 +25481,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -24915,7 +25543,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 84)
@@ -24976,7 +25604,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('function_cleanup_landing:', apply_ir)
         self.assertIn('call void @"cy_list_free"', apply_ir)
         self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', apply_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
         self.assertNotIn("call_exc_flag", apply_ir)
         self.assertIn('invoke i64 @"apply"', handled_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
@@ -25037,8 +25665,8 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
-        self.assertNotIn("__cy_exc_state", make_runner_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_runner_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -25092,7 +25720,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -25162,7 +25790,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_dict_free"', normal_ir)
         self.assertIn('call void @"cy_list_free"', normal_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', dyn_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
@@ -25231,7 +25859,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
         self.assertIn('call void @"cy_dict_free"', cleanup_ir)
         self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', apply_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
         self.assertNotIn("call_exc_flag", apply_ir)
         self.assertIn('invoke i64 @"apply"', handled_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
@@ -25272,7 +25900,7 @@ class CodegenEHTests(unittest.TestCase):
 
         same_ir = ir_function(ir, "same")
         self.assertIn('define i64 @"same"(i64 %"t") personality', same_ir)
-        self.assertNotIn("__cy_exc_state", same_ir)
+        self.assertNotIn("__cy_legacy_exc_state", same_ir)
         self.assertNotIn("call_exc_flag", same_ir)
 
     def test_const_primitive_local_uses_zero_cost_signature(self):
@@ -25294,7 +25922,7 @@ class CodegenEHTests(unittest.TestCase):
 
         read_ir = ir_function(ir, "read")
         self.assertIn('define i64 @"read"() personality', read_ir)
-        self.assertNotIn("__cy_exc_state", read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
 
     def test_uref_parameter_uses_zero_cost_signature(self):
@@ -25317,7 +25945,7 @@ class CodegenEHTests(unittest.TestCase):
 
         read_ir = ir_function(ir, "read")
         self.assertIn('define i64 @"read"(i8* %"x") personality', read_ir)
-        self.assertNotIn("__cy_exc_state", read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
 
     def test_slice_parameter_uses_zero_cost_signature(self):
@@ -25338,7 +25966,7 @@ class CodegenEHTests(unittest.TestCase):
 
         read_ir = ir_function(ir, "read")
         self.assertIn('define i64 @"read"({i64, i64, i64, i1, i1, i1} %"s") personality', read_ir)
-        self.assertNotIn("__cy_exc_state", read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
 
     def test_array_iterator_local_uses_zero_cost_signature(self):
@@ -25361,7 +25989,7 @@ class CodegenEHTests(unittest.TestCase):
 
         read_ir = ir_function(ir, "read")
         self.assertIn('define i64 @"read"() personality', read_ir)
-        self.assertNotIn("__cy_exc_state", read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
 
     def test_tuple_iterator_local_uses_zero_cost_signature(self):
@@ -25384,7 +26012,7 @@ class CodegenEHTests(unittest.TestCase):
 
         read_ir = ir_function(ir, "read")
         self.assertIn('define i64 @"read"() personality', read_ir)
-        self.assertNotIn("__cy_exc_state", read_ir)
+        self.assertNotIn("__cy_legacy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
 
     def test_tuple_iterator_with_callable_value_uses_clean_indirect_invoke(self):
@@ -25417,7 +26045,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"read"() personality', read_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', read_ir)
             self.assertIn('zero_try_catch_0_ValueError:', read_ir)
-            self.assertNotIn('__cy_exc_state', read_ir)
+            self.assertNotIn('__cy_legacy_exc_state', read_ir)
             self.assertNotIn('call_exc_flag', read_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -25462,7 +26090,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"read"() personality', read_ir)
             self.assertRegex(read_ir, r'invoke i64 %"invoke_callable_code"\(i8\* %"invoke_callable_env", i64 %"[^\"]+"\)')
             self.assertIn('zero_try_catch_0_ValueError:', read_ir)
-            self.assertNotIn('__cy_exc_state', read_ir)
+            self.assertNotIn('__cy_legacy_exc_state', read_ir)
             self.assertNotIn('call_exc_flag', read_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
@@ -25510,7 +26138,7 @@ class CodegenEHTests(unittest.TestCase):
         run_ir = ir_function(ir, "run")
         self.assertIn('define i64 @"run"({i64}* %"box") personality', run_ir)
         self.assertIn('invoke i64 @"Box__read', run_ir)
-        self.assertNotIn("__cy_exc_state", run_ir)
+        self.assertNotIn("__cy_legacy_exc_state", run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
         read_functions = [
             line.split('@"', 1)[1].split('"', 1)[0]
@@ -25520,7 +26148,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertEqual(len(read_functions), 2)
         for name in read_functions:
             read_ir = ir_function(ir, name)
-            self.assertNotIn("__cy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("call_exc_flag", read_ir)
 
     def test_protocol_declaration_does_not_disable_unrelated_zero_cost_function(self):
@@ -25544,7 +26172,7 @@ class CodegenEHTests(unittest.TestCase):
 
         simple_ir = ir_function(ir, "simple")
         self.assertIn('define i64 @"simple"()', simple_ir)
-        self.assertNotIn("__cy_exc_state", simple_ir)
+        self.assertNotIn("__cy_legacy_exc_state", simple_ir)
         self.assertNotIn("entry_exc_state", simple_ir)
 
     def test_protocol_parameter_without_dynamic_call_uses_zero_cost_signature(self):
@@ -25569,7 +26197,7 @@ class CodegenEHTests(unittest.TestCase):
 
         read_ir = ir_function(ir, "read")
         self.assertIn('define i64 @"read"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', read_ir)
-        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', read_ir)
+        self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
 
     def test_zero_cost_normal_only_try_finally_uses_clean_signature(self):
@@ -25595,7 +26223,7 @@ class CodegenEHTests(unittest.TestCase):
             start = ir.index('define i64 @"finally_normal_only"()')
             end = ir.index('define i64 @"main"')
             function_ir = ir[start:end]
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
             llvm.parse_assembly(ir).verify()
@@ -25639,7 +26267,7 @@ class CodegenEHTests(unittest.TestCase):
 
             function_ir = ir[ir.index('define i64 @"finally_normal_call"()'):ir.index('define i64 @"main"')]
             self.assertIn('call i64 @"mark"', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
@@ -25682,7 +26310,7 @@ class CodegenEHTests(unittest.TestCase):
             function_ir = ir_function(ir, "normal")
             self.assertIn('define i64 @"normal"() personality', function_ir)
             self.assertIn('try_landing:', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -25730,7 +26358,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('try_landing:', normal_ir)
             self.assertIn('invoke void @"cy_rethrow"', normal_ir)
             self.assertIn('invoke i64 @"normal"()', main_ir)
-            self.assertNotIn("__cy_exc_state", normal_ir)
+            self.assertNotIn("__cy_legacy_exc_state", normal_ir)
             self.assertNotIn("call_exc_flag", normal_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -25771,7 +26399,7 @@ class CodegenEHTests(unittest.TestCase):
             function_ir = ir_function(ir, "normal")
             self.assertIn('define i64 @"normal"() personality', function_ir)
             self.assertIn('try_landing:', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -25823,11 +26451,11 @@ class CodegenEHTests(unittest.TestCase):
 
             helper_ir = ir[ir.index('define i64 @"helper"()'):ir.index('define i64 @"outer"')]
             outer_ir = ir[ir.index('define i64 @"outer"()'):ir.index('define i64 @"main"')]
-            self.assertNotIn("__cy_exc_state", helper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", helper_ir)
             self.assertNotIn("personality", helper_ir)
             self.assertNotIn("landingpad", helper_ir)
             self.assertIn('call i64 @"helper"', outer_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             self.assertNotIn("personality", outer_ir)
             self.assertNotIn("landingpad", outer_ir)
@@ -25887,10 +26515,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_finally_cleanup:', outer_ir)
             self.assertIn('call i64 @"helper"()', outer_ir)
             self.assertIn('invoke i64 @"outer"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", helper_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", helper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -25948,10 +26576,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_finally_cleanup:', outer_ir)
             self.assertIn('call i64 @"helper"()', outer_ir)
             self.assertIn('invoke i64 @"outer"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", helper_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", helper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26013,10 +26641,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_finally_cleanup:', outer_ir)
             self.assertIn('call i64 @"helper"()', outer_ir)
             self.assertIn('invoke i64 @"outer"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", helper_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", helper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26082,10 +26710,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('invoke i64 @"helper"()', outer_ir)
             self.assertNotIn('zero_finally_call_cleanup_landing:', outer_ir)
             self.assertIn('invoke i64 @"outer"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", helper_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", helper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26152,10 +26780,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('invoke i64 @"helper"()', outer_ir)
             self.assertNotIn('zero_finally_call_cleanup_landing:', outer_ir)
             self.assertIn('invoke i64 @"outer"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", helper_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", helper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26220,10 +26848,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('invoke i64 @"helper"()', outer_ir)
             self.assertNotIn('zero_finally_call_cleanup_landing:', outer_ir)
             self.assertIn('invoke i64 @"outer"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", helper_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", helper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26288,10 +26916,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"MyError____del__"', outer_ir)
             self.assertIn('call void @"cy_dealloc"', outer_ir)
             self.assertIn('invoke i64 @"outer"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", helper_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", helper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26351,11 +26979,11 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"helper"()', wrapper_ir)
             self.assertIn('call void @"__cy_throw_ValueError_0"()', wrapper_ir)
             self.assertIn('invoke i64 @"wrapper"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", helper_ir)
-            self.assertNotIn("__cy_exc_state", wrapper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", helper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", wrapper_ir)
             self.assertNotIn("personality", wrapper_ir)
             self.assertNotIn("call_exc_flag", wrapper_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26404,10 +27032,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_finally_cleanup:', inner_ir)
             self.assertIn('landingpad {i8*, i32} cleanup', inner_ir)
             self.assertIn('resume {i8*, i32}', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             handled_ir = ir[inner_end:ir.index('define i64 @"main"')]
             self.assertIn('invoke i64 @"inner"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26470,9 +27098,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', cleanup_ir)
             self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', cleanup_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26535,9 +27163,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', cleanup_ir)
             self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', cleanup_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26606,9 +27234,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn(f'call void @"{free_symbol}"', cleanup_ir)
                 self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', cleanup_ir)
                 self.assertIn('invoke i64 @"inner"()', handled_ir)
-                self.assertNotIn("__cy_exc_state", inner_ir)
+                self.assertNotIn("__cy_legacy_exc_state", inner_ir)
                 self.assertNotIn("call_exc_flag", inner_ir)
-                self.assertNotIn("__cy_exc_state", handled_ir)
+                self.assertNotIn("__cy_legacy_exc_state", handled_ir)
                 llvm.parse_assembly(ir).verify()
 
                 linked = link_support_into_module(ir)
@@ -26660,7 +27288,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', inner_ir)
             self.assertIn('resume {i8*, i32}', inner_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -26719,9 +27347,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_rethrow"', inner_ir)
             self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', inner_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26774,7 +27402,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', inner_ir)
             self.assertIn('resume {i8*, i32}', inner_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -26822,7 +27450,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('try_landing:', inner_ir)
             self.assertIn('invoke void @"cy_rethrow"', inner_ir)
             self.assertIn('invoke i64 @"inner"()', main_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -26879,10 +27507,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"inner"()', wrapper_ir)
             self.assertIn('call void @"__cy_throw_RuntimeError_0"()', wrapper_ir)
             self.assertIn('invoke i64 @"wrapper"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
-            self.assertNotIn("__cy_exc_state", wrapper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", wrapper_ir)
             self.assertNotIn("call_exc_flag", wrapper_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26930,9 +27558,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError', inner_ir)
             self.assertIn('call void @"__cy_throw_ValueError_0"()', inner_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -26981,8 +27609,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', handled_ir)
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27026,7 +27654,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"', handled_ir)
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
             self.assertIn('payload_cleanup_done:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27075,7 +27703,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"', handled_ir)
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
             self.assertIn('payload_cleanup_done:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27088,7 +27716,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
 
-    def test_zero_cost_try_except_unknown_clean_callable_payload_cast_stays_explicit(self):
+    def test_zero_cost_try_except_unknown_clean_callable_payload_cast_uses_dynamic_cleanup(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -27119,10 +27747,22 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             handled_ir = ir_function(ir, "handled")
-            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', handled_ir)
-            self.assertRegex(handled_ir, r"(?:call_exc_flag|explicit_call_flag)")
-            self.assertNotIn('define i64 @"handled"({i64 (i8*, i64)*, i8*} %"f") personality', handled_ir)
+            self.assertIn('define i64 @"handled"({i64 (i8*, i64)*, i8*} %"f") personality', handled_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"', handled_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
+            self.assertIn('payload_cleanup_done:', handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotRegex(handled_ir, r"(?:call_exc_flag|explicit_call_flag)")
             llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 37)
 
     def test_direct_callable_param_call_uses_callsite_static_target_for_payload_precision(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -27166,8 +27806,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_user_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_user_', ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27221,8 +27861,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"run"(', handled_ir)
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_user_', ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27276,8 +27916,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"run"(', handled_ir)
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_user_', ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27338,8 +27978,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"run"(', handled_ir)
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_user_', ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27396,8 +28036,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"Runner__run"(', handled_ir)
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_user_', ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27453,8 +28093,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"Runner__run"(', handled_ir)
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_user_', ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27514,8 +28154,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"dep__run"(', handled_ir)
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_user_', ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27575,8 +28215,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"run"(', handled_ir)
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_user_', ir)
-            self.assertNotIn("__cy_exc_state", run_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27633,10 +28273,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('@"marker"()', inner_ir)
             self.assertIn('call void @"__cy_throw_ValueError_0"()', inner_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", marker_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", marker_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -27678,7 +28318,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('RuntimeError', handled_ir)
             self.assertIn('zero_try_catch_0_ValueError', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27725,10 +28365,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('zero_try_unmatched:', handled_ir)
             self.assertIn('invoke void @"cy_rethrow"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             self.assertIn('invoke i64 @"handled"()', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27768,7 +28408,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError', handled_ir)
             self.assertIn('zero_try_unmatched_1:', handled_ir)
             self.assertIn('invoke void @"cy_rethrow"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27811,7 +28451,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('zero_try_catch_0_ValueError', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27856,7 +28496,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_unmatched_2:', handled_ir)
             self.assertIn('invoke void @"cy_rethrow"', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27909,7 +28549,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('invoke void @"cy_rethrow"', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -27959,9 +28599,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_throw"', handled_ir)
             self.assertIn('invoke i64 @"handled"', wrapped_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', wrapped_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            self.assertNotIn("__cy_exc_state", wrapped_ir)
+            self.assertNotIn("__cy_legacy_exc_state", wrapped_ir)
             self.assertNotIn("call_exc_flag", wrapped_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28002,7 +28642,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertIn('call void @"cy_end_catch"', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28059,9 +28699,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_MyError:', wrapped_ir)
             self.assertIn('call void @"MyError____del__"', wrapped_ir)
             self.assertIn('call void @"cy_dealloc"', wrapped_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            self.assertNotIn("__cy_exc_state", wrapped_ir)
+            self.assertNotIn("__cy_legacy_exc_state", wrapped_ir)
             self.assertNotIn("call_exc_flag", wrapped_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28111,7 +28751,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28166,9 +28806,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('invoke i64 @"handled"', wrapped_ir)
             self.assertIn('zero_try_catch_0_MyError:', wrapped_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            self.assertNotIn("__cy_exc_state", wrapped_ir)
+            self.assertNotIn("__cy_legacy_exc_state", wrapped_ir)
             self.assertNotIn("call_exc_flag", wrapped_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28216,7 +28856,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_end_catch"', handled_ir)
             self.assertIn('@"MyError____init__"', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28229,7 +28869,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_zero_cost_catch_body_user_exception_constructor_arg_legacy_helper_uses_bridge(self):
+    def test_zero_cost_catch_body_user_exception_constructor_arg_deep_storage_helper_uses_clean_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -28241,7 +28881,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
+                    def helper(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         return 41
 
                     class OldError(Exception):
@@ -28260,7 +28900,7 @@ class CodegenEHTests(unittest.TestCase):
                             try:
                                 raise OldError
                             except OldError:
-                                raise Replacement(legacy({0: ({0: (((fail,),),)},)}))
+                                raise Replacement(helper({0: ({0: (((fail,),),)},)}))
                         except Replacement as e:
                             return marker * 100 + e.code
                         return 0
@@ -28272,18 +28912,18 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             handled_ir = ir_function(ir, "handled")
-            legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            helper_ir = ir_function(ir, "helper")
+            self.assertIn('define i64 @"helper"(i8* %"values")', helper_ir)
+            self.assertNotIn('__cy_legacy_exc_state', helper_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('invoke i64 @"legacy"', handled_ir)
+            self.assertIn('invoke i64 @"helper"', handled_ir)
             self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
             self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertIn('invoke void @"Replacement____init__"', handled_ir)
             self.assertIn('call void @"OldError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_Replacement:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -28295,7 +28935,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 141)
 
-    def test_zero_cost_catch_body_user_exception_constructor_arg_legacy_helper_unwind_cleans_old_payload(self):
+    def test_zero_cost_catch_body_user_exception_constructor_arg_deep_storage_helper_unwind_cleans_old_payload(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -28307,7 +28947,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
+                    def helper(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         raise RuntimeError("boom")
                         return 0
 
@@ -28327,7 +28967,7 @@ class CodegenEHTests(unittest.TestCase):
                             try:
                                 raise OldError
                             except OldError:
-                                raise Replacement(legacy({0: ({0: (((fail,),),)},)}))
+                                raise Replacement(helper({0: ({0: (((fail,),),)},)}))
                         except RuntimeError as err:
                             return marker * 100 + len(err.message)
                         except Replacement:
@@ -28341,17 +28981,17 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             handled_ir = ir_function(ir, "handled")
-            legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            helper_ir = ir_function(ir, "helper")
+            self.assertIn('define i64 @"helper"(i8* %"values")', helper_ir)
+            self.assertNotIn('__cy_legacy_exc_state', helper_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('invoke i64 @"legacy"', handled_ir)
+            self.assertIn('invoke i64 @"helper"', handled_ir)
             self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
             self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertIn('call void @"OldError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -28397,7 +29037,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_MyError:', handled_ir)
             self.assertIn('invoke void @"MyError____init__', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28444,7 +29084,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_MyError:', handled_ir)
             self.assertIn('invoke void @"MyError____init__', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28493,7 +29133,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i8* @"make_kwargs"', handled_ir)
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28540,7 +29180,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_MyError:', handled_ir)
             self.assertIn('invoke void @"MyError____init__', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28592,7 +29232,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_MyError:', handled_ir)
             self.assertIn('invoke void @"MyError____init__', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28644,7 +29284,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_MyError:', handled_ir)
             self.assertIn('invoke void @"MyError____init__', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28700,9 +29340,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('invoke i64 @"handled"', wrapped_ir)
             self.assertIn('zero_try_catch_0_MyError:', wrapped_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            self.assertNotIn("__cy_exc_state", wrapped_ir)
+            self.assertNotIn("__cy_legacy_exc_state", wrapped_ir)
             self.assertNotIn("call_exc_flag", wrapped_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28763,7 +29403,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertIn('zero_try_catch_1_MyError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28832,7 +29472,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_end_catch"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertIn('zero_try_catch_1_MyError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -28897,7 +29537,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertIn('zero_try_catch_1_MyError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             self.assertIn('call i64 @"fail"', ctor_ir)
             llvm.parse_assembly(ir).verify()
@@ -28953,10 +29593,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"convert"() personality', convert_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', convert_ir)
             self.assertIn('invoke void @"Replacement____init__"', convert_ir)
-            self.assertNotIn("__cy_exc_state", convert_ir)
+            self.assertNotIn("__cy_legacy_exc_state", convert_ir)
             self.assertNotIn("call_exc_flag", convert_ir)
             self.assertIn('invoke i64 @"convert"()', main_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -29014,7 +29654,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -29075,7 +29715,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -29088,7 +29728,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 103)
 
-    def test_zero_cost_catch_body_builtin_message_legacy_helper_uses_bridge(self):
+    def test_zero_cost_catch_body_builtin_message_deep_storage_helper_uses_clean_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -29100,7 +29740,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> str:
+                    def helper(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> str:
                         return "boom"
 
                     class MyError(Exception):
@@ -29113,7 +29753,7 @@ class CodegenEHTests(unittest.TestCase):
                             try:
                                 raise MyError
                             except MyError:
-                                raise RuntimeError(legacy({0: ({0: (((fail,),),)},)}))
+                                raise RuntimeError(helper({0: ({0: (((fail,),),)},)}))
                         except RuntimeError as err:
                             return marker * 100 + len(err.message)
                         return 0
@@ -29125,17 +29765,17 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             handled_ir = ir_function(ir, "handled")
-            legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('define {i8*, i64} @"legacy"(i8* %"values")', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            helper_ir = ir_function(ir, "helper")
+            self.assertIn('define {i8*, i64} @"helper"(i8* %"values")', helper_ir)
+            self.assertNotIn('__cy_legacy_exc_state', helper_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('invoke {i8*, i64} @"legacy"', handled_ir)
+            self.assertIn('invoke {i8*, i64} @"helper"', handled_ir)
             self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
             self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -29179,7 +29819,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_0_catch_cleanup_landing:', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -29192,7 +29832,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_zero_cost_catch_body_direct_legacy_helper_unwind_cleans_old_payload(self):
+    def test_zero_cost_catch_body_direct_deep_storage_helper_unwind_cleans_old_payload(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -29204,7 +29844,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
+                    def helper(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         raise RuntimeError("boom")
                         return 0
 
@@ -29218,7 +29858,7 @@ class CodegenEHTests(unittest.TestCase):
                             try:
                                 raise MyError
                             except MyError:
-                                legacy({0: ({0: (((fail,),),)},)})
+                                helper({0: ({0: (((fail,),),)},)})
                         except RuntimeError as err:
                             return marker * 100 + len(err.message)
                         return 0
@@ -29230,17 +29870,17 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             handled_ir = ir_function(ir, "handled")
-            legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            helper_ir = ir_function(ir, "helper")
+            self.assertIn('define i64 @"helper"(i8* %"values")', helper_ir)
+            self.assertNotIn('__cy_legacy_exc_state', helper_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('invoke i64 @"legacy"', handled_ir)
+            self.assertIn('invoke i64 @"helper"', handled_ir)
             self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
             self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -29252,7 +29892,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 104)
 
-    def test_zero_cost_catch_body_direct_legacy_helper_unwind_resumes_to_caller(self):
+    def test_zero_cost_catch_body_direct_deep_storage_helper_unwind_resumes_to_caller(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -29264,7 +29904,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
+                    def helper(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         raise RuntimeError("boom")
                         return 0
 
@@ -29277,7 +29917,7 @@ class CodegenEHTests(unittest.TestCase):
                         try:
                             raise MyError
                         except MyError:
-                            legacy({0: ({0: (((fail,),),)},)})
+                            helper({0: ({0: (((fail,),),)},)})
                         return 0
 
                     def main() -> int64:
@@ -29292,21 +29932,21 @@ class CodegenEHTests(unittest.TestCase):
 
             handled_ir = ir_function(ir, "handled")
             main_ir = ir_function(ir, "main")
-            legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            helper_ir = ir_function(ir, "helper")
+            self.assertIn('define i64 @"helper"(i8* %"values")', helper_ir)
+            self.assertNotIn('__cy_legacy_exc_state', helper_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('invoke i64 @"legacy"', handled_ir)
+            self.assertIn('invoke i64 @"helper"', handled_ir)
             self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
             self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
-            self.assertIn('resume {i8*, i32}', handled_ir)
+            self.assertIn('call void @"cy_throw"', handled_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke i64 @"handled"()', main_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', main_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -29318,7 +29958,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 104)
 
-    def test_zero_cost_catch_body_direct_legacy_helper_normal_exit_cleans_old_payload(self):
+    def test_zero_cost_catch_body_direct_deep_storage_helper_normal_exit_cleans_old_payload(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -29330,7 +29970,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
+                    def helper(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         return 7
 
                     class MyError(Exception):
@@ -29342,7 +29982,7 @@ class CodegenEHTests(unittest.TestCase):
                         try:
                             raise MyError
                         except MyError:
-                            legacy({0: ({0: (((fail,),),)},)})
+                            helper({0: ({0: (((fail,),),)},)})
                         return marker
 
                     def main() -> int64:
@@ -29352,17 +29992,17 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             handled_ir = ir_function(ir, "handled")
-            legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            helper_ir = ir_function(ir, "helper")
+            self.assertIn('define i64 @"helper"(i8* %"values")', helper_ir)
+            self.assertNotIn('__cy_legacy_exc_state', helper_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('invoke i64 @"legacy"', handled_ir)
+            self.assertIn('invoke i64 @"helper"', handled_ir)
             self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
             self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertNotIn('legacy_call_no_exception:', handled_ir)
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -29374,7 +30014,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
 
-    def test_zero_cost_catch_body_attr_legacy_helper_unwind_cleans_old_payload(self):
+    def test_zero_cost_catch_body_attr_deep_storage_helper_unwind_cleans_old_payload(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -29387,7 +30027,7 @@ class CodegenEHTests(unittest.TestCase):
                         return x
 
                     class Box:
-                        def legacy(self, values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
+                        def helper(self, values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                             raise RuntimeError("boom")
                             return 0
 
@@ -29402,7 +30042,7 @@ class CodegenEHTests(unittest.TestCase):
                             try:
                                 raise MyError
                             except MyError:
-                                box.legacy({0: ({0: (((fail,),),)},)})
+                                box.helper({0: ({0: (((fail,),),)},)})
                         except RuntimeError as err:
                             return marker * 100 + len(err.message)
                         return 0
@@ -29414,17 +30054,17 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             handled_ir = ir_function(ir, "handled")
-            legacy_ir = ir_function(ir, "Box__legacy")
-            self.assertIn('define i64 @"Box__legacy"({i64}* %"self", i8* %"values")', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            helper_ir = ir_function(ir, "Box__helper")
+            self.assertIn('define i64 @"Box__helper"({i64}* %"self", i8* %"values")', helper_ir)
+            self.assertNotIn('__cy_legacy_exc_state', helper_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
-            self.assertIn('invoke i64 @"Box__legacy"', handled_ir)
+            self.assertIn('invoke i64 @"Box__helper"', handled_ir)
             self.assertNotIn('%"legacy_call_exc_state"', handled_ir)
             self.assertNotIn('legacy_call_exception:', handled_ir)
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -29477,7 +30117,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -29532,14 +30172,14 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"inner"() personality', inner_ir)
             self.assertIn('invoke i64 @"fail"()', inner_ir)
             self.assertIn('zero_try_0_catch_cleanup_landing:', inner_ir)
-            self.assertIn('resume {i8*, i32}', inner_ir)
+            self.assertIn('call void @"cy_throw"', inner_ir)
             self.assertIn('call void @"MyError____del__"', inner_ir)
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('invoke i64 @"inner"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -29588,8 +30228,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"explicit_helper"()', handled_ir)
             self.assertIn('zero_try_catch_0_ValueError:', helper_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
-            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', helper_ir)
-            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', handled_ir)
+            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', helper_ir)
+            self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', handled_ir)
             self.assertNotIn("call_exc_flag", helper_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
@@ -29631,9 +30271,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError', helper_ir)
             self.assertIn('invoke void @"cy_throw"', helper_ir)
             self.assertIn('invoke i64 @"helper"()', main_ir)
-            self.assertNotIn("__cy_exc_state", helper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", helper_ir)
             self.assertNotIn("call_exc_flag", helper_ir)
-            self.assertNotIn("__cy_exc_state", main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -29679,14 +30319,14 @@ class CodegenEHTests(unittest.TestCase):
             inner_ir = ir_function(ir, "inner")
             handled_ir = ir_function(ir, "handled")
             self.assertIn('define i64 @"mark"()', mark_ir)
-            self.assertNotIn("__cy_exc_state", mark_ir)
+            self.assertNotIn("__cy_legacy_exc_state", mark_ir)
             self.assertIn('define i64 @"inner"() personality', inner_ir)
             self.assertIn('invoke void @"cy_throw"', inner_ir)
             self.assertIn('zero_finally_cleanup:', inner_ir)
             self.assertIn('landingpad {i8*, i32} cleanup', inner_ir)
             self.assertIn('call i64 @"mark"()', inner_ir)
             self.assertIn('resume {i8*, i32}', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertIn('invoke i64 @"inner"', handled_ir)
             llvm.parse_assembly(ir).verify()
@@ -29741,8 +30381,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"swallow"()', outer_ir)
             self.assertIn('resume {i8*, i32}', outer_ir)
             self.assertIn('invoke i64 @"outer"()', main_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -29802,9 +30442,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"swallow_call"()', outer_ir)
             self.assertIn('resume {i8*, i32}', outer_ir)
             self.assertIn('invoke i64 @"outer"()', main_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             llvm.parse_assembly(ir).verify()
@@ -29868,9 +30508,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"swallow"()', outer_ir)
             self.assertIn('resume {i8*, i32}', outer_ir)
             self.assertIn('invoke i64 @"outer"()', main_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             llvm.parse_assembly(ir).verify()
@@ -29934,9 +30574,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"swallow"(i1 1)', outer_ir)
             self.assertIn('resume {i8*, i32}', outer_ir)
             self.assertIn('invoke i64 @"outer"()', main_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             llvm.parse_assembly(ir).verify()
@@ -30005,8 +30645,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_any"', swallow_ir)
             self.assertIn('call i64 @"swallow"()', outer_ir)
             self.assertIn('invoke i64 @"outer"()', main_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             llvm.parse_assembly(ir).verify()
@@ -30052,7 +30692,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn("payload_cleanup_MyError", swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30104,9 +30744,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_my"()', inner_ir)
             self.assertIn('call void @"cy_rethrow"', inner_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30159,9 +30799,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_my"()', inner_ir)
             self.assertIn('call void @"cy_rethrow"', inner_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30173,6 +30813,68 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True)
 
         self.assertEqual(result.returncode, 19)
+
+    def test_base_exception_binding_record_parameter_reraise_skips_same_payload_cleanup(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_my() -> int64:
+                        raise MyError(23)
+                        return 0
+
+                    def bounce(e: ExceptionRecord):
+                        raise e
+
+                    def inner() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            bounce(e)
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            return inner()
+                        except MyError as e:
+                            return e.code
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            bounce_ir = ir_function(ir, "bounce")
+            inner_ir = ir_function(ir, "inner")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define void @"bounce"', bounce_ir)
+            self.assertIn('call void @"cy_throw"', bounce_ir)
+            self.assertIn('invoke void @"bounce"', inner_ir)
+            self.assertIn("catch_cleanup_same_payload", inner_ir)
+            self.assertIn("catch_cleanup_old_payload", inner_ir)
+            self.assertIn("catch_cleanup_keep_payload", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", bounce_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 23)
 
     def test_base_exception_binding_record_copy_chain_reraise_uses_zero_cost_current_exception(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -30215,9 +30917,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_my"()', inner_ir)
             self.assertIn('call void @"cy_rethrow"', inner_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30264,11 +30966,11 @@ class CodegenEHTests(unittest.TestCase):
             swallow_ir = ir_function(ir, "swallow")
             self.assertIn('define i64 @"fail_my"()', fail_ir)
             self.assertIn('call void @"cy_throw"', fail_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn("payload_cleanup_MyError", swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30324,8 +31026,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('catch i8* null', swallow_ir)
             self.assertIn('invoke i64 @"fail_any"', swallow_ir)
             self.assertIn("payload_cleanup_MyError", swallow_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30369,7 +31071,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn("payload_cleanup_MyError", swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30414,7 +31116,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn("payload_cleanup_MyError", swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30466,8 +31168,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('catch i8* null', swallow_ir)
             self.assertIn('invoke i64 @"fail_any"', swallow_ir)
             self.assertIn("payload_cleanup_MyError", swallow_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30515,7 +31217,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('catch i8* null', swallow_ir)
             self.assertIn("payload_cleanup_MyError", swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30555,7 +31257,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', swallow_ir)
             self.assertIn('%"list_len', swallow_ir)
             self.assertNotIn("payload_cleanup_MyError", swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30596,7 +31298,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke void @"cy_throw"', swallow_ir)
             self.assertNotIn("payload_cleanup_MyError", swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30638,7 +31340,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('catch i8* null', swallow_ir)
             self.assertIn('invoke void @"cy_throw"', swallow_ir)
             self.assertNotIn("payload_cleanup_MyError", swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30678,7 +31380,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('catch i8* null', swallow_ir)
             self.assertIn('%"list_len', swallow_ir)
             self.assertNotIn("payload_cleanup_MyError", swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30738,8 +31440,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('call i64 @"swallow"()', outer_ir)
             self.assertIn('invoke i64 @"outer"()', main_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
-            self.assertNotIn("__cy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             llvm.parse_assembly(ir).verify()
@@ -30784,7 +31486,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30830,7 +31532,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30875,7 +31577,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30921,7 +31623,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -30970,7 +31672,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31018,7 +31720,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31058,7 +31760,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31098,7 +31800,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertIn('%"p_addr" = alloca {i64}*', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31148,7 +31850,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertIn('%"p_addr" = alloca {i64}*', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31198,7 +31900,7 @@ class CodegenEHTests(unittest.TestCase):
             swallow_ir = ir_function(ir, "swallow")
             self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_any"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31211,7 +31913,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
-    def test_base_exception_binding_record_copy_payload_cast_multi_user_stays_explicit(self):
+    def test_base_exception_binding_record_copy_payload_cast_multi_user_uses_dynamic_cleanup(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -31251,10 +31953,99 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             swallow_ir = ir_function(ir, "swallow")
-            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', swallow_ir)
-            self.assertRegex(swallow_ir, r"(?:call_exc_flag|explicit_call_flag)")
-            self.assertNotIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            self.assertIn('invoke i64 @"fail_any"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
+            self.assertIn('payload_cleanup_done:', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotRegex(swallow_ir, r"(?:call_exc_flag|explicit_call_flag)")
             llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 31)
+
+    def test_base_exception_binding_guarded_payload_cast_multi_user_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def swallow_isinstance(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            if isinstance(copy, MyError):
+                                p = ref[MyError].unsafe_cast(copy.payload)
+                                return p().code
+                            return 7
+                        return 0
+
+                    def swallow_type_eq(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            if type(copy) == type(MyError):
+                                p = ref[MyError].unsafe_cast(copy.payload)
+                                return p().code
+                            return 11
+                        return 0
+
+                    def main() -> int64:
+                        return (
+                            swallow_isinstance(True)
+                            + swallow_isinstance(False)
+                            + swallow_type_eq(True)
+                            + swallow_type_eq(False)
+                        )
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            for function_name in ("swallow_isinstance", "swallow_type_eq"):
+                function_ir = ir_function(ir, function_name)
+                self.assertIn(f'define i64 @"{function_name}"(i1 %"flag") personality', function_ir)
+                self.assertIn('invoke i64 @"fail_any"', function_ir)
+                self.assertIn('label %"payload_cleanup_MyError"', function_ir)
+                self.assertIn('label %"payload_cleanup_OtherError"', function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 80)
 
     def test_base_exception_binding_record_copy_payload_field_builtin_only_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -31285,7 +32076,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke void @"cy_throw"', swallow_ir)
             self.assertNotIn("payload_cleanup_MyError", swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31341,8 +32132,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_any"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertIn('%"p_addr" = alloca {i64}*', swallow_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31399,8 +32190,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_any"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertIn('%"p_addr" = alloca {i64}*', swallow_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31450,8 +32241,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", read_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31500,8 +32291,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", read_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31546,7 +32337,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31591,7 +32382,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31604,7 +32395,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
 
-    def test_base_exception_binding_record_copy_dict_literal_value_read_stays_explicit(self):
+    def test_base_exception_binding_record_copy_dict_literal_message_read_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -31633,10 +32424,784 @@ class CodegenEHTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             swallow_ir = ir_function(ir, "swallow")
-            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', swallow_ir)
-            self.assertRegex(swallow_ir, r"(?:call_exc_flag|explicit_call_flag)")
-            self.assertNotIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_base_exception_binding_record_copy_dict_literal_payload_cast_multi_user_uses_dynamic_cleanup(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = {1: copy}
+                            p = ref[MyError].unsafe_cast(items[1].payload)
+                            return p().code
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            self.assertIn('invoke i64 @"fail_any"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
+            self.assertIn('call void @"cy_dict_free"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotRegex(swallow_ir, r"(?:call_exc_flag|explicit_call_flag)")
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 31)
+
+    def test_base_exception_binding_container_guarded_payload_cast_multi_user_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def swallow_list(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = [copy]
+                            if isinstance(items[0], MyError):
+                                p = ref[MyError].unsafe_cast(items[0].payload)
+                                return p().code
+                            return 7
+                        return 0
+
+                    def swallow_dict(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = {1: copy}
+                            if type(items[1]) == type(MyError):
+                                p = ref[MyError].unsafe_cast(items[1].payload)
+                                return p().code
+                            return 11
+                        return 0
+
+                    def main() -> int64:
+                        return (
+                            swallow_list(True)
+                            + swallow_list(False)
+                            + swallow_dict(True)
+                            + swallow_dict(False)
+                        )
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            for function_name in ("swallow_list", "swallow_dict"):
+                function_ir = ir_function(ir, function_name)
+                self.assertIn(f'define i64 @"{function_name}"(i1 %"flag") personality', function_ir)
+                self.assertIn('invoke i64 @"fail_any"', function_ir)
+                self.assertIn('label %"payload_cleanup_MyError"', function_ir)
+                self.assertIn('label %"payload_cleanup_OtherError"', function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 80)
+
+    def test_base_exception_binding_container_guarded_payload_helper_multi_user_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def read_payload(e: ExceptionRecord) -> int64:
+                        p = ref[MyError].unsafe_cast(e.payload)
+                        return p().code
+
+                    def swallow_list(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = [copy]
+                            if isinstance(items[0], MyError):
+                                return read_payload(items[0])
+                            return 7
+                        return 0
+
+                    def swallow_dict(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = {1: copy}
+                            if type(items[1]) == type(MyError):
+                                return read_payload(e=items[1])
+                            return 11
+                        return 0
+
+                    def main() -> int64:
+                        return (
+                            swallow_list(True)
+                            + swallow_list(False)
+                            + swallow_dict(True)
+                            + swallow_dict(False)
+                        )
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            read_ir = ir_function(ir, "read_payload")
+            self.assertIn('define i64 @"read_payload"({{i8*, i64}, i64, i8*} %"e")', read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            for function_name in ("swallow_list", "swallow_dict"):
+                function_ir = ir_function(ir, function_name)
+                self.assertIn(f'define i64 @"{function_name}"(i1 %"flag") personality', function_ir)
+                self.assertIn('invoke i64 @"read_payload"', function_ir)
+                self.assertIn('label %"payload_cleanup_MyError"', function_ir)
+                self.assertIn('label %"payload_cleanup_OtherError"', function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 80)
+
+    def test_base_exception_binding_container_index_alias_guarded_payload_helper_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def read_payload(e: ExceptionRecord) -> int64:
+                        p = ref[MyError].unsafe_cast(e.payload)
+                        return p().code
+
+                    def swallow_list(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = [copy]
+                            item = items[0]
+                            if isinstance(item, MyError):
+                                return read_payload(item)
+                            return 7
+                        return 0
+
+                    def swallow_dict(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = {1: copy}
+                            item = items[1]
+                            if type(item) == type(MyError):
+                                return read_payload(e=item)
+                            return 11
+                        return 0
+
+                    def swallow_nested(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = [(copy,)]
+                            item = items[0][0]
+                            if isinstance(item, MyError):
+                                return read_payload(item)
+                            return 13
+                        return 0
+
+                    def main() -> int64:
+                        return (
+                            swallow_list(True)
+                            + swallow_list(False)
+                            + swallow_dict(True)
+                            + swallow_dict(False)
+                            + swallow_nested(True)
+                            + swallow_nested(False)
+                        )
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            read_ir = ir_function(ir, "read_payload")
+            self.assertIn('define i64 @"read_payload"({{i8*, i64}, i64, i8*} %"e")', read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            for function_name in ("swallow_list", "swallow_dict", "swallow_nested"):
+                function_ir = ir_function(ir, function_name)
+                self.assertIn(f'define i64 @"{function_name}"(i1 %"flag") personality', function_ir)
+                self.assertIn('invoke i64 @"read_payload"', function_ir)
+                self.assertIn('label %"payload_cleanup_MyError"', function_ir)
+                self.assertIn('label %"payload_cleanup_OtherError"', function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 124)
+
+    def test_base_exception_binding_container_index_alias_branch_rebind_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def read_payload(e: ExceptionRecord) -> int64:
+                        p = ref[MyError].unsafe_cast(e.payload)
+                        return p().code
+
+                    def swallow(flag: bool, choose_direct: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = [copy]
+                            item = items[0]
+                            if choose_direct:
+                                item = e
+                            if isinstance(item, MyError):
+                                return read_payload(item)
+                            return 7
+                        return 0
+
+                    def main() -> int64:
+                        return (
+                            swallow(True, False)
+                            + swallow(False, False)
+                            + swallow(True, True)
+                            + swallow(False, True)
+                        )
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            read_ir = ir_function(ir, "read_payload")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"read_payload"({{i8*, i64}, i64, i8*} %"e")', read_ir)
+            self.assertIn('define i64 @"swallow"(i1 %"flag", i1 %"choose_direct") personality', swallow_ir)
+            self.assertIn('invoke i64 @"read_payload"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 76)
+
+    def test_base_exception_binding_container_index_alias_match_rebind_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def read_payload(e: ExceptionRecord) -> int64:
+                        p = ref[MyError].unsafe_cast(e.payload)
+                        return p().code
+
+                    def swallow(flag: bool, choice: int64) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = [copy]
+                            item = items[0]
+                            match choice:
+                                case 1:
+                                    item = e
+                                case 2:
+                                    item = copy
+                                case _:
+                                    pass
+                            if isinstance(item, MyError):
+                                return read_payload(item)
+                            return 7
+                        return 0
+
+                    def main() -> int64:
+                        return (
+                            swallow(True, 0)
+                            + swallow(False, 0)
+                            + swallow(True, 1)
+                            + swallow(False, 1)
+                            + swallow(True, 2)
+                            + swallow(False, 2)
+                        )
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            read_ir = ir_function(ir, "read_payload")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"read_payload"({{i8*, i64}, i64, i8*} %"e")', read_ir)
+            self.assertIn('define i64 @"swallow"(i1 %"flag", i64 %"choice") personality', swallow_ir)
+            self.assertIn('invoke i64 @"read_payload"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 114)
+
+    def test_base_exception_binding_container_guarded_payload_helper_mismatched_cast_is_unsupported(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def read_other(e: ExceptionRecord) -> int64:
+                        p = ref[OtherError].unsafe_cast(e.payload)
+                        return p().code
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = [copy]
+                            if isinstance(items[0], MyError):
+                                return read_other(items[0])
+                            return 7
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True)
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported ExceptionRecord payload access"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_base_exception_binding_record_copy_dict_literal_view_helper_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def read(e: ExceptionRecord) -> int64:
+                        return len(e.message)
+
+                    def swallow() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            copy = e
+                            items = {1: copy}
+                            return read(items[1])
+                        return 0
+
+                    def main() -> int64:
+                        return swallow()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            read_ir = ir_function(ir, "read")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"read"({{i8*, i64}, i64, i8*} %"e")', read_ir)
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('invoke i64 @"read"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_base_exception_binding_record_copy_container_view_helper_variants_use_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def read(e: ExceptionRecord) -> int64:
+                        return len(e.message)
+
+                    def swallow_dict_keyword() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            copy = e
+                            dict_items = {1: copy}
+                            return read(e=dict_items[1])
+                        return 0
+
+                    def swallow_list() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            copy = e
+                            list_items = [copy]
+                            return read(list_items[0])
+                        return 0
+
+                    def swallow_tuple() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            copy = e
+                            tuple_items = (copy,)
+                            return read(tuple_items[0])
+                        return 0
+
+                    def swallow_nested() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            copy = e
+                            nested_items = [(copy,)]
+                            return read(nested_items[0][0])
+                        return 0
+
+                    def main() -> int64:
+                        return (
+                            swallow_dict_keyword()
+                            + swallow_list()
+                            + swallow_tuple()
+                            + swallow_nested()
+                        )
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            read_ir = ir_function(ir, "read")
+            self.assertIn('define i64 @"read"({{i8*, i64}, i64, i8*} %"e")', read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            for function_name in (
+                "swallow_dict_keyword",
+                "swallow_list",
+                "swallow_tuple",
+                "swallow_nested",
+            ):
+                function_ir = ir_function(ir, function_name)
+                self.assertIn(f'define i64 @"{function_name}"() personality', function_ir)
+                self.assertIn('invoke i64 @"read"', function_ir)
+                self.assertIn('label %"payload_cleanup_MyError"', function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_base_exception_binding_record_copy_container_view_helper_aggregate_expr_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def read(e: ExceptionRecord) -> int64:
+                        return len(e.message)
+
+                    def swallow() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            copy = e
+                            dict_items = {1: copy}
+                            list_items = [copy]
+                            tuple_items = (copy,)
+                            nested_items = [(copy,)]
+                            return (
+                                read(e=dict_items[1])
+                                + read(list_items[0])
+                                + read(tuple_items[0])
+                                + read(nested_items[0][0])
+                            )
+                        return 0
+
+                    def main() -> int64:
+                        return swallow()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            read_ir = ir_function(ir, "read")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"read"({{i8*, i64}, i64, i8*} %"e")', read_ir)
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertEqual(swallow_ir.count('invoke i64 @"read"'), 4)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_base_exception_binding_record_copy_dict_literal_payload_helper_is_unsupported(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def read_payload(e: ExceptionRecord) -> int64:
+                        p = ref[MyError].unsafe_cast(e.payload)
+                        return p().code
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = {1: copy}
+                            return read_payload(items[1])
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True)
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported ExceptionRecord payload access"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
     def test_base_exception_binding_rebound_safe_alias_call_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -31676,8 +33241,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", read_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31731,8 +33296,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31786,8 +33351,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31844,8 +33409,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31900,8 +33465,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -31959,8 +33524,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"swallow__local_identity_0"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32011,7 +33576,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32067,8 +33632,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity2"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity2_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity2_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32122,8 +33687,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32177,8 +33742,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32232,8 +33797,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32290,8 +33855,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32347,8 +33912,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32406,8 +33971,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32466,8 +34031,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32525,8 +34090,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32581,8 +34146,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32638,8 +34203,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32698,8 +34263,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32757,9 +34322,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", identity_ir)
-            self.assertNotIn("__cy_exc_state", identity2_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity2_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32801,8 +34366,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertIn('invoke i64 @"read"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", read_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32856,8 +34421,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_my"()', swallow_ir)
             self.assertIn('invoke i64 @"read_payload"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", read_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -32870,7 +34435,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 37)
 
-    def test_base_exception_binding_record_copy_call_payload_helper_multi_user_stays_explicit(self):
+    def test_base_exception_binding_record_copy_call_payload_helper_multi_user_is_unsupported(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -32910,13 +34475,296 @@ class CodegenEHTests(unittest.TestCase):
                         return swallow(True)
                 """).lstrip())
 
+            with self.assertRaisesRegex(CompileError, "unsupported ExceptionRecord payload access"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_base_exception_binding_guarded_payload_helper_multi_user_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def read_payload(e: ExceptionRecord) -> int64:
+                        p = ref[MyError].unsafe_cast(e.payload)
+                        return p().code
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            if isinstance(copy, MyError):
+                                return read_payload(copy)
+                            return 7
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True) + swallow(False)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            read_ir = ir_function(ir, "read_payload")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"read_payload"({{i8*, i64}, i64, i8*} %"e")', read_ir)
+            self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            self.assertIn('invoke i64 @"read_payload"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 38)
+
+    def test_base_exception_binding_guarded_payload_nonterminating_branch_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            value = 7
+                            if isinstance(copy, MyError):
+                                p = ref[MyError].unsafe_cast(copy.payload)
+                                value = p().code
+                            return value
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True) + swallow(False)
+                """).lstrip())
+
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             swallow_ir = ir_function(ir, "swallow")
-            self.assertIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_exc_state"', swallow_ir)
-            self.assertRegex(swallow_ir, r"(?:call_exc_flag|explicit_call_flag)")
-            self.assertNotIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 38)
+
+    def test_base_exception_binding_guard_alias_payload_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            is_my = isinstance(copy, MyError)
+                            if is_my:
+                                p = ref[MyError].unsafe_cast(copy.payload)
+                                return p().code
+                            return 7
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True) + swallow(False)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 38)
+
+    def test_base_exception_binding_container_guard_alias_payload_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            items = [copy]
+                            is_my = isinstance(items[0], MyError)
+                            if is_my:
+                                p = ref[MyError].unsafe_cast(items[0].payload)
+                                return p().code
+                            return 7
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True) + swallow(False)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 38)
+
+    def test_base_exception_binding_guarded_payload_helper_mismatched_cast_is_unsupported(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def read_other(e: ExceptionRecord) -> int64:
+                        p = ref[OtherError].unsafe_cast(e.payload)
+                        return p().code
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            copy = e
+                            if isinstance(copy, MyError):
+                                return read_other(copy)
+                            return 7
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True)
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported ExceptionRecord payload access"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
     def test_base_exception_binding_record_copy_chained_view_helper_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -32957,8 +34805,120 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"read2"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", read2_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read2_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_base_exception_binding_identity_call_arg_view_helper_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def identity(e: ExceptionRecord) -> ExceptionRecord:
+                        return e
+
+                    def read(e: ExceptionRecord) -> int64:
+                        return len(e.message)
+
+                    def swallow() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            return read(identity(e))
+                        return 0
+
+                    def main() -> int64:
+                        return swallow()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            identity_ir = ir_function(ir, "identity")
+            read_ir = ir_function(ir, "read")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define {{i8*, i64}, i64, i8*} @"identity"({{i8*, i64}, i64, i8*} %"e")', identity_ir)
+            self.assertIn('define i64 @"read"({{i8*, i64}, i64, i8*} %"e")', read_ir)
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
+            self.assertIn('invoke i64 @"read"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_base_exception_binding_nested_identity_call_arg_view_helper_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail_my() -> int64:
+                        raise MyError
+                        return 0
+
+                    def identity(e: ExceptionRecord) -> ExceptionRecord:
+                        return e
+
+                    def read(e: ExceptionRecord) -> int64:
+                        return len(e.message)
+
+                    def swallow() -> int64:
+                        try:
+                            fail_my()
+                        except Exception as e:
+                            return read(identity(identity(e)))
+                        return 0
+
+                    def main() -> int64:
+                        return swallow()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            identity_ir = ir_function(ir, "identity")
+            read_ir = ir_function(ir, "read")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define {{i8*, i64}, i64, i8*} @"identity"({{i8*, i64}, i64, i8*} %"e")', identity_ir)
+            self.assertIn('define i64 @"read"({{i8*, i64}, i64, i8*} %"e")', read_ir)
+            self.assertIn('define i64 @"swallow"() personality', swallow_ir)
+            self.assertGreaterEqual(swallow_ir.count('invoke {{i8*, i64}, i64, i8*} @"identity"'), 2)
+            self.assertIn('invoke i64 @"read"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -33014,8 +34974,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"read_payload2"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", read_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -33027,6 +34987,148 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True)
 
         self.assertEqual(result.returncode, 39)
+
+    def test_base_exception_binding_guarded_payload_identity_call_arg_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def identity(e: ExceptionRecord) -> ExceptionRecord:
+                        return e
+
+                    def read_payload(e: ExceptionRecord) -> int64:
+                        p = ref[MyError].unsafe_cast(e.payload)
+                        return p().code
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            if isinstance(e, MyError):
+                                return read_payload(identity(e))
+                            return 7
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True) + swallow(False)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            identity_ir = ir_function(ir, "identity")
+            read_ir = ir_function(ir, "read_payload")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define {{i8*, i64}, i64, i8*} @"identity"({{i8*, i64}, i64, i8*} %"e")', identity_ir)
+            self.assertIn('define i64 @"read_payload"({{i8*, i64}, i64, i8*} %"e")', read_ir)
+            self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', swallow_ir)
+            self.assertIn('invoke i64 @"read_payload"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 38)
+
+    def test_base_exception_binding_guarded_payload_nested_identity_call_arg_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def identity(e: ExceptionRecord) -> ExceptionRecord:
+                        return e
+
+                    def read_payload(e: ExceptionRecord) -> int64:
+                        p = ref[MyError].unsafe_cast(e.payload)
+                        return p().code
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            if isinstance(e, MyError):
+                                return read_payload(identity(identity(e)))
+                            return 7
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True) + swallow(False)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            identity_ir = ir_function(ir, "identity")
+            read_ir = ir_function(ir, "read_payload")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define {{i8*, i64}, i64, i8*} @"identity"({{i8*, i64}, i64, i8*} %"e")', identity_ir)
+            self.assertIn('define i64 @"read_payload"({{i8*, i64}, i64, i8*} %"e")', read_ir)
+            self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            self.assertGreaterEqual(swallow_ir.count('invoke {{i8*, i64}, i64, i8*} @"identity"'), 2)
+            self.assertIn('invoke i64 @"read_payload"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 38)
 
     def test_base_exception_binding_record_copy_recursive_helper_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -33064,8 +35166,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"read_loop"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", read_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -33107,8 +35209,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"swallow"() personality', swallow_ir)
             self.assertIn('invoke i64 @"read_loop"', swallow_ir)
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
-            self.assertNotIn("__cy_exc_state", read_loop_ir)
-            self.assertNotIn("__cy_exc_state", swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_loop_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -33162,8 +35264,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"mark"()', inner_ir)
             self.assertIn('resume {i8*, i32}', inner_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", mark_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", mark_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -33224,9 +35326,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32}', inner_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertIn('invoke i64 @"inner"(', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -33284,9 +35386,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32}', inner_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertIn('invoke i64 @"inner"(', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -33336,7 +35438,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"run"() personality', function_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', function_ir)
             self.assertIn("zero_finally_cleanup", function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -33396,8 +35498,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"', handled_ir)
             self.assertIn('zero_finally_cleanup:', handled_ir)
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -33457,9 +35559,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32}', inner_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertIn('invoke i64 @"inner"(', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -33534,7 +35636,7 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('zero_finally_cleanup:', function_ir)
                 self.assertIn('zero_finally_call_cleanup_landing:', function_ir)
                 self.assertIn('resume {i8*, i32}', function_ir)
-                self.assertNotIn("__cy_exc_state", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -33612,7 +35714,7 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('zero_finally_cleanup:', function_ir)
                 self.assertIn('zero_finally_call_cleanup_landing:', function_ir)
                 self.assertIn('resume {i8*, i32}', function_ir)
-                self.assertNotIn("__cy_exc_state", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -33679,9 +35781,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"inner"(', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -33744,9 +35846,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertIn('invoke i64 @"inner"(', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -33815,9 +35917,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"MyError____del__"', inner_ir)
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('invoke i64 @"inner"(', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -33888,9 +35990,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"MyError____del__"', inner_ir)
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('invoke i64 @"inner"(', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -33986,13 +36088,13 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('zero_finally_call_cleanup_landing:', function_ir)
                 self.assertIn('call void @"MyError____del__"', function_ir)
                 self.assertIn('call void @"cy_dealloc"', function_ir)
-                self.assertNotIn("__cy_exc_state", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
             self.assertIn('invoke i64 @"inner_tuple"(', handled_tuple_ir)
             self.assertIn('invoke i64 @"inner_dict"(', handled_dict_ir)
-            self.assertNotIn("__cy_exc_state", handled_tuple_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_tuple_ir)
             self.assertNotIn("call_exc_flag", handled_tuple_ir)
-            self.assertNotIn("__cy_exc_state", handled_dict_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_dict_ir)
             self.assertNotIn("call_exc_flag", handled_dict_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34088,13 +36190,13 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('zero_finally_call_cleanup_landing:', function_ir)
                 self.assertIn('call void @"MyError____del__"', function_ir)
                 self.assertIn('call void @"cy_dealloc"', function_ir)
-                self.assertNotIn("__cy_exc_state", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
             self.assertIn('invoke i64 @"inner_list"(', handled_list_ir)
             self.assertIn('invoke i64 @"inner_dict"(', handled_dict_ir)
-            self.assertNotIn("__cy_exc_state", handled_list_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_list_ir)
             self.assertNotIn("call_exc_flag", handled_list_ir)
-            self.assertNotIn("__cy_exc_state", handled_dict_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_dict_ir)
             self.assertNotIn("call_exc_flag", handled_dict_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34190,13 +36292,13 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('zero_finally_call_cleanup_landing:', function_ir)
                 self.assertIn('call void @"MyError____del__"', function_ir)
                 self.assertIn('call void @"cy_dealloc"', function_ir)
-                self.assertNotIn("__cy_exc_state", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
             self.assertIn('invoke i64 @"inner_list"(', handled_list_ir)
             self.assertIn('invoke i64 @"inner_dict"(', handled_dict_ir)
-            self.assertNotIn("__cy_exc_state", handled_list_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_list_ir)
             self.assertNotIn("call_exc_flag", handled_list_ir)
-            self.assertNotIn("__cy_exc_state", handled_dict_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_dict_ir)
             self.assertNotIn("call_exc_flag", handled_dict_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34246,7 +36348,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('catch i8* null', handled_ir)
             self.assertIn('invoke void @"cy_rethrow"', handled_ir)
             self.assertIn('zero_try_catch_0_MyError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34258,6 +36360,204 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
 
         self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_double_unwind_finally_rethrows_user_payload_to_caller_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    marker: int64 = 0
+
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail() -> int64:
+                        raise MyError(7)
+
+                    def inner() -> int64:
+                        global marker
+                        try:
+                            try:
+                                fail()
+                            finally:
+                                marker = marker + 2
+                        finally:
+                            marker = marker + 4
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            return inner()
+                        except MyError as e:
+                            return marker + e.code
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            inner_ir = ir_function(ir, "inner")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('invoke i64 @"fail"()', inner_ir)
+            self.assertGreaterEqual(inner_ir.count('landingpad {i8*, i32} cleanup'), 2)
+            self.assertIn('zero_finally_cleanup:', inner_ir)
+            self.assertIn('zero_finally_cleanup_1:', inner_ir)
+            self.assertIn('invoke void @"cy_rethrow"', inner_ir)
+            self.assertIn('invoke i64 @"inner"()', handled_ir)
+            self.assertIn('zero_try_catch_0_MyError:', handled_ir)
+            for function_ir in (inner_ir, handled_ir):
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 13)
+
+    def test_zero_cost_unwind_finally_allows_no_unwind_list_append_cleanup(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail() -> int64:
+                        raise MyError(7)
+
+                    def inner(log: ref[list[int64]]) -> int64:
+                        try:
+                            try:
+                                fail()
+                            finally:
+                                log().append(2)
+                        finally:
+                            log().append(4)
+                        return 0
+
+                    def handled() -> int64:
+                        log: list[int64] = []
+                        try:
+                            return inner(ref(log))
+                        except MyError as e:
+                            return e.code + log[0] + log[1]
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            inner_ir = ir_function(ir, "inner")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"inner"(i8** %"log") personality', inner_ir)
+            self.assertIn('call void @"cy_list_append"', inner_ir)
+            self.assertIn('invoke i64 @"fail"()', inner_ir)
+            self.assertIn('invoke i64 @"inner"', handled_ir)
+            for function_ir in (inner_ir, handled_ir):
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 13)
+
+    def test_zero_cost_unwind_finally_allows_no_unwind_set_and_dict_mutation_cleanup(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail() -> int64:
+                        raise MyError(7)
+
+                    def inner(seen: ref[set[int64]], mapping: ref[dict[int64, int64]]) -> int64:
+                        try:
+                            try:
+                                fail()
+                            finally:
+                                seen().add(2)
+                                mapping().remove(1)
+                        finally:
+                            seen().add(4)
+                            mapping().remove(3)
+                        return 0
+
+                    def handled() -> int64:
+                        seen: set[int64] = {9}
+                        mapping: dict[int64, int64] = {1: 10, 3: 30, 5: 50}
+                        try:
+                            return inner(ref(seen), ref(mapping))
+                        except MyError as e:
+                            total = e.code
+                            if seen.contains(2):
+                                total = total + 2
+                            if seen.contains(4):
+                                total = total + 4
+                            if mapping.contains(1):
+                                total = total + 100
+                            if mapping.contains(3):
+                                total = total + 100
+                            if mapping.contains(5):
+                                total = total + 5
+                            return total
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            inner_ir = ir_function(ir, "inner")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"inner"(i8** %"seen", i8** %"mapping") personality', inner_ir)
+            self.assertIn('call void @"cy_set_add"', inner_ir)
+            self.assertIn('call i64 @"cy_dict_remove"', inner_ir)
+            self.assertIn('invoke i64 @"fail"()', inner_ir)
+            self.assertIn('invoke i64 @"inner"', handled_ir)
+            for function_ir in (inner_ir, handled_ir):
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 18)
 
     def test_zero_cost_nested_finally_throwing_call_overrides_builtin_to_same_function_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -34298,7 +36598,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail"()', handled_ir)
             self.assertIn('invoke void @"cy_rethrow"', handled_ir)
             self.assertIn('zero_try_catch_1_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34357,7 +36657,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_1_RuntimeError:', handled_ir)
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34402,14 +36702,14 @@ class CodegenEHTests(unittest.TestCase):
             fail_ir = ir_function(ir, "fail")
             inner_ir = ir_function(ir, "inner")
             self.assertIn('define i64 @"helper"()', helper_ir)
-            self.assertNotIn("__cy_exc_state", helper_ir)
+            self.assertNotIn("__cy_legacy_exc_state", helper_ir)
             self.assertIn('define i64 @"fail"()', fail_ir)
             self.assertIn('call void @"__cy_throw_RuntimeError_0"()', fail_ir)
-            self.assertNotIn("__cy_exc_state", fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertIn('define i64 @"inner"() personality', inner_ir)
             self.assertIn('invoke i64 @"helper"()', inner_ir)
             self.assertIn('invoke i64 @"fail"()', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34438,7 +36738,7 @@ class CodegenEHTests(unittest.TestCase):
             start = ir.index('define i64 @"final_return"()')
             end = ir.index('define i64 @"main"')
             function_ir = ir[start:end]
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
             llvm.parse_assembly(ir).verify()
@@ -34474,7 +36774,7 @@ class CodegenEHTests(unittest.TestCase):
             start = ir.index('define i64 @"final_override"()')
             end = ir.index('define i64 @"main"')
             function_ir = ir[start:end]
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
             llvm.parse_assembly(ir).verify()
@@ -34516,7 +36816,7 @@ class CodegenEHTests(unittest.TestCase):
 
             function_ir = ir[ir.index('define i64 @"final_call"()'):ir.index('define i64 @"main"')]
             self.assertIn('call i64 @"mark"', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -34562,8 +36862,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"mark"() personality', mark_ir)
             self.assertIn('try_landing:', mark_ir)
             self.assertIn('call i64 @"mark"', function_ir)
-            self.assertNotIn("__cy_exc_state", mark_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", mark_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34605,7 +36905,7 @@ class CodegenEHTests(unittest.TestCase):
             function_ir = ir_function(ir, "final_return")
             self.assertIn('define i64 @"final_return"() personality', function_ir)
             self.assertIn('try_landing:', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34646,7 +36946,7 @@ class CodegenEHTests(unittest.TestCase):
             function_ir = ir_function(ir, "final_return")
             self.assertIn('define i64 @"final_return"() personality', function_ir)
             self.assertIn('try_landing:', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34688,7 +36988,7 @@ class CodegenEHTests(unittest.TestCase):
             function_ir = ir_function(ir, "final_return")
             self.assertIn('define i64 @"final_return"() personality', function_ir)
             self.assertIn('try_landing:', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34735,7 +37035,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("landingpad", function_ir)
             self.assertNotIn("resume", function_ir)
             self.assertNotIn("personality", function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34786,10 +37086,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("zero_finally_cleanup", function_ir)
             self.assertIn("landingpad", function_ir)
             self.assertIn("resume", function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke i64 @"final_return_value_exception"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -34838,7 +37138,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"run"(i8* %"funcs") personality', function_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', function_ir)
             self.assertIn("zero_finally_cleanup", function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34888,7 +37188,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"run"() personality', function_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', function_ir)
             self.assertIn("zero_finally_cleanup", function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34953,7 +37253,7 @@ class CodegenEHTests(unittest.TestCase):
             for function_ir in (tuple_ir, dict_ir):
                 self.assertIn('invoke i64 %"invoke_callable_code"', function_ir)
                 self.assertIn("zero_finally_cleanup", function_ir)
-                self.assertNotIn("__cy_exc_state", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -34995,7 +37295,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn("zero_finally_cleanup", function_ir)
         self.assertIn("landingpad", function_ir)
         self.assertIn("ret i64 42", function_ir)
-        self.assertNotIn("__cy_exc_state", function_ir)
+        self.assertNotIn("__cy_legacy_exc_state", function_ir)
         self.assertNotIn("call_exc_flag", function_ir)
 
     def test_zero_cost_finally_return_can_call_clean_helper(self):
@@ -35026,7 +37326,7 @@ class CodegenEHTests(unittest.TestCase):
 
             function_ir = ir[ir.index('define i64 @"final_return_call"()'):ir.index('define i64 @"main"')]
             self.assertIn('call i64 @"mark"', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -35072,10 +37372,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"final_call"()', ir)
             function_ir = ir[ir.index('define i64 @"final_call"()'):ir.index('define i64 @"handled"')]
             self.assertIn('call i64 @"fail"', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke i64 @"final_call"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -35118,7 +37418,7 @@ class CodegenEHTests(unittest.TestCase):
             function_ir = ir[start:end]
             self.assertIn('define i64 @"final_raise"()', function_ir)
             self.assertIn('call void @"__cy_throw_RuntimeError_0"', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
             helper_ir = ir[ir.index('define void @"__cy_throw_RuntimeError_0"()'):]
@@ -35128,7 +37428,7 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[end:ir.index('define i64 @"main"')]
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('invoke i64 @"final_raise"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -35169,7 +37469,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_finally_cleanup:', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('zero_try_catch_1_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -35206,7 +37506,7 @@ class CodegenEHTests(unittest.TestCase):
             start = ir.index('define i64 @"final_break"()')
             end = ir.index('define i64 @"main"')
             function_ir = ir[start:end]
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
             llvm.parse_assembly(ir).verify()
@@ -35250,7 +37550,7 @@ class CodegenEHTests(unittest.TestCase):
 
             function_ir = ir[ir.index('define i64 @"final_break_call"()'):ir.index('define i64 @"main"')]
             self.assertIn('call i64 @"mark"', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
@@ -35295,7 +37595,7 @@ class CodegenEHTests(unittest.TestCase):
             function_ir = ir_function(ir, "final_break")
             self.assertIn('define i64 @"final_break"() personality', function_ir)
             self.assertIn('try_landing:', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -35337,7 +37637,7 @@ class CodegenEHTests(unittest.TestCase):
             function_ir = ir_function(ir, "final_break")
             self.assertIn('define i64 @"final_break"() personality', function_ir)
             self.assertIn('try_landing:', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -35379,7 +37679,7 @@ class CodegenEHTests(unittest.TestCase):
             function_ir = ir_function(ir, "final_break")
             self.assertIn('define i64 @"final_break"() personality', function_ir)
             self.assertIn('try_landing:', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -35424,7 +37724,7 @@ class CodegenEHTests(unittest.TestCase):
             function_ir = ir_function(ir, "final_continue")
             self.assertIn('define i64 @"final_continue"() personality', function_ir)
             self.assertIn('try_landing:', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -35471,7 +37771,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("zero_finally_cleanup", function_ir)
             self.assertIn("landingpad", function_ir)
             self.assertIn("resume", function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -35524,10 +37824,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("zero_finally_cleanup", function_ir)
             self.assertIn("landingpad", function_ir)
             self.assertIn("resume", function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke i64 @"final_break_try_call_exception"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -35593,9 +37893,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"mark"', apply_ir)
             self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"(', handled_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -35633,7 +37933,7 @@ class CodegenEHTests(unittest.TestCase):
             start = ir.index('define i64 @"final_continue"()')
             end = ir.index('define i64 @"main"')
             function_ir = ir[start:end]
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
             llvm.parse_assembly(ir).verify()
@@ -35683,7 +37983,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("zero_finally_cleanup", function_ir)
             self.assertIn("landingpad", function_ir)
             self.assertIn("resume", function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -35752,9 +38052,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"mark"', apply_ir)
             self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"(', handled_ir)
-            self.assertNotIn("__cy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -35851,15 +38151,15 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('invoke i64 %"vref_fn', function_ir)
                 self.assertIn('unwind label %"zero_finally_cleanup"', function_ir)
                 self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', function_ir)
-                self.assertNotIn("__cy_exc_state", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
             self.assertIn('call i64 @"mark_break"', apply_list_ir)
             self.assertIn('call i64 @"mark_continue"', apply_dict_ir)
             self.assertIn('invoke i64 @"apply_list"(', handled_list_ir)
             self.assertIn('invoke i64 @"apply_dict"(', handled_dict_ir)
-            self.assertNotIn("__cy_exc_state", handled_list_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_list_ir)
             self.assertNotIn("call_exc_flag", handled_list_ir)
-            self.assertNotIn("__cy_exc_state", handled_dict_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_dict_ir)
             self.assertNotIn("call_exc_flag", handled_dict_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -35954,15 +38254,15 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('invoke i64 %"vref_fn', function_ir)
                 self.assertIn('unwind label %"zero_finally_cleanup"', function_ir)
                 self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', function_ir)
-                self.assertNotIn("__cy_exc_state", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
             self.assertIn('call i64 @"mark_return"', apply_return_ir)
             self.assertIn('call i64 @"mark_continue"', apply_continue_ir)
             self.assertIn('invoke i64 @"apply_return"(', handled_return_ir)
             self.assertIn('invoke i64 @"apply_continue"(', handled_continue_ir)
-            self.assertNotIn("__cy_exc_state", handled_return_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_return_ir)
             self.assertNotIn("call_exc_flag", handled_return_ir)
-            self.assertNotIn("__cy_exc_state", handled_continue_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_continue_ir)
             self.assertNotIn("call_exc_flag", handled_continue_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -36007,7 +38307,7 @@ class CodegenEHTests(unittest.TestCase):
 
             function_ir = ir[ir.index('define i64 @"final_continue_call"()'):ir.index('define i64 @"main"')]
             self.assertIn('call i64 @"mark"', function_ir)
-            self.assertNotIn("__cy_exc_state", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
@@ -36049,7 +38349,7 @@ class CodegenEHTests(unittest.TestCase):
         function_ir = ir[ir.index('define i64 @"final_break_explicit"'):ir.index('define i64 @"main"')]
         self.assertIn('call i64 @"touch"', function_ir)
         self.assertIn('define i64 @"final_break_explicit"()', function_ir)
-        self.assertNotIn("__cy_exc_state", function_ir)
+        self.assertNotIn("__cy_legacy_exc_state", function_ir)
         self.assertNotIn("call_exc_flag", function_ir)
 
     def test_zero_cost_try_catches_cross_function_builtin_exception(self):
@@ -36079,7 +38379,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail"', ir)
             self.assertIn('landingpad {i8*, i32}', ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36116,7 +38416,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', ir)
             self.assertIn('landingpad {i8*, i32}', ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36159,7 +38459,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i8* @"cy_caught_exception_message_ptr"', ir)
             self.assertIn('call i64 @"cy_caught_exception_message_len"', ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36203,9 +38503,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"inner"()', ir)
             self.assertIn('call void @"cy_rethrow"', ir)
             inner_ir = ir[ir.index('define i64 @"inner"()'):ir.index('define i64 @"handled"')]
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36248,9 +38548,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"inner"()', ir)
             self.assertIn('call void @"cy_rethrow"', ir)
             inner_ir = ir[ir.index('define i64 @"inner"()'):ir.index('define i64 @"handled"')]
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36285,7 +38585,7 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('call void @"cy_end_catch"()', handled_ir)
             self.assertIn('ret i64', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36334,7 +38634,7 @@ class CodegenEHTests(unittest.TestCase):
                 handled_ir.index('call void @"MyError____del__"'),
                 handled_ir.rindex('call void @"cy_end_catch"()'),
             )
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36384,7 +38684,7 @@ class CodegenEHTests(unittest.TestCase):
                 handled_ir.index('call void @"MyError____del__"'),
                 handled_ir.rindex('call void @"cy_end_catch"()'),
             )
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36431,15 +38731,18 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('call void @"cy_end_catch"()', handled_ir)
             self.assertIn('label %"payload_cleanup_MyError"', handled_ir)
-            self.assertIn('payload_cleanup_done:\n  call void @"cy_end_catch"()', handled_ir)
-            cleanup_ir = handled_ir[
-                handled_ir.index('payload_cleanup_MyError:'):
-                handled_ir.index('null_del_trap:')
-            ]
-            self.assertIn('call void @"MyError____del__"', cleanup_ir)
-            self.assertIn('call void @"cy_dealloc"', cleanup_ir)
-            self.assertIn('br label %"payload_cleanup_done"', cleanup_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertRegex(
+                handled_ir,
+                r'payload_cleanup_done(?:_\d+)?:\n  call void @"cy_end_catch"\(\)',
+            )
+            self.assertRegex(
+                handled_ir,
+                r'payload_cleanup_MyError(?:_\d+)?:[\s\S]*?'
+                r'call void @"MyError____del__"[\s\S]*?'
+                r'call void @"cy_dealloc"[\s\S]*?'
+                r'br label %"payload_cleanup_done(?:_\d+)?"',
+            )
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36483,9 +38786,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"inner"()', ir)
             self.assertIn('invoke void @"cy_throw"', ir)
             inner_ir = ir[ir.index('define i64 @"inner"()'):ir.index('define i64 @"handled"')]
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36496,6 +38799,189 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True)
 
         self.assertEqual(result.returncode, 63)
+
+    def test_zero_cost_exception_record_identity_call_raise_rethrows_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def identity(e: ExceptionRecord) -> ExceptionRecord:
+                        return e
+
+                    def inner() -> int64:
+                        result: int64 = 1
+                        try:
+                            raise ValueError("bad")
+                        except Exception as e:
+                            raise identity(e)
+                        return result
+
+                    def handled() -> int64:
+                        result: int64 = 1
+                        try:
+                            result = inner()
+                        except ValueError as e:
+                            result = len(e.message) + 60
+                        return result
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            identity_ir = ir_function(ir, "identity")
+            inner_ir = ir_function(ir, "inner")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define {{i8*, i64}, i64, i8*} @"identity"({{i8*, i64}, i64, i8*} %"e")', identity_ir)
+            self.assertIn('invoke {{i8*, i64}, i64, i8*} @"identity"', inner_ir)
+            self.assertIn('invoke void @"cy_throw"', inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 63)
+
+    def test_zero_cost_exception_record_nested_identity_call_raise_rethrows_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def identity(e: ExceptionRecord) -> ExceptionRecord:
+                        return e
+
+                    def inner() -> int64:
+                        result: int64 = 1
+                        try:
+                            raise ValueError("bad")
+                        except Exception as e:
+                            raise identity(identity(e))
+                        return result
+
+                    def handled() -> int64:
+                        result: int64 = 1
+                        try:
+                            result = inner()
+                        except ValueError as e:
+                            result = len(e.message) + 60
+                        return result
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            identity_ir = ir_function(ir, "identity")
+            inner_ir = ir_function(ir, "inner")
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define {{i8*, i64}, i64, i8*} @"identity"({{i8*, i64}, i64, i8*} %"e")', identity_ir)
+            self.assertGreaterEqual(inner_ir.count('invoke {{i8*, i64}, i64, i8*} @"identity"'), 2)
+            self.assertIn('invoke void @"cy_throw"', inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", identity_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 63)
+
+    def test_zero_cost_exception_record_container_index_raise_rethrows_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inner_list() -> int64:
+                        result: int64 = 1
+                        try:
+                            raise ValueError("bad")
+                        except Exception as e:
+                            copy = e
+                            items = [copy]
+                            raise items[0]
+                        return result
+
+                    def inner_dict() -> int64:
+                        result: int64 = 1
+                        try:
+                            raise ValueError("bad")
+                        except Exception as e:
+                            copy = e
+                            items = {1: copy}
+                            raise items[1]
+                        return result
+
+                    def inner_nested() -> int64:
+                        result: int64 = 1
+                        try:
+                            raise ValueError("bad")
+                        except Exception as e:
+                            copy = e
+                            items = [(copy,)]
+                            raise items[0][0]
+                        return result
+
+                    def handled() -> int64:
+                        result: int64 = 0
+                        try:
+                            inner_list()
+                        except ValueError as e:
+                            result = result + len(e.message) + 10
+                        try:
+                            inner_dict()
+                        except ValueError as e:
+                            result = result + len(e.message) + 20
+                        try:
+                            inner_nested()
+                        except ValueError as e:
+                            result = result + len(e.message) + 30
+                        return result
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            handled_ir = ir_function(ir, "handled")
+            for function_name in ("inner_list", "inner_dict", "inner_nested"):
+                function_ir = ir_function(ir, function_name)
+                self.assertIn(f'define i64 @"{function_name}"() personality', function_ir)
+                self.assertIn('invoke void @"cy_throw"', function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            self.assertIn('define i64 @"handled"() personality', handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 69)
 
     def test_zero_cost_exception_record_parameter_raise_rethrows_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -36532,11 +39018,11 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"inner"()', ir)
             self.assertIn('invoke void @"bounce"', ir)
             bounce_ir = ir[ir.index('define void @"bounce"'):ir.index('define i64 @"inner"')]
-            self.assertNotIn("__cy_exc_state", bounce_ir)
+            self.assertNotIn("__cy_legacy_exc_state", bounce_ir)
             inner_ir = ir[ir.index('define i64 @"inner"()'):ir.index('define i64 @"handled"')]
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36575,7 +39061,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('call i8* @"cy_alloc"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36618,7 +39104,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
             self.assertIn('bitcast i8* %"zero_try_payload" to {i64}*', handled_ir)
             self.assertNotIn("e_record_message_slot", handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36629,6 +39115,201 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True)
 
         self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_user_exception_payload_ref_cannot_escape_catch(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def direct_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(7)
+                        except MyError as e:
+                            return e
+                        raise RuntimeError
+
+                    def alias_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(11)
+                        except MyError as e:
+                            alias = e
+                            return alias
+                        raise RuntimeError
+
+                    def keep_ref(x: ref[MyError]) -> ref[MyError]:
+                        return x
+
+                    def helper_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(13)
+                        except MyError as e:
+                            alias = keep_ref(e)
+                            return alias
+                        raise RuntimeError
+
+                    def main() -> int64:
+                        return direct_ref()().code + alias_ref()().code + helper_ref()().code
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_cannot_escape_through_local_container(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def list_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(7)
+                        except MyError as e:
+                            xs = [e]
+                            return xs[0]
+                        raise RuntimeError
+
+                    def tuple_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(11)
+                        except MyError as e:
+                            xs = ((e,),)
+                            return xs[0][0]
+                        raise RuntimeError
+
+                    def dict_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(13)
+                        except MyError as e:
+                            xs = {1: e}
+                            return xs[1]
+                        raise RuntimeError
+
+                    def index_alias_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(17)
+                        except MyError as e:
+                            xs = [e]
+                            alias = xs[0]
+                            return alias
+                        raise RuntimeError
+
+                    def container_alias_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(19)
+                        except MyError as e:
+                            xs = [e]
+                            ys = xs
+                            return ys[0]
+                        raise RuntimeError
+
+                    def keep_list(xs: list[ref[MyError]]) -> list[ref[MyError]]:
+                        return xs
+
+                    def helper_container_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(23)
+                        except MyError as e:
+                            xs = [e]
+                            ys = keep_list(xs)
+                            return ys[0]
+                        raise RuntimeError
+
+                    def list_escape() -> list[ref[MyError]]:
+                        try:
+                            raise MyError(29)
+                        except MyError as e:
+                            xs = [e]
+                            return xs
+                        raise RuntimeError
+
+                    def main() -> int64:
+                        return (
+                            list_ref()().code
+                            + tuple_ref()().code
+                            + dict_ref()().code
+                            + index_alias_ref()().code
+                            + container_alias_ref()().code
+                            + helper_container_ref()().code
+                            + list_escape()[0]().code
+                        )
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_cannot_escape_to_global(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    saved: ref[MyError]
+                    saved_items: list[ref[MyError]] = []
+                    saved_mapping: dict[int64, ref[MyError]] = {}
+
+                    def direct_store() -> int64:
+                        try:
+                            raise MyError(7)
+                        except MyError as e:
+                            global saved
+                            saved = e
+                            return 0
+                        return 0
+
+                    def container_store() -> int64:
+                        try:
+                            raise MyError(11)
+                        except MyError as e:
+                            global saved_items
+                            saved_items = [e]
+                            return 0
+                        return 0
+
+                    def append_store() -> int64:
+                        try:
+                            raise MyError(13)
+                        except MyError as e:
+                            saved_items.append(e)
+                            return 0
+                        return 0
+
+                    def dict_store() -> int64:
+                        try:
+                            raise MyError(17)
+                        except MyError as e:
+                            saved_mapping[1] = e
+                            return 0
+                        return 0
+
+                    def main() -> int64:
+                        direct_store()
+                        container_store()
+                        append_store()
+                        dict_store()
+                        return saved().code + saved_items[0]().code + saved_mapping[1]().code
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
     def test_zero_cost_user_exception_with_trivial_explicit_constructor(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -36661,7 +39342,7 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36704,7 +39385,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('invoke void @"MyError____init__', handled_ir)
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -36753,7 +39434,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('invoke void @"MyError____init__', handled_ir)
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -36802,7 +39483,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('invoke void @"MyError____init__', handled_ir)
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -36846,7 +39527,7 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -36889,7 +39570,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -36933,7 +39614,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -36980,7 +39661,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i8* @"make_kwargs"', handled_ir)
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -37027,7 +39708,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"seed"', handled_ir)
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -37074,11 +39755,11 @@ class CodegenEHTests(unittest.TestCase):
                 ctor_ir,
             )
             self.assertIn('invoke {i8*, i64} %"invoke_callable_code"', ctor_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", ctor_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -37124,10 +39805,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define void @"MyError____init__"({i64}* %"self", i64 %"code")', ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             ctor_ir = ir[ir.index('define void @"MyError____init__"'):ir.index('define i64 @"handled"')]
             self.assertIn('call i64 @"normalize"', ctor_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -37181,12 +39862,12 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir_function(ir, "handled")
             self.assertIn('define void @"MyError____init__"({i64}* %"self", i64 %"code")', ctor_ir)
             self.assertIn('call i64 @"mark"', ctor_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", ctor_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertIn('zero_try_catch_0_MyError', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -37241,14 +39922,14 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertIn('call void @"__cy_throw_RuntimeError_0"', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             helper_ir = ir[ir.index('define void @"__cy_throw_RuntimeError_0"()'):]
             self.assertIn("cold", helper_ir)
             self.assertIn("noreturn", helper_ir)
             self.assertIn('call void @"cy_throw"', helper_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke void @"inner"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -37312,10 +39993,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertIn('call i64 @"code"()', inner_ir)
             self.assertIn('call void @"Replacement____init__"', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke void @"inner"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -37378,7 +40059,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertIn('invoke void @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -37427,7 +40108,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertIn('ret i64', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -37482,7 +40163,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertIn('call void @"cy_rethrow"', inner_ir)
             self.assertIn('invoke i64 @"inner"(i1 %"override")', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -37541,7 +40222,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_rethrow"', inner_ir)
             self.assertIn('call void @"__cy_throw_RuntimeError_0"', inner_ir)
             self.assertIn('invoke i64 @"inner"(i1 %"override")', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -37593,7 +40274,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertIn('call i64 @"report"()', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -37651,7 +40332,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -37709,7 +40390,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"MyError____del__"', inner_ir)
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -37772,7 +40453,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"MyError____del__"', inner_ir)
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -37823,7 +40504,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"MyError____del__"', inner_ir)
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -37872,7 +40553,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"MyError____del__"', loop_ir)
             self.assertIn('call void @"cy_dealloc"', loop_ir)
             self.assertIn('call void @"cy_end_catch"()', loop_ir)
-            self.assertNotIn("__cy_exc_state", loop_ir)
+            self.assertNotIn("__cy_legacy_exc_state", loop_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -37922,7 +40603,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"MyError____del__"', loop_ir)
             self.assertIn('call void @"cy_dealloc"', loop_ir)
             self.assertIn('call void @"cy_end_catch"()', loop_ir)
-            self.assertNotIn("__cy_exc_state", loop_ir)
+            self.assertNotIn("__cy_legacy_exc_state", loop_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -37977,7 +40658,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('call void @"cy_end_catch"()', handled_ir)
             self.assertIn('call void @"cy_rethrow"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -38035,7 +40716,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('call void @"cy_end_catch"()', handled_ir)
             self.assertIn('call void @"cy_rethrow"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -38088,10 +40769,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('call void @"cy_end_catch"()', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             ctor_ir = ir[ir.index('define void @"MyError____init__"'):ir.index('define i64 @"handled"')]
             self.assertIn('call i64 @"fail"', ctor_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -38103,7 +40784,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_zero_cost_user_exception_constructor_builtin_message_legacy_helper_uses_bridge(self):
+    def test_zero_cost_user_exception_constructor_builtin_message_deep_callable_helper_uses_clean_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -38113,7 +40794,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> str:
+                    def helper(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> str:
                         raise RuntimeError("boom")
                         return "bad"
 
@@ -38122,7 +40803,7 @@ class CodegenEHTests(unittest.TestCase):
 
                         def __init__(self):
                             self.item = 1
-                            raise ValueError(legacy({0: ({0: (((fail,),),)},)}))
+                            raise ValueError(helper({0: ({0: (((fail,),),)},)}))
 
                     def handled() -> int64:
                         try:
@@ -38143,19 +40824,19 @@ class CodegenEHTests(unittest.TestCase):
 
             handled_ir = ir_function(ir, "handled")
             ctor_ir = ir_function(ir, "MyError____init__")
-            legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('define {i8*, i64} @"legacy"(i8* %"values")', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            helper_ir = ir_function(ir, "helper")
+            self.assertIn('define {i8*, i64} @"helper"(i8* %"values")', helper_ir)
+            self.assertNotIn('__cy_legacy_exc_state', helper_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('define void @"MyError____init__"({i64}* %"self") personality', ctor_ir)
-            self.assertIn('invoke {i8*, i64} @"legacy"', ctor_ir)
+            self.assertIn('invoke {i8*, i64} @"helper"', ctor_ir)
             self.assertNotIn('%"legacy_call_exc_state"', ctor_ir)
             self.assertNotIn('legacy_call_exception:', ctor_ir)
             self.assertIn('function_cleanup_landing:', ctor_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -38168,7 +40849,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 44)
 
-    def test_zero_cost_user_exception_constructor_direct_legacy_helper_uses_bridge(self):
+    def test_zero_cost_user_exception_constructor_direct_deep_callable_helper_uses_clean_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -38180,7 +40861,7 @@ class CodegenEHTests(unittest.TestCase):
                         raise RuntimeError("bad")
                         return x
 
-                    def legacy(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
+                    def helper(values: dict[int64, tuple[dict[int64, tuple[tuple[tuple[callable[[int64], int64]]]]]]]) -> int64:
                         raise RuntimeError("boom")
                         return 0
 
@@ -38194,7 +40875,7 @@ class CodegenEHTests(unittest.TestCase):
 
                         def __init__(self):
                             self.item = Tracked()
-                            legacy({0: ({0: (((fail,),),)},)})
+                            helper({0: ({0: (((fail,),),)},)})
 
                     def handled() -> int64:
                         try:
@@ -38213,20 +40894,20 @@ class CodegenEHTests(unittest.TestCase):
 
             handled_ir = ir_function(ir, "handled")
             ctor_ir = ir_function(ir, "MyError____init__")
-            legacy_ir = ir_function(ir, "legacy")
-            self.assertIn('define i64 @"legacy"(i8* %"values")', legacy_ir)
-            self.assertNotIn('__cy_exc_state', legacy_ir)
+            helper_ir = ir_function(ir, "helper")
+            self.assertIn('define i64 @"helper"(i8* %"values")', helper_ir)
+            self.assertNotIn('__cy_legacy_exc_state', helper_ir)
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('define void @"MyError____init__"', ctor_ir)
-            self.assertIn('invoke i64 @"legacy"', ctor_ir)
+            self.assertIn('invoke i64 @"helper"', ctor_ir)
             self.assertNotIn('%"legacy_call_exc_state"', ctor_ir)
             self.assertNotIn('legacy_call_exception:', ctor_ir)
             self.assertIn('function_cleanup_landing:', ctor_ir)
             self.assertIn('call void @"Tracked____del__"', ctor_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -38279,8 +40960,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_OtherError:', handled_ir)
             self.assertIn('zero_try_catch_1_MyError:', handled_ir)
             self.assertIn('call void @"cy_throw"', ctor_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -38343,8 +41024,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('call void @"Tracked____del__"', ctor_ir)
             self.assertIn('call void @"cy_throw"', ctor_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -38414,8 +41095,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('function_cleanup_landing:', ctor_ir)
             self.assertIn('call void @"Tracked____del__"', ctor_ir)
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', ctor_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
-            self.assertNotIn("__cy_exc_state", ctor_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -38427,6 +41108,751 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
 
         self.assertEqual(result.returncode, 103)
+
+    def test_zero_cost_user_exception_constructor_field_rhs_unwind_cleans_only_completed_fields(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    first_marker: int64 = 0
+                    second_marker: int64 = 0
+
+                    class First:
+                        def __del__(self):
+                            global first_marker
+                            first_marker = first_marker + 1
+
+                    class Second:
+                        def __init__(self):
+                            raise ValueError("bad")
+
+                        def __del__(self):
+                            global second_marker
+                            second_marker = second_marker + 1
+
+                    class MyError(Exception):
+                        first: First
+                        second: Second
+
+                        def __init__(self):
+                            self.first = First()
+                            self.second = Second()
+
+                    def handled() -> int64:
+                        try:
+                            raise MyError
+                        except ValueError as e:
+                            return first_marker * 100 + second_marker * 10 + len(e.message)
+                        except MyError:
+                            return 1
+                        return 2
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            handled_ir = ir_function(ir, "handled")
+            ctor_ir = ir_function(ir, "MyError____init__")
+            self.assertIn('define i64 @"handled"() personality', handled_ir)
+            self.assertIn('define void @"MyError____init__"({{i64}, {i64}}* %"self") personality', ctor_ir)
+            self.assertIn('invoke void @"Second____init__"', ctor_ir)
+            self.assertIn('function_cleanup_landing:', ctor_ir)
+            self.assertIn('call void @"First____del__"', ctor_ir)
+            self.assertNotIn('call void @"Second____del__"', ctor_ir)
+            self.assertIn('payload_ctor_cleanup_landing:', handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 103)
+
+    def test_zero_cost_user_exception_constructor_overwrite_arg_unwind_cleans_old_field_once(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    marker: int64 = 0
+
+                    class Tracked:
+                        id: int64
+
+                        def __init__(self, id: int64):
+                            self.id = id
+
+                        def __del__(self):
+                            global marker
+                            marker = marker + self.id
+
+                    def fail() -> int64:
+                        raise ValueError("bad")
+                        return 1
+
+                    class MyError(Exception):
+                        item: Tracked
+
+                        def __init__(self):
+                            self.item = Tracked(7)
+                            self.item = Tracked(fail())
+
+                    def handled() -> int64:
+                        try:
+                            raise MyError
+                        except ValueError as e:
+                            return marker * 10 + len(e.message)
+                        except MyError:
+                            return 1
+                        return 2
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            handled_ir = ir_function(ir, "handled")
+            ctor_ir = ir_function(ir, "MyError____init__")
+            self.assertIn('define i64 @"handled"() personality', handled_ir)
+            self.assertIn('define void @"MyError____init__"({{i64}}* %"self") personality', ctor_ir)
+            self.assertIn('invoke i64 @"fail"()', ctor_ir)
+            self.assertIn('item_overwrite_cleanup:', ctor_ir)
+            self.assertLess(ctor_ir.index('invoke i64 @"fail"()'), ctor_ir.index('item_overwrite_cleanup:'))
+            self.assertIn('function_cleanup_landing:', ctor_ir)
+            self.assertIn('call void @"Tracked____del__"', ctor_ir)
+            self.assertIn('payload_ctor_cleanup_landing:', handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 73)
+
+    def test_zero_cost_constructor_assignment_arg_unwind_keeps_old_local_until_function_cleanup(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    marker: int64 = 0
+
+                    class Tracked:
+                        id: int64
+
+                        def __init__(self, id: int64):
+                            self.id = id
+
+                        def __del__(self):
+                            global marker
+                            marker = marker + self.id
+
+                    def fail() -> int64:
+                        raise ValueError("bad")
+                        return 1
+
+                    def inner() -> int64:
+                        item = Tracked(7)
+                        try:
+                            item = Tracked(fail())
+                        except ValueError as e:
+                            return len(e.message)
+                        return 1
+
+                    def main() -> int64:
+                        value = inner()
+                        return marker * 10 + value
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            inner_ir = ir_function(ir, "inner")
+            main_ir = ir_function(ir, "main")
+            self.assertIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('invoke i64 @"fail"()', inner_ir)
+            self.assertIn('call void @"Tracked____del__"', inner_ir)
+            self.assertLess(inner_ir.index('invoke i64 @"fail"()'), inner_ir.index('call void @"Tracked____del__"'))
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 73)
+
+    def test_zero_cost_constructor_assignment_success_cleans_old_local_before_store(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    marker: int64 = 0
+
+                    class Tracked:
+                        id: int64
+
+                        def __init__(self, id: int64):
+                            self.id = id
+
+                        def __del__(self):
+                            global marker
+                            marker = marker + self.id
+
+                    def inner() -> int64:
+                        item = Tracked(7)
+                        item = Tracked(9)
+                        return 1
+
+                    def main() -> int64:
+                        value = inner()
+                        return marker * 10 + value
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            inner_ir = ir_function(ir, "inner")
+            self.assertIn('define i64 @"inner"()', inner_ir)
+            self.assertEqual(inner_ir.count('call void @"Tracked____del__"'), 3)
+            old_cleanup = inner_ir.index('call void @"Tracked____del__"({i64}* %"item_addr")')
+            store = inner_ir.index('store {i64} %"agg_copy", {i64}* %"item_addr"')
+            temp_cleanup = inner_ir.index('call void @"Tracked____del__"({i64}* %"Tracked_ctor')
+            final_cleanup = inner_ir.rindex('call void @"Tracked____del__"({i64}* %"item_addr")')
+            self.assertLess(old_cleanup, store)
+            self.assertLess(store, temp_cleanup)
+            self.assertLess(temp_cleanup, final_cleanup)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 251)
+
+    def test_zero_cost_class_redefinition_helper_result_preserves_cleanup_order(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    success_marker: int64 = 0
+                    fail_marker: int64 = 0
+
+                    class SuccessTracked:
+                        id: int64
+
+                        def __init__(self, id: int64):
+                            self.id = id
+
+                        def __del__(self):
+                            global success_marker
+                            success_marker = success_marker + self.id
+
+                    class FailTracked:
+                        id: int64
+
+                        def __init__(self, id: int64):
+                            self.id = id
+
+                        def __del__(self):
+                            global fail_marker
+                            fail_marker = fail_marker + self.id
+                            self.id = 0
+
+                    def make_success(id: int64) -> SuccessTracked:
+                        return SuccessTracked(id)
+
+                    def make_fail(id: int64) -> FailTracked:
+                        if id == 9:
+                            raise ValueError("bad")
+                        return FailTracked(id)
+
+                    def success_inner() -> int64:
+                        item = SuccessTracked(7)
+                        item = make_success(9)
+                        return 1
+
+                    def fail_inner() -> int64:
+                        item = FailTracked(7)
+                        try:
+                            item = make_fail(9)
+                        except ValueError as e:
+                            return item.id + len(e.message)
+                        return 1
+
+                    def main() -> int64:
+                        a = success_inner()
+                        b = fail_inner()
+                        return success_marker + fail_marker + a + b
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            success_ir = ir_function(ir, "success_inner")
+            fail_ir = ir_function(ir, "fail_inner")
+            self.assertIn('call {i64} @"make_success"', success_ir)
+            self.assertIn('call void @"SuccessTracked____del__"({i64}* %"item_addr")', success_ir)
+            self.assertLess(
+                success_ir.index('call {i64} @"make_success"'),
+                success_ir.index('call void @"SuccessTracked____del__"({i64}* %"item_addr")'),
+            )
+            self.assertIn('invoke {i64} @"make_fail"', fail_ir)
+            self.assertIn('call void @"FailTracked____del__"({i64}* %"item_addr")', fail_ir)
+            self.assertNotIn("__cy_legacy_exc_state", success_ir)
+            self.assertNotIn("__cy_legacy_exc_state", fail_ir)
+            self.assertNotIn("call_exc_flag", fail_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 43)
+
+    def test_zero_cost_owned_container_redefinition_success_cleans_old_value_before_store(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class Item:
+                        id: int64
+
+                        def __init__(self, id: int64):
+                            self.id = id
+
+                        def __del__(self):
+                            pass
+
+                    def make_list(id: int64) -> list[Item]:
+                        values: list[Item] = [Item(id)]
+                        return values
+
+                    def make_dict(id: int64) -> dict[int64, Item]:
+                        values: dict[int64, Item] = {id: Item(id)}
+                        return values
+
+                    def make_tuple(id: int64) -> tuple[list[Item]]:
+                        values: tuple[list[Item]] = ([Item(id)],)
+                        return values
+
+                    def handled() -> int64:
+                        values: list[Item] = [Item(1)]
+                        values = make_list(2)
+                        mapping: dict[int64, Item] = {3: Item(3)}
+                        mapping = make_dict(4)
+                        grouped: tuple[list[Item]] = ([Item(5)],)
+                        grouped = make_tuple(6)
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            handled_ir = ir_function(ir, "handled")
+            list_call = re.search(r'(%"call\d+") = call i8\* @"make_list"\(i64 2\)', handled_ir)
+            dict_call = re.search(r'(%"call\d+") = call i8\* @"make_dict"\(i64 4\)', handled_ir)
+            tuple_call = re.search(r'(%"call\d+") = call \{i8\*\} @"make_tuple"\(i64 6\)', handled_ir)
+            self.assertIsNotNone(list_call)
+            self.assertIsNotNone(dict_call)
+            self.assertIsNotNone(tuple_call)
+            list_call_pos = handled_ir.index(list_call.group(0))
+            list_free_pos = handled_ir.index('call void @"cy_list_free"', list_call_pos)
+            list_store_pos = handled_ir.index(f'store i8* {list_call.group(1)}, i8** %"values_addr"', list_call_pos)
+            dict_call_pos = handled_ir.index(dict_call.group(0))
+            dict_free_pos = handled_ir.index('call void @"cy_dict_free"', dict_call_pos)
+            dict_store_pos = handled_ir.index(f'store i8* {dict_call.group(1)}, i8** %"mapping_addr"', dict_call_pos)
+            tuple_call_pos = handled_ir.index(tuple_call.group(0))
+            tuple_free_pos = handled_ir.index('call void @"cy_list_free"', tuple_call_pos)
+            tuple_store_pos = handled_ir.index(f'store {{i8*}} {tuple_call.group(1)}, {{i8*}}* %"grouped_addr"', tuple_call_pos)
+            self.assertLess(list_free_pos, list_store_pos)
+            self.assertLess(dict_free_pos, dict_store_pos)
+            self.assertLess(tuple_free_pos, tuple_store_pos)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_zero_cost_owned_container_redefinition_rhs_unwind_cleans_old_value(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    marker: int64 = 0
+
+                    class Item:
+                        id: int64
+
+                        def __init__(self, id: int64):
+                            self.id = id
+
+                        def __del__(self):
+                            global marker
+                            marker = marker + self.id
+
+                    def fail_list() -> list[Item]:
+                        raise ValueError("bad")
+                        return [Item(9)]
+
+                    def fail_dict() -> dict[int64, Item]:
+                        raise ValueError("bad")
+                        return {9: Item(9)}
+
+                    def fail_variant() -> variant[tuple[list[Item]], int64]:
+                        raise ValueError("bad")
+                        return ([Item(9)],)
+
+                    def fail_tuple() -> tuple[list[Item]]:
+                        raise ValueError("bad")
+                        return ([Item(9)],)
+
+                    def inner_list() -> int64:
+                        values: list[Item] = [Item(7)]
+                        values = fail_list()
+                        return 1
+
+                    def inner_dict() -> int64:
+                        mapping: dict[int64, Item] = {7: Item(7)}
+                        mapping = fail_dict()
+                        return 1
+
+                    def inner_variant() -> int64:
+                        value: variant[tuple[list[Item]], int64] = ([Item(7)],)
+                        value = fail_variant()
+                        return 1
+
+                    def inner_tuple() -> int64:
+                        values: tuple[list[Item]] = ([Item(7)],)
+                        values = fail_tuple()
+                        return 1
+
+                    def main() -> int64:
+                        try:
+                            inner_list()
+                        except ValueError:
+                            pass
+                        try:
+                            inner_dict()
+                        except ValueError:
+                            pass
+                        try:
+                            inner_variant()
+                        except ValueError:
+                            pass
+                        try:
+                            inner_tuple()
+                        except ValueError:
+                            pass
+                        return marker
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            list_ir = ir_function(ir, "inner_list")
+            dict_ir = ir_function(ir, "inner_dict")
+            variant_ir = ir_function(ir, "inner_variant")
+            tuple_ir = ir_function(ir, "inner_tuple")
+            self.assertIn('invoke i8* @"fail_list"', list_ir)
+            self.assertIn('function_cleanup_landing:', list_ir)
+            list_cleanup_start = list_ir.index("function_cleanup_landing:")
+            self.assertLess(
+                list_ir.index('invoke i8* @"fail_list"'),
+                list_ir.index('call void @"cy_list_free"', list_cleanup_start),
+            )
+            self.assertIn('invoke i8* @"fail_dict"', dict_ir)
+            self.assertIn('function_cleanup_landing:', dict_ir)
+            dict_cleanup_start = dict_ir.index("function_cleanup_landing:")
+            self.assertLess(
+                dict_ir.index('invoke i8* @"fail_dict"'),
+                dict_ir.index('call void @"cy_dict_free"', dict_cleanup_start),
+            )
+            self.assertIn('invoke {i64, [8 x i8]} @"fail_variant"', variant_ir)
+            self.assertIn('function_cleanup_landing:', variant_ir)
+            variant_cleanup_start = variant_ir.index("function_cleanup_landing:")
+            self.assertLess(
+                variant_ir.index('invoke {i64, [8 x i8]} @"fail_variant"'),
+                variant_ir.index('call void @"cy_list_free"', variant_cleanup_start),
+            )
+            self.assertIn('invoke {i8*} @"fail_tuple"', tuple_ir)
+            self.assertIn('function_cleanup_landing:', tuple_ir)
+            tuple_cleanup_start = tuple_ir.index("function_cleanup_landing:")
+            self.assertLess(
+                tuple_ir.index('invoke {i8*} @"fail_tuple"'),
+                tuple_ir.index('call void @"cy_list_free"', tuple_cleanup_start),
+            )
+            for function_ir in (list_ir, dict_ir, variant_ir, tuple_ir):
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 56)
+
+    def test_zero_cost_by_ref_captured_local_function_passed_as_callable_uses_clean_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def apply(f: callable[[], int64]) -> int64:
+                        return f()
+
+                    def outer(flag: bool) -> int64:
+                        count = 41
+
+                        def read() -> int64:
+                            nonlocal count
+                            if flag:
+                                raise ValueError("bad")
+                            return count
+
+                        try:
+                            return apply(read) + 1
+                        except ValueError as err:
+                            return len(err.message)
+
+                    def main() -> int64:
+                        return outer(False) + outer(True)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            apply_ir = ir_function(ir, "apply")
+            outer_ir = ir_function(ir, "outer")
+            read_ir = ir_function(ir, "outer__local_read_0")
+            self.assertIn('define i64 @"apply"({i64 (i8*)*, i8*} %"f")', apply_ir)
+            self.assertIn('define i64 @"outer"(i1 %"flag") personality', outer_ir)
+            self.assertIn('invoke i64 @"apply"({i64 (i8*)*, i8*}', outer_ir)
+            self.assertIn('define i64 @"outer__local_read_0"', read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", apply_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("call_exc_flag", apply_ir)
+            self.assertNotIn("call_exc_flag", outer_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 45)
+
+    def test_zero_cost_by_ref_captured_local_function_in_callable_list_uses_clean_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def outer(flag: bool) -> int64:
+                        count = 41
+
+                        def read() -> int64:
+                            nonlocal count
+                            if flag:
+                                raise ValueError("bad")
+                            return count
+
+                        funcs: list[callable[[], int64]] = [read]
+                        try:
+                            return funcs[0]() + 1
+                        except ValueError as err:
+                            return len(err.message)
+
+                    def main() -> int64:
+                        return outer(False) + outer(True)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            outer_ir = ir_function(ir, "outer")
+            read_ir = ir_function(ir, "outer__local_read_0")
+            self.assertIn('define i64 @"outer"(i1 %"flag") personality', outer_ir)
+            self.assertIn('define i64 @"outer__local_read_0"', read_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"', outer_ir)
+            self.assertRegex(
+                outer_ir,
+                r'call void @"cy_end_catch"\(\)\n'
+                r'  %"list_cleanup\d+" = load i8\*, i8\*\* %"funcs_addr"',
+            )
+            self.assertGreaterEqual(outer_ir.count('call void @"cy_list_free"'), 2)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("call_exc_flag", outer_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 45)
+
+    def test_callable_redefinition_rhs_unwind_preserves_old_callable_layout(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    marker: int64 = 0
+
+                    class Box:
+                        value: int64
+
+                        def __init__(self, value: int64):
+                            self.value = value
+
+                        def __del__(self):
+                            global marker
+                            marker = marker + self.value
+
+                    def make_func(value: int64) -> callable[[], int64]:
+                        box = Box(value)
+                        return lambda: box.value
+
+                    def fail_func() -> callable[[], int64]:
+                        raise ValueError("bad")
+                        return make_func(9)
+
+                    def success_inner() -> int64:
+                        f: callable[[], int64] = make_func(7)
+                        f = make_func(9)
+                        return f()
+
+                    def fail_inner() -> int64:
+                        f: callable[[], int64] = make_func(7)
+                        try:
+                            f = fail_func()
+                        except ValueError:
+                            return f()
+                        return 0
+
+                    def main() -> int64:
+                        a = success_inner()
+                        b = fail_inner()
+                        return marker + a + b
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            success_ir = ir_function(ir, "success_inner")
+            fail_ir = ir_function(ir, "fail_inner")
+            self.assertIn('call {i64 (i8*)*, i8*} @"make_func"', success_ir)
+            self.assertIn("__cy_clean_callable_legacy_adapter_", fail_ir)
+            self.assertIn('%"f_addr" = alloca {i64 (i8*, {i64, {i64, {i8*, i64}, i8*}}*)*, i8*}', fail_ir)
+            self.assertIn('invoke {i64 (i8*, {i64, {i64, {i8*, i64}, i8*}}*)*, i8*} @"fail_func"', fail_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 78)
+
+    def test_zero_cost_constructor_assignment_ctor_unwind_does_not_cleanup_uninitialized_target(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    marker: int64 = 0
+
+                    class Tracked:
+                        id: int64
+
+                        def __init__(self, id: int64):
+                            self.id = id
+                            if id == 9:
+                                raise ValueError("bad")
+
+                        def __del__(self):
+                            global marker
+                            marker = marker + self.id
+
+                    def inner() -> int64:
+                        item = Tracked(7)
+                        try:
+                            item = Tracked(9)
+                        except ValueError as e:
+                            return len(e.message)
+                        return 1
+
+                    def main() -> int64:
+                        value = inner()
+                        return marker * 10 + value
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            inner_ir = ir_function(ir, "inner")
+            self.assertIn('define i64 @"inner"() personality', inner_ir)
+            self.assertIn('invoke void @"Tracked____init__"', inner_ir)
+            self.assertIn('call void @"Tracked____del__"', inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 73)
 
     def test_zero_cost_catch_body_constructor_arg_reads_payload_before_constructor_throw_cleanup(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -38487,7 +41913,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_end_catch"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertIn('call i64 @"fail"', ctor_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             llvm.parse_assembly(ir).verify()
 
@@ -38539,9 +41965,9 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call i64 @"normalize"', ctor_ir)
         self.assertIn('invoke void @"MyError____init__"', handled_ir)
         self.assertIn('zero_try_catch_0_MyError', handled_ir)
-        self.assertNotIn("__cy_exc_state", normalize_ir)
-        self.assertNotIn("__cy_exc_state", ctor_ir)
-        self.assertNotIn("__cy_exc_state", handled_ir)
+        self.assertNotIn("__cy_legacy_exc_state", normalize_ir)
+        self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
+        self.assertNotIn("__cy_legacy_exc_state", handled_ir)
         self.assertNotIn("call_exc_flag", handled_ir)
 
     def test_zero_cost_user_exception_binding_reraise_rethrows_payload_to_outer_handler(self):
@@ -38583,11 +42009,11 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_rethrow"', ir)
             inner_ir = ir[ir.index('define i64 @"inner"()'):ir.index('define i64 @"handled"')]
             self.assertIn('invoke void @"cy_throw"', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke i64 @"inner"', handled_ir)
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -38637,7 +42063,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"inner"() personality', ir)
             inner_ir = ir[ir.index('define i64 @"inner"()'):ir.index('define i64 @"handled"')]
             self.assertIn('call void @"cy_rethrow"', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -38699,7 +42125,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', inner_ir)
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertIn('invoke void @"cy_throw"', inner_ir)
-            self.assertNotIn("__cy_exc_state", inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -38740,7 +42166,7 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('call void @"cy_end_catch"()', handled_ir)
-            self.assertNotIn("__cy_exc_state", handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -38751,6 +42177,654 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True)
 
         self.assertEqual(result.returncode, 47)
+
+    def test_zero_cost_finally_return_expr_unwind_cleans_try_scope_class_local(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    marker: int64 = 0
+
+                    class Item:
+                        def __del__(self):
+                            global marker
+                            marker = marker + 1
+
+                    def fail() -> int64:
+                        raise RuntimeError("bad")
+                        return 0
+
+                    def handled() -> int64:
+                        try:
+                            item = Item()
+                            return fail()
+                        finally:
+                            global marker
+                            marker = marker + 2
+
+                    def main() -> int64:
+                        try:
+                            handled()
+                        except RuntimeError:
+                            return marker
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"handled"() personality', handled_ir)
+            self.assertIn('invoke i64 @"fail"', handled_ir)
+            self.assertIn('zero_finally_cleanup:', handled_ir)
+            self.assertEqual(handled_ir.count('call void @"Item____del__"'), 2)
+            cleanup_start = handled_ir.index("zero_finally_cleanup:")
+            cleanup_dtor = handled_ir.index('call void @"Item____del__"', cleanup_start)
+            cleanup_resume = handled_ir.index("resume", cleanup_start)
+            self.assertLess(cleanup_dtor, cleanup_resume)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 3)
+
+    def test_zero_cost_finally_loop_exit_cleans_try_scope_class_local(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    break_marker: int64 = 0
+                    continue_marker: int64 = 0
+
+                    class BreakItem:
+                        def __del__(self):
+                            global break_marker
+                            break_marker = break_marker + 1
+
+                    class ContinueItem:
+                        def __del__(self):
+                            global continue_marker
+                            continue_marker = continue_marker + 1
+
+                    def handled_break() -> int64:
+                        while True:
+                            try:
+                                item = BreakItem()
+                                break
+                            finally:
+                                global break_marker
+                                break_marker = break_marker + 2
+                        return break_marker
+
+                    def handled_continue() -> int64:
+                        i: int64 = 0
+                        while i < 1:
+                            i = i + 1
+                            try:
+                                item = ContinueItem()
+                                continue
+                            finally:
+                                global continue_marker
+                                continue_marker = continue_marker + 2
+                        return continue_marker
+
+                    def main() -> int64:
+                        return handled_break() + handled_continue()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            break_ir = ir_function(ir, "handled_break")
+            continue_ir = ir_function(ir, "handled_continue")
+            self.assertIn('define i64 @"handled_break"() personality', break_ir)
+            self.assertIn('define i64 @"handled_continue"() personality', continue_ir)
+            self.assertEqual(break_ir.count('call void @"BreakItem____del__"'), 2)
+            self.assertEqual(continue_ir.count('call void @"ContinueItem____del__"'), 2)
+            for function_ir in (break_ir, continue_ir):
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 6)
+
+    def test_zero_cost_finally_control_flow_cleans_try_scope_owned_list_local(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    return_marker: int64 = 0
+                    break_marker: int64 = 0
+                    continue_marker: int64 = 0
+
+                    class ReturnItem:
+                        def __del__(self):
+                            global return_marker
+                            return_marker = return_marker + 1
+
+                    class BreakItem:
+                        def __del__(self):
+                            global break_marker
+                            break_marker = break_marker + 1
+
+                    class ContinueItem:
+                        def __del__(self):
+                            global continue_marker
+                            continue_marker = continue_marker + 1
+
+                    def fail() -> int64:
+                        raise RuntimeError("bad")
+                        return 0
+
+                    def handled_return() -> int64:
+                        try:
+                            values: list[ReturnItem] = [ReturnItem()]
+                            return fail()
+                        finally:
+                            global return_marker
+                            return_marker = return_marker + 2
+
+                    def handled_break() -> int64:
+                        while True:
+                            try:
+                                values: list[BreakItem] = [BreakItem()]
+                                break
+                            finally:
+                                global break_marker
+                                break_marker = break_marker + 2
+                        return break_marker
+
+                    def handled_continue() -> int64:
+                        i: int64 = 0
+                        while i < 1:
+                            i = i + 1
+                            try:
+                                values: list[ContinueItem] = [ContinueItem()]
+                                continue
+                            finally:
+                                global continue_marker
+                                continue_marker = continue_marker + 2
+                        return continue_marker
+
+                    def main() -> int64:
+                        total: int64 = 0
+                        try:
+                            handled_return()
+                        except RuntimeError:
+                            total = total + return_marker
+                        return total + handled_break() + handled_continue()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            return_ir = ir_function(ir, "handled_return")
+            break_ir = ir_function(ir, "handled_break")
+            continue_ir = ir_function(ir, "handled_continue")
+            self.assertIn('define i64 @"handled_return"() personality', return_ir)
+            self.assertIn('define i64 @"handled_break"() personality', break_ir)
+            self.assertIn('define i64 @"handled_continue"() personality', continue_ir)
+            self.assertIn('invoke i64 @"fail"', return_ir)
+            for function_ir in (return_ir, break_ir, continue_ir):
+                self.assertIn("zero_finally_cleanup:", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 12)
+
+    def test_zero_cost_finally_control_flow_cleans_try_scope_nested_owned_container_locals(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    return_marker: int64 = 0
+                    break_marker: int64 = 0
+                    continue_marker: int64 = 0
+
+                    class ReturnItem:
+                        def __del__(self):
+                            global return_marker
+                            return_marker = return_marker + 1
+
+                    class BreakItem:
+                        def __del__(self):
+                            global break_marker
+                            break_marker = break_marker + 1
+
+                    class ContinueItem:
+                        def __del__(self):
+                            global continue_marker
+                            continue_marker = continue_marker + 1
+
+                    def fail() -> int64:
+                        raise RuntimeError("bad")
+                        return 0
+
+                    def handled_return() -> int64:
+                        try:
+                            values: dict[int64, ReturnItem] = {1: ReturnItem()}
+                            return fail()
+                        finally:
+                            global return_marker
+                            return_marker = return_marker + 2
+
+                    def handled_break() -> int64:
+                        while True:
+                            try:
+                                values: list[list[BreakItem]] = [[BreakItem()]]
+                                break
+                            finally:
+                                global break_marker
+                                break_marker = break_marker + 2
+                        return break_marker
+
+                    def handled_continue() -> int64:
+                        i: int64 = 0
+                        while i < 1:
+                            i = i + 1
+                            try:
+                                values: tuple[list[ContinueItem]] = ([ContinueItem()],)
+                                continue
+                            finally:
+                                global continue_marker
+                                continue_marker = continue_marker + 2
+                        return continue_marker
+
+                    def main() -> int64:
+                        total: int64 = 0
+                        try:
+                            handled_return()
+                        except RuntimeError:
+                            total = total + return_marker
+                        return total + handled_break() + handled_continue()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            return_ir = ir_function(ir, "handled_return")
+            break_ir = ir_function(ir, "handled_break")
+            continue_ir = ir_function(ir, "handled_continue")
+            self.assertIn('define i64 @"handled_return"() personality', return_ir)
+            self.assertIn('define i64 @"handled_break"() personality', break_ir)
+            self.assertIn('define i64 @"handled_continue"() personality', continue_ir)
+            self.assertIn('invoke i64 @"fail"', return_ir)
+            for function_ir in (return_ir, break_ir, continue_ir):
+                self.assertIn("zero_finally_cleanup:", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 12)
+
+    def test_zero_cost_finally_control_flow_cleans_try_scope_owned_set_local(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    return_marker: int64 = 0
+                    break_marker: int64 = 0
+                    override_marker: int64 = 0
+
+                    class ReturnItem:
+                        id: int64
+
+                        def __init__(self, id: int64):
+                            self.id = id
+
+                        def __hash__(self) -> int64:
+                            return self.id
+
+                        def __eq__(self, other: cref[ReturnItem]) -> bool:
+                            return self.id == other().id
+
+                        def __del__(self):
+                            global return_marker
+                            return_marker = return_marker + 1
+
+                    class BreakItem:
+                        id: int64
+
+                        def __init__(self, id: int64):
+                            self.id = id
+
+                        def __hash__(self) -> int64:
+                            return self.id
+
+                        def __eq__(self, other: cref[BreakItem]) -> bool:
+                            return self.id == other().id
+
+                        def __del__(self):
+                            global break_marker
+                            break_marker = break_marker + 1
+
+                    class OverrideItem:
+                        id: int64
+
+                        def __init__(self, id: int64):
+                            self.id = id
+
+                        def __hash__(self) -> int64:
+                            return self.id
+
+                        def __eq__(self, other: cref[OverrideItem]) -> bool:
+                            return self.id == other().id
+
+                        def __del__(self):
+                            global override_marker
+                            override_marker = override_marker + 1
+
+                    def fail() -> int64:
+                        raise RuntimeError("bad")
+                        return 0
+
+                    def handled_return() -> int64:
+                        try:
+                            values: set[ReturnItem] = {ReturnItem(1)}
+                            return fail()
+                        finally:
+                            global return_marker
+                            return_marker = return_marker + 2
+
+                    def handled_break() -> int64:
+                        while True:
+                            try:
+                                values: set[BreakItem] = {BreakItem(1)}
+                                break
+                            finally:
+                                global break_marker
+                                break_marker = break_marker + 2
+                        return break_marker
+
+                    def handled_override() -> int64:
+                        try:
+                            values: set[OverrideItem] = {OverrideItem(1)}
+                            raise RuntimeError("old")
+                        finally:
+                            global override_marker
+                            override_marker = override_marker + 2
+                            return override_marker
+                        return 0
+
+                    def main() -> int64:
+                        total: int64 = 0
+                        try:
+                            handled_return()
+                        except RuntimeError:
+                            total = total + return_marker
+                        return total + handled_break() + handled_override()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            return_ir = ir_function(ir, "handled_return")
+            break_ir = ir_function(ir, "handled_break")
+            override_ir = ir_function(ir, "handled_override")
+            self.assertIn('define i64 @"handled_return"() personality', return_ir)
+            self.assertIn('define i64 @"handled_break"() personality', break_ir)
+            self.assertIn('define i64 @"handled_override"() personality', override_ir)
+            self.assertIn('invoke i64 @"fail"', return_ir)
+            for function_ir in (return_ir, break_ir, override_ir):
+                self.assertIn("zero_finally_cleanup:", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 12)
+
+    def test_zero_cost_nested_finally_control_flow_cleans_inner_try_scope_owned_local(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    unwind_marker: int64 = 0
+                    return_marker: int64 = 0
+                    break_marker: int64 = 0
+
+                    class UnwindItem:
+                        def __del__(self):
+                            global unwind_marker
+                            unwind_marker = unwind_marker + 1
+
+                    class ReturnItem:
+                        def __del__(self):
+                            global return_marker
+                            return_marker = return_marker + 1
+
+                    class BreakItem:
+                        def __del__(self):
+                            global break_marker
+                            break_marker = break_marker + 1
+
+                    def fail() -> int64:
+                        raise RuntimeError("bad")
+                        return 0
+
+                    def handled_unwind() -> int64:
+                        try:
+                            try:
+                                values: list[UnwindItem] = [UnwindItem()]
+                                fail()
+                            finally:
+                                global unwind_marker
+                                unwind_marker = unwind_marker + 2
+                        finally:
+                            global unwind_marker
+                            unwind_marker = unwind_marker + 4
+                        return 0
+
+                    def handled_return() -> int64:
+                        try:
+                            try:
+                                values: list[ReturnItem] = [ReturnItem()]
+                                return fail()
+                            finally:
+                                global return_marker
+                                return_marker = return_marker + 2
+                        finally:
+                            global return_marker
+                            return_marker = return_marker + 4
+                        return 0
+
+                    def handled_break() -> int64:
+                        while True:
+                            try:
+                                try:
+                                    values: list[BreakItem] = [BreakItem()]
+                                    break
+                                finally:
+                                    global break_marker
+                                    break_marker = break_marker + 2
+                            finally:
+                                global break_marker
+                                break_marker = break_marker + 4
+                        return break_marker
+
+                    def main() -> int64:
+                        total: int64 = 0
+                        try:
+                            handled_unwind()
+                        except RuntimeError:
+                            total = total + unwind_marker
+                        try:
+                            handled_return()
+                        except RuntimeError:
+                            total = total + return_marker
+                        return total + handled_break()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            unwind_ir = ir_function(ir, "handled_unwind")
+            return_ir = ir_function(ir, "handled_return")
+            break_ir = ir_function(ir, "handled_break")
+            self.assertIn('define i64 @"handled_unwind"() personality', unwind_ir)
+            self.assertIn('define i64 @"handled_return"() personality', return_ir)
+            self.assertIn('define i64 @"handled_break"() personality', break_ir)
+            self.assertIn('invoke i64 @"fail"', unwind_ir)
+            self.assertIn('invoke i64 @"fail"', return_ir)
+            for function_ir in (unwind_ir, return_ir, break_ir):
+                self.assertIn("zero_finally_cleanup:", function_ir)
+                self.assertIn("zero_finally_cleanup_1:", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 24)
+
+    def test_zero_cost_finally_override_cleans_try_scope_owned_local(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    return_marker: int64 = 0
+                    raise_marker: int64 = 0
+                    break_marker: int64 = 0
+                    continue_marker: int64 = 0
+
+                    class ReturnItem:
+                        def __del__(self):
+                            global return_marker
+                            return_marker = return_marker + 1
+
+                    class RaiseItem:
+                        def __del__(self):
+                            global raise_marker
+                            raise_marker = raise_marker + 1
+
+                    class BreakItem:
+                        def __del__(self):
+                            global break_marker
+                            break_marker = break_marker + 1
+
+                    class ContinueItem:
+                        def __del__(self):
+                            global continue_marker
+                            continue_marker = continue_marker + 1
+
+                    def handled_return() -> int64:
+                        try:
+                            values: list[ReturnItem] = [ReturnItem()]
+                            raise RuntimeError("old")
+                        finally:
+                            global return_marker
+                            return_marker = return_marker + 2
+                            return return_marker
+                        return 0
+
+                    def handled_raise() -> int64:
+                        try:
+                            values: list[RaiseItem] = [RaiseItem()]
+                            raise ValueError("old")
+                        finally:
+                            global raise_marker
+                            raise_marker = raise_marker + 2
+                            raise RuntimeError("new")
+                        return 0
+
+                    def handled_break() -> int64:
+                        while True:
+                            try:
+                                values: list[BreakItem] = [BreakItem()]
+                                raise RuntimeError("old")
+                            finally:
+                                global break_marker
+                                break_marker = break_marker + 2
+                                break
+                        return break_marker
+
+                    def handled_continue() -> int64:
+                        i: int64 = 0
+                        while i < 1:
+                            i = i + 1
+                            try:
+                                values: list[ContinueItem] = [ContinueItem()]
+                                raise RuntimeError("old")
+                            finally:
+                                global continue_marker
+                                continue_marker = continue_marker + 2
+                                continue
+                        return continue_marker
+
+                    def main() -> int64:
+                        total = handled_return()
+                        try:
+                            handled_raise()
+                        except RuntimeError:
+                            total = total + raise_marker
+                        return total + handled_break() + handled_continue()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            return_ir = ir_function(ir, "handled_return")
+            raise_ir = ir_function(ir, "handled_raise")
+            break_ir = ir_function(ir, "handled_break")
+            continue_ir = ir_function(ir, "handled_continue")
+            self.assertIn('define i64 @"handled_return"() personality', return_ir)
+            self.assertIn('define i64 @"handled_raise"() personality', raise_ir)
+            self.assertIn('define i64 @"handled_break"() personality', break_ir)
+            self.assertIn('define i64 @"handled_continue"() personality', continue_ir)
+            for function_ir in (return_ir, raise_ir, break_ir, continue_ir):
+                self.assertIn("zero_finally_cleanup:", function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 16)
 
     def test_eh_runtime_externs_are_declared_and_linked_from_support_sources(self):
         ir = str(LLVMCodeGen("eh_codegen").module)

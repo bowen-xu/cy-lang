@@ -949,7 +949,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertNotIn('call i64 @"Box__score"({i64}* %"box_addr"', ir)
         self.assertIn('define i64 @"Box__score"(i64 %"x")', ir)
         score_ir = ir[ir.index('define i64 @"Box__score"'):ir.index('define i64 @"main"')]
-        self.assertNotIn("__cy_exc_state", score_ir)
+        self.assertNotIn("__cy_legacy_exc_state", score_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 42)
 
@@ -2767,7 +2767,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             self.assertIn('@"dep__g" = internal global {i64} zeroinitializer', ir)
             self.assertIn('invoke void @"Box____init__"({i64}* @"dep__g", i64 7', ir)
             self.assertIn('call void @"Box____del__"({i64}* @"dep__g")', ir)
-            self.assertNotIn("__cy_exc_state", ir_function(ir, "__cy_module_init"))
+            self.assertNotIn("__cy_legacy_exc_state", ir_function(ir, "__cy_module_init"))
             self.assertEqual(jit_execute(link_support_into_module(ir), "main"), 7)
 
     def test_imported_class_value_global_type_annotation_provides_class_metadata(self):
@@ -2876,7 +2876,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             self.assertNotIn('call void @"Box____del__"({i64}* @"dep__second")', cleanup_ir)
             self.assertIn("resume {i8*, i32}", cleanup_ir)
             self.assertNotIn('call void @"cy_panic_null_ref"()', cleanup_ir)
-            self.assertNotIn("__cy_exc_state", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
 
     def test_const_type_annotation_marks_const_and_is_evaluated(self):
         source = textwrap.dedent("""

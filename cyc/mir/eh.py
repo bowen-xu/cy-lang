@@ -111,7 +111,7 @@ class MirThrowTerminator:
     """Terminator form for throwing through the active zero-cost EH region."""
 
     exception_object: MirVar | None
-    unwind_label: str
+    unwind_label: str | None
     normal_label: str | None = None
 
 

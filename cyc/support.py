@@ -470,6 +470,7 @@ def compile_to_exe(
     interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
     dependency_object_paths: list[str] | tuple[str, ...] | None = None,
     opt_level: str | int | None = 0,
+    typeflow_return_gate: str | None = None,
     profiler=None,
 ) -> str:
     profiler = profiler or NULL_COMPILER_PROFILER
@@ -480,7 +481,12 @@ def compile_to_exe(
             raise RuntimeError(f"dependency object file not found: {path}")
     ir_str = main_ir
     if ir_str is None:
-        ir_str = compile_file(filepath, opt_level=normalized_opt_level, profiler=profiler)
+        ir_str = compile_file(
+            filepath,
+            opt_level=normalized_opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=profiler,
+        )
     linked_ir = link_support_into_module(
         ir_str,
         dependency_ir_modules=dependency_ir_modules,

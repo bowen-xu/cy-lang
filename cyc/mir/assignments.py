@@ -19,11 +19,6 @@ class AssignmentLoweringMixin:
             if target_addr is not None and self._emit_class_assign(stmt, target_addr):
                 return
 
-        if isinstance(stmt.target, HirNameRef):
-            alloc = self._assign_target_alloc(stmt.target)
-            if alloc is not None and self._variant_needs_cleanup(stmt.target.resolved_type):
-                self._emit_variant_destructor_for_addr(alloc, self._canonical_type(stmt.target.resolved_type))
-
         direct_ctor = self._emit_constructor_assignment_to_target(stmt)
         if direct_ctor:
             return
@@ -134,12 +129,21 @@ class AssignmentLoweringMixin:
                 if isinstance(stmt.value, HirBinOp) and stmt.value.op in ('+', '-') and hasattr(alloc, 'type_hint') and alloc.type_hint == 'ref':
                     self._lower_ref_ptr_arith(stmt, alloc, val)
                     return
+                val = self._adapt_clean_callable_to_legacy_slot_if_needed(
+                    alloc,
+                    val,
+                    stmt.value,
+                    force_legacy_slot=self._has_registered_cleanup_owner(stmt.target.name),
+                )
+                target_initialized_flag = self._emit_registered_cleanup_before_store(stmt.target.name)
                 self._sync_assignment_callable_storage_metadata(alloc, val)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind='var', value=val),
                     rhs=MirOperand(kind='var', value=alloc),
                 ))
+                self._mark_cleanup_owner_reinitialized(stmt.target.name)
+                self._store_class_cleanup_initialized_flag(target_initialized_flag, True)
                 self._invalidate_match_narrowing_for_name_assignment(stmt.target, alloc)
 
     def _invalidate_match_narrowing_for_name_assignment(self, target: HirNameRef, alloc: MirVar) -> None:
@@ -257,12 +261,17 @@ class AssignmentLoweringMixin:
             return False
 
         ctor = self._resolved_constructor_for_call(stmt.value)
+        ctor_args = self._lower_constructor_arg_exprs(ctor, stmt.value)
+        target_initialized_flag = None
         if getattr(stmt, "_class_field_initializer", False):
-            ctor_args = self._lower_constructor_arg_exprs(ctor, stmt.value)
+            self._emit_constructor_self_field_overwrite_cleanup_if_needed(stmt)
+        elif self._is_constructor_self_field_assign(stmt):
             self._emit_constructor_self_field_overwrite_cleanup_if_needed(stmt)
         else:
+            if isinstance(stmt.target, HirNameRef):
+                target_initialized_flag = self._guard_class_cleanup_for_name(stmt.target.name)
+                self._store_class_cleanup_initialized_flag(target_initialized_flag, False)
             self._emit_destructor_for_address(target_addr, stmt.target.resolved_type)
-            ctor_args = self._lower_constructor_arg_exprs(ctor, stmt.value)
 
         self._emit_constructor_call(
             class_name=ctor_class.name,
@@ -270,6 +279,7 @@ class AssignmentLoweringMixin:
             ctor=ctor,
             args=ctor_args,
         )
+        self._store_class_cleanup_initialized_flag(target_initialized_flag, True)
         self._mark_constructor_self_field_runtime_initialized(stmt)
         return True
 

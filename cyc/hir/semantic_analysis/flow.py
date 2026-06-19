@@ -541,6 +541,7 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
 
     def _infer_try_stmt(self, stmt: HirTry) -> None:
         incoming = self._flow_snapshot()
+        self._infer_predeclared_variant_unions(stmt)
 
         body_state = self._infer_flow_body(stmt.body)
         all_branch_states = [body_state]

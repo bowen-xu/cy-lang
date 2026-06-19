@@ -43,6 +43,11 @@ class ConstructorExpressionLoweringMixin:
                 if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
                 else None
             )
+            tuple_elem_ref_inner_callable_abis = (
+                self._tuple_type_ref_inner_callable_abis_for_clean_signature(tuple_type)
+                if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
+                else None
+            )
             expected_tuple_stack = getattr(self, "_expected_tuple_elem_callable_abis_stack", [])
             if expected_tuple_stack and not force_legacy_callable:
                 expected_tuple_abis = expected_tuple_stack[-1]
@@ -89,12 +94,14 @@ class ConstructorExpressionLoweringMixin:
                     "tuple_elem_list_elem_callable_abis": tuple_elem_list_elem_callable_abis,
                     "tuple_elem_tuple_elem_callable_abis": tuple_elem_tuple_elem_callable_abis,
                     "tuple_elem_dict_value_callable_abis": tuple_elem_dict_value_callable_abis,
+                    "tuple_elem_ref_inner_callable_abis": tuple_elem_ref_inner_callable_abis,
                 },
             )
             tuple_elem_callable_abis = tuple_metadata.get("tuple_elem_callable_abis")
             tuple_elem_list_elem_callable_abis = tuple_metadata.get("tuple_elem_list_elem_callable_abis")
             tuple_elem_tuple_elem_callable_abis = tuple_metadata.get("tuple_elem_tuple_elem_callable_abis")
             tuple_elem_dict_value_callable_abis = tuple_metadata.get("tuple_elem_dict_value_callable_abis")
+            tuple_elem_ref_inner_callable_abis = tuple_metadata.get("tuple_elem_ref_inner_callable_abis")
             tmp_var = mf.new_var("tuple")
             tmp_var.type = expr.resolved_type
             tmp_var.callable_storage_abi = tuple_callable_storage_abi
@@ -114,10 +121,14 @@ class ConstructorExpressionLoweringMixin:
                 elem_types = expr.resolved_type.elements
             for idx, element in enumerate(expr.elements):
                 elem_t = elem_types[idx] if idx < len(elem_types) else getattr(element, "resolved_type", None)
+                elem_storage_abi = self._tuple_child_callable_storage_abi(tuple_callable_storage_abi, idx)
                 elem_val, elem_type = self._lower_expr_with_callable_abi_context(
                     element,
                     expected_type=elem_t,
                     allow_clean_callable=(
+                        elem_storage_abi is not None
+                        and elem_storage_abi.has_clean_callable()
+                    ) or (
                         tuple_elem_callable_abis is not None
                         and idx < len(tuple_elem_callable_abis)
                         and tuple_elem_callable_abis[idx] == "clean"
@@ -133,11 +144,14 @@ class ConstructorExpressionLoweringMixin:
                         tuple_elem_dict_value_callable_abis is not None
                         and idx < len(tuple_elem_dict_value_callable_abis)
                         and tuple_elem_dict_value_callable_abis[idx] == "clean"
+                    ) or (
+                        tuple_elem_ref_inner_callable_abis is not None
+                        and idx < len(tuple_elem_ref_inner_callable_abis)
+                        and tuple_elem_ref_inner_callable_abis[idx] == "clean"
                     ),
                 )
                 gep_var = self._current_func.new_var("tup_gep")
                 gep_var.type = elem_t
-                elem_storage_abi = self._tuple_child_callable_storage_abi(tuple_callable_storage_abi, idx)
                 gep_var.callable_storage_abi = elem_storage_abi
                 elem_metadata = self._project_tuple_element_callable_metadata(
                     tmp_var,
@@ -167,6 +181,15 @@ class ConstructorExpressionLoweringMixin:
                 raise TypeError(f"Expected list type, got {list_type}")
             values = []
             force_legacy_callable = self._force_legacy_callable_value_active()
+            list_callable_storage_abi = (
+                self._literal_callable_storage_abi(expr, list_type)
+                if not force_legacy_callable
+                else None
+            )
+            elem_storage_abi = self._callable_storage_child_abi(
+                list_callable_storage_abi,
+                "list",
+            )
             allow_clean_elements = (
                 not force_legacy_callable
                 and isinstance(self._canonical_type(list_type.inner), HirFuncType)
@@ -314,6 +337,9 @@ class ConstructorExpressionLoweringMixin:
                     element,
                     expected_type=list_type.inner,
                     allow_clean_callable=(
+                        elem_storage_abi is not None
+                        and elem_storage_abi.has_clean_callable()
+                    ) or (
                         allow_clean_elements
                         or elem_tuple_elem_callable_abis is not None
                         or elem_tuple_elem_list_elem_callable_abis is not None
@@ -398,11 +424,6 @@ class ConstructorExpressionLoweringMixin:
                 for value in values
             ):
                 elem_dict_value_tuple_elem_dict_value_callable_abis = None
-            list_callable_storage_abi = (
-                self._literal_callable_storage_abi(expr, list_type)
-                if not force_legacy_callable
-                else None
-            )
             list_metadata = self._project_list_element_callable_metadata(
                 None,
                 list_callable_storage_abi,
@@ -451,6 +472,15 @@ class ConstructorExpressionLoweringMixin:
                 raise TypeError(f"Expected dict type, got {dict_type}")
             entries = []
             force_legacy_callable = self._force_legacy_callable_value_active()
+            expected_dict_callable_storage_abi = (
+                self._literal_callable_storage_abi(expr, dict_type)
+                if not force_legacy_callable
+                else None
+            )
+            expected_value_storage_abi = self._callable_storage_child_abi(
+                expected_dict_callable_storage_abi,
+                "dict_value",
+            )
             allow_clean_values = (
                 not force_legacy_callable
                 and isinstance(self._canonical_type(dict_type.value), HirFuncType)
@@ -526,6 +556,9 @@ class ConstructorExpressionLoweringMixin:
                     value,
                     expected_type=dict_type.value,
                     allow_clean_callable=(
+                        expected_value_storage_abi is not None
+                        and expected_value_storage_abi.has_clean_callable()
+                    ) or (
                         allow_clean_values
                         or value_tuple_elem_callable_abis is not None
                         or value_tuple_elem_list_elem_callable_abis is not None
@@ -734,10 +767,12 @@ class ConstructorExpressionLoweringMixin:
                     "selected_index": expr.selected_index,
                     "value_type": expr.value.resolved_type,
                     "callable_storage_abi": getattr(value_var, "callable_storage_abi", None),
+                    "callable_abi": getattr(value_var, "callable_abi", None),
                     "tuple_elem_callable_abis": getattr(value_var, "tuple_elem_callable_abis", None),
                     "tuple_elem_tuple_elem_callable_abis": getattr(value_var, "tuple_elem_tuple_elem_callable_abis", None),
                 }),
             ))
+            self._mark_clean_callable_storage_abi(v, expr.resolved_type)
             return v, expr.resolved_type
         
         elif isinstance(expr, HirRefExpr):
@@ -1358,6 +1393,13 @@ class ConstructorExpressionLoweringMixin:
     def _ref_like_address_value(self, addr: MirVar, ref_type) -> MirVar:
         result = self._current_func.new_var("ref_addr")
         result.type = ref_type
+        if (
+            isinstance(ref_type, (HirRefType, HirCrefType))
+            and isinstance(self._canonical_type(ref_type.inner), HirFuncType)
+            and getattr(addr, "callable_abi", None) == "clean"
+        ):
+            result.ref_inner_callable_abi = "clean"
+        self._mark_ref_inner_clean_callable_storage_abi(result, ref_type)
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         zero = self._current_func.new_var("ref_zero")
         zero.type = int64_type

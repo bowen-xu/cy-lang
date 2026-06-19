@@ -60,7 +60,10 @@ class CleanupLoweringMixin:
             if self._cleanup_owner_moved(kind, alloc):
                 continue
             if kind == "class":
-                self._emit_class_destructor(var_name, metadata)
+                if isinstance(metadata, dict) and metadata.get("initialized_flag") is not None:
+                    self._emit_guarded_class_destructor(var_name, metadata.get("class_name"), metadata["initialized_flag"])
+                else:
+                    self._emit_class_destructor(var_name, metadata)
             elif kind == "variant":
                 self._emit_variant_destructor(var_name, metadata)
             elif kind == "tuple":
@@ -91,7 +94,7 @@ class CleanupLoweringMixin:
         if self._cleanup_owner_moved(kind, alloc):
             return False
         if kind == "class":
-            cls_name = metadata
+            cls_name = metadata.get("class_name") if isinstance(metadata, dict) else metadata
             if cls_name is None:
                 return False
             return self._class_has_cleanup_effect(cls_name)
@@ -135,8 +138,8 @@ class CleanupLoweringMixin:
     def _emit_class_destructor_for_addr(self, alloc, cls_name: str | None):
         if cls_name is None:
             return
-        mangled_dtor = f"{cls_name}____del__"
-        if mangled_dtor in self._class_methods.get(cls_name, set()):
+        mangled_dtor = self._class_destructor_function_name(cls_name)
+        if mangled_dtor is not None:
             dtor_call = self._current_func.new_var("dtor")
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.CALL, dest=dtor_call,
@@ -147,9 +150,22 @@ class CleanupLoweringMixin:
             self._emit_class_fields_cleanup_for_addr(alloc, cls_name)
 
     def _class_has_cleanup_effect(self, cls_name: str, visiting: set[str] | None = None) -> bool:
-        if f"{cls_name}____del__" in self._class_methods.get(cls_name, set()):
+        if self._class_destructor_function_name(cls_name) is not None:
             return True
         return self._class_fields_have_cleanup_effect(cls_name, visiting)
+
+    def _class_destructor_function_name(self, cls_name: str) -> str | None:
+        cls = getattr(self, "_classes", {}).get(cls_name)
+        if cls is None:
+            return None
+        for member in getattr(cls, "members", ()):
+            if getattr(member, "name", None) == "__del__" or getattr(member, "source_name", None) == "__del__":
+                lowered_name = getattr(self, "_lowered_function_name", None)
+                if lowered_name is not None:
+                    return lowered_name(member)
+                owner = getattr(member, "_owner_class_name", cls_name)
+                return f"{owner}____del__"
+        return None
 
     def _class_fields_have_cleanup_effect(self, cls_name: str, visiting: set[str] | None = None) -> bool:
         if visiting is None:
@@ -174,7 +190,7 @@ class CleanupLoweringMixin:
         return False
 
     def _emit_container_free(self, var_name: str, kind: str, container_type):
-        alloc = self._alloc_for_name(var_name)
+        alloc = self._alloc_for_cleanup_name(var_name, container_type)
         if not alloc:
             return
         value_var = self._current_func.new_var(f"{kind}_cleanup")
@@ -195,7 +211,7 @@ class CleanupLoweringMixin:
         ))
 
     def _emit_callable_free(self, var_name: str, callable_type: HirFuncType):
-        alloc = self._alloc_for_name(var_name)
+        alloc = self._alloc_for_cleanup_name(var_name, callable_type)
         if not alloc:
             return
         value_var = self._current_func.new_var("callable_cleanup")
@@ -213,7 +229,7 @@ class CleanupLoweringMixin:
         ))
 
     def _emit_iterator_free(self, var_name: str, iterator_type) -> None:
-        alloc = self._alloc_for_name(var_name)
+        alloc = self._alloc_for_cleanup_name(var_name, iterator_type)
         if not alloc:
             return
         self._current_block.instructions.append(MirInstr(
@@ -223,7 +239,7 @@ class CleanupLoweringMixin:
         ))
 
     def _emit_dict_view_free(self, var_name: str, view_type) -> None:
-        alloc = self._alloc_for_name(var_name)
+        alloc = self._alloc_for_cleanup_name(var_name, view_type)
         if not alloc:
             return
         self._current_block.instructions.append(MirInstr(
@@ -233,7 +249,7 @@ class CleanupLoweringMixin:
         ))
 
     def _emit_variant_destructor(self, var_name: str, variant_type: HirVariantType) -> None:
-        alloc = self._alloc_for_name(var_name)
+        alloc = self._alloc_for_cleanup_name(var_name, variant_type)
         if not alloc:
             return
         self._emit_variant_destructor_for_addr(alloc, variant_type)
@@ -261,7 +277,7 @@ class CleanupLoweringMixin:
         ))
 
     def _emit_tuple_destructor(self, var_name: str, tuple_type: HirTupleType) -> None:
-        alloc = self._alloc_for_name(var_name)
+        alloc = self._alloc_for_cleanup_name(var_name, tuple_type)
         if not alloc:
             return
         self._current_block.instructions.append(MirInstr(
@@ -287,6 +303,26 @@ class CleanupLoweringMixin:
             if local.name == name:
                 return local
         return None
+
+    def _alloc_for_cleanup_name(self, name: str, expected_type):
+        alloc = self._alloc_for_name(name)
+        if self._cleanup_alloc_matches_type(alloc, expected_type):
+            return alloc
+        if self._current_func is None or name.startswith("%"):
+            return alloc
+        for local_name in (f"%{name}_addr", f"%{name}"):
+            for local in self._current_func.locals:
+                if local.name == local_name and self._cleanup_alloc_matches_type(local, expected_type):
+                    return local
+        return alloc
+
+    def _cleanup_alloc_matches_type(self, alloc, expected_type) -> bool:
+        if alloc is None or expected_type is None:
+            return True
+        alloc_type = getattr(alloc, "type", None)
+        if alloc_type is None:
+            return True
+        return repr(self._canonical_type(alloc_type)) == repr(self._canonical_type(expected_type))
 
     def _register_owned_container(self, name: str, typ) -> None:
         typ = self._canonical_type(typ)
@@ -369,15 +405,10 @@ class CleanupLoweringMixin:
 
     def _tuple_needs_cleanup(self, typ) -> bool:
         typ = self._canonical_type(typ)
-        return isinstance(typ, HirTupleType) and any(self._tuple_member_needs_cleanup(element) for element in typ.elements)
+        return isinstance(typ, HirTupleType) and any(self._type_needs_cleanup(element) for element in typ.elements)
 
     def _tuple_member_needs_cleanup(self, typ) -> bool:
-        typ = self._canonical_type(typ)
-        if isinstance(typ, (HirFuncType, HirListType)):
-            return True
-        if isinstance(typ, HirTupleType):
-            return self._tuple_needs_cleanup(typ)
-        return False
+        return self._type_needs_cleanup(typ)
 
     def _discard_class_cleanup_for_var(self, var) -> None:
         var_name = getattr(var, "name", None)
@@ -391,3 +422,109 @@ class CleanupLoweringMixin:
             if kind == "class" and name == var_name:
                 del self._cleanup_vars[idx]
                 return
+
+    def _guard_class_cleanup_for_name(self, var_name: str):
+        for idx in range(len(self._cleanup_vars) - 1, -1, -1):
+            kind, name, metadata = self._cleanup_vars[idx]
+            if kind != "class" or name != var_name:
+                continue
+            if isinstance(metadata, dict) and metadata.get("initialized_flag") is not None:
+                return metadata["initialized_flag"]
+            flag = self._alloc_bool(f"{var_name}_initialized")
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="const", value=True, type=flag.type),
+                rhs=MirOperand(kind="var", value=flag),
+            ))
+            self._cleanup_vars[idx] = (
+                kind,
+                name,
+                {
+                    "class_name": metadata,
+                    "initialized_flag": flag,
+                },
+            )
+            return flag
+        return None
+
+    def _emit_registered_cleanup_before_store(self, var_name: str):
+        for idx in range(len(self._cleanup_vars) - 1, -1, -1):
+            kind, name, metadata = self._cleanup_vars[idx]
+            if name != var_name:
+                continue
+            alloc = self._alloc_for_name(var_name)
+            if self._cleanup_owner_moved(kind, alloc):
+                return None
+            if kind == "class":
+                if isinstance(metadata, dict) and metadata.get("initialized_flag") is not None:
+                    flag = metadata["initialized_flag"]
+                    self._emit_guarded_class_destructor(var_name, metadata.get("class_name"), flag)
+                    self._store_class_cleanup_initialized_flag(flag, False)
+                    return flag
+                self._emit_class_destructor(var_name, metadata)
+                return None
+            if kind == "variant":
+                self._emit_variant_destructor(var_name, metadata)
+            elif kind == "tuple":
+                self._emit_tuple_destructor(var_name, metadata)
+            elif kind in {"list", "dict", "set"}:
+                self._emit_container_free(var_name, kind, metadata)
+            elif kind == "callable":
+                self._emit_callable_free(var_name, metadata)
+            elif kind == "iterator":
+                self._emit_iterator_free(var_name, metadata)
+            elif kind == "dict_view":
+                self._emit_dict_view_free(var_name, metadata)
+            elif kind == "type_object_owned_result":
+                self._emit_type_object_owned_result_free(var_name)
+            return None
+        return None
+
+    def _mark_cleanup_owner_reinitialized(self, var_name: str) -> None:
+        alloc = self._alloc_for_name(var_name)
+        if alloc is None:
+            return
+        for attr in (
+            "_list_moved",
+            "_dict_moved",
+            "_set_moved",
+            "_callable_env_moved",
+            "_tuple_env_moved",
+            "_variant_moved",
+        ):
+            if hasattr(alloc, attr):
+                setattr(alloc, attr, False)
+
+    def _store_class_cleanup_initialized_flag(self, flag, value: bool) -> None:
+        if flag is None:
+            return
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="const", value=value, type=flag.type),
+            rhs=MirOperand(kind="var", value=flag),
+        ))
+
+    def _emit_guarded_class_destructor(self, var_name: str, class_name: str | None, initialized_flag) -> None:
+        if class_name is None:
+            return
+        flag_value = self._current_func.new_var(f"{var_name}_cleanup_initialized")
+        flag_value.type = initialized_flag.type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=flag_value,
+            lhs=MirOperand(kind="var", value=initialized_flag),
+        ))
+        cleanup_block = self._current_func.new_block(f"{var_name}_guarded_cleanup")
+        next_block = self._current_func.new_block("guarded_cleanup_next")
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=flag_value),
+            rhs=MirOperand(kind="const", value=(cleanup_block.label, next_block.label)),
+        )
+        self._current_block = cleanup_block
+        self._emit_class_destructor(var_name, class_name)
+        cleanup_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=next_block.label),
+        )
+        self._current_block = next_block

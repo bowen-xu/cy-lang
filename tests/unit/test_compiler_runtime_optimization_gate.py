@@ -1,0 +1,1379 @@
+import json
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tools.compiler_runtime_optimization_gate import (
+    DEFAULT_CY_GLOBS,
+    DEFAULT_EXTRA_IR_GUARD_OPTS,
+    GateCommandResult,
+    build_exception_audit_command,
+    build_fibonacci_command,
+    combine_gate_summary,
+    destructor_policy_guard_summary,
+    inline_primitive_support_ir_references,
+    run_gate,
+)
+
+
+def clean_exception_summary(files: int = 1):
+    return {
+        "passed": True,
+        "compiler_source": {
+            "total": 0,
+            "by_category": {},
+            "uncategorized": [],
+        },
+        "legacy_exception_abi_api_usage": {
+            "total": 0,
+            "by_api": {},
+            "violations": [],
+        },
+        "cy_sources": {
+            "totals": {
+                "files": files,
+                "explicit_files": 0,
+                "marker_files": 0,
+                "error_files": 0,
+                "explicit_functions": 0,
+                "marker_hits": 0,
+            },
+            "explicit_fallback_reasons": {},
+            "legacy_marker_counts": {},
+        },
+        "source_residual_budget": {},
+        "source_residual_budget_violations": [],
+    }
+
+
+def clean_fibonacci_summary():
+    ir_checks = {
+        "hot_path": True,
+        "inline_primitive_module": True,
+        "inline_primitive_symbol_count": 1798,
+    }
+    return {
+        "cpp": {
+            "opt": "-O2",
+            "samples": [1.0, 1.1, 1.2],
+            "best_seconds": 1.0,
+            "median_seconds": 1.1,
+        },
+        "cy": {
+            "opt": "-O3",
+            "samples": [0.97, 1.0, 1.1],
+            "best_seconds": 0.97,
+            "median_seconds": 1.0,
+        },
+        "ratio": {
+            "passed": True,
+            "cy_best_over_cpp_best": 0.97,
+            "max_allowed": 1.25,
+            "violation": None,
+        },
+        "guards": {
+            "ir": {
+                "opt": "-O3",
+                "skipped": False,
+                "skip_reason": None,
+                "passed": True,
+                "checks": ir_checks,
+            },
+            "ir_o0": {
+                "opt": "-O0",
+                "skipped": False,
+                "skip_reason": None,
+                "passed": True,
+                "checks": {
+                    "inline_body_module": True,
+                    "inline_primitive_symbol_count": 1798,
+                    "used_inline_primitive_symbol_count": 4,
+                    "used_inline_primitive_symbols": [
+                        "_add_int64_int64",
+                        "_lt_int64_int64",
+                        "_sub_float64_float64",
+                        "_sub_int64_int64",
+                    ],
+                },
+            },
+            "ir_extra": [
+                {
+                    "opt": opt,
+                    "skipped": False,
+                    "skip_reason": None,
+                    "passed": True,
+                    "checks": ir_checks,
+                }
+                for opt in DEFAULT_EXTRA_IR_GUARD_OPTS
+            ],
+            "native": {
+                "opt": "-O3",
+                "platform": "Linux",
+                "skipped": True,
+                "skip_reason": "non-darwin",
+                "passed": False,
+            },
+        },
+    }
+
+
+def clean_primitive_support_summary():
+    return {
+        "passed": True,
+        "inline_primitive_symbol_count": 1798,
+        "runtime_support_sources": [
+            "support/basic_types.cpp",
+            "support/basic_types.hpp",
+            "support/eh.cpp",
+        ],
+        "inline_primitive_support_source_leaks": [],
+        "support_ir_path": "/repo/support/support.ll",
+        "support_ir_inline_primitive_references": [],
+    }
+
+
+def clean_destructor_policy_summary():
+    return {
+        "passed": True,
+        "checks": {
+            "rejects_raise": True,
+            "clean_no_unwind_helper": True,
+        },
+        "clean_no_unwind_helper_ir": {
+            "has_helper_call": True,
+            "has_clean_destructor_signature": True,
+            "has_no_legacy_state": True,
+            "has_no_call_exc_flag": True,
+        },
+        "errors": [],
+    }
+
+
+class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
+    def test_default_cy_globs_cover_recursive_examples_tree(self):
+        self.assertIn("examples/**/*.cy", DEFAULT_CY_GLOBS)
+        self.assertNotIn("examples/*.cy", DEFAULT_CY_GLOBS)
+        self.assertNotIn("examples/overload_model/*.cy", DEFAULT_CY_GLOBS)
+
+    def test_build_exception_audit_command_uses_summary_json_and_globs(self):
+        root = Path("/repo")
+        command = build_exception_audit_command(
+            root=root,
+            summary_path=Path("/tmp/audit.json"),
+            cy_globs=["*.cy", "examples/*.cy"],
+        )
+
+        self.assertIn(str(root / "tools" / "audit_exception_abi_residuals.py"), command)
+        self.assertEqual(command.count("--cy-glob"), 2)
+        self.assertIn("--keep-going", command)
+        self.assertIn("--summary-only", command)
+        self.assertIn("--enforce-source-budget", command)
+        self.assertIn("--summary-json", command)
+        self.assertIn("/tmp/audit.json", command)
+
+    def test_build_fibonacci_command_uses_ratio_gate_and_summary_json(self):
+        root = Path("/repo")
+        command = build_fibonacci_command(
+            root=root,
+            summary_path=Path("/tmp/fibonacci.json"),
+            runs=3,
+            cy_opt="-O3",
+            ir_guard_opt="-O3",
+            extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+            max_ratio=1.25,
+        )
+
+        self.assertIn(str(root / "tools" / "compare_fibonacci_perf.py"), command)
+        self.assertIn("--runs", command)
+        self.assertIn("3", command)
+        self.assertIn("--cy-opt=-O3", command)
+        self.assertIn("--ir-guard-opt=-O3", command)
+        self.assertIn("--extra-ir-guard-opt=-O1", command)
+        self.assertIn("--extra-ir-guard-opt=-O2", command)
+        self.assertIn("--max-ratio", command)
+        self.assertIn("1.25", command)
+        self.assertIn("--summary-json", command)
+        self.assertIn("/tmp/fibonacci.json", command)
+
+    def test_combine_gate_summary_requires_all_commands_to_pass(self):
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=1,
+                    stdout="",
+                    stderr="ratio failed",
+                    summary={
+                        **clean_fibonacci_summary(),
+                        "ratio": {"passed": False},
+                    },
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_primitive_support_summary(),
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertTrue(summary["commands"]["exception_abi"]["passed"])
+        self.assertFalse(summary["commands"]["fibonacci"]["passed"])
+        self.assertTrue(summary["commands"]["primitive_support"]["passed"])
+        self.assertEqual(summary["commands"]["fibonacci"]["stderr"], "ratio failed")
+        self.assertFalse(summary["completion_assessment"]["full_goal_complete"])
+        self.assertIn(
+            "complete zero-cost exception ABI migration",
+            summary["completion_assessment"]["unproven_full_goal_requirements"],
+        )
+
+    def test_combine_gate_summary_never_claims_full_goal_completion(self):
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_primitive_support_summary(),
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertTrue(summary["passed"])
+        self.assertEqual(
+            summary["completion_assessment"]["gate_scope"],
+            "compiler/runtime mainline regression gate",
+        )
+        self.assertFalse(summary["completion_assessment"]["full_goal_complete"])
+        self.assertIn(
+            "full dynamic callable/vref/container storage migration",
+            summary["completion_assessment"]["unproven_full_goal_requirements"],
+        )
+
+    def test_combine_gate_summary_requires_all_required_commands(self):
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertEqual(summary["missing_commands"], ["primitive_support", "destructor_policy"])
+        self.assertNotIn("primitive_support", summary["commands"])
+        self.assertNotIn("destructor_policy", summary["commands"])
+
+    def test_combine_gate_summary_requires_destructor_policy_command(self):
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_primitive_support_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertEqual(summary["missing_commands"], ["destructor_policy"])
+        self.assertNotIn("destructor_policy", summary["commands"])
+
+    def test_combine_gate_summary_rejects_duplicate_commands(self):
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit-again"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_primitive_support_summary(),
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertEqual(summary["missing_commands"], [])
+        self.assertEqual(summary["duplicate_commands"], ["exception_abi"])
+
+    def test_combine_gate_summary_rejects_empty_runtime_support_source_list(self):
+        primitive_summary = clean_primitive_support_summary()
+        primitive_summary["runtime_support_sources"] = []
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=primitive_summary,
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn(
+            "must report runtime support source names",
+            summary["commands"]["primitive_support"]["error"],
+        )
+
+    def test_combine_gate_summary_rejects_inline_primitive_support_source_leaks(self):
+        primitive_summary = clean_primitive_support_summary()
+        primitive_summary["inline_primitive_support_source_leaks"] = [
+            {"symbol": "_add_int64_int64", "support_source": "support/basic_types.cpp"}
+        ]
+        primitive_summary["passed"] = True
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=primitive_summary,
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["primitive_support"]["passed"])
+        self.assertIn(
+            "inline primitives with runtime support sources",
+            summary["commands"]["primitive_support"]["error"],
+        )
+
+    def test_combine_gate_summary_rejects_inline_primitive_support_ir_references(self):
+        primitive_summary = clean_primitive_support_summary()
+        primitive_summary["support_ir_inline_primitive_references"] = ["_add_int64_int64"]
+        primitive_summary["passed"] = True
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=primitive_summary,
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["primitive_support"]["passed"])
+        self.assertIn(
+            "inline primitive references in support IR",
+            summary["commands"]["primitive_support"]["error"],
+        )
+
+    def test_inline_primitive_support_ir_references_are_registry_derived(self):
+        support_ir = """
+        declare i64 @_add_int64_int64(i64, i64)
+        define i64 @_sub_int64_int64(i64 %left, i64 %right) {
+          %out = call i64 @_add_int64_int64(i64 %left, i64 %right)
+          ret i64 %out
+        }
+        """
+
+        refs = inline_primitive_support_ir_references(
+            support_ir,
+            frozenset({"_add_int64_int64", "_sub_int64_int64"}),
+        )
+
+        self.assertEqual(["_add_int64_int64", "_sub_int64_int64"], refs)
+
+    def test_destructor_policy_guard_checks_no_throw_destructor_boundary(self):
+        summary = destructor_policy_guard_summary()
+
+        self.assertTrue(summary["passed"], summary.get("errors"))
+        self.assertTrue(summary["checks"]["rejects_raise"])
+        self.assertTrue(summary["checks"]["clean_no_unwind_helper"])
+        self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_helper_call"])
+        self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_no_legacy_state"])
+        self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_no_call_exc_flag"])
+
+    def test_combine_gate_summary_rejects_destructor_policy_failures(self):
+        destructor_summary = clean_destructor_policy_summary()
+        destructor_summary["checks"]["rejects_raise"] = False
+        destructor_summary["passed"] = True
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_primitive_support_summary(),
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=destructor_summary,
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["destructor_policy"]["passed"])
+        self.assertIn("rejects_raise", summary["commands"]["destructor_policy"]["error"])
+
+    def test_run_gate_combines_child_json_outputs(self):
+        calls: list[list[str]] = []
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            calls.append(command)
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()),
+                    encoding="utf-8",
+                )
+            else:
+                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertTrue(summary["passed"])
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(summary["exception_abi"]["cy_sources"]["totals"]["files"], 1)
+        self.assertEqual(summary["fibonacci"]["ratio"]["cy_best_over_cpp_best"], 0.97)
+        self.assertTrue(summary["destructor_policy"]["passed"])
+
+    def test_run_gate_fails_when_child_summary_is_missing(self):
+        def fake_run(command, *, cwd, text, capture_output, check):
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("summary JSON was not written", summary["commands"]["exception_abi"]["error"])
+
+    def test_run_gate_fails_when_exception_summary_lacks_passed_field(self):
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps({"cy_sources": {"totals": {}}}), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("missing boolean field: passed", summary["commands"]["exception_abi"]["error"])
+
+    def test_run_gate_fails_when_exception_summary_reports_compiler_source_residuals(self):
+        exception_summary = clean_exception_summary()
+        exception_summary["compiler_source"]["total"] = 1
+        exception_summary["compiler_source"]["by_category"] = {"central_abi_definition": 1}
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("compiler source residuals", summary["commands"]["exception_abi"]["error"])
+
+    def test_run_gate_fails_when_exception_summary_reports_legacy_api_usage(self):
+        exception_summary = clean_exception_summary()
+        exception_summary["legacy_exception_abi_api_usage"] = {
+            "total": 1,
+            "by_api": {"append_exception_state_args": 1},
+            "violations": [
+                {
+                    "path": "cyc/mir/expression_calls.py",
+                    "line": 1,
+                    "column": 1,
+                    "api": "append_exception_state_args",
+                    "usage": "call",
+                    "allowed_paths": ["cyc/mir/exception_bridges.py"],
+                }
+            ],
+        }
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("legacy API usage violations", summary["commands"]["exception_abi"]["error"])
+
+    def test_run_gate_fails_when_exception_summary_reports_source_budget_violations(self):
+        exception_summary = clean_exception_summary()
+        exception_summary["source_residual_budget_violations"] = [
+            {"category": "central_abi_definition", "count": 1, "budget": 0}
+        ]
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("source residual budget violations", summary["commands"]["exception_abi"]["error"])
+
+    def test_run_gate_fails_when_clean_exception_totals_have_fallback_reasons_or_markers(self):
+        for field, value, expected in (
+            ("explicit_fallback_reasons", {"unsupported_body_or_dynamic_abi_boundary": 1}, "explicit fallback reasons"),
+            ("legacy_marker_counts", {"call_exc_flag": 1}, "legacy marker counts"),
+        ):
+            with self.subTest(field=field):
+                exception_summary = clean_exception_summary()
+                exception_summary["cy_sources"][field] = value
+
+                def fake_run(command, *, cwd, text, capture_output, check):
+                    summary_path = Path(command[command.index("--summary-json") + 1])
+                    if "audit_exception_abi_residuals.py" in command[1]:
+                        summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
+                    else:
+                        summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+
+                    class Result:
+                        returncode = 0
+                        stdout = ""
+                        stderr = ""
+
+                    return Result()
+
+                with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+                    summary = run_gate(
+                        root=Path("/repo"),
+                        runs=3,
+                        cy_opt="-O3",
+                        ir_guard_opt="-O3",
+                        extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                        max_ratio=1.25,
+                        cy_globs=["*.cy"],
+                    )
+
+                self.assertFalse(summary["passed"])
+                self.assertIn(expected, summary["commands"]["exception_abi"]["error"])
+
+    def test_run_gate_fails_when_fibonacci_summary_lacks_ratio_passed_field(self):
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(
+                    json.dumps(
+                        {
+                            **clean_fibonacci_summary(),
+                            "ratio": {"cy_best_over_cpp_best": 0.97},
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("missing boolean field: ratio.passed", summary["commands"]["fibonacci"]["error"])
+
+    def test_combine_gate_summary_rejects_invalid_fibonacci_timing_evidence(self):
+        cases = [
+            ("empty_cpp_samples", lambda summary: summary["cpp"].update({"samples": []}), "non-empty timing samples"),
+            ("wrong_cy_best", lambda summary: summary["cy"].update({"best_seconds": 0.5}), "best_seconds does not match"),
+            ("wrong_cpp_median", lambda summary: summary["cpp"].update({"median_seconds": 1.0}), "median_seconds does not match"),
+            (
+                "mismatched_sample_counts",
+                lambda summary: summary["cy"].update({"samples": [0.97, 1.03], "median_seconds": 1.0}),
+                "sample counts must match",
+            ),
+            ("wrong_ratio", lambda summary: summary["ratio"].update({"cy_best_over_cpp_best": 0.5}), "ratio does not match"),
+            ("passed_with_violation", lambda summary: summary["ratio"].update({"violation": "too slow"}), "passed ratio with a violation"),
+            (
+                "failed_without_violation",
+                lambda summary: summary["ratio"].update({"passed": False, "violation": None}),
+                "failed ratio without a violation",
+            ),
+        ]
+
+        for name, mutate, expected_error in cases:
+            with self.subTest(name=name):
+                fibonacci_summary = clean_fibonacci_summary()
+                mutate(fibonacci_summary)
+                summary = combine_gate_summary(
+                    [
+                        GateCommandResult(
+                            name="exception_abi",
+                            command=["audit"],
+                            returncode=0,
+                            stdout="",
+                            stderr="",
+                            summary=clean_exception_summary(),
+                        ),
+                        GateCommandResult(
+                            name="fibonacci",
+                            command=["perf"],
+                            returncode=0,
+                            stdout="",
+                            stderr="",
+                            summary=fibonacci_summary,
+                        ),
+                        GateCommandResult(
+                            name="primitive_support",
+                            command=["primitive-support"],
+                            returncode=0,
+                            stdout="",
+                            stderr="",
+                            summary=clean_primitive_support_summary(),
+                        ),
+                    ]
+                )
+
+                self.assertFalse(summary["passed"])
+                self.assertIn(expected_error, summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_fibonacci_ir_guard_is_missing(self):
+        missing_ir_summary = clean_fibonacci_summary()
+        del missing_ir_summary["guards"]["ir"]
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(missing_ir_summary), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("missing object field: guards.ir", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_fibonacci_ir_guard_is_skipped(self):
+        skipped_summary = clean_fibonacci_summary()
+        skipped_summary["guards"]["ir"] = {
+            "opt": "-O3",
+            "skipped": True,
+            "skip_reason": "disabled",
+            "passed": False,
+        }
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(skipped_summary), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("IR guard must run", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_o0_inline_body_guard_is_missing(self):
+        missing_o0_summary = clean_fibonacci_summary()
+        del missing_o0_summary["guards"]["ir_o0"]
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(missing_o0_summary), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("missing object field: guards.ir_o0", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_o0_inline_body_symbol_count_is_empty(self):
+        empty_o0_summary = clean_fibonacci_summary()
+        empty_o0_summary["guards"]["ir_o0"]["checks"]["used_inline_primitive_symbol_count"] = 0
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(empty_o0_summary), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("positive used symbol count", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_o0_inline_body_registry_symbol_count_is_empty(self):
+        empty_registry_summary = clean_fibonacci_summary()
+        empty_registry_summary["guards"]["ir_o0"]["checks"]["inline_primitive_symbol_count"] = 0
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(empty_registry_summary), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("positive registry symbol count", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_o0_inline_body_symbol_count_mismatches_names(self):
+        mismatched_o0_summary = clean_fibonacci_summary()
+        mismatched_o0_summary["guards"]["ir_o0"]["checks"]["used_inline_primitive_symbol_count"] = 5
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(mismatched_o0_summary), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("count does not match names", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_o0_inline_body_used_count_exceeds_registry_count(self):
+        impossible_o0_summary = clean_fibonacci_summary()
+        impossible_o0_summary["guards"]["ir_o0"]["checks"]["inline_primitive_symbol_count"] = 3
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(impossible_o0_summary), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("used symbol count exceeds registry symbol count", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_o0_inline_body_symbol_names_are_not_sorted_unique(self):
+        unordered_o0_summary = clean_fibonacci_summary()
+        unordered_o0_summary["guards"]["ir_o0"]["checks"]["used_inline_primitive_symbols"] = [
+            "_sub_int64_int64",
+            "_sub_int64_int64",
+            "_add_int64_int64",
+            "_lt_int64_int64",
+        ]
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(unordered_o0_summary), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("sorted and unique", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_required_extra_ir_guard_is_missing(self):
+        missing_extra_summary = clean_fibonacci_summary()
+        missing_extra_summary["guards"]["ir_extra"] = [
+            guard for guard in missing_extra_summary["guards"]["ir_extra"] if guard["opt"] != "-O2"
+        ]
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(missing_extra_summary), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("missing required extra optimization levels: -O2", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_inline_primitive_module_check_is_missing(self):
+        summary_without_module_check = clean_fibonacci_summary()
+        summary_without_module_check["guards"]["ir"]["checks"] = {
+            "hot_path": True,
+            "inline_primitive_symbol_count": 1798,
+        }
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(summary_without_module_check), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("inline primitive module residual check", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_inline_primitive_symbol_count_is_empty(self):
+        summary_without_symbols = clean_fibonacci_summary()
+        summary_without_symbols["guards"]["ir"]["checks"]["inline_primitive_symbol_count"] = 0
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(summary_without_symbols), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("positive symbol count", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_native_guard_is_manually_skipped(self):
+        skipped_summary = clean_fibonacci_summary()
+        skipped_summary["guards"]["native"] = {
+            "opt": "-O3",
+            "platform": "Darwin",
+            "skipped": True,
+            "skip_reason": "disabled",
+            "passed": False,
+        }
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(skipped_summary), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("native guard may only be skipped", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_exception_summary_lacks_clean_totals(self):
+        exception_summary = clean_exception_summary()
+        exception_summary["cy_sources"]["totals"]["explicit_files"] = 1
+        exception_summary["cy_sources"]["totals"]["explicit_functions"] = 1
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn(
+            "non-clean Cy source total: explicit_files=1",
+            summary["commands"]["exception_abi"]["error"],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

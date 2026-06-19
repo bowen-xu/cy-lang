@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFuncType, HirFunction, HirParam, HirTupleType, HirUnresolvedType, HirVariantType
+from cyc.hir.nodes import HirCrefType, HirFuncType, HirFunction, HirParam, HirRefType, HirTupleType, HirUnresolvedType, HirVariantType
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -36,6 +36,17 @@ class FunctionParamLoweringMixin:
                 and getattr(self._current_func, "exception_lowering_mode", None).name == "ZERO_COST"
             ):
                 param_var.callable_abi = "clean"
+            if (
+                isinstance(param.type_annotation, (HirRefType, HirCrefType))
+                and isinstance(self._canonical_type(param.type_annotation.inner), HirFuncType)
+                and getattr(self._current_func, "exception_lowering_mode", None).name == "ZERO_COST"
+            ):
+                param_var.ref_inner_callable_abi = "clean"
+            if (
+                isinstance(param.type_annotation, (HirRefType, HirCrefType))
+                and getattr(self._current_func, "exception_lowering_mode", None).name == "ZERO_COST"
+            ):
+                self._mark_ref_inner_clean_callable_storage_abi(param_var, param.type_annotation)
             if getattr(self._current_func, "exception_lowering_mode", None).name == "ZERO_COST":
                 self._mark_clean_callable_storage_abi(param_var, param.type_annotation)
             self._current_func.locals.append(param_var)

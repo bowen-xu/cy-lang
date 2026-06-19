@@ -313,7 +313,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
 
         main_ir = ir_function(ir, "main")
         self.assertIn('invoke void @"Box____assign__"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_list_elem_target"), 82)
@@ -336,7 +336,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
 
         main_ir = ir_function(ir, "main")
         self.assertIn('invoke void @"Box____assign__"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_dict_value_target"), 92)
@@ -362,9 +362,9 @@ class ClassAssignIntegrationTests(unittest.TestCase):
 
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
-        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertNotIn("__cy_legacy_exc_state", assign_ir)
         self.assertIn('invoke void @"Box____assign__"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 42)
 
@@ -393,9 +393,9 @@ class ClassAssignIntegrationTests(unittest.TestCase):
 
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
-        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertNotIn("__cy_legacy_exc_state", assign_ir)
         self.assertIn('invoke void @"Box____assign__"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 42)
 
@@ -429,10 +429,10 @@ class ClassAssignIntegrationTests(unittest.TestCase):
 
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
-        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertNotIn("__cy_legacy_exc_state", assign_ir)
         self.assertIn('invoke {i64}* @"Shelf____getitem__"', main_ir)
         self.assertIn('invoke void @"Box____assign__"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 42)
 
@@ -458,9 +458,9 @@ class ClassAssignIntegrationTests(unittest.TestCase):
 
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
-        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertNotIn("__cy_legacy_exc_state", assign_ir)
         self.assertIn('invoke void @"Box____assign__"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 42)
 
@@ -518,9 +518,9 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
         self.assertIn('define void @"Box____assign__"', assign_ir)
-        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertNotIn("__cy_legacy_exc_state", assign_ir)
         self.assertIn('invoke void @"Box____assign__"', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "local_class_assign_zero_cost"), 15)
@@ -548,10 +548,10 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
         self.assertIn('define void @"Box____assign__"', assign_ir)
-        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertNotIn("__cy_legacy_exc_state", assign_ir)
         self.assertIn('invoke void @"Box____assign__"', main_ir)
         self.assertIn('landingpad', main_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 42)
 
@@ -581,9 +581,9 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
         self.assertIn('define void @"Box____assign__"', assign_ir)
-        self.assertNotIn("__cy_exc_state", assign_ir)
+        self.assertNotIn("__cy_legacy_exc_state", assign_ir)
         self.assertRegex(make_ir, r'define void @"assign_then_fail(?:__[^"]*)?"')
-        self.assertNotIn("__cy_exc_state", make_ir)
+        self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertIn('call void @"Box____assign__"', make_ir)
         self.assertRegex(main_ir, r'invoke void @"assign_then_fail(?:__[^"]*)?"')
         self.assertEqual(execute_linked_main_value(ir), 42)
@@ -632,8 +632,8 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         self.assertIn('invoke void @"__cy_module_fini"()', main_ir)
         self.assertIn('invoke void @"Box____init__"({i64}* @"case__g", i64 7', init_ir)
         self.assertNotIn('invoke void @"Box____init__"({i64}* @"case__g", i64 7', main_ir)
-        self.assertNotIn("__cy_exc_state", init_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "global_class_ctor"), 7)
 
@@ -680,8 +680,8 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         self.assertIn('invoke void @"__cy_module_fini"()', main_ir)
         self.assertNotIn('call void @"Box____del__"({i64}* @"case__g")', main_ir)
         self.assertIn('call void @"Box____del__"({i64}* @"case__g")', fini_ir)
-        self.assertNotIn("__cy_exc_state", fini_ir)
-        self.assertNotIn("__cy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", fini_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
         fini_match = re.search(
             r'invoke void @"__cy_module_fini"\(\)\n\s+to label %"([^"]+)" unwind',
             main_ir,
@@ -719,7 +719,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         self.assertNotIn('call void @"Box____del__"({i64}* @"case__second")', cleanup_ir)
         self.assertIn("resume {i8*, i32}", cleanup_ir)
         self.assertNotIn('call void @"cy_panic_null_ref"()', cleanup_ir)
-        self.assertNotIn("__cy_exc_state", init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", init_ir)
 
 
 if __name__ == "__main__":

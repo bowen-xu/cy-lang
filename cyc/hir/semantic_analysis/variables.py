@@ -108,7 +108,10 @@ class VariableInferenceMixin:
                 inferred = decl.initializer.resolved_type
                 decl_type = self._protocol_storage_type(decl_type)
                 decl.type_annotation = decl_type
-            if isinstance(self._resolve_type(decl_type), HirCrefType):
+            if (
+                isinstance(self._resolve_type(decl_type), HirCrefType)
+                and not isinstance(self._resolve_type(inferred), HirCrefType)
+            ):
                 decl.initializer = self._bind_cref_argument(decl.initializer, self._resolve_type(decl_type))
                 inferred = decl.initializer.resolved_type
             decl.initializer = self._coerce_storage_value(decl.initializer, decl_type)

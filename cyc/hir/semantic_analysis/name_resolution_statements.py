@@ -684,6 +684,7 @@ class StatementNameResolutionMixin:
             if case.guard is not None:
                 self._resolve_expr(case.guard)
         self._prepare_match_variant_union_bindings(stmt)
+        self._prepare_match_joined_local_bindings(stmt)
         for case in stmt.cases:
             prev = self._current_scope
             self._current_scope = HirScope(parent=prev)
@@ -702,11 +703,101 @@ class StatementNameResolutionMixin:
             return
         self._prepare_explicit_variant_union_binding(stmt, branches)
 
+    def _prepare_match_joined_local_bindings(self, stmt: HirMatch) -> None:
+        if getattr(stmt, "_predeclare_explicit_variant_union_decls", None):
+            return
+        branches = self._match_joined_local_branches(stmt)
+        if not branches:
+            return
+        self._prepare_unannotated_joined_local_binding(stmt, branches)
+
+    def _prepare_unannotated_joined_local_binding(
+        self,
+        stmt: HirStatement,
+        branches: list[dict[str, list[HirVarDecl]]],
+    ) -> None:
+        name = next(iter(branches[0]))
+        if self._current_scope.lookup(name) is not None:
+            return
+        joined_decl = HirVarDecl(name=name)
+        joined_decl._typeflow_joined_local_decl = True
+        self._current_scope.define(name, joined_decl)
+        stmt._predeclare_explicit_variant_union_decls = [joined_decl]
+        for writes in branches:
+            for decl in writes[name]:
+                decl._is_redefinition = True
+                decl._redefined_target = joined_decl
+                decl._variant_union_initial_write = True
+
     def _match_explicit_variant_union_branches(self, stmt: HirMatch) -> list[dict[str, list[HirVarDecl]]] | None:
         branch_bodies = self._match_covered_branch_bodies(stmt)
         if branch_bodies is None:
             return None
         return self._explicit_variant_union_branches_from_bodies(branch_bodies)
+
+    def _match_joined_local_branches(self, stmt: HirMatch) -> list[dict[str, list[HirVarDecl]]] | None:
+        branch_bodies = self._match_covered_branch_bodies(stmt)
+        if branch_bodies is None:
+            return None
+        return self._joined_local_branches_from_bodies(branch_bodies)
+
+    def _joined_local_branches_from_bodies(
+        self,
+        branch_bodies: list[list[HirStatement]],
+    ) -> list[dict[str, list[HirVarDecl]]] | None:
+        if len(branch_bodies) < 2:
+            return None
+        per_branch = [self._joined_local_decls_in_branch(body) for body in branch_bodies]
+        common_names = set(per_branch[0])
+        for writes in per_branch[1:]:
+            common_names &= set(writes)
+        if len(common_names) != 1:
+            return None
+        name = next(iter(common_names))
+        for writes in per_branch:
+            if len(writes[name]) != 1:
+                return None
+        return [{name: writes[name]} for writes in per_branch]
+
+    def _joined_local_decls_in_branch(self, body: list[HirStatement]) -> dict[str, list[HirVarDecl]]:
+        writes: dict[str, list[HirVarDecl]] = {}
+        repeated_names: set[str] = set()
+        for stmt in body:
+            stmt_writes = self._joined_local_decls_in_statement(stmt)
+            if not stmt_writes:
+                continue
+            for name, candidates in stmt_writes.items():
+                if name in writes or name in repeated_names:
+                    writes.pop(name, None)
+                    repeated_names.add(name)
+                    continue
+                writes[name] = candidates
+        return writes
+
+    def _joined_local_decls_in_statement(
+        self,
+        stmt: HirStatement,
+    ) -> dict[str, list[HirVarDecl]] | None:
+        if isinstance(stmt, HirVarDecl):
+            if stmt.initializer is None:
+                return None
+            return {stmt.name: [stmt]}
+        if isinstance(stmt, HirIf):
+            return self._joined_local_decls_from_nested_if(stmt)
+        return None
+
+    def _joined_local_decls_from_nested_if(
+        self,
+        stmt: HirIf,
+    ) -> dict[str, list[HirVarDecl]] | None:
+        branches = self._if_explicit_variant_union_branches(stmt)
+        if not branches:
+            return None
+        name = next(iter(branches[0]))
+        candidates: list[HirVarDecl] = []
+        for writes in branches:
+            candidates.extend(writes[name])
+        return {name: candidates}
 
     def _match_type_object_union_branches(self, stmt: HirMatch) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
         branch_bodies = self._match_covered_branch_bodies(stmt)
@@ -804,6 +895,7 @@ class StatementNameResolutionMixin:
 
     def _resolve_try_stmt(self, stmt: HirTry) -> None:
         self._check_try_outer_read_local_write_ambiguity(stmt)
+        self._prepare_try_joined_local_bindings(stmt)
         for index, child in enumerate(stmt.body):
             stmt.body[index] = self._resolve_stmt(child)
         except_decls = []
@@ -826,6 +918,59 @@ class StatementNameResolutionMixin:
         for index, child in enumerate(stmt.finally_body):
             stmt.finally_body[index] = self._resolve_stmt(child)
         stmt._except_decls = except_decls
+
+    def _prepare_try_joined_local_bindings(self, stmt: HirTry) -> None:
+        if getattr(stmt, "_predeclare_explicit_variant_union_decls", None):
+            return
+        branch_bodies = [stmt.body]
+        branch_bodies.extend(body for _exc_type, _as_name, body in stmt.except_clauses)
+        branches = self._joined_local_branches_from_bodies(branch_bodies)
+        if not branches:
+            return
+        name = next(iter(branches[0]))
+        if not self._try_body_may_raise_before_joined_local(stmt.body, name):
+            return
+        self._prepare_unannotated_joined_local_binding(stmt, branches)
+
+    def _try_body_may_raise_before_joined_local(self, body: list[HirStatement], name: str) -> bool:
+        for stmt in body:
+            if isinstance(stmt, HirVarDecl) and stmt.name == name:
+                return False
+            if self._statement_contains_visible_raise(stmt):
+                return True
+        return False
+
+    def _statement_contains_visible_raise(self, stmt: HirStatement) -> bool:
+        if isinstance(stmt, HirRaise):
+            return True
+        if isinstance(stmt, HirIf):
+            if any(self._statement_contains_visible_raise(child) for child in stmt.then_body):
+                return True
+            for _cond, body in stmt.elif_clauses:
+                if any(self._statement_contains_visible_raise(child) for child in body):
+                    return True
+            return any(self._statement_contains_visible_raise(child) for child in stmt.else_body or [])
+        if isinstance(stmt, HirMatch):
+            return any(
+                self._statement_contains_visible_raise(child)
+                for case in stmt.cases
+                for child in case.body
+            )
+        if isinstance(stmt, HirWhile):
+            return any(self._statement_contains_visible_raise(child) for child in stmt.body)
+        if isinstance(stmt, HirFor):
+            return any(self._statement_contains_visible_raise(child) for child in stmt.body)
+        if isinstance(stmt, HirTry):
+            if any(self._statement_contains_visible_raise(child) for child in stmt.body):
+                return True
+            if any(
+                self._statement_contains_visible_raise(child)
+                for _exc_type, _as_name, body in stmt.except_clauses
+                for child in body
+            ):
+                return True
+            return any(self._statement_contains_visible_raise(child) for child in stmt.finally_body)
+        return False
 
     def _except_binding_type_annotation(self, exc_type: str) -> HirType:
         target = self._current_scope.lookup(exc_type) if self._current_scope is not None else None

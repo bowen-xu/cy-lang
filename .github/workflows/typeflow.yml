@@ -1,0 +1,45 @@
+name: TypeFlow
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      preset:
+        description: TypeFlow gate preset to run
+        required: true
+        default: ci
+        type: choice
+        options:
+          - smoke
+          - smoke-plus
+          - source
+          - integration
+          - integration-corpus
+          - integration-enforce
+          - integration-apply
+          - ci
+
+jobs:
+  typeflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Select TypeFlow gate preset
+        run: |
+          preset="${{ github.event.inputs.preset }}"
+          if [ -z "$preset" ]; then
+            preset="smoke-plus"
+          fi
+          echo "TYPEFLOW_PRESET=$preset" >> "$GITHUB_ENV"
+
+      - name: List TypeFlow presets
+        run: python tools/typeflow_gate.py --list-presets
+
+      - name: Run TypeFlow gates
+        run: python tools/typeflow_gate.py --preset "$TYPEFLOW_PRESET" --keep-going

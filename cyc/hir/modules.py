@@ -94,6 +94,8 @@ def load_semantic_hir(
     compiled: dict | None = None,
     include_entry_declarations: bool = True,
     module_name_override: str | None = None,
+    typeflow_return_bootstrap: bool = False,
+    typeflow_return_bootstrap_strict: bool = False,
     profiler=None,
 ) -> HirModule:
     """Build HIR, inject builtins/imports, then run resolver and type inference.
@@ -115,7 +117,11 @@ def load_semantic_hir(
 
     abs_path = os.path.abspath(filepath)
     module_name = module_name_override or os.path.splitext(os.path.basename(filepath))[0]
-    cache_key = f"hir:{abs_path}:{include_entry_declarations}:{module_name}"
+    cache_key = (
+        f"hir:{abs_path}:{include_entry_declarations}:{module_name}:"
+        f"typeflow_return_bootstrap={typeflow_return_bootstrap}:"
+        f"typeflow_return_bootstrap_strict={typeflow_return_bootstrap_strict}"
+    )
     if cache_key in compiled:
         profiler.event("hir.cache_hit", module=module_name, cache_key=cache_key)
         return compiled[cache_key]
@@ -152,7 +158,14 @@ def load_semantic_hir(
     hir_module._loading = True
     # import 解析。这个时候才真正开始解析 import 依赖，所以 import 相关的来源、作用域、依赖关系等都会被正确处理。
     with profiler.stage("imports.resolve", module=module_name, import_count=len(hir_module.imports)):
-        _resolve_imports(hir_module, search_paths, compiled, profiler=profiler)
+        _resolve_imports(
+            hir_module,
+            search_paths,
+            compiled,
+            profiler=profiler,
+            typeflow_return_bootstrap=typeflow_return_bootstrap,
+            typeflow_return_bootstrap_strict=typeflow_return_bootstrap_strict,
+        )
     profiler.snapshot("hir.after_imports", hir_module, kind="hir", meta={"module": module_name})
     try:
         # NameResolver 运行。这个时候才真正开始做 name resolution，所以各种名字绑定、作用域链接、重载解析等都会被正确处理。
@@ -165,6 +178,12 @@ def load_semantic_hir(
 
     try:
         # TypeInferrer 运行。这个时候才真正开始做 type inference，所以各种类型推断、单态化、类型检查等都会被正确处理。
+        if typeflow_return_bootstrap:
+            with profiler.stage("typeflow.return_bootstrap", module=module_name):
+                _apply_typeflow_return_bootstrap(
+                    hir_module,
+                    strict=typeflow_return_bootstrap_strict,
+                )
         with profiler.stage("type_inference", module=module_name):
             hir_module = TypeInferrer().infer(hir_module)
         profiler.snapshot("hir.after_type_inference", hir_module, kind="hir", meta={"module": module_name})
@@ -350,7 +369,15 @@ def _predeclare_signature_scope(hir_module: HirModule) -> None:
             scope.define(decl.name, decl)
 
 
-def _resolve_imports(hir_module: HirModule, search_paths: list[str], compiled: dict, *, profiler=None) -> None:
+def _resolve_imports(
+    hir_module: HirModule,
+    search_paths: list[str],
+    compiled: dict,
+    *,
+    profiler=None,
+    typeflow_return_bootstrap: bool = False,
+    typeflow_return_bootstrap_strict: bool = False,
+) -> None:
     """
     import 解析。
 
@@ -377,6 +404,7 @@ def _resolve_imports(hir_module: HirModule, search_paths: list[str], compiled: d
     """
     profiler = profiler or NULL_COMPILER_PROFILER
     imported_modules = []
+    resolved_import_modules = []
     for imp in list(hir_module.imports):
         module_file = find_module(imp.module, search_paths)
         if not module_file:
@@ -389,8 +417,11 @@ def _resolve_imports(hir_module: HirModule, search_paths: list[str], compiled: d
                 compiled=compiled,
                 include_entry_declarations=False,
                 module_name_override=imp.module,
+                typeflow_return_bootstrap=typeflow_return_bootstrap,
+                typeflow_return_bootstrap_strict=typeflow_return_bootstrap_strict,
                 profiler=profiler,
             )
+        resolved_import_modules.append(imported)
         try:
             with profiler.stage("imports.select", module=imp.module):
                 modules, names = select_imports(imported, imp)
@@ -400,8 +431,46 @@ def _resolve_imports(hir_module: HirModule, search_paths: list[str], compiled: d
         imp._resolved_imports = names
         imported_modules.extend(modules)
         hir_module.imports.remove(imp)
+    hir_module._resolved_import_modules = tuple(resolved_import_modules)
     with profiler.stage("imports.insert_modules", module=hir_module.name, module_count=len(imported_modules)):
         insert_imported_modules(hir_module, imported_modules)
+
+
+def _apply_typeflow_return_bootstrap(hir_module: HirModule, *, strict: bool = False) -> None:
+    from typeflow.cy_bridge import apply_cy_typeflow_missing_return_type_bootstrap
+
+    _attach_typeflow_bootstrap_report_modules(hir_module)
+    result = apply_cy_typeflow_missing_return_type_bootstrap(hir_module)
+    hir_module._typeflow_return_bootstrap_result = result
+    if strict and result.failed_count:
+        details = "; ".join(
+            f"{decision.label}: {decision.reason}"
+            for decision in result.decisions
+            if decision.status == "failed"
+        )
+        raise ModuleLoadError(
+            f"TypeFlow return bootstrap failed for module {hir_module.name}: {details}"
+        )
+
+
+def _attach_typeflow_bootstrap_report_modules(hir_module: HirModule) -> None:
+    modules: list[HirModule] = []
+    seen: set[int] = set()
+
+    def visit(module: HirModule) -> None:
+        marker = id(module)
+        if marker in seen:
+            return
+        seen.add(marker)
+        modules.append(module)
+        for imported in getattr(module, "_resolved_import_modules", ()) or ():
+            if isinstance(imported, HirModule):
+                visit(imported)
+
+    visit(hir_module)
+    report_modules = tuple(modules)
+    for module in report_modules:
+        module._typeflow_report_modules = report_modules
 
 
 def _check_global_initialization_cycles(hir_module: HirModule) -> None:

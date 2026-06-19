@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import platform
 import re
 import statistics
@@ -16,12 +17,22 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from cyc.optimization import inline_primitive_symbols, llvm_global_name_reference_pattern, matched_llvm_global_name
+from cyc.optimization import (
+    assert_no_inline_primitive_calls,
+    inline_primitive_symbols,
+    llvm_global_name_reference_pattern,
+    matched_llvm_global_name,
+)
 
 TIME_RE = re.compile(r"执行时间\s+([0-9.]+)\s*秒")
 FUNCTION_HEADER_RE = re.compile(r"^define\b.*@\"?([A-Za-z_][A-Za-z0-9_]*)\"?\(", re.MULTILINE)
 DIRECT_FIBONACCI_CALL_RE = re.compile(r"\b(?:bl|callq?|jmpq?)\s+_?fibonacci\b")
 INDIRECT_CALL_RE = re.compile(r"\b(?:blr|br\s+x[0-9]+|callq?\s+\*|jmpq?\s+\*)")
+FIBONACCI_UNSIGNED_BASE_CASE_RE = re.compile(r"\bicmp\s+(?:samesign\s+)?ult\s+i64\b[^\n]*,\s*2\b")
+FIBONACCI_SIGNED_LOOP_BASE_CASE_RE = re.compile(r"\bicmp\s+slt\s+i64\s+%n\.tr[^\n]*,\s*2\b")
+LLVM_CALL_REF_RE = re.compile(r'\b(?:call|invoke)\b[^@\n]*@(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))')
+LLVM_DEFINE_REF_RE = re.compile(r'\bdefine\b([^\n]*)@(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))')
+LLVM_DECLARE_REF_RE = re.compile(r'\bdeclare\b[^\n]*@(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))')
 
 
 def _run(cmd: list[str]) -> str:
@@ -54,6 +65,41 @@ def ratio_limit_violation(ratio: float, max_ratio: float | None) -> str | None:
     return None
 
 
+def build_performance_summary(
+    *,
+    cpp_samples: list[float],
+    cy_samples: list[float],
+    cy_opt: str,
+    max_ratio: float | None,
+    guards: dict[str, object] | None = None,
+) -> dict[str, object]:
+    cpp_best = min(cpp_samples)
+    cy_best = min(cy_samples)
+    ratio = cy_best / cpp_best if cpp_best else float("inf")
+    violation = ratio_limit_violation(ratio, max_ratio)
+    return {
+        "cpp": {
+            "opt": "-O2",
+            "samples": cpp_samples,
+            "best_seconds": cpp_best,
+            "median_seconds": statistics.median(cpp_samples),
+        },
+        "cy": {
+            "opt": cy_opt,
+            "samples": cy_samples,
+            "best_seconds": cy_best,
+            "median_seconds": statistics.median(cy_samples),
+        },
+        "ratio": {
+            "cy_best_over_cpp_best": ratio,
+            "max_allowed": max_ratio,
+            "passed": violation is None,
+            "violation": violation,
+        },
+        "guards": guards or {},
+    }
+
+
 def extract_ir_function(ir: str, name: str) -> str:
     for match in FUNCTION_HEADER_RE.finditer(ir):
         if match.group(1) != name:
@@ -82,6 +128,73 @@ def inline_primitive_residual_symbols(function_ir: str, symbols: frozenset[str])
     return leaked
 
 
+def inline_primitive_o0_body_summary(ir: str, symbols: frozenset[str] | None = None) -> dict[str, object]:
+    if symbols is None:
+        symbols = inline_primitive_symbols()
+    if not symbols:
+        raise RuntimeError("Inline primitive registry is empty")
+
+    used: set[str] = set()
+    declared: set[str] = set()
+    definitions: dict[str, str] = {}
+    for line in ir.splitlines():
+        call_match = LLVM_CALL_REF_RE.search(line)
+        if call_match:
+            symbol = matched_llvm_global_name(call_match)
+            if symbol in symbols:
+                used.add(symbol)
+        define_match = LLVM_DEFINE_REF_RE.search(line)
+        if define_match:
+            symbol = matched_llvm_global_name(define_match, quoted_group=2, unquoted_group=3)
+            if symbol in symbols:
+                definitions[symbol] = line
+        declare_match = LLVM_DECLARE_REF_RE.search(line)
+        if declare_match:
+            symbol = matched_llvm_global_name(declare_match)
+            if symbol in symbols:
+                declared.add(symbol)
+
+    if not used:
+        raise RuntimeError("Fibonacci O0 IR did not call any inline primitive")
+    if declared:
+        preview = ", ".join(sorted(declared)[:8])
+        more = "" if len(declared) <= 8 else f", ... ({len(declared)} total)"
+        raise RuntimeError(f"Inline primitive external declaration survived O0 IR: {preview}{more}")
+
+    missing_defs = sorted(symbol for symbol in used if symbol not in definitions)
+    if missing_defs:
+        preview = ", ".join(missing_defs[:8])
+        more = "" if len(missing_defs) <= 8 else f", ... ({len(missing_defs)} total)"
+        raise RuntimeError(f"Inline primitive O0 call lacks a definition: {preview}{more}")
+
+    bad_defs = sorted(
+        symbol
+        for symbol in used
+        if not re.search(r"\binternal\b", definitions[symbol])
+        or not re.search(r"\balwaysinline\b", definitions[symbol])
+    )
+    if bad_defs:
+        preview = ", ".join(bad_defs[:8])
+        more = "" if len(bad_defs) <= 8 else f", ... ({len(bad_defs)} total)"
+        raise RuntimeError(f"Inline primitive O0 definition is not internal alwaysinline: {preview}{more}")
+
+    return {
+        "inline_body_module": True,
+        "inline_primitive_symbol_count": len(symbols),
+        "used_inline_primitive_symbol_count": len(used),
+        "used_inline_primitive_symbols": sorted(used),
+    }
+
+
+def fibonacci_base_case_shape_violations(function_ir: str) -> list[str]:
+    violations: list[str] = []
+    if not FIBONACCI_UNSIGNED_BASE_CASE_RE.search(function_ir):
+        violations.append("fibonacci optimized base case is not an unsigned n < 2 exit")
+    if FIBONACCI_SIGNED_LOOP_BASE_CASE_RE.search(function_ir):
+        violations.append("fibonacci loop still contains signed n.tr < 2 base-case compare")
+    return violations
+
+
 def fibonacci_hot_path_violations(
     function_ir: str,
     primitive_symbols: frozenset[str] | None = None,
@@ -91,17 +204,20 @@ def fibonacci_hot_path_violations(
         primitive_symbols = inline_primitive_symbols()
     violations: list[str] = []
     header = function_ir.splitlines()[0] if function_ir else ""
-    if "__cy_exc_state" in header:
-        violations.append("fibonacci signature still contains __cy_exc_state")
-    if re.search(r"\bcall_exc_flag\b|__cy_exc_state", function_ir):
+    if "__cy_legacy_exc_state" in header:
+        violations.append("fibonacci signature still contains __cy_legacy_exc_state")
+    if re.search(r"\bcall_exc_flag\b|__cy_legacy_exc_state", function_ir):
         violations.append("fibonacci body still contains explicit exception-state traffic")
     if re.search(r"\binvoke\b", function_ir):
         violations.append("fibonacci hot path still contains invoke")
+    if re.search(r"\bcy_throw\b|throw_exc_obj", function_ir):
+        violations.append("fibonacci hot path contains inlined throw object construction")
     residual_symbols = inline_primitive_residual_symbols(function_ir, primitive_symbols)
     if residual_symbols:
         preview = ", ".join(residual_symbols[:8])
         more = "" if len(residual_symbols) <= 8 else f", ... ({len(residual_symbols)} total)"
         violations.append(f"fibonacci hot path still references inline primitive residuals: {preview}{more}")
+    violations.extend(fibonacci_base_case_shape_violations(function_ir))
     if not re.search(r"\b(?:tail\s+)?call\b[^\n]*@\"?fibonacci\"?\(", function_ir):
         violations.append("fibonacci recursive edge is not a plain call/tail call")
     return violations
@@ -113,6 +229,21 @@ def assert_clean_fibonacci_hot_path(ir: str) -> None:
     if violations:
         details = "\n".join(f"- {violation}" for violation in violations)
         raise RuntimeError(f"Fibonacci hot-path IR guard failed:\n{details}")
+
+
+def assert_clean_fibonacci_ir_module(ir: str, opt_level: str | int | None = 3) -> None:
+    assert_clean_fibonacci_hot_path(ir)
+    assert_no_inline_primitive_calls(ir, opt_level)
+
+
+def fibonacci_ir_guard_summary(ir: str, opt_level: str | int | None = 3) -> dict[str, object]:
+    assert_clean_fibonacci_hot_path(ir)
+    assert_no_inline_primitive_calls(ir, opt_level)
+    return {
+        "hot_path": True,
+        "inline_primitive_module": True,
+        "inline_primitive_symbol_count": len(inline_primitive_symbols()),
+    }
 
 
 def extract_assembly_function(assembly: str, name: str) -> str:
@@ -152,9 +283,14 @@ def assert_direct_native_fibonacci_assembly(function_asm: str) -> None:
         raise RuntimeError(f"Native fibonacci assembly still contains indirect call: {indirect.group(0)}")
 
 
-def _run_ir_guard(cy_opt: str) -> None:
+def _run_ir_guard(cy_opt: str) -> dict[str, object]:
     ir = _run(["./cy", "ir", cy_opt, "fibonacci.cy"])
-    assert_clean_fibonacci_hot_path(ir)
+    return fibonacci_ir_guard_summary(ir, cy_opt)
+
+
+def _run_o0_inline_body_guard() -> dict[str, object]:
+    ir = _run(["./cy", "ir", "-O0", "fibonacci.cy"])
+    return inline_primitive_o0_body_summary(ir)
 
 
 def _run_native_guard(cy_opt: str) -> None:
@@ -166,6 +302,66 @@ def _run_native_guard(cy_opt: str) -> None:
         assert_direct_native_fibonacci_call(exe)
 
 
+def run_fibonacci_guards(
+    *,
+    ir_guard_opt: str,
+    extra_ir_guard_opts: list[str] | None = None,
+    skip_ir_guard: bool,
+    skip_native_guard: bool,
+) -> dict[str, object]:
+    native_platform = platform.system()
+    native_skipped = skip_native_guard or native_platform != "Darwin"
+    native_skip_reason = None
+    if skip_native_guard:
+        native_skip_reason = "disabled"
+    elif native_platform != "Darwin":
+        native_skip_reason = "non-darwin"
+
+    ir_checks: dict[str, object] = {}
+    o0_checks: dict[str, object] = {}
+    extra_ir_guards: list[dict[str, object]] = []
+    if not skip_ir_guard:
+        o0_checks = _run_o0_inline_body_guard()
+        ir_checks = _run_ir_guard(ir_guard_opt)
+        for opt in extra_ir_guard_opts or []:
+            extra_ir_guards.append(
+                {
+                    "opt": opt,
+                    "skipped": False,
+                    "skip_reason": None,
+                    "passed": True,
+                    "checks": _run_ir_guard(opt),
+                }
+            )
+    if not native_skipped:
+        _run_native_guard(ir_guard_opt)
+
+    return {
+        "ir": {
+            "opt": ir_guard_opt,
+            "skipped": skip_ir_guard,
+            "skip_reason": "disabled" if skip_ir_guard else None,
+            "passed": not skip_ir_guard,
+            "checks": ir_checks,
+        },
+        "ir_o0": {
+            "opt": "-O0",
+            "skipped": skip_ir_guard,
+            "skip_reason": "disabled" if skip_ir_guard else None,
+            "passed": not skip_ir_guard,
+            "checks": o0_checks,
+        },
+        "ir_extra": extra_ir_guards,
+        "native": {
+            "opt": ir_guard_opt,
+            "platform": native_platform,
+            "skipped": native_skipped,
+            "skip_reason": native_skip_reason,
+            "passed": not native_skipped,
+        },
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", type=int, default=3)
@@ -174,6 +370,12 @@ def main() -> int:
         "--ir-guard-opt",
         default="-O3",
         help="Optimization level used for the fibonacci hot-path IR cleanliness check.",
+    )
+    parser.add_argument(
+        "--extra-ir-guard-opt",
+        action="append",
+        default=[],
+        help="Additional optimization level for the fibonacci IR cleanliness check. Can be repeated.",
     )
     parser.add_argument(
         "--skip-ir-guard",
@@ -191,6 +393,12 @@ def main() -> int:
         default=None,
         help="Fail if the best reported Cy time divided by the best reported C++ time exceeds this value.",
     )
+    parser.add_argument(
+        "--summary-json",
+        type=Path,
+        default=None,
+        help="Write a machine-readable benchmark summary to this JSON file.",
+    )
     args = parser.parse_args()
 
     if args.runs <= 0:
@@ -200,10 +408,12 @@ def main() -> int:
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
 
-    if not args.skip_ir_guard:
-        _run_ir_guard(args.ir_guard_opt)
-    if not args.skip_native_guard:
-        _run_native_guard(args.ir_guard_opt)
+    guards = run_fibonacci_guards(
+        ir_guard_opt=args.ir_guard_opt,
+        extra_ir_guard_opts=args.extra_ir_guard_opt,
+        skip_ir_guard=args.skip_ir_guard,
+        skip_native_guard=args.skip_native_guard,
+    )
 
     with tempfile.TemporaryDirectory(prefix="cy-fibonacci-") as tmp:
         cpp_exe = Path(tmp) / "fibonacci"
@@ -214,15 +424,28 @@ def main() -> int:
     cpp_best = min(cpp)
     cy_best = min(cy)
     ratio = cy_best / cpp_best if cpp_best else float("inf")
+    cpp_median = statistics.median(cpp)
+    cy_median = statistics.median(cy)
+    summary = build_performance_summary(
+        cpp_samples=cpp,
+        cy_samples=cy,
+        cy_opt=args.cy_opt,
+        max_ratio=args.max_ratio,
+        guards=guards,
+    )
+    violation = ratio_limit_violation(ratio, args.max_ratio)
+
+    if args.summary_json is not None:
+        args.summary_json.parent.mkdir(parents=True, exist_ok=True)
+        args.summary_json.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
 
     print(f"C++ -O2 reported times: {cpp}")
     print(f"Cy {args.cy_opt} reported times: {cy}")
     print(f"C++ best: {cpp_best:.6f}s")
     print(f"Cy best: {cy_best:.6f}s")
     print(f"Cy/C++ best ratio: {ratio:.3f}x")
-    print(f"C++ median: {statistics.median(cpp):.6f}s")
-    print(f"Cy median: {statistics.median(cy):.6f}s")
-    violation = ratio_limit_violation(ratio, args.max_ratio)
+    print(f"C++ median: {cpp_median:.6f}s")
+    print(f"Cy median: {cy_median:.6f}s")
     if violation is not None:
         print(violation, file=sys.stderr)
         return 1
