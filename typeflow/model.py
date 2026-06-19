@@ -8,7 +8,7 @@ on the current semantic-analysis implementation.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TypeAlias
 
 
 class Expr:
@@ -17,6 +17,9 @@ class Expr:
 
 class Stmt:
     pass
+
+
+AssignmentTarget: TypeAlias = str | Expr | tuple["AssignmentTarget", ...]
 
 
 @dataclass(frozen=True)
@@ -340,20 +343,21 @@ class While(Stmt):
 
 @dataclass(frozen=True)
 class For(Stmt):
-    target: str | tuple[str, ...]
+    target: AssignmentTarget
     iterable: Expr
     body: list[Stmt] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
 class ForIterBinding(Stmt):
-    target: str | tuple[str, ...]
+    target: AssignmentTarget
     iterable: Expr
 
 
 @dataclass(frozen=True)
 class ForIterableNonEmpty(Expr):
     iterable: Expr
+    after_first: bool = False
 
 
 @dataclass(frozen=True)

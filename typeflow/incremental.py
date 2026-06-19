@@ -78,7 +78,10 @@ class TypeFlowIncrementalSession:
 
     @property
     def module_revisions(self) -> dict[str, int]:
-        return dict(self._revisions)
+        return {
+            name: self._revisions.get(name, 0)
+            for name in sorted(self._modules)
+        }
 
     def update_module(self, module: ModuleDef) -> None:
         """Add or replace a module and mark dependent summaries dirty."""
@@ -100,6 +103,7 @@ class TypeFlowIncrementalSession:
         if old is None:
             return
         self._revisions[module_name] = self._revisions.get(module_name, 0) + 1
+        self._summary_cache.pop(module_name, None)
         self._replace_reverse_import_edges(module_name, old.imports, ())
         self.mark_dirty(module_name)
 
@@ -113,8 +117,9 @@ class TypeFlowIncrementalSession:
             if current in seen:
                 continue
             seen.add(current)
-            self._dirty_modules.add(current)
-            self._summary_cache.pop(current, None)
+            if current in self._modules:
+                self._dirty_modules.add(current)
+                self._summary_cache.pop(current, None)
             worklist.extend(sorted(self._reverse_imports.get(current, ())))
 
     def module_summary(self, module_name: str) -> IncrementalModuleSummary:
@@ -123,11 +128,25 @@ class TypeFlowIncrementalSession:
         if module_name not in self._modules:
             raise KeyError(f"unknown module '{module_name}'")
         cached = self._summary_cache.get(module_name)
-        if cached is not None and module_name not in self._dirty_modules:
+        if self._cached_summary_valid(module_name, cached):
             return cached
         reachable = set(self._reachable_revisions(module_name))
-        seed_modules = reachable - self._dirty_modules
+        dirty_before = self._dirty_or_stale_modules(reachable)
+        seed_modules = reachable - dirty_before
         engine = self._new_engine(seed_modules=seed_modules)
+        for name in sorted(dirty_before):
+            if name not in self._modules:
+                continue
+            summary = engine.module_summary(name)
+            self._summary_cache[name] = IncrementalModuleSummary(
+                module_name=name,
+                summary=summary,
+                revisions=self._reachable_revisions(name),
+            )
+            self._dirty_modules.discard(name)
+        cached = self._summary_cache.get(module_name)
+        if cached is not None:
+            return cached
         summary = engine.module_summary(module_name)
         entry = IncrementalModuleSummary(
             module_name=module_name,
@@ -135,7 +154,6 @@ class TypeFlowIncrementalSession:
             revisions=self._reachable_revisions(module_name),
         )
         self._summary_cache[module_name] = entry
-        self._dirty_modules.discard(module_name)
         return entry
 
     def analyze_module(
@@ -150,7 +168,7 @@ class TypeFlowIncrementalSession:
         if module_name not in self._modules:
             raise KeyError(f"unknown module '{module_name}'")
         reachable = set(self._reachable_revisions(module_name))
-        dirty_before = self._dirty_modules & reachable
+        dirty_before = self._dirty_or_stale_modules(reachable)
         engine = self._new_engine(seed_modules=reachable - dirty_before)
         result = engine.analyze_module(module_name, statements, initial_env=initial_env)
         recomputed = tuple(sorted(name for name in dirty_before if name in self._modules))
@@ -167,6 +185,7 @@ class TypeFlowIncrementalSession:
                 name
                 for name in reachable
                 if name not in dirty_before and name in self._summary_cache
+                and self._cached_summary_valid(name, self._summary_cache.get(name))
             )
         )
         return IncrementalAnalysisResult(
@@ -189,9 +208,30 @@ class TypeFlowIncrementalSession:
         )
         for module_name in sorted(seed_modules):
             cached = self._summary_cache.get(module_name)
-            if cached is not None and module_name not in self._dirty_modules:
+            if self._cached_summary_valid(module_name, cached):
                 engine.seed_module_summary(cached.summary)
         return engine
+
+    def _cached_summary_valid(self, module_name: str, cached: IncrementalModuleSummary | None) -> bool:
+        if cached is None:
+            return False
+        if module_name in self._dirty_modules:
+            return False
+        return cached.revisions == self._reachable_revisions(module_name)
+
+    def _dirty_or_stale_modules(self, module_names: Iterable[str]) -> set[str]:
+        result: set[str] = set()
+        for name in module_names:
+            if name not in self._modules:
+                continue
+            cached = self._summary_cache.get(name)
+            if (
+                name in self._dirty_modules
+                or cached is None
+                or cached.revisions != self._reachable_revisions(name)
+            ):
+                result.add(name)
+        return result
 
     def _replace_reverse_import_edges(
         self,

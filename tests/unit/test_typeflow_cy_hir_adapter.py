@@ -2491,6 +2491,57 @@ class CyHIRAdapterTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[int64, str]")
 
+    def test_adapts_list_assignment_target_as_destructuring(self):
+        adapter = CyHIRAdapter()
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirAssign(
+                    hir.HirListLiteral([hir.HirNameRef("left"), hir.HirNameRef("right")]),
+                    hir.HirTupleLiteral([hir.HirLiteral(1, "int"), hir.HirLiteral("s", "str")]),
+                ),
+                hir.HirReturn(hir.HirTupleLiteral([hir.HirNameRef("left"), hir.HirNameRef("right")])),
+            ]
+        )
+
+        result = TypeFlowEngine().analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "tuple[int64, str]")
+
+    def test_adapts_nested_list_and_tuple_assignment_targets(self):
+        adapter = CyHIRAdapter()
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirAssign(
+                    hir.HirListLiteral([
+                        hir.HirNameRef("head"),
+                        hir.HirTupleLiteral([
+                            hir.HirNameRef("middle"),
+                            hir.HirListLiteral([hir.HirNameRef("tail"), hir.HirNameRef("flag")]),
+                        ]),
+                    ]),
+                    hir.HirTupleLiteral([
+                        hir.HirLiteral(1, "int"),
+                        hir.HirTupleLiteral([
+                            hir.HirLiteral("s", "str"),
+                            hir.HirTupleLiteral([hir.HirLiteral(2, "int"), hir.HirLiteral(True, "bool")]),
+                        ]),
+                    ]),
+                ),
+                hir.HirReturn(
+                    hir.HirTupleLiteral([
+                        hir.HirNameRef("head"),
+                        hir.HirNameRef("middle"),
+                        hir.HirNameRef("tail"),
+                        hir.HirNameRef("flag"),
+                    ])
+                ),
+            ]
+        )
+
+        result = TypeFlowEngine().analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "tuple[int64, str, int64, bool]")
+
     def test_adapts_call_lvalue_assignment_target_as_ref_assign(self):
         adapter = CyHIRAdapter()
         p_target = hir.HirNameRef("p")
@@ -3116,6 +3167,47 @@ class CyHIRAdapterTests(unittest.TestCase):
         self.assertEqual(
             adapter.adapt_type(hir.HirIListType(hir.HirPrimitiveType(hir.PrimitiveKind.INT64))),
             "ilist[int64]",
+        )
+
+    def test_adapts_nested_type_syntax_with_unknown_child_fallbacks(self):
+        adapter = CyHIRAdapter()
+
+        self.assertEqual(adapter.adapt_type(hir.HirListType(None)), "list[unknown]")
+        self.assertEqual(adapter.adapt_type(hir.HirDictType(None, hir.HirPrimitiveType(hir.PrimitiveKind.STR))), "dict[unknown, str]")
+        self.assertEqual(adapter.adapt_type(hir.HirTupleType([None, hir.HirPrimitiveType(hir.PrimitiveKind.INT64)])), "tuple[unknown, int64]")
+        self.assertEqual(adapter.adapt_type(hir.HirVariantType([None, hir.HirPrimitiveType(hir.PrimitiveKind.BOOL)])), "variant[unknown, bool]")
+        self.assertEqual(adapter.adapt_type(hir.HirUnionType([None, hir.HirPrimitiveType(hir.PrimitiveKind.STR)])), "unknown | str")
+
+    def test_adapts_callable_type_object_and_generic_type_syntax(self):
+        adapter = CyHIRAdapter()
+
+        self.assertEqual(
+            adapter.adapt_type(
+                hir.HirFuncType(
+                    params=[
+                        hir.HirConstType(hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                        None,
+                    ],
+                    return_type=None,
+                )
+            ),
+            "callable[[str, unknown], NoneType]",
+        )
+        self.assertEqual(
+            adapter.adapt_type(hir.HirTypeObjectType(hir.HirGenericClassType("Box", [None]))),
+            "type[Box[unknown]]",
+        )
+        self.assertEqual(
+            adapter.adapt_type(
+                hir.HirConstrainedProtocolType(
+                    "Readable",
+                    associated_types={
+                        "Key": None,
+                        "Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                    },
+                )
+            ),
+            "Readable[Item=int64, Key=unknown]",
         )
 
     def test_adapts_constrained_protocol_associated_type_binding(self):
@@ -4614,6 +4706,111 @@ class CyHIRAdapterTests(unittest.TestCase):
         result = TypeFlowEngine().analyze_cfg(statements)
 
         self.assertEqual(result.return_type, "tuple[int64, str]")
+
+    def test_adapts_nested_list_and_tuple_target_for_loop(self):
+        adapter = CyHIRAdapter()
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl(
+                    "out",
+                    initializer=hir.HirTupleLiteral([
+                        hir.HirLiteral(0, "int"),
+                        hir.HirLiteral("", "str"),
+                        hir.HirLiteral(0, "int"),
+                        hir.HirLiteral(False, "bool"),
+                    ]),
+                ),
+                hir.HirFor(
+                    target="head",
+                    targets=[
+                        hir.HirListLiteral([
+                            hir.HirNameRef("head"),
+                            hir.HirTupleLiteral([
+                                hir.HirNameRef("middle"),
+                                hir.HirListLiteral([hir.HirNameRef("tail"), hir.HirNameRef("flag")]),
+                            ]),
+                        ])
+                    ],
+                    iterable=hir.HirListLiteral([
+                        hir.HirTupleLiteral([
+                            hir.HirLiteral(1, "int"),
+                            hir.HirTupleLiteral([
+                                hir.HirLiteral("s", "str"),
+                                hir.HirTupleLiteral([hir.HirLiteral(2, "int"), hir.HirLiteral(True, "bool")]),
+                            ]),
+                        ])
+                    ]),
+                    body=[
+                        hir.HirAssign(
+                            hir.HirNameRef("out"),
+                            hir.HirTupleLiteral([
+                                hir.HirNameRef("head"),
+                                hir.HirNameRef("middle"),
+                                hir.HirNameRef("tail"),
+                                hir.HirNameRef("flag"),
+                            ]),
+                        )
+                    ],
+                ),
+                hir.HirReturn(hir.HirNameRef("out")),
+            ]
+        )
+
+        result = TypeFlowEngine().analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "tuple[int64, str, int64, bool]")
+
+    def test_adapts_lvalue_targets_for_loop(self):
+        adapter = CyHIRAdapter()
+        variant_type = hir.HirVariantType([
+            hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+            hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+        ])
+        p_target = hir.HirNameRef("p")
+        p_target.resolved_type = hir.HirRefType(variant_type)
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("Box"))),
+                hir.HirAssign(hir.HirAttr(hir.HirNameRef("box"), "value"), hir.HirLiteral(0, "int")),
+                hir.HirVarDecl(
+                    "xs",
+                    hir.HirListType(variant_type),
+                    initializer=hir.HirListLiteral([hir.HirLiteral(0, "int"), hir.HirLiteral(1, "int")]),
+                ),
+                hir.HirVarDecl("x", variant_type, initializer=hir.HirLiteral(0, "int")),
+                hir.HirVarDecl("p", initializer=hir.HirRefExpr(hir.HirNameRef("x"))),
+                hir.HirFor(
+                    target="unused",
+                    targets=[
+                        hir.HirAttr(hir.HirNameRef("box"), "value"),
+                        hir.HirSubscript(hir.HirNameRef("xs"), hir.HirLiteral(1, "int")),
+                        hir.HirCall(p_target, []),
+                    ],
+                    iterable=hir.HirListLiteral([
+                        hir.HirTupleLiteral([
+                            hir.HirLiteral("field", "str"),
+                            hir.HirLiteral("index", "str"),
+                            hir.HirLiteral("ref", "str"),
+                        ])
+                    ]),
+                    body=[],
+                ),
+                hir.HirReturn(
+                    hir.HirTupleLiteral([
+                        hir.HirAttr(hir.HirNameRef("box"), "value"),
+                        hir.HirSubscript(hir.HirNameRef("xs"), hir.HirLiteral(1, "int")),
+                        hir.HirNameRef("x"),
+                    ])
+                ),
+            ]
+        )
+
+        result = TypeFlowEngine(classes=(ClassDef(name="Box", fields=(FieldDef("value", "variant[int64, str]"),)),)).analyze_cfg(statements)
+
+        self.assertEqual(
+            result.return_type,
+            "variant[tuple[str, str, str], tuple[str, variant[int64, str], str]]",
+        )
 
     def test_adapts_range_for_loop(self):
         adapter = CyHIRAdapter()

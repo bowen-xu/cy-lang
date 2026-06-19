@@ -7,7 +7,7 @@ from enum import Enum
 from typing import Any, Iterable
 
 from typeflow.diagnostics import Origin
-from typeflow.types import TypeKey, parse_type, storage_type_from_members, type_members_from_storage_type
+from typeflow.types import TypeKey, TypeKind, parse_type, storage_type_from_members, type_members_from_storage_type
 
 
 UNKNOWN_CONST = object()
@@ -178,6 +178,21 @@ class VariantFact:
 
 
 @dataclass(frozen=True)
+class LazyIteratorEffect:
+    """Effect metadata that runs when a lazy iterator is consumed."""
+
+    kind: str
+    callback: Any
+    args: tuple[Any, ...] = ()
+    arg_exprs: tuple[Any, ...] = ()
+    arg_groups: tuple[tuple[Any, ...], ...] = ()
+    arg_group_batches: tuple[tuple[tuple[Any, ...], ...], ...] = ()
+    stop_arg_groups: tuple[tuple[Any, ...], ...] = ()
+    source_values: tuple[Any, ...] = ()
+    source_exprs: tuple[Any, ...] = ()
+
+
+@dataclass(frozen=True)
 class AbstractValue:
     """Abstract runtime value tracked by the typeflow engine."""
 
@@ -185,12 +200,14 @@ class AbstractValue:
     storage_type: str | None = None
     current_type: TypeKey | None = None
     object_ids: frozenset[str] = field(default_factory=frozenset)
+    contained_object_ids: frozenset[str] = field(default_factory=frozenset)
     ref_targets: frozenset[str] = field(default_factory=frozenset)
     borrow_targets: frozenset[str] = field(default_factory=frozenset)
     lvalue_targets: frozenset[tuple[Any, ...]] = field(default_factory=frozenset)
     local_ref_targets: frozenset[str] = field(default_factory=frozenset)
     param_ref_targets: frozenset[str] = field(default_factory=frozenset)
     callable_ids: frozenset[str] = field(default_factory=frozenset)
+    lazy_iterator_effects: tuple[LazyIteratorEffect, ...] = ()
     const_value: Any = UNKNOWN_CONST
     variant: VariantFact | None = None
     certainty: TypeCertainty = TypeCertainty.EXACT
@@ -216,12 +233,14 @@ class AbstractValue:
         typ: TypeKey | str,
         *,
         object_ids: Iterable[str] = (),
+        contained_object_ids: Iterable[str] = (),
         ref_targets: Iterable[str] = (),
         borrow_targets: Iterable[str] = (),
         lvalue_targets: Iterable[tuple[Any, ...]] = (),
         local_ref_targets: Iterable[str] = (),
         param_ref_targets: Iterable[str] = (),
         callable_ids: Iterable[str] = (),
+        lazy_iterator_effects: Iterable[LazyIteratorEffect] = (),
         const_value: Any = UNKNOWN_CONST,
         origin: str | Origin | None = None,
     ) -> "AbstractValue":
@@ -231,12 +250,14 @@ class AbstractValue:
             storage_type=str(type_key),
             current_type=type_key,
             object_ids=frozenset(object_ids),
+            contained_object_ids=frozenset(contained_object_ids),
             ref_targets=frozenset(ref_targets),
             borrow_targets=frozenset(borrow_targets),
             lvalue_targets=frozenset(lvalue_targets),
             local_ref_targets=frozenset(local_ref_targets),
             param_ref_targets=frozenset(param_ref_targets),
             callable_ids=frozenset(callable_ids),
+            lazy_iterator_effects=tuple(lazy_iterator_effects),
             const_value=const_value,
             certainty=TypeCertainty.EXACT,
             origins=_origin_tuple(origin),
@@ -249,12 +270,14 @@ class AbstractValue:
         *,
         storage_type: str | None = None,
         object_ids: Iterable[str] = (),
+        contained_object_ids: Iterable[str] = (),
         ref_targets: Iterable[str] = (),
         borrow_targets: Iterable[str] = (),
         lvalue_targets: Iterable[tuple[Any, ...]] = (),
         local_ref_targets: Iterable[str] = (),
         param_ref_targets: Iterable[str] = (),
         callable_ids: Iterable[str] = (),
+        lazy_iterator_effects: Iterable[LazyIteratorEffect] = (),
         origin: str | Origin | None = None,
     ) -> "AbstractValue":
         storage_type = _normalize_storage_type(storage_type) if storage_type else type_set.to_storage_type()
@@ -268,12 +291,14 @@ class AbstractValue:
             storage_type=storage_type,
             current_type=current_type,
             object_ids=frozenset(object_ids),
+            contained_object_ids=frozenset(contained_object_ids),
             ref_targets=frozenset(ref_targets),
             borrow_targets=frozenset(borrow_targets),
             lvalue_targets=frozenset(lvalue_targets),
             local_ref_targets=frozenset(local_ref_targets),
             param_ref_targets=frozenset(param_ref_targets),
             callable_ids=frozenset(callable_ids),
+            lazy_iterator_effects=tuple(lazy_iterator_effects),
             variant=variant,
             certainty=certainty,
             origins=_origin_tuple(origin),
@@ -295,12 +320,17 @@ class AbstractValue:
                 type_set=joined_set,
                 storage_type=storage_type or "unknown",
                 object_ids=self.object_ids | other.object_ids,
+                contained_object_ids=self.contained_object_ids | other.contained_object_ids,
                 ref_targets=self.ref_targets | other.ref_targets,
                 borrow_targets=self.borrow_targets | other.borrow_targets,
                 lvalue_targets=self.lvalue_targets | other.lvalue_targets,
                 local_ref_targets=self.local_ref_targets | other.local_ref_targets,
                 param_ref_targets=self.param_ref_targets | other.param_ref_targets,
                 callable_ids=self.callable_ids | other.callable_ids,
+                lazy_iterator_effects=_join_lazy_iterator_effects(
+                    self.lazy_iterator_effects,
+                    other.lazy_iterator_effects,
+                ),
                 certainty=TypeCertainty.UNKNOWN,
                 origins=tuple(dict.fromkeys((*self.origins, *other.origins, *_origin_tuple(_join_origins(self, other))))),
             )
@@ -317,12 +347,17 @@ class AbstractValue:
             storage_type=storage_type,
             current_type=joined_set.singleton,
             object_ids=self.object_ids | other.object_ids,
+            contained_object_ids=self.contained_object_ids | other.contained_object_ids,
             ref_targets=self.ref_targets | other.ref_targets,
             borrow_targets=self.borrow_targets | other.borrow_targets,
             lvalue_targets=self.lvalue_targets | other.lvalue_targets,
             local_ref_targets=self.local_ref_targets | other.local_ref_targets,
             param_ref_targets=self.param_ref_targets | other.param_ref_targets,
             callable_ids=self.callable_ids | other.callable_ids,
+            lazy_iterator_effects=_join_lazy_iterator_effects(
+                self.lazy_iterator_effects,
+                other.lazy_iterator_effects,
+            ),
             const_value=const_value,
             variant=variant,
             certainty=certainty,
@@ -340,12 +375,14 @@ class AbstractValue:
             storage_type=storage_type,
             current_type=type_set.singleton,
             object_ids=self.object_ids,
+            contained_object_ids=self.contained_object_ids,
             ref_targets=self.ref_targets,
             borrow_targets=self.borrow_targets,
             lvalue_targets=self.lvalue_targets,
             local_ref_targets=self.local_ref_targets,
             param_ref_targets=self.param_ref_targets,
             callable_ids=self.callable_ids,
+            lazy_iterator_effects=self.lazy_iterator_effects if _type_set_may_be_iterator(type_set) else (),
             const_value=self.const_value if type_set == self.type_set else UNKNOWN_CONST,
             variant=variant,
             certainty=certainty,
@@ -392,6 +429,7 @@ class BindingFact:
                 value.type_set,
                 storage_type=storage_type,
                 object_ids=value.object_ids,
+                contained_object_ids=value.contained_object_ids,
                 ref_targets=value.ref_targets,
                 borrow_targets=value.borrow_targets,
                 lvalue_targets=value.lvalue_targets,
@@ -430,6 +468,7 @@ class OwnershipFact:
 class TypeEnv:
     bindings: dict[str, BindingFact] = field(default_factory=dict)
     field_facts: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
+    maybe_field_facts: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
     global_declarations: frozenset[str] = frozenset()
     nonlocal_declarations: frozenset[str] = frozenset()
     deleted_object_ids: frozenset[str] = frozenset()
@@ -515,6 +554,7 @@ class TypeEnv:
         return TypeEnv(
             bindings=self.bindings,
             field_facts=self.field_facts,
+            maybe_field_facts=self.maybe_field_facts,
             global_declarations=self.global_declarations | {name},
             nonlocal_declarations=self.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids,
@@ -548,6 +588,7 @@ class TypeEnv:
         return TypeEnv(
             bindings=bindings,
             field_facts=self.field_facts,
+            maybe_field_facts=self.maybe_field_facts,
             global_declarations=self.global_declarations,
             nonlocal_declarations=self.nonlocal_declarations | {name},
             deleted_object_ids=self.deleted_object_ids,
@@ -563,17 +604,38 @@ class TypeEnv:
         object_ids = binding.value.object_ids if binding is not None else frozenset()
         keys = tuple((object_id, field_name) for object_id in object_ids) or ((object_name, field_name),)
         field_facts = dict(self.field_facts)
+        maybe_field_facts = dict(self.maybe_field_facts)
         for key in keys:
             field_facts[key] = value
-        return replace(self, field_facts=field_facts)
+            maybe_field_facts[key] = value
+        return replace(self, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
 
     def with_value_field(self, object_value: AbstractValue, field_name: str, value: AbstractValue) -> "TypeEnv":
         if not self.reachable or not object_value.object_ids:
             return self
         field_facts = dict(self.field_facts)
+        maybe_field_facts = dict(self.maybe_field_facts)
         for object_id in object_value.object_ids:
             field_facts[(object_id, field_name)] = value
-        return replace(self, field_facts=field_facts)
+            maybe_field_facts[(object_id, field_name)] = value
+        return replace(self, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
+
+    def with_maybe_value_field(self, object_value: AbstractValue, field_name: str, value: AbstractValue) -> "TypeEnv":
+        if not self.reachable or not object_value.object_ids:
+            return self
+        maybe_field_facts = dict(self.maybe_field_facts)
+        for object_id in object_value.object_ids:
+            key = (object_id, field_name)
+            existing = maybe_field_facts.get(key)
+            maybe_field_facts[key] = value if existing is None else existing.join(value)
+        return replace(self, maybe_field_facts=maybe_field_facts)
+
+    def possible_field_facts(self) -> dict[tuple[str, str], AbstractValue]:
+        facts = dict(self.field_facts)
+        for key, value in self.maybe_field_facts.items():
+            existing = facts.get(key)
+            facts[key] = value if existing is None else existing.join(value)
+        return facts
 
     def without_bindings(self, names: Iterable[str]) -> "TypeEnv":
         if not self.reachable:
@@ -584,9 +646,11 @@ class TypeEnv:
         return replace(self, bindings=bindings)
 
     def escape_value(self, value: AbstractValue) -> "TypeEnv":
-        if not self.reachable or not value.object_ids:
+        if not self.reachable or not (value.object_ids or value.contained_object_ids):
             return self
-        escaped_ids = value.object_ids
+        escaped_ids = self.value_contained_object_ids(value)
+        if not escaped_ids:
+            return self
         escaped_local_ref_targets = self.value_local_ref_targets(value)
         bindings: dict[str, BindingFact] = {}
         for name, binding in self.bindings.items():
@@ -614,10 +678,23 @@ class TypeEnv:
             for key, fact in self.field_facts.items()
             if key[0] not in escaped_ids
         }
-        return replace(self, bindings=bindings, field_facts=field_facts)
+        maybe_field_facts = {
+            key: fact
+            for key, fact in self.maybe_field_facts.items()
+            if key[0] not in escaped_ids
+        }
+        for key, fact in self.possible_field_facts().items():
+            if key[0] not in escaped_ids:
+                continue
+            existing = maybe_field_facts.get(key)
+            maybe_field_facts[key] = fact if existing is None else existing.join(fact)
+        return replace(self, bindings=bindings, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
 
     def value_local_ref_targets(self, value: AbstractValue) -> frozenset[str]:
         return self._value_local_ref_targets(value, visited_objects=frozenset(), visited_values=frozenset())
+
+    def value_contained_object_ids(self, value: AbstractValue) -> frozenset[str]:
+        return self._value_contained_object_ids(value, visited_objects=frozenset(), visited_values=frozenset())
 
     def _value_local_ref_targets(
         self,
@@ -639,15 +716,54 @@ class TypeEnv:
                     visited_values=next_values,
                 )
             )
-        if value.object_ids:
+        field_root_object_ids = self._value_field_root_object_ids(value)
+        if field_root_object_ids:
             targets.update(
                 self._field_local_ref_targets(
-                    value.object_ids,
+                    field_root_object_ids,
                     visited_objects=visited_objects,
                     visited_values=next_values,
                 )
             )
         return frozenset(targets)
+
+    def _value_contained_object_ids(
+        self,
+        value: AbstractValue,
+        *,
+        visited_objects: frozenset[str],
+        visited_values: frozenset[int],
+    ) -> frozenset[str]:
+        value_id = id(value)
+        if value_id in visited_values:
+            return frozenset()
+        next_values = frozenset((*visited_values, value_id))
+        object_ids: set[str] = set(value.object_ids)
+        object_ids.update(value.contained_object_ids)
+        for _, child in self.static_child_values(value):
+            object_ids.update(
+                self._value_contained_object_ids(
+                    child,
+                    visited_objects=visited_objects,
+                    visited_values=next_values,
+                )
+            )
+        field_root_object_ids = self._value_field_root_object_ids(value)
+        if field_root_object_ids:
+            object_ids.update(
+                self._field_contained_object_ids(
+                    field_root_object_ids,
+                    visited_objects=visited_objects,
+                    visited_values=next_values,
+                )
+            )
+        return frozenset(object_ids)
+
+    def _value_field_root_object_ids(self, value: AbstractValue) -> frozenset[str]:
+        object_ids = set(value.object_ids)
+        if not self.static_child_values(value):
+            object_ids.update(value.contained_object_ids)
+        return frozenset(object_ids)
 
     def _field_local_ref_targets(
         self,
@@ -661,7 +777,7 @@ class TypeEnv:
             if object_id in visited_objects:
                 continue
             next_objects = frozenset((*visited_objects, object_id))
-            for (field_object_id, _), field_value in self.field_facts.items():
+            for (field_object_id, _), field_value in self.possible_field_facts().items():
                 if field_object_id != object_id:
                     continue
                 targets.update(
@@ -684,6 +800,42 @@ class TypeEnv:
                     )
                 )
         return frozenset(targets)
+
+    def _field_contained_object_ids(
+        self,
+        object_ids: frozenset[str],
+        *,
+        visited_objects: frozenset[str],
+        visited_values: frozenset[int],
+    ) -> frozenset[str]:
+        contained: set[str] = set()
+        for object_id in sorted(object_ids):
+            if object_id in visited_objects:
+                continue
+            next_objects = frozenset((*visited_objects, object_id))
+            for (field_object_id, _), field_value in self.possible_field_facts().items():
+                if field_object_id != object_id:
+                    continue
+                contained.update(
+                    self._value_contained_object_ids(
+                        field_value,
+                        visited_objects=next_objects,
+                        visited_values=visited_values,
+                    )
+                )
+            for binding in self.bindings.values():
+                if not binding.initialized or binding.deleted or binding.moved:
+                    continue
+                if object_id not in binding.value.object_ids:
+                    continue
+                contained.update(
+                    self._value_contained_object_ids(
+                        binding.value,
+                        visited_objects=next_objects,
+                        visited_values=visited_values,
+                    )
+                )
+        return frozenset(contained)
 
     def static_child_values(self, value: AbstractValue) -> tuple[tuple[str, AbstractValue], ...]:
         return tuple(_static_child_values(value))
@@ -712,7 +864,7 @@ class TypeEnv:
         )
         return replace(self, bindings=bindings)
 
-    def invalidate_value_fields(self, value: AbstractValue) -> "TypeEnv":
+    def invalidate_value_fields(self, value: AbstractValue, *, preserve_possible: bool = False) -> "TypeEnv":
         if not self.reachable or not value.object_ids:
             return self
         invalidated_ids = value.object_ids
@@ -721,7 +873,18 @@ class TypeEnv:
             for key, fact in self.field_facts.items()
             if key[0] not in invalidated_ids
         }
-        return replace(self, field_facts=field_facts)
+        maybe_field_facts = {
+            key: fact
+            for key, fact in self.maybe_field_facts.items()
+            if key[0] not in invalidated_ids
+        }
+        if preserve_possible:
+            for key, fact in self.possible_field_facts().items():
+                if key[0] not in invalidated_ids:
+                    continue
+                existing = maybe_field_facts.get(key)
+                maybe_field_facts[key] = fact if existing is None else existing.join(fact)
+        return replace(self, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
 
     def assign(
         self,
@@ -746,12 +909,14 @@ class TypeEnv:
             value.type_set,
             storage_type=storage_type,
             object_ids=value.object_ids,
+            contained_object_ids=value.contained_object_ids,
             ref_targets=value.ref_targets,
             borrow_targets=value.borrow_targets,
             lvalue_targets=value.lvalue_targets,
             local_ref_targets=value.local_ref_targets,
             param_ref_targets=value.param_ref_targets,
             callable_ids=value.callable_ids,
+            lazy_iterator_effects=value.lazy_iterator_effects,
             origin=f"assign {name}",
         )
         if value.const_value is not UNKNOWN_CONST:
@@ -898,9 +1063,15 @@ class TypeEnv:
             right = other.field_facts.get(key)
             if left is not None and right is not None:
                 field_facts[key] = left.join(right, max_members=max_members)
+        maybe_field_facts = _join_possible_field_facts(
+            self.possible_field_facts(),
+            other.possible_field_facts(),
+            max_members=max_members,
+        )
         return TypeEnv(
             bindings=bindings,
             field_facts=field_facts,
+            maybe_field_facts=maybe_field_facts,
             global_declarations=self.global_declarations | other.global_declarations,
             nonlocal_declarations=self.nonlocal_declarations | other.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids & other.deleted_object_ids,
@@ -918,9 +1089,12 @@ class TypeEnv:
         bindings.update(other.bindings)
         field_facts = dict(self.field_facts)
         field_facts.update(other.field_facts)
+        maybe_field_facts = dict(self.possible_field_facts())
+        maybe_field_facts.update(other.possible_field_facts())
         return TypeEnv(
             bindings=bindings,
             field_facts=field_facts,
+            maybe_field_facts=maybe_field_facts,
             global_declarations=self.global_declarations | other.global_declarations,
             nonlocal_declarations=self.nonlocal_declarations | other.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids | other.deleted_object_ids,
@@ -933,6 +1107,25 @@ class TypeEnv:
 def _join_allocation_generations(left: dict[object, int], right: dict[object, int]) -> dict[object, int]:
     keys = set(left) | set(right)
     return {key: max(left.get(key, 0), right.get(key, 0)) for key in keys}
+
+
+def _join_possible_field_facts(
+    left: dict[tuple[str, str], AbstractValue],
+    right: dict[tuple[str, str], AbstractValue],
+    *,
+    max_members: int | None,
+) -> dict[tuple[str, str], AbstractValue]:
+    field_facts: dict[tuple[str, str], AbstractValue] = {}
+    for key in set(left) | set(right):
+        left_value = left.get(key)
+        right_value = right.get(key)
+        if left_value is None:
+            field_facts[key] = right_value
+        elif right_value is None:
+            field_facts[key] = left_value
+        else:
+            field_facts[key] = left_value.join(right_value, max_members=max_members)
+    return field_facts
 
 
 def literal_type(value: object) -> str:
@@ -951,6 +1144,25 @@ def literal_type(value: object) -> str:
 
 def type_members_from_storage(storage_type: str) -> tuple[TypeKey, ...]:
     return type_members_from_storage_type(storage_type)
+
+
+def _join_lazy_iterator_effects(
+    left: tuple[LazyIteratorEffect, ...],
+    right: tuple[LazyIteratorEffect, ...],
+) -> tuple[LazyIteratorEffect, ...]:
+    joined: list[LazyIteratorEffect] = []
+    for effect in (*left, *right):
+        if not any(effect == existing for existing in joined):
+            joined.append(effect)
+    return tuple(joined)
+
+
+def _type_set_may_be_iterator(type_set: TypeSet) -> bool:
+    if type_set.is_top:
+        return True
+    if type_set.is_bottom:
+        return False
+    return any(member.kind == TypeKind.ITER for member in type_set.members)
 
 
 def _static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractValue]]:

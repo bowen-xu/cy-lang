@@ -10,6 +10,7 @@ from typeflow.functions import FunctionDef, FunctionParam, ModuleDef
 from typeflow.types import TypeKey, TypeKind, parse_type
 from typeflow.model import (
     Assign,
+    AssignmentTarget,
     ArrayLiteral,
     BinOp,
     BoolLiteral,
@@ -519,7 +520,8 @@ class CyHIRAdapter:
         if isinstance(node, cy.HirWhile):
             return While(self.adapt_expr(node.cond), self.adapt_stmts(node.body))
         if isinstance(node, cy.HirFor):
-            targets = tuple(node.targets)
+            raw_targets = tuple(node.targets) if node.targets else (node.target,)
+            targets = tuple(self._adapt_for_target(target) for target in raw_targets)
             return For(targets[0] if len(targets) == 1 else targets, self.adapt_expr(node.iterable), self.adapt_stmts(node.body))
         if isinstance(node, cy.HirBreak):
             return Break()
@@ -790,37 +792,37 @@ class CyHIRAdapter:
         if isinstance(node, cy.HirUnresolvedType):
             return self._resolve_local_type_name(node.name)
         if isinstance(node, cy.HirRefType):
-            return f"ref[{self.adapt_type(node.inner)}]"
+            return f"ref[{self._adapt_type_name(node.inner)}]"
         if isinstance(node, cy.HirCrefType):
-            return f"cref[{self.adapt_type(node.inner)}]"
+            return f"cref[{self._adapt_type_name(node.inner)}]"
         if isinstance(node, cy.HirUrefType):
             return "uref"
         if isinstance(node, cy.HirVrefType):
-            return f"vref[{self.adapt_type(node.inner)}]"
+            return f"vref[{self._adapt_type_name(node.inner)}]"
         if isinstance(node, cy.HirConstType):
             return self.adapt_type(node.inner)
         if isinstance(node, cy.HirTypeObjectType):
-            return f"type[{self.adapt_type(node.inner)}]"
+            return f"type[{self._adapt_type_name(node.inner)}]"
         if isinstance(node, cy.HirFuncType):
-            params = ", ".join(self.adapt_type(param) for param in node.params)
-            ret = self.adapt_type(node.return_type) or "NoneType"
+            params = ", ".join(self._adapt_type_name(param) for param in node.params)
+            ret = self._adapt_type_name(node.return_type, "NoneType")
             return f"callable[[{params}], {ret}]"
         if isinstance(node, cy.HirListType):
-            return f"list[{self.adapt_type(node.inner)}]"
+            return f"list[{self._adapt_type_name(node.inner)}]"
         if isinstance(node, cy.HirIListType):
-            return f"ilist[{self.adapt_type(node.inner)}]"
+            return f"ilist[{self._adapt_type_name(node.inner)}]"
         if isinstance(node, cy.HirDictType):
-            return f"dict[{self.adapt_type(node.key)}, {self.adapt_type(node.value)}]"
+            return f"dict[{self._adapt_type_name(node.key)}, {self._adapt_type_name(node.value)}]"
         if isinstance(node, cy.HirSetType):
-            return f"set[{self.adapt_type(node.inner)}]"
+            return f"set[{self._adapt_type_name(node.inner)}]"
         if isinstance(node, cy.HirArrayType):
-            return f"array[{self.adapt_type(node.inner)}, {self._array_size(node.size)}]"
+            return f"array[{self._adapt_type_name(node.inner)}, {self._array_size(node.size)}]"
         if isinstance(node, cy.HirTupleType):
-            return f"tuple[{', '.join(self.adapt_type(element) for element in node.elements)}]"
+            return f"tuple[{', '.join(self._adapt_type_name(element) for element in node.elements)}]"
         if isinstance(node, cy.HirVariantType):
-            return f"variant[{', '.join(self.adapt_type(member) for member in node.members)}]"
+            return f"variant[{', '.join(self._adapt_type_name(member) for member in node.members)}]"
         if isinstance(node, cy.HirUnionType):
-            return " | ".join(self.adapt_type(member) for member in node.members)
+            return " | ".join(self._adapt_type_name(member) for member in node.members)
         if isinstance(node, cy.HirGenericClassType):
             return self._generic_class_name(node.name, node.type_args)
         if isinstance(node, cy.HirAssociatedTypeRef):
@@ -829,11 +831,14 @@ class CyHIRAdapter:
             if not node.associated_types:
                 return node.name
             bindings = ", ".join(
-                f"{name}={self.adapt_type(typ)}"
+                f"{name}={self._adapt_type_name(typ)}"
                 for name, typ in sorted(node.associated_types.items())
             )
             return f"{node.name}[{bindings}]"
         raise UnsupportedHIRNode(node)
+
+    def _adapt_type_name(self, node: object | None, fallback: str = "unknown") -> str:
+        return self.adapt_type(node) or fallback
 
     def _adapt_exception_type(self, node: object | None) -> str | None:
         return self.adapt_type(node)
@@ -871,8 +876,28 @@ class CyHIRAdapter:
             return IndexAssign(self.adapt_expr(target.obj), self.adapt_expr(target.index), self.adapt_expr(value))
         if isinstance(target, cy.HirCall):
             return RefAssign(self._adapt_call_lvalue_ref(target), self.adapt_expr(value))
-        if isinstance(target, cy.HirTupleLiteral):
-            return TupleAssign(tuple(self.adapt_expr(element) for element in target.elements), self.adapt_expr(value))
+        if isinstance(target, (cy.HirTupleLiteral, cy.HirListLiteral)):
+            return TupleAssign(self._adapt_destructure_targets(target), self.adapt_expr(value))
+        raise UnsupportedHIRNode(target)
+
+    def _adapt_destructure_targets(self, target: object) -> tuple[Expr, ...]:
+        if not isinstance(target, (cy.HirTupleLiteral, cy.HirListLiteral)):
+            raise UnsupportedHIRNode(target)
+        return tuple(self.adapt_expr(element) for element in target.elements)
+
+    def _adapt_for_target(self, target: object) -> AssignmentTarget:
+        if isinstance(target, str):
+            return target
+        if isinstance(target, cy.HirNameRef):
+            return Name(target.name)
+        if isinstance(target, cy.HirAttr):
+            return FieldAccess(self.adapt_expr(target.obj), target.name)
+        if isinstance(target, cy.HirSubscript):
+            return IndexAccess(self.adapt_expr(target.obj), self.adapt_expr(target.index))
+        if isinstance(target, cy.HirCall):
+            return Deref(self._adapt_call_lvalue_ref(target))
+        if isinstance(target, (cy.HirTupleLiteral, cy.HirListLiteral)):
+            return tuple(self._adapt_for_target(element) for element in target.elements)
         raise UnsupportedHIRNode(target)
 
     def _adapt_call_lvalue_ref(self, target: object) -> Expr:
@@ -1198,7 +1223,7 @@ class CyHIRAdapter:
     def _generic_class_name(self, name: str, type_args: list[object]) -> str:
         if not type_args:
             return name
-        return f"{name}[{', '.join(self.adapt_type(arg) for arg in type_args)}]"
+        return f"{name}[{', '.join(self._adapt_type_name(arg) for arg in type_args)}]"
 
     def _adapt_binop_name(self, op: str) -> str:
         if op == "notin":

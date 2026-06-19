@@ -17,7 +17,7 @@ python tools/typeflow_gate.py unit-core integration-chunk-600 --dry-run
 python tools/typeflow_gate.py integration-chunk-600 --dry-run --json
 ```
 
-Current focused coverage: 1238 unit and golden fixture tests, plus
+Current focused coverage: 1442 unit and golden fixture tests, plus
 `tools/typeflow_gate.py` as the pinned pre-integration gate runner for the
 documented source and `tests/integration` stable chunk gates. The runner also
 supports named gate presets (`smoke`, `smoke-plus`, `source`, `integration`,
@@ -27,8 +27,15 @@ coverage now includes `TypeFlowIncrementalSession`, which tracks import reverse
 dependencies, module revisions, dirty modules, and summary cache reuse;
 `TypeFlowEngine.seed_module_summary(...)` seeds clean solved summaries into fresh
 engines, and semantic-HIR report batches reuse a session per report-module set.
-Focused tests verify imported-module edits recompute dependent importers while
-unrelated dirty modules remain pending, and that semantic-HIR imported
+Focused tests verify imported-module edits recompute direct and transitive
+dependent importers while unrelated dirty modules remain pending, newly added
+previously-missing imported modules wake existing importers through the reverse
+import graph, removed
+modules invalidate old importers without leaving dirty tombstones after the
+importer no longer imports them, public `module_revisions` omits removed modules
+while re-added module names keep monotonically increasing revisions, direct
+`module_summary(...)` requests refresh reachable dirty dependency summaries in
+the session cache, and that semantic-HIR imported
 entry-declaration aliases do not hide an updated imported module summary. The
 Cy compiler-entry return gate now explicitly creates and passes the same
 incremental session shape into report-mode analysis; a bridge test verifies
@@ -43,12 +50,42 @@ multi-return function.
 The report CLI also exposes `--all-return-sites`, and the pinned
 source/integration suggestion and enforcement gates use it so TypeFlow
 annotation audits cover every resolved return expression instead of only the
-historical selected last return.
+historical selected last return. Incremental module summary reuse is guarded
+by reachable import-closure revision vectors, so a cached summary is rejected
+when its dependency revisions no longer match the current graph even if the
+dirty set was not populated.
+Returned summary heap-field graphs also include object roots reachable through
+static child values, so a function returning a static container of objects
+preserves those child objects' field lifetime/region facts at call sites.
+Lowering validation also checks local-ref and deallocated-region field facts on
+dynamic containers' contained object roots with `[*]` paths when no static child
+layout is available. Field writes now have a separate maybe-fact channel across
+branch/loop joins and function summaries, so lowering validation can see
+possible contained-object field writes from loop bodies without treating them as
+definite field reads; explicit `Escape` and effect-escape boundaries use the
+same dynamic-contained field-root rule when preserving escaped local-ref risks,
+and escaped object field facts are downgraded into maybe facts so freed-region
+risks remain visible without making later field reads definite. Unknown
+declared function/method and callable mutation effects also downgrade prior
+object-field facts into maybe facts, preserving local-ref and freed-region risks
+while ordinary field reads fall back to declared storage; effect-driven ref
+parameter mutation of field/index lvalues preserves the overwritten location's
+previous risk as maybe, while direct ref assignment remains a definite
+overwrite. Top/unknown receiver method-call and protocol effects, including
+`len`, `getitem`, `setitem`, and `next`, also preserve prior field risks as
+maybe when invalidating receiver field facts.
+Dynamic container append/index-assignment paths preserve contained-object field
+risks through `contained_object_ids`, so later escapes or returns still report
+`[*].field` lifetime/region issues.
+Explicit, callable-effect, declared-effect, and policy-controlled unknown
+external escape of a dynamic container also mark contained object bindings
+escaped and invalidate their definite field facts, matching static aggregate
+escape semantics.
 `.github/workflows/typeflow.yml`
 runs the `smoke-plus` preset for push/pull-request checks and allows manual
 `workflow_dispatch` runs of `smoke`, `source`, `integration`,
 `integration-corpus`, `integration-enforce`, `integration-apply`, or the full `ci` preset. The current `unit-core` gate
-passes with `1238 tests OK`, `builtins/` at `3 files / 1 report / 0 failures /
+passes with `1641 tests OK`, `builtins/` at `3 files / 1 report / 0 failures /
 1 same`, and repository-root `.cy` at `2 files / 5 reports / 0 failures / 5 same`.
 The current `tests/unit` Python embedded Cy corpus passes report mode with
 `755 files / 2012 reports / 0 failures / 2006 same / 6 typeflow_more_precise`;
@@ -57,8 +94,37 @@ reports / 0 failures / 1994 same / 4 typeflow_more_precise`. This coverage
 includes module-initializer same-module function calls, empty-dict contextual
 typing, module namespace function values, resolved bare imported-call recovery,
 storage-variant assignment and parameter matching, variant receiver method
-dispatch, variant type-object constructor dispatch, and overloaded constructor
-candidate selection.
+dispatch including mixed built-in/class receiver members and mutating built-in
+effect invalidation, plus keyword-call diagnostics when any possible receiver
+member cannot dispatch, variant type-object constructor dispatch with branch-joined
+constructor effects, overloaded constructor
+candidate selection, ordinary function/method/type-object static method overload effect branch joining,
+type-object interface static witness effect branch joining,
+callable invoke diagnostics for non-callable variant members,
+lambda/type-object invoke result and constructor-effect joining, and overload-applicability pruning for function/method/
+callable-invoke/constructor StopIteration split checks, including type-object
+static methods and type-object invoke constructors. Type-object callable invoke
+constructors and name-bound type-object call constructors also materialize
+constructor effects on normal and StopIteration split-prefix paths while
+reusing constructor overload applicability pruning. Statement-context
+expression inference now stops immediately on unreachable environments, so
+conditional-expression branches that are statically unreachable do not evaluate
+or retain name-bound type-object constructor StopIteration edges, while
+reachable constructor branches still route to handlers/break edges. Iterator
+protocol `next(obj)` now reuses the selected `__next__` summary for
+StopIteration split pruning and materializes `__next__` receiver effects on
+normal and split-prefix paths, with split-prefix environments filtering out
+applicable `__next__` candidates that cannot raise `StopIteration`;
+`next(obj, default)` keeps those effects while pruning outer StopIteration
+handler edges. For-loop iterator protocol body edges and possible
+StopIteration exit edges also carry selected `__next__` receiver effects, with
+StopIteration exit edges using the same raising-candidate-only materialization.
+Field, index, and ref assignment split carriers preserve the
+same statement-context left-to-right prefix order used by normal execution, so
+receiver/ref/index expression effects can affect RHS value applicability before
+handler routing is pruned. Tuple/list destructuring and for-loop field/index/ref
+targets use the same target-evaluation path, so target receiver/index effects
+are applied before the target write and before later targets are processed.
 The current `smoke-plus` preset also passes, adding the optimization CLI embedded
 corpus at `56 files / 188 reports / 0 failures / 187 same / 1 typeflow_more_precise`
 plus `integration-chunk-0` at `100 files / 116 reports / 0 failures / 116 same`,
@@ -303,12 +369,14 @@ Additional integration suites currently pass through `unittest`:
   graphs across call-site object freshening, so fields written inside a callee,
   including nested object fields reachable from the returned object, from
   values written into parameter fields, or from values assigned to global /
-  captured bindings, are visible to caller-side return/escape validation. Static
+  captured bindings, are visible to caller-side return/escape validation. Escape
+  propagation now walks static child values too, so object identities contained in
+  tuple/list/dict-style static facts lose stale field precision when the aggregate escapes. Static
   list/set/tuple/
-  array/dict construction, saved built-in iterator/enumerate/zip static entries,
-  static set binary result entries, static list/set pop result values, and
-  dynamic-key dict get/pop/setdefault result values over static dict entries
-  and dynamic dict receiver lifetime risks
+  array/dict construction, saved built-in iterator/enumerate/zip/map/filter static entries,
+  static set binary result entries, dynamic set binary results, static list/set
+  pop result values, and dynamic-key dict get/pop/setdefault result values over
+  static dict entries and dynamic dict receiver lifetime risks
   now record recursive element lifetime summaries. Dynamic/unknown list/set
   mutations such as `list.extend`, `list.insert`, list slice assignment,
   dynamic-key dict assignment, `dict.update`, `dict.setdefault`, `set.add`, and
@@ -386,39 +454,76 @@ Additional integration suites currently pass through `unittest`:
   container ordering rejected.
 - Equality/inequality condition refinement for `None` comparisons, so
   `x == None` / `x != None` narrows optional/variant/ref-like nullable values
-  without unsoundly subtracting non-singleton literal types.
+  without unsoundly subtracting non-singleton literal types; static
+  `x[index] == None` / `x[index] != None` writes the refined optional member
+  back to the addressed index slot, and `x.field == None` / `x.field != None`
+  writes the refined optional member back to field facts.
 - Class value binary operator overload summary resolution for special method
   overload sets such as `__add__` and comparison methods, including variant
   argument splitting/joining, bool-return validation for comparison overloads,
   reflected arithmetic/bitwise methods such as `__radd__`, reflected
   comparison direction swaps such as `int64 < Point` resolving to
-  `Point.__gt__(int64)`, and Cy HIR `HirBinOp` adapter coverage.
+  `Point.__gt__(int64)`, normal-path summary effect materialization for
+  unary/binary/reflected operator overloads, raising-candidate-only
+  StopIteration prefix effects for operator handler/break environments, top
+  binary operands treated as unknown external operator boundaries under the
+  allow policy, and Cy HIR `HirBinOp` adapter coverage.
 - Class value unary operator overload summary resolution for `__pos__`,
-  `__neg__`, and `__invert__`, including variant operand splitting/joining.
+  `__neg__`, and `__invert__`, including variant operand splitting/joining and
+  summary effect propagation.
 - Class value truthiness protocol checks via `__bool__(self) -> bool` for
   conditions, short-circuit boolean operators, and unary `not`, with non-bool
   protocol results rejected.
 - Sequence protocol expression support for class `__len__(self) -> int64` via
   `len(obj)` and `__getitem__(self, index)` via `obj[index]`, including
   ref-like item read-through, `__getitem__` returning `ref[T]` as an
-  addressable lvalue for `ref(obj[index])`, slice-index protocol dispatch, and
-  Cy HIR subscript adapter coverage.
+  addressable lvalue for `ref(obj[index])`, `__len__` receiver effects and
+  StopIteration split pruning/prefix effects filtered to raising-capable
+  candidates, `__getitem__` receiver effects and StopIteration split
+  pruning/prefix effects filtered to raising-capable candidates with
+  receiver/index statement-context ordering before overload applicability, slice-index
+  protocol dispatch, and Cy HIR subscript adapter coverage.
 - Sequence protocol iterable element inference for `for item in obj`,
   `enumerate(obj)`, `iter(obj)`, and `value in obj`, reusing the
-  `__len__`/`__getitem__` item type.
+  `__len__`/`__getitem__` item type; protocol membership also materializes
+  normal-path `__len__`/`__getitem__` receiver effects and raising-candidate
+  StopIteration prefix effects for handler/break environments, keeping a
+  raising `__len__` edge separate from a normal-`__len__` then raising
+  `__getitem__` edge.
 - Sequence protocol indexed assignment checks through `__setitem__(self,
-  index, value)`, with fallback to writable ref-like `__getitem__` return
-  types and ref/cref/vref/uref receivers dispatching through the referenced
-  object surface before falling back to pointer-style indexing.
+  index, value)`, including receiver/index/value statement-order evaluation,
+  `__setitem__` summary effects on normal and StopIteration split-prefix
+  paths filtered to raising-capable candidates, with fallback to writable
+  ref-like `__getitem__` return types. The
+  fallback now writes through the returned ref into the mapped caller lvalue,
+  including parameter-body refs, fields, and nested index targets; dynamic index
+  parameter refs are recovered to a precise caller slot when the statement-context
+  index value is statically known, preserving written local-ref lifetime facts.
+  If fallback `__getitem__` routes to a
+  StopIteration edge before returning the ref, only `__getitem__` prefix
+  effects are applied and the fallback assignment write-back is not applied.
+  Ref/cref/vref/uref receivers dispatch through the referenced object surface
+  before falling back to pointer-style indexing.
 - Iterator protocol element inference for classes with `__iter__` /
   `__next__`, covering `for`, `enumerate`, explicit `iter(obj)` return typing,
   membership checks, ref/cref/vref iterator receivers, and annotated iterator
-  methods whose body has only exception exits.
+  methods whose body has only exception exits; explicit `next(obj)` also uses
+  `__next__` summary effects and StopIteration pruning, and `for` loop body /
+  stop edges materialize `__next__` receiver effects, with a focused regression
+  covering non-raising receiver filtering on the StopIteration stop edge.
+  Protocol membership materializes `__iter__` receiver effects and normal-path
+  `__next__` receiver effects for the returned iterator, and StopIteration
+  handler/break prefix paths now include the non-raising `__iter__` effects
+  before applying raising-candidate-only `__next__` prefix effects.
 - Unary operator surface for `not`, numeric `+`/`-`, and integer bitwise `~`,
   with Cy HIR `HirUnaryOp` adaptation coverage.
 - Membership operators `in`/`not in` over core list/set/array/tuple/dict-key,
   range, and string containers, including static membership facts that can prune
-  control-flow branches, with Cy HIR `HirBinOp` adaptation.
+  control-flow branches, lazy `map(...)` / `filter(...)` iterator callback
+  effects with static short-circuit prefixes and full-exhaustion effects for
+  definite missing targets, top/unknown membership containers treated as
+  unknown external boundaries under the allow policy, and Cy HIR `HirBinOp`
+  adaptation.
 - `range(...)` abstract iterable calls for `for` loop element binding, with
   arity/type checks, static zero-step rejection, static length/membership facts,
   and `range.index` / `range.count` result facts for constant positive and
@@ -431,8 +536,27 @@ Additional integration suites currently pass through `unittest`:
   available, static empty-iterable body pruning, static non-empty iterable
   zero-iteration pruning, static `next(...)` first-item/default facts,
   StopIteration CFG split for one-argument `next(...)` with static-empty
-  ordinary-path pruning, saved static iterator cursor advancement for statement-context `next(it)`,
-  `next(obj.field)`, `next(xs[index])`, and `next(*ref_to_iter)`,
+  ordinary-path pruning and static-nonempty false-edge pruning, plus
+  protocol-iterator `__next__` summary pruning/effects for explicit
+  `next(obj)` calls and for-loop protocol body/stop edges, lazy
+  `map(...)` / `filter(...)` callback effects for explicit `next(...)`
+  advancement, consuming built-ins, and for-loop body/stop edges without
+  applying callbacks on statically empty sources, `iter(...)` / `enumerate(...)` lazy provenance preservation,
+  `zip(...)` bounded lazy provenance preservation with argument-order stop-attempt effects,
+  saved static iterator cursor advancement for statement-context `next(it)`,
+  including saved `iter(...)` / `enumerate(...)` / `zip(...)` static cursor coverage,
+  for-loop target binding advancing saved static/lazy iterator cursors and
+  normal after-loop stop edges exhausting them,
+  full-consuming built-ins/methods exhausting saved static iterator cursors,
+  and `all(...)` / `any(...)` plus membership / `.contains(...)` preserving saved
+  static/lazy iterator tails after short-circuit prefix consumption,
+  and saved static `map(...)` / `filter(...)` callback argument groups that advance with the
+  iterator cursor, including direct and saved lazy iterator `for` after-first repeat edges,
+  static `filter(...)` rejected-prefix scan batches, trailing rejected predicate
+  effects on exhaustion, and static `map(...)` remaining callback batches before
+  after-loop joins,
+  `next(obj.field)`, `next(xs[index])`, `next(*ref_to_iter)`, and equivalent
+  keyword/static `**kwargs` layouts,
   and Cy HIR loop coverage.
 - First-class tuple destructuring assignment through `TupleAssign`, including
   name, field, index, and dereference targets, Cy HIR tuple assignment target
@@ -449,7 +573,9 @@ Additional integration suites currently pass through `unittest`:
 - `iter[T]` and dict view values participate in `len(...)` and membership
   checks, covering `value in d.values()` / `item in d.items()` style flows.
 - Container `.contains(...)` mirrors membership inference, including static
-  bool facts for branch pruning when the receiver and item are statically known.
+  bool facts for branch pruning when the receiver and item are statically known,
+  lazy receiver callback/predicate effects with the same short-circuit and
+  StopIteration prefix behavior as `in` / `not in`.
 - `array[T, N]` type identity, array constructors from explicit element lists
   and default initialization, including static zero-value element facts for
   primitive/`str`/`NoneType` default arrays, fixed-size assignability, static len/index/
@@ -464,8 +590,12 @@ Additional integration suites currently pass through `unittest`:
   facts incrementally, and statically definite empty `list.pop()` / `set.pop()`,
   `dict.pop(missing_key)` without a default, plus `dict.popitem()` on an empty
   static dict are rejected instead of widened into ordinary returns.
-- `type(expr)` type-object facts, `isinstance(expr, T)` refinement and static
-  bool folding,
+- `type(expr)` type-object facts, storage variant member expansion,
+  type-identity constant witnesses, `type(name) == T` / `type(name) != T`
+  exact branch narrowing, static `type(name[index]) == T` / `!= T` slot narrowing,
+  `type(name.field) == T` / `!= T` field-fact narrowing, exact `TypeIs`
+  branch narrowing over variables, static index slots, and field facts while preserving ref-like storage members,
+  `isinstance(expr, T)` refinement/static bool folding plus variable/static-index/field-fact branch narrowing,
   `callable(expr)` static reflection, and
   `issubclass(type[A], type[B])` static bool facts,
   including ordinary call forms `type(x)`, `isinstance(x, TypeLiteral(...))`,
@@ -475,7 +605,8 @@ Additional integration suites currently pass through `unittest`:
   member-annotation reflection; exact `type is` narrowing and static bool
   folding over ordinary, ref/cref annotation-surface, and known-vref
   runtime-target subjects; and `hasattr`
-  class/interface, primitive `__str__`, container/string built-in method, plus
+  class/interface, type-object builtin/static method, primitive `__str__`, container/string built-in method, plus
+  storage variant member expansion, variable/static-index/field-fact branch narrowing, and
   ref/cref/vref annotation/expression-surface narrowing, preserving unknown
   results for mixed variant surfaces.
 - `type[T]` constructor witness calls for statically known class actuals,
@@ -484,7 +615,8 @@ Additional integration suites currently pass through `unittest`:
   dispatch with module-qualified actual result identity, generic class instances, dynamic type-object variables,
   variant type-object storage, `type[A | B]` union-target storage with concrete
   constructor witness preservation, static method dispatch through type-object
-  witnesses, finite joined actual sets, and primitive/`str`/`NoneType`
+  witnesses with interface static witness effects joined across possible
+  actual classes, finite joined actual sets, and primitive/`str`/`NoneType`
   type-object calls that reuse direct constructor argument semantics, using the same constructor summary
   validation as direct `new` expressions; Cy HIR type-object expressions,
   report-mode reflection corpus, and JSON fixtures cover this path.
@@ -497,20 +629,48 @@ Additional integration suites currently pass through `unittest`:
   flow remains modeled separately.
 - Function summary and declared effects can carry `raises StopIteration`;
   statement calls, method calls, and statically known callable invokes with
-  that effect inside `for` bodies add a conservative break edge while
-  preserving normal fallthrough for may-effect modeling.
+  that effect inside `for` bodies add a break edge only for applicable
+  overload/signature candidates while preserving normal fallthrough for
+  may-effect modeling.
 - StopIteration split edges are checked again against the current `TypeEnv`
   during CFG propagation, so environment-bound method receivers and callable
   values can add the needed loop-break edge while non-effectful bindings prune
   the speculative edge.
+- Function, method, type-object static method, callable invoke, and constructor
+  split checks use the same overload/signature argument completion and
+  annotation-narrowing applicability filter as normal calls, with positional,
+  keyword, and unpacked arguments evaluated left-to-right in statement context
+  before candidate filtering. Statically inapplicable raising overloads do not
+  add false exception-handler or loop-break edges, while prior argument summary
+  effects can affect later argument types and make the correct raising
+  candidate applicable. Function, method, callable invoke, constructor, and
+  type-object static method prefix-effect materialization filters out
+  applicable candidates that cannot raise `StopIteration`, so handler/break
+  environments do not inherit impossible non-raising writes. Built-in protocol
+  prefix paths for `len(obj)`, `next(obj)`, `obj[index]`, and
+  `obj[index] = value` apply the same filter to selected `__len__`,
+  `__next__`, `__getitem__`, `__setitem__`, and assignment-fallback
+  `__getitem__` summaries. Type-object callable invokes also route constructor
+  StopIteration effects through the same split checks and materialize
+  constructor summaries/effects before handler/break routing; name-bound
+  type-object constructor calls use a speculative build-time edge that is
+  pruned against the current `TypeEnv` during propagation and then filtered
+  through constructor overload applicability.
 - Conditional and boolean short-circuit expression StopIteration checks use
   statement-context reachability, so statically skipped branches do not add
-  false loop-break or exception edges.
+  false loop-break or exception edges, including name-bound type-object
+  constructor calls that were conservatively given speculative build-time
+  edges.
 - StopIteration split edges now apply left-to-right prefix effects before the
   first possible raising subexpression, including call argument effects and
-  compound literal element effects, variant/unsafe-cast payloads, and placement
-  new/array initializer effects, so break/handler environments retain mutations
-  that happened before the abstract raise.
+  compound literal element effects, variant/unsafe-cast payloads, constructor
+  summaries/effects, type-object callable invoke/name-bound call constructor
+  effects, and placement new/array initializer effects, so
+  break/handler environments retain mutations that happened before the abstract
+  raise. Class construction and placement-new initializer construction select
+  all applicable overloaded `__init__` candidates for prefix-effect materialization;
+  placement target writes remain normal-completion behavior and are not applied
+  on constructor exception edges.
 - Visible function bodies are recursively scanned for statically recognizable
   StopIteration effects, so wrapper calls inherit callee `raises
   StopIteration` behavior without requiring an explicit declared effect;
@@ -522,11 +682,15 @@ Additional integration suites currently pass through `unittest`:
   unhandled raise-effect block while preserving normal completion flow.
 - `if` and `while` condition expressions also participate in StopIteration
   CFG split before true/false condition edges, so condition-side effects can
-  route to enclosing `for` break or exception handlers.
+  route to enclosing `for` break or exception handlers. The public
+  `analyze(...)` entry point now reuses the same CFG worklist path as
+  `analyze_cfg(...)`, so condition, loop, match, try/except, and abrupt-edge
+  effects are checked through one control-flow implementation.
 - `match` pattern-test and guard condition expressions participate in the same
   StopIteration split before matched/unmatched edges, preserving effect-aware
   routing for guarded pattern control flow; nested tuple/class pattern literal
-  expressions are recursively included in the StopIteration scan.
+  expressions are evaluated in statement context on normal pattern-test paths
+  and recursively included in the StopIteration scan.
 - Non-name `match` subjects are materialized once through statement-context
   inference before case testing, so subject-side effects and StopIteration
   routing are preserved even for wildcard-only matches and are not repeated per
@@ -538,8 +702,9 @@ Additional integration suites currently pass through `unittest`:
 - Statement-context expression inference recursively applies effects
   left-to-right through core compound expressions, including list/set/tuple/
   dict/array literals, unary/binary expressions, field/index/slice access,
-  dereference, type/hasattr/isinstance tests, and tuple/class pattern-test
-  expressions, ternary conditions, short-circuit bool operands, and ordinary
+  dereference, ref-like rvalue and indexed reference targets,
+  type/hasattr/isinstance tests, and tuple/class pattern-test expressions,
+  ternary conditions, short-circuit bool operands, and ordinary
   call/method/constructor/callable-invoke argument lists. This makes mutation,
   escape, StopIteration, ownership consume, and raw allocation delete effects
   visible to later subexpressions in the same expression while preserving
@@ -548,10 +713,11 @@ Additional integration suites currently pass through `unittest`:
 - `try/except`, normal `finally`, typed `except ... as name` payload binding,
   and statically known exception handler routing, including subclass payloads
   caught by base-class handlers, class constructor call payloads with
-  arguments, module import-alias constructor payloads, and `raise e` handler
-  edge pruning when the current abstract environment gives `e` a known
-  exception type while respecting first-matching handler order, including
-  narrowing `e` inside matching typed handler bodies.
+  arguments, module import-alias constructor payloads, direct `TypeLiteral`
+  exception classes, `type[T]` exception-class values saved in variables, and
+  `raise e` handler edge pruning when the current abstract environment gives
+  `e` a known exception type while respecting first-matching handler order,
+  including narrowing `e` inside matching typed handler bodies.
   `except ... as name` bindings also consume exception-edge payload types, so
   bare handlers can bind a known raised value type when available. Unhandled
   `raise e` edges propagate to outer handlers and narrow `e` to the remaining
@@ -576,14 +742,19 @@ Additional integration suites currently pass through `unittest`:
   patterns use dedicated pattern-match semantics, so variant subjects with
   non-matching member types, including nested tuple/class field literal
   patterns, are filtered without triggering ordinary cross-type equality
-  diagnostics. Tuple pattern binding, including rest binding, distributes
+  diagnostics. Direct literal-pattern conditions can also write narrowing and
+  bool literal constants back to statically addressed index slots. Direct tuple-pattern
+  conditions expand storage variants and can write tuple narrowing back to
+  statically addressed index slots; direct class-pattern conditions do the same
+  for class member narrowing. Tuple pattern binding, including rest binding, distributes
   dynamic tuple local-ref risks to the matching value-carrying slots; case
   bindings are unbound on normal exits and abrupt exits including return,
   break, StopIteration-for-break, and exception-handler transfer. Non-name
   subject temporaries follow the same cleanup rule, so subject-side evaluation
   remains single-evaluation without leaking synthetic bindings. Class pattern
   field matching/bindings can read precise field facts through object-valued
-  subject expressions. Type-case matching over a storage
+  subject expressions, and tuple/class pattern literal expression effects are
+  visible on normal pattern-test paths. Type-case matching over a storage
   `variant[...]` expands the variant members before `isinstance` narrowing, so
   exhaustiveness is checked against concrete members instead of the wrapper
   storage type. Match inside loop bodies is covered with abrupt loop exit state
@@ -618,7 +789,10 @@ Additional integration suites currently pass through `unittest`:
   constraint scalar parameters preserve statically compatible literal facts so
   selected tags and constructor-written field constants remain visible across
   method/constructor summaries without value-specializing ordinary primitive
-  recursion.
+  recursion. Summary cache keys and unannotated parameter binding preserve the
+  call-site argument's declared storage upper bound, so calls with the same
+  current narrow fact but different writable/container storage do not reuse an
+  over-narrow summary.
 - Function and method summaries preserve return-parameter alias identity by
   using summary-local parameter object placeholders and call-site
   materialization, including annotated return values. Function summaries also
@@ -629,6 +803,29 @@ Additional integration suites currently pass through `unittest`:
   returned objects, for fresh objects written into parameter fields, and for
   fresh objects assigned through global/captured binding write-back are
   materialized with the corresponding fresh object graph at the caller.
+- Function, method, and local callable summaries materialize returned
+  `ref(param.field)` / `ref(self.field)` lvalue targets to caller-side object
+  identities, so later `RefAssign` operations write through the returned ref
+  into the actual caller field instead of retaining summary-local parameter
+  names. Nested field chains such as `ref(param.inner.field)` preserve their
+  owner graph and write back through caller-side object field facts. Returned
+  `ref(param[index])` / `ref(self.field[index])` and deeper
+  `ref(param.inner.items[index])` lvalue targets also recover caller-side
+  container object facts: static list/dict indexes update the addressed slot
+  precisely, dynamic index parameters whose call-site value is statically known
+  are materialized to that addressed slot, and still-unknown dynamic indexes
+  conservatively clear static container entries. Direct or static-container-
+  nested `return *param` / `return *cref_param` summaries read through the
+  caller's ref/lvalue target at materialization time, so stabilized dynamic-
+  index arguments can return the exact addressed slot value instead of only the
+  declared inner type.
+- Summary effects for parameter mutations now find the root parameter through
+  nested field/index receivers such as `param[index][...]`, and applying those
+  effects at call sites clears caller static container entries before later
+  reads can reuse stale element constants. Mutating effects applied to nested
+  lvalue arguments such as `matrix[0]` write the invalidated argument value
+  back into the parent container, preventing stale nested-slot constants from
+  surviving the call.
 - Function and method summaries materialize visible parameter-object field
   writes at call sites, so explicit `param.field = value` / `self.field =
   value` bodies refine caller-visible field facts for normal functions,
@@ -639,21 +836,32 @@ Additional integration suites currently pass through `unittest`:
   facts, including method calls through object-valued field receivers while
   preserving declared-field fallback for partially known object identities.
 - Function and method keyword argument reordering plus static/dynamic tuple
-  `*args`, statically known string-key dict-backed `**kwargs`, and target-aware
-  unknown-shape `dict[str, T]` dynamic `**kwargs` expansion, including
-  unknown-shape unpacks mixed with explicit positional/keyword arguments to
-  fill remaining parameters. Possible overlap between unknown-shape dicts or
-  with explicit arguments is surfaced as a diagnostic; multiple dynamic unpack
-  value types are joined conservatively. Direct string-key dict-literal
-  `**kwargs` preserves each keyword's value expression for `cref[T]` lvalue
-  auto-binding across function, method, constructor, placement-new initializer,
-  and callable invocation. Statically shaped kwargs include dicts built
+  `*args` using declared tuple storage for dynamic element bounds, statically
+  known string-key dict-backed `**kwargs`, and target-aware unknown-shape
+  `dict[str, T]` dynamic `**kwargs` expansion using declared key/value storage
+  for dynamic value bounds and string-key validation, including unknown-shape
+  unpacks mixed with explicit positional/keyword arguments to fill remaining
+  parameters. Possible overlap between unknown-shape dicts or with explicit
+  arguments is surfaced as a diagnostic; multiple dynamic unpack value types are
+  joined conservatively. Explicit keyword values and direct string-key
+  dict-literal `**kwargs` preserve each keyword's
+  statement-context-stabilized value expression/lvalue for `cref[T]`
+  auto-binding across function, method, constructor, name-bound type-object
+  constructor calls, type-object invoke constructors, placement-new
+  initializers, and callable invocation, so dynamic index values are not re-evaluated during
+  binding; summary effect materialization also reads those caller-side values
+  through the call-site env. Static tuple/list literal `*args` preserves each
+  expanded element expression/lvalue as well, so `cref` parameters can bind
+  through star expansion without re-evaluating dynamic index expressions.
+  Statically shaped kwargs include dicts built
   incrementally through static string-key
   index assignment after explicit dict annotation, through the Cy HIR adapter.
 - Class constructor expressions carry positional, keyword, defaulted, `*args`,
   statically known `**kwargs`, and target-aware `dict[str, T]` dynamic
   `**kwargs` arguments through `NewObject`; constructor calls check the class
   `__init__` signature via the same summary/narrowing machinery as methods,
+  including applicable overloaded `__init__` candidates when materializing
+  constructor effects on normal and StopIteration split paths,
   and Cy HIR `HirNewExpr` / `HirGenericClassConsExpr` plus JSON golden fixtures
   preserve constructor arguments instead of dropping them. Module-qualified
   constructor expressions also participate in import visibility checks and can
@@ -663,10 +871,16 @@ Additional integration suites currently pass through `unittest`:
   object into a writable class lvalue or `ref[T]` target, and returns a
   `ref[T]` pointing at the placement location; array placement evaluates the
   `array[T, N]` initializer, writes it into a writable array lvalue or
-  `ref[array[T, N]]` target, and returns the corresponding placement ref while
-  leaving destructor/allocation lowering to the compiler layer. JSON golden
+  `ref[array[T, N]]` target, and returns the corresponding placement ref.
+  Placement targets are evaluated in statement context after the initializer,
+  so ref-returning target calls materialize their summary effects and dynamic
+  index lvalue targets are stabilized once for both the write and returned
+  placement ref, while leaving destructor/allocation lowering to the compiler layer. JSON golden
   fixtures now cover both placement class construction and placement array
-  construction through the independent fixture runner.
+  construction through the independent fixture runner. Constructor keyword
+  values use the same statement-context lvalue stabilization for ordinary
+  construction, name-bound type-object constructor calls, type-object invoke
+  constructors, and placement-new initializers.
 - Function and method default arguments, including Cy HIR `HirParam.default`
   adaptation, default type checking, summary specialization with completed
   argument lists, and interface implementation arity compatibility for extra
@@ -761,7 +975,13 @@ Additional integration suites currently pass through `unittest`:
   the same heap object identity; nested lambda free names are propagated into
   the outer callable capture set.
 - Policy-controlled unknown external calls, unknown return markers, and external
-  call argument escape invalidation.
+  call argument escape invalidation for positional/keyword arguments across
+  expression statements, initializers, conditions, explicit `Escape(...)`
+  expressions, `del` target expressions, and `for` iterable expressions,
+  dynamic/top receiver method calls, and top/unknown callable invokes under the
+  same allow policy; top/unknown protocol `getitem` / `setitem` also treat
+  index/value expressions as unknown callee arguments, including named ref-like
+  arguments that may be stored by the unknown callee.
 - Function summary effects for parameter field mutation, escape, consume, and delete,
   including propagation through simple call chains and call expressions used as
   initializers.
@@ -781,10 +1001,11 @@ Additional integration suites currently pass through `unittest`:
   assignment, `ref[T] +/- int64` pointer arithmetic, field/index lvalue
   reference creation with owner-borrow tracking and write-back through existing
   field/index assignment transfers, including nested field assignment through
-  object-valued field receivers, field-container index/method mutation write-back,
+  object-valued field receivers, field/index-held container index/method mutation write-back,
   static list/array element and dict key fact updates, tuple index lvalue read
-  coverage with immutable write rejection, and conservative fact invalidation
-  for dynamic-index writes, and
+  coverage with immutable write rejection, explicit `Deref` read-through for
+  lvalue targets, single-evaluated dynamic index targets for ref/cref reads and
+  writes, and conservative fact invalidation for dynamic-index writes, and
   `cref`/ref-like container read-through for
   `len`, iteration, membership, indexed reads, and
   read-only container/string/class methods, including supported list/string/set
@@ -794,7 +1015,10 @@ Additional integration suites currently pass through `unittest`:
   or consuming candidates apply.
   `cref[T]` function, method, constructor, lambda-call, and declared
   `callable[[cref[T]], R]` storage parameters automatically bind addressable
-  name/field/index lvalue arguments while rejecting non-lvalue expressions.
+  name/field/index and nested field/index lvalue arguments while rejecting
+  non-lvalue expressions; effectful index lvalue arguments are stabilized
+  before binding so the same evaluated slot is used by the `cref` parameter,
+  including summaries that directly return `*cref_param`.
   `cref[T]` also read-throughs in ordinary unary/binary value expressions, so
   `cref[int64] + 1` is checked as `int64 + int64`. `None` is assignable to
   nullable `ref`, `vref`, and bare `uref` values, and `!= None` narrows before
@@ -840,6 +1064,7 @@ Additional integration suites currently pass through `unittest`:
   assignment, static slice assignment, dynamic-index `list.pop` position
   variant/length facts, `list.extend` precision for static iterables including
   tuple and dict values views, dynamic `list.extend` prefix-position preservation,
+  declared-storage source element validation for dynamic `list.extend`,
   static `list.insert` / `list.remove` / `list.reverse` / `list.sort` fact
   updates, including fact preservation when a fully static `list.remove`
   target is absent, `list.index` and fixed `tuple.index` constant-result facts
@@ -855,9 +1080,12 @@ Additional integration suites currently pass through `unittest`:
   `symmetric_difference_update`/`remove`/`discard`/`pop`/`clear`, including duplicate
   `set.add` length preservation, static `remove`/`discard`
   boolean result facts, conservative non-empty `set.pop` length/fact updates
-  without false membership constants, and static empty `list.pop` / `set.pop`
-  diagnostics, with unknown-element `add`/`update` preserving possible
-  element lifetime risks; and static primitive-key dict lookup /
+  without false membership constants, static empty `list.pop` / `set.pop`
+  diagnostics, and fresh alias identity for set binary result containers, with
+  unknown-element set binary operands conservatively drop precise membership/length
+  facts instead of claiming definite presence or removal, with unknown-element
+  `add`/`update` and dynamic set binary results preserving
+  possible element lifetime risks; and static primitive-key dict lookup /
   `dict.get` / `dict.pop` / `dict.popitem` / `dict.setdefault` / `dict.remove` / membership
   precision across index assignment and common mutating methods, including
   `dict.remove` boolean result facts, definite static missing-key `pop` /
@@ -876,10 +1104,13 @@ Additional integration suites currently pass through `unittest`:
   dict fact inside TypeFlow summaries, with empty `**kwargs: T` preserving the
   declared value type and summary keys distinguishing variadic parameter shapes
   from ordinary parameters. JSON golden fixtures can express those markers and
-  cover static `*args` tuple/list-like values plus `**kwargs` dict binding through
+  cover static `*args` tuple/list-like values, dynamic declared-storage tuple `*args`,
+  plus `**kwargs` dict binding through
   the independent fixture runner and unit suite; static `*args` entries reuse
   tuple/list/array static-entry facts, so expanded arguments preserve known
-  constants, local-ref facts, and element types.
+  constants, local-ref facts, and element types; static tuple/list literal
+  `*args` additionally preserves each element expression for lvalue-sensitive
+  parameter binding.
 - Raw-buffer built-ins cover `alloc(T, count)` and `dealloc(ptr)` at the
   TypeFlow boundary: `alloc` validates a static type object plus `int64` count
   and returns `ref[T]`, including generic type-parameter type objects after
@@ -891,11 +1122,21 @@ Additional integration suites currently pass through `unittest`:
   the same alloc site after deletion advances to a fresh generation, so newly
   allocated refs are not polluted by old tombstones while old aliases remain
   deallocated; loop widening folds growing allocation generations into a stable
-  widened generation so CFG fixed points still converge. Static tuple/list/dict
-  entries and object-field facts that later yield a definitely-deleted region
-  are rejected as use-after-free; if only some paths
+  widened generation so CFG fixed points still converge. Static tuple/list/dict/set
+  entries, static enumerate/zip entries, tuple rest/constant-index/assignment projections, copied/sliced/view/constructor/list-concat/set-binary/map-derived containers and
+  iterators, advanced saved-iterator cursors, `dict.fromkeys(...)` default-value containers,
+  variadic argument containers, dynamic container reads,
+  dynamic iteration/iterator reads after unknown mutations, and object-field facts that later yield a definitely-deleted region
+  are rejected as use-after-free. Unknown list/dict/set mutations retain possible
+  contained allocation-region summaries so stale freed refs are not lost when
+  precise static entries are cleared; if only some paths
   delete the region, lowering-readiness reports returned containers or returned
-  refs that may still contain the freed-region alias. Visible function summaries
+  refs that may still contain the freed-region alias. Function summary return materialization maps
+  parameter direct-object and contained-object region placeholders separately, so returned containers
+  and reads from parameter containers preserve the caller's freed-region identity. Dynamic `**kwargs`
+  value extraction preserves local-ref and contained-region summaries before function summary solving. Lambda/local-function
+  callable values recursively retain captured local-ref and contained allocation-region summaries, and function-returned
+  callable captures materialize parameter regions at the call site. Visible function summaries
   export `dealloc(param)` as parameter region deletion, so wrappers around
   raw-buffer freeing propagate definite and maybe deleted-region facts to
   call-site aliases; borrowed refs
@@ -906,7 +1147,7 @@ Additional integration suites currently pass through `unittest`:
   are checked against declared storage such as `list[variant[A, B]]` /
   `dict[str, variant[int64, float64]]` even when the current static element
   facts are more precise.
-- Slice expressions for list/string/tuple access and list slice assignment,
+- Slice expressions for list/tuple access and list slice assignment,
   including Cy HIR `HirSlice` adaptation. `hasattr` exposes the modeled `slice`
   field surface (`start`/`stop`/`step` and
   `has_start`/`has_stop`/`has_step`) consistently with field reads. Static
@@ -916,7 +1157,7 @@ Additional integration suites currently pass through `unittest`:
   slice-parameter summaries for protocol `__getitem__` / `__setitem__` bodies,
   so checks such as `sl.has_start == False` can prune control-flow branches.
   Static zero-step slice values are allowed to exist, but applying them as
-  list/string/tuple indexes or list slice-assignment targets is diagnosed before
+  list/tuple indexes or list slice-assignment targets is diagnosed before
   host Python slicing can leak. Extended list-slice assignment replacement
   length checks stay in runtime lowering; TypeFlow clears static position facts
   when a static mismatch is visible.
@@ -927,7 +1168,9 @@ Additional integration suites currently pass through `unittest`:
   environments rather than as standalone environment-free report entries.
 - Callable invocation preserves positional, keyword, static tuple/list-like
   `*args`, and `**kwargs` layouts for local callable summaries, including
-  no-argument indexed callable calls such as `pair[1]()`.
+  no-argument indexed callable calls such as `pair[1]()` and returned
+  `ref(param.field)` / `ref(param[index])` lvalue materialization through the
+  callable summary.
 - Explicit callable storage check-mode validates duck-typed lambda/local
   function/function-alias parameters by solving the captured callable summary
   against the expected `callable[[...], R]` signature, then pins the stored
@@ -948,8 +1191,9 @@ Additional integration suites currently pass through `unittest`:
   compatibility checks.
 - Callable storage effects also support `effects[raises=StopIteration]` for
   canonical type syntax and assignability compatibility checks.
-- Escaping callable values conservatively propagate escape to captured object
-  identities and captured ref targets, invalidating caller-visible field facts.
+- Escaping aggregate and callable values conservatively propagate escape to static
+  child object identities, captured object identities, and captured ref targets,
+  invalidating caller-visible field facts.
 - Lowering readiness validation for unresolved top/unknown facts, nested
   unresolved `unknown` members inside container/variant storage shapes, and
   non-lowerable moved/deleted bindings, plus returned ref-like values that may
@@ -978,34 +1222,72 @@ Additional integration suites currently pass through `unittest`:
   type objects, and known ref-like targets,
   `print(...)` with per-argument stringification checks and non-escaping
   expression-statement behavior, `len` over core containers, `slice(...)`,
-  `all(...)` / `any(...)` bool-like iterable reductions with static bool facts,
-  `sum(...)` numeric iterable reduction with static numeric facts,
+  `all(...)` / `any(...)` bool-like iterable reductions with static bool facts
+  and lazy callback/predicate effects materialized only through static short-circuit prefixes,
+  including condition-control-flow evaluation,
+  `iterable=` aliases, and declared-storage dynamic item validation,
+  `sum(...)` numeric iterable reduction with static numeric facts and
+  declared-storage dynamic item typing,
   `min(...)` / `max(...)` ordered primitive iterable/value reductions with
-  static candidate facts, `map(...)` callable iterator transformation and
-  `filter(...)` predicate iterator filtering with static entry facts where
-  item calls are statically decidable, `zip(...)` iterator tuples with static shortest-length
-  facts, zero-length folding when any input is statically empty, and
-  tuple-target distribution, `next(...)` over iterator values with
-  static first-item/default facts and saved name/field/index/deref static iterator cursor advancement,
+  static candidate facts, single-iterable keyword layout, and declared-storage dynamic item typing, `map(...)` callable iterator transformation with single-iterable keyword layout and
+  lazy source/callback effect provenance that runs only when the returned
+  iterator is consumed, `filter(...)` predicate iterator filtering with declared-storage dynamic
+  item bounds, lazy non-`None` predicate effect provenance, and static entry facts where item calls are statically decidable,
+  `zip(...)` iterator tuples with declared-storage item typing and static shortest-length
+  facts, zero-length folding when any input is statically empty, dynamic `for`
+  binding plus nested tuple/list target distribution over declared iterable storage,
+  `str.join(...)` declared-storage string-element validation, and `next(...)` over iterator values with
+  static first-item/default facts, lazy `map(...)` / `filter(...)` callback
+  effect materialization on explicit advancement, statically empty lazy-source
+  StopIteration routing without callback effects, saved static `map(...)` / `filter(...)`
+  callback argument groups that advance per `next(...)`, static `filter(...)`
+  rejected-prefix scan batches plus trailing rejected predicate effects on exhaustion,
+  static `map(...)` / `filter(...)` full-batch materialization for consuming built-ins
+  and short-circuit batch materialization for `all(...)` / `any(...)`,
+  `iter(...)` / `enumerate(...)` wrapper preservation of lazy callback/predicate provenance,
+  `zip(...)` shortest-length bounded lazy provenance with prefix stop-attempt effects,
+  direct and saved lazy iterator `for` after-first repeat/after-loop batch materialization,
+  saved name/field/index/deref static iterator cursor advancement, including
+  saved `iter(...)` / `enumerate(...)` / `zip(...)` static cursor coverage, full-consuming
+  built-ins/methods exhausting saved static iterator cursors, for-loop target binding
+  advancing saved static/lazy iterator cursors with after-loop exhaustion, and `all(...)` /
+  `any(...)` plus membership / `.contains(...)` preserving saved static/lazy iterator tails
+  after short-circuit prefix consumption,
+  including keyword and static `**kwargs` layouts plus static-empty/static-nonempty
+  StopIteration routing,
   `list(...)` / `set(...)` / `dict(...)` / statically sized `tuple(...)`
   container constructors, including static `dict(...)` facts from existing
-  dict values, `dict.items()` views, and key/value pair iterables,
+  dict values, `dict.items()` views, and key/value pair iterables, plus
+  statement-context consumption effects for lazy pair iterators passed to
+  `dict(...)`,
   `sorted(...)` / `reversed(...)` iterable-to-list calls with static facts,
+  saved-iterator exhaustion, and freed-region child-fact preservation,
+  and statement-context consumption effects for protocol iterable arguments to
+  `list(...)` / `set(...)` / `dict(...)` / `tuple(...)` / `sorted(...)` / `reversed(...)` /
+  `all(...)` / `any(...)` / `sum(...)` plus single-iterable `min(...)` /
+  `max(...)`, including raising-candidate-only StopIteration prefix effects,
+  statement-context consumption effects for lazy/protocol iterable arguments to
+  built-in methods such as `str.join(...)`, `list.extend(...)`,
+  type-object `dict.fromkeys(...)`, `dict.update(...)`, and set
+  update/query/result methods,
   list append/extend/insert/remove/pop/reverse/index/count,
   range index/count,
   string startswith/endswith/find/rfind/index/rindex/count with optional
   start/end bounds and definite static missing-substring diagnostics for
   `index`/`rindex`, replace with optional count, lower/upper/casefold/capitalize/title/swapcase,
-  center/ljust/rjust with static fill-character diagnostics, zfill,
+  center/ljust/rjust with static fill-character diagnostics, zfill, expandtabs,
   strip/lstrip/rstrip, removeprefix/removesuffix,
   split/rsplit with optional maxsplit and static empty-separator diagnostics,
   splitlines with optional keepends, partition/rpartition with static empty-separator diagnostics,
-  string predicates such as isalpha/isdigit/isspace/isascii, join plus UTF-8
+  string predicates such as isalpha/isdigit/isspace/isascii/isidentifier/isprintable/istitle, join plus UTF-8
   byte/codepoint/grapheme method surface,
-  container contains/copy, dict get/update/remove/pop/popitem/setdefault/keys/values/items, and
+  container contains/copy, type-object `dict.fromkeys(...)` including keyword layout, dict get/update/remove/pop/popitem/setdefault/keys/values/items, and
   set add/update/remove/discard/pop/union/intersection/difference/symmetric_difference/issubset/issuperset/isdisjoint.
+  Static keyword layouts for modeled built-in calls and methods are normalized
+  before dispatch, so keyword calls reuse the same folding, region effects, and
+  mutation facts.
   `hasattr` static method-surface checks are aligned with these supported
-  list/dict/set/string built-ins.
+  list/dict/set/string built-ins and type-object builtin/static methods.
 - JSON golden fixture runner and grammar-oriented TypeFlow fixtures, including
   explicit `variant_cons` construction and constructor args/kwargs surfaces.
 
@@ -1023,11 +1305,25 @@ Additional integration suites currently pass through `unittest`:
   splits, callable storage effect types, and basic ownership consume/transfer
   effects are implemented; visible function/method/constructor field writes
   are materialized precisely through summaries when the written object maps to
-  a call-site argument or receiver; CFG condition edges evaluate condition
+  a call-site argument or receiver, including type-object callable invoke
+  constructors; CFG condition edges evaluate condition
   expression effects before true/false narrowing, including short-circuit
-  skipped-effect paths; core compound expression subeffects are evaluated
+  skipped-effect paths; the public `analyze(...)` entry point uses the same CFG
+  worklist path as `analyze_cfg(...)`, including field/index/ref assignment,
+  escape, expression statements, loop/match/try routing, and abrupt edges; core compound expression subeffects are evaluated
   left-to-right in statement context, including ordinary call, method,
-  constructor, and callable invoke arguments; allocator region
+  constructor, and callable invoke arguments plus `ref`/`cref`/`vref`
+  rvalue, indexed lvalue target expressions, and fields reached through
+  sequence-protocol indexed lvalues, so `ref(seq[i])` and
+  `ref(seq[i].field)` apply selected `__getitem__` summary effects before the
+  reference value escapes, while dynamic index expressions are evaluated once
+  and reused for the resulting lvalue owner/read/write-back target, including
+  summary-returned nested index lvalue owners; `RefAssign`
+  evaluates its ref expression in statement context before the RHS value
+  expression, so calls that return refs apply their summary effects before the
+  value is read and before the write, and StopIteration split-prefix effects
+  preserve the same order; bare returned ref parameters are materialized back
+  to caller ref/lvalue targets; allocator region
   identity/deallocation is modeled for direct calls and visible function
   summaries over `alloc`/`dealloc`, while richer path-sensitive region effects
   and complete effect ordering across every future expression form remain
@@ -1093,7 +1389,14 @@ Additional integration suites currently pass through `unittest`:
   `_all_associated_types` / `_all_methods` and class
   `_associated_type_bindings` is consumed when present, so inherited protocol
   surfaces and class associated bindings do not have to be reconstructed from
-  raw member declarations; future HIR expression forms and richer runtime
+  raw member declarations; nested Cy type syntax for refs, containers,
+  callables, type objects, generic class arguments, variants, unions, and
+  constrained protocols preserves the TypeFlow spelling and degrades missing
+  child types to `unknown` rather than fabricating `None` type names; nested
+  TypeFlow tuple/list destructuring targets and
+  Cy HIR tuple/list literal destructuring assignment/for targets are adapted into
+  the independent `TupleAssign` / `For` lvalue target surfaces, including attr,
+  subscript, and no-argument ref-call targets; future HIR expression forms and richer runtime
   sidecar metadata remain explicit unsupported nodes.
 - Differential testing:
   direct TypeFlow IR and Cy HIR-adapted TypeFlow are compared on a small corpus
@@ -1193,8 +1496,8 @@ Additional integration suites currently pass through `unittest`:
   TypeFlow-more-precise classifications. Focused integration-corpus gates now
   also cover class assignment, `cref`, operator overload, string, tuple, and
   reflection/type-object samples. The scope-semantics embedded corpus now also
-  passes report mode with 192 extracted source snippets, 235 reports, zero
-  failures, 231 same-result entries, and 4 TypeFlow-more-precise entries. That
+  passes report mode with 194 extracted source snippets, 242 reports, zero
+  failures, 238 same-result entries, and 4 TypeFlow-more-precise entries. That
   corpus covers synthetic call-unpack temporaries, default constructors through
   `ref[T]`, placement-new ref receivers, non-first-base ref parameter upcasts,
   and repeated callable-subscript match subjects. The combined focused
@@ -1264,15 +1567,15 @@ Additional integration suites currently pass through `unittest`:
   `nonlocal` reference-capture assignment write-back is implemented for visible
   callable invocation, and lambda return-parameter alias identity is
   materialized at call sites; function-returned callable captures materialize
-  parameter local-ref facts per call instead of reusing cached call-site state,
+  parameter local-ref and contained allocation-region facts per call instead of reusing cached call-site state,
   and local callable invoke results freshen returned heap identities per call;
   escaping callable values propagate escape through actual captured objects and
   ref targets without escaping unrelated variables from the creation
   environment; active callable captures now block ownership transfer for
   captured names/ref targets/object identities; returned or escaped local
   function by-value captures are allowed, while captured values that themselves
-  carry local-ref targets still participate in lowering lifetime diagnostics;
-  full closure lifetime/region safety is still not modeled.
+  carry local-ref targets or freed allocation regions still participate in lowering
+  lifetime/region diagnostics; richer closure effect ordering is still not modeled.
 - Callable signatures:
   overload unions and local recursive type-parameter binding are implemented;
   callable storage effect annotations are implemented for mutation/escape
@@ -1312,40 +1615,68 @@ Additional integration suites currently pass through `unittest`:
   static missing-target `list.remove` fact preservation, static `list.index`
   and fixed `tuple.index` constant-result facts with optional start/end bounds,
   and static `list.count` / fixed `tuple.count` constant-result facts, with
-  dynamic list pop/search/remove paths using declared storage when static facts
+  direct dict membership and dynamic list pop/search/remove paths using declared storage when static facts
   are not decisive;
   `sorted(...)` and
-  `reversed(...)` return fresh list values with static iterable position facts
-  where inputs are known; `map(...)` preserves shortest static lengths and
-  folds static lambda/callable item results, while `filter(...)` keeps filtered
-  static entries when predicate results are known; `all(...)` / `any(...)` consume bool-like iterables
-  and produce static bool facts for known entries; `sum(...)` consumes numeric
-  iterables and folds known entries with existing numeric promotion rules;
-  `min(...)` / `max(...)` consume ordered primitive candidates and select
-  known static extrema; static set membership and length
+  `reversed(...)` accept `iterable=` aliases and return fresh list values using declared iterable storage for
+  dynamic result element bounds while retaining static iterable position facts,
+  exhausted saved-iterator write-back, and freed-region child facts
+  where inputs are known; `map(...)` preserves shortest static lengths, supports
+  the single-iterable `function`/`iterable` keyword layout, rejects
+  callbacks that accept only a narrowed subset of declared dynamic item storage,
+  folds static lambda/callable item results, and delays callback effects until
+  iterator consumption, including StopIteration prefix effects through consuming
+  built-ins, explicit `next(...)` advancement, and for-loop body/stop edges; `filter(...)` keeps filtered
+  static entries when predicate results are known and applies the same
+  declared-storage callback validation for non-`None` predicates while also
+  delaying predicate effects until iterator consumption; `all(...)` / `any(...)` consume bool-like iterables,
+  validate declared dynamic item storage, and produce static bool facts for
+  known entries; `sum(...)` consumes numeric iterables, validates declared
+  dynamic item storage, and folds known entries with existing numeric promotion
+  rules; `min(...)` / `max(...)` consume ordered primitive candidates, validate
+  declared dynamic item storage, and select known static extrema; these
+  consuming built-ins also materialize selected sequence/iterator protocol
+  effects in statement context and route StopIteration handler/break edges
+  through only the raising-capable protocol summaries; dynamic `for`
+  binding and nested tuple/list target distribution use declared iterable storage while
+  dict key iteration avoids value-lifetime false positives; `list.extend` and
+  list slice assignment validate declared dynamic source element storage;
+  static set membership and length
   facts across add/update/remove/discard/clear plus static `remove`/`discard`
   bool-result facts, static set union/intersection/
-  difference/symmetric_difference result facts over static iterable arguments,
-  set update and in-place intersection/difference/symmetric-difference
-  precision for static iterable arguments, conservative static `set.pop` length/fact updates, and
+  difference result facts over zero or more static iterable arguments,
+  symmetric_difference result facts over one static iterable argument when all
+  participating constants are known; unknown static operands conservatively
+  clear precise set facts for both result containers and in-place updates, fresh
+  result-container identity, dynamic set binary result lifetime preservation,
+  set update and in-place intersection/difference precision over zero or more
+  static iterable arguments, symmetric-difference update precision over one
+  static iterable argument, and argument-storage hashability
+  validation, conservative static `set.pop` length/fact updates, and
   issubset/issuperset/isdisjoint bool facts over static iterable arguments;
   static primitive-key dict lookup /
   `dict.get` / membership precision across index assignment and dict
   update/remove/pop/popitem/setdefault/clear, including storage-aware
   `dict.setdefault(key)` default-`None` validation, storage-aware dynamic
-  `dict.popitem`, `dict.remove`, and dict value/item views, static `dict.update`
-  facts from dict and key/value pair iterable arguments, `dict.fromkeys(...)`
-  facts from static key iterables, static `dict.remove`
+  `dict.popitem`, `dict.remove`, and dict value/item views, storage-aware
+  `dict.update` source dict / pair iterable key-value checks, no-argument
+  `dict.update()` no-op facts, static `dict.update`
+  facts from dict and key/value pair iterable arguments, storage-aware
+  `dict.fromkeys(...)` key iterable checks and facts from static key iterables, static `dict.remove`
   bool-result facts, and static `dict.popitem` tuple/result-removal facts; explicit empty list/set/dict literals can
-  be checked against declared container annotations; list/dict/set `copy()`,
+  be checked against declared container annotations; built-in call/method keyword
+  calls for modeled ordinary built-ins and string/list/dict/set/range/tuple
+  methods share the same static folding, region effect, and container mutation
+  write-back paths; list/dict/set `copy()`,
   list/set/dict constructors, and list/ilist slice results preserve declared storage
   and static facts while allocating a fresh abstract container identity,
   and `ilist.copy()` returns a fresh mutable `list[T]` with static facts,
   while dynamic `**kwargs` expansion supports both statically known string-key
-  dict shapes and unknown-shape `dict[str, T]` values in conservative
-  target-aware calls; dynamic list/dict index reads use declared storage when
+  dict shapes and unknown-shape `dict[str, T]` values using declared
+  key/value storage in conservative
+  target-aware calls; dynamic list/dict index reads and direct dict membership use declared storage when
   no static key/index fact is decisive; common mutation/access methods plus
-  indexed assignment checks are implemented; list/string/tuple direct slice
+  indexed assignment checks are implemented; list/tuple direct slice
   access, saved slice values and `slice(...)` calls used as indexes, and list
   slice assignment are implemented, with static list/tuple slice access and list
   slice assignment preserving element facts, tuple runtime constants, and
@@ -1359,12 +1690,13 @@ Additional integration suites currently pass through `unittest`:
   distribution for `dict.items()` / `enumerate(...)`; string startswith/endswith,
   find/rfind/index/rindex/count with optional start/end bounds, replace with
   optional count, lower/upper/casefold/capitalize/title/swapcase,
-  center/ljust/rjust with static fill-character diagnostics, zfill,
+  center/ljust/rjust with static fill-character diagnostics, zfill, expandtabs,
   strip/lstrip/rstrip, removeprefix/removesuffix,
   split/rsplit with optional maxsplit and static empty-separator diagnostics,
   splitlines with optional keepends, partition/rpartition with static empty-separator diagnostics, string predicates
   (`isascii`, `isalnum`, `isalpha`, `isdecimal`, `isdigit`, `isnumeric`,
-  `isspace`, `islower`, `isupper`), join, byte_at, byte_slice, codepoint_at,
+  `isspace`, `islower`, `isupper`, `isidentifier`, `isprintable`, `istitle`),
+  join, byte_at, byte_slice, codepoint_at,
   codepoint_len, and grapheme_len have type/arity checks plus
   static constant/list facts where inputs are known; `len(str)` folds to UTF-8
   byte length rather than Unicode scalar count. Grapheme constant folding is
@@ -1377,10 +1709,20 @@ Additional integration suites currently pass through `unittest`:
 - Sequence protocol:
   `len(obj)`, direct `obj[index]`, slice-index `obj[a:b:c]`, `for`,
   `enumerate`, `iter`, and membership inference are implemented for classes
-  with `__len__` / `__getitem__`; sequence-protocol `__setitem__` assignment
-  checks, `__getitem__ -> ref[T]` lvalue fallback, ref-like receiver protocol
-  dispatch, and iterator protocol `__iter__` / `__next__` element inference are
-  implemented. `StopIteration` raised directly inside `for` bodies is lowered
+  with `__len__` / `__getitem__`; `len(obj)` applies `__len__` summary effects
+  and StopIteration pruning/prefix effects filtered to raising-capable
+  candidates, while `obj[index]` applies `__getitem__` summary effects and
+  StopIteration pruning/prefix effects filtered to raising-capable candidates,
+  including receiver-before-index statement effects for split applicability;
+  sequence-protocol `__setitem__` assignment checks and effects, including
+  StopIteration pruning/prefix effects filtered to raising-capable candidates,
+  `__getitem__ -> ref[T]` lvalue fallback write-back to caller lvalues,
+  including precise caller-slot recovery
+  for statically known dynamic index parameters, while keeping getter-raise
+  StopIteration prefix paths write-free, ref-like receiver protocol dispatch,
+  and iterator protocol
+  `__iter__` / `__next__` element inference are implemented. `StopIteration`
+  raised directly inside `for` bodies is lowered
   to break, and function-summary StopIteration effects add conservative break
   edges for statement and linear expression contexts inside `for` bodies; vref
   target surface validation, associated-type closed-target validation, and

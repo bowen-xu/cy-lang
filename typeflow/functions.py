@@ -87,11 +87,16 @@ class FunctionSummary:
     key: FunctionKey
     return_value: AbstractValue = field(default_factory=AbstractValue.bottom)
     return_param_field: tuple[int, str] | None = None
+    return_deref_param: int | None = None
+    param_names: tuple[str, ...] = ()
     effects: EffectSet = field(default_factory=EffectSet.empty)
     global_writes: dict[str, BindingFact] = field(default_factory=dict)
     captured_writes: dict[str, BindingFact] = field(default_factory=dict)
     param_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
+    maybe_param_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
+    maybe_param_contained_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
     return_field_writes: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
+    maybe_return_field_writes: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
     param_deletes: frozenset[int] = frozenset()
     status: SummaryStatus = SummaryStatus.UNSEEN
     iterations: int = 0

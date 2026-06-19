@@ -24,14 +24,98 @@
 - `tests/unit/test_typeflow_gate.py`
 
 截至当前实现，核心单测/fixture/semantic-HIR adapter/gate-runner 套件为
-`1238 tests OK`。`tests/unit` 的 Python embedded Cy corpus 已达到
+`1641 tests OK`。`tests/unit` 的 Python embedded Cy corpus 已达到
 `755 files / 2012 reports / 0 failures / 2006 same / 6 typeflow_more_precise`；
 其中异常/cleanup 压力最大的 `tests/unit/test_codegen_eh.py` 为
 `744 files / 1998 reports / 0 failures / 1994 same / 4 typeflow_more_precise`。
 本轮补齐了模块初始化期同模块函数调用、空 dict 上下文类型化、模块 namespace
 函数值、resolved bare imported-call 恢复、storage variant 参数/赋值、variant
-receiver method dispatch、variant type-object constructor dispatch，以及 overloaded
-constructor candidate selection。semantic-HIR report-mode 语料门禁中，
+receiver method dispatch（包括 built-in/class 混合成员的普通、keyword 和
+mutating-effect 路径，以及 keyword 调用要求所有可能 receiver 成员均可分派）、
+variant type-object constructor dispatch 和 constructor effects 分支合并、overloaded
+constructor candidate selection、ordinary function/method/type-object static method overload effects 分支合并、
+type-object interface static witness effects 分支合并、
+callable invoke 的 variant 成员可调用性检查
+和 lambda/type-object 混合返回/constructor effects 合并，以及函数/方法/callable invoke/constructor
+StopIteration split 的 overload applicability pruning（包括 type-object static
+method 和 type-object invoke constructor），其中 split 判定会按 statement
+context 从左到右模拟参数求值，使前序实参的 summary effects 能参与后续实参
+类型和 overload applicability 判断，function/method/callable/constructor/type-object static method 的
+StopIteration prefix effects 只物料化可能 raise 的适用候选；以及 type-object callable invoke
+constructor / name-bound type-object call constructor effects 在正常路径和
+StopIteration handler/break 前缀环境中的物料化与 overload pruning；statement
+context 表达式在不可达环境中不再继续模拟求值，条件表达式中不可达的
+name-bound type-object constructor call 会被剪枝，而可达分支仍保留
+StopIteration handler/break route；public `analyze(...)` 入口现在复用 CFG
+worklist 主干，覆盖 `for`、`match`、`try` 等完整控制流，并保持 condition、
+linear statement 和 abrupt/exception edge effects 与 `analyze_cfg(...)` 一致，避免独立
+IR 因入口不同而丢失语义；iterator protocol 的 `next(obj)` 会按
+`__next__` summary 精确剪枝 StopIteration split，并把 `__next__` receiver
+effects 物料化到普通路径和 StopIteration handler/break 前缀环境，且前缀环境只物料化
+可能 raise 的 `__next__` 候选；`for`
+循环的 iterator-protocol 进入 body 边和 StopIteration 退出边也会携带
+`__next__` receiver effects，用于模拟每轮取值前后的环境变化，其中 StopIteration
+退出边同样过滤 non-raising `__next__` 候选；sequence
+protocol 的 `len(obj)` 会按选中的 `__len__` summary 应用 receiver effects
+并参与 StopIteration split pruning / prefix effect propagation，且前缀环境只物料化
+可能 raise 的 `__len__` 候选；sequence
+protocol 的 `obj[index]` 也会把 `__getitem__` receiver effects 物料化到
+statement-context 普通路径和 StopIteration handler/break 前缀环境，且 StopIteration
+前缀环境只物料化可能 raise 的 `__getitem__` 候选；
+split 判定会按 receiver 再 index 的 statement 顺序模拟，让 receiver effects
+参与 index 类型与 `__getitem__` overload applicability 判断；sequence
+protocol 的 `obj[index] = value` 会按 receiver/index/value 语句顺序模拟，
+并把 `__setitem__` effects 物料化到普通路径和 StopIteration handler/break
+前缀环境，同时用选中 setter summary 剪枝/保留 StopIteration split，且前缀环境过滤
+non-raising `__setitem__`/fallback `__getitem__` 候选；当
+sequence assignment fallback 到 `__getitem__ -> ref[T]` 时，TypeFlow 现在会把
+写入真正落回返回 ref 指向的参数本体、字段或嵌套 index lvalue，并保留写入值的
+local-ref lifetime facts；若返回 ref 使用动态 index 参数，而调用点已经在
+statement context 中把该 index 求成静态常量，则 fallback 写回会落到该具体槽位，
+不会退化为清空整个容器事实；若 fallback `__getitem__` 自身路由到 StopIteration
+handler/break，异常前缀环境只应用 `__getitem__` 已发生的 summary effects，
+不会把尚未返回的 ref 误当成已完成写回。普通 function/method/local callable
+summary 返回 `ref(param.field)` / `ref(self.field)` 时，也会把返回 ref 的
+lvalue target 物料化到调用点对象身份，使后续 `*ref = value` 写回真实 caller
+field，而不是保留 callee 参数名；字段链 lvalue 如 `ref(param.inner.field)`
+也会保留嵌套 owner 并写回 caller 侧对象字段；返回 `ref(param[index])` /
+`ref(self.field[index])` 或更深的 `ref(param.inner.items[index])` 时同样会
+恢复 caller 侧容器对象，静态 index/key 精确写回对应槽位；动态 index 参数若在
+调用点 statement context 已求成静态常量，也会精确写回对应槽位，仍未知时才保守
+清除容器静态 facts；直接 `return *param` / `return *cref_param` 的 summary
+会在调用点读穿 caller 的 ref/lvalue target，因此动态 index 已稳定到静态槽位时
+可返回该槽位的精确常量，而不是只保留声明类型。函数体内对 `param[index][...]`
+这类嵌套 index receiver
+的写入也会记录 root parameter mutation，调用点应用 summary effects 时会清除
+caller 的 static container facts，避免保留过期元素常量；若 mutating 参数本身
+是 `matrix[0]` 这类嵌套 lvalue，effect 应用会把失效后的实参值写回父容器，
+同样避免后续读取复用旧槽位常量。普通 nested index assignment 和
+`matrix[0].append(...)` 这类 index-held container method mutation 也会把更新后
+的内层容器写回父容器，保留可静态确定的新槽位事实。显式 `Deref`、
+ordinary `cref` 读取、以及 `RefAssign` 写入现在共用 lvalue-target
+读写通道；`FieldAssign`、`IndexAssign`、`RefAssign` 都会按 statement
+context 先求左侧接收者/ref/index 相关表达式，再求 RHS value，并在
+StopIteration split prefix 上保留同样顺序；tuple/list destructuring target
+和 `for` loop target 中的 field/index/ref lvalue 也复用这条
+statement-context 目标求值通道，Cy HIR adapter 会把 tuple/list/attr/subscript/
+no-argument ref-call targets 接入同一独立模型。因此
+`ref(xs[i])` / `cref(xs[i])` 在 index 表达式含 statement
+effects 时会先单次求值并固化到具体槽位，再用于后续读穿或写回；函数、
+方法、构造器和 callable 的 `cref[T]` lvalue 参数自动绑定也递归识别嵌套
+field/index lvalue，并复用该稳定表达式，避免动态 index 被二次求值；静态
+tuple/list literal `*args` 展开现在也保留逐元素表达式/lvalue，因此
+`f(*(x, xs[next(it)]))` 这类调用能按元素自动绑定 `cref` 参数，并保持动态 index
+只求值一次；显式 keyword value 和直接 string-key `dict` 字面量 `**kwargs`
+也按 statement-context 求值并保留稳定后的 value 表达式/lvalue，因此
+`f(value=xs[next(it)])` / `f(**{"value": xs[next(it)]})` 不会在 `cref`
+自动绑定时二次求值，summary effect 物料化也能用调用点 env 读穿这些值；
+同一稳定化路径也覆盖普通构造器、name-bound type-object constructor call、
+type-object invoke constructor 和 placement-new initializer 的 keyword 实参。
+placement class/array construction 还会在 constructor/array initializer 之后按
+statement context 求值 placement target；target 是 ref-returning call 时会物料化其
+summary effects，target 是动态 index lvalue 时会复用稳定后的 index/lvalue target，
+写入与返回 placement ref 都不会二次推进 index 表达式。
+semantic-HIR report-mode 语料门禁中，
 `tests/integration/test_container_integration.py` 为 `110 files / 131 reports
 / 0 failures / 131 same`，`tests/integration/test_sequence_iterator_integration.py`
 为 `60 files / 74 reports / 0 failures / 74 same`，
@@ -48,8 +132,8 @@ constructor candidate selection。semantic-HIR report-mode 语料门禁中，
 为 `65 files / 105 reports / 0 failures / 105 same`，
 `tests/integration/test_heap_lifecycle_integration.py` 为 `31 files / 34 reports
 / 0 failures / 33 same / 1 current_more_precise`，
-`tests/integration/test_scope_semantics_integration.py` 为 `192 files / 235 reports
-/ 0 failures / 231 same / 4 typeflow_more_precise`，
+`tests/integration/test_scope_semantics_integration.py` 为 `194 files / 242 reports
+/ 0 failures / 238 same / 4 typeflow_more_precise`，
 `tests/integration/test_scope_overloader_integration.py` 为 `64 files / 112
 reports / 0 failures / 112 same`，
 `tests/integration/test_exception_integration.py` 为 `187 files / 216 reports
@@ -139,15 +223,27 @@ report/summary 边界下参数引用经 `uref`
 擦除再 unsafe 恢复后的写入效果传播。反射/收窄方面，普通函数调用形式
 `type(x)`、`isinstance(x, TypeLiteral(...))`、`issubclass(TypeA, TypeB)`、`callable(x)` 和 `hasattr(x, "name")`
 现在复用专用 `TypeOf`/`IsInstance`/`HasAttr` 抽象语义：`type(x)`
-保留 ref/cref/vref 表面和已知 vref 运行时目标，`isinstance(...)`
-要求静态 type object 并参与条件分支 narrowing；专用 `IsInstance`
+把 storage variant 展开为可能运行时成员 type-object facts，并保留 ref/cref/vref
+表面和已知 vref 运行时目标，同时单一 type-object 结果携带类型身份常量而非被检查值常量；
+`type(name) == T` / `type(name) != T`、静态 `type(name[index]) == T` / `!= T`
+以及 `type(name.field) == T` / `!= T`
+按 exact reflected runtime type 参与条件分支 narrowing，并把可静态寻址的 index
+槽位或 field facts 写回分支环境；普通 `None` equality/inequality narrowing 同样覆盖
+`name[index] == None` / `!= None` 的静态 index 槽位和
+`name.field == None` / `!= None` 的 field facts；`isinstance(...)`
+要求静态 type object 并参与条件分支 narrowing，普通调用和专用 `IsInstance`
+都会把变量、静态 index 槽位或 field facts 收窄写回；专用 `IsInstance`
 表达式同样复用该判定并在 class/interface/ref/vref 目标可判定时折叠 bool 常量；
 专用 `TypeIs` 表达式按 exact type 语义、ref/cref 注解表面和已知 vref
-runtime target 折叠 true/false/unknown，`issubclass(...)`
+runtime target 折叠 true/false/unknown，并在条件分支中收窄变量、静态
+index 槽位或 field facts，同时保留原 ref-like storage member；`issubclass(...)`
 要求静态 type object 并折叠 class inheritance、interface inheritance
 和 class implements interface 关系，`callable(...)` 静态折叠 callable
 storage、lambda/local function、type object 和普通值的 bool 结果，`hasattr(...)`
-要求静态字符串属性名并参与类/interface/内置表面过滤，且 primitive operator
+要求静态字符串属性名，展开 storage variant 成员并参与类/interface/内置表面过滤，
+普通 `HasAttr` 和 `hasattr(...)` 调用形式都会把可静态寻址的 index 槽位或
+field facts 写回分支环境，
+且 primitive operator
 dunder method surface 与显式 primitive method-call 推断保持一致。内置 primitive 构造方面，
 直接 `NoneType()` 和 `type[NoneType]` 调用会折叠为静态 `None`，`type[int*]` /
 `type[float*]` / `type[bool]` / `type[str]` 变量调用会复用对应直接构造器实参语义，
@@ -191,21 +287,98 @@ region ref 时会触发 use-after-free 诊断；只有部分路径释放的 regi
 `iter[tuple[...]]`，对静态可知输入保留 shortest-length 和 tuple entry facts，
 任一输入静态为空时即使其他输入动态也会折叠为空 zip，可驱动
 `len(zip(...))`、空循环剪枝、tuple-target 分布以及返回静态 zip 迭代器时的
-local-ref lifetime 诊断；`enumerate(...)` 支持可选 `start`，静态 start 会折叠
+local-ref lifetime 诊断；`zip(...)` 包装 lazy `map(...)` / `filter(...)` 时，
+若输出长度可静态确定，会按 zip 参数顺序保留有界 lazy provenance，包括前置
+长 iterator 在 stop-attempt 中多推进一次的 callback/predicate effects；
+`enumerate(...)` 支持可选 `start`，静态 start 会折叠
 index 常量，动态 start 保留 iterator 长度和 item facts 但把 index 标为 unknown；
-`map(...)` 支持 callable/lambda over one or more iterables，按 shortest-length
-生成 iterator item 类型和静态 entries，并在静态 item 调用中保留标量参数常量；
+`map(...)` 支持 callable/lambda over one or more iterables，单 iterable
+`map(function=..., iterable=...)` keyword layout 会复用同一推断路径，并按 shortest-length
+生成 iterator item 类型和静态 entries，在静态 item 调用中保留标量参数常量，
+并用 iterable declared storage 检查动态元素是否都可被回调接受；构造
+`map(...)` 本身保持惰性，不会把 callback effects 物料化到当前环境，消费
+返回 iterator 的 `list(...)` / reduction / 显式 `next(...)` 等路径才会先消费
+source iterable，再物料化 callback summary effects；对静态 `map(...)`
+cursor，`list(...)` / reduction 等 consuming built-ins 会按全部静态参数组逐项
+物料化 callback effects；
 `filter(...)` 支持 callable/lambda 或 `None` 谓词，检查 bool 结果并在谓词静态时
-保留过滤后的 entries；
+保留过滤后的 entries，非 `None` 谓词同样按 iterable declared storage 验证
+所有可能元素；非 `None` predicate 的 callback effects 同样在 iterator 被消费时
+物料化，`None` predicate 则只消费 source iterable；对静态 `filter(...)`
+cursor，consuming built-ins 会按输出项扫描 batch 物料化 kept/rejected predicate
+effects，并在正常耗尽前执行尾部 rejected predicate effects；`map(...)` / `filter(...)`
+保存的静态 iterator entries 会进入
+lowering-readiness lifetime 子值验证；
+`all(...)` / `any(...)`、`sum(...)`、`min(...)` / `max(...)`
+在非静态 iterable 路径上同样使用 iterable declared storage 作为动态 item
+上界，同时保留静态 entries 的常量折叠和精确候选结果；单 iterable
+`min(iterable=...)` / `max(iterable=...)` keyword layout 复用同一推断路径；
+`iter(...)`、`sorted(...)`、`reversed(...)`、`all(...)` 和 `any(...)`
+也接受 `iterable=` alias 并复用原有静态折叠路径；`sorted(...)` /
+`reversed(...)` 对保存的静态 iterator 会执行全量消费并写回 exhausted，
+同时动态/未知 mutation 后的 freed-region 子事实会随 fresh list 结果保留；
+`iter(...)` 和
+`enumerate(...)` 包装 lazy `map(...)` / `filter(...)` 时会保留 lazy provenance，
+所以构造 wrapper 仍保持惰性，而后续 `next(...)` / consuming built-in / `for`
+继续物料化原 iterator 的 callback/predicate effects；
+`list(...)` / `set(...)` / `tuple(...)` / `sorted(...)` / `reversed(...)` /
+`all(...)` / `any(...)` / `sum(...)` 以及单 iterable 形式的 `min(...)` /
+`max(...)` 在 statement context 中会把自定义 sequence/iterator protocol 的
+`__len__` / `__getitem__` 或 `__iter__` / `__next__` summary effects
+物料化为抽象状态推进；若这些协议 summary 可能 raise `StopIteration`，
+handler/break 前缀环境只应用 raising-capable 候选，并保留正常 `__iter__`
+之后 `__next__` 抛出这一类前缀顺序；
+动态 `for` 绑定和 tuple-target 分发也使用 iterable declared storage 作为
+循环变量上界，同时继续避免 dict key iteration 误携带 value lifetime；
+`str.join(...)` 会按 iterable declared storage 验证所有动态元素均为字符串；
+`list.extend(...)` 与 list slice assignment 共享的 iterable assignability
+检查也会按 source iterable declared storage 验证所有动态元素；
 `next(...)` 可读取 iterator / iterator protocol 的 item
 类型，静态 iterator 首元素和空 iterator default 会折叠为常量；一参
 `next(...)` 参与 StopIteration CFG split，静态空 iterator 会剪掉普通路径并走
-handler 或 loop-break 边；set literal
+handler 或 loop-break 边，静态非空 iterator 不会制造虚假 StopIteration 边；
+`next(map(...))` / `next(filter(...))` 会按 lazy provenance 消费一个抽象元素，
+对非空 source 物料化 source/callback effects，对静态空 source 的 StopIteration
+前缀不会误执行 callback；callback 自身可能 raise `StopIteration` 时，handler/break
+前缀环境保留 callback 已发生的 summary effects；保存的静态 `map(...)` / `filter(...)`
+iterator cursor 会同步推进 callback 参数组；其中 `filter(...)` 会按每个输出项
+对应的源扫描 batch 物料化 rejected-prefix predicate effects，并在静态耗尽的
+StopIteration 前缀中保留尾部 rejected predicate effects，因此连续 `next(...)`
+会逐项物料化 callback effects，不会在第一次 `next` 时把后续静态元素也误标为已修改；
+`for item in map(...)` / `for item in filter(...)` 的 body 边同样会在绑定 loop
+变量前物料化 lazy source/callback effects；直接或已保存的 lazy iterator 的
+after-first repeat 边会把剩余成功 batch 暴露给后续 body，并在 after-loop
+边物料化剩余成功 batch 与静态 `filter(...)` 尾部 rejected predicate effects；
+saved static/lazy iterator 在 loop target 绑定后推进 cursor，正常 after-loop
+stop 边会把 cursor 写回 exhausted；保存的 `iter(...)` / `enumerate(...)` /
+`zip(...)` 静态游标在 `next(...)`、全量消费、membership 和 `for` body 前推进路径
+上共享同一写回契约；
+若静态非空 lazy iterator 的 callback
+可能 raise `StopIteration`，for-loop 的 stop/after-loop 边不会被静态非空长度误剪掉，
+而是携带 callback 的 raising-only prefix effects；
+keyword/static-`**kwargs` `next` 布局也会推进保存的 static iterator cursor
+并参与同一 StopIteration route；全量消费型 built-ins/built-in methods 会把保存的
+static iterator cursor 写回 exhausted，`all(...)` / `any(...)` 则按静态 bool
+短路结果只推进已消费前缀并保留 saved lazy iterator tail；`str.join(...)`、`list.extend(...)` 以及
+type-object `dict.fromkeys(...)` 这类消费 iterable 参数的 built-in method
+也会在 statement context 中物料化 lazy iterator callback/predicate effects，
+并复用同一 StopIteration prefix 路径；`value in lazy_iterator` / `not in`
+会按静态 membership 结果短路物料化前缀 callback effects，确定缺失时消费到
+耗尽，不确定时 join 可能前缀，并同步推进 saved static/lazy iterator cursor；
+`.contains(...)` 复用同一 membership effects
+路径，因此 lazy receiver 的 callback/predicate effects 和 StopIteration prefix
+也会一致推进；`all(...)` / `any(...)` 对 lazy iterator 会按静态 bool 结果
+短路物料化 callback/predicate effects，条件控制流中也先推进这些 effects
+再分支，全真/全假时才耗尽，并保留同一
+StopIteration prefix route；set literal
 和 `set(...)` constructor 会按已知常量元素归一化重复项，`list(...)` / `set(...)` 可从 iterable 构造同质容器并保留
 静态 entries，`dict(...)` 可从 existing dict、`dict.items()` view 和 key/value
-pair iterable 构造并保留静态 key/value facts；重复静态 dict key 会归一化为
+pair iterable 构造并保留静态 key/value facts；`dict(pair_iterable)` 在
+statement context 中会消费 pair iterable，因此 lazy `map(...)` 生成 pair 的
+callback effects 会被物料化；重复静态 dict key 会归一化为
 live key/value entries 并使用最后写入值，`dict.fromkeys(...)` 可从
-iterable 构造 key/value facts 并保留显式 value 的 lifetime，`tuple(...)` 支持空构造和静态定长
+iterable 构造 key/value facts、支持 type-object method keyword layout、
+消费 lazy key iterator effects，并保留显式 value 的 lifetime，`tuple(...)` 支持空构造和静态定长
 iterable 构造，动态长度路径继续保守拒绝；固定 tuple 的 `index(...)` / `count(...)`
 会复用静态 sequence facts、支持 `index` 可选 start/end 边界，并在目标与边界静态时折叠结果。
 静态 list/tuple/set/dict、`dict.keys()` 和 `dict.items()` equality/inequality
@@ -227,12 +400,17 @@ summary 保留可静态确定的返回事实。
 边界并在静态参数下折叠常量，`str.replace` 支持可选 count，`strip`/`lstrip`/
 `rstrip` 与 `removeprefix`/`removesuffix` 也有类型检查和静态折叠；`lower`/`upper`/
 `casefold`/`capitalize`/`title`/`swapcase` 会保留 `str` 类型并在静态 receiver
-下折叠结果；`center`/`ljust`/`rjust` 支持宽度检查、静态 fill 字符长度诊断和静态折叠，`zfill` 支持宽度检查和静态折叠；`str.split`/`rsplit`
+下折叠结果；字符串下标/切片语法按 Cy grammar 被拒绝，必须使用显式
+`byte_at` / `byte_slice` / `codepoint_at` 等 API；`center`/`ljust`/`rjust` 支持宽度检查、静态 fill 字符长度诊断和静态折叠，`zfill` 支持宽度检查和静态折叠，`expandtabs` 支持可选 tabsize 检查和静态折叠；`str.split`/`rsplit`
 支持可选 maxsplit、静态空 separator 诊断和静态 list facts，`splitlines` 支持可选 keepends，
 `partition`/`rpartition` 支持静态空 separator 诊断并返回固定
 `tuple[str, str, str]`；`isascii`/`isalnum`/`isalpha`/`isdecimal`/`isdigit`/
-`isnumeric`/`isspace`/`islower`/`isupper` 等字符串谓词会在 receiver 静态时折叠为
-bool 常量。独立类型身份方面，`ilist[T]`
+`isnumeric`/`isspace`/`islower`/`isupper`/`isidentifier`/`isprintable`/`istitle`
+等字符串谓词会在 receiver 静态时折叠为
+bool 常量；已建模的 ordinary builtin calls 和
+string/list/dict/set/range/tuple builtin method 支持静态 keyword layout
+归一化，keyword 调用会复用同一套类型检查、静态折叠、region effect 和
+mutation fact write-back；`hasattr` 也会暴露可静态调用的 type-object builtin/static method surface。独立类型身份方面，`ilist[T]`
 现在不再塌缩为 `list[T]`：TypeFlow parser、Cy HIR adapter、differential
 reporting、函数 summary 参数 check/coercion、只读索引/迭代/len/membership
 和 `contains`/`index`/`count` 方法表面均保留 `ilist` 语义；`ilist.copy()`
@@ -244,13 +422,18 @@ type parser 中规范化为 `variant[..., NoneType]`，多参数 optional、嵌�
 函数调用/summary 方面，TypeFlow 现在保留 Cy semantic HIR 参数上的
 `is_args` / `is_kwargs` 标记；`*args: T` 在函数体内绑定为固定 arity
 `tuple[...]` 参数，`**kwargs: T` 绑定为 string-key `dict[...]` facts，调用点
-的静态 tuple/list-like `*args`、显式实参与关键字会按签名规整后进入 ordinary function、method、
+的静态 tuple/list-like `*args`、declared tuple storage 上界的 dynamic `*args`、
+显式实参与关键字会按签名规整后进入 ordinary function、method、
 constructor 和 callable/lambda summary cache、泛型绑定、类型检查和函数体
 静态 index/len 分析；直接 string-key `dict` 字面量 `**kwargs` 还会保留每个
 keyword 对应的 value 表达式，使 `cref[T]` 参数在 function、method、constructor、
 placement-new initializer 和 callable invoke 中仍能从内部 lvalue 自动绑定，空
-`**kwargs: T` 也会保持声明 value type。summary
+`**kwargs: T` 也会保持声明 value type；unknown-shape dynamic `**kwargs`
+按 declared dict key/value storage 校验和展开，避免当前窄 fact 掩盖可能的
+非字符串 key 或更宽 value。summary
 边界默认擦除普通参数的 value-level 常量，避免递归/跨模块 summary 按运行值展开；
+summary cache key 和未注解参数绑定都会保留调用实参的 declared storage，
+避免相同当前窄 fact 但不同存储上界的调用互相复用过窄 summary；
 但 `variant[...]` / union constraint 参数会保留可静态安全判定的标量 literal，
 使构造器写字段、selected tag 和后续 field/ref 读取能继续携带具体常量事实。
 泛型函数
@@ -266,12 +449,15 @@ primitive/`str` 构造器实参语义。
 非平凡转换的常量值保持 unknown，避免把编译期类型模拟误写成运行期执行。
 显式 `VariantCons(..., selected_index=...)` 也使用规范化后的 source-order
 tag 序，避免嵌套 optional/variant 影响 selected member 映射。
-闭包 lowering-readiness 现在区分普通 by-value capture 与携带本地 ref 目标的
-capture：返回或逃逸闭包捕获普通 primitive/owned value 不再被误判，只有捕获值自身携带
-local-ref target 时才继续报告生命周期问题。`isinstance`/type-case match
+闭包 lowering-readiness 现在区分普通 by-value capture 与携带本地 ref / allocation-region
+摘要的 capture：返回或逃逸闭包捕获普通 primitive/owned value 不再被误判，捕获值自身
+递归携带 local-ref target 或 freed allocation region 时才继续报告生命周期/region
+问题，并且函数 summary 返回的 callable capture 会在调用点物料化参数 region。`isinstance`/type-case match
 也会把 storage `variant[...]` 的成员展开参与 narrowing/exhaustiveness，
 避免把 `variant[int64, str]` 作为单个残余成员导致虚假的 non-exhaustive
-diagnostic。report CLI 现在还能输出并门禁 TypeFlow diagnostics 与
+diagnostic。literal-pattern 条件 narrowing 现在也能写回静态 index 槽位，
+包括 `None` residual removal 和 bool literal true/false 常量事实；tuple/class-pattern
+条件 narrowing 同样展开 storage variant 成员并写回可静态寻址的 index 槽位。report CLI 现在还能输出并门禁 TypeFlow diagnostics 与
 lowering-readiness issues：`--include-typeflow-diagnostics`、
 `--include-lowering-issues`、`--fail-on-typeflow-diagnostic` 和
 `--fail-on-lowering-issue` 已用于真实源码 gate。
@@ -393,10 +579,19 @@ repeat until header environment stable or widened
 worklist，只在 block input/out 变化时传播；`typeflow.incremental` 提供
 `TypeFlowIncrementalSession`，在模块级维护 import reverse graph、module
 revision、dirty set 和 `ModuleSummary` cache。模块更新会标记该模块及其
-transitive import dependents dirty；下一次分析目标模块时只消费目标 import
-closure 中的 dirty modules，无关 dirty module 会保持待处理。聚焦测试覆盖
+transitive import dependents dirty；删除模块会继续唤醒旧 importer，但不会把
+已删除模块本身永久保留为 dirty tombstone；对外 `module_revisions` 只暴露当前
+模块，同时内部保留 tombstone revision 以便同名模块重加后继续递增；下一次分析或直接请求目标 `module_summary`
+时只消费目标 import closure 中的 dirty 或 revision-vector 失配 modules，并把同一
+fresh engine 得到的 reachable dirty/stale summaries 回填 cache；clean cache
+seed 也会校验 summary 记录的 reachable import closure revisions，避免外部调度遗漏
+dirty 标记时复用旧依赖 summary；无关 dirty module 会保持待处理。聚焦测试覆盖
 clean summary 复用、`TypeFlowEngine.seed_module_summary(...)` 对 solved
-function summary 的真实复用、imported module 更新后 importer 重算、以及无关模块不被误重算。
+function summary 的真实复用、imported module 更新后 importer 重算、三层
+transitive import dependent 重算、`module_summary(...)` 刷新 dirty dependency
+cache、revision-vector 失配时拒绝 stale cached summary、模块删除后的 importer
+invalidation、dirty tombstone 清理和 revision 视图、先注册 importer 后新增
+previously-missing imported module 时 reverse-import dirty 唤醒、以及无关模块不被误重算。
 semantic-HIR report-mode batch 现在会为同一组 report modules 复用
 `TypeFlowIncrementalSession`；Cy HIR adapter 会过滤 entry module 中
 `_imported_dependency` synthetic function aliases，并把这类 call 解析为
@@ -465,6 +660,17 @@ expression 时会按 HIR/TypeFlow return 语句顺序映射到对应 return site
   `self.field = value` assignments, including generic constructor parameters,
   so class fields inferred by Cy semantic analysis are available to independent
   TypeFlow summaries even when `_field_types` metadata is absent.
+- Constructor effect materialization now uses all applicable overloaded
+  `__init__` candidates rather than only the first visible constructor; ordinary
+  `NewObject` and placement-new initializer StopIteration split edges also apply
+  constructor summaries/effects before routing to handler/break environments,
+  and type-object callable invoke / name-bound call constructors reuse the same
+  constructor effect materialization on normal and split-prefix paths, while
+  placement target writes remain restricted to normal completion.
+- Function, method, and constructor `raises StopIteration` CFG split checks now
+  filter overloads through the same argument completion and annotation narrowing
+  path used by normal calls, so inapplicable raising overloads do not introduce
+  false handler/break edges when a non-raising candidate is statically selected.
 - Interface/vref slot calls can fall back to the declared slot signature when
   the concrete implementation is partial, generic, overloaded, or represented
   as a trap/default slot. Slot substitution now preserves overloads, nested
@@ -475,12 +681,22 @@ expression 时会按 HIR/TypeFlow return 语句顺序映射到对应 return site
   including semantic-HIR expanded default type arguments such as
   `Pair__int64_int64`, and storage-variant container index assignment checks
   declared storage rather than only the current element fact; dynamic
-  list/dict index reads fall back to declared storage when no static key/index
-  fact is decisive; dynamic `list.pop`, list search/remove checks,
+  list/dict index reads and direct `dict` membership fall back to declared
+  storage when no static key/index fact is decisive; dynamic `list.pop`, list search/remove checks,
   `dict.popitem`, `dict.remove`, and dict view item/value types now use
-  declared storage on non-static paths; list/dict/set copy, list/set/dict
-  constructor results, and list/ilist slice results also carry declared
-  storage forward for later mutation checks.
+  declared storage on non-static paths; `dict.update` source dict / pair
+  iterable key-value checks and set update/relation hashability checks also
+  honor declared argument storage; `dict.fromkeys` preserves and validates key
+  iterable declared storage; dynamic `for` binding, `str.join`, `iter`,
+  `enumerate`, `zip`, `sorted`, `reversed`,
+  `map`, `filter`, `all`, `any`, `sum`, `min`, and `max` derive dynamic
+  item/result upper bounds from iterable declared storage, with higher-order
+  callbacks rejected when they would only accept a narrowed subset of those
+  possible elements; `list.extend` and list slice assignment validate source
+  iterable declared storage through the shared iterable assignability path;
+  list/dict/set copy,
+  list/set/dict constructor results, and list/ilist slice results carry
+  declared storage forward for later mutation checks.
 - Dict key and set element hashability is checked at definition-level
   function/module/class/interface annotations, declared storage / check-mode,
   literal, constructor, subscript read/write/ref, membership / `contains`, and
@@ -701,7 +917,8 @@ BindingFact:
 TypeEnv:
   reachable: bool
   bindings: dict[BindingId, BindingFact]
-  field_facts: FieldStore
+  field_facts: FieldStore              # all paths agree
+  maybe_field_facts: FieldStore         # any path / loop body / summary effect may write
   heap_facts: HeapSummary
   path_conditions: tuple[PredicateFact, ...]
   effects: EffectSet
@@ -713,6 +930,8 @@ TypeEnv:
 - binding by binding。
 - initialized 取交集语义：所有路径 definite 才 definite。
 - type facts 取 join。
+- `field_facts` 只保留所有路径都存在的确定字段事实；`maybe_field_facts` 取 union/join，
+  用于 lowering-readiness、heap escape、函数 summary 的可能字段写入传播，不用于普通字段读取。
 - path conditions 只保留公共事实，或清空。
 - effects 取 union。
 
@@ -1243,8 +1462,9 @@ TypeFlowPolicy:
 ```
 
 `unknown_external_calls=allow` 表示允许未知外部调用边界继续分析：
-调用返回值标记为 unknown/top；作为表达式语句调用时，实参对象按保守
-escape 处理，清除依赖非逃逸对象身份的字段精度。
+调用返回值标记为 unknown/top；调用发生的 statement-context 边界会对
+positional/keyword 实参按保守 escape 处理，命名 ref-like 实参也会标记为
+可能逃逸，清除依赖非逃逸对象身份的字段精度。
 
 当前 Cy adapter 初始建议：
 
@@ -1460,7 +1680,7 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
 测试：
 
 - CFG snapshot tests。
-- structured analyzer 与 CFG analyzer 对小程序结果一致。
+- public `analyze(...)` CFG-backed entry 与 `analyze_cfg(...)` 对小程序结果一致。
 
 当前状态：已完成主干。独立 CFG builder、block transfer、edge
 refinement、loop header 固定点/widening、abrupt edges 已覆盖在核心单测和

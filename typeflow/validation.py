@@ -155,16 +155,16 @@ def _validate_escaped_object_fields(
     visited_objects: frozenset[str],
     visited_values: frozenset[int],
 ) -> None:
-    if not env.reachable or not value.object_ids:
+    if not env.reachable:
         return
-    for object_id in sorted(value.object_ids):
+    for object_id, suffix in _object_field_roots(value, env):
         if object_id in visited_objects:
             continue
         next_objects = frozenset((*visited_objects, object_id))
-        for (field_object_id, field_name), field_value in sorted(env.field_facts.items()):
+        for (field_object_id, field_name), field_value in sorted(env.possible_field_facts().items()):
             if field_object_id != object_id:
                 continue
-            field_subject = f"{subject}.{field_name}"
+            field_subject = f"{subject}{suffix}.{field_name}"
             _validate_value(field_subject, field_value, issues, escape_boundary=True)
             _validate_escaped_value_children(
                 field_subject,
@@ -187,11 +187,12 @@ def _validate_deallocated_region_value(
 ) -> None:
     if not env.reachable:
         return
-    deleted_ids = value.object_ids & env.deleted_object_ids
+    value_object_ids = value.object_ids | value.contained_object_ids
+    deleted_ids = value_object_ids & env.deleted_object_ids
     if deleted_ids:
         regions = ", ".join(sorted(deleted_ids))
         issues.append(_issue(subject, f"value references deallocated allocation region(s): {regions}", value))
-    maybe_deleted_ids = (value.object_ids & env.maybe_deleted_object_ids) - env.deleted_object_ids
+    maybe_deleted_ids = (value_object_ids & env.maybe_deleted_object_ids) - env.deleted_object_ids
     if maybe_deleted_ids:
         regions = ", ".join(sorted(maybe_deleted_ids))
         issues.append(_issue(subject, f"value may reference deallocated allocation region(s): {regions}", value))
@@ -227,23 +228,34 @@ def _validate_deallocated_region_object_fields(
     visited_objects: frozenset[str],
     visited_values: frozenset[int],
 ) -> None:
-    if not env.reachable or not value.object_ids:
+    if not env.reachable:
         return
-    for object_id in sorted(value.object_ids):
+    for object_id, suffix in _object_field_roots(value, env):
         if object_id in visited_objects:
             continue
         next_objects = frozenset((*visited_objects, object_id))
-        for (field_object_id, field_name), field_value in sorted(env.field_facts.items()):
+        for (field_object_id, field_name), field_value in sorted(env.possible_field_facts().items()):
             if field_object_id != object_id:
                 continue
             _validate_deallocated_region_value(
-                f"{subject}.{field_name}",
+                f"{subject}{suffix}.{field_name}",
                 field_value,
                 env,
                 issues,
                 visited_objects=next_objects,
                 visited_values=visited_values,
             )
+
+
+def _object_field_roots(value: AbstractValue, env: TypeEnv) -> tuple[tuple[str, str], ...]:
+    roots = [(object_id, "") for object_id in sorted(value.object_ids)]
+    if env.static_child_values(value):
+        return tuple(roots)
+    roots.extend(
+        (object_id, "[*]")
+        for object_id in sorted(value.contained_object_ids - value.object_ids)
+    )
+    return tuple(roots)
 
 
 def _issue(subject: str, message: str, value: AbstractValue) -> ValidationIssue:

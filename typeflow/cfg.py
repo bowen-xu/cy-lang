@@ -63,7 +63,7 @@ class Edge:
     exception_bind_annotation: str | None = None
     exception_prior_handlers: tuple[str | None, ...] = ()
     exception_unhandled_handlers: tuple[str | None, ...] | None = None
-    stop_iteration_expr: Expr | None = None
+    stop_iteration_expr: Expr | Stmt | None = None
 
 
 @dataclass(frozen=True)
@@ -113,7 +113,7 @@ class CFGBuilder:
 
     def __init__(
         self,
-        stop_iteration_expr: TypingCallable[[Expr], bool] | None = None,
+        stop_iteration_expr: TypingCallable[[Expr | Stmt], bool] | None = None,
         exception_route: TypingCallable[[Expr | None, tuple[ExceptHandler, ...]], ExceptionRoute] | None = None,
     ) -> None:
         self._blocks: dict[BlockId, BasicBlock] = {}
@@ -248,7 +248,7 @@ class CFGBuilder:
         self._blocks[block_id].statements.append(stmt)
         return (block_id,)
 
-    def _build_stop_iteration_split(self, current: tuple[BlockId, ...], expr: Expr) -> tuple[BlockId, ...]:
+    def _build_stop_iteration_split(self, current: tuple[BlockId, ...], expr: Expr | Stmt) -> tuple[BlockId, ...]:
         normal_entries: list[BlockId] = []
         for source in current:
             block_id = self._coalesce((source,))
@@ -269,25 +269,27 @@ class CFGBuilder:
             normal_entries.append(normal_entry)
         return tuple(normal_entries)
 
-    def _linear_stmt_stop_iteration_expr(self, stmt: Stmt) -> Expr | None:
+    def _linear_stmt_stop_iteration_expr(self, stmt: Stmt) -> Expr | Stmt | None:
         if isinstance(stmt, VarDecl):
             return stmt.initializer if stmt.initializer is not None and self._stop_iteration_expr(stmt.initializer) else None
         if isinstance(stmt, Assign):
             return stmt.value if self._stop_iteration_expr(stmt.value) else None
         if isinstance(stmt, FieldAssign):
-            if self._stop_iteration_expr(stmt.receiver):
-                return stmt.receiver
-            return stmt.value if self._stop_iteration_expr(stmt.value) else None
+            if self._stop_iteration_expr(stmt.receiver) or self._stop_iteration_expr(stmt.value):
+                return stmt
+            return stmt if self._stop_iteration_expr(stmt) else None
         if isinstance(stmt, IndexAssign):
-            if self._stop_iteration_expr(stmt.receiver):
-                return stmt.receiver
-            if self._stop_iteration_expr(stmt.index):
-                return stmt.index
-            return stmt.value if self._stop_iteration_expr(stmt.value) else None
+            if (
+                self._stop_iteration_expr(stmt.receiver)
+                or self._stop_iteration_expr(stmt.index)
+                or self._stop_iteration_expr(stmt.value)
+            ):
+                return stmt
+            return stmt if self._stop_iteration_expr(stmt) else None
         if isinstance(stmt, RefAssign):
-            if self._stop_iteration_expr(stmt.ref):
-                return stmt.ref
-            return stmt.value if self._stop_iteration_expr(stmt.value) else None
+            if self._stop_iteration_expr(stmt.ref) or self._stop_iteration_expr(stmt.value):
+                return stmt
+            return stmt if self._stop_iteration_expr(stmt) else None
         if isinstance(stmt, Del):
             return stmt.target if self._stop_iteration_expr(stmt.target) else None
         if isinstance(stmt, Escape):
@@ -348,8 +350,9 @@ class CFGBuilder:
         nonempty = ForIterableNonEmpty(stmt.iterable)
         self._add_edge(preheader, body_entry, condition=nonempty, truthy=True)
         self._add_edge(preheader, after_loop, condition=nonempty, truthy=False)
-        self._add_edge(repeat_header, body_entry)
-        self._add_edge(repeat_header, after_loop)
+        repeat_condition = ForIterableNonEmpty(stmt.iterable, after_first=True)
+        self._add_edge(repeat_header, body_entry, condition=repeat_condition, truthy=True)
+        self._add_edge(repeat_header, after_loop, condition=repeat_condition, truthy=False)
         self._blocks[body_entry].statements.append(ForIterBinding(stmt.target, stmt.iterable))
 
         self._loop_stack.append((repeat_header, after_loop))
@@ -764,7 +767,7 @@ class CFGBuilder:
         self,
         sources: tuple[BlockId, ...],
         *,
-        stop_iteration_expr: Expr | None = None,
+        stop_iteration_expr: Expr | Stmt | None = None,
         mark_sources: bool = False,
     ) -> None:
         break_target = self._for_break_stack[-1]
@@ -806,7 +809,7 @@ class CFGBuilder:
         exception_bind_annotation: str | None = None,
         exception_prior_handlers: tuple[str | None, ...] = (),
         exception_unhandled_handlers: tuple[str | None, ...] | None = None,
-        stop_iteration_expr: Expr | None = None,
+        stop_iteration_expr: Expr | Stmt | None = None,
     ) -> None:
         self._edges.append(
             Edge(
@@ -824,7 +827,7 @@ class CFGBuilder:
             )
         )
 
-    def _add_exception_edges(self, source: BlockId, value: Expr | None, *, stop_iteration_expr: Expr | None = None) -> None:
+    def _add_exception_edges(self, source: BlockId, value: Expr | None, *, stop_iteration_expr: Expr | Stmt | None = None) -> None:
         handlers, entries, finally_body = self._exception_stack[-1]
         route = self._exception_route(value, handlers)
         for index in route.handler_indices:
@@ -849,7 +852,7 @@ class CFGBuilder:
         finally_body: tuple[Stmt, ...],
         handlers: tuple[ExceptHandler, ...] = (),
         *,
-        stop_iteration_expr: Expr | None = None,
+        stop_iteration_expr: Expr | Stmt | None = None,
     ) -> None:
         handler_types = tuple(handler.type_name for handler in handlers)
         if not finally_body:
