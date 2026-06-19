@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from typeflow.classes import ClassDef, FieldDef, InterfaceDef
-from typeflow.domain import AbstractValue, TypeEnv, TypeSet
+from typeflow.domain import UNKNOWN_CONST, AbstractValue, TypeEnv, TypeSet
 from typeflow.engine import TypeFlowEngine, TypeFlowError
 from typeflow.functions import EffectSet, FunctionDef, FunctionParam, ModuleDef
 from typeflow.model import (
@@ -47,6 +47,8 @@ from typeflow.model import (
     Name,
     NewObject,
     NonlocalDecl,
+    PlacementArray,
+    PlacementNew,
     Raise,
     RefAssign,
     RefOf,
@@ -61,6 +63,7 @@ from typeflow.model import (
     TypeLiteral,
     TypeOf,
     UnaryOp,
+    UnsafeCast,
     VarDecl,
     VariantCons,
     While,
@@ -104,6 +107,8 @@ def run_fixture(spec: dict[str, Any]) -> FixtureOutcome:
     expected_return = spec.get("expect_return")
     if expected_return is not None and result.return_type != expected_return:
         raise AssertionError(f"expected return {expected_return!r}, got {result.return_type!r}")
+    if "expect_return_const" in spec:
+        _assert_fixture_const("return", result.return_value, spec["expect_return_const"])
     bindings = {
         name: binding.storage_type or binding.value.type_set.to_storage_type()
         for name, binding in result.env.bindings.items()
@@ -125,6 +130,28 @@ def run_fixture(spec: dict[str, Any]) -> FixtureOutcome:
         if not any(expected in diagnostic for diagnostic in result.diagnostics):
             raise AssertionError(f"expected diagnostic containing {expected!r}, got {result.diagnostics!r}")
     return FixtureOutcome(spec["name"], result.return_type, bindings, tuple(result.diagnostics))
+
+
+def _assert_fixture_const(label: str, value: AbstractValue, expected: Any) -> None:
+    actual = _fixture_const(value)
+    if actual != expected:
+        raise AssertionError(f"expected {label} const {expected!r}, got {actual!r}")
+
+
+def _fixture_const(value: Any) -> Any:
+    if isinstance(value, AbstractValue):
+        return _fixture_const(value.const_value)
+    if value is UNKNOWN_CONST:
+        return "<unknown>"
+    if isinstance(value, tuple):
+        if len(value) == 3 and value[0] == "tuple_static" and isinstance(value[2], tuple):
+            return [_fixture_const(item) for item in value[2]]
+        if len(value) == 2 and value[0] in {"list_prefix", "iter_static"} and isinstance(value[1], tuple):
+            return [_fixture_const(item) for item in value[1]]
+        if len(value) == 3 and value[0] == "dict_view" and isinstance(value[2], tuple):
+            return [_fixture_const(item) for item in value[2]]
+        return [_fixture_const(item) for item in value]
+    return value
 
 
 def _initial_env(spec: dict[str, str]) -> TypeEnv:
@@ -286,6 +313,16 @@ def _expr(item: Any) -> Any:
             tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
             tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
         )
+    if kind == "placement_new":
+        return PlacementNew(
+            _expr(item["placement"]),
+            item["class"],
+            tuple(_expr(arg) for arg in item.get("args", ())),
+            tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
+            tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
+        )
+    if kind == "placement_array":
+        return PlacementArray(_expr(item["placement"]), _expr(item["array"]))
     if kind == "field":
         return FieldAccess(_expr(item["receiver"]), item["field"])
     if kind == "method":
@@ -308,6 +345,8 @@ def _expr(item: Any) -> Any:
         return RefOf(_expr(item["target"]), item.get("ref_kind", "ref"), item.get("target_type"))
     if kind == "deref":
         return Deref(_expr(item["ref"]))
+    if kind == "unsafe_cast":
+        return UnsafeCast(item["type"], _expr(item["value"]))
     if kind == "isinstance":
         return IsInstance(_expr(item["expr"]), item["type"])
     if kind == "type_of":
@@ -358,7 +397,13 @@ def _pattern(item: Any) -> MatchPattern:
 
 def _param(item: dict[str, Any]) -> FunctionParam:
     default = _expr(item["default"]) if "default" in item else None
-    return FunctionParam(item["name"], item.get("annotation"), default)
+    return FunctionParam(
+        item["name"],
+        item.get("annotation"),
+        default,
+        is_args=bool(item.get("is_args", False)),
+        is_kwargs=bool(item.get("is_kwargs", False)),
+    )
 
 
 def _function(item: dict[str, Any]) -> FunctionDef:
@@ -382,6 +427,7 @@ def _effects(item: dict[str, Any] | None) -> EffectSet | None:
         mutates_params=frozenset(item.get("mutates_params", ())),
         escapes_params=frozenset(item.get("escapes_params", ())),
         consumes_params=frozenset(item.get("consumes_params", ())),
+        deletes_params=frozenset(item.get("deletes_params", ())),
         raises_stop_iteration=bool(item.get("raises_stop_iteration", False)),
     )
 

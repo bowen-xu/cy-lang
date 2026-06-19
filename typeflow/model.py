@@ -187,6 +187,7 @@ class LocalFunctionExpr(Expr):
     params: tuple[Any, ...]
     body: tuple[Stmt, ...]
     return_annotation: str | None = None
+    site_key: object | None = None
 
 
 @dataclass(frozen=True)
@@ -203,6 +204,21 @@ class NewObject(Expr):
     args: tuple[Expr, ...] = ()
     kwargs: tuple[tuple[str, Expr], ...] = ()
     kwarg_unpacks: tuple[Expr, ...] = ()
+
+
+@dataclass(frozen=True)
+class PlacementNew(Expr):
+    placement: Expr
+    class_name: str
+    args: tuple[Expr, ...] = ()
+    kwargs: tuple[tuple[str, Expr], ...] = ()
+    kwarg_unpacks: tuple[Expr, ...] = ()
+
+
+@dataclass(frozen=True)
+class PlacementArray(Expr):
+    placement: Expr
+    array: ArrayLiteral
 
 
 @dataclass(frozen=True)

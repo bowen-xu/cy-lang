@@ -1485,7 +1485,7 @@
     ]
   },
   {
-    "name": "returned_lambda_capture_reports_lifetime_issue",
+    "name": "returned_lambda_value_capture_allowed",
     "statements": [
       {"kind": "var", "name": "x", "initializer": 1},
       {
@@ -1499,13 +1499,10 @@
         }
       }
     ],
-    "expect_return": "callable[[], int64]",
-    "expect_diagnostics_contains": [
-      "return: value may outlive local reference/capture target(s): x"
-    ]
+    "expect_return": "callable[[], int64]"
   },
   {
-    "name": "returned_local_function_capture_reports_lifetime_issue",
+    "name": "returned_local_function_value_capture_allowed",
     "statements": [
       {"kind": "var", "name": "x", "initializer": 1},
       {
@@ -1520,10 +1517,7 @@
         }
       }
     ],
-    "expect_return": "callable[[], int64]",
-    "expect_diagnostics_contains": [
-      "return: value may outlive local reference/capture target(s): x"
-    ]
+    "expect_return": "callable[[], int64]"
   },
   {
     "name": "escaped_ref_to_local_reports_lifetime_issue",
@@ -1742,5 +1736,205 @@
       {"kind": "return", "value": {"kind": "name", "name": "value"}}
     ],
     "expect_return": "str"
+  },
+  {
+    "name": "placement_new_fixture_updates_class_lvalue_and_returns_ref",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}],
+        "methods": [
+          {
+            "name": "__init__",
+            "params": [
+              {"name": "self", "annotation": "Box"},
+              {"name": "value", "annotation": "variant[int64, str]"}
+            ],
+            "body": [
+              {"kind": "field_assign", "receiver": {"kind": "name", "name": "self"}, "field": "value", "value": {"kind": "name", "name": "value"}},
+              {"kind": "return", "value": null}
+            ],
+            "return": "NoneType"
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "slot", "initializer": {"kind": "new", "class": "Box", "args": [1]}},
+      {
+        "kind": "var",
+        "name": "placed",
+        "annotation": "ref[Box]",
+        "initializer": {
+          "kind": "placement_new",
+          "placement": {"kind": "name", "name": "slot"},
+          "class": "Box",
+          "kwargs": {"value": "ready"}
+        }
+      },
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "field", "receiver": {"kind": "name", "name": "slot"}, "field": "value"},
+            {"kind": "field", "receiver": {"kind": "deref", "ref": {"kind": "name", "name": "placed"}}, "field": "value"}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[str, str]",
+    "expect_return_const": ["ready", "ready"]
+  },
+  {
+    "name": "placement_array_fixture_updates_ref_target_and_returns_ref",
+    "statements": [
+      {
+        "kind": "var",
+        "name": "arr",
+        "initializer": {"kind": "array", "element_type": "int64", "size": 3, "elements": [1, 2, 3]}
+      },
+      {
+        "kind": "var",
+        "name": "place",
+        "annotation": "ref[array[int64, 3]]",
+        "initializer": {"kind": "ref", "target": {"kind": "name", "name": "arr"}, "target_type": "array[int64, 3]"}
+      },
+      {
+        "kind": "var",
+        "name": "placed",
+        "annotation": "ref[array[int64, 3]]",
+        "initializer": {
+          "kind": "placement_array",
+          "placement": {"kind": "name", "name": "place"},
+          "array": {"kind": "array", "element_type": "int64", "size": 3, "elements": [5, 6, 7]}
+        }
+      },
+      {
+        "kind": "return",
+        "value": {
+          "kind": "tuple",
+          "elements": [
+            {"kind": "index", "receiver": {"kind": "name", "name": "arr"}, "index": 0},
+            {"kind": "index", "receiver": {"kind": "deref", "ref": {"kind": "name", "name": "placed"}}, "index": 1}
+          ]
+        }
+      }
+    ],
+    "expect_return": "tuple[int64, int64]",
+    "expect_return_const": [5, 6]
+  },
+  {
+    "name": "unsafe_cast_fixture_recovers_ref_from_uref_boundary",
+    "classes": [
+      {"name": "Box"}
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {
+        "kind": "var",
+        "name": "raw",
+        "initializer": {
+          "kind": "unsafe_cast",
+          "type": "uref",
+          "value": {"kind": "ref", "target": {"kind": "name", "name": "box"}}
+        }
+      },
+      {
+        "kind": "var",
+        "name": "typed",
+        "initializer": {
+          "kind": "unsafe_cast",
+          "type": "ref[Box]",
+          "value": {"kind": "name", "name": "raw"}
+        }
+      },
+      {"kind": "return", "value": {"kind": "deref", "ref": {"kind": "name", "name": "typed"}}}
+    ],
+    "expect_return": "Box"
+  },
+  {
+    "name": "unsafe_cast_fixture_rejects_non_ref_to_uref",
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "unsafe_cast",
+          "type": "uref",
+          "value": 1
+        }
+      }
+    ],
+    "error_contains": "cannot unsafe_cast int64 to uref"
+  },
+  {
+    "name": "variadic_args_fixture_binds_static_tuple_parameter",
+    "functions": [
+      {
+        "name": "read_args",
+        "params": [
+          {"name": "head", "annotation": "int64"},
+          {"name": "args", "annotation": "int64", "is_args": true}
+        ],
+        "body": [
+          {
+            "kind": "return",
+            "value": {
+              "kind": "tuple",
+              "elements": [
+                {"kind": "index", "receiver": {"kind": "name", "name": "args"}, "index": 0},
+                {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "args"}]}
+              ]
+            }
+          }
+        ],
+        "return": "tuple[int64, int64]"
+      }
+    ],
+    "statements": [
+      {"kind": "return", "value": {"kind": "call", "name": "read_args", "args": [1, 2, 3]}}
+    ],
+    "expect_return": "tuple[int64, int64]",
+    "expect_return_const": [2, 2]
+  },
+  {
+    "name": "variadic_kwargs_fixture_binds_static_dict_parameter",
+    "functions": [
+      {
+        "name": "read_kwargs",
+        "params": [
+          {"name": "kwargs", "annotation": "variant[int64, str]", "is_kwargs": true}
+        ],
+        "body": [
+          {
+            "kind": "return",
+            "value": {
+              "kind": "tuple",
+              "elements": [
+                {"kind": "index", "receiver": {"kind": "name", "name": "kwargs"}, "index": "name"},
+                {"kind": "index", "receiver": {"kind": "name", "name": "kwargs"}, "index": "count"},
+                {"kind": "call", "name": "len", "args": [{"kind": "name", "name": "kwargs"}]}
+              ]
+            }
+          }
+        ],
+        "return": "tuple[str, int64, int64]"
+      }
+    ],
+    "statements": [
+      {
+        "kind": "return",
+        "value": {
+          "kind": "call",
+          "name": "read_kwargs",
+          "kwargs": {
+            "name": "cy",
+            "count": 2
+          }
+        }
+      }
+    ],
+    "expect_return": "tuple[str, int64, int64]",
+    "expect_return_const": ["cy", 2, 2]
   }
 ]

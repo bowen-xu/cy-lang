@@ -18,6 +18,7 @@ class TypeKind(str, Enum):
     VREF = "vref"
     UREF = "uref"
     LIST = "list"
+    ILIST = "ilist"
     DICT = "dict"
     SET = "set"
     TUPLE = "tuple"
@@ -75,11 +76,11 @@ class TypeKey:
 
     @classmethod
     def variant(cls, members: Iterable["TypeKey | str"]) -> "TypeKey":
-        return cls(TypeKind.VARIANT, args=tuple(_dedupe(parse_type(member) for member in members)))
+        return cls(TypeKind.VARIANT, args=tuple(_dedupe_in_order(_flatten_variant_members(members))))
 
     @classmethod
     def union_constraint(cls, members: Iterable["TypeKey | str"]) -> "TypeKey":
-        return cls(TypeKind.UNION_CONSTRAINT, args=tuple(_dedupe(parse_type(member) for member in members)))
+        return cls(TypeKind.UNION_CONSTRAINT, args=tuple(_dedupe_in_order(_flatten_variant_members(members))))
 
     @classmethod
     def unknown(cls) -> "TypeKey":
@@ -98,7 +99,7 @@ class TypeKey:
             return " | ".join(str(arg) for arg in self.args)
         if self.kind == TypeKind.UREF:
             return f"uref[{self.args[0]}]" if self.args else "uref"
-        if self.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.LIST, TypeKind.SET, TypeKind.ITER, TypeKind.DICT_KEYS, TypeKind.DICT_VALUES}:
+        if self.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ITER, TypeKind.DICT_KEYS, TypeKind.DICT_VALUES}:
             return f"{self.kind.value}[{self.args[0]}]"
         if self.kind == TypeKind.ARRAY:
             return f"array[{self.args[0]}, {self.name}]" if self.name else f"array[{self.args[0]}]"
@@ -141,6 +142,11 @@ def parse_type(value: TypeKey | str) -> TypeKey:
         return TypeKey.union_constraint(union_parts)
     if text.startswith("variant[") and text.endswith("]"):
         return TypeKey.variant(_parse_type_list(text[len("variant["):-1]))
+    if text.startswith("optional[") and text.endswith("]"):
+        members = _parse_type_list(text[len("optional["):-1])
+        if not members:
+            raise ValueError(f"optional type expects at least 1 argument: {text}")
+        return TypeKey.variant((*members, "NoneType"))
     if text.startswith("callable[") and text.endswith("]"):
         args = _parse_type_list(text[len("callable["):-1])
         if len(args) not in {2, 3}:
@@ -159,6 +165,7 @@ def parse_type(value: TypeKey | str) -> TypeKey:
         ("vref[", TypeKind.VREF),
         ("uref[", TypeKind.UREF),
         ("list[", TypeKind.LIST),
+        ("ilist[", TypeKind.ILIST),
         ("set[", TypeKind.SET),
         ("iter[", TypeKind.ITER),
         ("dict_keys[", TypeKind.DICT_KEYS),
@@ -198,23 +205,30 @@ def type_members_from_storage_type(value: TypeKey | str) -> tuple[TypeKey, ...]:
 
 
 def variant_members_in_source_order(value: TypeKey | str) -> tuple[TypeKey, ...]:
-    if isinstance(value, TypeKey):
-        if value.kind != TypeKind.VARIANT:
-            return ()
-        return value.args
-    text = value.strip()
-    if not (text.startswith("variant[") and text.endswith("]")):
+    typ = parse_type(value)
+    if typ.kind != TypeKind.VARIANT:
         return ()
-    return tuple(parse_type(member) for member in _parse_type_list(text[len("variant["):-1]))
+    return typ.args
 
 
 def storage_type_from_members(members: Iterable[TypeKey]) -> TypeKey:
-    unique = tuple(_dedupe(members))
+    unique = tuple(sorted(_dedupe_in_order(members)))
     if not unique:
         return TypeKey.never()
     if len(unique) == 1:
         return unique[0]
     return TypeKey.variant(unique)
+
+
+def _flatten_variant_members(members: Iterable[TypeKey | str]) -> tuple[TypeKey, ...]:
+    result: list[TypeKey] = []
+    for member in members:
+        typ = parse_type(member)
+        if typ.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+            result.extend(typ.args)
+        else:
+            result.append(typ)
+    return tuple(result)
 
 
 class TypeAliasResolver:
@@ -342,7 +356,7 @@ def _parse_callable_effect_spec(text: str, original: str) -> str:
                 raise ValueError(f"callable raises effect only supports StopIteration: {original}")
             raises_stop_iteration = True
             continue
-        if key not in {"mutates", "escapes", "consumes"}:
+        if key not in {"mutates", "escapes", "consumes", "deletes"}:
             raise ValueError(f"unknown callable effect key '{key}' in {original}")
         values: list[int] = []
         for raw_value in raw_values.split("|"):
@@ -354,7 +368,7 @@ def _parse_callable_effect_spec(text: str, original: str) -> str:
             values.append(int(value))
         entries[key] = tuple(sorted(set(values)))
     parts: list[str] = []
-    for key in ("mutates", "escapes", "consumes"):
+    for key in ("mutates", "escapes", "consumes", "deletes"):
         if key in entries:
             values = "|".join(str(value) for value in entries[key])
             parts.append(f"{key}={values}")
@@ -381,9 +395,9 @@ def _parse_union_parts(text: str) -> tuple[str, ...]:
     return tuple(part for part in parts if part)
 
 
-def _dedupe(items: Iterable[TypeKey]) -> tuple[TypeKey, ...]:
+def _dedupe_in_order(items: Iterable[TypeKey]) -> tuple[TypeKey, ...]:
     result: list[TypeKey] = []
     for item in items:
         if item not in result:
             result.append(item)
-    return tuple(sorted(result))
+    return tuple(result)

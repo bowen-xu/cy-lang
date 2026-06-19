@@ -189,6 +189,7 @@ class AbstractValue:
     borrow_targets: frozenset[str] = field(default_factory=frozenset)
     lvalue_targets: frozenset[tuple[Any, ...]] = field(default_factory=frozenset)
     local_ref_targets: frozenset[str] = field(default_factory=frozenset)
+    param_ref_targets: frozenset[str] = field(default_factory=frozenset)
     callable_ids: frozenset[str] = field(default_factory=frozenset)
     const_value: Any = UNKNOWN_CONST
     variant: VariantFact | None = None
@@ -219,6 +220,7 @@ class AbstractValue:
         borrow_targets: Iterable[str] = (),
         lvalue_targets: Iterable[tuple[Any, ...]] = (),
         local_ref_targets: Iterable[str] = (),
+        param_ref_targets: Iterable[str] = (),
         callable_ids: Iterable[str] = (),
         const_value: Any = UNKNOWN_CONST,
         origin: str | Origin | None = None,
@@ -233,6 +235,7 @@ class AbstractValue:
             borrow_targets=frozenset(borrow_targets),
             lvalue_targets=frozenset(lvalue_targets),
             local_ref_targets=frozenset(local_ref_targets),
+            param_ref_targets=frozenset(param_ref_targets),
             callable_ids=frozenset(callable_ids),
             const_value=const_value,
             certainty=TypeCertainty.EXACT,
@@ -250,6 +253,7 @@ class AbstractValue:
         borrow_targets: Iterable[str] = (),
         lvalue_targets: Iterable[tuple[Any, ...]] = (),
         local_ref_targets: Iterable[str] = (),
+        param_ref_targets: Iterable[str] = (),
         callable_ids: Iterable[str] = (),
         origin: str | Origin | None = None,
     ) -> "AbstractValue":
@@ -268,6 +272,7 @@ class AbstractValue:
             borrow_targets=frozenset(borrow_targets),
             lvalue_targets=frozenset(lvalue_targets),
             local_ref_targets=frozenset(local_ref_targets),
+            param_ref_targets=frozenset(param_ref_targets),
             callable_ids=frozenset(callable_ids),
             variant=variant,
             certainty=certainty,
@@ -294,6 +299,7 @@ class AbstractValue:
                 borrow_targets=self.borrow_targets | other.borrow_targets,
                 lvalue_targets=self.lvalue_targets | other.lvalue_targets,
                 local_ref_targets=self.local_ref_targets | other.local_ref_targets,
+                param_ref_targets=self.param_ref_targets | other.param_ref_targets,
                 callable_ids=self.callable_ids | other.callable_ids,
                 certainty=TypeCertainty.UNKNOWN,
                 origins=tuple(dict.fromkeys((*self.origins, *other.origins, *_origin_tuple(_join_origins(self, other))))),
@@ -315,6 +321,7 @@ class AbstractValue:
             borrow_targets=self.borrow_targets | other.borrow_targets,
             lvalue_targets=self.lvalue_targets | other.lvalue_targets,
             local_ref_targets=self.local_ref_targets | other.local_ref_targets,
+            param_ref_targets=self.param_ref_targets | other.param_ref_targets,
             callable_ids=self.callable_ids | other.callable_ids,
             const_value=const_value,
             variant=variant,
@@ -337,6 +344,7 @@ class AbstractValue:
             borrow_targets=self.borrow_targets,
             lvalue_targets=self.lvalue_targets,
             local_ref_targets=self.local_ref_targets,
+            param_ref_targets=self.param_ref_targets,
             callable_ids=self.callable_ids,
             const_value=self.const_value if type_set == self.type_set else UNKNOWN_CONST,
             variant=variant,
@@ -388,6 +396,7 @@ class BindingFact:
                 borrow_targets=value.borrow_targets,
                 lvalue_targets=value.lvalue_targets,
                 local_ref_targets=value.local_ref_targets,
+                param_ref_targets=value.param_ref_targets,
                 callable_ids=value.callable_ids,
             )
         return BindingFact(
@@ -423,6 +432,9 @@ class TypeEnv:
     field_facts: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
     global_declarations: frozenset[str] = frozenset()
     nonlocal_declarations: frozenset[str] = frozenset()
+    deleted_object_ids: frozenset[str] = frozenset()
+    maybe_deleted_object_ids: frozenset[str] = frozenset()
+    allocation_generations: dict[object, int] = field(default_factory=dict)
     reachable: bool = True
 
     @classmethod
@@ -492,7 +504,7 @@ class TypeEnv:
             return self
         bindings = dict(self.bindings)
         bindings[binding.name] = binding
-        return TypeEnv(bindings=bindings, field_facts=self.field_facts, global_declarations=self.global_declarations, nonlocal_declarations=self.nonlocal_declarations, reachable=self.reachable)
+        return replace(self, bindings=bindings)
 
     def declare_global(self, name: str) -> "TypeEnv":
         if not self.reachable:
@@ -505,6 +517,9 @@ class TypeEnv:
             field_facts=self.field_facts,
             global_declarations=self.global_declarations | {name},
             nonlocal_declarations=self.nonlocal_declarations,
+            deleted_object_ids=self.deleted_object_ids,
+            maybe_deleted_object_ids=self.maybe_deleted_object_ids,
+            allocation_generations=self.allocation_generations,
             reachable=self.reachable,
         )
 
@@ -535,6 +550,9 @@ class TypeEnv:
             field_facts=self.field_facts,
             global_declarations=self.global_declarations,
             nonlocal_declarations=self.nonlocal_declarations | {name},
+            deleted_object_ids=self.deleted_object_ids,
+            maybe_deleted_object_ids=self.maybe_deleted_object_ids,
+            allocation_generations=self.allocation_generations,
             reachable=self.reachable,
         )
 
@@ -547,7 +565,7 @@ class TypeEnv:
         field_facts = dict(self.field_facts)
         for key in keys:
             field_facts[key] = value
-        return TypeEnv(bindings=self.bindings, field_facts=field_facts, global_declarations=self.global_declarations, nonlocal_declarations=self.nonlocal_declarations, reachable=self.reachable)
+        return replace(self, field_facts=field_facts)
 
     def with_value_field(self, object_value: AbstractValue, field_name: str, value: AbstractValue) -> "TypeEnv":
         if not self.reachable or not object_value.object_ids:
@@ -555,7 +573,7 @@ class TypeEnv:
         field_facts = dict(self.field_facts)
         for object_id in object_value.object_ids:
             field_facts[(object_id, field_name)] = value
-        return TypeEnv(bindings=self.bindings, field_facts=field_facts, global_declarations=self.global_declarations, nonlocal_declarations=self.nonlocal_declarations, reachable=self.reachable)
+        return replace(self, field_facts=field_facts)
 
     def without_bindings(self, names: Iterable[str]) -> "TypeEnv":
         if not self.reachable:
@@ -563,7 +581,7 @@ class TypeEnv:
         bindings = dict(self.bindings)
         for name in names:
             bindings.pop(name, None)
-        return TypeEnv(bindings=bindings, field_facts=self.field_facts, global_declarations=self.global_declarations, nonlocal_declarations=self.nonlocal_declarations, reachable=self.reachable)
+        return replace(self, bindings=bindings)
 
     def escape_value(self, value: AbstractValue) -> "TypeEnv":
         if not self.reachable or not value.object_ids:
@@ -596,7 +614,7 @@ class TypeEnv:
             for key, fact in self.field_facts.items()
             if key[0] not in escaped_ids
         }
-        return TypeEnv(bindings=bindings, field_facts=field_facts, global_declarations=self.global_declarations, nonlocal_declarations=self.nonlocal_declarations, reachable=self.reachable)
+        return replace(self, bindings=bindings, field_facts=field_facts)
 
     def value_local_ref_targets(self, value: AbstractValue) -> frozenset[str]:
         return self._value_local_ref_targets(value, visited_objects=frozenset(), visited_values=frozenset())
@@ -692,7 +710,7 @@ class TypeEnv:
             moved=binding.moved,
             version=binding.version,
         )
-        return TypeEnv(bindings=bindings, field_facts=self.field_facts, global_declarations=self.global_declarations, nonlocal_declarations=self.nonlocal_declarations, reachable=self.reachable)
+        return replace(self, bindings=bindings)
 
     def invalidate_value_fields(self, value: AbstractValue) -> "TypeEnv":
         if not self.reachable or not value.object_ids:
@@ -703,7 +721,7 @@ class TypeEnv:
             for key, fact in self.field_facts.items()
             if key[0] not in invalidated_ids
         }
-        return TypeEnv(bindings=self.bindings, field_facts=field_facts, global_declarations=self.global_declarations, nonlocal_declarations=self.nonlocal_declarations, reachable=self.reachable)
+        return replace(self, field_facts=field_facts)
 
     def assign(
         self,
@@ -732,6 +750,7 @@ class TypeEnv:
             borrow_targets=value.borrow_targets,
             lvalue_targets=value.lvalue_targets,
             local_ref_targets=value.local_ref_targets,
+            param_ref_targets=value.param_ref_targets,
             callable_ids=value.callable_ids,
             origin=f"assign {name}",
         )
@@ -753,7 +772,7 @@ class TypeEnv:
         )
         bindings = dict(self.bindings)
         bindings[name] = binding
-        return TypeEnv(bindings=bindings, field_facts=self.field_facts, global_declarations=self.global_declarations, nonlocal_declarations=self.nonlocal_declarations, reachable=self.reachable)
+        return replace(self, bindings=bindings)
 
     def mark_deleted(self, name: str) -> "TypeEnv":
         if not self.reachable:
@@ -776,7 +795,12 @@ class TypeEnv:
             moved=binding.moved,
             version=binding.version + 1,
         )
-        return TypeEnv(bindings=bindings, field_facts=self.field_facts, global_declarations=self.global_declarations, nonlocal_declarations=self.nonlocal_declarations, reachable=self.reachable)
+        return replace(
+            self,
+            bindings=bindings,
+            deleted_object_ids=self.deleted_object_ids | binding.value.object_ids,
+            maybe_deleted_object_ids=self.maybe_deleted_object_ids | binding.value.object_ids,
+        )
 
     def mark_moved(self, name: str) -> "TypeEnv":
         if not self.reachable:
@@ -799,7 +823,31 @@ class TypeEnv:
             moved=True,
             version=binding.version + 1,
         )
-        return TypeEnv(bindings=bindings, field_facts=self.field_facts, global_declarations=self.global_declarations, nonlocal_declarations=self.nonlocal_declarations, reachable=self.reachable)
+        return replace(self, bindings=bindings)
+
+    def mark_object_ids_deleted(self, object_ids: Iterable[str]) -> "TypeEnv":
+        if not self.reachable:
+            return self
+        deleted_ids = frozenset(object_ids)
+        if not deleted_ids:
+            return self
+        return replace(
+            self,
+            deleted_object_ids=self.deleted_object_ids | deleted_ids,
+            maybe_deleted_object_ids=self.maybe_deleted_object_ids | deleted_ids,
+        )
+
+    def allocation_generation(self, site_key: object) -> int:
+        return self.allocation_generations.get(site_key, 0)
+
+    def with_allocation_generation(self, site_key: object, generation: int) -> "TypeEnv":
+        if not self.reachable:
+            return self
+        if generation <= self.allocation_generation(site_key):
+            return self
+        generations = dict(self.allocation_generations)
+        generations[site_key] = generation
+        return replace(self, allocation_generations=generations)
 
     def join(self, other: "TypeEnv", *, max_members: int | None = None) -> "TypeEnv":
         if not self.reachable:
@@ -855,6 +903,9 @@ class TypeEnv:
             field_facts=field_facts,
             global_declarations=self.global_declarations | other.global_declarations,
             nonlocal_declarations=self.nonlocal_declarations | other.nonlocal_declarations,
+            deleted_object_ids=self.deleted_object_ids & other.deleted_object_ids,
+            maybe_deleted_object_ids=self.maybe_deleted_object_ids | other.maybe_deleted_object_ids,
+            allocation_generations=_join_allocation_generations(self.allocation_generations, other.allocation_generations),
             reachable=True,
         )
 
@@ -872,8 +923,16 @@ class TypeEnv:
             field_facts=field_facts,
             global_declarations=self.global_declarations | other.global_declarations,
             nonlocal_declarations=self.nonlocal_declarations | other.nonlocal_declarations,
+            deleted_object_ids=self.deleted_object_ids | other.deleted_object_ids,
+            maybe_deleted_object_ids=self.maybe_deleted_object_ids | other.maybe_deleted_object_ids,
+            allocation_generations=_join_allocation_generations(self.allocation_generations, other.allocation_generations),
             reachable=True,
         )
+
+
+def _join_allocation_generations(left: dict[object, int], right: dict[object, int]) -> dict[object, int]:
+    keys = set(left) | set(right)
+    return {key: max(left.get(key, 0), right.get(key, 0)) for key in keys}
 
 
 def literal_type(value: object) -> str:

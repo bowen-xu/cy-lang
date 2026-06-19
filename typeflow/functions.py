@@ -14,6 +14,7 @@ class EffectSet:
     mutates_params: frozenset[int] = frozenset()
     escapes_params: frozenset[int] = frozenset()
     consumes_params: frozenset[int] = frozenset()
+    deletes_params: frozenset[int] = frozenset()
     raises_stop_iteration: bool = False
 
     @classmethod
@@ -25,6 +26,7 @@ class EffectSet:
             mutates_params=self.mutates_params | other.mutates_params,
             escapes_params=self.escapes_params | other.escapes_params,
             consumes_params=self.consumes_params | other.consumes_params,
+            deletes_params=self.deletes_params | other.deletes_params,
             raises_stop_iteration=self.raises_stop_iteration or other.raises_stop_iteration,
         )
 
@@ -34,6 +36,8 @@ class FunctionParam:
     name: str
     annotation: str | None = None
     default: Expr | None = None
+    is_args: bool = False
+    is_kwargs: bool = False
 
 
 @dataclass(frozen=True)
@@ -88,6 +92,7 @@ class FunctionSummary:
     captured_writes: dict[str, BindingFact] = field(default_factory=dict)
     param_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
     return_field_writes: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
+    param_deletes: frozenset[int] = frozenset()
     status: SummaryStatus = SummaryStatus.UNSEEN
     iterations: int = 0
 

@@ -20,7 +20,7 @@ class ClassDef:
     methods: tuple[FunctionDef, ...] = ()
     bases: tuple[str, ...] = ()
     implements: tuple[str, ...] = ()
-    associated_types: dict[str, str] | None = None
+    associated_types: dict[str, str | None] | None = None
     type_params: tuple[str, ...] = ()
     module: str | None = None
 

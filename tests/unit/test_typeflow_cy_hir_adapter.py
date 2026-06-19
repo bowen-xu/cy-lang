@@ -13,6 +13,7 @@ from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
 from typeflow import (
     AbstractValue,
     Assign,
+    ArrayLiteral,
     BinOp,
     BoolLiteral,
     Call,
@@ -32,11 +33,14 @@ from typeflow import (
     Name,
     NewObject,
     NonlocalDecl,
+    PlacementArray,
+    PlacementNew,
     RefOf,
     Return,
     TypeEnv,
     TypeFlowEngine,
     TypeFlowError,
+    TypeLiteral,
     TypeFlowPolicy,
     TypeSet,
     TupleLiteral,
@@ -46,12 +50,16 @@ from typeflow import (
     classify_hir_resolved_type_differences,
     semantic_hir_function_return_batch_report,
     semantic_hir_function_return_report,
+    semantic_hir_function_return_reports,
     semantic_hir_module_functions,
     semantic_hir_module_return_batch_report,
     semantic_hir_report_functions,
+    semantic_hir_report_modules,
     semantic_hir_report_return_batch_report,
+    semantic_hir_typeflow_incremental_session,
 )
 from typeflow.adapters import CyHIRAdapter, UnsupportedHIRNode
+from tools import typeflow_report_semantic_hir as typeflow_report_cli
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -154,6 +162,50 @@ class CyHIRAdapterTests(unittest.TestCase):
         )
 
         self.assertEqual(report.counts()[DifferentialCategory.SAME], 1)
+
+    def test_report_mode_compares_last_return_with_matching_typeflow_return_site_precision(self):
+        module = self._load_semantic_hir_source(
+            """
+            def main(flag: bool) -> int64 | str:
+                if flag:
+                    return 1
+                return "done"
+            """
+        )
+        main = self._function(module, "main")
+
+        report = self._return_report("case.main", module, main)
+
+        self.assertEqual(report.typeflow_result.return_type, "variant[int64, str]")
+        self.assertEqual(str(report.entry.result.current_type), "variant[int64, str]")
+        self.assertEqual(str(report.entry.result.typeflow_type), "str")
+        self.assertEqual(report.entry.result.category, DifferentialCategory.TYPEFLOW_MORE_PRECISE)
+
+    def test_report_mode_can_cover_all_matching_typeflow_return_sites(self):
+        module = self._load_semantic_hir_source(
+            """
+            def main(flag: bool) -> int64 | str:
+                if flag:
+                    return 1
+                return "done"
+            """
+        )
+        main = self._function(module, "main")
+
+        reports = semantic_hir_function_return_reports(
+            module,
+            main,
+            adapter=CyHIRAdapter(),
+            label="case.main",
+            builtin_classes=_builtin_exception_classes(),
+        )
+
+        self.assertEqual([item.label for item in reports], ["case.main#return1", "case.main#return2"])
+        self.assertEqual([str(item.entry.result.typeflow_type) for item in reports], ["int64", "str"])
+        self.assertEqual(
+            [item.entry.result.category for item in reports],
+            [DifferentialCategory.TYPEFLOW_MORE_PRECISE, DifferentialCategory.TYPEFLOW_MORE_PRECISE],
+        )
 
     def test_report_mode_compares_real_semantic_hir_batch_with_typeflow(self):
         cases = {
@@ -450,6 +502,64 @@ class CyHIRAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing function\\(s\\): missing"):
             semantic_hir_report_functions(module, names=("missing",))
 
+    def test_report_mode_incremental_session_reanalyzes_import_dependents_after_module_update(self):
+        module = self._load_semantic_hir_sources(
+            {
+                "lib.cy": """
+                    def helper():
+                        return 1
+                """,
+                "case.cy": """
+                    from lib import helper
+
+                    def main():
+                        return helper()
+                """,
+            }
+        )
+        updated = self._load_semantic_hir_sources(
+            {
+                "lib.cy": """
+                    def helper():
+                        return "ready"
+                """,
+                "case.cy": """
+                    from lib import helper
+
+                    def main():
+                        return helper()
+                """,
+            }
+        )
+        adapter = CyHIRAdapter()
+        session = semantic_hir_typeflow_incremental_session(
+            module,
+            adapter=adapter,
+            builtin_classes=_builtin_exception_classes(),
+        )
+        main = self._function(module, "main")
+        first = analyze_semantic_hir_function_with_typeflow(
+            module,
+            main,
+            adapter=adapter,
+            builtin_classes=_builtin_exception_classes(),
+            incremental_session=session,
+        )
+
+        updated_lib = next(item for item in semantic_hir_report_modules(updated) if item.name == "lib")
+        session.update_module(adapter.adapt_module(updated_lib))
+        second = analyze_semantic_hir_function_with_typeflow(
+            module,
+            main,
+            adapter=adapter,
+            builtin_classes=_builtin_exception_classes(),
+            incremental_session=session,
+        )
+
+        self.assertEqual(first.return_type, "int64")
+        self.assertEqual(second.return_type, "str")
+        self.assertEqual(session.dirty_modules, ())
+
     def test_report_mode_handles_same_name_namespace_import_calls(self):
         module = self._load_semantic_hir_sources(
             {
@@ -572,6 +682,514 @@ class CyHIRAdapterTests(unittest.TestCase):
         self.assertEqual(payload[0]["entries"][0]["category"], "same")
         self.assertTrue(payload[0]["entries"][0]["label"].endswith(".main"))
 
+    def test_report_cli_extracts_embedded_python_test_corpus_directory(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            corpus_dir = os.path.join(tmpdir, "integration")
+            nested_dir = os.path.join(corpus_dir, "nested")
+            os.makedirs(nested_dir)
+            with open(os.path.join(corpus_dir, "test_first.py"), "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        def test_first():
+                            compile_source(\"\"\"
+                                def first() -> int64:
+                                    return 1
+                            \"\"\")
+                        """
+                    ).lstrip()
+                )
+            with open(os.path.join(nested_dir, "test_second.py"), "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        def test_second():
+                            compile_source(\"\"\"
+                                def second() -> int64:
+                                    return 2
+                            \"\"\")
+                        """
+                    ).lstrip()
+                )
+            with open(os.path.join(nested_dir, "notes.txt"), "w") as f:
+                f.write("not a python corpus file")
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--python-test-corpus",
+                    corpus_dir,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(len(payload), 2)
+        labels = {entry["label"].split(".")[-1] for report in payload for entry in report["entries"]}
+        self.assertEqual(labels, {"first", "second"})
+        self.assertTrue(all(report["failure_count"] == 0 for report in payload))
+
+    def test_report_cli_accepts_multiple_python_test_corpus_paths_after_one_flag(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            first_path = os.path.join(tmpdir, "test_first.py")
+            second_path = os.path.join(tmpdir, "test_second.py")
+            with open(first_path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        def test_first():
+                            compile_source(\"\"\"
+                                def first() -> int64:
+                                    return 1
+                            \"\"\")
+                        """
+                    ).lstrip()
+                )
+            with open(second_path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        def test_second():
+                            compile_source(\"\"\"
+                                def second() -> int64:
+                                    return 2
+                            \"\"\")
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--python-test-corpus",
+                    first_path,
+                    second_path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(len(payload), 2)
+        labels = {entry["label"].split(".")[-1] for report in payload for entry in report["entries"]}
+        self.assertEqual(labels, {"first", "second"})
+        self.assertTrue(all(report["failure_count"] == 0 for report in payload))
+
+    def test_report_cli_offsets_expanded_python_test_corpus_before_limit(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            corpus_dir = os.path.join(tmpdir, "integration")
+            os.makedirs(corpus_dir)
+            for name, value in (("first", 1), ("second", 2), ("third", 3)):
+                with open(os.path.join(corpus_dir, f"test_{name}.py"), "w") as f:
+                    f.write(
+                        textwrap.dedent(
+                            f"""
+                            def test_{name}():
+                                compile_source(\"\"\"
+                                    def {name}() -> int64:
+                                        return {value}
+                                \"\"\")
+                            """
+                        ).lstrip()
+                    )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--python-test-corpus",
+                    corpus_dir,
+                    "--offset",
+                    "1",
+                    "--limit",
+                    "1",
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(len(payload), 1)
+        labels = [entry["label"].split(".")[-1] for report in payload for entry in report["entries"]]
+        self.assertEqual(labels, ["second"])
+        self.assertEqual(payload[0]["failure_count"], 0)
+
+    def test_report_cli_ignores_non_cy_tempfile_writes_in_python_corpus(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_path = os.path.join(tmpdir, "test_embedded_with_helpers.py")
+            with open(test_path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        import os
+                        import tempfile
+
+                        def test_helper_file_write():
+                            with tempfile.TemporaryDirectory() as tmpdir:
+                                runner_path = os.path.join(tmpdir, "runner.cpp")
+                                with open(runner_path, "w") as f:
+                                    f.write(
+                                        '#include <cstdint>\\n'
+                                        'int main() { return 0; }\\n'
+                                    )
+                            compile_source(\"\"\"
+                                def main() -> int64:
+                                    return 42
+                            \"\"\")
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--python-test-corpus",
+                    test_path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["failure_count"], 0)
+        self.assertEqual(payload[0]["entries"][0]["category"], "same")
+        self.assertTrue(payload[0]["entries"][0]["label"].endswith(".main"))
+
+    def test_report_cli_extracts_tempfile_compile_file_python_corpus(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_path = os.path.join(tmpdir, "test_embedded_file.py")
+            with open(test_path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        import os
+                        import tempfile
+                        import textwrap
+
+                        class EmbeddedFileTests:
+                            def test_positive(self):
+                                with tempfile.TemporaryDirectory() as tmpdir:
+                                    path = os.path.join(tmpdir, "case.cy")
+                                    with open(path, "w") as f:
+                                        f.write(textwrap.dedent(\"\"\"
+                                            from time import time
+
+                                            def main() -> int64:
+                                                start: float64 = time()
+                                                end: float64 = time()
+                                                if end < start:
+                                                    return 1
+                                                return 0
+                                        \"\"\").lstrip())
+                                    compile_file(path, search_paths=[tmpdir])
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--python-test-corpus",
+                    test_path,
+                    "--function",
+                    "main",
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["failure_count"], 0)
+        self.assertEqual(payload[0]["entries"][0]["category"], "same")
+        self.assertTrue(payload[0]["entries"][0]["label"].endswith(".main"))
+
+    def test_report_cli_materializes_tempfile_companion_files(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_path = os.path.join(tmpdir, "test_embedded_multifile.py")
+            with open(test_path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        import os
+                        import tempfile
+                        import textwrap
+
+                        class EmbeddedMultiFileTests:
+                            def test_positive(self):
+                                base_source = textwrap.dedent(\"\"\"
+                                    def helper(x: int64) -> int64:
+                                        return x + 1
+                                \"\"\")
+                                user_source = textwrap.dedent(\"\"\"
+                                    from base import helper
+
+                                    def main() -> int64:
+                                        return helper(41)
+                                \"\"\")
+                                with tempfile.TemporaryDirectory() as tmpdir:
+                                    base_path = os.path.join(tmpdir, "base.cy")
+                                    user_path = os.path.join(tmpdir, "user.cy")
+                                    with open(base_path, "w") as f:
+                                        f.write(base_source)
+                                    with open(user_path, "w") as f:
+                                        f.write(user_source)
+                                    load_semantic_hir(user_path, search_paths=[tmpdir], compiled={})
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--python-test-corpus",
+                    test_path,
+                    "--function",
+                    "main",
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["failure_count"], 0)
+        self.assertEqual(payload[0]["entries"][0]["category"], "same")
+        self.assertTrue(payload[0]["entries"][0]["label"].endswith(".main"))
+
+    def test_report_cli_does_not_reuse_stale_unresolved_companion_source(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_path = os.path.join(tmpdir, "test_embedded_multifile_stale.py")
+            with open(test_path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        import os
+                        import tempfile
+                        import textwrap
+
+                        class EmbeddedMultiFileTests:
+                            def test_static_companion(self):
+                                dependency_source = textwrap.dedent(\"\"\"
+                                    def helper() -> int64:
+                                        return 41
+                                \"\"\")
+                                source = textwrap.dedent(\"\"\"
+                                    from dep import helper
+
+                                    def main() -> int64:
+                                        return helper() + 1
+                                \"\"\")
+                                with tempfile.TemporaryDirectory() as tmpdir:
+                                    dep_path = os.path.join(tmpdir, "dep.cy")
+                                    path = os.path.join(tmpdir, "case.cy")
+                                    with open(dep_path, "w") as f:
+                                        f.write(dependency_source)
+                                    with open(path, "w") as f:
+                                        f.write(source)
+                                    load_semantic_hir(path, search_paths=[tmpdir], compiled={})
+
+                            def test_unresolved_companion(self):
+                                name = "missing"
+                                dependency_source = textwrap.dedent(f\"\"\"
+                                    def {name}() -> int64:
+                                        return 1
+                                \"\"\")
+                                source = textwrap.dedent(\"\"\"
+                                    from dep import missing
+
+                                    def main() -> int64:
+                                        return missing()
+                                \"\"\")
+                                with tempfile.TemporaryDirectory() as tmpdir:
+                                    dep_path = os.path.join(tmpdir, "dep.cy")
+                                    path = os.path.join(tmpdir, "case.cy")
+                                    with open(dep_path, "w") as f:
+                                        f.write(dependency_source)
+                                    with open(path, "w") as f:
+                                        f.write(source)
+                                    load_semantic_hir(path, search_paths=[tmpdir], compiled={})
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--python-test-corpus",
+                    test_path,
+                    "--function",
+                    "main",
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["failure_count"], 0)
+        self.assertEqual(payload[0]["entries"][0]["category"], "same")
+
+    def test_report_cli_materializes_dotted_submodule_companion_from_directory_path_var(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_path = os.path.join(tmpdir, "test_embedded_dotted_submodule.py")
+            with open(test_path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        import os
+                        import tempfile
+                        import textwrap
+
+                        class EmbeddedDottedSubmoduleTests:
+                            def test_positive(self):
+                                sub_source = textwrap.dedent(\"\"\"
+                                    def value() -> int64:
+                                        if __name__ == "utils.string_utils":
+                                            return 21
+                                        return 0
+                                \"\"\")
+                                user_source = textwrap.dedent(\"\"\"
+                                    from utils.string_utils import value
+
+                                    def main() -> int64:
+                                        return value()
+                                \"\"\")
+                                with tempfile.TemporaryDirectory() as tmpdir:
+                                    utils_dir = os.path.join(tmpdir, "utils")
+                                    os.makedirs(utils_dir)
+                                    sub_path = os.path.join(utils_dir, "string_utils.cy")
+                                    user_path = os.path.join(tmpdir, "user.cy")
+                                    with open(sub_path, "w") as f:
+                                        f.write(sub_source)
+                                    with open(user_path, "w") as f:
+                                        f.write(user_source)
+                                    compile_file(user_path, search_paths=[tmpdir], compiled={})
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--python-test-corpus",
+                    test_path,
+                    "--function",
+                    "main",
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["failure_count"], 0)
+        self.assertEqual(payload[0]["entries"][0]["category"], "same")
+        self.assertTrue(payload[0]["entries"][0]["label"].endswith(".main"))
+
+    def test_report_cli_materializes_package_init_companion_from_directory_path_var(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_path = os.path.join(tmpdir, "test_embedded_package_init.py")
+            with open(test_path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        import os
+                        import tempfile
+                        import textwrap
+
+                        class EmbeddedPackageInitTests:
+                            def test_positive(self):
+                                init_source = textwrap.dedent(\"\"\"
+                                    def value() -> int64:
+                                        if __name__ == "utils":
+                                            return 31
+                                        return 0
+                                \"\"\")
+                                user_source = textwrap.dedent(\"\"\"
+                                    import utils
+
+                                    def main() -> int64:
+                                        return utils.value()
+                                \"\"\")
+                                with tempfile.TemporaryDirectory() as tmpdir:
+                                    utils_dir = os.path.join(tmpdir, "utils")
+                                    os.makedirs(utils_dir)
+                                    init_path = os.path.join(utils_dir, "__init__.cy")
+                                    user_path = os.path.join(tmpdir, "user.cy")
+                                    with open(init_path, "w") as f:
+                                        f.write(init_source)
+                                    with open(user_path, "w") as f:
+                                        f.write(user_source)
+                                    compile_file(user_path, search_paths=[tmpdir], compiled={})
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--python-test-corpus",
+                    test_path,
+                    "--function",
+                    "main",
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["failure_count"], 0)
+        self.assertEqual(payload[0]["entries"][0]["category"], "same")
+        self.assertTrue(payload[0]["entries"][0]["label"].endswith(".main"))
+
     def test_report_cli_collects_file_load_failures(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             good_path = os.path.join(tmpdir, "good.cy")
@@ -635,6 +1253,372 @@ class CyHIRAdapterTests(unittest.TestCase):
         allowed_payload = json.loads(allowed_proc.stdout)
         self.assertEqual([report["failure_allowed"] for report in allowed_payload], [True, False])
 
+    def test_report_cli_summary_only_json_aggregates_counts_and_problems(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            good_path = os.path.join(tmpdir, "good.cy")
+            bad_path = os.path.join(tmpdir, "bad.cy")
+            with open(good_path, "w") as f:
+                f.write("def main() -> int64:\n    return 1\n")
+            with open(bad_path, "w") as f:
+                f.write("def broken(\n")
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--summary-only",
+                    bad_path,
+                    good_path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload["path_count"], 2)
+        self.assertEqual(payload["ok_count"], 1)
+        self.assertEqual(payload["failure_count"], 1)
+        self.assertEqual(payload["counts"]["same"], 1)
+        self.assertEqual(payload["entries"], [])
+        self.assertEqual(len(payload["failures"]), 1)
+        self.assertEqual(payload["failures"][0]["label"], "<load>")
+
+    def test_report_cli_emits_annotation_suggestions_without_mutating_hir(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        def main() -> int64 | str:
+                            x: int64 | str
+                            x = 1
+                            return x
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--suggest-annotations",
+                    path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            summary_proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--summary-only",
+                    "--suggest-annotations",
+                    path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            fail_proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--suggest-annotations",
+                    "--fail-on-annotation-suggestion",
+                    path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        suggestion = payload[0]["annotation_suggestions"][0]
+        self.assertEqual(suggestion["label"], "case.main")
+        self.assertEqual(suggestion["action"], "write_typeflow_type")
+        self.assertEqual(suggestion["current_type"], "variant[int64, str]")
+        self.assertEqual(suggestion["typeflow_type"], "int64")
+        self.assertTrue(suggestion["should_apply"])
+        self.assertEqual(payload[0]["annotation_suggestion_counts"]["write_typeflow_type"], 1)
+        self.assertEqual(payload[0]["annotation_suggestion_counts"]["unchanged"], 0)
+        self.assertEqual(payload[0]["entries"][0]["current_type"], "variant[int64, str]")
+
+        self.assertEqual(summary_proc.returncode, 0, summary_proc.stderr)
+        summary = json.loads(summary_proc.stdout)
+        self.assertEqual(len(summary["annotation_suggestions"]), 1)
+        self.assertEqual(summary["annotation_suggestions"][0]["action"], "write_typeflow_type")
+        self.assertEqual(summary["annotation_suggestions"][0]["path"], path)
+        self.assertEqual(summary["annotation_suggestion_counts"]["write_typeflow_type"], 1)
+        self.assertEqual(summary["annotation_suggestion_counts"]["unchanged"], 0)
+
+        self.assertEqual(fail_proc.returncode, 1)
+        fail_payload = json.loads(fail_proc.stdout)
+        self.assertEqual(fail_payload[0]["annotation_suggestion_counts"]["write_typeflow_type"], 1)
+
+    def test_report_cli_validates_annotation_apply_in_memory(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        def main(flag: bool) -> int64 | str:
+                            if flag:
+                                return 1
+                            return "done"
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--summary-only",
+                    "--suggest-annotations",
+                    "--all-return-sites",
+                    "--validate-annotation-apply",
+                    "--fail-on-annotation-apply-validation",
+                    path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        validation = payload["annotation_apply_validation"]
+        self.assertTrue(validation["valid_path_count"])
+        self.assertEqual(validation["invalid_path_count"], 0)
+        self.assertEqual(validation["applied_write_count"], 2)
+        self.assertEqual(validation["iteration_count"], 1)
+        self.assertEqual(validation["reached_iteration_limit_count"], 0)
+        self.assertEqual(validation["before_pending_write_count"], 2)
+        self.assertEqual(validation["violation_count"], 0)
+        self.assertEqual(validation["pending_write_count"], 0)
+        self.assertEqual(validation["counts"]["accepted"], 2)
+
+    def test_report_cli_enforces_selected_annotations_without_mutating_hir(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            precise_path = os.path.join(tmpdir, "precise.cy")
+            with open(precise_path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        def main() -> int64 | str:
+                            x: int64 | str
+                            x = 1
+                            return x
+                        """
+                    ).lstrip()
+                )
+            same_path = os.path.join(tmpdir, "same.cy")
+            with open(same_path, "w") as f:
+                f.write("def main() -> int64:\n    return 1\n")
+
+            pending_proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--enforce-annotations",
+                    precise_path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            same_proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--enforce-annotations",
+                    same_path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            summary_proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--summary-only",
+                    "--enforce-annotations",
+                    precise_path,
+                    same_path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(pending_proc.returncode, 1)
+        pending_payload = json.loads(pending_proc.stdout)
+        enforcement = pending_payload[0]["enforcement"]
+        self.assertEqual(enforcement["violation_count"], 1)
+        self.assertEqual(enforcement["pending_write_count"], 1)
+        self.assertEqual(enforcement["counts"]["pending_write"], 1)
+        decision = enforcement["decisions"][0]
+        self.assertEqual(decision["label"], "precise.main")
+        self.assertEqual(decision["enforcement_status"], "pending_write")
+        self.assertEqual(decision["current_type"], "variant[int64, str]")
+        self.assertEqual(decision["typeflow_type"], "int64")
+        self.assertTrue(decision["is_violation"])
+        self.assertTrue(decision["can_apply"])
+        self.assertNotIn("annotation_suggestions", pending_payload[0])
+
+        self.assertEqual(same_proc.returncode, 0, same_proc.stderr)
+        same_payload = json.loads(same_proc.stdout)
+        self.assertEqual(same_payload[0]["enforcement"]["violation_count"], 0)
+        self.assertEqual(same_payload[0]["enforcement"]["counts"]["accepted"], 1)
+        self.assertEqual(same_payload[0]["enforcement"]["decisions"][0]["enforcement_status"], "accepted")
+
+        self.assertEqual(summary_proc.returncode, 1)
+        summary = json.loads(summary_proc.stdout)
+        self.assertEqual(summary["enforcement"]["violation_count"], 1)
+        self.assertEqual(summary["enforcement"]["counts"]["accepted"], 1)
+        self.assertEqual(summary["enforcement"]["counts"]["pending_write"], 1)
+        self.assertEqual(len(summary["enforcement"]["decisions"]), 1)
+        self.assertEqual(summary["enforcement"]["decisions"][0]["path"], precise_path)
+
+    def test_report_cli_enforces_all_return_sites_when_requested(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        def main(flag: bool) -> int64 | str:
+                            if flag:
+                                return 1
+                            return "done"
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--enforce-annotations",
+                    "--all-return-sites",
+                    path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 1)
+        payload = json.loads(proc.stdout)
+        enforcement = payload[0]["enforcement"]
+        self.assertEqual(enforcement["pending_write_count"], 2)
+        self.assertEqual(
+            [decision["label"] for decision in enforcement["decisions"]],
+            ["case.main#return1", "case.main#return2"],
+        )
+        self.assertEqual(
+            [decision["typeflow_type"] for decision in enforcement["decisions"]],
+            ["int64", "str"],
+        )
+
+    def test_report_cli_emits_and_gates_lowering_issues(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        def main() -> ref[int64]:
+                            x: int64 = 1
+                            return ref(x)
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--include-lowering-issues",
+                    path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            summary_proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--summary-only",
+                    "--include-lowering-issues",
+                    path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            fail_proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--fail-on-lowering-issue",
+                    path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload[0]["entries"][0]["category"], "same")
+        self.assertEqual(payload[0]["lowering_issue_count"], 1)
+        issue = payload[0]["entries"][0]["lowering_issues"][0]
+        self.assertEqual(issue["subject"], "return")
+        self.assertIn("value may outlive local reference/capture target(s): x", issue["message"])
+
+        self.assertEqual(summary_proc.returncode, 0, summary_proc.stderr)
+        summary = json.loads(summary_proc.stdout)
+        self.assertEqual(summary["lowering_issue_count"], 1)
+        self.assertEqual(summary["lowering_issues"][0]["label"], "case.main")
+        self.assertEqual(summary["lowering_issues"][0]["subject"], "return")
+
+        self.assertEqual(fail_proc.returncode, 1)
+        fail_payload = json.loads(fail_proc.stdout)
+        self.assertEqual(fail_payload[0]["lowering_issue_count"], 1)
+
     def test_report_cli_records_per_file_timeout_failures(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -661,6 +1645,32 @@ class CyHIRAdapterTests(unittest.TestCase):
         payload = json.loads(proc.stdout)
         self.assertEqual(payload[0]["failure_count"], 1)
         self.assertEqual(payload[0]["failures"][0]["error_type"], "TimeoutError")
+
+    def test_report_cli_timeout_termination_kills_stubborn_worker(self):
+        class StubbornProcess:
+            def __init__(self):
+                self.terminated = False
+                self.killed = False
+                self.joins = []
+
+            def is_alive(self):
+                return not self.killed
+
+            def terminate(self):
+                self.terminated = True
+
+            def kill(self):
+                self.killed = True
+
+            def join(self, timeout=None):
+                self.joins.append(timeout)
+
+        proc = StubbornProcess()
+        typeflow_report_cli._terminate_worker_process(proc, grace_seconds=0.01)
+
+        self.assertTrue(proc.terminated)
+        self.assertTrue(proc.killed)
+        self.assertEqual(proc.joins, [0.01, 0.01])
 
     def test_report_cli_covers_real_arithmetic_example(self):
         proc = subprocess.run(
@@ -1668,6 +2678,46 @@ class CyHIRAdapterTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
 
+    def test_adapts_primitive_operator_dunder_method_calls(self):
+        adapter = CyHIRAdapter()
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl(
+                    "q",
+                    initializer=hir.HirCall(
+                        hir.HirAttr(hir.HirLiteral(-17, "int"), "__truncdiv__"),
+                        [hir.HirLiteral(5, "int")],
+                    ),
+                ),
+                hir.HirVarDecl(
+                    "r",
+                    initializer=hir.HirCall(
+                        hir.HirAttr(hir.HirLiteral(-17, "int"), "__mod__"),
+                        [hir.HirLiteral(5, "int")],
+                    ),
+                ),
+                hir.HirVarDecl(
+                    "neg",
+                    initializer=hir.HirCall(
+                        hir.HirAttr(hir.HirLiteral(5, "int"), "__neg__"),
+                        [],
+                    ),
+                ),
+                hir.HirReturn(
+                    hir.HirTupleLiteral([
+                        hir.HirNameRef("q"),
+                        hir.HirNameRef("r"),
+                        hir.HirNameRef("neg"),
+                    ])
+                ),
+            ]
+        )
+
+        result = TypeFlowEngine().analyze_cfg(statements)
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
+        self.assertEqual(result.return_value.const_value, (-3, -2, -5))
+
     def test_adapts_integer_bitwise_operator_surface(self):
         adapter = CyHIRAdapter()
         statements = adapter.adapt_module_body(
@@ -2060,6 +3110,14 @@ class CyHIRAdapterTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "Box")
 
+    def test_adapts_ilist_type_without_collapsing_to_list(self):
+        adapter = CyHIRAdapter()
+
+        self.assertEqual(
+            adapter.adapt_type(hir.HirIListType(hir.HirPrimitiveType(hir.PrimitiveKind.INT64))),
+            "ilist[int64]",
+        )
+
     def test_adapts_constrained_protocol_associated_type_binding(self):
         adapter = CyHIRAdapter()
         readable = hir.HirProtocol(
@@ -2105,6 +3163,130 @@ class CyHIRAdapterTests(unittest.TestCase):
             interfaces=(adapter.adapt_protocol(readable),),
         ).analyze_cfg(statements)
 
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapter_qualifies_bare_protocol_associated_type_return(self):
+        adapter = CyHIRAdapter()
+        readable = hir.HirProtocol(
+            name="Readable",
+            associated_types=[hir.HirAssociatedTypeDecl("Item")],
+            methods=[
+                hir.HirProtocolMethod(
+                    name="get",
+                    params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
+                    return_type=hir.HirUnresolvedType("Item"),
+                )
+            ],
+        )
+        int_box = hir.HirClass(
+            name="IntBox",
+            protocol_impls=[
+                hir.HirConstrainedProtocolType(
+                    "Readable",
+                    associated_types={"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)},
+                )
+            ],
+            members=[
+                hir.HirFunction(
+                    name="get",
+                    params=[hir.HirParam("self", hir.HirUnresolvedType("IntBox"))],
+                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                    body=[hir.HirReturn(hir.HirLiteral(1, "int"))],
+                )
+            ],
+        )
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("IntBox"))),
+                hir.HirVarDecl(
+                    "reader",
+                    hir.HirVrefType(
+                        hir.HirConstrainedProtocolType(
+                            "Readable",
+                            associated_types={"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)},
+                        )
+                    ),
+                    initializer=hir.HirVrefExpr(
+                        hir.HirConstrainedProtocolType(
+                            "Readable",
+                            associated_types={"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)},
+                        ),
+                        hir.HirNameRef("box"),
+                    ),
+                ),
+                hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("reader"), "get"), [])),
+            ]
+        )
+
+        result = TypeFlowEngine(
+            classes=(adapter.adapt_class(int_box),),
+            interfaces=(adapter.adapt_protocol(readable),),
+        ).analyze_cfg(statements)
+
+        self.assertEqual(adapter.adapt_protocol(readable).methods[0].return_annotation, "Readable.Item")
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapter_qualifies_bare_soft_interface_associated_type_return(self):
+        adapter = CyHIRAdapter()
+        get = hir.HirFunction(
+            name="get",
+            params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
+            return_type=hir.HirUnresolvedType("Item"),
+            body=[],
+            is_interface_abi=True,
+            is_ellipsis_body=True,
+        )
+        readable = hir.HirClass(
+            name="Readable",
+            members=[hir.HirAssociatedTypeDecl("Item"), get],
+        )
+        int_box = hir.HirClass(
+            name="IntBox",
+            base_types=[
+                hir.HirConstrainedProtocolType(
+                    "Readable",
+                    associated_types={"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)},
+                )
+            ],
+            members=[
+                hir.HirFunction(
+                    name="get",
+                    params=[hir.HirParam("self", hir.HirUnresolvedType("IntBox"))],
+                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                    body=[hir.HirReturn(hir.HirLiteral(1, "int"))],
+                )
+            ],
+        )
+        statements = adapter.adapt_module_body(
+            [
+                hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("IntBox"))),
+                hir.HirVarDecl(
+                    "reader",
+                    hir.HirVrefType(
+                        hir.HirConstrainedProtocolType(
+                            "Readable",
+                            associated_types={"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)},
+                        )
+                    ),
+                    initializer=hir.HirVrefExpr(
+                        hir.HirConstrainedProtocolType(
+                            "Readable",
+                            associated_types={"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)},
+                        ),
+                        hir.HirNameRef("box"),
+                    ),
+                ),
+                hir.HirReturn(hir.HirCall(hir.HirAttr(hir.HirNameRef("reader"), "get"), [])),
+            ]
+        )
+
+        adapted_readable = adapter.adapt_class(readable)
+        result = TypeFlowEngine(
+            classes=(adapted_readable, adapter.adapt_class(int_box)),
+        ).analyze_cfg(statements)
+
+        self.assertEqual(adapted_readable.associated_types, {"Item": None})
+        self.assertEqual(adapted_readable.methods[0].return_annotation, "Item")
         self.assertEqual(result.return_type, "int64")
 
     def test_adapter_uses_resolved_protocol_associated_surface_metadata(self):
@@ -2901,6 +4083,29 @@ class CyHIRAdapterTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
 
+    def test_report_mode_refines_cref_array_index_isinstance_branches(self):
+        module = self._load_semantic_hir_source(
+            """
+            def read(values: cref[array[variant[int64, float64], 2]]) -> int64:
+                total = 0
+                if isinstance(values()[0], int64):
+                    total = total + values()[0]
+                if isinstance(values()[1], float64):
+                    total = total + 41
+                return total
+
+            def main() -> int64:
+                values: array[int64 | float64, 2] = array[int64 | float64, 2]([1, 2.5])
+                return read(values)
+            """
+        )
+        read = self._function(module, "read")
+
+        report = self._return_report("read", module, read)
+
+        self.assertEqual(report.entry.result.category, DifferentialCategory.SAME)
+        self.assertEqual(report.typeflow_result.return_type, "int64")
+
     def test_adapts_explicit_variant_constructor(self):
         adapter = CyHIRAdapter()
         statements = adapter.adapt_module_body(
@@ -2972,6 +4177,51 @@ class CyHIRAdapterTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "Box")
 
+    def test_adapts_new_expr_with_ref_resolved_type_as_rvalue_ref(self):
+        adapter = CyHIRAdapter()
+        new_expr = hir.HirNewExpr(hir.HirUnresolvedType("Box"), args=[hir.HirLiteral(7, "int")])
+        new_expr.resolved_type = hir.HirRefType(hir.HirUnresolvedType("Box"))
+
+        result = adapter.adapt_expr(new_expr)
+
+        self.assertEqual(
+            result,
+            RefOf(NewObject("Box", (Literal(7),)), kind="ref", target_type="Box"),
+        )
+
+    def test_adapts_placement_new_expr(self):
+        adapter = CyHIRAdapter()
+        new_expr = hir.HirNewExpr(
+            hir.HirUnresolvedType("Box"),
+            args=[hir.HirLiteral(7, "int")],
+            placement=hir.HirNameRef("slot"),
+        )
+
+        result = adapter.adapt_expr(new_expr)
+
+        self.assertEqual(
+            result,
+            PlacementNew(Name("slot"), "Box", (Literal(7),)),
+        )
+
+    def test_adapts_placement_array_new_expr(self):
+        adapter = CyHIRAdapter()
+        new_expr = hir.HirNewExpr(
+            hir.HirArrayType(hir.HirPrimitiveType(hir.PrimitiveKind.INT64), 3),
+            args=[hir.HirListLiteral([hir.HirLiteral(4, "int"), hir.HirLiteral(5, "int"), hir.HirLiteral(6, "int")])],
+            placement=hir.HirNameRef("values"),
+        )
+
+        result = adapter.adapt_expr(new_expr)
+
+        self.assertEqual(
+            result,
+            PlacementArray(
+                Name("values"),
+                ArrayLiteral("int64", (Literal(4), Literal(5), Literal(6)), 3),
+            ),
+        )
+
     def test_adapts_type_expr_over_vref_runtime_target(self):
         adapter = CyHIRAdapter()
         animal = hir.HirClass(name="Animal")
@@ -3017,6 +4267,35 @@ class CyHIRAdapterTests(unittest.TestCase):
         ).analyze_cfg(statements)
 
         self.assertEqual(result.return_type, "Dog")
+
+    def test_adapts_type_object_name_ref_with_generic_default_target_before_class_alias(self):
+        adapter = CyHIRAdapter()
+        box = hir.HirClass(
+            name="Box",
+            generic_params=[
+                hir.HirGenericParam(
+                    "T",
+                    default=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                )
+            ],
+        )
+        ref = hir.HirNameRef("Box")
+        ref.resolved_def = box
+        ref._generic_type_object_type = hir.HirUnresolvedType("Box__int64")
+
+        expr = adapter.adapt_expr(ref)
+
+        self.assertEqual(expr, TypeLiteral("Box__int64"))
+
+    def test_adapts_generic_class_type_object_expr_resolved_target(self):
+        adapter = CyHIRAdapter()
+        expr = hir.HirGenericClassTypeObjectExpr(
+            "Box",
+            [hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
+        )
+        expr.resolved_type = hir.HirTypeObjectType(hir.HirUnresolvedType("Box__int64"))
+
+        self.assertEqual(adapter.adapt_expr(expr), TypeLiteral("Box__int64"))
 
     def test_adapts_isinstance_over_vref_runtime_target(self):
         adapter = CyHIRAdapter()
@@ -4013,6 +5292,84 @@ class CyHIRAdapterTests(unittest.TestCase):
                     ),
                 ]
             )
+        )
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_resolved_import_overload_alias_call_as_static_call(self):
+        adapter = CyHIRAdapter()
+        target = hir.HirFunction(
+            name="lib__foo",
+            params=[hir.HirParam("x", hir.HirPrimitiveType(hir.PrimitiveKind.STR))],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+            body=[hir.HirReturn(hir.HirLiteral(10, "int"))],
+        )
+        target.source_name = "foo"
+        callee = hir.HirNameRef("aliased_foo", resolved_def=target)
+        callee.resolved_type = hir.HirFuncType(
+            params=[hir.HirPrimitiveType(hir.PrimitiveKind.STR)],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+        )
+        call = hir.HirCall(callee, [hir.HirLiteral("x", "str")])
+        call.resolved_func = target
+
+        result = TypeFlowEngine(functions=(adapter.adapt_function(target),)).analyze_cfg(
+            adapter.adapt_module_body([hir.HirReturn(call)])
+        )
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_imported_dependency_function_call_as_qualified_static_call(self):
+        adapter = CyHIRAdapter()
+        target = hir.HirFunction(
+            name="inc",
+            params=[hir.HirParam("x", hir.HirPrimitiveType(hir.PrimitiveKind.INT64))],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+            body=[hir.HirReturn(hir.HirBinOp("+", hir.HirNameRef("x"), hir.HirLiteral(1, "int")))],
+        )
+        target._origin_module_name = "dep"
+        target._imported_dependency = True
+        callee = hir.HirNameRef("inc", resolved_def=target)
+        callee.resolved_type = hir.HirFuncType(
+            params=[hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+        )
+        call = hir.HirCall(callee, [hir.HirLiteral(41, "int")])
+        call.resolved_func = target
+
+        result = TypeFlowEngine(
+            modules=(ModuleDef(name="dep", functions=(adapter.adapt_function(target),)), ModuleDef(name="app", imports=("dep",))),
+        ).analyze_module(
+            "app",
+            adapter.adapt_module_body([hir.HirReturn(call)]),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_resolved_local_function_call_as_callable_value(self):
+        adapter = CyHIRAdapter()
+        target = hir.HirFunction(
+            name="add",
+            params=[
+                hir.HirParam("a", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
+                hir.HirParam("b", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
+            ],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+            body=[hir.HirReturn(hir.HirBinOp("+", hir.HirNameRef("a"), hir.HirNameRef("b")))],
+        )
+        callee = hir.HirNameRef("add", resolved_def=target)
+        callee.resolved_type = hir.HirFuncType(
+            params=[
+                hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+            ],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+        )
+        call = hir.HirCall(callee, [hir.HirLiteral(10, "int"), hir.HirLiteral(32, "int")])
+        call.resolved_func = target
+
+        result = TypeFlowEngine().analyze_cfg(
+            adapter.adapt_stmts([target, hir.HirReturn(call)])
         )
 
         self.assertEqual(result.return_type, "int64")

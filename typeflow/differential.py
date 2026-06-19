@@ -45,26 +45,40 @@ class DifferentialReport:
         return tuple(entry for entry in self.entries if entry.result.category == category)
 
 
+class TypeRelation:
+    """Optional semantic relation used by differential comparison.
+
+    The core subset relation remains structural by default.  Adapters can pass
+    a relation object when they know that two class names denote the same class,
+    an inherited class, or an interface implementation.
+    """
+
+    def class_is_subtype(self, actual_name: str, expected_name: str) -> bool:
+        return actual_name == expected_name
+
+
 def classify_type_difference(
     current_type: TypeKey | str,
     typeflow_type: TypeKey | str,
     *,
     expected_runtime_type: TypeKey | str | None = None,
+    type_relation: TypeRelation | None = None,
 ) -> DifferentialResult:
     """Classify a current-inferrer vs TypeFlow type difference.
 
-    The comparison is intentionally conservative.  It understands top-level
-    variants/unions plus `unknown` and `never`; other structured types are only
-    considered subsets when they are exactly equal.
+    The comparison is intentionally conservative.  It understands variants,
+    unions, `unknown`, `never`, and covariant structural containers well enough
+    to separate TypeFlow precision gains from genuine policy differences.
     """
 
     current = parse_type(current_type)
     typeflow = parse_type(typeflow_type)
     expected = parse_type(expected_runtime_type) if expected_runtime_type is not None else None
+    relation = type_relation or TypeRelation()
 
     if expected is not None:
-        current_covers = _type_subset(expected, current)
-        typeflow_covers = _type_subset(expected, typeflow)
+        current_covers = _type_subset(expected, current, type_relation=relation)
+        typeflow_covers = _type_subset(expected, typeflow, type_relation=relation)
         if not current_covers and not typeflow_covers:
             return DifferentialResult(
                 current,
@@ -89,8 +103,15 @@ def classify_type_difference(
 
     if current == typeflow:
         return DifferentialResult(current, typeflow, DifferentialCategory.SAME, "types are identical")
-    typeflow_subset_current = _type_subset(typeflow, current)
-    current_subset_typeflow = _type_subset(current, typeflow)
+    typeflow_subset_current = _type_subset(typeflow, current, type_relation=relation)
+    current_subset_typeflow = _type_subset(current, typeflow, type_relation=relation)
+    if typeflow_subset_current and current_subset_typeflow:
+        return DifferentialResult(
+            current,
+            typeflow,
+            DifferentialCategory.SAME,
+            f"types cover the same top-level members: current={current}, TypeFlow={typeflow}",
+        )
     if typeflow_subset_current and not current_subset_typeflow:
         return DifferentialResult(
             current,
@@ -118,6 +139,7 @@ def classify_type_map_differences(
     typeflow_types: Mapping[str, TypeKey | str],
     *,
     expected_runtime_types: Mapping[str, TypeKey | str] | None = None,
+    type_relation: TypeRelation | None = None,
 ) -> DifferentialReport:
     current_labels = set(current_types)
     typeflow_labels = set(typeflow_types)
@@ -141,6 +163,7 @@ def classify_type_map_differences(
                 current_types[label],
                 typeflow_types[label],
                 expected_runtime_type=expected_runtime_types.get(label),
+                type_relation=type_relation,
             ),
         )
         for label in sorted(current_labels)
@@ -183,8 +206,10 @@ def hir_type_to_typeflow_type(typ: object) -> str:
         params = ", ".join(hir_type_to_typeflow_type(param) for param in getattr(typ, "params"))
         return_type = getattr(typ, "return_type")
         return f"callable[[{params}], {hir_type_to_typeflow_type(return_type) if return_type is not None else 'NoneType'}]"
-    if kind in {"HirListType", "HirIListType"}:
+    if kind == "HirListType":
         return f"list[{hir_type_to_typeflow_type(getattr(typ, 'inner'))}]"
+    if kind == "HirIListType":
+        return f"ilist[{hir_type_to_typeflow_type(getattr(typ, 'inner'))}]"
     if kind == "HirDictType":
         return f"dict[{hir_type_to_typeflow_type(getattr(typ, 'key'))}, {hir_type_to_typeflow_type(getattr(typ, 'value'))}]"
     if kind == "HirSetType":
@@ -243,7 +268,7 @@ def classify_hir_resolved_type_differences(
     )
 
 
-def _type_subset(left: TypeKey, right: TypeKey) -> bool:
+def _type_subset(left: TypeKey, right: TypeKey, *, type_relation: TypeRelation) -> bool:
     left_top, left_members = _top_level_members(left)
     right_top, right_members = _top_level_members(right)
     if not left_top and not left_members:
@@ -252,7 +277,62 @@ def _type_subset(left: TypeKey, right: TypeKey) -> bool:
         return True
     if left_top:
         return False
-    return left_members <= right_members
+    return all(
+        any(
+            _type_member_subset(left_member, right_member, type_relation=type_relation)
+            for right_member in right_members
+        )
+        for left_member in left_members
+    )
+
+
+_STRUCTURAL_SUBSET_KINDS = {
+    TypeKind.REF,
+    TypeKind.CREF,
+    TypeKind.VREF,
+    TypeKind.UREF,
+    TypeKind.LIST,
+    TypeKind.ILIST,
+    TypeKind.DICT,
+    TypeKind.SET,
+    TypeKind.TUPLE,
+    TypeKind.ARRAY,
+    TypeKind.ITER,
+    TypeKind.DICT_KEYS,
+    TypeKind.DICT_VALUES,
+    TypeKind.DICT_ITEMS,
+    TypeKind.TYPE_OBJECT,
+}
+
+
+def _type_member_subset(left: TypeKey, right: TypeKey, *, type_relation: TypeRelation) -> bool:
+    if left == right:
+        return True
+    if left.kind == TypeKind.NEVER:
+        return True
+    if right.kind == TypeKind.UNKNOWN:
+        return True
+    if left.kind == TypeKind.UNKNOWN:
+        return False
+    if left.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} or right.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+        return _type_subset(left, right, type_relation=type_relation)
+    if (
+        left.kind == TypeKind.CLASS
+        and right.kind == TypeKind.CLASS
+        and left.name is not None
+        and right.name is not None
+    ):
+        return type_relation.class_is_subtype(left.name, right.name)
+    if left.kind != right.kind or left.kind not in _STRUCTURAL_SUBSET_KINDS:
+        return False
+    if left.kind == TypeKind.ARRAY and left.name != right.name:
+        return False
+    if len(left.args) != len(right.args):
+        return False
+    return all(
+        _type_subset(left_arg, right_arg, type_relation=type_relation)
+        for left_arg, right_arg in zip(left.args, right.args, strict=True)
+    )
 
 
 def _top_level_members(typ: TypeKey) -> tuple[bool, frozenset[TypeKey]]:

@@ -8,24 +8,35 @@
 - `typeflow/model.py`
 - `typeflow/cfg.py`
 - `typeflow/engine.py`
+- `typeflow/incremental.py`
 - `typeflow/functions.py`
 - `typeflow/classes.py`
 - `typeflow/policy.py`
 - `typeflow/reporting.py`
+- `typeflow/cy_bridge.py`
 - `typeflow/adapters/cy_hir.py`
+- `tools/typeflow_gate.py`
+- `.github/workflows/typeflow.yml`
 - `tests/unit/test_typeflow.py`
 - `tests/unit/test_typeflow_fixtures.py`
 - `tests/unit/test_typeflow_cy_hir_adapter.py`
+- `tests/unit/test_typeflow_cy_bridge.py`
+- `tests/unit/test_typeflow_gate.py`
 
-截至当前实现，核心单测/fixture/semantic-HIR adapter 套件为
-`776 tests OK`。semantic-HIR report-mode 语料门禁中，
+截至当前实现，核心单测/fixture/semantic-HIR adapter/gate-runner 套件为
+`1238 tests OK`。`tests/unit` 的 Python embedded Cy corpus 已达到
+`755 files / 2012 reports / 0 failures / 2006 same / 6 typeflow_more_precise`；
+其中异常/cleanup 压力最大的 `tests/unit/test_codegen_eh.py` 为
+`744 files / 1998 reports / 0 failures / 1994 same / 4 typeflow_more_precise`。
+本轮补齐了模块初始化期同模块函数调用、空 dict 上下文类型化、模块 namespace
+函数值、resolved bare imported-call 恢复、storage variant 参数/赋值、variant
+receiver method dispatch、variant type-object constructor dispatch，以及 overloaded
+constructor candidate selection。semantic-HIR report-mode 语料门禁中，
 `tests/integration/test_container_integration.py` 为 `110 files / 131 reports
 / 0 failures / 131 same`，`tests/integration/test_sequence_iterator_integration.py`
 为 `60 files / 74 reports / 0 failures / 74 same`，
-`tests/integration/test_ref_uref_integration.py` 的 TypeFlow 可达报告为
-`13 reports / 13 same`；另有 1 个正向 ref/uref 语料仍在 Cy semantic-HIR
-load 阶段失败，错误为 `cref parameter requires an addressable lvalue`，尚未进入
-TypeFlow。新增 report-mode 语料门禁中，
+`tests/integration/test_ref_uref_integration.py` 为 `14 files / 14 reports
+/ 0 failures / 14 same`。新增 report-mode 语料门禁中，
 `tests/integration/test_class_assign_integration.py` 为 `26 files / 26 reports
 / 0 failures / 26 same`，`tests/integration/test_cref_integration.py` 为
 `17 files / 27 reports / 0 failures / 27 same`，
@@ -34,23 +45,241 @@ TypeFlow。新增 report-mode 语料门禁中，
 `4 files / 5 reports / 0 failures / 5 same`，
 `tests/integration/test_tuple_integration.py` 为 `46 files / 53 reports
 / 0 failures / 53 same`，`tests/integration/test_reflection_integration.py`
-为 `65 files / 106 reports / 0 failures / 100 same / 6 policy_difference`，
+为 `65 files / 105 reports / 0 failures / 105 same`，
 `tests/integration/test_heap_lifecycle_integration.py` 为 `31 files / 34 reports
 / 0 failures / 33 same / 1 current_more_precise`，
 `tests/integration/test_scope_semantics_integration.py` 为 `192 files / 235 reports
 / 0 failures / 231 same / 4 typeflow_more_precise`，
+`tests/integration/test_scope_overloader_integration.py` 为 `64 files / 112
+reports / 0 failures / 112 same`，
 `tests/integration/test_exception_integration.py` 为 `187 files / 216 reports
 / 0 failures / 215 same / 1 typeflow_more_precise`，
 `tests/integration/test_ref_model_integration.py` 为 `220 files / 337 reports
 / 0 failures / 333 same / 2 policy_difference / 2 typeflow_more_precise`。
-正在扩展中的 `tests/integration/test_vref_integration.py` 当前为 `157 files
-/ 326 reports / 4 failures / 321 same / 3 policy_difference / 1
-current_more_precise / 1 typeflow_more_precise`；已清除 soft-interface effect
+`tests/integration/test_vref_integration.py` 为 `157 files / 294 reports
+/ 0 failures / 291 same / 3 policy_difference`；已清除 soft-interface effect
 推断中的 `unknown interface`、generic soft-interface/vref method surface、
-type-object generic static slot、associated/default generic slot 和 interface
-trap-slot fallback 类失败，剩余集中在 class-default interface body 的 concrete
-parent helper、ordinary return constraint 的 concrete override field、multiple
-nominal-base method surface、以及一个 second-base ref upcast。
+type-object generic static slot、associated/default generic slot、interface
+trap/default-slot fallback、ordinary return concrete override field、multiple
+nominal-base method surface、以及 second-base ref upcast 类失败。
+`examples/` strict report gate 为 `46 files / 82 reports / 0 failures / 82
+same / 0 diagnostics / 0 lowering_issues`，覆盖 semantic HIR `resolved_func`
+下的 from-import 重载别名、局部函数、闭包、`nonlocal` 写回和
+scope-sensitive overload shadowing；`--enforce-annotations` 为
+`83 accepted / 0 violations`（all-return-site enforcement）。
+`examples/overload_model/` strict report gate 为 `16 files / 41 reports
+/ 0 failures / 41 same / 0 diagnostics / 0 lowering_issues`，仓库根目录
+`*.cy` strict report gate 为
+`2 files / 5 reports / 0 failures / 5 same / 0 diagnostics / 0 lowering_issues`；
+对应 enforcement gate 分别为 `41 accepted / 0 violations` 和
+`7 accepted / 0 violations`（all-return-site enforcement）；
+三组真实源 gate 均已通过
+`--suggest-annotations --fail-on-annotation-suggestion --all-return-sites`，
+其中 `examples/` 为 `83 unchanged`，`examples/overload_model/` 为
+`41 unchanged`，仓库根目录 `*.cy` 为 `7 unchanged`。这两组补齐了
+`test_exception_abi_audit_integration.py` 中除 examples/builtins/web examples
+外的真实 Cy source glob 在 TypeFlow report-mode 下的覆盖。
+`tests/integration/test_optimization_cli.py` 的 Python embedded corpus
+report gate 为 `56 files / 188 reports / 0 failures / 187 same
+/ 1 typeflow_more_precise`；`--suggest-annotations` 将同类型结果归为
+`unchanged`，TypeFlow-more-precise 结果归为自动写回候选。
+该 gate 覆盖优化 CLI 正向语料中的声明型数值 primitive 转换、局部/跨文件
+companion materialization 和 TypeFlow 与现有优化推断的策略差异定位。
+`builtins/` strict report gate 为 `3 files / 1 report / 0 failures / 1 same
+/ 0 diagnostics / 0 lowering_issues`，
+`web/examples/` strict report gate 为 `33 files / 53 reports / 0 failures
+/ 53 same / 0 diagnostics / 0 lowering_issues`，对应 enforcement gate
+分别为 `1 accepted / 0 violations` 和 `65 accepted / 0 violations`
+（all-return-site enforcement）；
+两者也已通过 all-return-site suggestion gate，分别为 `1 unchanged` 和
+`65 unchanged`，覆盖站点示例中的 `new` ref-like allocation、ref/cref/vref/uref
+roundtrip、异常、match、模块、泛型、协议、继承、闭包和重载解析。
+最新增量还覆盖 `--python-test-corpus` directory recursion、single-flag
+multi-path corpus arguments、`--offset`/`--limit` stable corpus chunking、
+non-`.cy` tempfile write filtering、directory path-var companion
+materialization、以及 `tests/integration` 目录级 embedded corpus 全量 stable
+chunk gates：
+`offset 0 / limit 100` 为 `100 files / 116 reports / 0 failures / 116 same`，
+`offset 100 / limit 100` 为 `100 files / 115 reports / 0 failures / 115 same`，
+`offset 200 / limit 100` 为 `100 files / 112 reports / 0 failures /
+111 same / 1 typeflow_more_precise`，
+`offset 300 / limit 100` 为 `100 files / 164 reports / 0 failures /
+164 same / 0 diagnostics / 0 lowering_issues`，
+`offset 400 / limit 100` 为 `100 files / 212 reports / 0 failures /
+207 same / 5 typeflow_more_precise / 0 diagnostics /
+0 lowering_issues`，
+`offset 500 / limit 100` 为 `100 files / 157 reports / 0 failures /
+157 same / 0 diagnostics /
+0 lowering_issues`，
+`offset 600 / limit 100` 为 `100 files / 155 reports / 0 failures /
+154 same / 1 typeflow_more_precise / 0 diagnostics / 0 lowering_issues`，
+`offset 700 / limit 100` 为 `100 files / 162 reports / 0 failures /
+162 same / 0 diagnostics / 0 lowering_issues`，
+`offset 800 / limit 100` 为 `100 files / 151 reports / 0 failures /
+151 same / 0 diagnostics / 0 lowering_issues`，
+`offset 900 / limit 100` 为 `100 files / 112 reports / 0 failures /
+108 same / 4 typeflow_more_precise / 0 diagnostics / 0 lowering_issues`，
+`offset 1000 / limit 100` 为 `100 files / 117 reports / 0 failures /
+116 same / 1 typeflow_more_precise / 0 diagnostics / 0 lowering_issues`，
+`offset 1100 / limit 100` 为 `100 files / 182 reports / 0 failures /
+181 same / 1 typeflow_more_precise / 0 diagnostics / 0 lowering_issues`，
+`offset 1200 / limit 100` 为尾部 `74 files / 135 reports / 0 failures /
+135 same / 0 diagnostics / 0 lowering_issues`。同时继续覆盖 tempfile/path-load Python corpus extraction
+with companion-file materialization、`time.time()` 运行时 intrinsic summary、函数内 `__name__`
+模块元数据读取、注解-only module global 的零初始化抽象状态、dotted submodule
+from-import sidecar call lookup、子类同名 overload 不适配时回退到基类方法候选、
+Cy HIR `HirNewExpr.resolved_type` 为 `ref[T]`/`cref[T]`/`vref[T]` 时的
+rvalue reference 适配、fixed-size array parameter slot facts、`isinstance`
+over stable indexed array/list slots、bool literal match exhaustiveness、
+literal `None` match residual removal、Cy runtime `slice` field defaults、静态
+zero-step slice 值应用到序列索引读写时的诊断、extended slice assignment
+长度检查保留到 runtime 时的静态 facts 清除、
+parameter-lifetime ref returns、primitive `cref` deref lifetime erasure、以及
+report/summary 边界下参数引用经 `uref`
+擦除再 unsafe 恢复后的写入效果传播。反射/收窄方面，普通函数调用形式
+`type(x)`、`isinstance(x, TypeLiteral(...))`、`issubclass(TypeA, TypeB)`、`callable(x)` 和 `hasattr(x, "name")`
+现在复用专用 `TypeOf`/`IsInstance`/`HasAttr` 抽象语义：`type(x)`
+保留 ref/cref/vref 表面和已知 vref 运行时目标，`isinstance(...)`
+要求静态 type object 并参与条件分支 narrowing；专用 `IsInstance`
+表达式同样复用该判定并在 class/interface/ref/vref 目标可判定时折叠 bool 常量；
+专用 `TypeIs` 表达式按 exact type 语义、ref/cref 注解表面和已知 vref
+runtime target 折叠 true/false/unknown，`issubclass(...)`
+要求静态 type object 并折叠 class inheritance、interface inheritance
+和 class implements interface 关系，`callable(...)` 静态折叠 callable
+storage、lambda/local function、type object 和普通值的 bool 结果，`hasattr(...)`
+要求静态字符串属性名并参与类/interface/内置表面过滤，且 primitive operator
+dunder method surface 与显式 primitive method-call 推断保持一致。内置 primitive 构造方面，
+直接 `NoneType()` 和 `type[NoneType]` 调用会折叠为静态 `None`，`type[int*]` /
+`type[float*]` / `type[bool]` / `type[str]` 变量调用会复用对应直接构造器实参语义，
+不会把带实参的 type-object 调用误当成零值构造；`type[A | B]`
+声明存储会保留实际 `type[A]`/`type[B]` 构造器 witness 并在调用时分派；
+imported interface type-object target 直接构造会枚举 actual class 并保留
+module-qualified result identity；imported interface type-object static
+dispatch 的 actual static method 返回值也保留 module-qualified class identity；
+`bool(...)` 复用 numeric primitive coercion 和 class `__bool__` truthiness
+surface，并继续对非平凡 numeric-to-bool 常量转换保持 unknown。内置数值函数方面，
+`round(...)` 现在支持一元和二元形式：一元返回 `int64`，二元对浮点保留
+float 宽度、对整型返回 `int64`，并只在静态安全时折叠常量；`//` 与 `%`
+的静态常量折叠遵循 Cy runtime 的 trunc-div/rem 语义而非 Python floor/mod
+语义，`divmod(...)` 复用同一推断并返回带静态事实的 tuple，不会绕过当前
+`%` 类型表面；显式 primitive operator dunder method calls（如
+`__add__`、`__div__`、`__truncdiv__`、`__rdiv__`、`__rtruncdiv__`、
+`__pow__`、`__rpow__`、`__lt__`、`__neg__`、`__invert__`）复用同一
+operator inference，并按 Cy grounding 名称拒绝 Python 风格的
+`__truediv__` / `__floordiv__` / `__rtruediv__` 别名；bool unary surface 也与 grounding
+对齐，支持 `+bool` / `~bool` 但拒绝 `-bool` 和 `bool.__neg__()`；
+bool modulo 没有 Cy primitive grounding，因此 `bool % ...`、`... % bool`
+和 `bool.__mod__(...)` 均被拒绝；非 bool integer modulo 也按 Cy 语义只允许
+signed/signed 或 unsigned/unsigned 组合，mixed signed/unsigned 会被拒绝。
+内置调用表面方面，`print(...)` 会对每个参数执行
+`str(...)`/`__str__` 可打印性检查并返回 `NoneType`，作为表达式语句时不会把参数
+误标为逃逸到外部调用；`alloc(T, count)` 要求静态 type object 与 `int64`
+count，并返回带 allocation-site/generation region identity 的 `ref[T]`；
+同一 alloc site 在释放后再次执行会得到 fresh generation，旧 alias 仍保留旧
+region identity；循环固定点超过 widening 阈值时，allocation generation 会折叠为
+稳定 widened generation，避免抽象模拟中 generation 无界增长；`dealloc(ptr)`
+接受 `ref`/`uref` 并返回 `NoneType`，对来自 `alloc` 的同 region aliases
+施加 deleted effect，并在 `TypeEnv` 中保存 definite/maybe deleted region
+sets，所以 tuple/list/dict/field 等静态事实中再次读出 definitely-deleted
+region ref 时会触发 use-after-free 诊断；只有部分路径释放的 region 会保留
+为 maybe-deleted fact，返回包含该 ref 的值会进入 lowering-readiness issue；
+可见函数体中封装的 `dealloc(param)` 会作为 summary 参数 region deletion
+回传到调用点，declared/external function effects 与 callable storage
+`effects[deletes=...]` 也能表达同一 region deletion；
+裸借用 ref 仍不被误标为堆 ownership。
+迭代表面方面，`zip(...)` 现在返回
+`iter[tuple[...]]`，对静态可知输入保留 shortest-length 和 tuple entry facts，
+任一输入静态为空时即使其他输入动态也会折叠为空 zip，可驱动
+`len(zip(...))`、空循环剪枝、tuple-target 分布以及返回静态 zip 迭代器时的
+local-ref lifetime 诊断；`enumerate(...)` 支持可选 `start`，静态 start 会折叠
+index 常量，动态 start 保留 iterator 长度和 item facts 但把 index 标为 unknown；
+`map(...)` 支持 callable/lambda over one or more iterables，按 shortest-length
+生成 iterator item 类型和静态 entries，并在静态 item 调用中保留标量参数常量；
+`filter(...)` 支持 callable/lambda 或 `None` 谓词，检查 bool 结果并在谓词静态时
+保留过滤后的 entries；
+`next(...)` 可读取 iterator / iterator protocol 的 item
+类型，静态 iterator 首元素和空 iterator default 会折叠为常量；一参
+`next(...)` 参与 StopIteration CFG split，静态空 iterator 会剪掉普通路径并走
+handler 或 loop-break 边；set literal
+和 `set(...)` constructor 会按已知常量元素归一化重复项，`list(...)` / `set(...)` 可从 iterable 构造同质容器并保留
+静态 entries，`dict(...)` 可从 existing dict、`dict.items()` view 和 key/value
+pair iterable 构造并保留静态 key/value facts；重复静态 dict key 会归一化为
+live key/value entries 并使用最后写入值，`dict.fromkeys(...)` 可从
+iterable 构造 key/value facts 并保留显式 value 的 lifetime，`tuple(...)` 支持空构造和静态定长
+iterable 构造，动态长度路径继续保守拒绝；固定 tuple 的 `index(...)` / `count(...)`
+会复用静态 sequence facts、支持 `index` 可选 start/end 边界，并在目标与边界静态时折叠结果。
+静态 list/tuple/set/dict、`dict.keys()` 和 `dict.items()` equality/inequality
+会复用静态 entries 折叠 bool；tuple 字典序比较可在静态前缀已经决定大小时
+折叠结果，含动态未知决定点时保持 unknown。
+class 用作 dict key 或 set element 时必须提供 `__hash__(self) -> int64`
+与 `__eq__(self, other: cref[SameClass]) -> bool`；definition-level
+function/module/class/interface annotations、declared storage/check-mode、
+literal、constructor、subscript read/write/ref、membership/`contains` 和容器
+built-in method 边界都会拒绝 runtime callable key/element。`hash(...)` 复用
+同一 hashability contract，返回 `int64`，并对 class 值通过 `__hash__`
+summary 保留可静态确定的返回事实。
+`range.index(...)` / `range.count(...)` 支持一元 int64 参数检查，静态 range bounds
+下用数学 membership/index 关系折叠结果，动态 bounds 或缺失目标的 `index` 保持 unknown。
+字符串/Unicode scalar 表面方面，`ord(...)` / `chr(...)`
+现在会检查 `str`/`int64` 参数并返回 `int64`/`str`，对静态合法单 scalar 输入折叠常量，
+对长度不为 1、surrogate 或越界等静态非法 scalar 输入报告编译期诊断，动态运行期校验场景保持 unknown；`str.find`/`rfind`/
+`index`/`rindex`/`count` 和 `startswith`/`endswith` 支持可选 start/end
+边界并在静态参数下折叠常量，`str.replace` 支持可选 count，`strip`/`lstrip`/
+`rstrip` 与 `removeprefix`/`removesuffix` 也有类型检查和静态折叠；`lower`/`upper`/
+`casefold`/`capitalize`/`title`/`swapcase` 会保留 `str` 类型并在静态 receiver
+下折叠结果；`center`/`ljust`/`rjust` 支持宽度检查、静态 fill 字符长度诊断和静态折叠，`zfill` 支持宽度检查和静态折叠；`str.split`/`rsplit`
+支持可选 maxsplit、静态空 separator 诊断和静态 list facts，`splitlines` 支持可选 keepends，
+`partition`/`rpartition` 支持静态空 separator 诊断并返回固定
+`tuple[str, str, str]`；`isascii`/`isalnum`/`isalpha`/`isdecimal`/`isdigit`/
+`isnumeric`/`isspace`/`islower`/`isupper` 等字符串谓词会在 receiver 静态时折叠为
+bool 常量。独立类型身份方面，`ilist[T]`
+现在不再塌缩为 `list[T]`：TypeFlow parser、Cy HIR adapter、differential
+reporting、函数 summary 参数 check/coercion、只读索引/迭代/len/membership
+和 `contains`/`index`/`count` 方法表面均保留 `ilist` 语义；`ilist.copy()`
+返回 fresh `list[T]` 并保留静态元素 facts，同时仍拒绝
+`append`/`extend`/`insert` 等 list mutation 方法。`optional[...]` 也在独立
+type parser 中规范化为 `variant[..., NoneType]`，多参数 optional、嵌套
+`variant`/`optional`/`A | B` 会按源码首次出现顺序展开和去重；抽象
+`TypeSet` 推断报告仍保持稳定排序，避免 worklist 顺序影响 diagnostics。
+函数调用/summary 方面，TypeFlow 现在保留 Cy semantic HIR 参数上的
+`is_args` / `is_kwargs` 标记；`*args: T` 在函数体内绑定为固定 arity
+`tuple[...]` 参数，`**kwargs: T` 绑定为 string-key `dict[...]` facts，调用点
+的静态 tuple/list-like `*args`、显式实参与关键字会按签名规整后进入 ordinary function、method、
+constructor 和 callable/lambda summary cache、泛型绑定、类型检查和函数体
+静态 index/len 分析；直接 string-key `dict` 字面量 `**kwargs` 还会保留每个
+keyword 对应的 value 表达式，使 `cref[T]` 参数在 function、method、constructor、
+placement-new initializer 和 callable invoke 中仍能从内部 lvalue 自动绑定，空
+`**kwargs: T` 也会保持声明 value type。summary
+边界默认擦除普通参数的 value-level 常量，避免递归/跨模块 summary 按运行值展开；
+但 `variant[...]` / union constraint 参数会保留可静态安全判定的标量 literal，
+使构造器写字段、selected tag 和后续 field/ref 读取能继续携带具体常量事实。
+泛型函数
+specialization 现在也会替换函数体 IR 中的类型注解、type object、new/variant
+目标等字段，避免 `ref[T]`、`type[T]` 或局部声明在单态化后仍保留未解析泛型名；
+函数体中的 `T(args...)` 也会通过泛型 type-object binding 复用对应 concrete
+primitive/`str` 构造器实参语义。
+身份比较方面，`is` / `is not` 现在作为非 overload 的身份操作符建模：
+对 `NoneType`、静态 type object 和已知 ref-like target 可折叠 bool 常量，
+对无法证明身份的 class/object value 保留动态 `bool` 结果。
+声明型 primitive 数值转换现在覆盖 storage/参数/返回/callable 调用边界：
+`int*`/`uint*`/`float*` 之间在显式声明上下文中按目标 primitive 建模，
+非平凡转换的常量值保持 unknown，避免把编译期类型模拟误写成运行期执行。
+显式 `VariantCons(..., selected_index=...)` 也使用规范化后的 source-order
+tag 序，避免嵌套 optional/variant 影响 selected member 映射。
+闭包 lowering-readiness 现在区分普通 by-value capture 与携带本地 ref 目标的
+capture：返回或逃逸闭包捕获普通 primitive/owned value 不再被误判，只有捕获值自身携带
+local-ref target 时才继续报告生命周期问题。`isinstance`/type-case match
+也会把 storage `variant[...]` 的成员展开参与 narrowing/exhaustiveness，
+避免把 `variant[int64, str]` 作为单个残余成员导致虚假的 non-exhaustive
+diagnostic。report CLI 现在还能输出并门禁 TypeFlow diagnostics 与
+lowering-readiness issues：`--include-typeflow-diagnostics`、
+`--include-lowering-issues`、`--fail-on-typeflow-diagnostic` 和
+`--fail-on-lowering-issue` 已用于真实源码 gate。
+selected enforcement-mode 的独立审计入口也已落地：`SemanticHIREnforcementPlan`
+把 annotation suggestions 提升为 accepted / pending_write / manual_review /
+blocked 等决策，`--enforce-annotations` 可在不修改 HIR 的前提下把 selected
+return `resolved_type` 当作 TypeFlow-authoritative 节点门禁，遇到 pending
+write 或人工 review 即失败。
 
 本文仍作为完整版本的路线图使用：已完成的部分记录实现证据，未完成的部分继续约束后续接入 Cy、扩大语料门禁、补齐未来 grammar surface 和 lowering-readiness 验证。
 
@@ -160,6 +389,32 @@ repeat until header environment stable or widened
 
 这里的 repeat 是固定点迭代，不是运行时循环执行。递归函数和跨模块调用也使用同一模型：summary 先从 bottom / declared boundary 开始，调用点依赖 summary；summary 变化时只唤醒受影响的调用点或导入方。
 
+当前实现已把这条增量语义拆成两层：`TypeFlowEngine` 内部使用 CFG
+worklist，只在 block input/out 变化时传播；`typeflow.incremental` 提供
+`TypeFlowIncrementalSession`，在模块级维护 import reverse graph、module
+revision、dirty set 和 `ModuleSummary` cache。模块更新会标记该模块及其
+transitive import dependents dirty；下一次分析目标模块时只消费目标 import
+closure 中的 dirty modules，无关 dirty module 会保持待处理。聚焦测试覆盖
+clean summary 复用、`TypeFlowEngine.seed_module_summary(...)` 对 solved
+function summary 的真实复用、imported module 更新后 importer 重算、以及无关模块不被误重算。
+semantic-HIR report-mode batch 现在会为同一组 report modules 复用
+`TypeFlowIncrementalSession`；Cy HIR adapter 会过滤 entry module 中
+`_imported_dependency` synthetic function aliases，并把这类 call 解析为
+`origin_module.source_name`，避免旧 entry alias 遮蔽已更新的 imported module
+summary。聚焦 semantic-HIR 测试覆盖同一 session 中 imported module 从
+`int64` 返回更新为 `str` 后，旧 importer HIR 重新分析得到新的 TypeFlow 返回类型。
+Cy compiler-entry return gate 现在也会显式为同一组 semantic report modules
+创建并传入 `TypeFlowIncrementalSession`，使 `compile_file(...,
+typeflow_return_gate="audit|enforce|apply")` 的审计/执行路径与 report-mode
+复用同一增量 summary 机制；bridge 聚焦测试用 mock session factory 验证
+compiler-entry gate 确实建立该 session。
+TypeFlow CFG/worklist 结果还会记录每个 TypeFlow `Return` 语句自己的
+`return_site_values`，semantic-HIR report-mode 在比较 selected return
+expression 时会按 HIR/TypeFlow return 语句顺序映射到对应 return site，
+不再只能使用函数整体 joined return type；聚焦测试覆盖多 return 函数中
+最后一个 return expression 当前为 declared variant、TypeFlow site 精化为
+具体 `str` 的场景。
+
 ## 2. 完整性的定义
 
 所谓“完整验证的算法”不表示覆盖未来所有语言扩展，而是满足以下标准：
@@ -192,6 +447,10 @@ repeat until header environment stable or widened
 - Cy semantic-HIR synthetic call-unpack temporaries are restored to static
   `*args` facts in the adapter, so hidden `__cy_unpack_tmp_*` values are
   materialized once for report-mode inference.
+- Report-mode Python corpus extraction now handles common tempfile/path-load
+  integration tests (`open(path).write(source)` followed by `compile_file` or
+  `load_semantic_hir`) and materializes same-temporary-directory companion
+  files, including dotted submodule paths such as `utils/string_utils.cy`.
 - Runtime callable fallback from Cy HIR generic-call nodes is adapted as
   `Invoke`, including callable values read from indexed containers.
 - Captured semantic-HIR synthetic lambdas/local functions are analyzed through
@@ -215,7 +474,19 @@ repeat until header environment stable or widened
 - Generic class constructors and methods substitute receiver type arguments,
   including semantic-HIR expanded default type arguments such as
   `Pair__int64_int64`, and storage-variant container index assignment checks
-  declared storage rather than only the current element fact.
+  declared storage rather than only the current element fact; dynamic
+  list/dict index reads fall back to declared storage when no static key/index
+  fact is decisive; dynamic `list.pop`, list search/remove checks,
+  `dict.popitem`, `dict.remove`, and dict view item/value types now use
+  declared storage on non-static paths; list/dict/set copy, list/set/dict
+  constructor results, and list/ilist slice results also carry declared
+  storage forward for later mutation checks.
+- Dict key and set element hashability is checked at definition-level
+  function/module/class/interface annotations, declared storage / check-mode,
+  literal, constructor, subscript read/write/ref, membership / `contains`, and
+  built-in method boundaries: runtime callable values are rejected, and class
+  values require `__hash__(self) -> int64` plus
+  `__eq__(self, other: cref[SameClass]) -> bool`.
 - Condition refinement handles `not` inversion and soft-interface
   `isinstance` targets, and explicit callable storage check-mode can pin duck
   lambda/function parameters by solving the captured callable summary against
@@ -230,16 +501,30 @@ repeat until header environment stable or widened
   surface recovery, no-return `never` differential reporting, and operator
   overload calls with `cref` parameters on exception paths.
 - module summary、import alias、type alias、cross-module function/class/interface visibility。
+- module runtime metadata such as `__name__` is modeled as initialized string
+  state for report-mode/top-level entry analysis.
 - ref/cref/vref/uref、alias mutation、borrow/escape/consume、lowering-readiness lifetime validation。
 - Cy semantic-HIR adapter 与 report-mode differential tooling。
+- `tools/typeflow_gate.py` 将核心单测、真实源码 report/suggestion/enforcement
+  gates、`test_optimization_cli.py` embedded corpus gate、以及
+  `tests/integration` focused per-file corpus gates、目录级 stable chunks、all-return-site enforcement
+  稳定块和 annotation-apply validation 候选块固化为可复用的接入前门禁入口，
+  并提供 `smoke`、`smoke-plus`、`source`、`integration`、
+  `integration-corpus`、`integration-enforce`、`integration-apply`、`ci` preset。
+- `.github/workflows/typeflow.yml` 将 `smoke-plus` preset 接入 push/pull-request
+  常规检查，并支持手动触发 `smoke`、`source`、`integration`、`integration-corpus`、
+  `integration-enforce`、`integration-apply` 和完整 `ci` preset。
 
 缺口：
 
-- 还需要把 report-mode 门禁扩展到更多 Cy integration corpus，并逐步迁移到选定 enforcement-mode 接入点。
-- `tests/integration/test_vref_integration.py` 仍有 4 个 report-mode failure，
-  是当前主干剩余工作的主要集中面。
+- 还需要根据运行时长和稳定性继续扩大常规 CI 默认 preset，并在已落地的第一批
+  `integration-enforce` 接入点基础上逐步扩大 enforcement-mode 覆盖。
+- 还需要继续区分并处理接入前 residual：TypeFlow policy difference、未来新增 HIR surface、以及迁移到生产入口时暴露出的 Cy semantic-HIR parity gap。
+- `tests/integration` 目录级 embedded corpus 当前以 `--offset`/`--limit`
+  stable chunks 完成验证；per-file worker timeout 已强化为
+  terminate 后仍存活则 kill，但无 offset 的一次性全量汇总仍比 chunk gate
+  更慢，接入前常规门禁仍建议使用 stable chunks。
 - 还需要补齐未来 HIR expression forms、更多 Cy built-in/operator surface、allocator region effects、path-sensitive lifetime/region 关系。
-- 还需要处理当前 Cy semantic-HIR loader 对正向 ref/uref raw-buffer generic 语料的 `cref` lvalue 拒绝；该失败发生在 TypeFlow 之前。
 - 高阶泛型约束求解、完整 vtable slot ABI、destructor/allocator lowering 仍属于后续 Cy 接入或 compiler-layer 工作。
 
 ## 4. 语法覆盖矩阵
@@ -1177,6 +1462,10 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
 - CFG snapshot tests。
 - structured analyzer 与 CFG analyzer 对小程序结果一致。
 
+当前状态：已完成主干。独立 CFG builder、block transfer、edge
+refinement、loop header 固定点/widening、abrupt edges 已覆盖在核心单测和
+fixture 中。
+
 ### Phase 4：函数 summary 与递归
 
 实现：
@@ -1193,6 +1482,10 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
 - mutual recursion。
 - recursive variant returns。
 - closure capture mutation。
+
+当前状态：已完成主干。函数 summary、递归 placeholder、直接/互递归固定点、
+lambda/local-function capture 和调用点 materialization 已覆盖；更高阶的泛型
+constraint solving 仍属于后续精化。
 
 ### Phase 5：calls/classes/generics
 
@@ -1211,6 +1504,11 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
 - generic inference conflict。
 - class method on variant。
 - field access on TypeSet。
+
+当前状态：已完成主干。函数/方法调用、类字段/方法 summary、基础 overload、
+operator overload、first-order generics、variant member-wise dispatch 已落地；
+完整 Cy overload parity、高阶泛型约束和完整 built-in/operator surface 仍在
+扩展范围内。
 
 ### Phase 6：module graph
 
@@ -1243,6 +1541,71 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
 - read-only analysis on existing Cy integration tests。
 - no mutation to HIR in report mode。
 
+当前状态：部分完成且已可作为 report-mode gate 使用。核心 HIR 表达式、语句、
+函数、类、协议、import、module global、semantic sidecar metadata 和多批
+integration corpus 已覆盖；TypeFlow result 到 HIR annotation 的独立
+suggestion/apply helper 已实现，可在不默认 mutation 的前提下审计
+`resolved_type` 写回候选；selected enforcement decision/plan 入口已实现，
+能把 selected return `resolved_type` 节点作为 TypeFlow-authoritative
+门禁审计，并且 apply helper 只会写入 `pending_write` / TypeFlow-more-precise
+决策，`accepted`、`current_more_precise`、`manual_review` 和 `blocked`
+均保持不 mutation。`typeflow/cy_bridge.py` 进一步提供默认关闭的
+Cy compiler-entry return gate，`cyc.compiler.compile_file(...,
+typeflow_return_gate="off|audit|enforce|apply")` 和 `python -m cyc.main
+run|ir|build --typeflow-return-gate off|audit|enforce|apply ...` 可在不替换现有
+`TypeInferrer` 的情况下对 selected semantic-HIR return annotations 做审计或
+强制门禁；未显式传参时也可通过 `CY_TYPEFLOW_RETURN_GATE=off|audit|enforce|apply`
+统一设置进程级 opt-in 默认值，显式 `off` 仍会覆盖环境变量；CLI 路径会把该 gate 继续传给显式 `--dependency-source` 和
+`--dependency-source-imports` 发现的依赖源码编译；`cyc.support.compile_to_exe(...)`
+也可在内部编译 main IR 时透传同一 `typeflow_return_gate`。
+`apply` 模式还会在 semantic HIR `NameResolver` 之后、当前 `TypeInferrer`
+之前运行受限的 TypeFlow return bootstrap：仅当函数缺少显式 `return_type`
+且 TypeFlow 能推出可转换的具体返回 storage type 时，才把
+`HirFunction.return_type` 写入 HIR，再交回现有 TypeInferrer、canonicalize、
+MIR lowering 和后置 return gate 验证。这使多分支返回不同具体类型的未标注
+函数可在显式 apply 模式下先被推断为 `variant[...]`，并且 import 递归加载会
+沿用同一 opt-in 行为；该 bootstrap 还覆盖未标注函数调用另一个未标注函数的
+返回传播、类方法缺失 return annotation 的推断，以及直接递归/互递归函数在
+summary 固定点下的 missing return 推断；HIR loader 会在 bootstrap 前给
+入口模块建立包含 transitive imported modules 的 TypeFlow report-module set，
+因此 from-import 和 namespace import 调用 imported missing-return 函数时，
+入口函数也能在 TypeFlow bootstrap 阶段直接推断返回类型。直接
+`load_semantic_hir(..., typeflow_return_bootstrap=True)` 仍可宽松记录 failed
+decision 供调试；`compile_file(..., typeflow_return_gate="apply")` 则启用严格
+bootstrap，若 TypeFlow bootstrap 产生 failed decision 会在进入当前
+TypeInferrer 前失败，避免显式 apply 路径被旧推断结果掩盖。默认、`audit` 和
+`enforce` 模式不启用该 pre-inference mutation。
+同一 bootstrap 现在还会对函数体内已有 initializer、无显式 annotation
+的 local variable 做受限 storage 推断；扫描路径包括嵌套
+`if`/`elif`/`else`、loop、match 和 try block 中的局部声明，并已固化为
+编译级 apply 回归的稳定接入面。当 TypeFlow 固定点结果给出有限
+`variant[...]` storage 时，`apply` 模式会先写入
+`HirVarDecl.type_annotation`，再交给当前 TypeInferrer 完成 variant boxing
+和既有检查。这覆盖 `x = 1; if flag: x = "done"`、`while` body、`for`
+body、`match` case body、`match` 跨 case 首次声明后的 joined read、以及带可见
+`raise` 边的 `try/except` body 中的局部重赋值，也覆盖 `try` 中先出现可见
+raise edge、后声明 local、再由 `except` 分支写入同名 local 的 joined storage
+场景；local variant bootstrap 独立于 return bootstrap 运行，因此显式 `-> None`
+或 bare-return/no-value-return 函数也能获得局部 storage annotation。
+当可见 raise edge 出现在 try body 的 joined local 声明之前时，`try` 的 joined
+local predecl 会被 HIR flow 和 MIR lowering 消费，避免 TypeFlow apply 写入后在
+异常 lowering 阶段缺少 joined local address；没有可见 raise 的 `try/except`
+不会为不可达 handler 强行预声明 storage，这一策略差异已有回归测试证明：
+TypeFlow 只写入普通 `int64` 返回 bootstrap，不写 local variant，显式 apply
+仍保持旧 TypeInferrer 的分支检查失败。该场景的生产接入策略仍需语言层决定：
+是迁移旧检查到 TypeFlow 的异常可达性模型，还是在 Cy 语义中把 handler
+按更保守的 may-reach 规则纳入 storage 推断。
+该桥接层还提供受限的 `cy_hir_type_from_typeflow_type(...)` 与
+`apply_cy_typeflow_return_gate_writes(...)`，可把 `pending_write`
+决策显式写回为真实 Cy HIR type node，并对 `unknown`/`never` 等不适合写回
+的 TypeFlow 类型不生成写回候选；compiler/CLI `apply` 模式会在 MIR lowering 前
+只应用 `pending_write`，并在写回后重新审计同一 semantic-HIR module set，
+返回收敛后的 enforcement plan；若重新审计仍出现不可 apply 的 violation，
+或 pending writes 超过固定迭代上限，则保守失败。遇到 analysis failure、
+`current_more_precise`、`manual_review` 或 `blocked` 仍会失败。未来 HIR expression forms、richer runtime
+sidecar metadata、更大范围默认编译 mutation 策略、以及用 TypeFlow 替换 Cy 当前
+推断路径仍未完成。
+
 ### Phase 8：Differential and migration
 
 实现：
@@ -1252,18 +1615,101 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
   `resolved_type` 和 TypeFlow return result。
 - executable report gate：已支持目录/路径列表批量、per-file timeout、
   bug/failure 退出码、`--allow-load-failure` 白名单、以及
-  `--python-test-corpus` 从 Python integration 测试抽取正向嵌入 Cy
-  语料，用于把当前 Cy 语义加载器已知拒绝的样例、integration 正向语料、
-  和 TypeFlow 推断缺口区分开。
-- config gate。
-- progressively route selected inference tasks through TypeFlow。
+  `--python-test-corpus` 从 Python integration 测试文件或目录递归抽取正向
+  嵌入 Cy 语料；该参数可重复，也可在单个 flag 后接多个路径，且只把
+  可还原为 `.cy` 的 tempfile writes 纳入 path-load corpus，用于把当前
+  Cy 语义加载器已知拒绝的样例、integration 正向语料、
+  和 TypeFlow 推断缺口区分开；大批次可使用 `--summary-only` 输出总计、
+  非 same entries 和 failure 摘要，避免 CI/人工门禁被完整 per-file JSON
+  淹没；`--suggest-annotations` 可在 JSON/report summary 中输出
+  TypeFlow-to-HIR `resolved_type` 写回建议和 action 计数，默认只审计不
+  mutation；`--fail-on-annotation-suggestion` 可在存在非 `unchanged`
+  写回建议时让门禁失败；`--enforce-annotations` 可输出 selected
+  enforcement decisions，并在 TypeFlow-authoritative 审计下发现 pending
+  write、manual review、current-more-precise 或 blocked 决策时失败；
+  `--all-return-sites` 可把 report/suggestion/enforcement 从历史默认的 last-return
+  selection 扩展为函数内所有 resolved return expressions；
+  `--validate-annotation-apply` 可在内存 semantic HIR 上应用 pending writes
+  并重新分析，最多迭代到固定点，验证 TypeFlow-more-precise 候选写回后是否
+  收敛为 accepted。
+- config gate：`tools/typeflow_gate.py` 固化当前文档中的核心单测、真实源码
+  report/suggestion/enforcement gates、optimization CLI embedded corpus gate、
+  focused per-file integration corpus gates 和 `tests/integration` stable
+  chunk gates，支持 `--list`、`--dry-run`、
+  `--json` 结构化 run report、gate 名称选择、category 选择、preset 选择和
+  `--keep-going`。新增 `integration-enforce` preset 将 all-return-site 口径下
+  已全 accepted 的 integration chunks 固化为第一批 selected
+  TypeFlow-authoritative enforcement 接入点，覆盖 offsets `0`、`100`、
+  `200`、`300`、`500`、`700`、`800` 和 `1200`；新增 `integration-apply` preset 覆盖
+  offset `400`、`600`、`900`、`1000` 和 `1100`，它们在 all-return-site enforcement 口径下暴露
+  pending-write 精化候选，但通过 in-memory annotation apply validation 证明
+  写回后可收敛。新增 `integration-corpus` preset 固化
+  `class_assign`、`container`、`cref`、`exception`、`heap_lifecycle`、
+  `operator_overload`、`reflection`、`ref_uref`、`scope_semantics`、
+  `sequence_iterator`、`string` 和 `vref` 等 focused per-file embedded corpus，
+  并以 per-file timeout、diagnostics 和 lowering-readiness failure gate 口径通过：
+  872 files / 1179 reports / 0 failures / 0 diagnostics / 0 lowering issues /
+  1173 same / 6 TypeFlow-more-precise。`.github/workflows/typeflow.yml` 复用该 runner，在
+  push/pull-request 上默认运行 `smoke-plus` preset，并支持手动 `smoke`、
+  `source`、`integration`、`integration-corpus`、`integration-enforce`、`integration-apply` 和完整
+  `ci` preset。
+  `smoke-plus` 已作为比 `smoke` 更强的轻量接入前门禁通过实际运行，覆盖
+  optimization CLI embedded corpus 以及 `integration-chunk-0`、
+  `integration-chunk-100`、`integration-chunk-200`、`integration-chunk-300`
+  `integration-chunk-400`、`integration-chunk-500`、`integration-chunk-600`
+  `integration-chunk-700`、`integration-chunk-800`、`integration-chunk-900`、
+  `integration-chunk-1000`、`integration-chunk-1100` 和 `integration-chunk-1200`。
+- progressively route selected inference tasks through TypeFlow：已开始。第一条
+  真实消费路径是 `apply` 模式下的 missing function return type bootstrap，
+  它在当前 `TypeInferrer` 之前用 TypeFlow 给无显式返回类型的函数补
+  `HirFunction.return_type`，典型多分支返回会落为 `variant[...]`，随后仍由
+  现有 Cy TypeInferrer 和 lowering 验证；同一路径也开始接管受限 local
+  variant storage bootstrap，当前已用 `if`、`while`、`for`、`match`、
+  `try/except` 和 no-value-return 函数固化默认失败、显式 apply 成功的
+  回归测试。
 
 测试：
 
-- full existing source batches in report mode：`examples/` 和
-  `tests/integration/test_tuple_integration.py` 嵌入正向语料已可用 strict
-  report gate 验证；剩余 integration corpus 仍需接入。
-- selected semantics in enforcement mode。
+- full existing source batches in report mode：`examples/`、真实 Cy source
+  globs、以及 `tests/integration` 目录级嵌入正向语料 stable chunks 均已
+  strict/report gate 验证；这些命令已由 `tools/typeflow_gate.py` 固化，
+  并已有常规 CI smoke 入口和手动完整 CI 入口。
+- selected semantics in enforcement mode：真实 source enforcement gates 已在
+  all-return-site 口径下全 accepted（examples `83`、overload_model `41`、
+  builtins `1`、web/examples `65`、root `.cy` `7`）；`integration-enforce`
+  preset 也已在 all-return-site 口径下通过，offset `0`/`100`/`200`/
+  `300`/`500`/`700`/`800`/`1200` 分别 accepted
+  `139`/`121`/`139`/`213`/`166`/`180`/`203`/`158`，均为 0 violations；
+  offset `200` 包含一个 TypeFlow `never` 精化事实，但当前 Cy HIR 不写回
+  bottom type annotation，因此该 return-site 保持现有 annotation 并计为 accepted；
+  offset `400`、`600`、`900`、`1000` 和 `1100` 分别暴露
+  `6`/`1`/`4`/`2`/`1` 个
+  pending_write，并已由 `integration-apply` preset 验证：应用后分别
+  accepted `249`/`167`/`172`/`157`/`193`，after violations 均为 0。
+- selected pre-inference routing：`apply` 模式已覆盖无显式 return annotation
+  的多分支 variant 返回 bootstrap；默认编译仍保持旧失败行为，显式
+  `typeflow_return_gate="apply"` 可在入口文件和 imported modules 上先写入
+  TypeFlow 推断的 `HirFunction.return_type`，再通过现有 TypeInferrer 与
+  MIR lowering；local variant bootstrap 已覆盖 explicit-return、
+  missing-return、no-value-return、nested branch、`while` body、`for` body、
+  `match` case body、`match` cross-case joined read 和 `try/except` body 场景。
+
+当前状态：report-mode differential 主干已完成并可严格门禁多个 corpus；
+selected enforcement-mode 的独立审计层已开始，并已固化第一批 integration
+接入门禁；Cy compiler-entry 和 CLI 已有默认关闭的 `typeflow_return_gate`
+/ `--typeflow-return-gate` 审计/强制/显式写回入口，并在 `audit`/`enforce`
+模式下保持不修改 HIR，在 `apply` 模式下只写入 `pending_write`；该 gate
+会在写回后重新审计并返回最终收敛 plan；该 gate
+已覆盖入口文件、同次 semantic load 的 imported modules、显式 dependency
+source 和 import discovery dependency source 的编译调用，并可通过
+`cyc.support.compile_to_exe(...)` 的复用 helper 路径传递；也支持
+`CY_TYPEFLOW_RETURN_GATE` 作为不改调用点的 opt-in 默认接入入口；compiler-entry gate
+会启用 all-return-site report 覆盖，能对多 return 函数内每个 resolved
+return expression 分别审计/强制/写回；默认编译写回和 `TypeInferrer`
+全面替换仍未接入，但 `apply` 模式已经有 pre-TypeInferrer selected inference
+routing：missing return type bootstrap 以及 local variant annotation
+bootstrap（含嵌套 branch、`while`、`for`、`match` 和 `try/except` 控制流中的
+initialized local declarations；无可见 raise 的异常可达性差异仍待收敛）。
 
 ## 18. 风险与决策点
 
@@ -1295,13 +1741,22 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
 
 ## 19. 近期下一步
 
-建议下一步直接进入 Phase 1 和 Phase 2：
+建议下一步进入接入前收敛阶段：
 
-1. 把当前 string type 改成 `TypeKey`。
-2. 加 `Policy`，把隐式 variant 作为配置。
-3. 加 `Diagnostic`/`Origin`。
-4. 扩展 model 支持 `Elif`、`Break`、`Continue`、`For`、`Match`、`Raise`、`TryFinally`。
-5. 把 block result 改成能携带 normal/break/continue/return/raise。
-6. 为嵌套 if/loop/try 写 stress tests。
+1. 根据 CI 运行时长逐步把默认 preset 从 `smoke` 扩展到更大的 source/integration
+   子集，并继续把新增失败归类为 TypeFlow 缺口、policy difference、或
+   Cy semantic-HIR loader 前置失败。
+2. 补齐影响静态推断的未来 HIR expression forms 和 richer runtime sidecar
+   metadata。
+3. 在已落地的 `alloc` region identity、`dealloc` alias deletion、以及
+   definite/maybe deleted region sets 基础上继续扩展更复杂的
+   path-sensitive region/lifetime facts，避免接入后在 ref/closure 场景产生过多保守诊断。
+4. 在现有 `--enforce-annotations`、`compile_file(...,
+   typeflow_return_gate="audit|enforce|apply")` 和 CLI `--typeflow-return-gate`
+   审计入口上继续扩大第一批 Cy 生产接入点，保持默认 HIR mutation 关闭，
+   用 report-mode、compiler-entry return gate 和 enforcement decision
+   对照结果控制风险。
+5. 继续补 built-in/operator surface 和 higher-rank generic constraint solving，
+   但把 ABI/vtable/destructor/allocator lowering 留在 compiler-layer。
 
-完成这些后，算法核心才算从“演示原型”进入“可继续完整化”的状态。
+完成这些后，TypeFlow 才适合从“独立可验证主干”进入“替换 Cy 当前推断路径”的阶段。
