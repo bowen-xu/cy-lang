@@ -12,9 +12,7 @@ const declarationKeywords = new Set([
   'as',
   'class',
   'def',
-  'from',
   'global',
-  'import',
   'lambda',
   'new',
   'nonlocal',
@@ -31,7 +29,9 @@ const controlKeywords = new Set([
   'except',
   'finally',
   'for',
+  'from',
   'if',
+  'import',
   'in',
   'match',
   'pass',
@@ -93,7 +93,10 @@ const typeKeywordLiterals = uniqueSorted([
 ].filter(isWordLiteral));
 const typeKeywordSet = new Set(typeKeywordLiterals);
 
-const keywords = uniqueSorted(wordLiterals.filter((literal) => declarationKeywords.has(literal)));
+const keywords = uniqueSorted([
+  ...wordLiterals.filter((literal) => declarationKeywords.has(literal)),
+  ...declarationKeywords
+]);
 const controlKeywordLiterals = uniqueSorted(wordLiterals.filter((literal) => controlKeywords.has(literal)));
 const builtinKeywords = uniqueSorted(wordLiterals.filter((literal) => {
   return !declarationKeywords.has(literal)
