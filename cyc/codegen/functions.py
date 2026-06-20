@@ -34,15 +34,20 @@ class FunctionCodegenMixin:
                 ret_type = ll.PointerType(self._llvm_clean_callable_type(func.return_type.inner))
             elif (
                 isinstance(func.return_type, (HirRefType, HirCrefType))
-                and isinstance(getattr(func.return_type, "inner", None), HirTupleType)
                 and getattr(func, "return_ref_inner_callable_storage_abi", None) is not None
             ):
-                ret_type = ll.PointerType(self._llvm_tuple_type_for_abi(
+                inner_type = self._llvm_type_for_callable_storage_abi(
                     func.return_type.inner,
-                    callable_storage_abi=getattr(func, "return_ref_inner_callable_storage_abi", None),
-                    elem_callable_abis=getattr(func, "return_ref_inner_tuple_elem_callable_abis", None),
-                    elem_tuple_elem_callable_abis=getattr(func, "return_ref_inner_tuple_elem_tuple_elem_callable_abis", None),
-                ))
+                    getattr(func, "return_ref_inner_callable_storage_abi", None),
+                )
+                if isinstance(inner_type, ll.VoidType):
+                    inner_type = self._int8
+                ret_type = ll.PointerType(inner_type)
+            elif getattr(func, "return_callable_storage_abi", None) is not None:
+                ret_type = self._llvm_type_for_callable_storage_abi(
+                    func.return_type,
+                    getattr(func, "return_callable_storage_abi", None),
+                )
             elif (
                 isinstance(func.return_type, HirTupleType)
                 and (
@@ -86,15 +91,22 @@ class FunctionCodegenMixin:
                     param_types.append(ll.PointerType(self._llvm_clean_callable_type(param.type.inner)))
                 elif (
                     isinstance(param.type, (HirRefType, HirCrefType))
-                    and isinstance(getattr(param.type, "inner", None), HirTupleType)
                     and getattr(param, "ref_inner_callable_storage_abi", None) is not None
                 ):
-                    param_types.append(ll.PointerType(self._llvm_tuple_type_for_abi(
+                    inner_type = self._llvm_type_for_callable_storage_abi(
                         param.type.inner,
-                        callable_storage_abi=getattr(param, "ref_inner_callable_storage_abi", None),
-                        elem_callable_abis=getattr(param, "ref_inner_tuple_elem_callable_abis", None),
-                        elem_tuple_elem_callable_abis=getattr(param, "ref_inner_tuple_elem_tuple_elem_callable_abis", None),
-                    )))
+                        getattr(param, "ref_inner_callable_storage_abi", None),
+                    )
+                    if isinstance(inner_type, ll.VoidType):
+                        inner_type = self._int8
+                    param_types.append(ll.PointerType(inner_type))
+                elif getattr(param, "callable_storage_abi", None) is not None:
+                    param_types.append(
+                        self._llvm_type_for_callable_storage_abi(
+                            param.type,
+                            getattr(param, "callable_storage_abi", None),
+                        )
+                    )
                 elif self._callable_value_uses_clean_abi(param):
                     param_types.append(self._llvm_callable_type_for_abi(param.type, clean=True))
                 elif (

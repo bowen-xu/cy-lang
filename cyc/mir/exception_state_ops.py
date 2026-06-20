@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirPrimitiveType, HirUnresolvedType, HirUrefType, PrimitiveKind
+from cyc.hir.nodes import HirUnresolvedType, HirUrefType
 from cyc.mir.exception_abi import (
     EXCEPTION_OBJECT_FIELDS,
     EXCEPTION_STATE_FIELDS,
     ExceptionObjectSlots,
     ExceptionObjectValues,
-    LegacyExplicitStateSlots,
-    exception_state_value_type,
     exception_object_value_field,
     exception_object_values,
 )
@@ -19,55 +17,9 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 class ExplicitExceptionOpsMixin:
     """Shared load/store operations for explicit exception state slots."""
 
-    def _emit_explicit_exception_state_check_after_call(self) -> None:
-        if not self._exc_state or self._current_block.terminator is not None:
-            return
-
-        mf = self._current_func
-        flag_value = self._load_exception_state_flag(self._exc_state, "explicit_call_flag")
-        has_exception = mf.new_var("call_has_exception")
-        has_exception.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_NE,
-            dest=has_exception,
-            lhs=MirOperand(kind="var", value=flag_value),
-            rhs=MirOperand(kind="const", value=0),
-        ))
-
-        normal_block = mf.new_block("call_no_exception")
-        cleanup_block = mf.new_block("call_exception_cleanup")
-        self._current_block.terminator = MirInstr(
-            opcode=Opcode.BR_COND,
-            lhs=MirOperand(kind="var", value=has_exception),
-            rhs=MirOperand(kind="const", value=(cleanup_block.label, normal_block.label)),
-        )
-
-        self._current_block = cleanup_block
-        self._emit_finally_override_exception_cleanup()
-        self._emit_current_scope_cleanups_for_exception()
-        self._emit_module_global_init_rollback()
-        if self._current_block.terminator is None:
-            self._emit_exception_transfer(self._exc_state)
-
-        self._current_block = normal_block
-
     def _bind_exception_state_param_slots(self, hidden) -> None:
         self._bind_exception_state_field_slots(hidden.param, hidden.slots)
         self._exc_state = hidden.slots
-
-    def _alloc_exception_state(self, name: str):
-        state_var = MirVar(name=f"%{name}", type=exception_state_value_type())
-        self._current_func.locals.append(state_var)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=state_var))
-        slots = LegacyExplicitStateSlots.for_prefix(name, abi_arg=state_var)
-        self._bind_exception_state_field_slots(state_var, slots)
-        self._store_inactive_exception_state(
-            slots,
-            flag_name=f"{name}_off",
-            type_name=f"{name}_type_none",
-            message_name=f"{name}_message_empty",
-        )
-        return slots
 
     def _bind_exception_state_field_slots(self, state_addr: MirVar, slots) -> None:
         slot_by_name = slots.as_meta()
@@ -145,9 +97,6 @@ class ExplicitExceptionOpsMixin:
 
     def _load_exception_state_payload(self, source, name: str) -> MirVar:
         return self._load_payload(self._exception_state_value_slot(source, "payload"), name)
-
-    def _exception_state_object_value(self, source) -> MirVar:
-        return self._exception_state_object_slots(source).object
 
     def _exception_state_payload_class_name(self, source) -> str | None:
         return getattr(source, "payload_class_name", None)

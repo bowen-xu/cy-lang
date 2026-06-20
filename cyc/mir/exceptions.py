@@ -235,10 +235,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
         current_func = func or getattr(self, "_current_func", None)
         if isinstance(current_func, HirFunction):
             return True
-        return (
-            current_func is not None
-            and getattr(current_func, "exception_lowering_mode", None) == ExceptionLoweringMode.ZERO_COST
-        )
+        return current_func is not None and self._mir_function_uses_zero_cost_exception_abi(current_func)
 
     def _active_zero_cost_unwind_label(self) -> str | None:
         if not self._uses_zero_cost_exceptions():
@@ -269,8 +266,13 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
 
         saved_block = self._current_block
         self._current_block = cleanup_block
-        self._emit_cleanup_range(0, len(self._cleanup_vars))
-        self._emit_constructor_initialized_fields_cleanup()
+        previous_cleanup_landing_state = getattr(self, "_emitting_zero_cost_cleanup_landing", False)
+        self._emitting_zero_cost_cleanup_landing = True
+        try:
+            self._emit_cleanup_range(0, len(self._cleanup_vars))
+            self._emit_constructor_initialized_fields_cleanup()
+        finally:
+            self._emitting_zero_cost_cleanup_landing = previous_cleanup_landing_state
         self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
         self._current_block = saved_block
         return cleanup_block.label
@@ -286,6 +288,42 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             else bool(cleanup_vars)
         )
         return has_cleanup or self._constructor_cleanup_has_initialized_fields()
+
+    def _zero_cost_remaining_cleanup_unwind_label(self, start: int, end: int) -> str | None:
+        if not self._uses_zero_cost_exceptions():
+            return None
+        if not self._current_func or not self._current_block:
+            return None
+        if end <= start:
+            return None
+        range_has_effect = getattr(self, "_cleanup_range_has_effect", None)
+        has_cleanup = (
+            range_has_effect(start, end)
+            if range_has_effect is not None
+            else True
+        )
+        if not has_cleanup:
+            return None
+
+        cleanup_block = self._current_func.new_block("remaining_cleanup_landing")
+        landing_pad = MirLandingPad(label=cleanup_block.label, cleanup=True)
+        landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
+        self._current_func.locals.append(landing_pad.result)
+        self._current_func.landing_blocks[cleanup_block.label] = landing_pad
+        if self._current_func.personality is None:
+            self._current_func.personality = DEFAULT_EH_PERSONALITY
+
+        saved_block = self._current_block
+        self._current_block = cleanup_block
+        previous_cleanup_landing_state = getattr(self, "_emitting_zero_cost_cleanup_landing", False)
+        self._emitting_zero_cost_cleanup_landing = True
+        try:
+            self._emit_cleanup_range(start, end)
+        finally:
+            self._emitting_zero_cost_cleanup_landing = previous_cleanup_landing_state
+        self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
+        self._current_block = saved_block
+        return cleanup_block.label
 
     def _zero_cost_scope_cleanup_rethrow_unwind_label(self, parent_unwind_label: str | None) -> str | None:
         if not self._uses_zero_cost_exceptions() or parent_unwind_label is None:
@@ -324,7 +362,12 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             landing_pad=landing_pad.result,
             dest=caught_exception,
         ))
-        self._emit_cleanup_range(start, len(cleanup_vars))
+        previous_cleanup_landing_state = getattr(self, "_emitting_zero_cost_cleanup_landing", False)
+        self._emitting_zero_cost_cleanup_landing = True
+        try:
+            self._emit_cleanup_range(start, len(cleanup_vars))
+        finally:
+            self._emitting_zero_cost_cleanup_landing = previous_cleanup_landing_state
         previous = getattr(cleanup_block, "_cleanup_emitted_start", None)
         cleanup_block._cleanup_emitted_start = start if previous is None else min(previous, start)
         cleanup_block.terminator = MirRethrowTerminator(

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import *
-from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
+from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.eh import (
     MirInvokeTerminator,
 )
@@ -146,7 +146,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 raise TypeError("unsupported runtime callable value without clean callable ABI")
         else:
             direct_call_uses_clean_params = self._call_site_uses_clean_value_param_abi(resolved_func)
-            if getattr(self, "_uses_zero_cost_exceptions", lambda: False)() and self._exc_state is None:
+            if self._current_function_uses_zero_cost_call_cleanup():
                 lowered_args = self._materialize_owned_call_args(
                     lowered_args,
                     args,
@@ -215,7 +215,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 copy_v.type = param_type
                 self._copy_callable_storage_abi_preserving_existing(copy_v, arg_var)
                 tuple_storage_abi = getattr(arg_var, "callable_storage_abi", None)
-                tuple_metadata = legacy_callable_storage_fields_for_abi(tuple_storage_abi)
+                tuple_metadata = project_callable_storage_fields_for_abi(tuple_storage_abi)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.TUPLE_COPY,
                     dest=copy_v,
@@ -234,7 +234,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                     transfer_callable_ownership=transfer_callable_ownership,
                     transfer_container_ownership=False,
                     transfer_tuple_ownership=isinstance(param_type, HirTupleType),
-                    transfer_variant_ownership=isinstance(param_type, HirVariantType),
+                    transfer_variant_ownership=isinstance(param_type, (HirVariantType, HirUnionType)),
                 )
             )
         return materialized_args

@@ -25,6 +25,11 @@ class GlobalCodegenMixin:
                 global_var.type,
                 clean=global_var.callable_abi == "clean",
             )
+        elif getattr(global_var, "callable_storage_abi", None) is not None:
+            llvm_type = self._llvm_type_for_callable_storage_abi(
+                global_var.type,
+                getattr(global_var, "callable_storage_abi", None),
+            )
         elif (
             isinstance(global_var.type, HirTupleType)
             and (

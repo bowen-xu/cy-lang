@@ -85,7 +85,7 @@ from cyc.mir.exception_abi import (
     ExceptionLoweringMode,
 )
 from cyc.mir.exception_context import ExceptionAbiContextMixin
-from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
+from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import (
     MirFunction,
     MirInstr,
@@ -349,9 +349,6 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         else:
             self._append_capture_params(func)
             self._append_user_param_vars(func.params)
-        if self._mir_function_uses_explicit_exception_state_abi(mf):
-            mf.params.append(self._hidden_exception_param_vars().param)
-
         self._current_func = prev_current
         self._var_map = prev_var_map
         self._by_ref_capture_names = prev_by_ref
@@ -382,7 +379,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             inner_storage_abi = self._callable_storage_abi_for_clean_signature(inner_type)
             if inner_storage_abi is not None:
                 mf.return_ref_inner_callable_storage_abi = inner_storage_abi
-                projected = legacy_callable_storage_fields_for_abi(
+                projected = project_callable_storage_fields_for_abi(
                     self._callable_storage_abi_for_clean_signature(return_type)
                 )
                 if isinstance(inner_type, HirFuncType):
@@ -1993,19 +1990,26 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return expr.name in (clean_list_names or set())
         if isinstance(expr, HirAttr):
             field_type = self._class_field_type_for_attr(expr) or getattr(expr, "resolved_type", None)
+            class_hint = self._class_hint_for_expr(expr.obj)
             return (
-                self._class_field_clean_callable_list_elem_abi(
-                    self._class_hint_for_expr(expr.obj),
+                self._class_field_clean_callable_storage_abi_kind(
+                    class_hint,
+                    expr.name,
+                    field_type,
+                    "list",
+                )
+                or self._class_field_clean_callable_list_elem_abi(
+                    class_hint,
                     expr.name,
                     field_type,
                 ) is not None
                 or self._class_field_clean_callable_list_tuple_abis(
-                    self._class_hint_for_expr(expr.obj),
+                    class_hint,
                     expr.name,
                     field_type,
                 ) is not None
                 or self._class_field_clean_callable_list_list_elem_abi(
-                    self._class_hint_for_expr(expr.obj),
+                    class_hint,
                     expr.name,
                     field_type,
                 ) is not None
@@ -2388,19 +2392,26 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return False
         if isinstance(expr, HirAttr):
             field_type = self._class_field_type_for_attr(expr) or getattr(expr, "resolved_type", None)
+            class_hint = self._class_hint_for_expr(expr.obj)
             return (
-                self._class_field_clean_callable_dict_value_abi(
-                    self._class_hint_for_expr(expr.obj),
+                self._class_field_clean_callable_storage_abi_kind(
+                    class_hint,
+                    expr.name,
+                    field_type,
+                    "dict_value",
+                )
+                or self._class_field_clean_callable_dict_value_abi(
+                    class_hint,
                     expr.name,
                     field_type,
                 ) is not None
                 or self._class_field_clean_callable_dict_list_elem_abi(
-                    self._class_hint_for_expr(expr.obj),
+                    class_hint,
                     expr.name,
                     field_type,
                 ) is not None
                 or self._class_field_clean_callable_dict_tuple_abis(
-                    self._class_hint_for_expr(expr.obj),
+                    class_hint,
                     expr.name,
                     field_type,
                 ) is not None
@@ -2579,10 +2590,20 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 and self._expr_is_clean_ref_callable_storage_source(expr.source)
             )
         if isinstance(expr, HirAttr):
-            return self._class_field_uses_clean_callable_tuple_storage(
-                self._class_hint_for_expr(expr.obj),
-                expr.name,
-                self._class_field_type_for_attr(expr) or getattr(expr, "resolved_type", None),
+            field_type = self._class_field_type_for_attr(expr) or getattr(expr, "resolved_type", None)
+            class_hint = self._class_hint_for_expr(expr.obj)
+            return (
+                self._class_field_clean_callable_storage_abi_kind(
+                    class_hint,
+                    expr.name,
+                    field_type,
+                    "tuple",
+                )
+                or self._class_field_uses_clean_callable_tuple_storage(
+                    class_hint,
+                    expr.name,
+                    field_type,
+                )
             )
         if isinstance(expr, HirSubscript):
             result_type = self._canonical_type(getattr(expr, "resolved_type", None))
@@ -2714,6 +2735,14 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
     ) -> bool:
         if isinstance(expr, HirNameRef):
             return expr.name in (clean_set_names or set())
+        if isinstance(expr, HirAttr):
+            field_type = self._class_field_type_for_attr(expr) or getattr(expr, "resolved_type", None)
+            return self._class_field_clean_callable_storage_abi_kind(
+                self._class_hint_for_expr(expr.obj),
+                expr.name,
+                field_type,
+                "set",
+            )
         if isinstance(expr, HirCall):
             if self._call_has_runtime_kwargs_unpack(expr):
                 return False
@@ -3208,7 +3237,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
 
         top_level_eh = self._build_zero_cost_main_uncaught_region() if (
             func.name == "main"
-            and mf.exception_lowering_mode == ExceptionLoweringMode.ZERO_COST
+            and self._mir_function_uses_zero_cost_exception_abi(mf)
         ) else None
         if getattr(func, "is_ellipsis_body", False):
             self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
@@ -3269,20 +3298,20 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         )
 
     def _setup_function_exception_state(self, mf: MirFunction) -> None:
-        if mf.exception_lowering_mode == ExceptionLoweringMode.ZERO_COST:
+        if self._mir_function_uses_zero_cost_exception_abi(mf):
             self._exc_state = None
             return
-        if self._mir_function_uses_explicit_exception_state_abi(mf):
-            hidden = self._hidden_exception_param_vars()
-            mf.params.append(hidden.param)
-            self._bind_exception_state_param_slots(hidden)
-            return
+        if getattr(mf, "exception_lowering_mode", None) == ExceptionLoweringMode.LEGACY_STATE:
+            raise TypeError(
+                f"{mf.name}: legacy exception state shim has been removed; "
+                "ordinary functions must use zero-cost exception lowering"
+            )
 
         raise TypeError(f"unsupported exception lowering mode: {mf.exception_lowering_mode!r}")
 
     def _configure_exception_lowering(self, mf: MirFunction) -> None:
         if (
-            mf.exception_lowering_mode == ExceptionLoweringMode.ZERO_COST
+            self._mir_function_uses_zero_cost_exception_abi(mf)
             and getattr(mf, "landing_blocks", None)
         ):
             mf.personality = DEFAULT_EH_PERSONALITY
@@ -3544,12 +3573,21 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
     def _function_supports_zero_cost_fast_path(self, func: HirFunction) -> bool:
         support_stack = getattr(self, "_zero_cost_support_stack", set())
         if id(func) in support_stack:
-            return False
+            return self._function_is_exception_record_identity_helper(func)
         self._zero_cost_support_stack = support_stack | {id(func)}
         try:
             return self._function_supports_zero_cost_fast_path_uncached(func)
         finally:
             self._zero_cost_support_stack = support_stack
+
+    def _function_is_exception_record_identity_helper(self, func: HirFunction) -> bool:
+        params = list(getattr(func, "params", []) or [])
+        if len(params) != 1:
+            return False
+        param = params[0]
+        if not self._is_exception_record_type(param.type_annotation or getattr(param, "resolved_type", None)):
+            return False
+        return self._function_is_exception_record_identity_return(func, param.name)
 
     def _function_supports_zero_cost_fast_path_uncached(self, func: HirFunction) -> bool:
         if self._is_legacy_callable_storage_target(func):
@@ -3608,6 +3646,8 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return False
         if self._function_has_unsupported_user_exception_payload_ref_escape(func):
             return False
+        if self._function_is_exception_record_identity_helper(func):
+            return True
         prev_hir_func = getattr(self, "_current_hir_func", None)
         self._current_hir_func = func
         try:
@@ -4436,7 +4476,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                     if (storage_abi := self._callable_storage_abi_for_clean_signature(field_type)) is not None
                 }
                 projected_field_metadata = {
-                    name: legacy_callable_storage_fields_for_abi(storage_abi)
+                    name: project_callable_storage_fields_for_abi(storage_abi)
                     for name, storage_abi in clean_storage_fields.items()
                 }
                 clean_fields = {
@@ -4507,6 +4547,16 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         if cls is None:
             return None
         return getattr(cls, "_clean_callable_field_storage_abis", {}).get(field_name)
+
+    def _class_field_clean_callable_storage_abi_kind(
+        self,
+        class_name: str | None,
+        field_name: str,
+        field_type: HirType | None,
+        expected_kind: str,
+    ) -> bool:
+        abi = self._class_field_clean_callable_storage_abi(class_name, field_name, field_type)
+        return abi is not None and getattr(abi, "kind", None) == expected_kind
 
     def _class_field_uses_clean_callable_storage(
         self,
@@ -7924,6 +7974,12 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         class_name = self._class_name_from_type(typ)
         if class_name is not None:
             return self._module_global_class_initializer_is_zero_cost_safe(decl, class_name)
+        if (
+            isinstance(self._canonical_type(typ), HirFuncType)
+            and self._module_global_callable_abi(decl) == "clean"
+        ):
+            initializer = getattr(decl, "initializer", None)
+            return initializer is None or self._module_global_initializer_is_zero_cost_safe(initializer)
         if not self._module_global_cleanup_is_zero_cost_safe(typ):
             return False
         initializer = getattr(decl, "initializer", None)

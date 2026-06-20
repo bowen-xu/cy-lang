@@ -201,14 +201,6 @@ def exception_object_value_field(values: ExceptionObjectValues, field_name: str)
     raise AssertionError(f"Unhandled ExceptionObject field {field_name}")
 
 
-@dataclass(frozen=True)
-class HiddenLegacyExplicitStateParam:
-    """Hidden ABI parameter plus field slots derived from it."""
-
-    param: MirVar
-    slots: LegacyExplicitStateSlots
-
-
 def builtin_exception_type_id(type_id_fn, name: str) -> int:
     """Return the stable type id for a currently supported built-in exception."""
     if name not in BUILTIN_EXCEPTIONS:
@@ -244,12 +236,6 @@ def exception_state_field_index(field_name: str) -> int | None:
 def exception_state_field_type(field_name: str) -> HirType | None:
     field = exception_state_field(field_name)
     return field.type if field is not None else None
-
-
-def exception_state_slot(slots: dict[str, object], field_name: str):
-    if exception_state_field(field_name) is None:
-        return None
-    return slots.get(field_name)
 
 
 def exception_object_slot(slots: ExceptionObjectSlots, field_name: str) -> MirVar | None:

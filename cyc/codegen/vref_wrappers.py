@@ -6,7 +6,6 @@ import llvmlite.ir as ll
 
 from cyc.hir.class_layout import class_linearization
 from cyc.hir.decorators import decorators_mark_const_method, decorators_mark_staticmethod
-from cyc.mir.exception_abi import exception_state_param_type
 from cyc.hir.nodes import (
     HirClass,
     HirCrefType,
@@ -175,7 +174,7 @@ class VrefWrapperCodegenMixin:
         if uses_protocol_default:
             actual_method = self._protocol_default_for_interface_method(interface_method)
         if actual_method is None:
-            return self._vref_unimplemented_stub(actual_name, interface_method, clean=True)
+            return self._vref_unimplemented_stub(actual_name, interface_method)
         if getattr(actual_method, "_interface_slot_instance", False):
             runtime_method = None
             if not getattr(actual_method, "_interface_slot_requires_wrapper", False):
@@ -215,7 +214,7 @@ class VrefWrapperCodegenMixin:
                     raise TypeError(f"Cannot build vref wrapper for {real_name}: missing argument {param.name}")
             call_arg_count = 1 + real_value_param_count
         if len(real_fn.function_type.args) == call_arg_count + 1:
-            return self._vref_unimplemented_stub(actual_name, interface_method, clean=True)
+            return self._vref_unimplemented_stub(actual_name, interface_method)
         if len(real_fn.function_type.args) != call_arg_count:
             raise TypeError(f"Cannot build clean vref wrapper for {real_name}: incompatible method ABI")
         wrapper = ll.Function(self._llvm_module, fn_type, wrapper_name)
@@ -310,7 +309,7 @@ class VrefWrapperCodegenMixin:
             clean_type = self._llvm_callable_type_for_abi(hir_type, clean=True)
             if str(arg.type) == str(legacy_type) and str(target_type) == str(clean_type):
                 raise TypeError(
-                    "legacy callable argument cannot be passed through a vref legacy slot to a clean actual method; "
+                    "legacy callable argument cannot be passed through a clean vref wrapper to a clean actual method; "
                     "migrate the vref caller/slot to clean ABI or reject this boundary during lowering"
                 )
         if isinstance(hir_type, HirTupleType):
@@ -341,7 +340,7 @@ class VrefWrapperCodegenMixin:
                 clean_type = self._llvm_callable_type_for_abi(elem_hir_type, clean=True)
                 if str(elem_value.type) == str(legacy_type) and str(target_elem_type) == str(clean_type):
                     raise TypeError(
-                        "legacy callable tuple element cannot be passed through a vref legacy slot to a clean actual method; "
+                        "legacy callable tuple element cannot be passed through a clean vref wrapper to a clean actual method; "
                         "migrate the vref caller/slot to clean ABI or reject this boundary during lowering"
                     )
             elif isinstance(elem_hir_type, HirTupleType):
@@ -360,7 +359,7 @@ class VrefWrapperCodegenMixin:
             value = self._builder.insert_value(value, converted, index, name=f"{name}_tuple_coerced{index}")
         return value if changed else None
 
-    def _vref_unimplemented_stub(self, actual_name: str, interface_method: HirFunction, *, clean: bool = False) -> ll.Value:
+    def _vref_unimplemented_stub(self, actual_name: str, interface_method: HirFunction) -> ll.Value:
         owner = self._method_owner_name(interface_method)
         source = interface_method.source_name or interface_method.name
         name = vref_unimplemented_symbol(
@@ -368,17 +367,13 @@ class VrefWrapperCodegenMixin:
             owner_name=owner,
             source_name=source,
             method_name=interface_method.name,
-            clean=clean,
+            clean=True,
         )
         existing = self._func_cache.get(name)
         if existing is not None:
             return existing.bitcast(ll.PointerType(self._int8))
 
-        fn_type = (
-            self._vref_clean_wrapper_function_type(interface_method)
-            if clean
-            else self._vref_wrapper_function_type(interface_method)
-        )
+        fn_type = self._vref_clean_wrapper_function_type(interface_method)
         stub = ll.Function(self._llvm_module, fn_type, name)
         stub.linkage = "internal"
         self._func_cache[name] = stub
@@ -416,21 +411,11 @@ class VrefWrapperCodegenMixin:
         value = self._builder.insert_value(value, obj, 0, name="protocol_default_self_obj")
         return self._builder.insert_value(value, vtable, 1, name="protocol_default_self")
 
-    def _vref_wrapper_function_type(self, method: HirFunction) -> ll.FunctionType:
-        ret_type = self._llvm_type(method.return_type) if method.return_type is not None else self._void
-        params = [ll.PointerType(self._int8)]
-        for param in method.params[1:]:
-            params.append(self._llvm_type(param.type_annotation))
-        params.append(self._llvm_type(exception_state_param_type()))
-        return ll.FunctionType(ret_type, params)
-
     def _vref_clean_wrapper_function_type(self, method: HirFunction) -> ll.FunctionType:
         if method.return_type is None:
             ret_type = self._void
-        elif isinstance(method.return_type, HirFuncType):
-            ret_type = self._llvm_callable_type_for_abi(method.return_type, clean=True)
         else:
-            ret_type = self._llvm_type(method.return_type)
+            ret_type = self._llvm_clean_signature_type(method.return_type)
         params = [ll.PointerType(self._int8)]
         for index, param in enumerate(method.params[1:], start=1):
             params.append(self._vref_wrapper_param_type(method, param.type_annotation, clean=True, param_index=index))
@@ -450,26 +435,11 @@ class VrefWrapperCodegenMixin:
             and param_index in (getattr(method, "_vref_clean_callable_param_indices", None) or set())
         ):
             return self._llvm_callable_type_for_abi(param_type, clean=True)
-        if clean and isinstance(param_type, HirTupleType):
+        if clean:
             storage_abi = clean_callable_storage_abi_for_type(param_type)
-            elem_abis = self._vref_tuple_callable_abis_for_clean_signature(param_type)
-            if elem_abis is not None or (storage_abi is not None and storage_abi.kind == "tuple"):
-                return self._llvm_tuple_type_for_abi(
-                    param_type,
-                    callable_storage_abi=storage_abi if storage_abi is not None and storage_abi.kind == "tuple" else None,
-                    elem_callable_abis=elem_abis,
-                )
+            if storage_abi is not None:
+                return self._llvm_type_for_callable_storage_abi(param_type, storage_abi)
         return self._llvm_type(param_type)
-
-    def _vref_tuple_callable_abis_for_clean_signature(
-        self,
-        tuple_type: HirTupleType,
-    ) -> tuple[str | None, ...] | None:
-        abis = tuple(
-            "clean" if isinstance(elem_type, HirFuncType) else None
-            for elem_type in tuple_type.elements
-        )
-        return abis if any(abi == "clean" for abi in abis) else None
 
     def _vref_wrapper_value_param_count(self, method: HirFunction) -> int:
         return max(len(method.params) - 1, 0) if method.params and method.params[0].name == "self" else len(method.params)

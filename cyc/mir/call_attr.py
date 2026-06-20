@@ -141,11 +141,10 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
             ),
             load_class_value_args=True,
         )
-        uses_explicit_exception_state = self._exc_state is not None and not use_clean_vref_slot
-        if not use_clean_vref_slot and not uses_explicit_exception_state:
+        if not use_clean_vref_slot:
             name = getattr(resolved_method, "source_name", None) or getattr(resolved_method, "name", None) or method_name
             raise TypeError(
-                f"{name}: unsupported legacy vref dynamic call without explicit exception state"
+                f"{name}: unsupported legacy vref dynamic call; use clean vref ABI"
             )
         if use_clean_vref_slot:
             lowered_args = self._materialize_owned_attr_call_args(
@@ -162,8 +161,6 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
         }
         if use_clean_vref_slot:
             meta["vref_abi"] = "clean"
-        if uses_explicit_exception_state:
-            meta["exception_state"] = self._exc_state
         v = self._current_func.new_var("vcall")
         v.type = expr.resolved_type
         result_type = self._canonical_type(expr.resolved_type)
@@ -223,8 +220,6 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
             lhs=MirOperand(kind='var', value=obj_var),
             rhs=MirOperand(kind='const', value=meta),
         ))
-        if uses_explicit_exception_state:
-            self._emit_explicit_exception_state_check_after_call()
         return v, expr.resolved_type
 
     def _clean_vref_call_may_unwind_for_function_cleanup(self, clean_vref_call: bool) -> bool:
@@ -548,10 +543,7 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
         )
 
     def _attr_call_needs_owned_arg_cleanup(self) -> bool:
-        return (
-            getattr(self, "_uses_zero_cost_exceptions", lambda: False)()
-            and getattr(self, "_exc_state", None) is None
-        )
+        return self._current_function_uses_zero_cost_call_cleanup()
 
     def _load_closed_class_value_arg(self, arg_var, expected_type):
         expected_type = self._canonical_type(expected_type)

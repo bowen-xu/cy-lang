@@ -38,11 +38,7 @@ class GlobalVariableLoweringMixin:
         )
         callable_abi = self._module_global_callable_abi(decl)
         mir_var.callable_abi = callable_abi
-        callable_storage_abi = (
-            self._callable_storage_abi_for_clean_signature(storage_type)
-            if isinstance(self._canonical_type(storage_type), HirTupleType)
-            else None
-        )
+        callable_storage_abi = self._callable_storage_abi_for_clean_signature(storage_type)
         mir_var.callable_storage_abi = callable_storage_abi
         tuple_elem_callable_abis = self._module_global_tuple_elem_callable_abis(decl)
         mir_var.tuple_elem_callable_abis = tuple_elem_callable_abis

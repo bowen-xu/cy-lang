@@ -160,8 +160,8 @@ class LLVMValueCodegenMixin:
             return 0
         field_types = ordered_class_field_types(cls, self._hir_class_map)
         byte_offset = 0
-        for field_type in list(field_types.values())[:field_offset]:
-            byte_offset += self._abi_sizeof(self._llvm_type(field_type))
+        for field_name, field_type in list(field_types.items())[:field_offset]:
+            byte_offset += self._abi_sizeof(self._llvm_class_field_type(cls, field_name, field_type))
         return byte_offset
 
     def _trap_if_null(self, value: ll.Value, label: str) -> None:

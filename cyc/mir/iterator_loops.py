@@ -50,10 +50,11 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
         )
 
     def _lower_iterator_object(self, iterable_expr, iter_method) -> MirVar:
+        self._reject_unsupported_iterator_protocol_helper(iter_method, "__iter__")
         obj_var = self._lower_iterator_receiver(iterable_expr)
         result = self._current_func.new_var("iter_obj")
         result.type = iter_method.return_type
-        self._emit_iterator_method_call(obj_var, iter_method, [], result, self._exc_state, check_after=True)
+        self._emit_iterator_method_call(obj_var, iter_method, [], result, check_after=True)
         return result
 
     def _lower_iterator_receiver(self, iterable_expr) -> MirVar:
@@ -74,6 +75,7 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
         next_method,
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
+        self._reject_unsupported_iterator_protocol_helper(next_method, "__next__")
         mf = self._current_func
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
@@ -111,20 +113,10 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
         if self._iterator_next_uses_zero_cost(iter_obj, next_method):
             self._emit_zero_cost_iterator_next(iter_obj, next_method, value_var, body_block, merge_block)
         else:
-            next_state = self._alloc_iterator_exception_state()
-            self._store_inactive_exception_state(
-                next_state,
-                flag_name="iter_exc_off",
-                type_name="iter_exc_type_none",
-                message_name="iter_exc_message_empty",
+            name = getattr(next_method, "source_name", None) or getattr(next_method, "name", None) or "__next__"
+            raise TypeError(
+                f"{name}: unsupported legacy iterator protocol __next__; use zero-cost iterator EH layout"
             )
-            if self._function_may_unwind_in_zero_cost_context(next_method, set()):
-                name = getattr(next_method, "source_name", None) or getattr(next_method, "name", None) or self._mangle_method_name(next_method)
-                raise TypeError(
-                    f"{name}: unsupported clean iterator protocol __next__ with legacy iterator exception state"
-                )
-            self._emit_iterator_method_call(iter_obj, next_method, [], value_var, next_state, check_after=False)
-            self._emit_iterator_exception_dispatch(next_state, body_block, merge_block)
 
         self._current_block = body_block
         if idx_alloc is not None:
@@ -186,12 +178,18 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)
 
+    def _reject_unsupported_iterator_protocol_helper(self, method, role: str) -> None:
+        if method is None:
+            return
+        if not self._function_is_unsupported_exception_abi_boundary(method):
+            return
+        name = getattr(method, "source_name", None) or getattr(method, "name", None) or role
+        raise TypeError(f"{name}: unsupported zero-cost iterator protocol {role} boundary")
+
     def _iterator_next_uses_zero_cost(self, iter_obj: MirVar, next_method) -> bool:
         if not self._uses_zero_cost_exceptions():
             return False
-        if self._exc_state is not None:
-            return False
-        return True
+        return self._current_function_uses_zero_cost_exception_abi()
 
     def _emit_zero_cost_iterator_next(
         self,
@@ -307,7 +305,6 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
         method,
         args: list[MirVar],
         result: MirVar,
-        exc_state,
         *,
         check_after: bool,
     ) -> None:
@@ -327,30 +324,21 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
                     }),
                 ))
                 return
-            if exc_state is None:
-                name = getattr(method, "source_name", None) or getattr(method, "name", None) or "vref iterator method"
-                raise TypeError(
-                    f"{name}: unsupported legacy vref iterator protocol call without explicit exception state"
-                )
-            meta = {"method": method, "args": args}
-            if exc_state is not None:
-                meta["exception_state"] = exc_state
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.VREF_CALL,
-                dest=result,
-                lhs=MirOperand(kind="var", value=obj_var),
-                rhs=MirOperand(kind="const", value=meta),
-            ))
-            if check_after and exc_state is not None:
-                self._emit_explicit_exception_state_check_after_call()
-            return
+            name = getattr(method, "source_name", None) or getattr(method, "name", None) or "vref iterator method"
+            raise TypeError(
+                f"{name}: unsupported legacy vref iterator protocol call; use clean vref ABI"
+            )
 
         lowered_args = [obj_var, *args]
         mangled = self._mangle_method_name(method)
-        if exc_state is not None and check_after and self._function_may_unwind_in_zero_cost_context(method, set()):
+        if (
+            not self._current_function_uses_zero_cost_exception_abi()
+            and check_after
+            and self._function_may_unwind_in_zero_cost_context(method, set())
+        ):
             name = getattr(method, "source_name", None) or getattr(method, "name", None) or mangled
             raise TypeError(
-                f"{name}: unsupported clean iterator protocol helper with legacy iterator exception state"
+                f"{name}: unsupported clean iterator protocol helper in legacy exception ABI function"
             )
         self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),

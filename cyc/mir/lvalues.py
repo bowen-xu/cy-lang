@@ -6,6 +6,7 @@ import copy
 from typing import Any
 
 from cyc.hir.nodes import *
+from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -39,7 +40,7 @@ class LvalueLoweringMixin:
             kind = "set"
         elif isinstance(typ, HirTupleType) and getattr(value, "_tuple_env_owned", False):
             kind = "tuple"
-        elif isinstance(typ, HirVariantType) and getattr(value, "_variant_owned", False):
+        elif isinstance(typ, (HirVariantType, HirUnionType)) and getattr(value, "_variant_owned", False):
             kind = "variant"
         elif isinstance(typ, HirFuncType) and getattr(value, "_callable_env_owned", False):
             kind = "callable"
@@ -290,6 +291,13 @@ class LvalueLoweringMixin:
             idx_var, _ = self._lower_expr(expr.index)
             elem_addr = self._current_func.new_var("arr_elem")
             elem_addr.type = obj_type.inner
+            array_callable_storage_abi = getattr(obj_var, "callable_storage_abi", None)
+            elem_addr.callable_storage_abi = self._callable_storage_child_abi(array_callable_storage_abi, "array")
+            self._apply_projected_callable_storage_metadata(
+                elem_addr,
+                obj_type.inner,
+                project_callable_storage_fields_for_abi(elem_addr.callable_storage_abi),
+            )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.GEP,
                 dest=elem_addr,

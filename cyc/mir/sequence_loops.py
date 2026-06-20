@@ -213,30 +213,10 @@ class SequenceLoopLoweringMixin(ExceptionAbiContextMixin):
                     rhs=MirOperand(kind='const', value=meta),
                 ))
                 return
-            uses_explicit_exception_state = (
-                self._current_function_uses_explicit_exception_state_abi()
-                and self._exc_state is not None
+            name = getattr(method, "source_name", None) or getattr(method, "name", None) or "vref sequence method"
+            raise TypeError(
+                f"{name}: unsupported legacy vref sequence protocol call; use clean vref ABI"
             )
-            if not uses_explicit_exception_state:
-                name = getattr(method, "source_name", None) or getattr(method, "name", None) or "vref sequence method"
-                raise TypeError(
-                    f"{name}: unsupported legacy vref sequence protocol call without explicit exception state"
-                )
-            meta = {
-                "method": method,
-                "args": args,
-            }
-            if uses_explicit_exception_state:
-                meta["exception_state"] = self._exc_state
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.VREF_CALL,
-                dest=result,
-                lhs=MirOperand(kind='var', value=obj_var),
-                rhs=MirOperand(kind='const', value=meta),
-            ))
-            if uses_explicit_exception_state:
-                self._emit_explicit_exception_state_check_after_call()
-            return
         lowered_args = [obj_var, *args]
         mangled = self._mangle_method_name(method)
         self._emit_call_or_invoke(

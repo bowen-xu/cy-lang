@@ -116,7 +116,4 @@ class ConstructorCallLoweringMixin:
         )
 
     def _constructor_call_needs_owned_arg_cleanup(self) -> bool:
-        return (
-            getattr(self, "_uses_zero_cost_exceptions", lambda: False)()
-            and getattr(self, "_exc_state", None) is None
-        )
+        return self._current_function_uses_zero_cost_call_cleanup()

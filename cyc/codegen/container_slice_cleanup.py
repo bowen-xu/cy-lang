@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.codegen.callable_storage_meta import projected_list_element_fields
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 
@@ -34,6 +35,42 @@ class ContainerSliceCleanupCodegenMixin:
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
+        projected = projected_list_element_fields(callable_storage_abi)
+        elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
+        elem_list_elem_callable_abi = projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
+        elem_tuple_elem_callable_abis = (
+            projected.get("elem_tuple_elem_callable_abis") or elem_tuple_elem_callable_abis
+        )
+        elem_tuple_elem_list_elem_callable_abis = (
+            projected.get("elem_tuple_elem_list_elem_callable_abis") or elem_tuple_elem_list_elem_callable_abis
+        )
+        elem_tuple_elem_tuple_elem_callable_abis = (
+            projected.get("elem_tuple_elem_tuple_elem_callable_abis") or elem_tuple_elem_tuple_elem_callable_abis
+        )
+        elem_tuple_elem_dict_value_callable_abis = (
+            projected.get("elem_tuple_elem_dict_value_callable_abis") or elem_tuple_elem_dict_value_callable_abis
+        )
+        elem_dict_value_callable_abi = (
+            projected.get("elem_dict_value_callable_abi") or elem_dict_value_callable_abi
+        )
+        elem_dict_value_list_elem_callable_abi = (
+            projected.get("elem_dict_value_list_elem_callable_abi") or elem_dict_value_list_elem_callable_abi
+        )
+        elem_dict_value_tuple_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_callable_abis") or elem_dict_value_tuple_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_list_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
+            or elem_dict_value_tuple_elem_list_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
+            or elem_dict_value_tuple_elem_tuple_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_dict_value_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+            or elem_dict_value_tuple_elem_dict_value_callable_abis
+        )
         dtor = self._cleanup_fn_for_type(
             elem_hir_type,
             callable_storage_abi=callable_storage_abi,

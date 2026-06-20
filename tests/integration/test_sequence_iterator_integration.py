@@ -230,7 +230,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return values.value
         """)
 
-        self.assertIn('__cy_vref_wrap_Child_as_Base_Base____setitem__', ir)
+        self.assertIn('__cy_vref_clean_wrap_Child_as_Base_Base____setitem__', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_sequence_setitem"), 10)
 
@@ -430,7 +430,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return view[1:5] + view[slice(None, 6)]
         """)
 
-        self.assertIn('__cy_vref_wrap_Window_as_Window_Window____getitem__', ir)
+        self.assertIn('__cy_vref_clean_wrap_Window_as_Window_Window____getitem__', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_getitem_slice"), 134)
 
@@ -754,7 +754,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', main_ir)
         self.assertNotIn('%"vref_exc_state"', main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
-        self.assertIn("__cy_vref_wrap_ChildSeq_as_BaseSeq_BaseSeq____getitem__", ir)
+        self.assertIn("__cy_vref_clean_wrap_ChildSeq_as_BaseSeq_BaseSeq____getitem__", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_sequence_membership"), 11)
 
@@ -1621,7 +1621,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn('__cy_vref_wrap_ChildIter_as_BaseIter_BaseIter____iter__', ir)
+        self.assertIn('__cy_vref_clean_wrap_ChildIter_as_BaseIter_BaseIter____iter__', ir)
         main_ir = ir_function(ir, "main")
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable"', main_ir)
         self.assertIn('invoke {i8*, {i8**, i8**, i64, i64}*} %"vref_fn', main_ir)
@@ -1709,7 +1709,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn('__cy_vref_wrap_ChildIter_as_BaseIter_BaseIter____next__', ir)
+        self.assertIn('__cy_vref_clean_wrap_ChildIter_as_BaseIter_BaseIter____next__', ir)
         main_ir = ir_function(ir, "main")
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable"', main_ir)
         self.assertIn('invoke {i8*, {i8**, i8**, i64, i64}*} %"vref_fn', main_ir)

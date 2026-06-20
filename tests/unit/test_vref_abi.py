@@ -1,5 +1,9 @@
 import unittest
 
+import llvmlite.ir as ll
+
+from cyc.codegen.llvm_gen import LLVMCodeGen
+from cyc.hir.nodes import HirFunction, HirPrimitiveType, PrimitiveKind
 from cyc.vref_abi import (
     INTERFACE_ABI_MANIFEST_COUNT_SYMBOL,
     INTERFACE_ABI_MANIFEST_INDEX_SYMBOL,
@@ -172,10 +176,17 @@ class VrefAbiSymbolTests(unittest.TestCase):
                 actual_name="Impl",
                 owner_name="Parser__Error_str__Item_int64",
                 method_name="Parser__Error_str__Item_int64__parse__ov1",
-                clean=False,
+                clean=True,
             ),
-            "__cy_vref_wrap_Impl_as_Parser__Error_str__Item_int64_Parser__Error_str__Item_int64__parse__ov1",
+            "__cy_vref_clean_wrap_Impl_as_Parser__Error_str__Item_int64_Parser__Error_str__Item_int64__parse__ov1",
         )
+        with self.assertRaisesRegex(ValueError, "legacy vref wrapper symbols have been retired"):
+            vref_wrapper_symbol(
+                actual_name="Impl",
+                owner_name="Formatter",
+                method_name="value",
+                clean=False,
+            )
         self.assertEqual(
             vref_unimplemented_symbol(
                 actual_name="Impl",
@@ -186,9 +197,52 @@ class VrefAbiSymbolTests(unittest.TestCase):
             ),
             "__cy_clean_unimplemented_Impl_as_Formatter_value_value",
         )
+        with self.assertRaisesRegex(ValueError, "legacy vref unimplemented symbols have been retired"):
+            vref_unimplemented_symbol(
+                actual_name="Impl",
+                owner_name="Formatter",
+                source_name="value",
+                method_name="value",
+                clean=False,
+            )
 
     def test_symbol_components_escape_non_identifier_characters(self):
         self.assertEqual(vref_symbol_component("Readable[Item = int64]"), "Readable_Item___int64_")
+
+    def test_codegen_rejects_legacy_vref_dynamic_call_metadata(self):
+        codegen = LLVMCodeGen("legacy_vref_dynamic_call_rejected")
+        method = HirFunction(
+            name="Runner__run",
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        vref_value = ll.Constant(codegen._vref_type, None)
+
+        with self.assertRaisesRegex(TypeError, "legacy vref dynamic call is not supported"):
+            codegen._emit_vref_dynamic_call(
+                instr=object(),
+                vref_value=vref_value,
+                meta={
+                    "method": method,
+                    "args": [],
+                },
+            )
+
+    def test_codegen_rejects_legacy_vref_method_pointer_metadata(self):
+        codegen = LLVMCodeGen("legacy_vref_method_pointer_rejected")
+        method = HirFunction(
+            name="Runner__run",
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        vref_value = ll.Constant(codegen._vref_type, None)
+
+        with self.assertRaisesRegex(TypeError, "legacy vref method pointer extraction is not supported"):
+            codegen._emit_vref_method_ptr(
+                instr=object(),
+                vref_value=vref_value,
+                meta={"method": method},
+            )
 
 
 if __name__ == "__main__":

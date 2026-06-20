@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from cyc.hir.nodes import *
-from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type, legacy_callable_storage_fields_for_abi
+from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type, project_callable_storage_fields_for_abi
 from cyc.mir.exception_abi import exception_record_field_index, is_exception_record_type
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -170,7 +170,7 @@ class ExpressionHelperMixin:
         ref_storage_abi = self._callable_storage_abi_for_clean_signature(result_type.inner)
         if ref_storage_abi is None:
             return
-        projected = legacy_callable_storage_fields_for_abi(
+        projected = project_callable_storage_fields_for_abi(
             self._callable_storage_abi_for_clean_signature(result_type)
         )
         result.ref_inner_callable_storage_abi = ref_storage_abi
@@ -195,7 +195,7 @@ class ExpressionHelperMixin:
         self._apply_projected_callable_storage_metadata(
             result,
             typ,
-            legacy_callable_storage_fields_for_abi(callable_storage_abi),
+            project_callable_storage_fields_for_abi(callable_storage_abi),
         )
         if isinstance(typ, HirTupleType):
             tuple_ref_inner_abis = self._tuple_type_ref_inner_callable_abis_for_clean_signature(typ)
@@ -214,7 +214,7 @@ class ExpressionHelperMixin:
         if callable_storage_abi is None:
             return
         result.ref_inner_callable_storage_abi = callable_storage_abi
-        projected = legacy_callable_storage_fields_for_abi(
+        projected = project_callable_storage_fields_for_abi(
             self._callable_storage_abi_for_clean_signature(ref_type)
         )
         self._apply_projected_callable_storage_metadata(result, ref_type, projected)
@@ -224,7 +224,7 @@ class ExpressionHelperMixin:
         if callable_storage_abi is None:
             return
         target.callable_storage_abi = callable_storage_abi
-        projected = legacy_callable_storage_fields_for_abi(callable_storage_abi)
+        projected = project_callable_storage_fields_for_abi(callable_storage_abi)
         self._apply_projected_callable_storage_metadata(target, target_type, projected)
 
     def _type_can_use_clean_callable_storage_context(self, typ: HirType | None) -> bool:
@@ -334,7 +334,7 @@ class ExpressionHelperMixin:
     def _project_list_element_callable_metadata(self, list_var: MirVar | None, list_callable_storage_abi=None) -> dict[str, object]:
         if list_callable_storage_abi is None and list_var is not None:
             list_callable_storage_abi = getattr(list_var, "callable_storage_abi", None)
-        projected = legacy_callable_storage_fields_for_abi(list_callable_storage_abi)
+        projected = project_callable_storage_fields_for_abi(list_callable_storage_abi)
         elem_storage_abi = self._callable_storage_child_abi(list_callable_storage_abi, "list")
         field_map = (
             ("elem_callable_abi", "list_elem_callable_abi"),
@@ -360,7 +360,7 @@ class ExpressionHelperMixin:
     def _project_dict_value_callable_metadata(self, dict_var: MirVar | None, dict_callable_storage_abi=None) -> dict[str, object]:
         if dict_callable_storage_abi is None and dict_var is not None:
             dict_callable_storage_abi = getattr(dict_var, "callable_storage_abi", None)
-        projected = legacy_callable_storage_fields_for_abi(dict_callable_storage_abi)
+        projected = project_callable_storage_fields_for_abi(dict_callable_storage_abi)
         value_storage_abi = self._callable_storage_child_abi(dict_callable_storage_abi, "dict_value")
         field_map = (
             ("value_callable_abi", "dict_value_callable_abi"),
@@ -391,7 +391,7 @@ class ExpressionHelperMixin:
     def _project_set_element_callable_metadata(self, set_var: MirVar | None, set_callable_storage_abi=None) -> dict[str, object]:
         if set_callable_storage_abi is None and set_var is not None:
             set_callable_storage_abi = getattr(set_var, "callable_storage_abi", None)
-        projected = legacy_callable_storage_fields_for_abi(set_callable_storage_abi)
+        projected = project_callable_storage_fields_for_abi(set_callable_storage_abi)
         field_map = (
             ("elem_callable_abi", "set_elem_callable_abi"),
             ("elem_list_elem_callable_abi", "set_elem_list_elem_callable_abi"),
@@ -441,7 +441,7 @@ class ExpressionHelperMixin:
             and index < len(getattr(tuple_callable_storage_abi, "children", ()))
         ):
             child_abi = tuple_callable_storage_abi.children[index]
-        projected = legacy_callable_storage_fields_for_abi(child_abi)
+        projected = project_callable_storage_fields_for_abi(child_abi)
 
         def indexed(source_key: str):
             values = getattr(tuple_var, source_key, None) if tuple_var is not None else None
@@ -620,7 +620,7 @@ class ExpressionHelperMixin:
         field_type: HirType | None,
     ) -> None:
         field_storage_abi = self._class_field_clean_callable_storage_abi(class_name, field_name, field_type)
-        metadata: dict[str, object] = dict(legacy_callable_storage_fields_for_abi(field_storage_abi))
+        metadata: dict[str, object] = dict(project_callable_storage_fields_for_abi(field_storage_abi))
         if self._class_field_uses_clean_callable_storage(class_name, field_name, field_type):
             metadata.setdefault("callable_abi", "clean")
         tuple_abis = self._class_field_clean_callable_tuple_abis(class_name, field_name, field_type)
@@ -670,10 +670,12 @@ class ExpressionHelperMixin:
         dict_tuple_dict_abis = self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(field_type)
         if dict_tuple_dict_abis is not None:
             metadata.setdefault("value_tuple_elem_dict_value_callable_abis", dict_tuple_dict_abis)
-        if not metadata:
+        target_storage_abi = field_storage_abi or self._callable_storage_abi_for_clean_signature(field_type)
+        if not metadata and target_storage_abi is None:
             return
-        target.callable_storage_abi = field_storage_abi or self._callable_storage_abi_for_clean_signature(field_type)
-        self._apply_projected_callable_storage_metadata(target, field_type, metadata)
+        target.callable_storage_abi = target_storage_abi
+        if metadata:
+            self._apply_projected_callable_storage_metadata(target, field_type, metadata)
 
     def _expr_storage_type_hint(self, expr: HirExpression):
         typ = getattr(expr, "resolved_type", None)

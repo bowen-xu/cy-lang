@@ -9,16 +9,23 @@ from tools.compiler_runtime_optimization_gate import (
     DEFAULT_EXTRA_IR_GUARD_OPTS,
     GateCommandResult,
     REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS,
+    REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS,
     REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS,
     REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS,
     REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS,
     REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS,
     build_exception_audit_command,
     build_fibonacci_command,
+    callable_storage_abi_guard_summary,
     combine_gate_summary,
     destructor_policy_guard_summary,
     generated_primitive_registry_summary,
     inline_primitive_support_ir_references,
+    primitive_conversion_ir_summary,
+    primitive_operator_gate_expected_targets,
+    primitive_operator_mir_grounding_summary,
+    primitive_operator_o0_inline_body_summary,
+    primitive_operator_optimized_residual_summary,
     run_gate,
 )
 
@@ -60,6 +67,7 @@ def clean_exception_summary(files: int = 1):
                 "marker_files": 0,
                 "error_files": 0,
                 "explicit_functions": 0,
+                "legacy_shim_disabled_functions": 0,
                 "marker_hits": 0,
                 "legacy_callable_storage_targets": 0,
             },
@@ -78,6 +86,18 @@ def clean_exception_summary(files: int = 1):
 def clean_fibonacci_summary():
     ir_checks = {
         "hot_path": True,
+        "hot_path_checks": {
+            "has_clean_signature": True,
+            "has_no_explicit_exception_state_traffic": True,
+            "has_no_invoke": True,
+            "has_no_throw_object_construction": True,
+            "has_no_inline_primitive_residuals": True,
+            "inline_primitive_residual_symbols": [],
+            "has_unsigned_base_case": True,
+            "has_no_signed_loop_base_case": True,
+            "has_plain_recursive_call": True,
+            "violations": [],
+        },
         "inline_primitive_module": True,
         "inline_primitive_symbol_count": 1798,
     }
@@ -149,6 +169,8 @@ def clean_fibonacci_summary():
 
 
 def clean_primitive_support_summary():
+    operator_targets = primitive_operator_gate_expected_targets()
+    operator_symbols = sorted({symbol for targets in operator_targets.values() for symbol in targets})
     return {
         "passed": True,
         "inline_primitive_symbol_count": 1798,
@@ -167,6 +189,59 @@ def clean_primitive_support_summary():
             "generated_bytes": 100,
             "checked_in_bytes": 100,
         },
+        "primitive_operator_mir_grounding": {
+            "passed": True,
+            "checked_functions": {
+                name: {
+                    "expected_targets": sorted(targets),
+                    "actual_targets": sorted(targets),
+                }
+                for name, targets in operator_targets.items()
+            },
+            "numeric_opcode_leaks": {},
+            "errors": [],
+        },
+        "primitive_operator_o0_inline_body": {
+            "passed": True,
+            "expected_symbols": operator_symbols,
+            "used_inline_primitive_symbols": operator_symbols,
+            "missing_expected_symbols": [],
+            "o0_body_checks": {
+                "inline_body_module": True,
+                "inline_primitive_symbol_count": 1798,
+                "used_inline_primitive_no_invoke": True,
+                "used_inline_primitive_required_attrs": True,
+                "used_inline_primitive_symbol_count": len(operator_symbols),
+                "used_inline_primitive_symbols": operator_symbols,
+            },
+            "errors": [],
+        },
+        "primitive_operator_optimized_residual": {
+            "passed": True,
+            "inline_primitive_symbol_count": 1798,
+            "checks": [
+                {"opt": "-O1", "passed": True, "error": None},
+                {"opt": "-O2", "passed": True, "error": None},
+                {"opt": "-O3", "passed": True, "error": None},
+            ],
+            "errors": [],
+        },
+        "primitive_conversion_ir": {
+            "passed": True,
+            "checks": {
+                "widen_signed_uses_sext": True,
+                "widen_unsigned_uses_zext": True,
+                "narrow_integer_uses_trunc": True,
+                "signed_to_float_uses_sitofp": True,
+                "unsigned_to_float_uses_uitofp": True,
+                "float_to_signed_uses_saturating_intrinsic": True,
+                "float_to_unsigned_uses_saturating_intrinsic": True,
+                "widen_float_uses_fpext": True,
+                "narrow_float_uses_fptrunc": True,
+                "optimized_residual_clean": True,
+            },
+            "errors": [],
+        },
         "primitive_registry_generation_errors": [],
     }
 
@@ -176,6 +251,7 @@ def clean_destructor_policy_summary():
         "passed": True,
         "checks": {
             "rejects_raise": True,
+            "rejects_exception_propagating_call": True,
             "clean_no_unwind_helper": True,
         },
         "clean_no_unwind_helper_ir": {
@@ -183,6 +259,63 @@ def clean_destructor_policy_summary():
             "has_clean_destructor_signature": True,
             "has_no_legacy_state": True,
             "has_no_call_exc_flag": True,
+        },
+        "errors": [],
+    }
+
+
+def clean_callable_storage_abi_summary():
+    return {
+        "passed": True,
+        "checks": {
+            "recursive_model_present": True,
+            "deep_shape_exceeds_fixed_depth_adapter": True,
+            "representative_projection_fields": True,
+            "variant_model_retains_clean_children": True,
+            "array_layout_consumes_recursive_element_abi": True,
+            "array_storage_value_binding_preserves_recursive_abi": True,
+            "array_lifecycle_lowering_consumes_recursive_abi": True,
+            "array_read_lowering_projects_recursive_element_abi": True,
+            "ref_variant_layout_consumes_recursive_abi": True,
+            "tuple_variant_layout_consumes_recursive_abi": True,
+            "callable_thunk_variant_member_selection_uses_hir_key": True,
+            "callable_thunk_variant_return_consumes_recursive_abi": True,
+            "callable_union_extract_consumes_member_recursive_abi": True,
+            "type_object_constructor_result_consumes_recursive_abi": True,
+            "type_object_static_return_consumes_recursive_abi": True,
+            "variant_ref_member_consumes_recursive_pointee_abi": True,
+            "function_variant_signature_consumes_recursive_abi": True,
+            "function_ref_variant_signature_consumes_recursive_inner_abi": True,
+            "vref_clean_wrapper_return_consumes_recursive_abi": True,
+            "vref_extract_object_consumes_dest_recursive_ref_abi": True,
+            "ptr_add_consumes_dest_recursive_ref_abi": True,
+            "raw_alloc_consumes_dest_recursive_ref_abi": True,
+            "global_variant_storage_consumes_recursive_abi": True,
+            "class_field_variant_storage_consumes_recursive_abi": True,
+            "inherited_class_field_offset_consumes_recursive_abi": True,
+            "closure_variant_capture_consumes_recursive_abi": True,
+            "closure_by_ref_variant_capture_consumes_recursive_ref_abi": True,
+            "closure_variant_capture_copy_consumes_member_recursive_abi": True,
+            "closure_variant_capture_release_consumes_member_recursive_abi": True,
+            "variant_value_retain_consumes_member_recursive_abi": True,
+            "container_value_retain_consumes_child_recursive_abi": True,
+            "tuple_value_retain_consumes_child_recursive_abi": True,
+            "call_argument_value_boundary_consumes_recursive_abi": True,
+            "invoke_argument_value_boundary_consumes_recursive_abi": True,
+            "vref_dynamic_call_argument_consumes_recursive_abi": True,
+            "type_object_dispatch_argument_consumes_recursive_abi": True,
+            "object_lifecycle_constructor_argument_consumes_recursive_abi": True,
+            "array_initializer_value_boundary_consumes_recursive_abi": True,
+            "variant_new_member_value_boundary_consumes_recursive_abi": True,
+            "store_source_value_boundary_consumes_recursive_abi": True,
+            "container_cleanup_wrapper_consumes_recursive_abi": True,
+            "variant_runtime_lifecycle_wrappers_consume_member_recursive_abi": True,
+        },
+        "representative_shapes": {
+            "array_callable": "array(callable(clean))",
+            "deep": "dict_value(tuple(dict_value(tuple(tuple(tuple(callable(clean)))))))",
+            "ref_variant": "ref(variant(tuple(callable(clean)), list(callable(clean))))",
+            "tuple_variant": "tuple(variant(tuple(callable(clean)), list(callable(clean))))",
         },
         "errors": [],
     }
@@ -265,6 +398,14 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                     summary=clean_primitive_support_summary(),
                 ),
                 GateCommandResult(
+                    name="callable_storage_abi",
+                    command=["callable-storage-abi"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_callable_storage_abi_summary(),
+                ),
+                GateCommandResult(
                     name="destructor_policy",
                     command=["destructor-policy"],
                     returncode=0,
@@ -314,6 +455,14 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                     summary=clean_primitive_support_summary(),
                 ),
                 GateCommandResult(
+                    name="callable_storage_abi",
+                    command=["callable-storage-abi"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_callable_storage_abi_summary(),
+                ),
+                GateCommandResult(
                     name="destructor_policy",
                     command=["destructor-policy"],
                     returncode=0,
@@ -358,9 +507,55 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         )
 
         self.assertFalse(summary["passed"])
-        self.assertEqual(summary["missing_commands"], ["primitive_support", "destructor_policy"])
+        self.assertEqual(
+            summary["missing_commands"],
+            ["primitive_support", "callable_storage_abi", "destructor_policy"],
+        )
         self.assertNotIn("primitive_support", summary["commands"])
+        self.assertNotIn("callable_storage_abi", summary["commands"])
         self.assertNotIn("destructor_policy", summary["commands"])
+
+    def test_combine_gate_summary_requires_callable_storage_abi_command(self):
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_primitive_support_summary(),
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertEqual(summary["missing_commands"], ["callable_storage_abi"])
+        self.assertNotIn("callable_storage_abi", summary["commands"])
 
     def test_combine_gate_summary_requires_destructor_policy_command(self):
         summary = combine_gate_summary(
@@ -388,6 +583,14 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                     stdout="",
                     stderr="",
                     summary=clean_primitive_support_summary(),
+                ),
+                GateCommandResult(
+                    name="callable_storage_abi",
+                    command=["callable-storage-abi"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_callable_storage_abi_summary(),
                 ),
             ]
         )
@@ -430,6 +633,14 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                     stdout="",
                     stderr="",
                     summary=clean_primitive_support_summary(),
+                ),
+                GateCommandResult(
+                    name="callable_storage_abi",
+                    command=["callable-storage-abi"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_callable_storage_abi_summary(),
                 ),
                 GateCommandResult(
                     name="destructor_policy",
@@ -619,6 +830,398 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             summary["commands"]["primitive_support"]["error"],
         )
 
+    def test_combine_gate_summary_rejects_primitive_operator_mir_opcode_leaks(self):
+        primitive_summary = clean_primitive_support_summary()
+        primitive_summary["primitive_operator_mir_grounding"] = {
+            "passed": False,
+            "checked_functions": {
+                "arithmetic": {
+                    "expected_targets": ["_add_int64_int64"],
+                    "actual_targets": [],
+                },
+            },
+            "numeric_opcode_leaks": {"arithmetic": ["ADD"]},
+            "errors": [
+                "arithmetic lowered user primitive operator to MIR numeric opcode(s): ADD"
+            ],
+        }
+        primitive_summary["passed"] = True
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=primitive_summary,
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["primitive_support"]["passed"])
+        self.assertIn(
+            "user primitive operator MIR grounding check did not pass",
+            summary["commands"]["primitive_support"]["error"],
+        )
+
+    def test_combine_gate_summary_requires_all_primitive_operator_mir_functions(self):
+        primitive_summary = clean_primitive_support_summary()
+        del primitive_summary["primitive_operator_mir_grounding"]["checked_functions"]["neg_int"]
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=primitive_summary,
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["primitive_support"]["passed"])
+        self.assertIn(
+            "missing required checked function(s): neg_int",
+            summary["commands"]["primitive_support"]["error"],
+        )
+
+    def test_combine_gate_summary_requires_primitive_operator_mir_actual_targets(self):
+        primitive_summary = clean_primitive_support_summary()
+        primitive_summary["primitive_operator_mir_grounding"]["checked_functions"]["neg_int"][
+            "actual_targets"
+        ] = []
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=primitive_summary,
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["primitive_support"]["passed"])
+        self.assertIn(
+            "missing required actual target(s) for neg_int: _neg_int64",
+            summary["commands"]["primitive_support"]["error"],
+        )
+
+    def test_combine_gate_summary_rejects_primitive_operator_o0_inline_body_failures(self):
+        primitive_summary = clean_primitive_support_summary()
+        primitive_summary["primitive_operator_o0_inline_body"] = {
+            "passed": False,
+            "expected_symbols": ["_add_int64_int64"],
+            "used_inline_primitive_symbols": [],
+            "missing_expected_symbols": ["_add_int64_int64"],
+            "o0_body_checks": {
+                "inline_body_module": True,
+                "inline_primitive_symbol_count": 1798,
+                "used_inline_primitive_no_invoke": True,
+                "used_inline_primitive_required_attrs": True,
+                "used_inline_primitive_symbol_count": 1,
+                "used_inline_primitive_symbols": [],
+            },
+            "errors": [
+                "representative primitive operator O0 IR did not use expected inline primitive symbol(s): _add_int64_int64"
+            ],
+        }
+        primitive_summary["passed"] = True
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=primitive_summary,
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["primitive_support"]["passed"])
+        self.assertIn(
+            "representative primitive operator O0 inline body check did not pass",
+            summary["commands"]["primitive_support"]["error"],
+        )
+
+    def test_combine_gate_summary_requires_all_primitive_operator_o0_used_symbols(self):
+        primitive_summary = clean_primitive_support_summary()
+        o0_summary = primitive_summary["primitive_operator_o0_inline_body"]
+        used_symbols = [
+            symbol for symbol in o0_summary["used_inline_primitive_symbols"] if symbol != "_invert_bool"
+        ]
+        o0_summary["used_inline_primitive_symbols"] = used_symbols
+        o0_summary["o0_body_checks"]["used_inline_primitive_symbols"] = used_symbols
+        o0_summary["o0_body_checks"]["used_inline_primitive_symbol_count"] = len(used_symbols)
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=primitive_summary,
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["primitive_support"]["passed"])
+        self.assertIn(
+            "missing required used symbol(s): _invert_bool",
+            summary["commands"]["primitive_support"]["error"],
+        )
+
+    def test_combine_gate_summary_rejects_primitive_operator_optimized_residual_failures(self):
+        primitive_summary = clean_primitive_support_summary()
+        primitive_summary["primitive_operator_optimized_residual"] = {
+            "passed": False,
+            "inline_primitive_symbol_count": 1798,
+            "checks": [
+                {"opt": "-O1", "passed": True, "error": None},
+                {"opt": "-O2", "passed": False, "error": "-O2: RuntimeError: Inline primitive call survived O2 optimization: _add_int64_int64"},
+                {"opt": "-O3", "passed": True, "error": None},
+            ],
+            "errors": ["-O2: RuntimeError: Inline primitive call survived O2 optimization: _add_int64_int64"],
+        }
+        primitive_summary["passed"] = True
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=primitive_summary,
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["primitive_support"]["passed"])
+        self.assertIn(
+            "representative primitive operator optimized residual check did not pass",
+            summary["commands"]["primitive_support"]["error"],
+        )
+
+    def test_combine_gate_summary_requires_all_primitive_operator_optimized_residual_opts(self):
+        primitive_summary = clean_primitive_support_summary()
+        primitive_summary["primitive_operator_optimized_residual"] = {
+            "passed": True,
+            "inline_primitive_symbol_count": 1798,
+            "checks": [
+                {"opt": "-O1", "passed": True, "error": None},
+                {"opt": "-O3", "passed": True, "error": None},
+            ],
+            "errors": [],
+        }
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=primitive_summary,
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["primitive_support"]["passed"])
+        self.assertIn(
+            "missing required optimization level(s): -O2",
+            summary["commands"]["primitive_support"]["error"],
+        )
+
     def test_generated_primitive_registry_summary_reports_current_registry(self):
         summary = generated_primitive_registry_summary(root=Path(__file__).resolve().parents[2])
 
@@ -642,11 +1245,252 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
         self.assertEqual(["_add_int64_int64", "_sub_int64_int64"], refs)
 
+    def test_primitive_operator_mir_grounding_summary_checks_user_ops(self):
+        summary = primitive_operator_mir_grounding_summary()
+
+        self.assertTrue(summary["passed"], summary["errors"])
+        self.assertIn("arithmetic", summary["checked_functions"])
+        self.assertIn(
+            "_add_int64_int64",
+            summary["checked_functions"]["arithmetic"]["actual_targets"],
+        )
+        self.assertIn("ratio", summary["checked_functions"])
+        self.assertIn(
+            "_div_int64_int64",
+            summary["checked_functions"]["ratio"]["actual_targets"],
+        )
+        self.assertIn("neg_int", summary["checked_functions"])
+        self.assertIn(
+            "_neg_int64",
+            summary["checked_functions"]["neg_int"]["actual_targets"],
+        )
+        self.assertIn("invert_bool", summary["checked_functions"])
+        self.assertIn(
+            "_invert_bool",
+            summary["checked_functions"]["invert_bool"]["actual_targets"],
+        )
+        self.assertEqual({}, summary["numeric_opcode_leaks"])
+
+    def test_primitive_operator_o0_inline_body_summary_checks_representative_ops(self):
+        summary = primitive_operator_o0_inline_body_summary()
+
+        self.assertTrue(summary["passed"], summary["errors"])
+        self.assertIn("_add_int64_int64", summary["used_inline_primitive_symbols"])
+        self.assertIn("_div_int64_int64", summary["used_inline_primitive_symbols"])
+        self.assertIn("_neg_int64", summary["used_inline_primitive_symbols"])
+        self.assertIn("_invert_bool", summary["used_inline_primitive_symbols"])
+        self.assertIn("_xor_bool_bool", summary["used_inline_primitive_symbols"])
+        self.assertEqual([], summary["missing_expected_symbols"])
+        self.assertTrue(summary["o0_body_checks"]["inline_body_module"])
+        self.assertTrue(summary["o0_body_checks"]["used_inline_primitive_required_attrs"])
+
+    def test_primitive_operator_optimized_residual_summary_checks_representative_ops(self):
+        summary = primitive_operator_optimized_residual_summary()
+
+        self.assertTrue(summary["passed"], summary["errors"])
+        self.assertGreater(summary["inline_primitive_symbol_count"], 0)
+        self.assertEqual(list(REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS), [item["opt"] for item in summary["checks"]])
+        self.assertTrue(all(item["passed"] for item in summary["checks"]))
+        self.assertEqual([], summary["errors"])
+
+    def test_primitive_conversion_ir_summary_checks_representative_conversions(self):
+        summary = primitive_conversion_ir_summary()
+
+        self.assertTrue(summary["passed"], summary["errors"])
+        for field in (
+            "widen_signed_uses_sext",
+            "widen_unsigned_uses_zext",
+            "narrow_integer_uses_trunc",
+            "signed_to_float_uses_sitofp",
+            "unsigned_to_float_uses_uitofp",
+            "float_to_signed_uses_saturating_intrinsic",
+            "float_to_unsigned_uses_saturating_intrinsic",
+            "widen_float_uses_fpext",
+            "narrow_float_uses_fptrunc",
+            "optimized_residual_clean",
+        ):
+            self.assertTrue(summary["checks"][field], field)
+        self.assertEqual([], summary["errors"])
+
+    def test_combine_gate_summary_rejects_primitive_conversion_ir_failures(self):
+        primitive_summary = clean_primitive_support_summary()
+        primitive_summary["primitive_conversion_ir"]["checks"]["unsigned_to_float_uses_uitofp"] = False
+        primitive_summary["passed"] = True
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=primitive_summary,
+                ),
+                GateCommandResult(
+                    name="callable_storage_abi",
+                    command=["callable-storage-abi"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_callable_storage_abi_summary(),
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["primitive_support"]["passed"])
+        self.assertIn(
+            "unsigned_to_float_uses_uitofp",
+            summary["commands"]["primitive_support"]["error"],
+        )
+
+    def test_callable_storage_abi_guard_checks_recursive_metadata(self):
+        summary = callable_storage_abi_guard_summary()
+
+        self.assertTrue(summary["passed"], summary.get("errors"))
+        self.assertTrue(summary["checks"]["recursive_model_present"])
+        self.assertTrue(summary["checks"]["deep_shape_exceeds_fixed_depth_adapter"])
+        self.assertTrue(summary["checks"]["representative_projection_fields"])
+        self.assertTrue(summary["checks"]["variant_model_retains_clean_children"])
+        self.assertTrue(summary["checks"]["array_layout_consumes_recursive_element_abi"])
+        self.assertTrue(summary["checks"]["array_storage_value_binding_preserves_recursive_abi"])
+        self.assertTrue(summary["checks"]["array_lifecycle_lowering_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["array_read_lowering_projects_recursive_element_abi"])
+        self.assertTrue(summary["checks"]["ref_variant_layout_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["tuple_variant_layout_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["callable_thunk_variant_member_selection_uses_hir_key"])
+        self.assertTrue(summary["checks"]["callable_thunk_variant_return_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["callable_union_extract_consumes_member_recursive_abi"])
+        self.assertTrue(summary["checks"]["type_object_constructor_result_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["type_object_static_return_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["variant_ref_member_consumes_recursive_pointee_abi"])
+        self.assertTrue(summary["checks"]["function_variant_signature_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["function_ref_variant_signature_consumes_recursive_inner_abi"])
+        self.assertTrue(summary["checks"]["vref_clean_wrapper_return_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["vref_extract_object_consumes_dest_recursive_ref_abi"])
+        self.assertTrue(summary["checks"]["ptr_add_consumes_dest_recursive_ref_abi"])
+        self.assertTrue(summary["checks"]["raw_alloc_consumes_dest_recursive_ref_abi"])
+        self.assertTrue(summary["checks"]["global_variant_storage_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["class_field_variant_storage_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["inherited_class_field_offset_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["closure_variant_capture_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["closure_by_ref_variant_capture_consumes_recursive_ref_abi"])
+        self.assertTrue(summary["checks"]["closure_variant_capture_copy_consumes_member_recursive_abi"])
+        self.assertTrue(summary["checks"]["closure_variant_capture_release_consumes_member_recursive_abi"])
+        self.assertTrue(summary["checks"]["variant_value_retain_consumes_member_recursive_abi"])
+        self.assertTrue(summary["checks"]["container_value_retain_consumes_child_recursive_abi"])
+        self.assertTrue(summary["checks"]["tuple_value_retain_consumes_child_recursive_abi"])
+        self.assertTrue(summary["checks"]["call_argument_value_boundary_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["invoke_argument_value_boundary_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["vref_dynamic_call_argument_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["type_object_dispatch_argument_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["object_lifecycle_constructor_argument_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["array_initializer_value_boundary_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["variant_new_member_value_boundary_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["store_source_value_boundary_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["container_cleanup_wrapper_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["variant_runtime_lifecycle_wrappers_consume_member_recursive_abi"])
+        self.assertEqual(
+            summary["representative_shapes"]["deep"],
+            "dict_value(tuple(dict_value(tuple(tuple(tuple(callable(clean)))))))",
+        )
+        self.assertEqual(
+            summary["representative_shapes"]["ref_variant"],
+            "ref(variant(tuple(callable(clean)), list(callable(clean))))",
+        )
+        self.assertEqual(
+            summary["representative_shapes"]["tuple_variant"],
+            "tuple(variant(tuple(callable(clean)), list(callable(clean))))",
+        )
+
+    def test_combine_gate_summary_rejects_callable_storage_abi_failures(self):
+        callable_summary = clean_callable_storage_abi_summary()
+        callable_summary["checks"]["variant_ref_member_consumes_recursive_pointee_abi"] = False
+        callable_summary["passed"] = True
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_primitive_support_summary(),
+                ),
+                GateCommandResult(
+                    name="callable_storage_abi",
+                    command=["callable-storage-abi"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=callable_summary,
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["callable_storage_abi"]["passed"])
+        self.assertIn(
+            "variant_ref_member_consumes_recursive_pointee_abi",
+            summary["commands"]["callable_storage_abi"]["error"],
+        )
+
     def test_destructor_policy_guard_checks_no_throw_destructor_boundary(self):
         summary = destructor_policy_guard_summary()
 
         self.assertTrue(summary["passed"], summary.get("errors"))
         self.assertTrue(summary["checks"]["rejects_raise"])
+        self.assertTrue(summary["checks"]["rejects_exception_propagating_call"])
         self.assertTrue(summary["checks"]["clean_no_unwind_helper"])
         self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_helper_call"])
         self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_no_legacy_state"])
@@ -684,6 +1528,14 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                     summary=clean_primitive_support_summary(),
                 ),
                 GateCommandResult(
+                    name="callable_storage_abi",
+                    command=["callable-storage-abi"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_callable_storage_abi_summary(),
+                ),
+                GateCommandResult(
                     name="destructor_policy",
                     command=["destructor-policy"],
                     returncode=0,
@@ -697,6 +1549,60 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertFalse(summary["passed"])
         self.assertFalse(summary["commands"]["destructor_policy"]["passed"])
         self.assertIn("rejects_raise", summary["commands"]["destructor_policy"]["error"])
+
+    def test_combine_gate_summary_rejects_destructor_throwing_helper_call_failures(self):
+        destructor_summary = clean_destructor_policy_summary()
+        destructor_summary["checks"]["rejects_exception_propagating_call"] = False
+        destructor_summary["passed"] = True
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_primitive_support_summary(),
+                ),
+                GateCommandResult(
+                    name="callable_storage_abi",
+                    command=["callable-storage-abi"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_callable_storage_abi_summary(),
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=destructor_summary,
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["destructor_policy"]["passed"])
+        self.assertIn("rejects_exception_propagating_call", summary["commands"]["destructor_policy"]["error"])
 
     def test_run_gate_combines_child_json_outputs(self):
         calls: list[list[str]] = []
@@ -734,6 +1640,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertEqual(summary["exception_abi"]["cy_sources"]["totals"]["files"], 1)
         self.assertEqual(summary["fibonacci"]["ratio"]["cy_best_over_cpp_best"], 0.97)
+        self.assertTrue(summary["callable_storage_abi"]["passed"])
         self.assertTrue(summary["destructor_policy"]["passed"])
 
     def test_run_gate_fails_when_child_summary_is_missing(self):
@@ -1121,6 +2028,38 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertFalse(summary["passed"])
         self.assertIn("legacy_callable_storage_targets=1", summary["commands"]["exception_abi"]["error"])
 
+    def test_run_gate_fails_when_exception_totals_have_disabled_legacy_shims(self):
+        exception_summary = clean_exception_summary()
+        exception_summary["cy_sources"]["totals"]["legacy_shim_disabled_functions"] = 1
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("legacy_shim_disabled_functions=1", summary["commands"]["exception_abi"]["error"])
+
     def test_run_gate_fails_when_fibonacci_summary_lacks_ratio_passed_field(self):
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
@@ -1281,6 +2220,65 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
         self.assertFalse(summary["passed"])
         self.assertIn("IR guard must run", summary["commands"]["fibonacci"]["error"])
+
+    def test_combine_gate_summary_rejects_fibonacci_hot_path_detail_failures(self):
+        fibonacci_summary = clean_fibonacci_summary()
+        fibonacci_summary["guards"]["ir"]["checks"]["hot_path_checks"]["has_no_invoke"] = False
+        fibonacci_summary["guards"]["ir"]["checks"]["hot_path_checks"]["violations"] = [
+            "fibonacci hot path still contains invoke"
+        ]
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=fibonacci_summary,
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_primitive_support_summary(),
+                ),
+                GateCommandResult(
+                    name="callable_storage_abi",
+                    command=["callable-storage"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_callable_storage_abi_summary(),
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["fibonacci"]["passed"])
+        self.assertIn(
+            "hot-path IR detailed check did not pass",
+            summary["commands"]["fibonacci"]["error"],
+        )
 
     def test_run_gate_fails_when_o0_inline_body_guard_is_missing(self):
         missing_o0_summary = clean_fibonacci_summary()
@@ -1577,12 +2575,84 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertFalse(summary["passed"])
         self.assertIn("missing required extra optimization levels: -O2", summary["commands"]["fibonacci"]["error"])
 
+    def test_run_gate_fails_when_extra_ir_guard_opt_is_duplicated(self):
+        duplicated_extra_summary = clean_fibonacci_summary()
+        duplicated_extra_summary["guards"]["ir_extra"].append(
+            {
+                **duplicated_extra_summary["guards"]["ir_extra"][0],
+                "checks": dict(duplicated_extra_summary["guards"]["ir_extra"][0]["checks"]),
+            }
+        )
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(duplicated_extra_summary), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("extra guard optimization levels must be unique", summary["commands"]["fibonacci"]["error"])
+
+    def test_run_gate_fails_when_extra_ir_guard_reports_unexpected_opt(self):
+        unexpected_extra_summary = clean_fibonacci_summary()
+        unexpected_extra_summary["guards"]["ir_extra"].append(
+            {
+                **unexpected_extra_summary["guards"]["ir_extra"][0],
+                "opt": "-Oz",
+                "checks": dict(unexpected_extra_summary["guards"]["ir_extra"][0]["checks"]),
+            }
+        )
+
+        def fake_run(command, *, cwd, text, capture_output, check):
+            summary_path = Path(command[command.index("--summary-json") + 1])
+            if "audit_exception_abi_residuals.py" in command[1]:
+                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+            else:
+                summary_path.write_text(json.dumps(unexpected_extra_summary), encoding="utf-8")
+
+            class Result:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return Result()
+
+        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+            summary = run_gate(
+                root=Path("/repo"),
+                runs=3,
+                cy_opt="-O3",
+                ir_guard_opt="-O3",
+                extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+                max_ratio=1.25,
+                cy_globs=["*.cy"],
+            )
+
+        self.assertFalse(summary["passed"])
+        self.assertIn("unexpected extra optimization levels: -Oz", summary["commands"]["fibonacci"]["error"])
+
     def test_run_gate_fails_when_inline_primitive_module_check_is_missing(self):
         summary_without_module_check = clean_fibonacci_summary()
-        summary_without_module_check["guards"]["ir"]["checks"] = {
-            "hot_path": True,
-            "inline_primitive_symbol_count": 1798,
-        }
+        del summary_without_module_check["guards"]["ir"]["checks"]["inline_primitive_module"]
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])

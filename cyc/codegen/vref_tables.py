@@ -5,7 +5,6 @@ from __future__ import annotations
 import llvmlite.ir as ll
 
 from cyc.codegen.vref_wrappers import VrefWrapperCodegenMixin
-from cyc.hir.nodes import HirFuncType, HirTupleType
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirOperand, MirVar
 from cyc.vref_abi import (
@@ -72,10 +71,7 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         elif getattr(existing, "initializer", None) is not None:
             return existing
 
-        entries = [
-            self._vref_legacy_wrapper_or_unsupported_stub(actual_name, method)
-            for method in methods
-        ]
+        entries = [ll.Constant(self._vfn_ptr_type, None) for _ in methods]
         clean_entries = [
             self._vref_clean_wrapper(actual_name, method)
             for method in methods
@@ -124,9 +120,6 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         )
         self._vref_witness_lookup_entries[(target_key_hash, actual_type_id)] = existing
         return existing
-
-    def _vref_legacy_wrapper_or_unsupported_stub(self, actual_name: str, method) -> ll.Value:
-        return self._vref_unimplemented_stub(actual_name, method, clean=False)
 
     def _emit_vtable_handle(
         self,
@@ -707,7 +700,10 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         if not isinstance(descriptor, ll.GlobalVariable):
             raise TypeError(f"Missing type-object static dispatch table descriptor: {table_symbol}")
 
-        ret_type = self._llvm_type(hir_func_type.return_type)
+        ret_type = self._llvm_type_object_static_return_type(
+            hir_func_type.return_type,
+            getattr(instr.dest, "callable_storage_abi", None),
+        )
         fn_type = ll.FunctionType(
             ll.VoidType() if isinstance(ret_type, ll.VoidType) else ret_type,
             [
@@ -779,7 +775,7 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         fn_ptr = self._builder.bitcast(function_raw, fn_ptr_type, name="type_object_static_call_fn")
         args = []
         for arg_index, arg in enumerate(args_raw):
-            value = self._get_operand(MirOperand(kind="var", value=arg)) if isinstance(arg, MirVar) else self._get_operand(arg)
+            value = self._type_object_dispatch_arg_value(arg)
             if arg_index < len(fn_type.args):
                 value = self._coerce_value_to_type(value, fn_type.args[arg_index])
             args.append(value)
@@ -818,29 +814,30 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             result = self._builder.load(result_slot, name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, result)
 
+    def _type_object_dispatch_arg_value(self, arg) -> ll.Value:
+        if isinstance(arg, MirVar):
+            value = self._get_operand(MirOperand(kind="var", value=arg))
+            return self._retain_value_for_container_boundary(value, arg.type, arg)
+        return self._get_operand(arg)
+
     def _llvm_type_object_static_param_type(self, hir_type, callable_abi: str | None) -> ll.Type:
-        if callable_abi == "clean" and isinstance(hir_type, HirFuncType):
-            return self._llvm_callable_type_for_abi(hir_type, clean=True)
-        if callable_abi == "clean" and isinstance(hir_type, HirTupleType):
+        if callable_abi == "clean":
             storage_abi = clean_callable_storage_abi_for_type(hir_type)
-            elem_abis = self._type_object_tuple_callable_abis_for_clean_signature(hir_type)
-            if elem_abis is not None or (storage_abi is not None and storage_abi.kind == "tuple"):
-                return self._llvm_tuple_type_for_abi(
-                    hir_type,
-                    callable_storage_abi=storage_abi if storage_abi is not None and storage_abi.kind == "tuple" else None,
-                    elem_callable_abis=elem_abis,
-                )
+            if storage_abi is not None:
+                return self._llvm_type_for_callable_storage_abi(hir_type, storage_abi)
         return self._llvm_param_type(hir_type)
 
-    def _type_object_tuple_callable_abis_for_clean_signature(
-        self,
-        tuple_type: HirTupleType,
-    ) -> tuple[str | None, ...] | None:
-        abis = tuple(
-            "clean" if isinstance(elem_type, HirFuncType) else None
-            for elem_type in tuple_type.elements
+    def _llvm_type_object_static_return_type(self, hir_type, callable_storage_abi) -> ll.Type:
+        return self._llvm_type_for_callable_storage_abi(
+            hir_type,
+            callable_storage_abi or clean_callable_storage_abi_for_type(hir_type),
         )
-        return abis if any(abi == "clean" for abi in abis) else None
+
+    def _llvm_type_object_constructor_result_type(self, hir_type) -> ll.Type:
+        return self._llvm_type_for_callable_storage_abi(
+            hir_type,
+            clean_callable_storage_abi_for_type(hir_type),
+        )
 
     def _emit_type_object_constructor_call(self, instr) -> None:
         type_id = self._get_operand(instr.lhs)
@@ -863,7 +860,11 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             raise TypeError(f"Missing type-object constructor dispatch table descriptor: {table_symbol}")
 
         result_name = instr.dest.name.strip("%") or "type_object_constructor_result"
-        result_type = self._type_object_owned_result_type if owned_result else self._llvm_type(variant_type)
+        result_type = (
+            self._type_object_owned_result_type
+            if owned_result
+            else self._llvm_type_object_constructor_result_type(variant_type)
+        )
         if owned_result and result_address is not None:
             result_slot = self._get_operand(MirOperand(kind="var", value=result_address))
             self._builder.store(ll.Constant(result_type, None), result_slot)
@@ -980,7 +981,7 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         )
         helper_args = [tag_ptr, data_i8_ptr, result_index]
         for arg_index, arg in enumerate(args_raw):
-            value = self._get_operand(MirOperand(kind="var", value=arg)) if isinstance(arg, MirVar) else self._get_operand(arg)
+            value = self._type_object_dispatch_arg_value(arg)
             target_index = arg_index + 3
             if target_index < len(helper_type.args):
                 value = self._coerce_value_to_type(value, helper_type.args[target_index])

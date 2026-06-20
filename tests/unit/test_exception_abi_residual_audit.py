@@ -41,7 +41,7 @@ from tools.audit_exception_abi_residuals import (
     uncategorized_residuals,
 )
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS, ExceptionLoweringMode
-from cyc.mir.ir import MirFunction, MirModule
+from cyc.mir.ir import MirFunction, MirModule, MirVar
 
 
 MAX_RESIDUALS_BY_CATEGORY = {
@@ -151,6 +151,36 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
                     def uses_scattered_eligibility(func):
                         return hir_function_allows_explicit_exception_state_abi(func)
 
+                    def _legacy_exception_state_for_current_function(self, state):
+                        return state
+
+                    def _current_function_uses_zero_cost_call_cleanup(self):
+                        return self._uses_zero_cost_exceptions()
+
+                    def _current_function_uses_explicit_exception_state_abi(self):
+                        return False
+
+                    def _mir_function_uses_explicit_exception_state_abi(self, func):
+                        return False
+
+                    def _mir_function_uses_authorized_legacy_exception_state_shim(self, func):
+                        return False
+
+                    def _hidden_exception_param_vars(self):
+                        return HiddenLegacyExplicitStateParam()
+
+                    def _llvm_function_type(self, hir_type):
+                        return hir_type
+
+                    def _llvm_callable_type(self, hir_type):
+                        return hir_type
+
+                    def _mir_function_uses_zero_cost_exception_abi(self, func):
+                        return True
+
+                    def _current_function_uses_zero_cost_exception_abi(self):
+                        return True
+
                     def _collect_legacy_callable_exception_abi_function_names(self, module):
                         self._legacy_callable_exception_abi_function_names = set()
                         return getattr(self, "_legacy_callable_exception_abi_function_names")
@@ -193,6 +223,9 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertIn(("exception_state_slots", "import"), by_api_usage)
         self.assertIn(("hir_function_allows_explicit_exception_state_abi", "centralized_import"), by_api_usage)
         self.assertIn(("hir_function_allows_explicit_exception_state_abi", "centralized_name"), by_api_usage)
+        self.assertIn(("_current_function_uses_zero_cost_call_cleanup", "centralized_function_def"), by_api_usage)
+        self.assertIn(("_mir_function_uses_zero_cost_exception_abi", "centralized_function_def"), by_api_usage)
+        self.assertIn(("_current_function_uses_zero_cost_exception_abi", "centralized_function_def"), by_api_usage)
         self.assertIn(("_call_site_should_use_explicit_exception_abi", "function_def"), by_api_usage)
         self.assertIn(("_collect_legacy_callable_exception_abi_function_names", "function_def"), by_api_usage)
         self.assertIn(("_function_exception_lowering_mode", "function_def"), by_api_usage)
@@ -211,6 +244,14 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertIn(("legacy_callable_adapter_exc_flag", "name"), by_api_usage)
         self.assertIn(("__cy_legacy_callable_clean_adapter_", "string"), by_api_usage)
         self.assertIn(("_legacy_callable_clean_adapter_fn", "function_def"), by_api_usage)
+        self.assertIn(("_current_function_uses_explicit_exception_state_abi", "function_def"), by_api_usage)
+        self.assertIn(("_mir_function_uses_explicit_exception_state_abi", "function_def"), by_api_usage)
+        self.assertIn(("_mir_function_uses_authorized_legacy_exception_state_shim", "function_def"), by_api_usage)
+        self.assertIn(("_hidden_exception_param_vars", "function_def"), by_api_usage)
+        self.assertIn(("_llvm_function_type", "function_def"), by_api_usage)
+        self.assertIn(("_llvm_callable_type", "function_def"), by_api_usage)
+        self.assertIn(("HiddenLegacyExplicitStateParam", "name"), by_api_usage)
+        self.assertIn(("_legacy_exception_state_for_current_function", "function_def"), by_api_usage)
         self.assertIn(("_legacy_callable_adapter_env_type", "string"), by_api_usage)
         self.assertIn(("_legacy_callable_exception_abi_function_names", "attribute"), by_api_usage)
         self.assertIn(("_legacy_callable_exception_abi_function_names", "string"), by_api_usage)
@@ -248,18 +289,40 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertEqual(data["total"], 1)
         self.assertEqual(data["by_api"], {"hidden_exception_param_vars": 1})
         self.assertIn("hidden_exception_param_vars", data["removed_imports"])
+        self.assertIn("exception_state_slot", data["removed_imports"])
         self.assertIn("_call_site_should_use_explicit_exception_abi", data["removed_function_defs"])
         self.assertIn("_legacy_callable_exception_abi_function_names", data["removed_internal_symbols"])
         self.assertIn("_function_exception_lowering_mode", data["removed_internal_symbols"])
         self.assertIn("_lower_explicit_state_try", data["removed_internal_symbols"])
+        self.assertIn("_emit_explicit_exception_state_check_after_call", data["removed_internal_symbols"])
+        self.assertIn("_alloc_exception_state", data["removed_internal_symbols"])
+        self.assertIn("_exception_state_object_value", data["removed_internal_symbols"])
+        self.assertIn("_llvm_direct_function_type", data["removed_internal_symbols"])
+        self.assertIn("_llvm_function_type", data["removed_internal_symbols"])
+        self.assertIn("_llvm_callable_type", data["removed_internal_symbols"])
+        self.assertIn("_mir_function_uses_explicit_exception_state_abi", data["removed_internal_symbols"])
+        self.assertIn("_mir_function_uses_authorized_legacy_exception_state_shim", data["removed_internal_symbols"])
+        self.assertIn("_hidden_exception_param_vars", data["removed_internal_symbols"])
+        self.assertIn("HiddenLegacyExplicitStateParam", data["removed_internal_symbols"])
+        self.assertIn("allow_legacy_exception_state_shim", data["removed_internal_symbols"])
+        self.assertIn("_alloc_local_exception_state", data["removed_internal_symbols"])
+        self.assertIn("_trap_if_hash_callback_raised", data["removed_internal_symbols"])
         self.assertIn("_call_arg_needs_legacy_to_clean_callable_adapter", data["removed_internal_symbols"])
         self.assertIn("_set_explicit_exception_state_abi_marker", data["removed_internal_symbols"])
         self.assertIn("_emit_vref_legacy_wrapper_clean_target_bridge", data["removed_internal_symbols"])
         self.assertIn("_emit_vref_clean_wrapper_bridge_exception_check", data["removed_internal_symbols"])
         self.assertIn("_emit_vref_clean_wrapper_legacy_actual_exception_check", data["removed_internal_symbols"])
         self.assertIn("_emit_vref_legacy_slot_clean_target_adapter", data["removed_internal_symbols"])
+        self.assertIn("_vref_legacy_slot_function_type", data["removed_internal_symbols"])
+        self.assertIn("_vref_legacy_slot_unsupported_stub", data["removed_internal_symbols"])
+        self.assertIn("_vref_legacy_wrapper_or_unsupported_stub", data["removed_internal_symbols"])
+        self.assertIn("_vref_wrapper_function_type", data["removed_internal_symbols"])
         self.assertIn("_vref_wrapper", data["removed_internal_symbols"])
+        self.assertIn("__cy_vref_wrap_", data["removed_internal_symbols"])
+        self.assertIn("__cy_unimplemented_", data["removed_internal_symbols"])
         self.assertIn("legacy_callable_bridge", data["removed_internal_symbols"])
+        self.assertIn("hash_cb_exc_state", data["removed_internal_symbols"])
+        self.assertIn("hash_cb_has_exc", data["removed_internal_symbols"])
         self.assertIn("vref_legacy_bridge_ok", data["removed_internal_symbols"])
         self.assertIn("vref_bridge_exc_flag", data["removed_internal_symbols"])
         self.assertIn("vref_legacy_actual_adapter_exc_flag", data["removed_internal_symbols"])
@@ -448,11 +511,13 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
                 MirFunction(
                     name="legacy",
                     exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
+                    params=[MirVar(name="%__cy_legacy_exc_state")],
                     explicit_exception_abi_reason="unsupported_param_type:f",
                 ),
                 MirFunction(
                     name="local_state_main",
                     exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
+                    params=[MirVar(name="%__cy_legacy_exc_state")],
                 ),
             ],
         )
@@ -465,6 +530,24 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertIn("- explicit_state: 2", summary)
         self.assertIn("- legacy: explicit_state (hidden-state-param, reason=unsupported_param_type:f)", summary)
         self.assertIn("- local_state_main: explicit_state (hidden-state-param)", summary)
+
+    def test_mir_exception_abi_inventory_marks_unallowed_legacy_mode(self):
+        mir = MirModule(
+            name="case",
+            functions=[
+                MirFunction(
+                    name="unallowed",
+                    exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
+                ),
+            ],
+        )
+
+        inventory = mir_exception_abi_functions(mir)
+        summary = format_mir_exception_abi_summary(mir)
+
+        self.assertEqual([item.name for item in inventory], ["unallowed"])
+        self.assertFalse(inventory[0].uses_explicit_state)
+        self.assertIn("- unallowed: explicit_state (legacy-shim-disabled)", summary)
 
     def test_ir_legacy_exception_marker_inventory_reports_bridge_residuals(self):
         ir = """
@@ -560,7 +643,8 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertIn("- bad.cy: error: Type error", summary)
         self.assertIn(
             "Totals: files=3, explicit_files=1, marker_files=1, error_files=1, "
-            "explicit_functions=1, marker_hits=1, legacy_callable_storage_targets=1",
+            "explicit_functions=1, legacy_shim_disabled_functions=0, "
+            "marker_hits=1, legacy_callable_storage_targets=1",
             summary,
         )
         self.assertIn("Explicit-state fallback reasons:", summary)
@@ -607,7 +691,8 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertNotIn("legacy.cy", summary)
         self.assertIn(
             "Totals: files=2, explicit_files=1, marker_files=1, error_files=0, "
-            "explicit_functions=1, marker_hits=1, legacy_callable_storage_targets=1",
+            "explicit_functions=1, legacy_shim_disabled_functions=0, "
+            "marker_hits=1, legacy_callable_storage_targets=1",
             summary,
         )
         self.assertIn("Explicit-state fallback reasons:", summary)
@@ -653,6 +738,7 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertEqual(data["totals"]["files"], 2)
         self.assertEqual(data["totals"]["explicit_files"], 1)
         self.assertEqual(data["totals"]["marker_files"], 1)
+        self.assertEqual(data["totals"]["legacy_shim_disabled_functions"], 0)
         self.assertEqual(data["totals"]["legacy_callable_storage_targets"], 1)
         self.assertEqual(data["explicit_fallback_reasons"]["unsupported_body_or_dynamic_abi_boundary"], 1)
         self.assertEqual(data["legacy_marker_counts"]["call_exc_flag"], 1)
@@ -661,6 +747,31 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertEqual(data["files"][1]["legacy_callable_storage_targets"], ["legacy_target"])
         self.assertEqual(data["files"][1]["status"], "legacy")
         self.assertEqual(data["files"][1]["explicit_functions"][0]["name"], "legacy")
+
+    def test_cy_file_batch_summary_reports_disabled_legacy_shim_total(self):
+        root = Path("/repo")
+        audits = [
+            CyFileExceptionAbiAudit(
+                path=root / "disabled.cy",
+                total_functions=1,
+                explicit_functions=(
+                    MirExceptionAbiFunction(
+                        name="disabled",
+                        mode="explicit_state",
+                        uses_explicit_state=False,
+                        external=False,
+                    ),
+                ),
+                marker_functions=(),
+            ),
+        ]
+
+        summary = format_cy_file_exception_abi_batch_summary(audits, root=root)
+        data = cy_file_exception_abi_batch_summary_dict(audits, root=root)
+
+        self.assertIn("legacy_shim_disabled_functions=1", summary)
+        self.assertEqual(data["totals"]["legacy_shim_disabled_functions"], 1)
+        self.assertFalse(data["files"][0]["explicit_functions"][0]["uses_explicit_state"])
 
     def test_cli_summary_only_applies_to_single_cy_file(self):
         root = Path(__file__).resolve().parents[2]
@@ -694,7 +805,8 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
 
         self.assertIn("Cy source exception ABI summary:", result.stdout)
         self.assertIn(
-            "Totals: files=1, explicit_files=0, marker_files=0, error_files=0, explicit_functions=0, marker_hits=0",
+            "Totals: files=1, explicit_files=0, marker_files=0, error_files=0, "
+            "explicit_functions=0, legacy_shim_disabled_functions=0, marker_hits=0",
             result.stdout,
         )
         self.assertNotIn("MIR exception ABI summary:", result.stdout)
@@ -950,6 +1062,9 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         policy_names = {
             "_function_is_unsupported_exception_abi_boundary",
             "_current_function_can_use_clean_dynamic_dispatch",
+            "_current_function_uses_zero_cost_call_cleanup",
+            "_mir_function_uses_zero_cost_exception_abi",
+            "_current_function_uses_zero_cost_exception_abi",
         }
         leaked = []
         for path in (root / "cyc").rglob("*.py"):
@@ -965,18 +1080,15 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
 
         self.assertEqual(leaked, [])
 
-    def test_iterator_lowering_keeps_exception_state_opaque(self):
+    def test_legacy_iterator_exception_dispatch_mixin_is_removed(self):
         root = Path(__file__).resolve().parents[2]
+        self.assertFalse((root / "cyc" / "mir" / "iterator_exceptions.py").exists())
         leaked = []
-        for rel in (
-            "cyc/mir/iterator_exceptions.py",
-            "cyc/mir/iterator_loops.py",
-        ):
-            path = root / rel
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            for node in ast.walk(tree):
-                if isinstance(node, ast.ImportFrom) and node.module == "cyc.mir.exception_abi":
-                    leaked.append(rel)
+        path = root / "cyc" / "mir" / "iterator_loops.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module == "cyc.mir.exception_abi":
+                leaked.append("cyc/mir/iterator_loops.py")
 
         self.assertEqual(leaked, [])
 
@@ -1000,9 +1112,19 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
             "_constructor_exception_meta",
             "_append_constructor_exception_args",
             "_emit_array_ctor_exception_edge",
+            "_llvm_direct_function_type",
+            "_emit_explicit_exception_state_check_after_call",
+            "_alloc_exception_state",
+            "_exception_state_object_value",
+            "exception_state_slot",
             "ctor_exception",
             "elem_ctor_exception",
             "_local_exception_state_args",
+            "_alloc_local_exception_state",
+            "_trap_if_hash_callback_raised",
+            "hash_cb_exc_state",
+            "hash_cb_has_exc",
+            "eq_cb_has_exc",
             "vref_exc_state",
             "entry_exc_state",
             "_emit_callable_legacy_thunk_clean_target_bridge",

@@ -6,7 +6,7 @@ from typing import Any
 
 from cyc.hir.class_layout import class_base_field_offset
 from cyc.hir.nodes import *
-from cyc.mir.callable_storage_abi import CallableStorageAbi, legacy_callable_storage_fields_for_abi
+from cyc.mir.callable_storage_abi import CallableStorageAbi, project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -88,7 +88,7 @@ class ConstructorExpressionLoweringMixin:
                 else None
             )
             tuple_metadata = self._merge_callable_storage_metadata(
-                legacy_callable_storage_fields_for_abi(tuple_callable_storage_abi),
+                project_callable_storage_fields_for_abi(tuple_callable_storage_abi),
                 {
                     "tuple_elem_callable_abis": tuple_elem_callable_abis,
                     "tuple_elem_list_elem_callable_abis": tuple_elem_list_elem_callable_abis,

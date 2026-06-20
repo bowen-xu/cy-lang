@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from cyc.hir.nodes import *
-from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
+from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.exception_abi import except_binding_object_slots
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -332,7 +332,7 @@ class ExpressionLoweringMixin:
         return None
 
     def _list_concat_callable_storage_metadata(self, left: MirVar, right: MirVar, callable_storage_abi) -> dict[str, object]:
-        metadata = legacy_callable_storage_fields_for_abi(callable_storage_abi)
+        metadata = project_callable_storage_fields_for_abi(callable_storage_abi)
         left_metadata = self._project_list_element_callable_metadata(left)
         right_metadata = self._project_list_element_callable_metadata(right)
         for key, left_value in left_metadata.items():
@@ -366,9 +366,9 @@ class ExpressionLoweringMixin:
                         expected_type=expected_type,
                         allow_clean_callable=allow_clean_callable_arg,
                     )[0]
-                )
+        )
         operator_args_need_cleanup = False
-        if getattr(self, "_uses_zero_cost_exceptions", lambda: False)() and self._exc_state is None:
+        if self._current_function_uses_zero_cost_call_cleanup():
             cleanup_vars = getattr(self, "_cleanup_vars", [])
             cleanup_count = len(cleanup_vars)
             materialized_args = [lowered_args[0]]

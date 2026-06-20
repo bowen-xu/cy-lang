@@ -8,8 +8,9 @@ from cyc.codegen.callable_storage_meta import child_callable_storage_abi
 from cyc.codegen.callable_storage_meta import bind_list_element_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_list_metadata_from_meta
 from cyc.codegen.callable_storage_meta import list_element_callable_storage_abi
-from cyc.codegen.callable_storage_meta import with_legacy_callable_storage_fields
-from cyc.hir.nodes import HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType, HirVariantType
+from cyc.codegen.callable_storage_meta import projected_list_element_fields
+from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
+from cyc.hir.nodes import HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType, HirUnionType, HirVariantType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, Opcode
 
@@ -32,7 +33,7 @@ class ListContainerCodegenMixin:
         if instr.opcode not in self._LIST_CONTAINER_OPS:
             return False
 
-        meta = with_legacy_callable_storage_fields(meta)
+        meta = with_projected_callable_storage_fields(meta)
 
         if instr.opcode == Opcode.LIST_NEW:
             elem_type = meta.get("elem_type")
@@ -442,6 +443,9 @@ class ListContainerCodegenMixin:
         dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ll.Value:
+        projected = with_projected_callable_storage_fields(
+            {"callable_storage_abi": callable_storage_abi}
+        ) if callable_storage_abi is not None else {}
         if isinstance(hir_type, HirFuncType):
             if bool(getattr(source_var, "_callable_env_owned", False)):
                 source_var._callable_env_moved = True
@@ -450,15 +454,19 @@ class ListContainerCodegenMixin:
                 value,
                 hir_type,
                 clean=clean_callable
+                or projected.get("callable_abi") == "clean"
                 or (callable_storage_abi is not None and callable_storage_abi.kind == "callable"),
             )
         if isinstance(hir_type, HirListType):
             nested_elem_callable_abi = None
             nested_elem_list_elem_callable_abi = None
             if isinstance(hir_type.inner, HirFuncType):
-                nested_elem_callable_abi = list_elem_callable_abi
+                nested_elem_callable_abi = projected.get("elem_callable_abi") or list_elem_callable_abi
             elif isinstance(hir_type.inner, HirListType):
-                nested_elem_list_elem_callable_abi = list_elem_callable_abi
+                nested_elem_list_elem_callable_abi = (
+                    projected.get("elem_list_elem_callable_abi")
+                    or list_elem_callable_abi
+                )
             nested_elem_dict_value_callable_abi = None
             nested_elem_dict_value_list_elem_callable_abi = None
             nested_elem_dict_value_tuple_elem_callable_abis = None
@@ -468,17 +476,31 @@ class ListContainerCodegenMixin:
             if isinstance(hir_type.inner, HirDictType):
                 dict_value_type = hir_type.inner.value
                 nested_elem_dict_value_callable_abi = (
-                    dict_value_callable_abi
+                    projected.get("elem_dict_value_callable_abi")
+                    or dict_value_callable_abi
                     or (list_elem_callable_abi if isinstance(dict_value_type, HirFuncType) else None)
                 )
                 nested_elem_dict_value_list_elem_callable_abi = (
-                    dict_value_list_elem_callable_abi
+                    projected.get("elem_dict_value_list_elem_callable_abi")
+                    or dict_value_list_elem_callable_abi
                     or (list_elem_callable_abi if isinstance(dict_value_type, (HirListType, HirDictType)) else None)
                 )
-                nested_elem_dict_value_tuple_elem_callable_abis = dict_value_tuple_elem_callable_abis
-                nested_elem_dict_value_tuple_elem_list_elem_callable_abis = dict_value_tuple_elem_list_elem_callable_abis
-                nested_elem_dict_value_tuple_elem_tuple_elem_callable_abis = dict_value_tuple_elem_tuple_elem_callable_abis
-                nested_elem_dict_value_tuple_elem_dict_value_callable_abis = dict_value_tuple_elem_dict_value_callable_abis
+                nested_elem_dict_value_tuple_elem_callable_abis = (
+                    projected.get("elem_dict_value_tuple_elem_callable_abis")
+                    or dict_value_tuple_elem_callable_abis
+                )
+                nested_elem_dict_value_tuple_elem_list_elem_callable_abis = (
+                    projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
+                    or dict_value_tuple_elem_list_elem_callable_abis
+                )
+                nested_elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
+                    projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
+                    or dict_value_tuple_elem_tuple_elem_callable_abis
+                )
+                nested_elem_dict_value_tuple_elem_dict_value_callable_abis = (
+                    projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+                    or dict_value_tuple_elem_dict_value_callable_abis
+                )
             return self._retain_list_for_value_boundary(
                 value,
                 hir_type,
@@ -490,10 +512,19 @@ class ListContainerCodegenMixin:
                 ),
                 elem_callable_abi=nested_elem_callable_abi,
                 elem_list_elem_callable_abi=nested_elem_list_elem_callable_abi,
-                elem_tuple_elem_callable_abis=tuple_elem_callable_abis,
-                elem_tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
-                elem_tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-                elem_tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
+                elem_tuple_elem_callable_abis=projected.get("elem_tuple_elem_callable_abis") or tuple_elem_callable_abis,
+                elem_tuple_elem_list_elem_callable_abis=(
+                    projected.get("elem_tuple_elem_list_elem_callable_abis")
+                    or tuple_elem_list_elem_callable_abis
+                ),
+                elem_tuple_elem_tuple_elem_callable_abis=(
+                    projected.get("elem_tuple_elem_tuple_elem_callable_abis")
+                    or tuple_elem_tuple_elem_callable_abis
+                ),
+                elem_tuple_elem_dict_value_callable_abis=(
+                    projected.get("elem_tuple_elem_dict_value_callable_abis")
+                    or tuple_elem_dict_value_callable_abis
+                ),
                 elem_dict_value_callable_abi=nested_elem_dict_value_callable_abi,
                 elem_dict_value_list_elem_callable_abi=nested_elem_dict_value_list_elem_callable_abi,
                 elem_dict_value_tuple_elem_callable_abis=nested_elem_dict_value_tuple_elem_callable_abis,
@@ -513,25 +544,37 @@ class ListContainerCodegenMixin:
                     else None
                 ),
                 value_callable_abi=(
-                    dict_value_callable_abi
+                    projected.get("value_callable_abi")
+                    or dict_value_callable_abi
                     or (list_elem_callable_abi if isinstance(value_type, HirFuncType) else None)
                     or getattr(source_var, "dict_value_callable_abi", None)
                 ),
                 value_list_elem_callable_abi=(
-                    dict_value_list_elem_callable_abi
+                    projected.get("value_list_elem_callable_abi")
+                    or dict_value_list_elem_callable_abi
                     or (list_elem_callable_abi if isinstance(value_type, (HirListType, HirDictType)) else None)
                     or getattr(source_var, "dict_value_list_elem_callable_abi", None)
                 ),
                 value_tuple_elem_callable_abis=(
-                    dict_value_tuple_elem_callable_abis
+                    projected.get("value_tuple_elem_callable_abis")
+                    or dict_value_tuple_elem_callable_abis
                     or tuple_elem_callable_abis
                 ),
-                value_tuple_elem_list_elem_callable_abis=dict_value_tuple_elem_list_elem_callable_abis
-                or tuple_elem_list_elem_callable_abis,
-                value_tuple_elem_tuple_elem_callable_abis=dict_value_tuple_elem_tuple_elem_callable_abis
-                or tuple_elem_tuple_elem_callable_abis,
-                value_tuple_elem_dict_value_callable_abis=dict_value_tuple_elem_dict_value_callable_abis
-                or tuple_elem_dict_value_callable_abis,
+                value_tuple_elem_list_elem_callable_abis=(
+                    projected.get("value_tuple_elem_list_elem_callable_abis")
+                    or dict_value_tuple_elem_list_elem_callable_abis
+                    or tuple_elem_list_elem_callable_abis
+                ),
+                value_tuple_elem_tuple_elem_callable_abis=(
+                    projected.get("value_tuple_elem_tuple_elem_callable_abis")
+                    or dict_value_tuple_elem_tuple_elem_callable_abis
+                    or tuple_elem_tuple_elem_callable_abis
+                ),
+                value_tuple_elem_dict_value_callable_abis=(
+                    projected.get("value_tuple_elem_dict_value_callable_abis")
+                    or dict_value_tuple_elem_dict_value_callable_abis
+                    or tuple_elem_dict_value_callable_abis
+                ),
             )
         if isinstance(hir_type, HirSetType):
             return self._retain_set_for_value_boundary(
@@ -544,7 +587,7 @@ class ListContainerCodegenMixin:
                     else None
                 ),
             )
-        if isinstance(hir_type, HirVariantType):
+        if isinstance(hir_type, (HirVariantType, HirUnionType)):
             return self._retain_variant_for_value_boundary(
                 value,
                 hir_type,
@@ -557,10 +600,19 @@ class ListContainerCodegenMixin:
                 hir_type,
                 source_var,
                 callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "tuple" else None,
-                tuple_elem_callable_abis=tuple_elem_callable_abis,
-                tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-                tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
+                tuple_elem_callable_abis=projected.get("tuple_elem_callable_abis") or tuple_elem_callable_abis,
+                tuple_elem_list_elem_callable_abis=(
+                    projected.get("tuple_elem_list_elem_callable_abis")
+                    or tuple_elem_list_elem_callable_abis
+                ),
+                tuple_elem_tuple_elem_callable_abis=(
+                    projected.get("tuple_elem_tuple_elem_callable_abis")
+                    or tuple_elem_tuple_elem_callable_abis
+                ),
+                tuple_elem_dict_value_callable_abis=(
+                    projected.get("tuple_elem_dict_value_callable_abis")
+                    or tuple_elem_dict_value_callable_abis
+                ),
             )
         return value
 
@@ -596,56 +648,75 @@ class ListContainerCodegenMixin:
         if bool(getattr(source_var, "_list_owned", False)):
             source_var._list_moved = True
             return list_ptr
+        elem_storage_abi = (
+            callable_storage_abi
+            or child_callable_storage_abi(getattr(source_var, "callable_storage_abi", None), "list")
+        )
+        projected = projected_list_element_fields(elem_storage_abi)
+
+        def pick(projected_key: str, provided, source_attr: str):
+            return projected.get(projected_key) or provided or getattr(source_var, source_attr, None)
+
         return self._emit_list_copy_value(
             list_ptr,
             list_type,
             "list_retain",
-            callable_storage_abi=(
-                callable_storage_abi
-                or child_callable_storage_abi(getattr(source_var, "callable_storage_abi", None), "list")
+            callable_storage_abi=elem_storage_abi,
+            elem_callable_abi=pick("elem_callable_abi", elem_callable_abi, "list_elem_callable_abi"),
+            elem_list_elem_callable_abi=pick(
+                "elem_list_elem_callable_abi",
+                elem_list_elem_callable_abi,
+                "list_elem_list_elem_callable_abi",
             ),
-            elem_callable_abi=elem_callable_abi or getattr(source_var, "list_elem_callable_abi", None),
-            elem_list_elem_callable_abi=elem_list_elem_callable_abi
-            or getattr(source_var, "list_elem_list_elem_callable_abi", None),
-            elem_tuple_elem_callable_abis=(
-                elem_tuple_elem_callable_abis
-                or getattr(source_var, "list_elem_tuple_elem_callable_abis", None)
+            elem_tuple_elem_callable_abis=pick(
+                "elem_tuple_elem_callable_abis",
+                elem_tuple_elem_callable_abis,
+                "list_elem_tuple_elem_callable_abis",
             ),
-            elem_tuple_elem_list_elem_callable_abis=(
-                elem_tuple_elem_list_elem_callable_abis
-                or getattr(source_var, "list_elem_tuple_elem_list_elem_callable_abis", None)
+            elem_tuple_elem_list_elem_callable_abis=pick(
+                "elem_tuple_elem_list_elem_callable_abis",
+                elem_tuple_elem_list_elem_callable_abis,
+                "list_elem_tuple_elem_list_elem_callable_abis",
             ),
-            elem_tuple_elem_tuple_elem_callable_abis=(
-                elem_tuple_elem_tuple_elem_callable_abis
-                or getattr(source_var, "list_elem_tuple_elem_tuple_elem_callable_abis", None)
+            elem_tuple_elem_tuple_elem_callable_abis=pick(
+                "elem_tuple_elem_tuple_elem_callable_abis",
+                elem_tuple_elem_tuple_elem_callable_abis,
+                "list_elem_tuple_elem_tuple_elem_callable_abis",
             ),
-            elem_tuple_elem_dict_value_callable_abis=(
-                elem_tuple_elem_dict_value_callable_abis
-                or getattr(source_var, "list_elem_tuple_elem_dict_value_callable_abis", None)
+            elem_tuple_elem_dict_value_callable_abis=pick(
+                "elem_tuple_elem_dict_value_callable_abis",
+                elem_tuple_elem_dict_value_callable_abis,
+                "list_elem_tuple_elem_dict_value_callable_abis",
             ),
-            elem_dict_value_callable_abi=(
-                elem_dict_value_callable_abi
-                or getattr(source_var, "list_elem_dict_value_callable_abi", None)
+            elem_dict_value_callable_abi=pick(
+                "elem_dict_value_callable_abi",
+                elem_dict_value_callable_abi,
+                "list_elem_dict_value_callable_abi",
             ),
-            elem_dict_value_list_elem_callable_abi=(
-                elem_dict_value_list_elem_callable_abi
-                or getattr(source_var, "list_elem_dict_value_list_elem_callable_abi", None)
+            elem_dict_value_list_elem_callable_abi=pick(
+                "elem_dict_value_list_elem_callable_abi",
+                elem_dict_value_list_elem_callable_abi,
+                "list_elem_dict_value_list_elem_callable_abi",
             ),
-            elem_dict_value_tuple_elem_callable_abis=(
-                elem_dict_value_tuple_elem_callable_abis
-                or getattr(source_var, "list_elem_dict_value_tuple_elem_callable_abis", None)
+            elem_dict_value_tuple_elem_callable_abis=pick(
+                "elem_dict_value_tuple_elem_callable_abis",
+                elem_dict_value_tuple_elem_callable_abis,
+                "list_elem_dict_value_tuple_elem_callable_abis",
             ),
-            elem_dict_value_tuple_elem_list_elem_callable_abis=(
-                elem_dict_value_tuple_elem_list_elem_callable_abis
-                or getattr(source_var, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
+            elem_dict_value_tuple_elem_list_elem_callable_abis=pick(
+                "elem_dict_value_tuple_elem_list_elem_callable_abis",
+                elem_dict_value_tuple_elem_list_elem_callable_abis,
+                "list_elem_dict_value_tuple_elem_list_elem_callable_abis",
             ),
-            elem_dict_value_tuple_elem_tuple_elem_callable_abis=(
-                elem_dict_value_tuple_elem_tuple_elem_callable_abis
-                or getattr(source_var, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
+            elem_dict_value_tuple_elem_tuple_elem_callable_abis=pick(
+                "elem_dict_value_tuple_elem_tuple_elem_callable_abis",
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+                "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis",
             ),
-            elem_dict_value_tuple_elem_dict_value_callable_abis=(
-                elem_dict_value_tuple_elem_dict_value_callable_abis
-                or getattr(source_var, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
+            elem_dict_value_tuple_elem_dict_value_callable_abis=pick(
+                "elem_dict_value_tuple_elem_dict_value_callable_abis",
+                elem_dict_value_tuple_elem_dict_value_callable_abis,
+                "list_elem_dict_value_tuple_elem_dict_value_callable_abis",
             ),
         )
 
@@ -669,6 +740,42 @@ class ListContainerCodegenMixin:
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ll.Value:
+        projected = projected_list_element_fields(callable_storage_abi)
+        elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
+        elem_list_elem_callable_abi = projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
+        elem_tuple_elem_callable_abis = (
+            projected.get("elem_tuple_elem_callable_abis") or elem_tuple_elem_callable_abis
+        )
+        elem_tuple_elem_list_elem_callable_abis = (
+            projected.get("elem_tuple_elem_list_elem_callable_abis") or elem_tuple_elem_list_elem_callable_abis
+        )
+        elem_tuple_elem_tuple_elem_callable_abis = (
+            projected.get("elem_tuple_elem_tuple_elem_callable_abis") or elem_tuple_elem_tuple_elem_callable_abis
+        )
+        elem_tuple_elem_dict_value_callable_abis = (
+            projected.get("elem_tuple_elem_dict_value_callable_abis") or elem_tuple_elem_dict_value_callable_abis
+        )
+        elem_dict_value_callable_abi = (
+            projected.get("elem_dict_value_callable_abi") or elem_dict_value_callable_abi
+        )
+        elem_dict_value_list_elem_callable_abi = (
+            projected.get("elem_dict_value_list_elem_callable_abi") or elem_dict_value_list_elem_callable_abi
+        )
+        elem_dict_value_tuple_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_callable_abis") or elem_dict_value_tuple_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_list_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
+            or elem_dict_value_tuple_elem_list_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
+            or elem_dict_value_tuple_elem_tuple_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_dict_value_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+            or elem_dict_value_tuple_elem_dict_value_callable_abis
+        )
         return self._clone_list_with_retained_values(
             list_ptr,
             list_type.inner,
@@ -708,6 +815,42 @@ class ListContainerCodegenMixin:
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
+        projected = projected_list_element_fields(callable_storage_abi)
+        elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
+        elem_list_elem_callable_abi = projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
+        elem_tuple_elem_callable_abis = (
+            projected.get("elem_tuple_elem_callable_abis") or elem_tuple_elem_callable_abis
+        )
+        elem_tuple_elem_list_elem_callable_abis = (
+            projected.get("elem_tuple_elem_list_elem_callable_abis") or elem_tuple_elem_list_elem_callable_abis
+        )
+        elem_tuple_elem_tuple_elem_callable_abis = (
+            projected.get("elem_tuple_elem_tuple_elem_callable_abis") or elem_tuple_elem_tuple_elem_callable_abis
+        )
+        elem_tuple_elem_dict_value_callable_abis = (
+            projected.get("elem_tuple_elem_dict_value_callable_abis") or elem_tuple_elem_dict_value_callable_abis
+        )
+        elem_dict_value_callable_abi = (
+            projected.get("elem_dict_value_callable_abi") or elem_dict_value_callable_abi
+        )
+        elem_dict_value_list_elem_callable_abi = (
+            projected.get("elem_dict_value_list_elem_callable_abi") or elem_dict_value_list_elem_callable_abi
+        )
+        elem_dict_value_tuple_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_callable_abis") or elem_dict_value_tuple_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_list_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
+            or elem_dict_value_tuple_elem_list_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
+            or elem_dict_value_tuple_elem_tuple_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_dict_value_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+            or elem_dict_value_tuple_elem_dict_value_callable_abis
+        )
         if not self._list_element_needs_value_retain(elem_hir_type):
             return
         elem_callable_clean = elem_callable_abi == "clean"
@@ -762,6 +905,42 @@ class ListContainerCodegenMixin:
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ll.Value:
+        projected = projected_list_element_fields(callable_storage_abi)
+        elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
+        elem_list_elem_callable_abi = projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
+        elem_tuple_elem_callable_abis = (
+            projected.get("elem_tuple_elem_callable_abis") or elem_tuple_elem_callable_abis
+        )
+        elem_tuple_elem_list_elem_callable_abis = (
+            projected.get("elem_tuple_elem_list_elem_callable_abis") or elem_tuple_elem_list_elem_callable_abis
+        )
+        elem_tuple_elem_tuple_elem_callable_abis = (
+            projected.get("elem_tuple_elem_tuple_elem_callable_abis") or elem_tuple_elem_tuple_elem_callable_abis
+        )
+        elem_tuple_elem_dict_value_callable_abis = (
+            projected.get("elem_tuple_elem_dict_value_callable_abis") or elem_tuple_elem_dict_value_callable_abis
+        )
+        elem_dict_value_callable_abi = (
+            projected.get("elem_dict_value_callable_abi") or elem_dict_value_callable_abi
+        )
+        elem_dict_value_list_elem_callable_abi = (
+            projected.get("elem_dict_value_list_elem_callable_abi") or elem_dict_value_list_elem_callable_abi
+        )
+        elem_dict_value_tuple_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_callable_abis") or elem_dict_value_tuple_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_list_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
+            or elem_dict_value_tuple_elem_list_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
+            or elem_dict_value_tuple_elem_tuple_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_dict_value_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+            or elem_dict_value_tuple_elem_dict_value_callable_abis
+        )
         elem_callable_clean = elem_callable_abi == "clean"
         elem_type = self._llvm_list_elem_type(
             elem_hir_type,

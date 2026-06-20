@@ -20,7 +20,6 @@ from cyc.mir.exception_abi import (
     exception_record_field_type,
     exception_state_field_index,
     exception_state_field_type,
-    exception_state_slot,
     exception_object_value_field,
     exception_object_values,
     hir_function_allows_explicit_exception_state_abi,
@@ -31,25 +30,99 @@ from cyc.mir.exception_abi import (
 from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.exception_state_ops import ExplicitExceptionOpsMixin
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
+from cyc.profiler import _snapshot_mir
 
 
 class ExceptionAbiTests(unittest.TestCase):
-    def test_hidden_exception_param_factory_round_trip(self):
-        state = ExceptionAbiContextMixin()._hidden_exception_param_vars()
+    def test_profiler_explicit_exception_state_flag_requires_authorized_legacy_shim(self):
+        class Module:
+            name = "test"
+            global_vars = []
+            functions = [
+                MirFunction(
+                    name="disabled_legacy",
+                    exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
+                ),
+                MirFunction(
+                    name="manual_hidden_param",
+                    params=[MirVar(name="%__cy_legacy_exc_state")],
+                    exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
+                ),
+            ]
 
-        self.assertEqual(state.param.name, "%__cy_legacy_exc_state")
-        self.assertEqual([slot.name for slot in state.slots.field_slots()], ["%__cy_legacy_exc_state_flag", "%__cy_legacy_exc_state_object"])
-        self.assertTrue(state.slots.propagates_to_caller)
+        snapshot = _snapshot_mir("mir.after_lowering", Module(), level="summary")
+        functions = {
+            node["name"]: node
+            for node in snapshot["nodes"]
+            if node["kind"] == "function"
+        }
+
+        self.assertFalse(functions["disabled_legacy"]["uses_explicit_exception_state_abi"])
+        self.assertTrue(functions["manual_hidden_param"]["uses_explicit_exception_state_abi"])
 
     def test_exception_lowering_mode_defaults_to_zero_cost(self):
         context = ExceptionAbiContextMixin()
         func = MirFunction(name="leaf")
 
         self.assertEqual(DEFAULT_EXCEPTION_LOWERING_MODE, ExceptionLoweringMode.ZERO_COST)
-        self.assertFalse(context._mir_function_uses_explicit_exception_state_abi(func))
+        self.assertTrue(context._mir_function_uses_zero_cost_exception_abi(func))
+
+        func.exception_lowering_mode = None
+        self.assertTrue(context._mir_function_uses_zero_cost_exception_abi(func))
 
         func.exception_lowering_mode = ExceptionLoweringMode.LEGACY_STATE
-        self.assertTrue(context._mir_function_uses_explicit_exception_state_abi(func))
+        self.assertFalse(context._mir_function_uses_zero_cost_exception_abi(func))
+
+    def test_current_function_zero_cost_context_follows_mode(self):
+        context = ExceptionAbiContextMixin()
+        self.assertFalse(context._current_function_uses_zero_cost_exception_abi())
+
+        context._current_func = MirFunction(
+            name="clean",
+            exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
+        )
+        self.assertTrue(context._current_function_uses_zero_cost_exception_abi())
+
+        context._current_func = MirFunction(
+            name="legacy",
+            exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
+        )
+        self.assertFalse(context._current_function_uses_zero_cost_exception_abi())
+
+    def test_zero_cost_call_cleanup_context_ignores_temporary_state(self):
+        context = ExceptionAbiContextMixin()
+        context._uses_zero_cost_exceptions = lambda: True
+        context._exc_state = object()
+        context._current_func = MirFunction(
+            name="clean",
+            exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
+        )
+        self.assertTrue(context._current_function_uses_zero_cost_call_cleanup())
+
+        context._current_func = MirFunction(
+            name="legacy",
+            exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
+        )
+        self.assertFalse(context._current_function_uses_zero_cost_call_cleanup())
+
+        context._uses_zero_cost_exceptions = lambda: False
+        self.assertFalse(context._current_function_uses_zero_cost_call_cleanup())
+
+    def test_clean_dynamic_dispatch_requires_current_zero_cost_function(self):
+        context = ExceptionAbiContextMixin()
+        self.assertFalse(context._current_function_can_use_clean_dynamic_dispatch())
+
+        context._current_func = MirFunction(
+            name="clean",
+            exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
+        )
+        self.assertTrue(context._current_function_can_use_clean_dynamic_dispatch())
+
+        context._current_func = MirFunction(
+            name="legacy",
+            exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
+        )
+        self.assertFalse(context._current_function_can_use_clean_dynamic_dispatch())
 
     def test_hir_function_explicit_abi_marker_depends_on_selected_mode(self):
         func = HirFunction(name="helper", params=[], return_type=None, body=[])
@@ -202,13 +275,6 @@ class ExceptionAbiTests(unittest.TestCase):
         self.assertIsInstance(slots.payload.type, HirUrefType)
         self.assertEqual(slots.as_meta()["object"].name, "%throw_exc")
         self.assertEqual(slots.as_meta()["type_id"].name, "%throw_exc_type")
-
-    def test_exception_state_slot_helper_validates_field_name(self):
-        slots = {"flag": "flag-slot", "unknown": "ignored"}
-
-        self.assertEqual(exception_state_slot(slots, "flag"), "flag-slot")
-        self.assertIsNone(exception_state_slot(slots, "message"))
-        self.assertIsNone(exception_state_slot(slots, "unknown"))
 
     def test_exception_object_values_groups_current_runtime_exception_fields(self):
         type_id = MirVar(name="%exc_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64))

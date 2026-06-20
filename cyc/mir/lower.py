@@ -11,7 +11,7 @@ For the minimal subset, handles:
 
 from cyc.hir.nodes import *
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
-from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
+from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.array_membership import ArrayMembershipLoweringMixin
 from cyc.mir.assignments import AssignmentLoweringMixin
@@ -31,7 +31,6 @@ from cyc.mir.expression_constructors import ConstructorExpressionLoweringMixin
 from cyc.mir.function_params import FunctionParamLoweringMixin
 from cyc.mir.functions import FunctionLoweringMixin
 from cyc.mir.globals import GlobalVariableLoweringMixin
-from cyc.mir.iterator_exceptions import IteratorExceptionLoweringMixin
 from cyc.mir.list_membership import ListMembershipLoweringMixin
 from cyc.mir.membership import MembershipExpressionLoweringMixin
 from cyc.mir.lifetimes import LifetimeLoweringMixin
@@ -63,7 +62,6 @@ class MirLowerer(
     FunctionParamLoweringMixin,
     FunctionLoweringMixin,
     GlobalVariableLoweringMixin,
-    IteratorExceptionLoweringMixin,
     ListMembershipLoweringMixin,
     MembershipExpressionLoweringMixin,
     LifetimeLoweringMixin,
@@ -330,7 +328,7 @@ class MirLowerer(
                     getattr(val, "callable_storage_abi", None)
                     or getattr(mf, "return_callable_storage_abi", None)
                 )
-                return_metadata = legacy_callable_storage_fields_for_abi(return_storage_abi)
+                return_metadata = project_callable_storage_fields_for_abi(return_storage_abi)
                 tuple_elem_callable_abis = (
                     getattr(val, "tuple_elem_callable_abis", None)
                     or getattr(mf, "return_tuple_elem_callable_abis", None)

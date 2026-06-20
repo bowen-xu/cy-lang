@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirOperand
 
 
@@ -36,7 +37,7 @@ class ObjectLifecycleCodegenMixin:
         if ctor is not None:
             args = [obj_ptr]
             for idx, arg_var in enumerate(meta.get("args", [])):
-                arg = self._get_operand(MirOperand(kind="var", value=arg_var))
+                arg = self._object_lifecycle_arg_value(arg_var)
                 if idx + 1 < len(ctor.function_type.args):
                     arg = self._coerce_value_to_type(arg, ctor.function_type.args[idx + 1])
                 args.append(arg)
@@ -46,7 +47,7 @@ class ObjectLifecycleCodegenMixin:
     def _emit_new_array(self, instr) -> None:
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         array_type = meta.get("array_type")
-        llvm_array_type = self._llvm_type(array_type)
+        llvm_array_type = self._llvm_array_storage_type(array_type, meta)
         alloc = self._llvm_module.get_global("cy_alloc")
         raw = self._builder.call(alloc, [
             ll.Constant(self._int64, self._abi_sizeof(llvm_array_type)),
@@ -59,13 +60,13 @@ class ObjectLifecycleCodegenMixin:
     def _emit_placement_array(self, instr) -> None:
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         array_type = meta.get("array_type")
-        llvm_array_type = self._llvm_type(array_type)
+        llvm_array_type = self._llvm_array_storage_type(array_type, meta)
         array_ptr = self._get_operand(instr.lhs)
         array_ptr = self._coerce_value_to_type(array_ptr, ll.PointerType(llvm_array_type))
         self._initialize_array_storage(array_ptr, array_type, meta)
 
     def _initialize_array_storage(self, array_ptr, array_type, meta: dict) -> None:
-        llvm_array_type = self._llvm_type(array_type)
+        llvm_array_type = self._llvm_array_storage_type(array_type, meta)
         self._builder.store(ll.Constant(llvm_array_type, None), array_ptr)
         self._emit_default_array_element_ctors(array_ptr, array_type, meta)
         for idx, value_var in enumerate(meta.get("values", [])):
@@ -77,6 +78,7 @@ class ObjectLifecycleCodegenMixin:
             value = self._get_operand(MirOperand(kind="var", value=value_var))
             if hasattr(value.type, "pointee") and str(value.type.pointee) == str(elem_ptr.type.pointee):
                 value = self._builder.load(value, name="new_array_elem_value")
+            value = self._retain_value_for_container_boundary(value, value_var.type, value_var)
             value = self._coerce_value_to_type(value, elem_ptr.type.pointee)
             self._builder.store(value, elem_ptr)
 
@@ -98,7 +100,7 @@ class ObjectLifecycleCodegenMixin:
     def _emit_delete_array(self, instr) -> None:
         array_ptr = self._get_operand(instr.lhs)
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
-        llvm_array_type = self._llvm_type(meta.get("array_type"))
+        llvm_array_type = self._llvm_array_storage_type(meta.get("array_type"), meta)
         array_ptr = self._coerce_value_to_type(array_ptr, ll.PointerType(llvm_array_type))
         self._trap_if_null(array_ptr, "null_del_array")
         self._emit_array_element_dtors(array_ptr, meta.get("array_type"), meta)
@@ -107,7 +109,7 @@ class ObjectLifecycleCodegenMixin:
     def _emit_array_ctor_cleanup(self, instr) -> None:
         array_ptr = self._get_operand(instr.lhs)
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
-        llvm_array_type = self._llvm_type(meta.get("array_type"))
+        llvm_array_type = self._llvm_array_storage_type(meta.get("array_type"), meta)
         array_ptr = self._coerce_value_to_type(array_ptr, ll.PointerType(llvm_array_type))
         self._emit_array_element_dtors_prefix(
             array_ptr,
@@ -135,11 +137,15 @@ class ObjectLifecycleCodegenMixin:
             )
             args = [elem_ptr]
             for arg_var in meta.get("elem_ctor_args", []):
-                arg = self._get_operand(MirOperand(kind="var", value=arg_var))
+                arg = self._object_lifecycle_arg_value(arg_var)
                 if len(args) < len(ctor.function_type.args):
                     arg = self._coerce_value_to_type(arg, ctor.function_type.args[len(args)])
                 args.append(arg)
             self._builder.call(ctor, args)
+
+    def _object_lifecycle_arg_value(self, arg_var):
+        value = self._get_operand(MirOperand(kind="var", value=arg_var))
+        return self._retain_value_for_container_boundary(value, arg_var.type, arg_var)
 
     def _emit_array_element_dtors(self, array_ptr, array_type, meta: dict) -> None:
         class_name = meta.get("elem_class_name")
@@ -168,6 +174,12 @@ class ObjectLifecycleCodegenMixin:
         if size == "..." or size is None:
             raise TypeError(f"Cannot lower array lifetime without concrete size: {array_type}")
         return int(size)
+
+    def _llvm_array_storage_type(self, array_type, meta: dict) -> ll.Type:
+        storage_abi = meta.get("callable_storage_abi") or clean_callable_storage_abi_for_type(array_type)
+        if storage_abi is not None:
+            return self._llvm_type_for_callable_storage_abi(array_type, storage_abi)
+        return self._llvm_type(array_type)
 
     def _emit_dealloc(self, ptr, name: str) -> None:
         dealloc = self._llvm_module.get_global("cy_dealloc")

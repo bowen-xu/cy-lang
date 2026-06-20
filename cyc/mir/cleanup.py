@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnresolvedType, HirVariantType
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnionType, HirUnresolvedType, HirVariantType
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
 
@@ -59,25 +59,33 @@ class CleanupLoweringMixin:
             alloc = self._alloc_for_name(var_name)
             if self._cleanup_owner_moved(kind, alloc):
                 continue
-            if kind == "class":
-                if isinstance(metadata, dict) and metadata.get("initialized_flag") is not None:
-                    self._emit_guarded_class_destructor(var_name, metadata.get("class_name"), metadata["initialized_flag"])
-                else:
-                    self._emit_class_destructor(var_name, metadata)
-            elif kind == "variant":
-                self._emit_variant_destructor(var_name, metadata)
-            elif kind == "tuple":
-                self._emit_tuple_destructor(var_name, metadata)
-            elif kind in {"list", "dict", "set"}:
-                self._emit_container_free(var_name, kind, metadata)
-            elif kind == "callable":
-                self._emit_callable_free(var_name, metadata)
-            elif kind == "iterator":
-                self._emit_iterator_free(var_name, metadata)
-            elif kind == "dict_view":
-                self._emit_dict_view_free(var_name, metadata)
-            elif kind == "type_object_owned_result":
-                self._emit_type_object_owned_result_free(var_name)
+            previous_cleanup_context = getattr(self, "_active_cleanup_range_context", None)
+            self._active_cleanup_range_context = (start, idx)
+            try:
+                self._emit_cleanup_entry(kind, var_name, metadata)
+            finally:
+                self._active_cleanup_range_context = previous_cleanup_context
+
+    def _emit_cleanup_entry(self, kind: str, var_name: str, metadata) -> None:
+        if kind == "class":
+            if isinstance(metadata, dict) and metadata.get("initialized_flag") is not None:
+                self._emit_guarded_class_destructor(var_name, metadata.get("class_name"), metadata["initialized_flag"])
+            else:
+                self._emit_class_destructor(var_name, metadata)
+        elif kind == "variant":
+            self._emit_variant_destructor(var_name, metadata)
+        elif kind == "tuple":
+            self._emit_tuple_destructor(var_name, metadata)
+        elif kind in {"list", "dict", "set"}:
+            self._emit_container_free(var_name, kind, metadata)
+        elif kind == "callable":
+            self._emit_callable_free(var_name, metadata)
+        elif kind == "iterator":
+            self._emit_iterator_free(var_name, metadata)
+        elif kind == "dict_view":
+            self._emit_dict_view_free(var_name, metadata)
+        elif kind == "type_object_owned_result":
+            self._emit_type_object_owned_result_free(var_name)
 
     def _cleanup_range_has_effect(self, start: int, end: int) -> bool:
         cleanup_vars = getattr(self, "_cleanup_vars", [])
@@ -138,16 +146,51 @@ class CleanupLoweringMixin:
     def _emit_class_destructor_for_addr(self, alloc, cls_name: str | None):
         if cls_name is None:
             return
-        mangled_dtor = self._class_destructor_function_name(cls_name)
-        if mangled_dtor is not None:
-            dtor_call = self._current_func.new_var("dtor")
+        dtor_func = self._class_destructor_function(cls_name)
+        if dtor_func is not None:
+            self._emit_class_destructor_call(dtor_func, alloc, cls_name)
+        if self._class_fields_have_cleanup_effect(cls_name):
+            self._emit_class_fields_cleanup_for_addr(alloc, cls_name)
+
+    def _emit_class_destructor_call(self, dtor_func, alloc, cls_name: str) -> None:
+        mangled_dtor = self._class_destructor_callee_name(dtor_func, cls_name)
+        dtor_call = self._current_func.new_var("dtor")
+        if self._class_destructor_may_unwind(dtor_func):
+            unwind_label = self._class_destructor_cleanup_range_unwind_label()
+            self._emit_call_or_invoke(
+                callee=MirOperand(kind="const", value=mangled_dtor),
+                args=[alloc],
+                dest=dtor_call,
+                return_type=None,
+                unwind_label=unwind_label,
+                may_unwind_for_cleanup=unwind_label is None,
+            )
+        else:
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.CALL, dest=dtor_call,
                 lhs=MirOperand(kind='const', value=mangled_dtor),
                 rhs=MirOperand(kind='const', value=[alloc]),
             ))
-        if self._class_fields_have_cleanup_effect(cls_name):
-            self._emit_class_fields_cleanup_for_addr(alloc, cls_name)
+
+    def _class_destructor_may_unwind(self, dtor_func) -> bool:
+        if not self._uses_zero_cost_exceptions():
+            return False
+        if getattr(self, "_emitting_zero_cost_cleanup_landing", False):
+            return False
+        may_unwind = getattr(self, "_function_may_unwind_in_zero_cost_context", None)
+        if not callable(may_unwind):
+            return False
+        return bool(may_unwind(dtor_func, set()))
+
+    def _class_destructor_cleanup_range_unwind_label(self) -> str | None:
+        context = getattr(self, "_active_cleanup_range_context", None)
+        if context is None or getattr(self, "_emitting_zero_cost_cleanup_landing", False):
+            return None
+        cleanup_label = getattr(self, "_zero_cost_remaining_cleanup_unwind_label", None)
+        if not callable(cleanup_label):
+            return None
+        start, current_index = context
+        return cleanup_label(start, current_index)
 
     def _class_has_cleanup_effect(self, cls_name: str, visiting: set[str] | None = None) -> bool:
         if self._class_destructor_function_name(cls_name) is not None:
@@ -155,17 +198,26 @@ class CleanupLoweringMixin:
         return self._class_fields_have_cleanup_effect(cls_name, visiting)
 
     def _class_destructor_function_name(self, cls_name: str) -> str | None:
+        dtor_func = self._class_destructor_function(cls_name)
+        if dtor_func is None:
+            return None
+        return self._class_destructor_callee_name(dtor_func, cls_name)
+
+    def _class_destructor_function(self, cls_name: str):
         cls = getattr(self, "_classes", {}).get(cls_name)
         if cls is None:
             return None
         for member in getattr(cls, "members", ()):
             if getattr(member, "name", None) == "__del__" or getattr(member, "source_name", None) == "__del__":
-                lowered_name = getattr(self, "_lowered_function_name", None)
-                if lowered_name is not None:
-                    return lowered_name(member)
-                owner = getattr(member, "_owner_class_name", cls_name)
-                return f"{owner}____del__"
+                return member
         return None
+
+    def _class_destructor_callee_name(self, dtor_func, cls_name: str) -> str:
+        lowered_name = getattr(self, "_lowered_function_name", None)
+        if lowered_name is not None:
+            return lowered_name(dtor_func)
+        owner = getattr(dtor_func, "_owner_class_name", cls_name)
+        return f"{owner}____del__"
 
     def _class_fields_have_cleanup_effect(self, cls_name: str, visiting: set[str] | None = None) -> bool:
         if visiting is None:
@@ -183,7 +235,7 @@ class CleanupLoweringMixin:
             return True
         if isinstance(typ, HirTupleType):
             return any(self._type_cleanup_has_effect(element, visiting) for element in typ.elements)
-        if isinstance(typ, HirVariantType):
+        if isinstance(typ, (HirVariantType, HirUnionType)):
             return any(self._type_cleanup_has_effect(member, visiting) for member in typ.members)
         if isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_classes", {}):
             return self._class_has_cleanup_effect(typ.name, visiting)
@@ -248,13 +300,13 @@ class CleanupLoweringMixin:
             rhs=MirOperand(kind="const", value={"type": view_type}),
         ))
 
-    def _emit_variant_destructor(self, var_name: str, variant_type: HirVariantType) -> None:
+    def _emit_variant_destructor(self, var_name: str, variant_type: HirVariantType | HirUnionType) -> None:
         alloc = self._alloc_for_cleanup_name(var_name, variant_type)
         if not alloc:
             return
         self._emit_variant_destructor_for_addr(alloc, variant_type)
 
-    def _emit_variant_destructor_for_addr(self, alloc, variant_type: HirVariantType) -> None:
+    def _emit_variant_destructor_for_addr(self, alloc, variant_type: HirVariantType | HirUnionType) -> None:
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.VARIANT_DESTROY,
             lhs=MirOperand(kind="var", value=alloc),
@@ -372,7 +424,7 @@ class CleanupLoweringMixin:
 
     def _variant_has_class_value_member(self, typ) -> bool:
         typ = self._canonical_type(typ)
-        if not isinstance(typ, HirVariantType):
+        if not isinstance(typ, (HirVariantType, HirUnionType)):
             return False
         for member in typ.members:
             member = self._canonical_type(member)
@@ -382,7 +434,7 @@ class CleanupLoweringMixin:
 
     def _variant_needs_cleanup(self, typ) -> bool:
         typ = self._canonical_type(typ)
-        if not isinstance(typ, HirVariantType):
+        if not isinstance(typ, (HirVariantType, HirUnionType)):
             return False
         for member in typ.members:
             if self._type_needs_cleanup(member):
@@ -399,7 +451,7 @@ class CleanupLoweringMixin:
             return True
         if isinstance(typ, HirTupleType):
             return any(self._type_needs_cleanup(element) for element in typ.elements)
-        if isinstance(typ, HirVariantType):
+        if isinstance(typ, (HirVariantType, HirUnionType)):
             return self._variant_needs_cleanup(typ)
         return False
 

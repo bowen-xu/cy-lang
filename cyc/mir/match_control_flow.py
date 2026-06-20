@@ -16,7 +16,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
-from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
+from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_pattern_lowering import MatchPatternLoweringMixin
 
@@ -391,7 +391,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
         callable_storage_abi = self._callable_storage_abi_for_clean_signature(bind_type)
         if callable_storage_abi is None:
             return {}
-        metadata = legacy_callable_storage_fields_for_abi(callable_storage_abi)
+        metadata = project_callable_storage_fields_for_abi(callable_storage_abi)
         metadata["callable_storage_abi"] = callable_storage_abi
         return metadata
 

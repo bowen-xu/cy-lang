@@ -2,25 +2,60 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType
-from cyc.mir.callable_storage_abi import CallableStorageAbi, legacy_callable_storage_fields_for_abi
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirCrefType,
+    HirDictType,
+    HirFuncType,
+    HirListType,
+    HirRefType,
+    HirSetType,
+    HirTupleType,
+    HirUnionType,
+    HirVariantType,
+)
+from cyc.mir.callable_storage_abi import CallableStorageAbi, project_callable_storage_fields_for_abi
 
 
-def with_legacy_callable_storage_fields(meta: dict) -> dict:
+def with_projected_callable_storage_fields(meta: dict) -> dict:
     """Return ``meta`` with old callable-storage fields filled from recursion.
 
-    Existing fixed-depth fields win.  That lets older lowering paths keep their
-    current exact metadata while newer paths can carry only ``callable_storage_abi``.
+    Recursive metadata wins for fields it can represent.  Older fixed-depth
+    fields remain as fallback for paths not yet projected by ``CallableStorageAbi``.
     """
 
     abi = meta.get("callable_storage_abi")
     if abi is None:
         return meta
     expanded = dict(meta)
-    for key, value in legacy_callable_storage_fields_for_abi(abi).items():
-        if value is not None and expanded.get(key) is None:
+    for key, value in project_callable_storage_fields_for_abi(abi).items():
+        if value is not None:
             expanded[key] = value
     return expanded
+
+
+def projected_list_element_fields(elem_storage_abi: CallableStorageAbi | None) -> dict:
+    if elem_storage_abi is None:
+        return {}
+    return with_projected_callable_storage_fields(
+        {"callable_storage_abi": CallableStorageAbi.list(elem_storage_abi)}
+    )
+
+
+def projected_dict_value_fields(value_storage_abi: CallableStorageAbi | None) -> dict:
+    if value_storage_abi is None:
+        return {}
+    return with_projected_callable_storage_fields(
+        {"callable_storage_abi": CallableStorageAbi.dict_value(value_storage_abi)}
+    )
+
+
+def projected_set_element_fields(elem_storage_abi: CallableStorageAbi | None) -> dict:
+    if elem_storage_abi is None:
+        return {}
+    return with_projected_callable_storage_fields(
+        {"callable_storage_abi": CallableStorageAbi.set(elem_storage_abi)}
+    )
 
 
 def list_element_callable_storage_abi(meta: dict) -> CallableStorageAbi | None:
@@ -41,6 +76,7 @@ def child_callable_storage_abi(
 
 
 def bind_list_metadata_from_meta(var, meta: dict) -> None:
+    meta = with_projected_callable_storage_fields(meta)
     var.callable_storage_abi = meta.get("callable_storage_abi")
     var.list_elem_callable_abi = meta.get("elem_callable_abi")
     var.list_elem_list_elem_callable_abi = meta.get("elem_list_elem_callable_abi")
@@ -63,6 +99,7 @@ def bind_list_metadata_from_meta(var, meta: dict) -> None:
 
 
 def bind_list_element_metadata_from_meta(var, meta: dict) -> None:
+    meta = with_projected_callable_storage_fields(meta)
     var.callable_storage_abi = list_element_callable_storage_abi(meta)
     var.callable_abi = meta.get("elem_callable_abi")
     _bind_ref_inner_callable_metadata(
@@ -95,6 +132,7 @@ def bind_list_element_metadata_from_meta(var, meta: dict) -> None:
 
 
 def bind_dict_value_metadata_from_meta(var, meta: dict) -> None:
+    meta = with_projected_callable_storage_fields(meta)
     var.callable_storage_abi = dict_value_callable_storage_abi(meta)
     var.callable_abi = meta.get("value_callable_abi")
     value_type = meta.get("value_type")
@@ -126,6 +164,7 @@ def bind_dict_value_metadata_from_meta(var, meta: dict) -> None:
 
 
 def bind_dict_metadata_from_meta(var, meta: dict) -> None:
+    meta = with_projected_callable_storage_fields(meta)
     var.callable_storage_abi = meta.get("callable_storage_abi")
     var.dict_value_callable_abi = meta.get("value_callable_abi")
     var.dict_value_list_elem_callable_abi = meta.get("value_list_elem_callable_abi")
@@ -136,6 +175,7 @@ def bind_dict_metadata_from_meta(var, meta: dict) -> None:
 
 
 def bind_tuple_metadata_from_meta(var, meta: dict) -> None:
+    meta = with_projected_callable_storage_fields(meta)
     var.callable_storage_abi = meta.get("callable_storage_abi")
     var.tuple_elem_callable_abis = meta.get("tuple_elem_callable_abis")
     var.tuple_elem_list_elem_callable_abis = meta.get("tuple_elem_list_elem_callable_abis")
@@ -144,6 +184,7 @@ def bind_tuple_metadata_from_meta(var, meta: dict) -> None:
 
 
 def bind_storage_value_metadata_from_meta(var, value_type, meta: dict) -> None:
+    meta = with_projected_callable_storage_fields(meta)
     if isinstance(value_type, HirFuncType):
         var.callable_storage_abi = meta.get("callable_storage_abi")
         var.callable_abi = meta.get("callable_abi")
@@ -163,9 +204,14 @@ def bind_storage_value_metadata_from_meta(var, value_type, meta: dict) -> None:
         bind_set_metadata_from_meta(var, meta)
     elif isinstance(value_type, HirTupleType):
         bind_tuple_metadata_from_meta(var, meta)
+    elif isinstance(value_type, HirArrayType):
+        var.callable_storage_abi = meta.get("callable_storage_abi")
+    elif isinstance(value_type, (HirVariantType, HirUnionType)):
+        var.callable_storage_abi = meta.get("callable_storage_abi")
 
 
 def bind_set_metadata_from_meta(var, meta: dict) -> None:
+    meta = with_projected_callable_storage_fields(meta)
     var.callable_storage_abi = meta.get("callable_storage_abi")
     var.set_elem_callable_abi = meta.get("elem_callable_abi")
     var.set_elem_list_elem_callable_abi = meta.get("elem_list_elem_callable_abi")
@@ -192,6 +238,9 @@ def bind_set_element_metadata_from_meta(
     meta: dict,
     elem_storage_abi: CallableStorageAbi | None = None,
 ) -> None:
+    if elem_storage_abi is not None and meta.get("callable_storage_abi") is None:
+        meta = {**meta, "callable_storage_abi": CallableStorageAbi.set(elem_storage_abi)}
+    meta = with_projected_callable_storage_fields(meta)
     var.callable_storage_abi = elem_storage_abi if elem_storage_abi is not None else child_callable_storage_abi(
         meta.get("callable_storage_abi"),
         "set",

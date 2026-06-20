@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.codegen.callable_storage_meta import child_callable_storage_abi, with_legacy_callable_storage_fields
+from cyc.codegen.callable_storage_meta import child_callable_storage_abi, with_projected_callable_storage_fields
 from cyc.codegen.unicode_grapheme_data import (
     EXTENDED_PICTOGRAPHIC_RANGES,
     GRAPHEME_CONTROL_RANGES,
@@ -37,7 +37,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_normalization import normalize_variant_type
 from cyc.grounding.grounded import is_supported_inline_primitive
-from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.callable_storage_abi import CallableStorageAbi, clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirOperand, MirVar, Opcode
 
 
@@ -594,7 +594,7 @@ class CallCodegenMixin:
                     value = self._retain_set_for_value_boundary(value, arg.type, arg)
                 elif isinstance(getattr(arg, "type", None), HirTupleType):
                     value = self._retain_tuple_for_value_boundary(value, arg.type, arg)
-                elif isinstance(getattr(arg, "type", None), HirVariantType):
+                elif isinstance(getattr(arg, "type", None), (HirVariantType, HirUnionType)):
                     value = self._retain_variant_for_value_boundary(value, arg.type, arg)
             else:
                 value = self._get_operand(arg)
@@ -691,7 +691,11 @@ class CallCodegenMixin:
         dispatch = self._callable_union_dispatch(hir_func, func_type)
         if dispatch is None and not isinstance(real_fn, ll.Function):
             raise NameError(f"Unknown function for function value: {fn_name}")
-        thunk_type = self._llvm_clean_function_type(func_type) if clean else self._llvm_function_type(func_type)
+        thunk_type = (
+            self._llvm_clean_function_type(func_type)
+            if clean
+            else self._llvm_legacy_callable_function_type(func_type)
+        )
         thunk = ll.Function(self._llvm_module, thunk_type, thunk_name)
         thunk.linkage = "internal"
         self._func_cache[thunk_name] = thunk
@@ -771,7 +775,16 @@ class CallCodegenMixin:
         selected_index = self._variant_return_member_index(variant_type, source_return)
         if selected_index is None:
             return value
-        llvm_variant_type = self._llvm_type(variant_type)
+        variant_storage_abi = clean_callable_storage_abi_for_type(variant_type)
+        member_storage_abis = self._variant_member_callable_storage_abis(
+            variant_type,
+            callable_storage_abi=variant_storage_abi,
+        )
+        llvm_variant_type = self._llvm_variant_type(
+            variant_type,
+            callable_storage_abi=variant_storage_abi,
+            member_callable_storage_abis=member_storage_abis,
+        )
         if value.type == llvm_variant_type:
             return value
         slot = self._builder.alloca(llvm_variant_type, name="callable_thunk_variant_slot")
@@ -786,7 +799,15 @@ class CallCodegenMixin:
             [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)],
             name="callable_thunk_variant_data",
         )
-        llvm_member_type = self._llvm_type(variant_type.members[selected_index])
+        member_storage_abi = (
+            member_storage_abis[selected_index]
+            if member_storage_abis is not None and selected_index < len(member_storage_abis)
+            else None
+        )
+        llvm_member_type = self._llvm_variant_member_value_type(
+            variant_type.members[selected_index],
+            callable_storage_abi=member_storage_abi,
+        )
         if not isinstance(llvm_member_type, ll.VoidType):
             member_ptr = self._builder.bitcast(
                 data_ptr,
@@ -804,11 +825,18 @@ class CallCodegenMixin:
         return normalize_variant_type(hir_type, lambda typ: typ)
 
     def _variant_return_member_index(self, variant_type: HirVariantType, source_type) -> int | None:
-        source_llvm = self._llvm_type(source_type)
+        source_key = self._callable_thunk_return_type_key(source_type)
         for index, member_type in enumerate(variant_type.members):
-            if str(self._llvm_type(member_type)) == str(source_llvm):
+            if self._callable_thunk_return_type_key(member_type) == source_key:
                 return index
         return None
+
+    def _callable_thunk_return_type_key(self, hir_type) -> str:
+        if isinstance(hir_type, HirUnionType):
+            hir_type = HirVariantType(members=list(hir_type.members))
+        if isinstance(hir_type, HirVariantType):
+            hir_type = normalize_variant_type(HirVariantType(members=list(hir_type.members)), lambda typ: typ)
+        return repr(hir_type)
 
     def _zero_llvm_constant(self, typ: ll.Type) -> ll.Constant:
         if isinstance(typ, (ll.LiteralStructType, ll.ArrayType)):
@@ -965,7 +993,10 @@ class CallCodegenMixin:
     def _extract_callable_union_arg(self, variant_value, member_type):
         if isinstance(member_type, HirPrimitiveType) and member_type.kind == PrimitiveKind.NONETYPE:
             return ll.Constant(self._llvm_param_type(member_type), 0)
-        llvm_member_type = self._llvm_type(member_type)
+        llvm_member_type = self._llvm_type_for_callable_storage_abi(
+            member_type,
+            clean_callable_storage_abi_for_type(member_type),
+        )
         data = self._builder.extract_value(variant_value, 1, name="callable_union_data")
         data_slot = self._builder.alloca(data.type, name="callable_union_data_slot")
         self._builder.store(data, data_slot)
@@ -981,10 +1012,16 @@ class CallCodegenMixin:
         tuple_elem_tuple_elem_callable_abis: list[tuple[tuple[str | None, ...] | None, ...] | None] = []
         tuple_elem_dict_value_callable_abis: list[tuple[str | None, ...] | None] = []
         callable_storage_abis: list[CallableStorageAbi | None] = []
-        for source in capture_sources:
+        by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
+        captured_vars = list(getattr(hir_func, "captured_vars", []) or [])
+        for index, source in enumerate(capture_sources):
             source_var = source if isinstance(source, MirVar) else None
-            meta = with_legacy_callable_storage_fields({
-                "callable_storage_abi": getattr(source_var, "callable_storage_abi", None),
+            captured_decl = captured_vars[index] if index < len(captured_vars) else None
+            storage_abi = getattr(source_var, "callable_storage_abi", None)
+            if captured_decl is not None and id(captured_decl) in by_ref_ids:
+                storage_abi = self._closure_by_ref_capture_storage_abi(source_var, storage_abi)
+            meta = with_projected_callable_storage_fields({
+                "callable_storage_abi": storage_abi,
                 "callable_abi": getattr(source_var, "callable_abi", None),
                 "tuple_elem_callable_abis": getattr(source_var, "tuple_elem_callable_abis", None),
                 "tuple_elem_list_elem_callable_abis": getattr(source_var, "tuple_elem_list_elem_callable_abis", None),
@@ -1003,6 +1040,18 @@ class CallCodegenMixin:
         hir_func._capture_tuple_elem_tuple_elem_callable_abis = tuple(tuple_elem_tuple_elem_callable_abis)
         hir_func._capture_tuple_elem_dict_value_callable_abis = tuple(tuple_elem_dict_value_callable_abis)
         hir_func._capture_callable_storage_abis = tuple(callable_storage_abis)
+
+    def _closure_by_ref_capture_storage_abi(
+        self,
+        source_var: MirVar | None,
+        source_storage_abi: CallableStorageAbi | None,
+    ) -> CallableStorageAbi | None:
+        if source_storage_abi is not None and source_storage_abi.kind == "ref":
+            return source_storage_abi
+        inner_storage_abi = getattr(source_var, "ref_inner_callable_storage_abi", None)
+        if inner_storage_abi is None:
+            return None
+        return CallableStorageAbi.ref(inner_storage_abi)
 
     def _closure_capture_callable_abi(self, hir_func, index: int) -> str | None:
         abis = getattr(hir_func, "_capture_callable_abis", ()) or ()
@@ -1041,8 +1090,11 @@ class CallCodegenMixin:
             captured_type = captured.type_annotation or captured.resolved_type
             storage_abi = self._closure_capture_callable_storage_abi(hir_func, index)
             if id(captured) in by_ref_ids:
-                captured_type = HirRefType(inner=captured_type)
-                types.append(self._llvm_type(captured_type))
+                ref_type = HirRefType(inner=captured_type)
+                types.append(self._llvm_type_for_callable_storage_abi(
+                    ref_type,
+                    storage_abi if storage_abi is not None and storage_abi.kind == "ref" else None,
+                ))
             elif isinstance(captured_type, HirFuncType) and (
                 self._closure_capture_callable_abi(hir_func, index) == "clean"
                 or (storage_abi is not None and storage_abi.kind == "callable")
@@ -1059,6 +1111,11 @@ class CallCodegenMixin:
                     ))
                 else:
                     types.append(self._llvm_type(captured_type))
+            elif isinstance(captured_type, (HirVariantType, HirUnionType)):
+                types.append(self._llvm_variant_type(
+                    captured_type,
+                    callable_storage_abi=storage_abi if storage_abi is not None and storage_abi.kind == "variant" else None,
+                ))
             else:
                 types.append(self._llvm_type(captured_type))
         return types
@@ -1169,6 +1226,17 @@ class CallCodegenMixin:
                 elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
                 elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
                 elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
+            )
+        if isinstance(hir_type, (HirVariantType, HirUnionType)):
+            if hasattr(value.type, "pointee"):
+                value = self._builder.load(value, name="closure_capture_variant_value")
+            return self._emit_variant_copy_value(
+                value,
+                hir_type,
+                member_callable_storage_abis=self._variant_member_callable_storage_abis(
+                    hir_type,
+                    callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "variant" else None,
+                ),
             )
         return value
 
@@ -1357,7 +1425,7 @@ class CallCodegenMixin:
             return True
         if isinstance(hir_type, (HirListType, HirDictType, HirSetType)):
             return True
-        if isinstance(hir_type, HirVariantType):
+        if isinstance(hir_type, (HirVariantType, HirUnionType)):
             return self._variant_member_type_needs_cleanup(hir_type)
         if isinstance(hir_type, HirTupleType):
             return any(self._closure_capture_needs_release(element) for element in hir_type.elements)
@@ -1419,8 +1487,15 @@ class CallCodegenMixin:
                 callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "set" else None,
             )
             return
-        if isinstance(hir_type, HirVariantType):
-            self._emit_variant_destroy_for_ptr(slot, hir_type)
+        if isinstance(hir_type, (HirVariantType, HirUnionType)):
+            self._emit_variant_destroy_for_ptr(
+                slot,
+                hir_type,
+                member_callable_storage_abis=self._variant_member_callable_storage_abis(
+                    hir_type,
+                    callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "variant" else None,
+                ),
+            )
             return
         if isinstance(hir_type, HirTupleType):
             self._emit_closure_tuple_capture_release_from_slot(
@@ -1548,6 +1623,15 @@ class CallCodegenMixin:
                 elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
                 elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
                 elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
+            )
+        if isinstance(hir_type, (HirVariantType, HirUnionType)):
+            return self._emit_variant_copy_value(
+                captured,
+                hir_type,
+                member_callable_storage_abis=self._variant_member_callable_storage_abis(
+                    hir_type,
+                    callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "variant" else None,
+                ),
             )
         return captured
 

@@ -99,7 +99,7 @@ class VrefIntegrationTests(unittest.TestCase):
         ret = next(stmt for stmt in dyn.body if isinstance(stmt, HirReturn))
         self.assertTrue(ret.value.resolved_func.is_ellipsis_body)
         self.assertIn('__cy_vtable_Button_as_Drawable', ir)
-        self.assertIn('__cy_unimplemented_Button_as_Drawable_draw', ir)
+        self.assertIn('__cy_clean_unimplemented_Button_as_Drawable_draw', ir)
         self.assertNotEqual(execute_linked_main_returncode(ir), 0)
 
     def test_soft_interface_signature_mismatch_uses_trap_slot(self):
@@ -120,7 +120,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return vref[Formatter](formatter).format(1)
         """)
 
-        self.assertIn("__cy_unimplemented_TextFormatter_as_Formatter_format", ir)
+        self.assertIn("__cy_clean_unimplemented_TextFormatter_as_Formatter_format", ir)
         self.assertNotEqual(execute_linked_main_returncode(ir), 0)
 
     def test_direct_interface_ellipsis_method_requires_concrete_implementation(self):
@@ -277,7 +277,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIsNotNone(function(module, "main"))
-        self.assertIn("__cy_unimplemented_Impl_as_Runner_run", ir)
+        self.assertIn("__cy_clean_unimplemented_Impl_as_Runner_run", ir)
         self.assertNotIn("__cy_vref_wrap_Impl_as_Impl_run", ir)
 
     def test_interface_extra_default_argument_closes_actual_associated_type(self):
@@ -3237,7 +3237,6 @@ class VrefIntegrationTests(unittest.TestCase):
             ir,
             r'@"__cy_vtable_Child_as_Child" = internal constant \{i8\*\*, i8\*\*, i64, i64\} .* i64 1,',
         )
-        self.assertIn("__cy_unimplemented_Child_as_Child_value", ir)
         self.assertIn("__cy_vref_clean_wrap_Child_as_Child_Child__value", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "derived_interface_override_slot"), 2)
@@ -3424,7 +3423,7 @@ class VrefIntegrationTests(unittest.TestCase):
 
         self.assertIn("__cy_vtable_PartialFormatter_as_Formatter", ir)
         self.assertIn("__cy_vref_clean_wrap_PartialFormatter_as_Formatter_value", ir)
-        self.assertIn("__cy_unimplemented_PartialFormatter_as_Formatter_value_value", ir)
+        self.assertIn("__cy_clean_unimplemented_PartialFormatter_as_Formatter_value_value", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "soft_interface_partial_overload_slot"), 42)
 
@@ -3476,7 +3475,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn("__cy_unimplemented_User_as_Named_name", ir)
+        self.assertIn("__cy_clean_unimplemented_User_as_Named_name", ir)
 
     def test_generic_interface_target_must_be_closed(self):
         module, ir = compile_source("""
@@ -4026,7 +4025,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn("__cy_unimplemented_Impl_as_Maybe_make", ir)
+        self.assertIn("__cy_clean_unimplemented_Impl_as_Maybe_make", ir)
         self.assertNotEqual(execute_linked_main_returncode(ir), 0)
 
         with self.assertRaisesRegex(
@@ -4335,7 +4334,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn("__cy_unimplemented_Impl_as_Factory_make", ir)
+        self.assertIn("__cy_clean_unimplemented_Impl_as_Factory_make", ir)
         self.assertNotIn("__cy_vref_wrap_Impl_as_Factory_Factory__make", ir)
         self.assertNotEqual(execute_linked_main_returncode(ir), 0)
 

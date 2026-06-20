@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirArrayType, HirFor, HirPrimitiveType, HirType, PrimitiveKind
+from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -102,8 +103,13 @@ class ArrayIndexLoopLoweringMixin:
                     lhs=MirOperand(kind='var', value=idx_val),
                     rhs=MirOperand(kind='var', value=target_allocs[target_name]),
                 ))
+        array_callable_storage_abi = getattr(array_var, "callable_storage_abi", None)
+        elem_callable_storage_abi = self._callable_storage_child_abi(array_callable_storage_abi, "array")
+        elem_metadata = project_callable_storage_fields_for_abi(elem_callable_storage_abi)
         elem_addr = mf.new_var("array_iter_elem")
         elem_addr.type = array_type.inner
+        elem_addr.callable_storage_abi = elem_callable_storage_abi
+        self._apply_projected_callable_storage_metadata(elem_addr, array_type.inner, elem_metadata)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=elem_addr,
@@ -112,6 +118,8 @@ class ArrayIndexLoopLoweringMixin:
         ))
         elem_val = mf.new_var("array_iter_value")
         elem_val.type = array_type.inner
+        elem_val.callable_storage_abi = elem_callable_storage_abi
+        self._apply_projected_callable_storage_metadata(elem_val, array_type.inner, elem_metadata)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=elem_val,

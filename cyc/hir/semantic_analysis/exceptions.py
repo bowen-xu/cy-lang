@@ -23,7 +23,7 @@ class ExceptionInferenceMixin:
     """Validate currently supported built-in exception raise forms."""
 
     def _infer_raise_stmt(self, stmt: HirRaise) -> None:
-        if self._current_function_is_destructor():
+        if self._current_function_is_destructor() and not self._destructor_allows_direct_raise():
             raise self._type_error_cls("__del__ cannot raise exceptions in the current exception ABI")
         if stmt.expr is None:
             if not getattr(self, "_except_depth", 0):
@@ -163,3 +163,6 @@ class ExceptionInferenceMixin:
         if func is None:
             return False
         return (getattr(func, "source_name", None) or getattr(func, "name", None)) == "__del__"
+
+    def _destructor_allows_direct_raise(self) -> bool:
+        return False

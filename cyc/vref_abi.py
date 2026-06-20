@@ -157,7 +157,9 @@ def module_interface_abi_manifest_count_symbol(module_name: str) -> str:
 
 
 def vref_wrapper_symbol(*, actual_name: str, owner_name: str, method_name: str, clean: bool) -> str:
-    prefix = "__cy_vref_clean_wrap" if clean else "__cy_vref_wrap"
+    if not clean:
+        raise ValueError("legacy vref wrapper symbols have been retired")
+    prefix = "__cy_vref_clean_wrap"
     actual = vref_symbol_component(actual_name)
     owner = vref_symbol_component(owner_name)
     method = vref_symbol_component(method_name)
@@ -172,7 +174,9 @@ def vref_unimplemented_symbol(
     method_name: str,
     clean: bool,
 ) -> str:
-    prefix = "__cy_clean_unimplemented" if clean else "__cy_unimplemented"
+    if not clean:
+        raise ValueError("legacy vref unimplemented symbols have been retired")
+    prefix = "__cy_clean_unimplemented"
     actual = vref_symbol_component(actual_name)
     owner = vref_symbol_component(owner_name)
     source = vref_symbol_component(source_name)

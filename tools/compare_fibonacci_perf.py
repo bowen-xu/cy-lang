@@ -204,30 +204,54 @@ def fibonacci_base_case_shape_violations(function_ir: str) -> list[str]:
     return violations
 
 
+def fibonacci_hot_path_check_summary(
+    function_ir: str,
+    primitive_symbols: frozenset[str] | None = None,
+) -> dict[str, object]:
+    function_ir = function_ir.lstrip()
+    if primitive_symbols is None:
+        primitive_symbols = inline_primitive_symbols()
+    header = function_ir.splitlines()[0] if function_ir else ""
+    residual_symbols = inline_primitive_residual_symbols(function_ir, primitive_symbols)
+    return {
+        "has_clean_signature": "__cy_legacy_exc_state" not in header,
+        "has_no_explicit_exception_state_traffic": re.search(r"\bcall_exc_flag\b|__cy_legacy_exc_state", function_ir)
+        is None,
+        "has_no_invoke": re.search(r"\binvoke\b", function_ir) is None,
+        "has_no_throw_object_construction": re.search(r"\bcy_throw\b|throw_exc_obj", function_ir) is None,
+        "has_no_inline_primitive_residuals": not residual_symbols,
+        "inline_primitive_residual_symbols": residual_symbols,
+        "has_unsigned_base_case": FIBONACCI_UNSIGNED_BASE_CASE_RE.search(function_ir) is not None,
+        "has_no_signed_loop_base_case": FIBONACCI_SIGNED_LOOP_BASE_CASE_RE.search(function_ir) is None,
+        "has_plain_recursive_call": re.search(r"\b(?:tail\s+)?call\b[^\n]*@\"?fibonacci\"?\(", function_ir)
+        is not None,
+    }
+
+
 def fibonacci_hot_path_violations(
     function_ir: str,
     primitive_symbols: frozenset[str] | None = None,
 ) -> list[str]:
-    function_ir = function_ir.lstrip()
-    if primitive_symbols is None:
-        primitive_symbols = inline_primitive_symbols()
+    checks = fibonacci_hot_path_check_summary(function_ir, primitive_symbols)
     violations: list[str] = []
-    header = function_ir.splitlines()[0] if function_ir else ""
-    if "__cy_legacy_exc_state" in header:
+    if not checks["has_clean_signature"]:
         violations.append("fibonacci signature still contains __cy_legacy_exc_state")
-    if re.search(r"\bcall_exc_flag\b|__cy_legacy_exc_state", function_ir):
+    if not checks["has_no_explicit_exception_state_traffic"]:
         violations.append("fibonacci body still contains explicit exception-state traffic")
-    if re.search(r"\binvoke\b", function_ir):
+    if not checks["has_no_invoke"]:
         violations.append("fibonacci hot path still contains invoke")
-    if re.search(r"\bcy_throw\b|throw_exc_obj", function_ir):
+    if not checks["has_no_throw_object_construction"]:
         violations.append("fibonacci hot path contains inlined throw object construction")
-    residual_symbols = inline_primitive_residual_symbols(function_ir, primitive_symbols)
+    residual_symbols = checks["inline_primitive_residual_symbols"]
     if residual_symbols:
         preview = ", ".join(residual_symbols[:8])
         more = "" if len(residual_symbols) <= 8 else f", ... ({len(residual_symbols)} total)"
         violations.append(f"fibonacci hot path still references inline primitive residuals: {preview}{more}")
-    violations.extend(fibonacci_base_case_shape_violations(function_ir))
-    if not re.search(r"\b(?:tail\s+)?call\b[^\n]*@\"?fibonacci\"?\(", function_ir):
+    if not checks["has_unsigned_base_case"]:
+        violations.append("fibonacci optimized base case is not an unsigned n < 2 exit")
+    if not checks["has_no_signed_loop_base_case"]:
+        violations.append("fibonacci loop still contains signed n.tr < 2 base-case compare")
+    if not checks["has_plain_recursive_call"]:
         violations.append("fibonacci recursive edge is not a plain call/tail call")
     return violations
 
@@ -246,10 +270,19 @@ def assert_clean_fibonacci_ir_module(ir: str, opt_level: str | int | None = 3) -
 
 
 def fibonacci_ir_guard_summary(ir: str, opt_level: str | int | None = 3) -> dict[str, object]:
-    assert_clean_fibonacci_hot_path(ir)
+    function_ir = extract_ir_function(ir, "fibonacci")
+    hot_path_checks = fibonacci_hot_path_check_summary(function_ir)
+    violations = fibonacci_hot_path_violations(function_ir)
+    if violations:
+        details = "\n".join(f"- {violation}" for violation in violations)
+        raise RuntimeError(f"Fibonacci hot-path IR guard failed:\n{details}")
     assert_no_inline_primitive_calls(ir, opt_level)
     return {
         "hot_path": True,
+        "hot_path_checks": {
+            **hot_path_checks,
+            "violations": [],
+        },
         "inline_primitive_module": True,
         "inline_primitive_symbol_count": len(inline_primitive_symbols()),
     }

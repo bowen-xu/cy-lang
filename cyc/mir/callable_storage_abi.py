@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from cyc.hir.nodes import (
+    HirArrayType,
     HirCrefType,
     HirDictType,
     HirFuncType,
@@ -20,6 +21,7 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
+    HirUnionType,
     HirVariantType,
 )
 
@@ -55,6 +57,10 @@ class CallableStorageAbi:
         return cls("set", (child,))
 
     @classmethod
+    def array(cls, child: "CallableStorageAbi") -> "CallableStorageAbi":
+        return cls("array", (child,))
+
+    @classmethod
     def tuple(cls, children: tuple["CallableStorageAbi | None", ...]) -> "CallableStorageAbi":
         return cls("tuple", children)
 
@@ -77,7 +83,7 @@ class CallableStorageAbi:
     def describe(self) -> str:
         if self.kind == "callable":
             return "callable(clean)"
-        if self.kind in {"list", "set", "dict_value", "ref"}:
+        if self.kind in {"list", "set", "array", "dict_value", "ref"}:
             child = self.children[0] if self.children else None
             child_text = child.describe() if child is not None else "none"
             return f"{self.kind}({child_text})"
@@ -102,6 +108,9 @@ def clean_callable_storage_abi_for_type(
     if isinstance(typ, (HirRefType, HirCrefType)):
         child = clean_callable_storage_abi_for_type(typ.inner, canonical_type=canonical_type)
         return CallableStorageAbi.ref(child) if child is not None else None
+    if isinstance(typ, HirArrayType):
+        child = clean_callable_storage_abi_for_type(typ.inner, canonical_type=canonical_type)
+        return CallableStorageAbi.array(child) if child is not None else None
     if isinstance(typ, HirListType):
         child = clean_callable_storage_abi_for_type(typ.inner, canonical_type=canonical_type)
         return CallableStorageAbi.list(child) if child is not None else None
@@ -117,7 +126,7 @@ def clean_callable_storage_abi_for_type(
             for element in typ.elements
         )
         return CallableStorageAbi.tuple(children) if any(child is not None for child in children) else None
-    if isinstance(typ, HirVariantType):
+    if isinstance(typ, (HirVariantType, HirUnionType)):
         children = tuple(
             clean_callable_storage_abi_for_type(member, canonical_type=canonical_type)
             for member in typ.members
@@ -126,7 +135,7 @@ def clean_callable_storage_abi_for_type(
     return None
 
 
-def legacy_callable_storage_fields_for_abi(abi: CallableStorageAbi | None) -> dict[str, object]:
+def project_callable_storage_fields_for_abi(abi: CallableStorageAbi | None) -> dict[str, object]:
     """Project recursive metadata onto the current fixed-depth MIR metadata.
 
     This is a migration adapter.  Codegen still consumes the old metadata
@@ -140,15 +149,15 @@ def legacy_callable_storage_fields_for_abi(abi: CallableStorageAbi | None) -> di
     if abi.kind == "callable":
         return {"callable_abi": "clean"}
     if abi.kind == "ref":
-        return _legacy_ref_fields(abi.children[0] if abi.children else None, prefix="ref_inner")
+        return _project_ref_fields(abi.children[0] if abi.children else None, prefix="ref_inner")
     if abi.kind == "list":
-        return _legacy_list_fields(abi.children[0] if abi.children else None, prefix="elem")
+        return _project_list_fields(abi.children[0] if abi.children else None, prefix="elem")
     if abi.kind == "set":
-        return _legacy_value_fields(abi.children[0] if abi.children else None, prefix="elem")
+        return _project_value_fields(abi.children[0] if abi.children else None, prefix="elem")
     if abi.kind == "dict_value":
-        return _legacy_value_fields(abi.children[0] if abi.children else None, prefix="value")
+        return _project_value_fields(abi.children[0] if abi.children else None, prefix="value")
     if abi.kind == "tuple":
-        return _legacy_tuple_fields(abi, prefix="tuple_elem")
+        return _project_tuple_fields(abi, prefix="tuple_elem")
     return {}
 
 
@@ -208,7 +217,7 @@ def _tuple_ref_inner_callable_abis(abi: CallableStorageAbi | None) -> tuple[str 
     return values if any(value is not None for value in values) else None
 
 
-def _legacy_tuple_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict[str, object]:
+def _project_tuple_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict[str, object]:
     direct = _tuple_direct_callable_abis(abi)
     list_elem = _tuple_list_elem_callable_abis(abi)
     tuple_elem = _tuple_tuple_elem_callable_abis(abi)
@@ -228,18 +237,18 @@ def _legacy_tuple_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict
     return fields
 
 
-def _legacy_ref_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict[str, object]:
+def _project_ref_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict[str, object]:
     direct = _direct_callable_abi(abi)
     fields: dict[str, object] = {}
     if direct is not None:
         fields[f"{prefix}_callable_abi"] = direct
     if abi is not None and abi.kind == "tuple":
-        for key, value in _legacy_tuple_fields(abi, prefix=f"{prefix}_tuple_elem").items():
+        for key, value in _project_tuple_fields(abi, prefix=f"{prefix}_tuple_elem").items():
             fields[key] = value
     return fields
 
 
-def _legacy_list_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict[str, object]:
+def _project_list_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict[str, object]:
     fields: dict[str, object] = {}
     direct = _direct_callable_abi(abi)
     if direct is not None:
@@ -248,18 +257,18 @@ def _legacy_list_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict[
     if list_elem is not None:
         fields[f"{prefix}_list_elem_callable_abi"] = list_elem
     if abi is not None and abi.kind == "tuple":
-        for key, value in _legacy_tuple_fields(abi, prefix=f"{prefix}_tuple_elem").items():
+        for key, value in _project_tuple_fields(abi, prefix=f"{prefix}_tuple_elem").items():
             fields[key] = value
     if abi is not None and abi.kind == "dict_value" and abi.children:
-        for key, value in _legacy_value_fields(abi.children[0], prefix=f"{prefix}_dict_value").items():
+        for key, value in _project_value_fields(abi.children[0], prefix=f"{prefix}_dict_value").items():
             fields[key] = value
     if abi is not None and abi.kind == "ref" and abi.children:
-        for key, value in _legacy_ref_fields(abi.children[0], prefix=f"{prefix}_ref_inner").items():
+        for key, value in _project_ref_fields(abi.children[0], prefix=f"{prefix}_ref_inner").items():
             fields[key] = value
     return fields
 
 
-def _legacy_value_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict[str, object]:
+def _project_value_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict[str, object]:
     fields: dict[str, object] = {}
     direct = _direct_callable_abi(abi)
     if direct is not None:
@@ -268,9 +277,9 @@ def _legacy_value_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict
     if list_elem is not None:
         fields[f"{prefix}_list_elem_callable_abi"] = list_elem
     if abi is not None and abi.kind == "tuple":
-        for key, value in _legacy_tuple_fields(abi, prefix=f"{prefix}_tuple_elem").items():
+        for key, value in _project_tuple_fields(abi, prefix=f"{prefix}_tuple_elem").items():
             fields[key] = value
     if abi is not None and abi.kind == "ref" and abi.children:
-        for key, value in _legacy_ref_fields(abi.children[0], prefix=f"{prefix}_ref_inner").items():
+        for key, value in _project_ref_fields(abi.children[0], prefix=f"{prefix}_ref_inner").items():
             fields[key] = value
     return fields

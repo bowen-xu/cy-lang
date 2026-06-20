@@ -14,7 +14,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
-from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
+from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -304,7 +304,7 @@ class TupleLoweringMixin:
         return first_child
 
     def _project_dynamic_tuple_subscript_metadata(self, callable_storage_abi) -> dict[str, object]:
-        return legacy_callable_storage_fields_for_abi(callable_storage_abi)
+        return project_callable_storage_fields_for_abi(callable_storage_abi)
 
     def _tuple_subscript_source_addr(self, expr: HirSubscript) -> MirVar:
         narrowed = self._match_narrowed_expr_var(expr.obj)

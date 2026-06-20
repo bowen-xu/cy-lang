@@ -420,10 +420,7 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
         return isinstance(result_type, HirUnresolvedType) and result_type.name == "__cy_type_object_owned_result"
 
     def _type_object_constructor_call_needs_owned_arg_cleanup(self) -> bool:
-        return (
-            getattr(self, "_uses_zero_cost_exceptions", lambda: False)()
-            and getattr(self, "_exc_state", None) is None
-        )
+        return self._current_function_uses_zero_cost_call_cleanup()
 
     def _type_object_constructor_args_may_need_owned_cleanup(self, arg_types) -> bool:
         type_needs_cleanup = getattr(self, "_type_needs_cleanup", None)

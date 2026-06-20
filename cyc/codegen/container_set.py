@@ -7,7 +7,8 @@ import llvmlite.ir as ll
 from cyc.codegen.callable_storage_meta import child_callable_storage_abi
 from cyc.codegen.callable_storage_meta import bind_set_element_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_set_metadata_from_meta
-from cyc.codegen.callable_storage_meta import with_legacy_callable_storage_fields
+from cyc.codegen.callable_storage_meta import projected_set_element_fields
+from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
 from cyc.hir.nodes import HirFuncType, HirSetType, HirTupleType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, Opcode
@@ -30,7 +31,7 @@ class SetContainerCodegenMixin:
         if instr.opcode not in self._SET_CONTAINER_OPS:
             return False
 
-        meta = with_legacy_callable_storage_fields(meta)
+        meta = with_projected_callable_storage_fields(meta)
 
         if instr.opcode == Opcode.SET_NEW:
             elem_callable_clean = meta.get("elem_callable_abi") == "clean"
@@ -282,61 +283,75 @@ class SetContainerCodegenMixin:
         if bool(getattr(source_var, "_set_owned", False)):
             source_var._set_moved = True
             return set_ptr
-        elem_storage_abi = child_callable_storage_abi(callable_storage_abi, "set")
-        if elem_storage_abi is None:
-            elem_storage_abi = child_callable_storage_abi(
-                getattr(source_var, "callable_storage_abi", None),
-                "set",
-            )
+        set_storage_abi = callable_storage_abi or getattr(source_var, "callable_storage_abi", None)
+        elem_storage_abi = child_callable_storage_abi(set_storage_abi, "set")
+        projected = with_projected_callable_storage_fields(
+            {"callable_storage_abi": set_storage_abi}
+        ) if set_storage_abi is not None else {}
+
+        def pick(projected_key: str, provided, source_attr: str):
+            return projected.get(projected_key) or provided or getattr(source_var, source_attr, None)
+
         return self._emit_set_copy_value(
             set_ptr,
             set_type,
             "set_retain",
             callable_storage_abi=elem_storage_abi,
-            elem_callable_abi=elem_callable_abi or getattr(source_var, "set_elem_callable_abi", None),
-            elem_list_elem_callable_abi=(
-                elem_list_elem_callable_abi
-                or getattr(source_var, "set_elem_list_elem_callable_abi", None)
+            elem_callable_abi=pick("elem_callable_abi", elem_callable_abi, "set_elem_callable_abi"),
+            elem_list_elem_callable_abi=pick(
+                "elem_list_elem_callable_abi",
+                elem_list_elem_callable_abi,
+                "set_elem_list_elem_callable_abi",
             ),
-            elem_tuple_elem_callable_abis=(
-                elem_tuple_elem_callable_abis
-                or getattr(source_var, "set_elem_tuple_elem_callable_abis", None)
+            elem_tuple_elem_callable_abis=pick(
+                "elem_tuple_elem_callable_abis",
+                elem_tuple_elem_callable_abis,
+                "set_elem_tuple_elem_callable_abis",
             ),
-            elem_tuple_elem_list_elem_callable_abis=(
-                elem_tuple_elem_list_elem_callable_abis
-                or getattr(source_var, "set_elem_tuple_elem_list_elem_callable_abis", None)
+            elem_tuple_elem_list_elem_callable_abis=pick(
+                "elem_tuple_elem_list_elem_callable_abis",
+                elem_tuple_elem_list_elem_callable_abis,
+                "set_elem_tuple_elem_list_elem_callable_abis",
             ),
-            elem_tuple_elem_tuple_elem_callable_abis=(
-                elem_tuple_elem_tuple_elem_callable_abis
-                or getattr(source_var, "set_elem_tuple_elem_tuple_elem_callable_abis", None)
+            elem_tuple_elem_tuple_elem_callable_abis=pick(
+                "elem_tuple_elem_tuple_elem_callable_abis",
+                elem_tuple_elem_tuple_elem_callable_abis,
+                "set_elem_tuple_elem_tuple_elem_callable_abis",
             ),
-            elem_tuple_elem_dict_value_callable_abis=(
-                elem_tuple_elem_dict_value_callable_abis
-                or getattr(source_var, "set_elem_tuple_elem_dict_value_callable_abis", None)
+            elem_tuple_elem_dict_value_callable_abis=pick(
+                "elem_tuple_elem_dict_value_callable_abis",
+                elem_tuple_elem_dict_value_callable_abis,
+                "set_elem_tuple_elem_dict_value_callable_abis",
             ),
-            elem_dict_value_callable_abi=(
-                elem_dict_value_callable_abi
-                or getattr(source_var, "set_elem_dict_value_callable_abi", None)
+            elem_dict_value_callable_abi=pick(
+                "elem_dict_value_callable_abi",
+                elem_dict_value_callable_abi,
+                "set_elem_dict_value_callable_abi",
             ),
-            elem_dict_value_list_elem_callable_abi=(
-                elem_dict_value_list_elem_callable_abi
-                or getattr(source_var, "set_elem_dict_value_list_elem_callable_abi", None)
+            elem_dict_value_list_elem_callable_abi=pick(
+                "elem_dict_value_list_elem_callable_abi",
+                elem_dict_value_list_elem_callable_abi,
+                "set_elem_dict_value_list_elem_callable_abi",
             ),
-            elem_dict_value_tuple_elem_callable_abis=(
-                elem_dict_value_tuple_elem_callable_abis
-                or getattr(source_var, "set_elem_dict_value_tuple_elem_callable_abis", None)
+            elem_dict_value_tuple_elem_callable_abis=pick(
+                "elem_dict_value_tuple_elem_callable_abis",
+                elem_dict_value_tuple_elem_callable_abis,
+                "set_elem_dict_value_tuple_elem_callable_abis",
             ),
-            elem_dict_value_tuple_elem_list_elem_callable_abis=(
-                elem_dict_value_tuple_elem_list_elem_callable_abis
-                or getattr(source_var, "set_elem_dict_value_tuple_elem_list_elem_callable_abis", None)
+            elem_dict_value_tuple_elem_list_elem_callable_abis=pick(
+                "elem_dict_value_tuple_elem_list_elem_callable_abis",
+                elem_dict_value_tuple_elem_list_elem_callable_abis,
+                "set_elem_dict_value_tuple_elem_list_elem_callable_abis",
             ),
-            elem_dict_value_tuple_elem_tuple_elem_callable_abis=(
-                elem_dict_value_tuple_elem_tuple_elem_callable_abis
-                or getattr(source_var, "set_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None)
+            elem_dict_value_tuple_elem_tuple_elem_callable_abis=pick(
+                "elem_dict_value_tuple_elem_tuple_elem_callable_abis",
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis,
+                "set_elem_dict_value_tuple_elem_tuple_elem_callable_abis",
             ),
-            elem_dict_value_tuple_elem_dict_value_callable_abis=(
-                elem_dict_value_tuple_elem_dict_value_callable_abis
-                or getattr(source_var, "set_elem_dict_value_tuple_elem_dict_value_callable_abis", None)
+            elem_dict_value_tuple_elem_dict_value_callable_abis=pick(
+                "elem_dict_value_tuple_elem_dict_value_callable_abis",
+                elem_dict_value_tuple_elem_dict_value_callable_abis,
+                "set_elem_dict_value_tuple_elem_dict_value_callable_abis",
             ),
         )
 
@@ -360,6 +375,42 @@ class SetContainerCodegenMixin:
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ll.Value:
+        projected = projected_set_element_fields(callable_storage_abi)
+        elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
+        elem_list_elem_callable_abi = projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
+        elem_tuple_elem_callable_abis = (
+            projected.get("elem_tuple_elem_callable_abis") or elem_tuple_elem_callable_abis
+        )
+        elem_tuple_elem_list_elem_callable_abis = (
+            projected.get("elem_tuple_elem_list_elem_callable_abis") or elem_tuple_elem_list_elem_callable_abis
+        )
+        elem_tuple_elem_tuple_elem_callable_abis = (
+            projected.get("elem_tuple_elem_tuple_elem_callable_abis") or elem_tuple_elem_tuple_elem_callable_abis
+        )
+        elem_tuple_elem_dict_value_callable_abis = (
+            projected.get("elem_tuple_elem_dict_value_callable_abis") or elem_tuple_elem_dict_value_callable_abis
+        )
+        elem_dict_value_callable_abi = (
+            projected.get("elem_dict_value_callable_abi") or elem_dict_value_callable_abi
+        )
+        elem_dict_value_list_elem_callable_abi = (
+            projected.get("elem_dict_value_list_elem_callable_abi") or elem_dict_value_list_elem_callable_abi
+        )
+        elem_dict_value_tuple_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_callable_abis") or elem_dict_value_tuple_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_list_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
+            or elem_dict_value_tuple_elem_list_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
+            or elem_dict_value_tuple_elem_tuple_elem_callable_abis
+        )
+        elem_dict_value_tuple_elem_dict_value_callable_abis = (
+            projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+            or elem_dict_value_tuple_elem_dict_value_callable_abis
+        )
         elem_callable_clean = elem_callable_abi == "clean"
         elem_type = self._llvm_set_elem_type(
             set_type.inner,

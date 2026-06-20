@@ -170,11 +170,10 @@ CATEGORIES: tuple[ResidualCategory, ...] = (
         name="iterator_local_state",
         paths=frozenset(
             {
-                "cyc/mir/iterator_exceptions.py",
                 "cyc/mir/iterator_loops.py",
             }
         ),
-        reason="iterator-local exception state and StopIteration-compatible dispatch",
+        reason="zero-cost iterator EH layout and legacy iterator-local state rejection boundary",
     ),
     ResidualCategory(
         name="codegen_legacy_layout_boundary",
@@ -214,6 +213,7 @@ REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS: frozenset[str] = frozenset(
         "exception_lowering_mode_for_zero_cost_support",
         "exception_state_object_slots",
         "exception_state_slots",
+        "exception_state_slot",
         "exception_state_value_slot",
         "function_requires_explicit_exception_state_fallback",
         "hidden_exception_param_vars",
@@ -249,10 +249,29 @@ REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS: frozenset[str] = frozenset(
         "_emit_clean_callable_to_legacy_callable_value",
         "_function_exception_lowering_mode",
         "_lower_explicit_state_try",
+        "_emit_explicit_exception_state_check_after_call",
+        "_alloc_exception_state",
+        "_exception_state_object_value",
+        "_llvm_direct_function_type",
+        "_llvm_function_type",
+        "_llvm_callable_type",
+        "_mir_function_uses_explicit_exception_state_abi",
+        "_mir_function_uses_authorized_legacy_exception_state_shim",
+        "_hidden_exception_param_vars",
+        "HiddenLegacyExplicitStateParam",
+        "allow_legacy_exception_state_shim",
+        "_current_function_uses_explicit_exception_state_abi",
+        "_legacy_exception_state_for_current_function",
+        "_alloc_local_exception_state",
+        "_trap_if_hash_callback_raised",
         "_emit_vref_clean_wrapper_legacy_actual_exception_check",
         "_emit_vref_clean_wrapper_bridge_exception_check",
         "_emit_vref_legacy_slot_clean_target_adapter",
         "_emit_vref_legacy_wrapper_clean_target_bridge",
+        "_vref_legacy_slot_function_type",
+        "_vref_legacy_slot_unsupported_stub",
+        "_vref_legacy_wrapper_or_unsupported_stub",
+        "_vref_wrapper_function_type",
         "_vref_legacy_slot_needs_retired_callable_adapter",
         "_vref_legacy_slot_type_needs_retired_callable_adapter",
         "_vref_wrapper",
@@ -264,9 +283,11 @@ REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS: frozenset[str] = frozenset(
         "__cy_legacy_callable_adapter_copy_",
         "__cy_legacy_callable_adapter_release_",
         "__cy_legacy_callable_clean_adapter_",
+        "__cy_unimplemented_",
         "__cy_clean_callable_adapter_copy_",
         "__cy_clean_callable_adapter_release_",
         "__cy_clean_callable_legacy_adapter_",
+        "__cy_vref_wrap_",
         "bridge_exception_slots",
         "clean_callable_legacy_adapter",
         "clean_callable_legacy_adapter_caught",
@@ -282,6 +303,11 @@ REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS: frozenset[str] = frozenset(
         "legacy_callable_bridge",
         "legacy_callable_exception_abi_names",
         "legacy_state_for_clean_target",
+        "hash_cb_exc_state",
+        "hash_cb_exc_value",
+        "hash_cb_has_exc",
+        "eq_cb_exc_value",
+        "eq_cb_has_exc",
         "legacy_actual_exception_slots",
         "legacy_slot_state_for_clean_target",
         "vref_bridge_exc_flag",
@@ -313,10 +339,22 @@ CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS: frozenset[str] = frozenset(
     {
         "hir_function_allows_explicit_exception_state_abi",
         "hir_method_allows_explicit_exception_state_abi",
+        "_current_function_uses_zero_cost_call_cleanup",
+        "_mir_function_uses_zero_cost_exception_abi",
+        "_current_function_uses_zero_cost_exception_abi",
+    }
+)
+
+CENTRALIZED_LEGACY_EXCEPTION_ABI_CONTEXT_METHOD_APIS: frozenset[str] = frozenset(
+    {
+        "_current_function_uses_zero_cost_call_cleanup",
+        "_mir_function_uses_zero_cost_exception_abi",
+        "_current_function_uses_zero_cost_exception_abi",
     }
 )
 
 REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS: frozenset[str] = frozenset()
+LEGACY_EXCEPTION_STATE_PARAM_NAME = "%__cy_legacy_exc_state"
 
 LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS: frozenset[str] = frozenset(
     {
@@ -439,6 +477,31 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
                             allowed_paths=(),
                         )
                     )
+                if (
+                    node.name in CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
+                    and rel_path not in LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS
+                ):
+                    hits.append(
+                        LegacyApiUsageHit(
+                            path=rel_path,
+                            line=node.lineno,
+                            column=node.col_offset + 1,
+                            api=node.name,
+                            usage="centralized_function_def",
+                            allowed_paths=tuple(sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)),
+                        )
+                    )
+            if isinstance(node, ast.ClassDef) and node.name in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
+                hits.append(
+                    LegacyApiUsageHit(
+                        path=rel_path,
+                        line=node.lineno,
+                        column=node.col_offset + 1,
+                        api=node.name,
+                        usage="class_def",
+                        allowed_paths=(),
+                    )
+                )
             if isinstance(node, ast.Attribute) and node.attr in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
                 hits.append(
                     LegacyApiUsageHit(
@@ -453,6 +516,7 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
             if (
                 isinstance(node, ast.Attribute)
                 and node.attr in CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
+                and node.attr not in CENTRALIZED_LEGACY_EXCEPTION_ABI_CONTEXT_METHOD_APIS
                 and rel_path not in LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS
             ):
                 hits.append(
@@ -741,11 +805,15 @@ def mir_exception_abi_functions(mir_module: Any) -> list[MirExceptionAbiFunction
         mode = getattr(getattr(func, "exception_lowering_mode", None), "value", None)
         if mode is None:
             mode = str(getattr(func, "exception_lowering_mode", "unknown"))
+        has_hidden_state_param = any(
+            getattr(param, "name", None) == LEGACY_EXCEPTION_STATE_PARAM_NAME
+            for param in getattr(func, "params", []) or []
+        )
         functions.append(
             MirExceptionAbiFunction(
                 name=getattr(func, "name", "<unknown>"),
                 mode=mode,
-                uses_explicit_state=(mode == "explicit_state"),
+                uses_explicit_state=mode == "explicit_state" and has_hidden_state_param,
                 external=bool(getattr(func, "is_external_declaration", False)),
                 fallback_reason=getattr(func, "explicit_exception_abi_reason", None),
             )
@@ -771,6 +839,8 @@ def format_mir_exception_abi_summary(mir_module: Any) -> str:
             suffix = []
             if item.uses_explicit_state:
                 suffix.append("hidden-state-param")
+            elif item.mode == "explicit_state":
+                suffix.append("legacy-shim-disabled")
             if item.external:
                 suffix.append("external")
             if item.fallback_reason:
@@ -932,6 +1002,7 @@ def format_cy_file_exception_abi_batch_summary(
     marker_files = 0
     error_files = 0
     explicit_function_count = 0
+    legacy_shim_disabled_function_count = 0
     marker_hit_count = 0
     legacy_callable_storage_target_count = 0
     explicit_reason_counts: Counter[str] = Counter()
@@ -947,9 +1018,15 @@ def format_cy_file_exception_abi_batch_summary(
             continue
 
         explicit_count = len(audit.explicit_functions)
+        legacy_shim_disabled_count = sum(
+            1
+            for function in audit.explicit_functions
+            if function.mode == "explicit_state" and not function.uses_explicit_state
+        )
         marker_count = sum(sum(function.counts.values()) for function in audit.marker_functions)
         legacy_target_count = len(audit.legacy_callable_storage_targets)
         explicit_function_count += explicit_count
+        legacy_shim_disabled_function_count += legacy_shim_disabled_count
         marker_hit_count += marker_count
         legacy_callable_storage_target_count += legacy_target_count
         for function in audit.explicit_functions:
@@ -993,6 +1070,7 @@ def format_cy_file_exception_abi_batch_summary(
         f"marker_files={marker_files}, "
         f"error_files={error_files}, "
         f"explicit_functions={explicit_function_count}, "
+        f"legacy_shim_disabled_functions={legacy_shim_disabled_function_count}, "
         f"marker_hits={marker_hit_count}, "
         f"legacy_callable_storage_targets={legacy_callable_storage_target_count}"
     )
@@ -1020,6 +1098,7 @@ def cy_file_exception_abi_batch_summary_dict(
     marker_files = 0
     error_files = 0
     explicit_function_count = 0
+    legacy_shim_disabled_function_count = 0
     marker_hit_count = 0
     legacy_callable_storage_target_count = 0
     explicit_reason_counts: Counter[str] = Counter()
@@ -1029,9 +1108,15 @@ def cy_file_exception_abi_batch_summary_dict(
 
     for audit in audits:
         explicit_count = len(audit.explicit_functions)
+        legacy_shim_disabled_count = sum(
+            1
+            for function in audit.explicit_functions
+            if function.mode == "explicit_state" and not function.uses_explicit_state
+        )
         marker_count = sum(sum(function.counts.values()) for function in audit.marker_functions)
         legacy_target_count = len(audit.legacy_callable_storage_targets)
         explicit_function_count += explicit_count
+        legacy_shim_disabled_function_count += legacy_shim_disabled_count
         marker_hit_count += marker_count
         legacy_callable_storage_target_count += legacy_target_count
         if audit.error is not None:
@@ -1086,6 +1171,7 @@ def cy_file_exception_abi_batch_summary_dict(
             "marker_files": marker_files,
             "error_files": error_files,
             "explicit_functions": explicit_function_count,
+            "legacy_shim_disabled_functions": legacy_shim_disabled_function_count,
             "marker_hits": marker_hit_count,
             "legacy_callable_storage_targets": legacy_callable_storage_target_count,
         },

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirFor, HirPrimitiveType, HirType, PrimitiveKind
+from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -79,6 +80,7 @@ class ArrayIteratorLoopLoweringMixin:
         array_addr = self._array_iterator_array_slot(iter_var, iterator_type)
         array_var = mf.new_var("array_iter_array")
         array_var.type = self._array_iterator_array_type(iterator_type)
+        self._copy_callable_storage_abi(array_var, array_addr)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=array_var,
@@ -117,8 +119,13 @@ class ArrayIteratorLoopLoweringMixin:
                         rhs=MirOperand(kind='var', value=target_allocs[target_name]),
                     ))
 
+        array_callable_storage_abi = getattr(array_var, "callable_storage_abi", None)
+        elem_callable_storage_abi = self._callable_storage_child_abi(array_callable_storage_abi, "array")
+        elem_metadata = project_callable_storage_fields_for_abi(elem_callable_storage_abi)
         elem_addr = mf.new_var("array_iter_elem")
         elem_addr.type = elem_type
+        elem_addr.callable_storage_abi = elem_callable_storage_abi
+        self._apply_projected_callable_storage_metadata(elem_addr, elem_type, elem_metadata)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=elem_addr,
@@ -127,6 +134,8 @@ class ArrayIteratorLoopLoweringMixin:
         ))
         elem_val = mf.new_var("array_iter_value")
         elem_val.type = elem_type
+        elem_val.callable_storage_abi = elem_callable_storage_abi
+        self._apply_projected_callable_storage_metadata(elem_val, elem_type, elem_metadata)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=elem_val,
@@ -161,6 +170,7 @@ class ArrayIteratorLoopLoweringMixin:
     def _array_iterator_array_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar:
         slot = self._current_func.new_var("array_iter_array_slot")
         slot.type = self._array_iterator_array_type(iterator_type)
+        self._copy_callable_storage_abi(slot, iter_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=slot,

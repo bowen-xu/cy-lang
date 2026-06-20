@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirFor, HirPrimitiveType, HirTupleType, HirType, HirVariantType, PrimitiveKind
-from cyc.mir.callable_storage_abi import legacy_callable_storage_fields_for_abi
+from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -75,7 +75,7 @@ class TupleIndexLoopLoweringMixin:
             self._apply_projected_callable_storage_metadata(
                 alloc,
                 target_type,
-                legacy_callable_storage_fields_for_abi(target_callable_storage_abi),
+                project_callable_storage_fields_for_abi(target_callable_storage_abi),
             )
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc

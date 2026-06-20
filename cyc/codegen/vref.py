@@ -6,7 +6,6 @@ import llvmlite.ir as ll
 
 from cyc.codegen.vref_tables import VrefTableCodegenMixin
 from cyc.hir.nodes import HirFunction
-from cyc.mir.exception_abi import LegacyExplicitStateSlots
 from cyc.mir.ir import MirOperand, Opcode
 from cyc.vref_abi import abi_identity_hash
 
@@ -139,21 +138,19 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         clean_abi = meta.get("vref_abi") == "clean"
         if not isinstance(method, HirFunction):
             raise TypeError("vref method pointer extraction requires resolved method metadata")
+        if not clean_abi:
+            raise TypeError("legacy vref method pointer extraction is not supported; use clean vref ABI")
         method_index = self._vref_method_index(method, meta.get("target_type"))
         vtable_ptr = self._builder.extract_value(vref_value, 1, name="vref_fn_table")
         self._trap_if_null(vtable_ptr, "null_vref_table")
         slots_ptr = self._vref_table_slots(
             vtable_ptr,
-            clean=clean_abi,
-            name="vref_clean_slots" if clean_abi else "vref_slots",
+            clean=True,
+            name="vref_clean_slots",
         )
         slot = self._builder.gep(slots_ptr, [ll.Constant(self._int32, method_index)], name="vref_slot")
         erased_fn = self._builder.load(slot, name="vref_fn_erased")
-        concrete_fn_type = (
-            self._vref_clean_wrapper_function_type(method)
-            if clean_abi
-            else self._vref_wrapper_function_type(method)
-        )
+        concrete_fn_type = self._vref_clean_wrapper_function_type(method)
         fn = self._builder.bitcast(erased_fn, ll.PointerType(concrete_fn_type), name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, fn)
 
@@ -177,7 +174,7 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
                 vtable = self._builder.load(vtable_ptr, name="vref_cast_table_value")
                 actual_type_id = self._vref_table_type_id(vtable, name="vref_cast_type_id")
             obj_ptr = self._adjust_class_pointer_by_type_id(obj_ptr, actual_type_id, target_name)
-        target_type = self._llvm_type(instr.dest.type)
+        target_type = self._llvm_type_for_mir_var(instr.dest)
         self._bind_mir_var(instr.dest, self._coerce_value_to_type(obj_ptr, target_type))
 
     def _vref_type_id_match(self, actual_type_id: ll.Value, expected_type_ids) -> ll.Value:
@@ -292,10 +289,11 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
     def _emit_vref_dynamic_call(self, instr, vref_value: ll.Value, meta: dict) -> None:
         method = meta.get("method")
         call_args = meta.get("args", [])
-        exception_state = meta.get("exception_state")
         clean_abi = meta.get("vref_abi") == "clean"
         if not isinstance(method, HirFunction):
             raise TypeError("vref call requires resolved method metadata")
+        if not clean_abi:
+            raise TypeError("legacy vref dynamic call is not supported; use clean vref ABI")
         method_index = self._vref_method_index(method, meta.get("target_type"))
         obj_ptr = self._builder.extract_value(vref_value, 0, name="vref_obj")
         vtable_ptr = self._builder.extract_value(vref_value, 1, name="vref_vtable")
@@ -303,40 +301,26 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         self._trap_if_null(vtable_ptr, "null_vref_table")
         slots_ptr = self._vref_table_slots(
             vtable_ptr,
-            clean=clean_abi,
-            name="vref_clean_slots" if clean_abi else "vref_slots",
+            clean=True,
+            name="vref_clean_slots",
         )
         slot = self._builder.gep(slots_ptr, [ll.Constant(self._int32, method_index)], name="vref_slot")
         erased_fn = self._builder.load(slot, name="vref_fn_erased")
-        concrete_fn_type = (
-            self._vref_clean_wrapper_function_type(method)
-            if clean_abi
-            else self._vref_wrapper_function_type(method)
-        )
+        concrete_fn_type = self._vref_clean_wrapper_function_type(method)
         fn = self._builder.bitcast(erased_fn, ll.PointerType(concrete_fn_type), name="vref_fn")
         args = [obj_ptr]
         for idx, arg_var in enumerate(call_args):
             arg = self._get_operand(MirOperand(kind="var", value=arg_var))
+            arg = self._retain_value_for_container_boundary(arg, arg_var.type, arg_var)
             if idx + 1 < len(concrete_fn_type.args):
                 arg = self._coerce_value_to_type(arg, concrete_fn_type.args[idx + 1])
             args.append(arg)
-        if not clean_abi:
-            if isinstance(exception_state, LegacyExplicitStateSlots):
-                args.extend(self._exception_state_operands(exception_state.as_arg_list(), concrete_fn_type, len(args)))
-            else:
-                raise TypeError("legacy vref dynamic call requires explicit exception state")
         if isinstance(concrete_fn_type.return_type, ll.VoidType):
             self._builder.call(fn, args)
         else:
             result = self._builder.call(fn, args, name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, result)
             self._mark_unsigned(result, instr.dest.type)
-
-    def _exception_state_operands(self, state_slots, fn_type: ll.FunctionType, arg_count: int) -> list[ll.Value]:
-        return [
-            self._coerce_value_to_type(self._get_operand(MirOperand(kind="var", value=slot)), fn_type.args[arg_count + index])
-            for index, slot in enumerate(state_slots)
-        ]
 
     def _vref_table_slots(self, vtable_ptr: ll.Value, *, clean: bool, name: str) -> ll.Value:
         vtable = self._builder.load(vtable_ptr, name="vtable")

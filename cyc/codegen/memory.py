@@ -7,7 +7,7 @@ import sys
 import llvmlite.ir as ll
 
 from cyc.codegen.callable_storage_meta import child_callable_storage_abi
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType, HirVariantType
+from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnionType, HirVariantType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, Opcode
 
@@ -131,7 +131,7 @@ class MemoryCodegenMixin:
                     and not self._store_is_pointer_value(src, dst)
                 ):
                     src = self._retain_tuple_for_value_boundary(src, lhs_var.type, lhs_var)
-                elif isinstance(getattr(lhs_var, "type", None), HirVariantType):
+                elif isinstance(getattr(lhs_var, "type", None), (HirVariantType, HirUnionType)):
                     src = self._retain_variant_for_value_boundary(src, lhs_var.type, lhs_var)
             self._builder.store(src, dst)
         else:
@@ -201,6 +201,14 @@ class MemoryCodegenMixin:
                 and index < len(callable_storage_abi.children)
                 else None
             )
+            if elem_storage_abi is not None:
+                copied = self._emit_tuple_element_copy(
+                    copied,
+                    index,
+                    element_type,
+                    callable_storage_abi=elem_storage_abi,
+                )
+                continue
             elem_abi = (
                 tuple_elem_callable_abis[index]
                 if tuple_elem_callable_abis is not None and index < len(tuple_elem_callable_abis)
@@ -309,7 +317,7 @@ class MemoryCodegenMixin:
                 callable_storage_abi=child_callable_storage_abi(callable_storage_abi, "set"),
             )
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
-        if isinstance(element_type, HirVariantType):
+        if isinstance(element_type, (HirVariantType, HirUnionType)):
             element = self._builder.extract_value(tuple_value, index, name="tuple_copy_variant")
             copied = self._retain_variant_for_value_boundary(
                 element,
@@ -374,8 +382,9 @@ class MemoryCodegenMixin:
         offset = self._get_operand(instr.rhs)
         if isinstance(ptr.type, ll.IntType):
             self._trap_if_null(ptr, "null_ref_ptradd")
-            inner_type = self._llvm_type(instr.dest.type.inner) if isinstance(instr.dest.type, HirRefType) else self._int64
-            ptr = self._builder.inttoptr(ptr, ll.PointerType(inner_type))
+            target_type = self._llvm_type_for_mir_var(instr.dest)
+            ptr_type = target_type if hasattr(target_type, "pointee") else ll.PointerType(self._int64)
+            ptr = self._builder.inttoptr(ptr, ptr_type)
         elif self._is_nullable_ref_value(ptr):
             self._trap_if_null(ptr, "null_ref_ptradd")
         if not hasattr(ptr.type, "pointee"):
@@ -408,7 +417,8 @@ class MemoryCodegenMixin:
         if count.type.width != self._int64.width:
             count = self._coerce_value_to_type(count, self._int64)
         elem_type = instr.rhs.value if instr.rhs is not None else None
-        llvm_elem_type = self._llvm_type(elem_type)
+        result_type = self._llvm_type_for_mir_var(instr.dest)
+        llvm_elem_type = result_type.pointee if hasattr(result_type, "pointee") else self._llvm_type(elem_type)
         if isinstance(llvm_elem_type, ll.VoidType):
             llvm_elem_type = self._int8
         raw = self._builder.call(
@@ -416,7 +426,6 @@ class MemoryCodegenMixin:
             [ll.Constant(self._int64, self._abi_sizeof(llvm_elem_type)), count],
             name=f"{instr.dest.name.strip('%')}_raw",
         )
-        result_type = self._llvm_type(instr.dest.type)
         result = self._builder.bitcast(raw, result_type, name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, result)
 

@@ -1394,10 +1394,15 @@ class CallExpressionInferenceMixin:
             raise self._type_error_cls(f"__del__ cannot call exception-propagating function {public_name}")
 
     def _destructor_call_crosses_restricted_boundary(self, target: HirFunction) -> bool:
+        if self._destructor_allows_exception_propagating_call(target):
+            return False
         public_name = getattr(target, "source_name", None) or getattr(target, "name", None)
         if public_name == "__del__" or getattr(target, "name", None) == "main":
             return False
         return not self._destructor_target_is_static_no_unwind(target, set())
+
+    def _destructor_allows_exception_propagating_call(self, target: HirFunction) -> bool:
+        return False
 
     def _destructor_target_is_static_no_unwind(self, target: HirFunction, visiting: set[int]) -> bool:
         target_id = id(target)

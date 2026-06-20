@@ -399,6 +399,10 @@ def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
         exception_mode = getattr(func, "exception_lowering_mode", None)
         uses_legacy_exception_state = (
             getattr(exception_mode, "name", None) == "LEGACY_STATE"
+            and any(
+                getattr(param, "name", None) == "%__cy_legacy_exc_state"
+                for param in getattr(func, "params", []) or []
+            )
         )
         nodes.append(
             {

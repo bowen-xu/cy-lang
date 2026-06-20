@@ -3,42 +3,30 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirFunction
-from cyc.mir.exception_abi import (
-    EXC_STATE_PARAM,
-    ExceptionLoweringMode,
-    HiddenLegacyExplicitStateParam,
-    LegacyExplicitStateSlots,
-    exception_state_param_type,
-)
-from cyc.mir.ir import MirVar
+from cyc.mir.exception_abi import ExceptionLoweringMode
 
 
 class ExceptionAbiContextMixin:
-    """Expose explicit-state ABI context without leaking MIR metadata reads."""
+    """Expose exception ABI policy without leaking raw MIR metadata reads."""
 
-    def _hidden_exception_param_vars(self) -> HiddenLegacyExplicitStateParam:
-        param = MirVar(name=f"%{EXC_STATE_PARAM}", type=exception_state_param_type())
-        return HiddenLegacyExplicitStateParam(
-            param=param,
-            slots=LegacyExplicitStateSlots.for_prefix(
-                EXC_STATE_PARAM,
-                abi_arg=param,
-                propagates_to_caller=True,
-            ),
-        )
-
-    def _mir_function_uses_explicit_exception_state_abi(self, func) -> bool:
+    def _mir_function_uses_zero_cost_exception_abi(self, func) -> bool:
         mode = getattr(func, "exception_lowering_mode", ExceptionLoweringMode.ZERO_COST)
         if mode is None:
             mode = ExceptionLoweringMode.ZERO_COST
-        return mode == ExceptionLoweringMode.LEGACY_STATE
+        return mode == ExceptionLoweringMode.ZERO_COST
 
-    def _current_function_uses_explicit_exception_state_abi(self) -> bool:
+    def _current_function_uses_zero_cost_exception_abi(self) -> bool:
         current_func = getattr(self, "_current_func", None)
-        return current_func is not None and self._mir_function_uses_explicit_exception_state_abi(current_func)
+        return current_func is not None and self._mir_function_uses_zero_cost_exception_abi(current_func)
 
     def _current_function_can_use_clean_dynamic_dispatch(self) -> bool:
-        return not self._current_function_uses_explicit_exception_state_abi()
+        return self._current_function_uses_zero_cost_exception_abi()
+
+    def _current_function_uses_zero_cost_call_cleanup(self) -> bool:
+        uses_zero_cost = getattr(self, "_uses_zero_cost_exceptions", None)
+        if not callable(uses_zero_cost) or not uses_zero_cost():
+            return False
+        return self._current_function_uses_zero_cost_exception_abi()
 
     def _call_site_uses_clean_value_param_abi(self, func: HirFunction | None) -> bool:
         if func is None:

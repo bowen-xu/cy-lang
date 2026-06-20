@@ -86,6 +86,7 @@ class LifetimeLoweringMixin:
         meta = self._new_array_meta(expr, target_type, owns_storage=True)
         var = self._current_func.new_var("newarray")
         var.type = expr.resolved_type
+        var.callable_storage_abi = meta.get("callable_storage_abi")
         if self._array_default_ctors_use_zero_cost(meta):
             allocation_meta = dict(meta)
             allocation_meta["elem_ctor"] = None
@@ -124,9 +125,11 @@ class LifetimeLoweringMixin:
             ))
             self._emit_zero_cost_array_default_ctors(place_var, meta, owns_storage=False)
             if isinstance(placement_type, HirRefType):
+                place_var.callable_storage_abi = meta.get("callable_storage_abi")
                 return place_var, expr.resolved_type
             result = self._current_func.new_var("placement_array")
             result.type = expr.resolved_type
+            result.callable_storage_abi = meta.get("callable_storage_abi")
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.PTR_ADD,
                 dest=result,
@@ -140,9 +143,11 @@ class LifetimeLoweringMixin:
             rhs=MirOperand(kind="const", value=meta),
         ))
         if isinstance(placement_type, HirRefType):
+            place_var.callable_storage_abi = meta.get("callable_storage_abi")
             return place_var, expr.resolved_type
         result = self._current_func.new_var("placement_array")
         result.type = expr.resolved_type
+        result.callable_storage_abi = meta.get("callable_storage_abi")
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.PTR_ADD,
             dest=result,
@@ -171,6 +176,7 @@ class LifetimeLoweringMixin:
                 ctor_args.append(arg_var)
         return {
             "array_type": target_type,
+            "callable_storage_abi": self._callable_storage_abi_for_clean_signature(target_type),
             "values": values,
             "elem_class_name": elem_class_name,
             "elem_ctor": ctor,

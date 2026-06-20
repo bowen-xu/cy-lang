@@ -15,6 +15,7 @@ from tools.compare_fibonacci_perf import (
     extract_ir_function,
     extract_assembly_function,
     fibonacci_base_case_shape_violations,
+    fibonacci_hot_path_check_summary,
     fibonacci_hot_path_violations,
     fibonacci_ir_guard_summary,
     inline_primitive_o0_body_summary,
@@ -120,6 +121,18 @@ class CompareFibonacciPerfTests(unittest.TestCase):
             summary,
             {
                 "hot_path": True,
+                "hot_path_checks": {
+                    "has_clean_signature": True,
+                    "has_no_explicit_exception_state_traffic": True,
+                    "has_no_invoke": True,
+                    "has_no_throw_object_construction": True,
+                    "has_no_inline_primitive_residuals": True,
+                    "inline_primitive_residual_symbols": [],
+                    "has_unsigned_base_case": True,
+                    "has_no_signed_loop_base_case": True,
+                    "has_plain_recursive_call": True,
+                    "violations": [],
+                },
                 "inline_primitive_module": True,
                 "inline_primitive_symbol_count": 1,
             },
@@ -238,6 +251,38 @@ class CompareFibonacciPerfTests(unittest.TestCase):
         self.assertTrue(any("unsigned n < 2" in item for item in violations))
         self.assertTrue(any("signed n.tr < 2" in item for item in violations))
         self.assertTrue(any("plain call/tail call" in item for item in violations))
+
+    def test_hot_path_check_summary_reports_structured_details(self):
+        function_ir = textwrap.dedent("""
+            define i64 @fibonacci(i64 %n, ptr %__cy_legacy_exc_state) {
+            entry:
+              %left = invoke i64 @fibonacci(i64 %n, ptr %__cy_legacy_exc_state)
+                  to label %ok unwind label %landing
+            ok:
+              %flag = call i1 @call_exc_flag(ptr %__cy_legacy_exc_state)
+              %sum = call i64 @"_add_int64_int64"(i64 %left, i64 1)
+              %old_base = icmp slt i64 %n.tr9, 2
+              call void @cy_throw(ptr %throw_exc_obj)
+              ret i64 %sum
+            landing:
+              resume { ptr, i32 } zeroinitializer
+            }
+        """)
+
+        summary = fibonacci_hot_path_check_summary(
+            function_ir,
+            primitive_symbols=frozenset({"_add_int64_int64"}),
+        )
+
+        self.assertFalse(summary["has_clean_signature"])
+        self.assertFalse(summary["has_no_explicit_exception_state_traffic"])
+        self.assertFalse(summary["has_no_invoke"])
+        self.assertFalse(summary["has_no_throw_object_construction"])
+        self.assertFalse(summary["has_no_inline_primitive_residuals"])
+        self.assertEqual(["_add_int64_int64"], summary["inline_primitive_residual_symbols"])
+        self.assertFalse(summary["has_unsigned_base_case"])
+        self.assertFalse(summary["has_no_signed_loop_base_case"])
+        self.assertFalse(summary["has_plain_recursive_call"])
 
     def test_fibonacci_base_case_shape_accepts_unsigned_exit(self):
         function_ir = textwrap.dedent("""
