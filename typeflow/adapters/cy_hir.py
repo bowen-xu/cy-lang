@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import Any
 
 from typeflow.adapters.hir import UnsupportedHIRNode
 from typeflow.classes import ClassDef, FieldDef, InterfaceDef
-from typeflow.functions import FunctionDef, FunctionParam, ModuleDef
+from typeflow.functions import EffectSet, FunctionDef, FunctionParam, ModuleDef
 from typeflow.types import TypeKey, TypeKind, parse_type
 from typeflow.model import (
     Assign,
@@ -256,6 +257,12 @@ class CyHIRAdapter:
                 for param in node.generic_params
                 if param.constraint is not None
             },
+            type_param_defaults={
+                param.name: self.adapt_type(param.default)
+                for param in node.generic_params
+                if param.default is not None
+            },
+            declared_effects=self._adapt_declared_effects(node),
             external=bool(
                 getattr(node, "is_ellipsis_body", False)
                 or (
@@ -263,6 +270,76 @@ class CyHIRAdapter:
                     and bool(node.params)
                     and node.params[0].name == "self"
                 )
+            ),
+            declared_return_param=self._adapt_return_param(node),
+            declared_return_param_contained=self._adapt_return_param_contained(node),
+            declared_return_param_field=self._adapt_return_param_field(node),
+            declared_return_param_field_path=self._adapt_return_param_field_path(node),
+            declared_return_param_field_index=self._adapt_return_param_field_index(node),
+            declared_return_param_field_index_param=self._adapt_return_param_field_index_param(node),
+            declared_return_param_field_index_param_field=self._adapt_return_param_field_index_param_field(node),
+            declared_return_param_field_index_field=self._adapt_return_param_field_index_field(node),
+            declared_return_param_contained_field=self._adapt_return_param_contained_field(node),
+            declared_return_param_index=self._adapt_return_param_index(node),
+            declared_return_param_index_param=self._adapt_return_param_index_param(node),
+            declared_return_param_index_param_field=self._adapt_return_param_index_param_field(node),
+            declared_return_param_index_field=self._adapt_return_param_index_field(node),
+            declared_return_deref_param=self._adapt_return_deref_param(node),
+            declared_param_field_writes=self._adapt_param_field_writes(node, "_typeflow_param_field_writes", "param_field_writes"),
+            declared_maybe_param_field_writes=self._adapt_param_field_writes(
+                node,
+                "_typeflow_maybe_param_field_writes",
+                "maybe_param_field_writes",
+            ),
+            declared_param_index_writes=self._adapt_param_index_writes(
+                node,
+                "_typeflow_param_index_writes",
+                "param_index_writes",
+            ),
+            declared_maybe_param_index_writes=self._adapt_param_index_writes(
+                node,
+                "_typeflow_maybe_param_index_writes",
+                "maybe_param_index_writes",
+            ),
+            declared_param_contained_field_writes=self._adapt_param_field_writes(
+                node,
+                "_typeflow_param_contained_field_writes",
+                "param_contained_field_writes",
+            ),
+            declared_maybe_param_contained_field_writes=self._adapt_param_field_writes(
+                node,
+                "_typeflow_maybe_param_contained_field_writes",
+                "maybe_param_contained_field_writes",
+            ),
+            declared_param_field_deletes=self._adapt_param_field_deletes(node),
+            declared_param_index_deletes=self._adapt_param_index_deletes(node),
+            declared_param_field_index_deletes=self._adapt_param_field_index_deletes(node),
+            declared_param_index_field_deletes=self._adapt_param_index_field_deletes(node),
+            declared_param_field_index_field_deletes=self._adapt_param_field_index_field_deletes(node),
+            declared_maybe_param_deletes=self._adapt_param_deletes(node),
+            declared_maybe_param_field_deletes=self._adapt_param_field_deletes(node, maybe=True),
+            declared_maybe_param_index_deletes=self._adapt_param_index_deletes(node, maybe=True),
+            declared_maybe_param_field_index_deletes=self._adapt_param_field_index_deletes(node, maybe=True),
+            declared_maybe_param_index_field_deletes=self._adapt_param_index_field_deletes(node, maybe=True),
+            declared_maybe_param_field_index_field_deletes=self._adapt_param_field_index_field_deletes(
+                node,
+                maybe=True,
+            ),
+            declared_return_field_writes=self._adapt_return_field_writes(
+                node,
+                "_typeflow_return_field_writes",
+                "return_field_writes",
+            ),
+            declared_maybe_return_field_writes=self._adapt_return_field_writes(
+                node,
+                "_typeflow_maybe_return_field_writes",
+                "maybe_return_field_writes",
+            ),
+            declared_global_writes=self._adapt_global_writes(node),
+            declared_maybe_global_writes=self._adapt_global_writes(
+                node,
+                "_typeflow_maybe_global_writes",
+                "maybe_global_writes",
             ),
         )
 
@@ -324,6 +401,16 @@ class CyHIRAdapter:
             implements=implements,
             associated_types=associated_types,
             type_params=tuple(param.name for param in getattr(node, "generic_params", ())),
+            type_param_bounds={
+                param.name: self.adapt_type(param.constraint)
+                for param in getattr(node, "generic_params", ())
+                if param.constraint is not None
+            },
+            type_param_defaults={
+                param.name: self.adapt_type(param.default)
+                for param in getattr(node, "generic_params", ())
+                if param.default is not None
+            },
             module=module,
         )
 
@@ -412,6 +499,92 @@ class CyHIRAdapter:
                         for param in method.generic_params
                         if param.constraint is not None
                     },
+                    type_param_defaults={
+                        param.name: self.adapt_type(param.default)
+                        for param in method.generic_params
+                        if param.default is not None
+                    },
+                    declared_effects=self._adapt_declared_effects(method),
+                    declared_return_param=self._adapt_return_param(method),
+                    declared_return_param_contained=self._adapt_return_param_contained(method),
+                    declared_return_param_field=self._adapt_return_param_field(method),
+                    declared_return_param_field_path=self._adapt_return_param_field_path(method),
+                    declared_return_param_field_index=self._adapt_return_param_field_index(method),
+                    declared_return_param_field_index_param=self._adapt_return_param_field_index_param(method),
+                    declared_return_param_field_index_param_field=self._adapt_return_param_field_index_param_field(method),
+                    declared_return_param_field_index_field=self._adapt_return_param_field_index_field(method),
+                    declared_return_param_contained_field=self._adapt_return_param_contained_field(method),
+                    declared_return_param_index=self._adapt_return_param_index(method),
+                    declared_return_param_index_param=self._adapt_return_param_index_param(method),
+                    declared_return_param_index_param_field=self._adapt_return_param_index_param_field(method),
+                    declared_return_param_index_field=self._adapt_return_param_index_field(method),
+                    declared_return_deref_param=self._adapt_return_deref_param(method),
+                    declared_param_field_writes=self._adapt_param_field_writes(
+                        method,
+                        "_typeflow_param_field_writes",
+                        "param_field_writes",
+                    ),
+                    declared_maybe_param_field_writes=self._adapt_param_field_writes(
+                        method,
+                        "_typeflow_maybe_param_field_writes",
+                        "maybe_param_field_writes",
+                    ),
+                    declared_param_index_writes=self._adapt_param_index_writes(
+                        method,
+                        "_typeflow_param_index_writes",
+                        "param_index_writes",
+                    ),
+                    declared_maybe_param_index_writes=self._adapt_param_index_writes(
+                        method,
+                        "_typeflow_maybe_param_index_writes",
+                        "maybe_param_index_writes",
+                    ),
+                    declared_param_contained_field_writes=self._adapt_param_field_writes(
+                        method,
+                        "_typeflow_param_contained_field_writes",
+                        "param_contained_field_writes",
+                    ),
+                    declared_maybe_param_contained_field_writes=self._adapt_param_field_writes(
+                        method,
+                        "_typeflow_maybe_param_contained_field_writes",
+                        "maybe_param_contained_field_writes",
+                    ),
+                    declared_param_field_deletes=self._adapt_param_field_deletes(method),
+                    declared_param_index_deletes=self._adapt_param_index_deletes(method),
+                    declared_param_field_index_deletes=self._adapt_param_field_index_deletes(method),
+                    declared_param_index_field_deletes=self._adapt_param_index_field_deletes(method),
+                    declared_param_field_index_field_deletes=self._adapt_param_field_index_field_deletes(method),
+                    declared_maybe_param_deletes=self._adapt_param_deletes(method),
+                    declared_maybe_param_field_deletes=self._adapt_param_field_deletes(method, maybe=True),
+                    declared_maybe_param_index_deletes=self._adapt_param_index_deletes(method, maybe=True),
+                    declared_maybe_param_field_index_deletes=self._adapt_param_field_index_deletes(
+                        method,
+                        maybe=True,
+                    ),
+                    declared_maybe_param_index_field_deletes=self._adapt_param_index_field_deletes(
+                        method,
+                        maybe=True,
+                    ),
+                    declared_maybe_param_field_index_field_deletes=self._adapt_param_field_index_field_deletes(
+                        method,
+                        maybe=True,
+                    ),
+                    declared_return_field_writes=self._adapt_return_field_writes(
+                        method,
+                        "_typeflow_return_field_writes",
+                        "return_field_writes",
+                    ),
+                    declared_maybe_return_field_writes=self._adapt_return_field_writes(
+                        method,
+                        "_typeflow_maybe_return_field_writes",
+                        "maybe_return_field_writes",
+                    ),
+                    declared_global_writes=self._adapt_global_writes(method),
+                    declared_maybe_global_writes=self._adapt_global_writes(
+                        method,
+                        "_typeflow_maybe_global_writes",
+                        "maybe_global_writes",
+                    ),
                 ),
                 node.name,
                 associated_names,
@@ -493,6 +666,556 @@ class CyHIRAdapter:
             bool(getattr(node, "is_args", False)),
             bool(getattr(node, "is_kwargs", False)),
         )
+
+    def _adapt_declared_effects(self, node: object) -> EffectSet | None:
+        raw = (
+            getattr(node, "_typeflow_declared_effects", None)
+            or getattr(node, "_typeflow_effects", None)
+            or getattr(node, "declared_effects", None)
+        )
+        if raw is None:
+            return None
+        if isinstance(raw, EffectSet):
+            return raw
+
+        def values(name: str) -> frozenset[int]:
+            if isinstance(raw, dict):
+                source = raw.get(name, ())
+            else:
+                source = getattr(raw, name, ())
+            return frozenset(self._adapt_param_index(node, value) for value in source)
+
+        if isinstance(raw, dict):
+            raises_stop_iteration = bool(raw.get("raises_stop_iteration", False))
+        else:
+            raises_stop_iteration = bool(getattr(raw, "raises_stop_iteration", False))
+        return EffectSet(
+            mutates_params=values("mutates_params"),
+            escapes_params=values("escapes_params"),
+            consumes_params=values("consumes_params"),
+            deletes_params=values("deletes_params"),
+            raises_stop_iteration=raises_stop_iteration,
+        )
+
+    def _adapt_return_param_field(self, node: object) -> tuple[int, str] | None:
+        raw = getattr(node, "_typeflow_return_param_field", None) or getattr(node, "return_param_field", None)
+        if raw is None:
+            return None
+        if isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            field = raw.get("field")
+        else:
+            param, field = raw
+        if param is None or field is None:
+            raise UnsupportedHIRNode(node)
+        return self._adapt_param_index(node, param), str(field)
+
+    def _adapt_return_param_field_path(self, node: object) -> tuple[int, tuple[str, ...]] | None:
+        raw = getattr(node, "_typeflow_return_param_field_path", None)
+        if raw is None:
+            raw = getattr(node, "return_param_field_path", None)
+        if raw is None:
+            return None
+        if isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+        else:
+            param, path = raw
+        if param is None or path is None:
+            raise UnsupportedHIRNode(node)
+        return self._adapt_param_index(node, param), self._adapt_field_path(path)
+
+    def _adapt_field_path(self, value: object) -> tuple[str, ...]:
+        if isinstance(value, str):
+            return tuple(part for part in value.split(".") if part)
+        return tuple(str(part) for part in value)
+
+    def _adapt_return_param_field_index(self, node: object) -> tuple[int, tuple[str, ...], object] | None:
+        raw = getattr(node, "_typeflow_return_param_field_index", None)
+        if raw is None:
+            raw = getattr(node, "return_param_field_index", None)
+        if raw is None:
+            return None
+        if isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            index = raw.get("index")
+        else:
+            param, path, index = raw
+        if param is None or path is None:
+            raise UnsupportedHIRNode(node)
+        return self._adapt_param_index(node, param), self._adapt_field_path(path), index
+
+    def _adapt_return_param_field_index_param(self, node: object) -> tuple[int, tuple[str, ...], int] | None:
+        raw = getattr(node, "_typeflow_return_param_field_index_param", None)
+        if raw is None:
+            raw = getattr(node, "return_param_field_index_param", None)
+        if raw is None:
+            return None
+        if isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            index_param = raw.get("index_param", raw.get("index_param_name", raw.get("index_param_index")))
+        else:
+            param, path, index_param = raw
+        if param is None or path is None or index_param is None:
+            raise UnsupportedHIRNode(node)
+        return self._adapt_param_index(node, param), self._adapt_field_path(path), self._adapt_param_index(node, index_param)
+
+    def _adapt_return_param_field_index_param_field(
+        self,
+        node: object,
+    ) -> tuple[int, tuple[str, ...], int, tuple[str, ...]] | None:
+        raw = getattr(node, "_typeflow_return_param_field_index_param_field", None)
+        if raw is None:
+            raw = getattr(node, "return_param_field_index_param_field", None)
+        if raw is None:
+            return None
+        if isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            index_param = raw.get("index_param", raw.get("index_param_name", raw.get("index_param_index")))
+            field_path = raw.get(
+                "result_path",
+                raw.get("result_fields", raw.get("result_field_path", raw.get("result_field"))),
+            )
+        else:
+            param, path, index_param, field_path = raw
+        if param is None or path is None or index_param is None or field_path is None:
+            raise UnsupportedHIRNode(node)
+        return (
+            self._adapt_param_index(node, param),
+            self._adapt_field_path(path),
+            self._adapt_param_index(node, index_param),
+            self._adapt_field_path(field_path),
+        )
+
+    def _adapt_return_param_field_index_field(
+        self,
+        node: object,
+    ) -> tuple[int, tuple[str, ...], object, tuple[str, ...]] | None:
+        raw = getattr(node, "_typeflow_return_param_field_index_field", None)
+        if raw is None:
+            raw = getattr(node, "return_param_field_index_field", None)
+        if raw is None:
+            return None
+        if isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            index = raw.get("index")
+            field_path = raw.get(
+                "result_path",
+                raw.get("result_fields", raw.get("result_field_path", raw.get("result_field"))),
+            )
+        else:
+            param, path, index, field_path = raw
+        if param is None or path is None or field_path is None:
+            raise UnsupportedHIRNode(node)
+        return self._adapt_param_index(node, param), self._adapt_field_path(path), index, self._adapt_field_path(field_path)
+
+    def _adapt_return_param_contained_field(self, node: object) -> tuple[int, str] | None:
+        raw = getattr(node, "_typeflow_return_param_contained_field", None)
+        if raw is None:
+            raw = getattr(node, "return_param_contained_field", None)
+        if raw is None:
+            return None
+        if isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            field = raw.get("field")
+        else:
+            param, field = raw
+        if param is None or field is None:
+            raise UnsupportedHIRNode(node)
+        return self._adapt_param_index(node, param), str(field)
+
+    def _adapt_return_param(self, node: object) -> int | None:
+        raw = getattr(node, "_typeflow_return_param", None)
+        if raw is None:
+            raw = getattr(node, "return_param", None)
+        if raw is None:
+            return None
+        return self._adapt_param_index(node, raw)
+
+    def _adapt_return_param_contained(self, node: object) -> int | None:
+        raw = getattr(node, "_typeflow_return_param_contained", None)
+        if raw is None:
+            raw = getattr(node, "return_param_contained", None)
+        if raw is None:
+            return None
+        return self._adapt_param_index(node, raw)
+
+    def _adapt_return_param_index(self, node: object) -> tuple[int, object] | None:
+        raw = getattr(node, "_typeflow_return_param_index", None)
+        if raw is None:
+            raw = getattr(node, "return_param_index", None)
+        if raw is None:
+            return None
+        if isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            index = raw.get("index")
+        else:
+            param, index = raw
+        if param is None:
+            raise UnsupportedHIRNode(node)
+        return self._adapt_param_index(node, param), index
+
+    def _adapt_return_param_index_param(self, node: object) -> tuple[int, int] | None:
+        raw = getattr(node, "_typeflow_return_param_index_param", None)
+        if raw is None:
+            raw = getattr(node, "return_param_index_param", None)
+        if raw is None:
+            return None
+        if isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            index_param = raw.get("index_param", raw.get("index_param_name", raw.get("index_param_index")))
+        else:
+            param, index_param = raw
+        if param is None or index_param is None:
+            raise UnsupportedHIRNode(node)
+        return self._adapt_param_index(node, param), self._adapt_param_index(node, index_param)
+
+    def _adapt_return_param_index_param_field(self, node: object) -> tuple[int, int, tuple[str, ...]] | None:
+        raw = getattr(node, "_typeflow_return_param_index_param_field", None)
+        if raw is None:
+            raw = getattr(node, "return_param_index_param_field", None)
+        if raw is None:
+            return None
+        if isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            index_param = raw.get("index_param", raw.get("index_param_name", raw.get("index_param_index")))
+            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+        else:
+            param, index_param, path = raw
+        if param is None or index_param is None or path is None:
+            raise UnsupportedHIRNode(node)
+        return self._adapt_param_index(node, param), self._adapt_param_index(node, index_param), self._adapt_field_path(path)
+
+    def _adapt_return_param_index_field(self, node: object) -> tuple[int, object, tuple[str, ...]] | None:
+        raw = getattr(node, "_typeflow_return_param_index_field", None)
+        if raw is None:
+            raw = getattr(node, "return_param_index_field", None)
+        if raw is None:
+            return None
+        if isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            index = raw.get("index")
+            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+        else:
+            param, index, path = raw
+        if param is None or path is None:
+            raise UnsupportedHIRNode(node)
+        return self._adapt_param_index(node, param), index, self._adapt_field_path(path)
+
+    def _adapt_return_deref_param(self, node: object) -> int | None:
+        raw = getattr(node, "_typeflow_return_deref_param", None)
+        if raw is None:
+            raw = getattr(node, "return_deref_param", None)
+        if raw is None:
+            return None
+        return self._adapt_param_index(node, raw)
+
+    def _adapt_param_field_writes(self, node: object, private_name: str, public_name: str) -> dict[tuple[int, str], str]:
+        raw = getattr(node, private_name, None)
+        if raw is None:
+            raw = getattr(node, public_name, None)
+        if raw is None:
+            return {}
+        if isinstance(raw, dict):
+            items = []
+            for key, annotation in raw.items():
+                if isinstance(key, tuple):
+                    param, field = key
+                else:
+                    param, field = str(key).split(".", 1)
+                items.append((param, field, annotation))
+        else:
+            items = raw
+        writes: dict[tuple[int, str], str] = {}
+        for item in items:
+            if isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                field = item.get("field")
+                annotation = item.get("annotation", item.get("type"))
+            else:
+                param, field, annotation = item
+            if param is None or field is None or annotation is None:
+                raise UnsupportedHIRNode(node)
+            writes[(self._adapt_param_index(node, param), str(field))] = str(annotation)
+        return writes
+
+    def _adapt_param_index_writes(self, node: object, private_name: str, public_name: str) -> dict[tuple[int, object], str]:
+        raw = getattr(node, private_name, None)
+        if raw is None:
+            raw = getattr(node, public_name, None)
+        if raw is None:
+            return {}
+        if isinstance(raw, dict):
+            items = []
+            for key, annotation in raw.items():
+                if isinstance(key, tuple):
+                    param, index = key
+                else:
+                    param, index = str(key).split("[", 1)
+                    index = index.removesuffix("]")
+                items.append((param, index, annotation))
+        else:
+            items = raw
+        writes: dict[tuple[int, object], str] = {}
+        for item in items:
+            if isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                index = item.get("index")
+                annotation = item.get("annotation", item.get("type"))
+            else:
+                param, index, annotation = item
+            if param is None or annotation is None:
+                raise UnsupportedHIRNode(node)
+            writes[(self._adapt_param_index(node, param), index)] = str(annotation)
+        return writes
+
+    def _adapt_param_deletes(self, node: object) -> frozenset[int]:
+        raw = getattr(node, "_typeflow_maybe_param_deletes", None)
+        if raw is None:
+            raw = getattr(node, "maybe_param_deletes", None)
+        if raw is None:
+            return frozenset()
+        return frozenset(self._adapt_param_index(node, item) for item in raw)
+
+    def _adapt_param_field_deletes(self, node: object, *, maybe: bool = False) -> frozenset[tuple[int, tuple[str, ...]]]:
+        raw = getattr(node, "_typeflow_maybe_param_field_deletes" if maybe else "_typeflow_param_field_deletes", None)
+        if raw is None:
+            raw = getattr(node, "maybe_param_field_deletes" if maybe else "param_field_deletes", None)
+        if raw is None:
+            return frozenset()
+        deletes: set[tuple[int, tuple[str, ...]]] = set()
+        for item in raw:
+            if isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+            else:
+                param, path = item
+            if param is None or path is None:
+                raise UnsupportedHIRNode(node)
+            deletes.add((self._adapt_param_index(node, param), self._adapt_field_path(path)))
+        return frozenset(deletes)
+
+    def _adapt_param_index_deletes(self, node: object, *, maybe: bool = False) -> frozenset[tuple[int, object]]:
+        raw = getattr(node, "_typeflow_maybe_param_index_deletes" if maybe else "_typeflow_param_index_deletes", None)
+        if raw is None:
+            raw = getattr(node, "maybe_param_index_deletes" if maybe else "param_index_deletes", None)
+        if raw is None:
+            return frozenset()
+        deletes: set[tuple[int, object]] = set()
+        for item in raw:
+            if isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                index = item.get("index")
+            else:
+                param, index = item
+            if param is None:
+                raise UnsupportedHIRNode(node)
+            deletes.add((self._adapt_param_index(node, param), index))
+        return frozenset(deletes)
+
+    def _adapt_param_field_index_deletes(
+        self,
+        node: object,
+        *,
+        maybe: bool = False,
+    ) -> frozenset[tuple[int, tuple[str, ...], object]]:
+        raw = getattr(
+            node,
+            "_typeflow_maybe_param_field_index_deletes" if maybe else "_typeflow_param_field_index_deletes",
+            None,
+        )
+        if raw is None:
+            raw = getattr(node, "maybe_param_field_index_deletes" if maybe else "param_field_index_deletes", None)
+        if raw is None:
+            return frozenset()
+        deletes: set[tuple[int, tuple[str, ...], object]] = set()
+        for item in raw:
+            if isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+                index = item.get("index")
+            else:
+                param, path, index = item
+            if param is None or path is None:
+                raise UnsupportedHIRNode(node)
+            deletes.add((self._adapt_param_index(node, param), self._adapt_field_path(path), index))
+        return frozenset(deletes)
+
+    def _adapt_param_index_field_deletes(
+        self,
+        node: object,
+        *,
+        maybe: bool = False,
+    ) -> frozenset[tuple[int, object, tuple[str, ...]]]:
+        raw = getattr(
+            node,
+            "_typeflow_maybe_param_index_field_deletes" if maybe else "_typeflow_param_index_field_deletes",
+            None,
+        )
+        if raw is None:
+            raw = getattr(node, "maybe_param_index_field_deletes" if maybe else "param_index_field_deletes", None)
+        if raw is None:
+            return frozenset()
+        deletes: set[tuple[int, object, tuple[str, ...]]] = set()
+        for item in raw:
+            if isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                index = item.get("index")
+                path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+            else:
+                param, index, path = item
+            if param is None or path is None:
+                raise UnsupportedHIRNode(node)
+            deletes.add((self._adapt_param_index(node, param), index, self._adapt_field_path(path)))
+        return frozenset(deletes)
+
+    def _adapt_param_field_index_field_deletes(
+        self,
+        node: object,
+        *,
+        maybe: bool = False,
+    ) -> frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]]:
+        raw = getattr(
+            node,
+            "_typeflow_maybe_param_field_index_field_deletes" if maybe else "_typeflow_param_field_index_field_deletes",
+            None,
+        )
+        if raw is None:
+            raw = getattr(
+                node,
+                "maybe_param_field_index_field_deletes" if maybe else "param_field_index_field_deletes",
+                None,
+            )
+        if raw is None:
+            return frozenset()
+        deletes: set[tuple[int, tuple[str, ...], object, tuple[str, ...]]] = set()
+        for item in raw:
+            if isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                container_path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+                index = item.get("index")
+                field_path = item.get(
+                    "result_path",
+                    item.get("result_fields", item.get("result_field_path", item.get("result_field"))),
+                )
+            else:
+                param, container_path, index, field_path = item
+            if param is None or container_path is None or field_path is None:
+                raise UnsupportedHIRNode(node)
+            deletes.add(
+                (
+                    self._adapt_param_index(node, param),
+                    self._adapt_field_path(container_path),
+                    index,
+                    self._adapt_field_path(field_path),
+                )
+            )
+        return frozenset(deletes)
+
+    def _adapt_return_field_writes(self, node: object, private_name: str, public_name: str) -> dict[str, Any]:
+        raw = getattr(node, private_name, None)
+        if raw is None:
+            raw = getattr(node, public_name, None)
+        if raw is None:
+            return {}
+        if isinstance(raw, dict):
+            return {str(field): self._adapt_return_field_spec(annotation) for field, annotation in raw.items()}
+        writes: dict[str, Any] = {}
+        for item in raw:
+            if isinstance(item, dict):
+                field = item.get("field")
+                annotation = item.get("annotation", item.get("type"))
+                nested = item.get("fields") or item.get("field_writes") or item.get("return_field_writes")
+                if field is None:
+                    raise UnsupportedHIRNode(node)
+                if nested is not None:
+                    spec: dict[str, Any] = {"fields": self._adapt_return_field_writes_from_raw(nested)}
+                    if annotation is not None:
+                        spec["annotation"] = str(annotation)
+                    writes[str(field)] = spec
+                    continue
+            else:
+                field, annotation = item
+            if field is None or annotation is None:
+                raise UnsupportedHIRNode(node)
+            writes[str(field)] = str(annotation)
+        return writes
+
+    def _adapt_return_field_writes_from_raw(self, raw: object) -> dict[str, Any]:
+        if isinstance(raw, dict):
+            return {str(field): self._adapt_return_field_spec(annotation) for field, annotation in raw.items()}
+        writes: dict[str, Any] = {}
+        for item in raw:  # type: ignore[union-attr]
+            if isinstance(item, dict):
+                field = item.get("field")
+                annotation = item.get("annotation", item.get("type"))
+                nested = item.get("fields") or item.get("field_writes") or item.get("return_field_writes")
+                if field is None:
+                    raise UnsupportedHIRNode(item)
+                if nested is not None:
+                    spec: dict[str, Any] = {"fields": self._adapt_return_field_writes_from_raw(nested)}
+                    if annotation is not None:
+                        spec["annotation"] = str(annotation)
+                    writes[str(field)] = spec
+                    continue
+                if annotation is None:
+                    raise UnsupportedHIRNode(item)
+                writes[str(field)] = str(annotation)
+                continue
+            field, annotation = item
+            writes[str(field)] = str(annotation)
+        return writes
+
+    def _adapt_return_field_spec(self, item: object) -> Any:
+        if isinstance(item, dict):
+            result = dict(item)
+            for key in ("fields", "field_writes", "return_field_writes"):
+                if key in result:
+                    result[key] = self._adapt_return_field_writes_from_raw(result[key])
+            if "annotation" in result and result["annotation"] is not None:
+                result["annotation"] = str(result["annotation"])
+            if "type" in result and result["type"] is not None:
+                result["type"] = str(result["type"])
+            return result
+        return str(item)
+
+    def _adapt_global_writes(
+        self,
+        node: object,
+        private_name: str = "_typeflow_global_writes",
+        public_name: str = "global_writes",
+    ) -> dict[str, str]:
+        raw = getattr(node, private_name, None)
+        if raw is None:
+            raw = getattr(node, public_name, None)
+        if raw is None:
+            return {}
+        if isinstance(raw, dict):
+            return {str(name): str(annotation) for name, annotation in raw.items()}
+        writes: dict[str, str] = {}
+        for item in raw:
+            if isinstance(item, dict):
+                name = item.get("name")
+                annotation = item.get("annotation", item.get("type"))
+            else:
+                name, annotation = item
+            if name is None or annotation is None:
+                raise UnsupportedHIRNode(node)
+            writes[str(name)] = str(annotation)
+        return writes
+
+    def _adapt_param_index(self, node: object, param: object) -> int:
+        if isinstance(param, int):
+            return param
+        if isinstance(param, str):
+            for index, hir_param in enumerate(getattr(node, "params", ())):
+                if getattr(hir_param, "name", None) == param:
+                    return index
+        raise UnsupportedHIRNode(node)
 
     def adapt_stmt(self, node: object) -> Stmt:
         if isinstance(node, cy.HirTypeAlias):

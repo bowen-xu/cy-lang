@@ -23,6 +23,8 @@ class ClassDef:
     associated_types: dict[str, str | None] | None = None
     type_params: tuple[str, ...] = ()
     module: str | None = None
+    type_param_defaults: dict[str, str] | None = None
+    type_param_bounds: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)

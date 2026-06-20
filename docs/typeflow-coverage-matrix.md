@@ -27,6 +27,9 @@ coverage now includes `TypeFlowIncrementalSession`, which tracks import reverse
 dependencies, module revisions, dirty modules, and summary cache reuse;
 `TypeFlowEngine.seed_module_summary(...)` seeds clean solved summaries into fresh
 engines, and semantic-HIR report batches reuse a session per report-module set.
+Unchanged `ModuleDef` updates short-circuit without incrementing revision
+numbers or marking import dependents dirty, so clean cached summaries remain
+reusable when the scheduler observes a no-op edit.
 Focused tests verify imported-module edits recompute direct and transitive
 dependent importers while unrelated dirty modules remain pending, newly added
 previously-missing imported modules wake existing importers through the reverse
@@ -36,7 +39,9 @@ importer no longer imports them, public `module_revisions` omits removed modules
 while re-added module names keep monotonically increasing revisions, direct
 `module_summary(...)` requests refresh reachable dirty dependency summaries in
 the session cache, and that semantic-HIR imported
-entry-declaration aliases do not hide an updated imported module summary. The
+entry-declaration aliases do not hide an updated imported module summary.
+External sidecar summary metadata changes also recompute importers while
+unrelated dirty modules remain pending. The
 Cy compiler-entry return gate now explicitly creates and passes the same
 incremental session shape into report-mode analysis; a bridge test verifies
 `compile_file(..., typeflow_return_gate="audit")` goes through that session
@@ -53,7 +58,8 @@ annotation audits cover every resolved return expression instead of only the
 historical selected last return. Incremental module summary reuse is guarded
 by reachable import-closure revision vectors, so a cached summary is rejected
 when its dependency revisions no longer match the current graph even if the
-dirty set was not populated.
+dirty set was not populated; no-op module updates keep revision vectors stable
+and reuse the existing clean cache.
 Returned summary heap-field graphs also include object roots reachable through
 static child values, so a function returning a static container of objects
 preserves those child objects' field lifetime/region facts at call sites.
@@ -85,14 +91,41 @@ escape semantics.
 runs the `smoke-plus` preset for push/pull-request checks and allows manual
 `workflow_dispatch` runs of `smoke`, `source`, `integration`,
 `integration-corpus`, `integration-enforce`, `integration-apply`, or the full `ci` preset. The current `unit-core` gate
-passes with `1641 tests OK`, `builtins/` at `3 files / 1 report / 0 failures /
+passes with `1896 tests OK`, `builtins/` at `3 files / 1 report / 0 failures /
 1 same`, and repository-root `.cy` at `2 files / 5 reports / 0 failures / 5 same`.
 The current `tests/unit` Python embedded Cy corpus passes report mode with
 `755 files / 2012 reports / 0 failures / 2006 same / 6 typeflow_more_precise`;
 the `tests/unit/test_codegen_eh.py` subset passes with `744 files / 1998
 reports / 0 failures / 1994 same / 4 typeflow_more_precise`. This coverage
 includes module-initializer same-module function calls, empty-dict contextual
-typing, module namespace function values, resolved bare imported-call recovery,
+typing, module namespace function values that invoke underlying summaries/effects,
+bare function-name values with generic callable storage pinning,
+higher-rank-style callable storage and generic function values that instantiate
+after outer generic parameters are bound by ordinary arguments, plus callable-local
+return generics that instantiate from expected return signatures, function
+return annotations, nested conditional/tuple/list/set/dict return contexts,
+ordinary function/method/constructor positional or explicit keyword parameter annotations,
+single-signature callable-invoke and unique lambda/local-function callable-invoke
+parameter signatures including parameters specialized from expected-return-bound
+callable-local generics, or declared initializer/assignment/destructuring receiving types,
+and expected callable storage fills missing lambda/local-function parameter and
+return annotations before body summary solving,
+and side-effect-free function/method/constructor call arguments, including static index/field reads, type literals, type-of expressions, bool literals, overload-free static unary/binary operators, branch-sensitive conditional expressions with condition narrowing, short-circuit bool operators, variant/unsafe-cast wrappers, isinstance/type-is/hasattr predicates, static array literals, and slice expressions, can pre-bind
+outer generic parameters before expected callable storage is propagated into
+lambda/local-function bodies,
+fixed-size array `index(...)` / `count(...)` method surfaces over static facts
+and declared dynamic storage,
+function generic default type-parameter specialization and class generic default
+completion with closed value/type-object/storage annotation surfaces, including
+imported generic class module-qualified surfaces and partial semantic-HIR
+mangled names, and class defaults inside function/method-receiver generic
+specialization, generic base substitution with default completion for
+assignability and `issubclass`, generic class `implements(...)` associated-type
+bindings closed through instance type arguments and default type parameters for
+assignability and `issubclass`, including module-qualified imported implementor
+and interface constraint surfaces, plus
+constructor/type-object/storage annotation bounds validation,
+resolved bare imported-call recovery,
 storage-variant assignment and parameter matching, variant receiver method
 dispatch including mixed built-in/class receiver members and mutating built-in
 effect invalidation, plus keyword-call diagnostics when any possible receiver
@@ -399,7 +432,9 @@ Additional integration suites currently pass through `unittest`:
   summary parameter coercion, readonly list-like indexing/iteration/len/
   membership, and `contains`/`index`/`count` are modeled, while list mutation
   methods remain unavailable on `ilist` parameters.
-- Branch join, constant branch pruning, `isinstance` narrowing, and nested
+- Branch join, constant branch pruning, bool subject and `bool(subject)` true/false constant fact write-back
+  plus bool literal equality/inequality constant fact write-back for variables,
+  static index slots, and field facts, `isinstance` narrowing, and nested
   independent-branch pressure coverage to guard against runtime-path
   enumeration. Chained `elif`-style negative `isinstance` narrowing is covered
   with nested `If` branches that successively remove prior variant members,
@@ -452,12 +487,16 @@ Additional integration suites currently pass through `unittest`:
   equality/lexicographic ordering, including static prefix-based tuple
   ordering folds when an earlier tuple slot decides the result, with unordered
   container ordering rejected.
-- Equality/inequality condition refinement for `None` comparisons, so
+- Equality/inequality and identity condition refinement for `None` comparisons, so
   `x == None` / `x != None` narrows optional/variant/ref-like nullable values
   without unsoundly subtracting non-singleton literal types; static
-  `x[index] == None` / `x[index] != None` writes the refined optional member
-  back to the addressed index slot, and `x.field == None` / `x.field != None`
-  writes the refined optional member back to field facts.
+  `x[index] == None` / `x[index] != None` and `x[index] is None` / `is not None`
+  write the refined optional member back to the addressed index slot, and
+  `x.field == None` / `x.field != None` plus identity `None` checks write the
+  refined optional member back to field facts.
+- Equality/inequality condition refinement for bool literals writes true/false
+  constants back to bool variables, static index slots, and field facts, so
+  nested bool conditions can prune impossible branches without re-checking.
 - Class value binary operator overload summary resolution for special method
   overload sets such as `__add__` and comparison methods, including variant
   argument splitting/joining, bool-return validation for comparison overloads,
@@ -517,9 +556,11 @@ Additional integration suites currently pass through `unittest`:
   before applying raising-candidate-only `__next__` prefix effects.
 - Unary operator surface for `not`, numeric `+`/`-`, and integer bitwise `~`,
   with Cy HIR `HirUnaryOp` adaptation coverage.
-- Membership operators `in`/`not in` over core list/set/array/tuple/dict-key,
+- Membership operators `in`/`not in` and container `.contains(...)` over core list/set/array/tuple/dict-key,
   range, and string containers, including static membership facts that can prune
-  control-flow branches, lazy `map(...)` / `filter(...)` iterator callback
+  control-flow branches, item-side branch narrowing for variables, static index slots,
+  field facts, and unique deref targets on the actual membership branch,
+  lazy `map(...)` / `filter(...)` iterator callback
   effects with static short-circuit prefixes and full-exhaustion effects for
   definite missing targets, top/unknown membership containers treated as
   unknown external boundaries under the allow policy, and Cy HIR `HirBinOp`
@@ -575,11 +616,14 @@ Additional integration suites currently pass through `unittest`:
 - Container `.contains(...)` mirrors membership inference, including static
   bool facts for branch pruning when the receiver and item are statically known,
   lazy receiver callback/predicate effects with the same short-circuit and
-  StopIteration prefix behavior as `in` / `not in`.
+  StopIteration prefix behavior as `in` / `not in`, and item-side branch
+  narrowing for variables, static index slots, field facts, and unique deref targets
+  on the true branch; keyword method calls such as `.contains(value=...)` reuse
+  the same folding and saved-iterator cursor effects.
 - `array[T, N]` type identity, array constructors from explicit element lists
   and default initialization, including static zero-value element facts for
   primitive/`str`/`NoneType` default arrays, fixed-size assignability, static len/index/
-  membership, iteration, JSON fixtures, and Cy HIR `HirArrayType` /
+  membership, `index(...)` / `count(...)`, iteration, JSON fixtures, and Cy HIR `HirArrayType` /
   `HirArrayConsExpr` adaptation.
 - `len(...)` produces static integer facts for tuple literals/types, static
   list position facts, static primitive-key dict facts, saved dict views, and
@@ -592,12 +636,29 @@ Additional integration suites currently pass through `unittest`:
   static dict are rejected instead of widened into ordinary returns.
 - `type(expr)` type-object facts, storage variant member expansion,
   type-identity constant witnesses, `type(name) == T` / `type(name) != T`
-  exact branch narrowing, static `type(name[index]) == T` / `!= T` slot narrowing,
-  `type(name.field) == T` / `!= T` field-fact narrowing, exact `TypeIs`
+  plus `type(name) is T` / `is not T` exact branch narrowing, static
+  `type(name[index]) == T` / `!= T` / `is T` / `is not T` slot narrowing,
+  including nested static index receivers such as `type(matrix[0][1]) == T`,
+  `type(name.field) == T` / `!= T` / `is T` / `is not T` field-fact narrowing, exact `TypeIs`
   branch narrowing over variables, static index slots, and field facts while preserving ref-like storage members,
-  `isinstance(expr, T)` refinement/static bool folding plus variable/static-index/field-fact branch narrowing,
-  `callable(expr)` static reflection, and
-  `issubclass(type[A], type[B])` static bool facts,
+  `type(subject) in (A, B, ...)` / `not in` and `.contains(type(subject))`
+  multi-target type-object branch narrowing for variables, static index slots,
+  field facts, and unique deref targets,
+  ordinary `type(...)` call forms sharing the same equality/identity branch narrowing,
+  exact type-object value identity checks such as `ctor is T` / `ctor is not T`
+  narrowing variables, static index slots, and field facts before constructor invoke dispatch,
+  unique static `*ref`/`*cref` deref subjects feeding those same branch facts back
+  to the referenced target while multi-target references stay conservative,
+  `isinstance(expr, T)` and `isinstance(expr, (A, B, ...))` static-entry type-object
+  target refinement/static bool folding plus variable/static-index/field-fact branch narrowing,
+  including nested static index slots,
+  `callable(expr)` static reflection plus variable/static-index/field-fact branch narrowing,
+  `hasattr(expr, name)` variable/static-index/field-fact/deref-target branch narrowing, and
+  `issubclass(type[A], type[B])` and `issubclass(type[A], (type[B], type[C], ...))`
+  static bool facts and type-object variable/static-index/field-fact branch narrowing,
+  including expected-container branch narrowing while dynamic classinfo containers
+  and static iterator/dict-view containers are rejected instead of narrowed from
+  declared item bounds or generic iterable facts,
   including ordinary call forms `type(x)`, `isinstance(x, TypeLiteral(...))`,
   `issubclass(TypeA, TypeB)`, `callable(x)`, and `hasattr(x, "name")`; ref/cref annotation-surface reflection and
   known-target vref runtime-target reflection; soft interface class and hard
@@ -743,9 +804,9 @@ Additional integration suites currently pass through `unittest`:
   non-matching member types, including nested tuple/class field literal
   patterns, are filtered without triggering ordinary cross-type equality
   diagnostics. Direct literal-pattern conditions can also write narrowing and
-  bool literal constants back to statically addressed index slots. Direct tuple-pattern
+  bool literal constants back to statically addressed index slots, including nested index receivers, field facts, or unique deref targets. Direct tuple-pattern
   conditions expand storage variants and can write tuple narrowing back to
-  statically addressed index slots; direct class-pattern conditions do the same
+  statically addressed index slots, field facts, or unique deref targets; direct class-pattern conditions do the same
   for class member narrowing. Tuple pattern binding, including rest binding, distributes
   dynamic tuple local-ref risks to the matching value-carrying slots; case
   bindings are unbound on normal exits and abrupt exits including return,
@@ -831,10 +892,29 @@ Additional integration suites currently pass through `unittest`:
   value` bodies refine caller-visible field facts for normal functions,
   methods, and constructor `__init__` calls, including recursive field graphs
   reachable through freshly allocated values written into those fields.
-- Direct getter-shaped function and method summaries (`return param.field` /
-  `return self.field`) materialize return values from caller-side object field
-  facts, including method calls through object-valued field receivers while
-  preserving declared-field fallback for partially known object identities.
+- Direct getter-shaped summaries materialize return values from caller-side
+  object field facts: functions support `return param.field` and nested
+  `return param.inner.field` paths plus static `return param[index]`,
+  dynamic-parameter `return param[index_param]`,
+  static `return param[index].field`,
+  dynamic-parameter `return param[index_param].field`,
+  static `return param.field[index]`,
+  dynamic-parameter `return param.field[index_param]`, and
+  static `return param.field[index].field` plus dynamic-parameter
+  `return param.field[index_param].field`
+  list/tuple/dict lookups, including field-held dict key parameters and
+  call-site local variables whose static index/key facts are known, while methods support `return self.field`, nested
+  `return self.inner.field`, static `return self.field[index]`,
+  static `return self.field[index].field`, `return self[index].field`,
+  and dynamic-parameter `return self[index_param].field`
+  paths including calls through object-valued field receivers and
+  sequence-protocol `__getitem__` summaries. Declared-field
+  sidecar metadata in fixtures accepts both numeric parameter indexes and
+  parameter names for returned container parameters, dynamic index/key
+  parameters, declared effect parameter sets, and definite/maybe
+  param-field/index/contained-field write facts, matching the Cy HIR adapter
+  boundary.
+  fallback is preserved for partially known object identities.
 - Function and method keyword argument reordering plus static/dynamic tuple
   `*args` using declared tuple storage for dynamic element bounds, statically
   known string-key dict-backed `**kwargs`, and target-aware unknown-shape
@@ -927,7 +1007,8 @@ Additional integration suites currently pass through `unittest`:
 - Generic function specialization, type parameter bounds, recursive container
   generic binding for list/dict/tuple-style annotations, and incremental
   specialization-count termination diagnostics, including imported module
-  function bodies that call same-module generic siblings. Function-body IR type
+  function bodies that call same-module generic siblings and cross-module
+  generic parameter aliases resolved in the callee's declaring module. Function-body IR type
   annotations are substituted during specialization, so local declarations,
   type-object/new/variant targets, and return/callable annotations using `T`
   are analyzed under the concrete monomorphized storage type; generic
@@ -1066,7 +1147,9 @@ Additional integration suites currently pass through `unittest`:
   tuple and dict values views, dynamic `list.extend` prefix-position preservation,
   declared-storage source element validation for dynamic `list.extend`,
   static `list.insert` / `list.remove` / `list.reverse` / `list.sort` fact
-  updates, including fact preservation when a fully static `list.remove`
+  updates, including `list.sort(key=..., reverse=...)` keyword layout with key callable
+  checking, static key/reverse folding, dynamic key/reverse fact clearing, and key
+  callback statement effects/StopIteration break edges, plus fact preservation when a fully static `list.remove`
   target is absent, `list.index` and fixed `tuple.index` constant-result facts
   with optional start/end bounds plus definite missing-target diagnostics, and
   `list.count` / fixed `tuple.count` constant-result facts, while
@@ -1123,7 +1206,7 @@ Additional integration suites currently pass through `unittest`:
   allocated refs are not polluted by old tombstones while old aliases remain
   deallocated; loop widening folds growing allocation generations into a stable
   widened generation so CFG fixed points still converge. Static tuple/list/dict/set
-  entries, static enumerate/zip entries, tuple rest/constant-index/assignment projections, copied/sliced/view/constructor/list-concat/set-binary/map-derived containers and
+  entries, static enumerate/zip entries, tuple rest/constant-index/assignment projections, copied/sliced/view/constructor/list-concat/tuple-concat/set-binary/map-derived containers and
   iterators, advanced saved-iterator cursors, `dict.fromkeys(...)` default-value containers,
   variadic argument containers, dynamic container reads,
   dynamic iteration/iterator reads after unknown mutations, and object-field facts that later yield a definitely-deleted region
@@ -1131,7 +1214,28 @@ Additional integration suites currently pass through `unittest`:
   contained allocation-region summaries so stale freed refs are not lost when
   precise static entries are cleared; if only some paths
   delete the region, lowering-readiness reports returned containers or returned
-  refs that may still contain the freed-region alias. Function summary return materialization maps
+  refs that may still contain the freed-region alias, while return-site validation
+  uses each matched return site's path environment so deallocation on a separate
+  return branch does not taint values returned before that branch executes.
+  Escape-site validation similarly records the path environment at each
+  `Escape(...)` explicit boundary and declared/callable/summary effect
+  `escapes_params` call boundary, plus policy-controlled unknown external call
+  boundaries, so local-ref or freed-region capture diagnostics survive
+  immediate returns while unrelated branch deallocations do not taint the
+  escaped value; visible function bodies that explicitly escape parameter
+  fields or index entries, pass them to an effect-escaped parameter, or pass
+  them through a policy-controlled unknown external call boundary,
+  conservatively surface as root-parameter escape summary effects at the
+  caller. Visible function bodies that deallocate `param.field`,
+  `param[index]`, or static field/index combinations such as
+  `param.field[index]`, `param[index].field`, and
+  `param.field[index].field`, including through declared delete effects,
+  surface as summary child-delete facts and delete the caller's actual
+  field/static-index/field-index allocation region. Visible summary
+  `dealloc(param)` and child-delete facts are branch-sensitive: all paths
+  produce definite delete effects, while partial-path deletes become
+  maybe-deleted caller regions reported by lowering-readiness without marking
+  the binding definitely deleted. Function summary return materialization maps
   parameter direct-object and contained-object region placeholders separately, so returned containers
   and reads from parameter containers preserve the caller's freed-region identity. Dynamic `**kwargs`
   value extraction preserves local-ref and contained-region summaries before function summary solving. Lambda/local-function
@@ -1166,6 +1270,18 @@ Additional integration suites currently pass through `unittest`:
   callable self binding. Semantic-HIR captured synthetic lambdas/local
   functions are invoked through their callable bindings and captured
   environments rather than as standalone environment-free report entries.
+  Lambda and local-function callable summaries retain their defining module, so
+  returned callables invoked from importer modules resolve parameter and return
+  type aliases in the module where they were created.
+- Module namespace function values register their concrete function definitions
+  as callable summary candidates, so `Invoke` on a module function value
+  preserves body-derived return precision and parameter write-back effects
+  instead of falling back to the callable storage signature alone, while still
+  using the function's declaring-module initialized global environment.
+- Bare function names also resolve to static function values when no local,
+  global, or captured binding shadows them; generic function values can be
+  pinned to concrete callable storage by solving their callable summary against
+  the expected signature.
 - Callable invocation preserves positional, keyword, static tuple/list-like
   `*args`, and `**kwargs` layouts for local callable summaries, including
   no-argument indexed callable calls such as `pair[1]()` and returned
@@ -1179,8 +1295,12 @@ Additional integration suites currently pass through `unittest`:
   binding for nested container annotations.
 - Higher-rank-style generic callable parameters such as `callable[[T], T]`
   instantiate callable-local type parameters independently at each `invoke`,
-  including when passed through function parameters; known class/interface names
-  are no longer mistaken for callable-local generics.
+  including when passed through function parameters; unbound callable-local
+  generic return members such as `callable[[], T]` now conservatively lower to
+  `unknown` instead of a phantom concrete `T` type, and known class/interface
+  names plus global/module-scoped type alias names inside callable signatures
+  are no longer mistaken for callable-local generics, including invocation,
+  assignment/check-mode, and function-parameter compatibility paths.
 - Callable/lambda summaries preserve return-parameter alias identity through
   call-site materialization, matching function and method summary behavior.
 - Callable storage effect annotations using
@@ -1213,15 +1333,16 @@ Additional integration suites currently pass through `unittest`:
   constructors/casts, direct `NoneType()` construction, direct `bool(...)`
   construction through numeric primitive coercion or class `__bool__`, direct
   `str(...)` constructor/`__str__` calls, `abs(...)`,
-  `round(...)`, `pow(...)`, `divmod(...)` through Cy trunc-division/modulo inference
-  with static integer divide-by-zero diagnostics,
+  `round(...)`, two-argument `pow(...)`, three-argument integer modulo `pow(...)`
+  with `mod=` keyword layout and modulo-by-zero diagnostics, `divmod(...)`
+  through Cy trunc-division/modulo inference with static integer divide-by-zero diagnostics,
   `hash(...)` over hashable values with class `__hash__` summary facts,
   `ord(...)` / `chr(...)` Unicode-scalar conversion with static invalid-scalar
   diagnostics,
   `is` / `is not` identity comparisons with static facts for `NoneType`,
   type objects, and known ref-like targets,
-  `print(...)` with per-argument stringification checks and non-escaping
-  expression-statement behavior, `len` over core containers, `slice(...)`,
+  `print(...)` with per-argument stringification checks, `sep=` / `end=` `str` or
+  `NoneType` validation, and non-escaping expression-statement behavior, `len` over core containers, `slice(...)`,
   `all(...)` / `any(...)` bool-like iterable reductions with static bool facts
   and lazy callback/predicate effects materialized only through static short-circuit prefixes,
   including condition-control-flow evaluation,
@@ -1229,12 +1350,14 @@ Additional integration suites currently pass through `unittest`:
   `sum(...)` numeric iterable reduction with static numeric facts and
   declared-storage dynamic item typing,
   `min(...)` / `max(...)` ordered primitive iterable/value reductions with
-  static candidate facts, single-iterable keyword layout, and declared-storage dynamic item typing, `map(...)` callable iterator transformation with single-iterable keyword layout and
+  static candidate facts, single-iterable keyword layout, `key`/`default`
+  support, key callback statement effects/StopIteration break edges, and declared-storage dynamic item typing, `map(...)` callable iterator transformation with single-iterable keyword layout and
   lazy source/callback effect provenance that runs only when the returned
   iterator is consumed, `filter(...)` predicate iterator filtering with declared-storage dynamic
   item bounds, lazy non-`None` predicate effect provenance, and static entry facts where item calls are statically decidable,
   `zip(...)` iterator tuples with declared-storage item typing and static shortest-length
-  facts, zero-length folding when any input is statically empty, dynamic `for`
+  facts, zero-length folding when any input is statically empty, `strict=` bool
+  validation plus static length-mismatch diagnostics for definite `strict=True`, dynamic `for`
   binding plus nested tuple/list target distribution over declared iterable storage,
   `str.join(...)` declared-storage string-element validation, and `next(...)` over iterator values with
   static first-item/default facts, lazy `map(...)` / `filter(...)` callback
@@ -1257,11 +1380,14 @@ Additional integration suites currently pass through `unittest`:
   StopIteration routing,
   `list(...)` / `set(...)` / `dict(...)` / statically sized `tuple(...)`
   container constructors, including static `dict(...)` facts from existing
-  dict values, `dict.items()` views, and key/value pair iterables, plus
+  dict values, `dict.items()` views, key/value pair iterables, explicit
+  keywords, and static/dynamic `**kwargs`, plus
   statement-context consumption effects for lazy pair iterators passed to
   `dict(...)`,
   `sorted(...)` / `reversed(...)` iterable-to-list calls with static facts,
-  saved-iterator exhaustion, and freed-region child-fact preservation,
+  `sorted(key=..., reverse=...)` callable/bool-like checking with static key/reverse
+  folding, dynamic key/reverse fact clearing, and key callback statement effects,
+  key callback StopIteration break edges, saved-iterator exhaustion, and freed-region child-fact preservation,
   and statement-context consumption effects for protocol iterable arguments to
   `list(...)` / `set(...)` / `dict(...)` / `tuple(...)` / `sorted(...)` / `reversed(...)` /
   `all(...)` / `any(...)` / `sum(...)` plus single-iterable `min(...)` /
@@ -1271,6 +1397,7 @@ Additional integration suites currently pass through `unittest`:
   type-object `dict.fromkeys(...)`, `dict.update(...)`, and set
   update/query/result methods,
   list append/extend/insert/remove/pop/reverse/index/count,
+  array index/count,
   range index/count,
   string startswith/endswith/find/rfind/index/rindex/count with optional
   start/end bounds and definite static missing-substring diagnostics for
@@ -1281,7 +1408,7 @@ Additional integration suites currently pass through `unittest`:
   splitlines with optional keepends, partition/rpartition with static empty-separator diagnostics,
   string predicates such as isalpha/isdigit/isspace/isascii/isidentifier/isprintable/istitle, join plus UTF-8
   byte/codepoint/grapheme method surface,
-  container contains/copy, type-object `dict.fromkeys(...)` including keyword layout, dict get/update/remove/pop/popitem/setdefault/keys/values/items, and
+  container contains/copy including `.contains(value=...)` keyword layout, sequence `count(value=...)` keyword layout, type-object `dict.fromkeys(...)` including keyword layout, dict get/update/remove/pop/popitem/setdefault/keys/values/items with `dict.update(...)` supporting `source=...`, explicit keyword updates, and static/dynamic `**kwargs`, and
   set add/update/remove/discard/pop/union/intersection/difference/symmetric_difference/issubset/issuperset/isdisjoint.
   Static keyword layouts for modeled built-in calls and methods are normalized
   before dispatch, so keyword calls reuse the same folding, region effects, and
@@ -1368,7 +1495,19 @@ Additional integration suites currently pass through `unittest`:
   read-only `ModuleSummary` exposes initialized module env/imports/globals plus
   solved module-scoped function summaries;
   sidecar-style external function summary stubs are modeled for declared
-  signatures/effects, but not yet connected to Cy's concrete module loader.
+  signatures/effects plus return-param, return-param-contained, return-param-index,
+  return-param-index-param, return-param-index-param-field, return-param-index-field, return-param-field,
+  return-param-field-path, return-param-field-index, return-param-field-index-param,
+  return-param-field-index-param-field, return-param-field-index-field, return-param-contained-field, return-deref, definite/maybe
+  param-field write facts, definite/maybe param-index write facts, definite/maybe contained-field write facts,
+  definite/maybe param child-delete facts for field/index/static field-index combinations, recursive returned-object field write facts, and definite/maybe module-global write facts; generic
+  external summary specialization preserves return-param/dynamic-index getter
+  metadata and substitutes sidecar annotations alongside function signatures and
+  body IR. The Cy HIR adapter
+  consumes TypeFlow effect, return-summary including return-param-contained, return-param-index-param, return-param-index-param-field, return-param-index-field, return-param-field-path, return-param-field-index, return-param-field-index-param, return-param-field-index-param-field, return-param-field-index-field, and return-param-contained-field, param-field write, definite/maybe param-index write, definite/maybe contained-field write, definite/maybe param child-delete facts, recursive returned-object field graph, and definite/maybe global-write
+  sidecar metadata from function nodes. This is the independent-module
+  integration contract; wiring a concrete Cy module-loader sidecar format is a
+  later compiler-layer task.
   Cross-object/linkable module lifecycle and ABI materialization remain
   compiler-layer.
 - Cy HIR adapter:
@@ -1377,7 +1516,9 @@ Additional integration suites currently pass through `unittest`:
   module-scoped function/class/protocol summaries that retain their declaring
   module environment,
   semantic-analysis `HirResolvedImport` symbol metadata,
-  `HirFunction.is_ellipsis_body` external summary stubs,
+  `HirFunction.is_ellipsis_body` external summary stubs plus declared-effect,
+  return-param, return-param-contained, return-param-index, return-param-index-param, return-param-index-param-field, return-param-index-field, return-param-field, return-param-field-path, return-param-field-index, return-param-field-index-param, return-param-field-index-param-field, return-param-field-index-field, return-param-contained-field, return-deref, param-field write, definite/maybe param-index write, definite/maybe contained-field write, definite/maybe param child-delete facts, recursive returned-object field graph, and definite/maybe global-write sidecar
+  metadata on function nodes,
   no-argument ref-call lvalue assignment targets as `RefAssign`,
   nested `HirFunction` statements as local callable bindings, and calls through
   function-typed variables or function-typed fields as `Invoke`; semantic
@@ -1580,11 +1721,15 @@ Additional integration suites currently pass through `unittest`:
   overload unions and local recursive type-parameter binding are implemented;
   callable storage effect annotations are implemented for mutation/escape
   invocation and assignability compatibility; callable-local generic
-  parameters can be instantiated per invoke, while full higher-rank constraint
-  solving beyond callable storage signatures is not modeled.
+  parameters can be instantiated per invoke, and higher-rank-style callable
+  arguments can instantiate to concrete signatures after shared outer generic
+  parameters are bound by ordinary arguments or expected return signatures,
+  while full higher-rank constraint solving beyond callable storage signatures
+  is not modeled.
 - Generics:
   recursive binding through list/dict/tuple/callable-shaped annotations and
-  type-parameter bounds are implemented; constrained interface associated
+  function type-parameter bounds/defaults plus class type-parameter bounds/defaults
+  are implemented; constrained interface associated
   bindings are implemented for filtering and dispatch, and generic methods are
   implemented for direct class method calls; associated type defaults and
   inherited interface requirements are implemented; associated constraint keys
@@ -1659,15 +1804,17 @@ Additional integration suites currently pass through `unittest`:
   update/remove/pop/popitem/setdefault/clear, including storage-aware
   `dict.setdefault(key)` default-`None` validation, storage-aware dynamic
   `dict.popitem`, `dict.remove`, and dict value/item views, storage-aware
-  `dict.update` source dict / pair iterable key-value checks, no-argument
+  `dict(...)` and `dict.update` source dict / pair iterable key-value checks, explicit keyword
+  updates and static/dynamic `**kwargs`, no-argument
   `dict.update()` no-op facts, static `dict.update`
-  facts from dict and key/value pair iterable arguments, storage-aware
+  facts from dict, keyword, `**kwargs`, and key/value pair iterable arguments, storage-aware
   `dict.fromkeys(...)` key iterable checks and facts from static key iterables, static `dict.remove`
   bool-result facts, and static `dict.popitem` tuple/result-removal facts; explicit empty list/set/dict literals can
   be checked against declared container annotations; built-in call/method keyword
   calls for modeled ordinary built-ins and string/list/dict/set/range/tuple
   methods share the same static folding, region effect, and container mutation
-  write-back paths; list/dict/set `copy()`,
+  write-back paths; list/dict/set `copy()` preserve shallow element
+  lifetime/region risks across the fresh container identity,
   list/set/dict constructors, and list/ilist slice results preserve declared storage
   and static facts while allocating a fresh abstract container identity,
   and `ilist.copy()` returns a fresh mutable `list[T]` with static facts,

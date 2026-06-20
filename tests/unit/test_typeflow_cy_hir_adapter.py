@@ -19,6 +19,9 @@ from typeflow import (
     Call,
     ClassDef,
     DifferentialCategory,
+    EffectSet,
+    FieldAssign,
+    FieldAccess,
     FieldDef,
     FunctionDef,
     FunctionParam,
@@ -4367,6 +4370,7 @@ class CyHIRAdapterTests(unittest.TestCase):
             generic_params=[
                 hir.HirGenericParam(
                     "T",
+                    constraint=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
                     default=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
                 )
             ],
@@ -4378,6 +4382,55 @@ class CyHIRAdapterTests(unittest.TestCase):
         expr = adapter.adapt_expr(ref)
 
         self.assertEqual(expr, TypeLiteral("Box__int64"))
+
+    def test_adapts_class_generic_default_type_parameter(self):
+        adapter = CyHIRAdapter()
+        box = hir.HirClass(
+            name="Box",
+            generic_params=[
+                hir.HirGenericParam(
+                    "T",
+                    constraint=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                    default=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                )
+            ],
+            members=[
+                hir.HirVarDecl("value", hir.HirUnresolvedType("T")),
+            ],
+        )
+
+        adapted = adapter.adapt_class(box)
+        result = TypeFlowEngine(classes=(adapted,)).analyze_cfg(
+            [
+                VarDecl("box", NewObject("Box")),
+                FieldAssign(Name("box"), "value", Literal(1)),
+                Return(FieldAccess(Name("box"), "value")),
+            ]
+        )
+
+        self.assertEqual(adapted.type_param_bounds, {"T": "int64"})
+        self.assertEqual(adapted.type_param_defaults, {"T": "int64"})
+        self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_function_generic_default_type_parameter(self):
+        adapter = CyHIRAdapter()
+        function = hir.HirFunction(
+            name="make",
+            generic_params=[
+                hir.HirGenericParam(
+                    "T",
+                    default=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                )
+            ],
+            return_type=hir.HirUnresolvedType("T"),
+            body=[hir.HirReturn(hir.HirLiteral(1, "int"))],
+        )
+
+        adapted = adapter.adapt_function(function)
+        result = TypeFlowEngine(functions=(adapted,)).analyze_cfg([Return(Call("make"))])
+
+        self.assertEqual(adapted.type_param_defaults, {"T": "int64"})
+        self.assertEqual(result.return_type, "int64")
 
     def test_adapts_generic_class_type_object_expr_resolved_target(self):
         adapter = CyHIRAdapter()
@@ -5492,6 +5545,271 @@ class CyHIRAdapterTests(unittest.TestCase):
         )
 
         self.assertEqual(result.return_type, "int64")
+
+    def test_adapts_declared_effect_sidecar_for_external_function_summary(self):
+        adapter = CyHIRAdapter()
+        mutate = hir.HirFunction(
+            name="mutate",
+            params=[hir.HirParam("box", hir.HirUnresolvedType("Box"))],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.NONETYPE),
+            is_ellipsis_body=True,
+        )
+        mutate._typeflow_declared_effects = {
+            "mutates_params": [0],
+            "raises_stop_iteration": True,
+        }
+
+        adapted = adapter.adapt_function(mutate)
+
+        self.assertTrue(adapted.external)
+        self.assertEqual(
+            adapted.declared_effects,
+            EffectSet(mutates_params=frozenset({0}), raises_stop_iteration=True),
+        )
+
+        box = ClassDef("Box", fields=(FieldDef("value", "variant[int64, str]"),))
+        result = TypeFlowEngine(classes=(box,), functions=(adapted,)).analyze_cfg(
+            adapter.adapt_module_body(
+                [
+                    hir.HirVarDecl(
+                        "box",
+                        initializer=hir.HirNewExpr(hir.HirUnresolvedType("Box")),
+                    ),
+                    hir.HirAssign(
+                        hir.HirAttr(hir.HirNameRef("box"), "value"),
+                        hir.HirLiteral(1, "int"),
+                    ),
+                    hir.HirExprStmt(
+                        hir.HirCall(hir.HirNameRef("mutate"), [hir.HirNameRef("box")])
+                    ),
+                    hir.HirReturn(hir.HirAttr(hir.HirNameRef("box"), "value")),
+                ]
+            )
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_adapts_declared_effect_sidecar_from_object_metadata(self):
+        class RawEffects:
+            mutates_params = ()
+            escapes_params = (1,)
+            consumes_params = ()
+            deletes_params = (0,)
+            raises_stop_iteration = False
+
+        adapter = CyHIRAdapter()
+        function = hir.HirFunction(
+            name="effectful",
+            params=[
+                hir.HirParam("ptr", hir.HirRefType(hir.HirPrimitiveType(hir.PrimitiveKind.INT64))),
+                hir.HirParam("box", hir.HirUnresolvedType("Box")),
+            ],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.NONETYPE),
+        )
+        function.declared_effects = RawEffects()
+
+        adapted = adapter.adapt_function(function)
+
+        self.assertEqual(
+            adapted.declared_effects,
+            EffectSet(escapes_params=frozenset({1}), deletes_params=frozenset({0})),
+        )
+
+    def test_adapts_external_return_summary_sidecar_metadata(self):
+        adapter = CyHIRAdapter()
+        read_field = hir.HirFunction(
+            name="read_field",
+            params=[
+                hir.HirParam("box", hir.HirUnresolvedType("Box")),
+                hir.HirParam("idx", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
+            ],
+            return_type=hir.HirUnionType(
+                [
+                    hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                    hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                ]
+            ),
+            is_ellipsis_body=True,
+        )
+        read_field._typeflow_return_param = "box"
+        read_field._typeflow_return_param_contained = "box"
+        read_field._typeflow_return_param_field = {"param_name": "box", "field": "value"}
+        read_field._typeflow_return_param_field_path = {"param_name": "box", "path": ["inner", "value"]}
+        read_field._typeflow_return_param_field_index = {"param_name": "box", "field": "items", "index": 0}
+        read_field._typeflow_return_param_field_index_param = {
+            "param_name": "box",
+            "field": "items",
+            "index_param_name": "idx",
+        }
+        read_field._typeflow_return_param_field_index_param_field = {
+            "param_name": "box",
+            "field": "items",
+            "index_param_name": "idx",
+            "result_field": "value",
+        }
+        read_field._typeflow_return_param_field_index_field = {
+            "param_name": "box",
+            "field": "items",
+            "index": 1,
+            "result_field": "value",
+        }
+        read_field._typeflow_return_param_contained_field = {"param_name": "box", "field": "item_value"}
+        read_ref = hir.HirFunction(
+            name="read_ref",
+            params=[hir.HirParam("value", hir.HirCrefType(hir.HirPrimitiveType(hir.PrimitiveKind.STR)))],
+            return_type=hir.HirUnionType(
+                [
+                    hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
+                    hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                ]
+            ),
+            is_ellipsis_body=True,
+        )
+        read_ref._typeflow_return_deref_param = "value"
+        read_index = hir.HirFunction(
+            name="read_index",
+            params=[
+                hir.HirParam(
+                    "items",
+                    hir.HirListType(hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                ),
+                hir.HirParam("idx", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
+            ],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+            is_ellipsis_body=True,
+        )
+        read_index._typeflow_return_param_index = {"param_name": "items", "index": 0}
+        read_index._typeflow_return_param_index_param = {"param_name": "items", "index_param_name": "idx"}
+        read_index._typeflow_return_param_index_param_field = {
+            "param_name": "items",
+            "index_param_name": "idx",
+            "field": "value",
+        }
+        read_index._typeflow_return_param_index_field = {"param_name": "items", "index": 1, "field": "value"}
+        write_field = hir.HirFunction(
+            name="write_field",
+            params=[hir.HirParam("box", hir.HirUnresolvedType("Box"))],
+            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.NONETYPE),
+            is_ellipsis_body=True,
+        )
+        write_field._typeflow_declared_effects = {
+            "mutates_params": ["box"],
+            "escapes_params": ["box"],
+            "consumes_params": [],
+            "deletes_params": [],
+        }
+        write_field._typeflow_param_field_writes = [
+            {"param_name": "box", "field": "value", "annotation": "str"}
+        ]
+        write_field._typeflow_maybe_param_field_writes = {"box.fallback": "int64"}
+        write_field._typeflow_param_index_writes = [
+            {"param_name": "box", "index": 0, "annotation": "str"}
+        ]
+        write_field._typeflow_maybe_param_index_writes = {"box[1]": "int64"}
+        write_field._typeflow_param_contained_field_writes = {"box.item_value": "str"}
+        write_field._typeflow_maybe_param_contained_field_writes = {"box.item_value": "str"}
+        write_field._typeflow_param_field_deletes = [
+            {"param_name": "box", "field": "value"}
+        ]
+        write_field._typeflow_param_index_deletes = [
+            {"param_name": "box", "index": 0}
+        ]
+        write_field._typeflow_param_field_index_deletes = [
+            {"param_name": "box", "field": "refs", "index": 0}
+        ]
+        write_field._typeflow_param_index_field_deletes = [
+            {"param_name": "box", "index": 0, "field": "slot"}
+        ]
+        write_field._typeflow_param_field_index_field_deletes = [
+            {"param_name": "box", "field": "holders", "index": 0, "result_field": "slot"}
+        ]
+        write_field._typeflow_maybe_param_deletes = ["box"]
+        write_field._typeflow_maybe_param_field_deletes = [
+            {"param_name": "box", "field": "maybe_value"}
+        ]
+        write_field._typeflow_maybe_param_index_deletes = [
+            {"param_name": "box", "index": 1}
+        ]
+        write_field._typeflow_maybe_param_field_index_deletes = [
+            {"param_name": "box", "field": "maybe_refs", "index": 1}
+        ]
+        write_field._typeflow_maybe_param_index_field_deletes = [
+            {"param_name": "box", "index": 1, "field": "maybe_slot"}
+        ]
+        write_field._typeflow_maybe_param_field_index_field_deletes = [
+            {"param_name": "box", "field": "maybe_holders", "index": 1, "result_field": "maybe_slot"}
+        ]
+        write_field._typeflow_return_field_writes = {
+            "value": "str",
+            "inner": {"annotation": "Inner", "fields": {"value": "str"}},
+        }
+        write_field._typeflow_maybe_return_field_writes = [
+            {"field": "fallback", "type": "int64"}
+        ]
+        write_field._typeflow_global_writes = {"state": "str"}
+        write_field._typeflow_maybe_global_writes = {"maybe_state": "int64"}
+
+        adapted_field = adapter.adapt_function(read_field)
+        adapted_ref = adapter.adapt_function(read_ref)
+        adapted_index = adapter.adapt_function(read_index)
+        adapted_write = adapter.adapt_function(write_field)
+
+        self.assertEqual(adapted_field.declared_return_param, 0)
+        self.assertEqual(adapted_field.declared_return_param_contained, 0)
+        self.assertEqual(adapted_field.declared_return_param_field, (0, "value"))
+        self.assertEqual(adapted_field.declared_return_param_field_path, (0, ("inner", "value")))
+        self.assertEqual(adapted_field.declared_return_param_field_index, (0, ("items",), 0))
+        self.assertEqual(adapted_field.declared_return_param_field_index_param, (0, ("items",), 1))
+        self.assertEqual(adapted_field.declared_return_param_field_index_param_field, (0, ("items",), 1, ("value",)))
+        self.assertEqual(adapted_field.declared_return_param_field_index_field, (0, ("items",), 1, ("value",)))
+        self.assertEqual(adapted_field.declared_return_param_contained_field, (0, "item_value"))
+        self.assertEqual(adapted_ref.declared_return_deref_param, 0)
+        self.assertEqual(adapted_index.declared_return_param_index, (0, 0))
+        self.assertEqual(adapted_index.declared_return_param_index_param, (0, 1))
+        self.assertEqual(adapted_index.declared_return_param_index_param_field, (0, 1, ("value",)))
+        self.assertEqual(adapted_index.declared_return_param_index_field, (0, 1, ("value",)))
+        self.assertIsNotNone(adapted_write.declared_effects)
+        self.assertEqual(adapted_write.declared_effects.mutates_params, frozenset({0}))
+        self.assertEqual(adapted_write.declared_effects.escapes_params, frozenset({0}))
+        self.assertEqual(adapted_write.declared_param_field_writes, {(0, "value"): "str"})
+        self.assertEqual(adapted_write.declared_maybe_param_field_writes, {(0, "fallback"): "int64"})
+        self.assertEqual(adapted_write.declared_param_index_writes, {(0, 0): "str"})
+        self.assertEqual(adapted_write.declared_maybe_param_index_writes, {(0, "1"): "int64"})
+        self.assertEqual(adapted_write.declared_param_contained_field_writes, {(0, "item_value"): "str"})
+        self.assertEqual(adapted_write.declared_maybe_param_contained_field_writes, {(0, "item_value"): "str"})
+        self.assertEqual(adapted_write.declared_param_field_deletes, frozenset({(0, ("value",))}))
+        self.assertEqual(adapted_write.declared_param_index_deletes, frozenset({(0, 0)}))
+        self.assertEqual(adapted_write.declared_param_field_index_deletes, frozenset({(0, ("refs",), 0)}))
+        self.assertEqual(adapted_write.declared_param_index_field_deletes, frozenset({(0, 0, ("slot",))}))
+        self.assertEqual(
+            adapted_write.declared_param_field_index_field_deletes,
+            frozenset({(0, ("holders",), 0, ("slot",))}),
+        )
+        self.assertEqual(adapted_write.declared_maybe_param_deletes, frozenset({0}))
+        self.assertEqual(adapted_write.declared_maybe_param_field_deletes, frozenset({(0, ("maybe_value",))}))
+        self.assertEqual(adapted_write.declared_maybe_param_index_deletes, frozenset({(0, 1)}))
+        self.assertEqual(
+            adapted_write.declared_maybe_param_field_index_deletes,
+            frozenset({(0, ("maybe_refs",), 1)}),
+        )
+        self.assertEqual(
+            adapted_write.declared_maybe_param_index_field_deletes,
+            frozenset({(0, 1, ("maybe_slot",))}),
+        )
+        self.assertEqual(
+            adapted_write.declared_maybe_param_field_index_field_deletes,
+            frozenset({(0, ("maybe_holders",), 1, ("maybe_slot",))}),
+        )
+        self.assertEqual(
+            adapted_write.declared_return_field_writes,
+            {
+                "value": "str",
+                "inner": {"annotation": "Inner", "fields": {"value": "str"}},
+            },
+        )
+        self.assertEqual(adapted_write.declared_maybe_return_field_writes, {"fallback": "int64"})
+        self.assertEqual(adapted_write.declared_global_writes, {"state": "str"})
+        self.assertEqual(adapted_write.declared_maybe_global_writes, {"maybe_state": "int64"})
 
     def test_adapts_resolved_import_overload_alias_call_as_static_call(self):
         adapter = CyHIRAdapter()

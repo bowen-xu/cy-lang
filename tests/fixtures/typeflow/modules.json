@@ -72,6 +72,54 @@
     "expect_return": "str"
   },
   {
+    "name": "module_sidecar_external_global_write_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "app",
+        "globals": [{"kind": "var", "name": "state", "initializer": 0, "annotation": "variant[int64, str]"}],
+        "functions": [
+          {
+            "name": "set_text",
+            "params": [],
+            "return": "NoneType",
+            "global_writes": {"state": "str"},
+            "external": true
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "expr", "expr": {"kind": "call", "name": "app.set_text"}},
+      {"kind": "return", "value": {"kind": "name", "name": "state"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_maybe_global_write_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "app",
+        "globals": [{"kind": "var", "name": "state", "initializer": 0, "annotation": "variant[int64, str]"}],
+        "functions": [
+          {
+            "name": "maybe_set_text",
+            "params": [],
+            "return": "NoneType",
+            "maybe_global_writes": {"state": "str"},
+            "external": true
+          }
+        ]
+      }
+    ],
+    "statements": [
+      {"kind": "expr", "expr": {"kind": "call", "name": "app.maybe_set_text"}},
+      {"kind": "return", "value": {"kind": "name", "name": "state"}}
+    ],
+    "expect_return": "variant[int64, str]"
+  },
+  {
     "name": "module_sidecar_external_generic_summary",
     "module": "app",
     "modules": [
@@ -94,6 +142,1764 @@
     ],
     "statements": [
       {"kind": "return", "value": {"kind": "call", "name": "lib.identity", "args": ["sidecar"]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_generic_maybe_param_delete_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "maybe_free",
+            "params": [{"name": "ptr", "annotation": "ref[T]"}],
+            "return": "NoneType",
+            "type_params": ["T"],
+            "maybe_param_deletes": ["ptr"],
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {
+        "kind": "var",
+        "name": "ptr",
+        "initializer": {
+          "kind": "call",
+          "name": "alloc",
+          "args": [{"kind": "type_literal", "type": "int64"}, 1]
+        },
+        "annotation": "ref[int64]"
+      },
+      {"kind": "expr", "expr": {"kind": "call", "name": "lib.maybe_free", "args": [{"kind": "name", "name": "ptr"}]}},
+      {"kind": "return", "value": {"kind": "name", "name": "ptr"}}
+    ],
+    "expect_return": "ref[int64]",
+    "expect_lowering_issues_contains": ["return: value may reference deallocated allocation region(s): alloc0"]
+  },
+  {
+    "name": "module_sidecar_external_return_param_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "identity_box",
+            "params": [{"name": "box", "annotation": "Box"}],
+            "return": "Box",
+            "return_param": 0,
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "alias", "initializer": {"kind": "call", "name": "lib.identity_box", "args": [{"kind": "name", "name": "box"}]}},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "alias"}, "field": "value"}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "module_sidecar_external_return_param_index_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_first",
+            "params": [{"name": "items", "annotation": "list[variant[int64, str]]"}],
+            "return": "variant[int64, str]",
+            "return_param_index": [0, 0],
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [1, "x"]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_first", "args": [{"kind": "name", "name": "items"}]}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "module_function_return_param_index_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_first",
+            "params": [{"name": "items", "annotation": "list[variant[int64, str]]"}],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {"kind": "index", "receiver": {"kind": "name", "name": "items"}, "index": 0}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [1, "x"]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_first", "args": [{"kind": "name", "name": "items"}]}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "module_sidecar_external_return_param_index_param_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_at",
+            "params": [
+              {"name": "items", "annotation": "list[variant[int64, str]]"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "return": "variant[int64, str]",
+            "return_param_index_param": {"param_name": "items", "index_param_name": "index"},
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [1, "x"]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_at", "args": [{"kind": "name", "name": "items"}, 1]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_index_param_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_at",
+            "params": [
+              {"name": "items", "annotation": "list[variant[int64, str]]"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "index",
+                  "receiver": {"kind": "name", "name": "items"},
+                  "index": {"kind": "name", "name": "index"}
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [1, "x"]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_at", "args": [{"kind": "name", "name": "items"}, 1]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_index_param_dict_key_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_key",
+            "params": [
+              {"name": "items", "annotation": "dict[str, variant[int64, str]]"},
+              {"name": "key", "annotation": "str"}
+            ],
+            "return": "variant[int64, str]",
+            "return_param_index_param": {"param_name": "items", "index_param_name": "key"},
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "items", "initializer": {"kind": "dict", "entries": [["count", 1], ["name", "ready"]]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_key", "args": [{"kind": "name", "name": "items"}, "name"]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_index_param_dict_key_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_key",
+            "params": [
+              {"name": "items", "annotation": "dict[str, variant[int64, str]]"},
+              {"name": "key", "annotation": "str"}
+            ],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "index",
+                  "receiver": {"kind": "name", "name": "items"},
+                  "index": {"kind": "name", "name": "key"}
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "items", "initializer": {"kind": "dict", "entries": [["count", 1], ["name", "ready"]]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_key", "args": [{"kind": "name", "name": "items"}, "name"]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_index_param_local_index_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_at",
+            "params": [
+              {"name": "items", "annotation": "list[variant[int64, str]]"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "return": "variant[int64, str]",
+            "return_param_index_param": {"param_name": "items", "index_param_name": "index"},
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [1, "ready"]}},
+      {"kind": "var", "name": "index", "initializer": 1},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_at", "args": [{"kind": "name", "name": "items"}, {"kind": "name", "name": "index"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_generic_return_param_index_param_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_at",
+            "params": [
+              {"name": "items", "annotation": "list[T]"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "return": "T",
+            "type_params": ["T"],
+            "return_param_index_param": {"param_name": "items", "index_param_name": "index"},
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [1, "ready"]}},
+      {"kind": "var", "name": "index", "initializer": 1},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_at", "args": [{"kind": "name", "name": "items"}, {"kind": "name", "name": "index"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_generic_param_alias_return_param_index_param_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "type_aliases": {"Items": "list[T]"},
+        "functions": [
+          {
+            "name": "read_at",
+            "params": [
+              {"name": "items", "annotation": "Items"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "return": "T",
+            "type_params": ["T"],
+            "return_param_index_param": {"param_name": "items", "index_param_name": "index"},
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [1, "ready"]}},
+      {"kind": "var", "name": "index", "initializer": 1},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_at", "args": [{"kind": "name", "name": "items"}, {"kind": "name", "name": "index"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_index_param_local_dict_key_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_key",
+            "params": [
+              {"name": "items", "annotation": "dict[str, variant[int64, str]]"},
+              {"name": "key", "annotation": "str"}
+            ],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "index",
+                  "receiver": {"kind": "name", "name": "items"},
+                  "index": {"kind": "name", "name": "key"}
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "items", "initializer": {"kind": "dict", "entries": [["count", 1], ["name", "ready"]]}},
+      {"kind": "var", "name": "key", "initializer": "name"},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_key", "args": [{"kind": "name", "name": "items"}, {"kind": "name", "name": "key"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_index_field_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_second_value",
+            "params": [{"name": "items", "annotation": "list[Holder]"}],
+            "return": "variant[int64, str]",
+            "return_param_index_field": {"param": 0, "index": 1, "field": "value"},
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [{"kind": "name", "name": "first"}, {"kind": "name", "name": "second"}]}, "annotation": "list[Holder]"},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_second_value", "args": [{"kind": "name", "name": "items"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_index_param_field_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_at_value",
+            "params": [
+              {"name": "items", "annotation": "list[Holder]"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "return": "variant[int64, str]",
+            "return_param_index_param_field": {"param": 0, "index_param": 1, "field": "value"},
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [{"kind": "name", "name": "first"}, {"kind": "name", "name": "second"}]}, "annotation": "list[Holder]"},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_at_value", "args": [{"kind": "name", "name": "items"}, 1]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_index_param_field_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_at_value",
+            "params": [
+              {"name": "items", "annotation": "list[Holder]"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "field",
+                  "receiver": {
+                    "kind": "index",
+                    "receiver": {"kind": "name", "name": "items"},
+                    "index": {"kind": "name", "name": "index"}
+                  },
+                  "field": "value"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [{"kind": "name", "name": "first"}, {"kind": "name", "name": "second"}]}, "annotation": "list[Holder]"},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_at_value", "args": [{"kind": "name", "name": "items"}, 1]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_index_param_field_dict_key_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_key_value",
+            "params": [
+              {"name": "items", "annotation": "dict[str, Holder]"},
+              {"name": "key", "annotation": "str"}
+            ],
+            "return": "variant[int64, str]",
+            "return_param_index_param_field": {"param": 0, "index_param": 1, "field": "value"},
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "items", "initializer": {"kind": "dict", "entries": [["count", {"kind": "name", "name": "first"}], ["name", {"kind": "name", "name": "second"}]]}, "annotation": "dict[str, Holder]"},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_key_value", "args": [{"kind": "name", "name": "items"}, "name"]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_index_param_field_dict_key_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_key_value",
+            "params": [
+              {"name": "items", "annotation": "dict[str, Holder]"},
+              {"name": "key", "annotation": "str"}
+            ],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "field",
+                  "receiver": {
+                    "kind": "index",
+                    "receiver": {"kind": "name", "name": "items"},
+                    "index": {"kind": "name", "name": "key"}
+                  },
+                  "field": "value"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "items", "initializer": {"kind": "dict", "entries": [["count", {"kind": "name", "name": "first"}], ["name", {"kind": "name", "name": "second"}]]}, "annotation": "dict[str, Holder]"},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_key_value", "args": [{"kind": "name", "name": "items"}, "name"]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_index_field_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_second_value",
+            "params": [{"name": "items", "annotation": "list[Holder]"}],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "field",
+                  "receiver": {"kind": "index", "receiver": {"kind": "name", "name": "items"}, "index": 1},
+                  "field": "value"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [{"kind": "name", "name": "first"}, {"kind": "name", "name": "second"}]}, "annotation": "list[Holder]"},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_second_value", "args": [{"kind": "name", "name": "items"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_field_index_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "list[variant[int64, str]]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_first",
+            "params": [{"name": "box", "annotation": "Box"}],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "index",
+                  "receiver": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "items"},
+                  "index": 0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "list", "elements": ["ready", 1]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_first", "args": [{"kind": "name", "name": "box"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_contained_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "pick_item",
+            "params": [{"name": "items", "annotation": "list[Holder]"}],
+            "return": "Holder",
+            "return_param_contained": 0,
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "holder", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "holder"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [{"kind": "name", "name": "holder"}]}, "annotation": "list[Holder]"},
+      {"kind": "var", "name": "alias", "initializer": {"kind": "call", "name": "lib.pick_item", "args": [{"kind": "name", "name": "items"}]}},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "alias"}, "field": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_field_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read",
+            "params": [{"name": "box", "annotation": "Box"}],
+            "return": "variant[int64, str]",
+            "return_param_field": [0, "value"],
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read", "args": [{"kind": "name", "name": "box"}]}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "module_sidecar_external_return_param_field_path_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Inner",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      },
+      {
+        "name": "Box",
+        "fields": [{"name": "inner", "annotation": "Inner"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_nested",
+            "params": [{"name": "box", "annotation": "Box"}],
+            "return": "variant[int64, str]",
+            "return_param_field_path": {"param": 0, "path": ["inner", "value"]},
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "inner", "initializer": {"kind": "new", "class": "Inner"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "inner"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "inner", "value": {"kind": "name", "name": "inner"}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_nested", "args": [{"kind": "name", "name": "box"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_field_index_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "list[variant[int64, str]]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_first",
+            "params": [{"name": "box", "annotation": "Box"}],
+            "return": "variant[int64, str]",
+            "return_param_field_index": {"param": 0, "field": "items", "index": 0},
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "list", "elements": ["ready", 1]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_first", "args": [{"kind": "name", "name": "box"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_field_index_param_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "list[variant[int64, str]]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_at",
+            "params": [
+              {"name": "box", "annotation": "Box"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "return": "variant[int64, str]",
+            "return_param_field_index_param": {
+              "param_name": "box",
+              "field": "items",
+              "index_param_name": "index"
+            },
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "list", "elements": [1, "ready"]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_at", "args": [{"kind": "name", "name": "box"}, 1]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_field_index_param_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "list[variant[int64, str]]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_at",
+            "params": [
+              {"name": "box", "annotation": "Box"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "index",
+                  "receiver": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "items"},
+                  "index": {"kind": "name", "name": "index"}
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "list", "elements": [1, "ready"]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_at", "args": [{"kind": "name", "name": "box"}, 1]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_field_index_param_dict_key_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "dict[str, variant[int64, str]]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_key",
+            "params": [
+              {"name": "box", "annotation": "Box"},
+              {"name": "key", "annotation": "str"}
+            ],
+            "return": "variant[int64, str]",
+            "return_param_field_index_param": {
+              "param_name": "box",
+              "field": "items",
+              "index_param_name": "key"
+            },
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "dict", "entries": [["count", 1], ["name", "ready"]]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_key", "args": [{"kind": "name", "name": "box"}, "name"]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_field_index_param_dict_key_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "dict[str, variant[int64, str]]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_key",
+            "params": [
+              {"name": "box", "annotation": "Box"},
+              {"name": "key", "annotation": "str"}
+            ],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "index",
+                  "receiver": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "items"},
+                  "index": {"kind": "name", "name": "key"}
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "dict", "entries": [["count", 1], ["name", "ready"]]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_key", "args": [{"kind": "name", "name": "box"}, "name"]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_field_index_param_local_dict_key_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "dict[str, variant[int64, str]]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_key",
+            "params": [
+              {"name": "box", "annotation": "Box"},
+              {"name": "key", "annotation": "str"}
+            ],
+            "return": "variant[int64, str]",
+            "return_param_field_index_param": {
+              "param_name": "box",
+              "field": "items",
+              "index_param_name": "key"
+            },
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "dict", "entries": [["count", 1], ["name", "ready"]]}},
+      {"kind": "var", "name": "key", "initializer": "name"},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_key", "args": [{"kind": "name", "name": "box"}, {"kind": "name", "name": "key"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_field_index_field_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      },
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "list[Holder]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_second_value",
+            "params": [{"name": "box", "annotation": "Box"}],
+            "return": "variant[int64, str]",
+            "return_param_field_index_field": {
+              "param": 0,
+              "field": "items",
+              "index": 1,
+              "result_field": "value"
+            },
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "list", "elements": [{"kind": "name", "name": "first"}, {"kind": "name", "name": "second"}]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_second_value", "args": [{"kind": "name", "name": "box"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_field_index_param_field_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      },
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "list[Holder]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_at_value",
+            "params": [
+              {"name": "box", "annotation": "Box"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "return": "variant[int64, str]",
+            "return_param_field_index_param_field": {
+              "param": 0,
+              "field": "items",
+              "index_param": 1,
+              "result_field": "value"
+            },
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "list", "elements": [{"kind": "name", "name": "first"}, {"kind": "name", "name": "second"}]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_at_value", "args": [{"kind": "name", "name": "box"}, 1]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_field_index_param_field_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      },
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "list[Holder]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_at_value",
+            "params": [
+              {"name": "box", "annotation": "Box"},
+              {"name": "index", "annotation": "int64"}
+            ],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "field",
+                  "receiver": {
+                    "kind": "index",
+                    "receiver": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "items"},
+                    "index": {"kind": "name", "name": "index"}
+                  },
+                  "field": "value"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "list", "elements": [{"kind": "name", "name": "first"}, {"kind": "name", "name": "second"}]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_at_value", "args": [{"kind": "name", "name": "box"}, 1]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_field_index_param_field_dict_key_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      },
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "dict[str, Holder]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_key_value",
+            "params": [
+              {"name": "box", "annotation": "Box"},
+              {"name": "key", "annotation": "str"}
+            ],
+            "return": "variant[int64, str]",
+            "return_param_field_index_param_field": {
+              "param": 0,
+              "field": "items",
+              "index_param": 1,
+              "result_field": "value"
+            },
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "dict", "entries": [["count", {"kind": "name", "name": "first"}], ["name", {"kind": "name", "name": "second"}]]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_key_value", "args": [{"kind": "name", "name": "box"}, "name"]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_field_index_param_field_dict_key_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      },
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "dict[str, Holder]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_key_value",
+            "params": [
+              {"name": "box", "annotation": "Box"},
+              {"name": "key", "annotation": "str"}
+            ],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "field",
+                  "receiver": {
+                    "kind": "index",
+                    "receiver": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "items"},
+                    "index": {"kind": "name", "name": "key"}
+                  },
+                  "field": "value"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "dict", "entries": [["count", {"kind": "name", "name": "first"}], ["name", {"kind": "name", "name": "second"}]]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_key_value", "args": [{"kind": "name", "name": "box"}, "name"]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_field_index_param_field_local_dict_key_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      },
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "dict[str, Holder]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_key_value",
+            "params": [
+              {"name": "box", "annotation": "Box"},
+              {"name": "key", "annotation": "str"}
+            ],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "field",
+                  "receiver": {
+                    "kind": "index",
+                    "receiver": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "items"},
+                    "index": {"kind": "name", "name": "key"}
+                  },
+                  "field": "value"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "dict", "entries": [["count", {"kind": "name", "name": "first"}], ["name", {"kind": "name", "name": "second"}]]}},
+      {"kind": "var", "name": "key", "initializer": "name"},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_key_value", "args": [{"kind": "name", "name": "box"}, {"kind": "name", "name": "key"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_field_index_field_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      },
+      {
+        "name": "Box",
+        "fields": [{"name": "items", "annotation": "list[Holder]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_second_value",
+            "params": [{"name": "box", "annotation": "Box"}],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "field",
+                  "receiver": {
+                    "kind": "index",
+                    "receiver": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "items"},
+                    "index": 1
+                  },
+                  "field": "value"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "first", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "first"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "second", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "second"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "items", "value": {"kind": "list", "elements": [{"kind": "name", "name": "first"}, {"kind": "name", "name": "second"}]}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_second_value", "args": [{"kind": "name", "name": "box"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_function_return_param_field_path_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Inner",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      },
+      {
+        "name": "Box",
+        "fields": [{"name": "inner", "annotation": "Inner"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_nested",
+            "params": [{"name": "box", "annotation": "Box"}],
+            "return": "variant[int64, str]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "field",
+                  "receiver": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "inner"},
+                  "field": "value"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "inner", "initializer": {"kind": "new", "class": "Inner"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "inner"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "inner", "value": {"kind": "name", "name": "inner"}},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_nested", "args": [{"kind": "name", "name": "box"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_param_contained_field_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_item",
+            "params": [{"name": "items", "annotation": "list[Holder]"}],
+            "return": "variant[int64, str]",
+            "return_param_contained_field": [0, "value"],
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "holder", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "holder"}, "field": "value", "value": "ready"},
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [{"kind": "name", "name": "holder"}]}, "annotation": "list[Holder]"},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_item", "args": [{"kind": "name", "name": "items"}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_return_deref_param_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "read_ref",
+            "params": [{"name": "value", "annotation": "cref[str]"}],
+            "return": "variant[int64, str]",
+            "return_deref_param": 0,
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "value", "initializer": "sidecar"},
+      {"kind": "return", "value": {"kind": "call", "name": "lib.read_ref", "args": [{"kind": "ref", "ref_kind": "cref", "target": {"kind": "name", "name": "value"}}]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_param_field_write_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "write",
+            "params": [{"name": "box", "annotation": "Box"}],
+            "return": "NoneType",
+            "effects": {"mutates_params": ["box"]},
+            "param_field_writes": [{"param_name": "box", "field": "value", "annotation": "str"}],
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 1},
+      {"kind": "expr", "expr": {"kind": "call", "name": "lib.write", "args": [{"kind": "name", "name": "box"}]}},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_param_contained_field_write_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Holder",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "write_items",
+            "params": [{"name": "items", "annotation": "list[Holder]"}],
+            "return": "NoneType",
+            "param_contained_field_writes": [{"param_name": "items", "field": "value", "annotation": "str"}],
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "holder", "initializer": {"kind": "new", "class": "Holder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "holder"}, "field": "value", "value": 1},
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [{"kind": "name", "name": "holder"}]}, "annotation": "list[Holder]"},
+      {"kind": "expr", "expr": {"kind": "call", "name": "lib.write_items", "args": [{"kind": "name", "name": "items"}]}},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "holder"}, "field": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_param_index_write_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "write_first",
+            "params": [{"name": "items", "annotation": "list[variant[int64, str]]"}],
+            "return": "NoneType",
+            "effects": {"mutates_params": ["items"]},
+            "param_index_writes": [{"param_name": "items", "index": 0, "annotation": "str"}],
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [1, "old"]}},
+      {"kind": "expr", "expr": {"kind": "call", "name": "lib.write_first", "args": [{"kind": "name", "name": "items"}]}},
+      {"kind": "return", "value": {"kind": "index", "receiver": {"kind": "name", "name": "items"}, "index": 0}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_maybe_param_index_write_summary",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "maybe_write_first",
+            "params": [{"name": "items", "annotation": "list[variant[int64, str]]"}],
+            "return": "NoneType",
+            "maybe_param_index_writes": [{"param_name": "items", "index": 0, "annotation": "str"}],
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "items", "initializer": {"kind": "list", "elements": [1, "old"]}},
+      {"kind": "expr", "expr": {"kind": "call", "name": "lib.maybe_write_first", "args": [{"kind": "name", "name": "items"}]}},
+      {"kind": "return", "value": {"kind": "index", "receiver": {"kind": "name", "name": "items"}, "index": 0}}
+    ],
+    "expect_return": "variant[int64, str]"
+  },
+  {
+    "name": "module_sidecar_external_return_field_write_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "make",
+            "params": [],
+            "return": "Box",
+            "return_field_writes": {"value": "str"},
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "call", "name": "lib.make"}},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_nested_return_field_write_summary",
+    "module": "app",
+    "classes": [
+      {
+        "name": "Inner",
+        "fields": [{"name": "value", "annotation": "variant[int64, str]"}]
+      },
+      {
+        "name": "Box",
+        "fields": [{"name": "inner", "annotation": "Inner"}]
+      }
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "make",
+            "params": [],
+            "return": "Box",
+            "return_field_writes": {"inner.value": "str"},
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "call", "name": "lib.make"}},
+      {
+        "kind": "return",
+        "value": {
+          "kind": "field",
+          "receiver": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "inner"},
+          "field": "value"
+        }
+      }
     ],
     "expect_return": "str"
   },
@@ -268,6 +2074,93 @@
       {"kind": "return", "value": {"kind": "call", "name": "left.f", "args": [{"kind": "bool", "value": true}]}}
     ],
     "expect_return": "variant[int64, str]"
+  },
+  {
+    "name": "module_returned_local_function_resolves_alias_in_declaring_module",
+    "module": "app",
+    "modules": [
+      {
+        "name": "lib",
+        "type_aliases": {"Value": "str"},
+        "functions": [
+          {
+            "name": "make",
+            "params": [],
+            "return": "callable[[Value], Value]",
+            "body": [
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "local_function",
+                  "name": "identity",
+                  "params": [{"name": "value", "annotation": "Value"}],
+                  "return": "Value",
+                  "body": [{"kind": "return", "value": {"kind": "name", "name": "value"}}]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "callback", "initializer": {"kind": "call", "name": "lib.make"}},
+      {"kind": "return", "value": {"kind": "invoke", "callable": {"kind": "name", "name": "callback"}, "args": ["ready"]}}
+    ],
+    "expect_return": "str"
+  },
+  {
+    "name": "module_sidecar_external_param_child_delete_summary",
+    "module": "app",
+    "classes": [
+      {"name": "SlotHolder", "fields": [{"name": "slot", "annotation": "ref[int64]"}]},
+      {"name": "OuterHolder", "fields": [{"name": "holders", "annotation": "list[SlotHolder]"}]}
+    ],
+    "modules": [
+      {
+        "name": "lib",
+        "functions": [
+          {
+            "name": "free_outer_first_slot",
+            "params": [{"name": "outer", "annotation": "OuterHolder"}],
+            "return": "NoneType",
+            "maybe_param_field_index_field_deletes": [
+              {"param_name": "outer", "field": "holders", "index": 0, "result_field": "slot"}
+            ],
+            "external": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "imports": ["lib"]
+      }
+    ],
+    "statements": [
+      {
+        "kind": "var",
+        "name": "ptr",
+        "initializer": {
+          "kind": "call",
+          "name": "alloc",
+          "args": [{"kind": "type_literal", "type": "int64"}, 1]
+        },
+        "annotation": "ref[int64]"
+      },
+      {"kind": "var", "name": "alias", "initializer": {"kind": "name", "name": "ptr"}},
+      {"kind": "var", "name": "item", "initializer": {"kind": "new", "class": "SlotHolder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "item"}, "field": "slot", "value": {"kind": "name", "name": "alias"}},
+      {"kind": "var", "name": "outer", "initializer": {"kind": "new", "class": "OuterHolder"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "outer"}, "field": "holders", "value": {"kind": "list", "elements": [{"kind": "name", "name": "item"}]}},
+      {"kind": "expr", "expr": {"kind": "call", "name": "lib.free_outer_first_slot", "args": [{"kind": "name", "name": "outer"}]}},
+      {"kind": "return", "value": {"kind": "name", "name": "ptr"}}
+    ],
+    "expect_return": "ref[int64]",
+    "expect_lowering_issues_contains": ["return: value may reference deallocated allocation region(s): alloc0"]
   },
   {
     "name": "module_cycle_rejected",

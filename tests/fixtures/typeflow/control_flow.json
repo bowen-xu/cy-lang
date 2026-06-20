@@ -411,6 +411,45 @@
     "expect_return": "int64"
   },
   {
+    "name": "generic_default_type_parameter",
+    "functions": [
+      {
+        "name": "make",
+        "params": [],
+        "body": [
+          {"kind": "return", "value": 1}
+        ],
+        "return": "T",
+        "type_params": ["T"],
+        "type_param_defaults": {"T": "int64"}
+      }
+    ],
+    "statements": [
+      {"kind": "return", "value": {"kind": "call", "name": "make"}}
+    ],
+    "expect_return": "int64"
+  },
+  {
+    "name": "generic_class_default_type_parameter",
+    "classes": [
+      {
+        "name": "Box",
+        "fields": [
+          {"name": "value", "annotation": "T"}
+        ],
+        "type_params": ["T"],
+        "type_param_bounds": {"T": "int64"},
+        "type_param_defaults": {"T": "int64"}
+      }
+    ],
+    "statements": [
+      {"kind": "var", "name": "box", "initializer": {"kind": "new", "class": "Box"}},
+      {"kind": "field_assign", "receiver": {"kind": "name", "name": "box"}, "field": "value", "value": 7},
+      {"kind": "return", "value": {"kind": "field", "receiver": {"kind": "name", "name": "box"}, "field": "value"}}
+    ],
+    "expect_return": "int64"
+  },
+  {
     "name": "function_keyword_arguments",
     "functions": [
       {

@@ -129,6 +129,10 @@ def run_fixture(spec: dict[str, Any]) -> FixtureOutcome:
     for expected in spec.get("expect_diagnostics_contains", ()):
         if not any(expected in diagnostic for diagnostic in result.diagnostics):
             raise AssertionError(f"expected diagnostic containing {expected!r}, got {result.diagnostics!r}")
+    lowering_issues = tuple(f"{issue.subject}: {issue.message}" for issue in result.lowering_issues())
+    for expected in spec.get("expect_lowering_issues_contains", ()):
+        if not any(expected in issue for issue in lowering_issues):
+            raise AssertionError(f"expected lowering issue containing {expected!r}, got {lowering_issues!r}")
     return FixtureOutcome(spec["name"], result.return_type, bindings, tuple(result.diagnostics))
 
 
@@ -407,27 +411,425 @@ def _param(item: dict[str, Any]) -> FunctionParam:
 
 
 def _function(item: dict[str, Any]) -> FunctionDef:
+    params = tuple(_param(param) for param in item.get("params", ()))
+    param_names = tuple(param.name for param in params)
     return FunctionDef(
         name=item["name"],
-        params=tuple(_param(param) for param in item.get("params", ())),
+        params=params,
         body=tuple(_stmts(item.get("body", ()))),
         return_annotation=item.get("return"),
         module=item.get("module"),
         type_params=tuple(item.get("type_params", ())),
         type_param_bounds=dict(item.get("type_param_bounds", {})),
-        declared_effects=_effects(item.get("effects")),
+        type_param_defaults=dict(item.get("type_param_defaults", {})),
+        declared_effects=_effects(item.get("effects"), param_names),
         external=bool(item.get("external", False)),
+        declared_return_param=_optional_param_index(item.get("return_param"), param_names),
+        declared_return_param_contained=_optional_param_index(item.get("return_param_contained"), param_names),
+        declared_return_param_field=_return_param_field(item.get("return_param_field"), param_names),
+        declared_return_param_field_path=_return_param_field_path(item.get("return_param_field_path"), param_names),
+        declared_return_param_field_index=_return_param_field_index(item.get("return_param_field_index"), param_names),
+        declared_return_param_field_index_param=_return_param_field_index_param(
+            item.get("return_param_field_index_param"), param_names
+        ),
+        declared_return_param_field_index_param_field=_return_param_field_index_param_field(
+            item.get("return_param_field_index_param_field"), param_names
+        ),
+        declared_return_param_field_index_field=_return_param_field_index_field(
+            item.get("return_param_field_index_field"), param_names
+        ),
+        declared_return_param_contained_field=_return_param_field(
+            item.get("return_param_contained_field"), param_names
+        ),
+        declared_return_param_index=_return_param_index(item.get("return_param_index"), param_names),
+        declared_return_param_index_param=_return_param_index_param(
+            item.get("return_param_index_param"), param_names
+        ),
+        declared_return_param_index_param_field=_return_param_index_param_field(
+            item.get("return_param_index_param_field"), param_names
+        ),
+        declared_return_param_index_field=_return_param_index_field(item.get("return_param_index_field"), param_names),
+        declared_return_deref_param=_optional_param_index(item.get("return_deref_param"), param_names),
+        declared_param_field_writes=_param_field_writes(item.get("param_field_writes", ()), param_names),
+        declared_maybe_param_field_writes=_param_field_writes(
+            item.get("maybe_param_field_writes", ()), param_names
+        ),
+        declared_param_index_writes=_param_index_writes(item.get("param_index_writes", ()), param_names),
+        declared_maybe_param_index_writes=_param_index_writes(
+            item.get("maybe_param_index_writes", ()), param_names
+        ),
+        declared_param_contained_field_writes=_param_field_writes(
+            item.get("param_contained_field_writes", ()), param_names
+        ),
+        declared_maybe_param_contained_field_writes=_param_field_writes(
+            item.get("maybe_param_contained_field_writes", ()), param_names
+        ),
+        declared_param_field_deletes=_param_field_deletes(item.get("param_field_deletes", ()), param_names),
+        declared_param_index_deletes=_param_index_deletes(item.get("param_index_deletes", ()), param_names),
+        declared_param_field_index_deletes=_param_field_index_deletes(
+            item.get("param_field_index_deletes", ()), param_names
+        ),
+        declared_param_index_field_deletes=_param_index_field_deletes(
+            item.get("param_index_field_deletes", ()), param_names
+        ),
+        declared_param_field_index_field_deletes=_param_field_index_field_deletes(
+            item.get("param_field_index_field_deletes", ()), param_names
+        ),
+        declared_maybe_param_deletes=frozenset(
+            _param_index(param, param_names) for param in item.get("maybe_param_deletes", ())
+        ),
+        declared_maybe_param_field_deletes=_param_field_deletes(
+            item.get("maybe_param_field_deletes", ()), param_names
+        ),
+        declared_maybe_param_index_deletes=_param_index_deletes(
+            item.get("maybe_param_index_deletes", ()), param_names
+        ),
+        declared_maybe_param_field_index_deletes=_param_field_index_deletes(
+            item.get("maybe_param_field_index_deletes", ()), param_names
+        ),
+        declared_maybe_param_index_field_deletes=_param_index_field_deletes(
+            item.get("maybe_param_index_field_deletes", ()), param_names
+        ),
+        declared_maybe_param_field_index_field_deletes=_param_field_index_field_deletes(
+            item.get("maybe_param_field_index_field_deletes", ()), param_names
+        ),
+        declared_return_field_writes=_return_field_writes(item.get("return_field_writes", {})),
+        declared_maybe_return_field_writes=_return_field_writes(item.get("maybe_return_field_writes", {})),
+        declared_global_writes={str(name): str(annotation) for name, annotation in item.get("global_writes", {}).items()},
+        declared_maybe_global_writes={
+            str(name): str(annotation) for name, annotation in item.get("maybe_global_writes", {}).items()
+        },
     )
 
 
-def _effects(item: dict[str, Any] | None) -> EffectSet | None:
+def _optional_int(item: Any) -> int | None:
+    return None if item is None else int(item)
+
+
+def _optional_param_index(item: Any, param_names: tuple[str, ...]) -> int | None:
+    return None if item is None else _param_index(item, param_names)
+
+
+def _param_index(item: Any, param_names: tuple[str, ...]) -> int:
+    if isinstance(item, str):
+        if item in param_names:
+            return param_names.index(item)
+        return int(item)
+    return int(item)
+
+
+def _return_param_field(item: Any, param_names: tuple[str, ...]) -> tuple[int, str] | None:
     if item is None:
         return None
+    if isinstance(item, dict):
+        param = item.get("param", item.get("param_name"))
+        return _param_index(param, param_names), str(item["field"])
+    param, field = item
+    return _param_index(param, param_names), str(field)
+
+
+def _return_param_field_path(item: Any, param_names: tuple[str, ...]) -> tuple[int, tuple[str, ...]] | None:
+    if item is None:
+        return None
+    if isinstance(item, dict):
+        param = item.get("param", item.get("param_name"))
+        path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+        return _param_index(param, param_names), _field_path(path)
+    param, path = item
+    return _param_index(param, param_names), _field_path(path)
+
+
+def _return_param_field_index(item: Any, param_names: tuple[str, ...]) -> tuple[int, tuple[str, ...], object] | None:
+    if item is None:
+        return None
+    if isinstance(item, dict):
+        param = item.get("param", item.get("param_name"))
+        path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+        return _param_index(param, param_names), _field_path(path), item["index"]
+    param, path, index = item
+    return _param_index(param, param_names), _field_path(path), index
+
+
+def _return_param_field_index_param(item: Any, param_names: tuple[str, ...]) -> tuple[int, tuple[str, ...], int] | None:
+    if item is None:
+        return None
+    if isinstance(item, dict):
+        param = item.get("param", item.get("param_name"))
+        path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+        index_param = item.get("index_param", item.get("index_param_name", item.get("index_param_index")))
+        return _param_index(param, param_names), _field_path(path), _param_index(index_param, param_names)
+    param, path, index_param = item
+    return _param_index(param, param_names), _field_path(path), _param_index(index_param, param_names)
+
+
+def _return_param_field_index_param_field(
+    item: Any,
+    param_names: tuple[str, ...],
+) -> tuple[int, tuple[str, ...], int, tuple[str, ...]] | None:
+    if item is None:
+        return None
+    if isinstance(item, dict):
+        param = item.get("param", item.get("param_name"))
+        container_path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+        index_param = item.get("index_param", item.get("index_param_name", item.get("index_param_index")))
+        field_path = item.get(
+            "result_path",
+            item.get("result_fields", item.get("result_field_path", item.get("result_field"))),
+        )
+        return (
+            _param_index(param, param_names),
+            _field_path(container_path),
+            _param_index(index_param, param_names),
+            _field_path(field_path),
+        )
+    param, container_path, index_param, field_path = item
+    return (
+        _param_index(param, param_names),
+        _field_path(container_path),
+        _param_index(index_param, param_names),
+        _field_path(field_path),
+    )
+
+
+def _return_param_field_index_field(
+    item: Any,
+    param_names: tuple[str, ...],
+) -> tuple[int, tuple[str, ...], object, tuple[str, ...]] | None:
+    if item is None:
+        return None
+    if isinstance(item, dict):
+        param = item.get("param", item.get("param_name"))
+        container_path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+        field_path = item.get(
+            "result_path",
+            item.get("result_fields", item.get("result_field_path", item.get("result_field"))),
+        )
+        return _param_index(param, param_names), _field_path(container_path), item["index"], _field_path(field_path)
+    param, container_path, index, field_path = item
+    return _param_index(param, param_names), _field_path(container_path), index, _field_path(field_path)
+
+
+def _field_path(item: Any) -> tuple[str, ...]:
+    if isinstance(item, str):
+        return tuple(part for part in item.split(".") if part)
+    return tuple(str(part) for part in item)
+
+
+def _return_param_index(item: Any, param_names: tuple[str, ...]) -> tuple[int, object] | None:
+    if item is None:
+        return None
+    if isinstance(item, dict):
+        param = item.get("param", item.get("param_name"))
+        return _param_index(param, param_names), item["index"]
+    param, index = item
+    return _param_index(param, param_names), index
+
+
+def _return_param_index_param(item: Any, param_names: tuple[str, ...]) -> tuple[int, int] | None:
+    if item is None:
+        return None
+    if isinstance(item, dict):
+        param = item.get("param", item.get("param_name"))
+        index_param = item.get("index_param", item.get("index_param_name", item.get("index_param_index")))
+        return _param_index(param, param_names), _param_index(index_param, param_names)
+    param, index_param = item
+    return _param_index(param, param_names), _param_index(index_param, param_names)
+
+
+def _return_param_index_param_field(item: Any, param_names: tuple[str, ...]) -> tuple[int, int, tuple[str, ...]] | None:
+    if item is None:
+        return None
+    if isinstance(item, dict):
+        param = item.get("param", item.get("param_name"))
+        index_param = item.get("index_param", item.get("index_param_name", item.get("index_param_index")))
+        path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+        return _param_index(param, param_names), _param_index(index_param, param_names), _field_path(path)
+    param, index_param, path = item
+    return _param_index(param, param_names), _param_index(index_param, param_names), _field_path(path)
+
+
+def _return_param_index_field(item: Any, param_names: tuple[str, ...]) -> tuple[int, object, tuple[str, ...]] | None:
+    if item is None:
+        return None
+    if isinstance(item, dict):
+        param = item.get("param", item.get("param_name"))
+        path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+        return _param_index(param, param_names), item["index"], _field_path(path)
+    param, index, path = item
+    return _param_index(param, param_names), index, _field_path(path)
+
+
+def _param_field_writes(items: Any, param_names: tuple[str, ...]) -> dict[tuple[int, str], str]:
+    writes: dict[tuple[int, str], str] = {}
+    if isinstance(items, dict):
+        iterable = [
+            {"param": param_field.split(".", 1)[0], "field": param_field.split(".", 1)[1], "annotation": annotation}
+            for param_field, annotation in items.items()
+        ]
+    else:
+        iterable = items
+    for item in iterable:
+        if isinstance(item, dict):
+            param = item.get("param", item.get("param_name"))
+            annotation = item.get("annotation", item.get("type"))
+            key = (_param_index(param, param_names), str(item["field"]))
+            annotation = str(annotation)
+        else:
+            param, field, annotation = item
+            key = (_param_index(param, param_names), str(field))
+            annotation = str(annotation)
+        writes[key] = annotation
+    return writes
+
+
+def _param_index_writes(items: Any, param_names: tuple[str, ...]) -> dict[tuple[int, object], str]:
+    writes: dict[tuple[int, object], str] = {}
+    if isinstance(items, dict):
+        iterable = [
+            {"param": param_index.split("[", 1)[0], "index": param_index.split("[", 1)[1].removesuffix("]"), "annotation": annotation}
+            for param_index, annotation in items.items()
+        ]
+    else:
+        iterable = items
+    for item in iterable:
+        if isinstance(item, dict):
+            param = item.get("param", item.get("param_name"))
+            annotation = item.get("annotation", item.get("type"))
+            key = (_param_index(param, param_names), item["index"])
+            annotation = str(annotation)
+        else:
+            param, index, annotation = item
+            key = (_param_index(param, param_names), index)
+            annotation = str(annotation)
+        writes[key] = annotation
+    return writes
+
+
+def _param_field_deletes(items: Any, param_names: tuple[str, ...]) -> frozenset[tuple[int, tuple[str, ...]]]:
+    deletes: set[tuple[int, tuple[str, ...]]] = set()
+    for item in items:
+        if isinstance(item, dict):
+            param = item.get("param", item.get("param_name"))
+            path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+        else:
+            param, path = item
+        deletes.add((_param_index(param, param_names), _field_path(path)))
+    return frozenset(deletes)
+
+
+def _param_index_deletes(items: Any, param_names: tuple[str, ...]) -> frozenset[tuple[int, object]]:
+    deletes: set[tuple[int, object]] = set()
+    for item in items:
+        if isinstance(item, dict):
+            param = item.get("param", item.get("param_name"))
+            index = item["index"]
+        else:
+            param, index = item
+        deletes.add((_param_index(param, param_names), index))
+    return frozenset(deletes)
+
+
+def _param_field_index_deletes(
+    items: Any,
+    param_names: tuple[str, ...],
+) -> frozenset[tuple[int, tuple[str, ...], object]]:
+    deletes: set[tuple[int, tuple[str, ...], object]] = set()
+    for item in items:
+        if isinstance(item, dict):
+            param = item.get("param", item.get("param_name"))
+            path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+            index = item["index"]
+        else:
+            param, path, index = item
+        deletes.add((_param_index(param, param_names), _field_path(path), index))
+    return frozenset(deletes)
+
+
+def _param_index_field_deletes(
+    items: Any,
+    param_names: tuple[str, ...],
+) -> frozenset[tuple[int, object, tuple[str, ...]]]:
+    deletes: set[tuple[int, object, tuple[str, ...]]] = set()
+    for item in items:
+        if isinstance(item, dict):
+            param = item.get("param", item.get("param_name"))
+            index = item["index"]
+            path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+        else:
+            param, index, path = item
+        deletes.add((_param_index(param, param_names), index, _field_path(path)))
+    return frozenset(deletes)
+
+
+def _param_field_index_field_deletes(
+    items: Any,
+    param_names: tuple[str, ...],
+) -> frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]]:
+    deletes: set[tuple[int, tuple[str, ...], object, tuple[str, ...]]] = set()
+    for item in items:
+        if isinstance(item, dict):
+            param = item.get("param", item.get("param_name"))
+            container_path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+            index = item["index"]
+            field_path = item.get(
+                "result_path",
+                item.get("result_fields", item.get("result_field_path", item.get("result_field"))),
+            )
+        else:
+            param, container_path, index, field_path = item
+        deletes.add((_param_index(param, param_names), _field_path(container_path), index, _field_path(field_path)))
+    return frozenset(deletes)
+
+
+def _return_field_writes(items: Any) -> dict[str, Any]:
+    if isinstance(items, dict):
+        return {str(field): _return_field_spec(annotation) for field, annotation in items.items()}
+    writes: dict[str, Any] = {}
+    for item in items:
+        if isinstance(item, dict):
+            field = item["field"]
+            annotation = item.get("annotation", item.get("type"))
+            nested = item.get("fields") or item.get("field_writes") or item.get("return_field_writes")
+            if nested is not None:
+                spec: dict[str, Any] = {"fields": _return_field_writes(nested)}
+                if annotation is not None:
+                    spec["annotation"] = str(annotation)
+                writes[str(field)] = spec
+                continue
+            if annotation is None:
+                raise ValueError("return field write item requires annotation or type")
+        else:
+            field, annotation = item
+        writes[str(field)] = str(annotation)
+    return writes
+
+
+def _return_field_spec(item: Any) -> Any:
+    if isinstance(item, dict):
+        result = dict(item)
+        for key in ("fields", "field_writes", "return_field_writes"):
+            if key in result:
+                result[key] = _return_field_writes(result[key])
+        if "annotation" in result and result["annotation"] is not None:
+            result["annotation"] = str(result["annotation"])
+        if "type" in result and result["type"] is not None:
+            result["type"] = str(result["type"])
+        return result
+    return str(item)
+
+
+def _effects(item: dict[str, Any] | None, param_names: tuple[str, ...]) -> EffectSet | None:
+    if item is None:
+        return None
+
+    def values(name: str) -> frozenset[int]:
+        return frozenset(_param_index(value, param_names) for value in item.get(name, ()))
+
     return EffectSet(
-        mutates_params=frozenset(item.get("mutates_params", ())),
-        escapes_params=frozenset(item.get("escapes_params", ())),
-        consumes_params=frozenset(item.get("consumes_params", ())),
-        deletes_params=frozenset(item.get("deletes_params", ())),
+        mutates_params=values("mutates_params"),
+        escapes_params=values("escapes_params"),
+        consumes_params=values("consumes_params"),
+        deletes_params=values("deletes_params"),
         raises_stop_iteration=bool(item.get("raises_stop_iteration", False)),
     )
 
@@ -453,6 +855,9 @@ def _class(item: dict[str, Any]) -> ClassDef:
         bases=tuple(item.get("bases", ())),
         implements=tuple(item.get("implements", ())),
         associated_types=dict(item.get("associated_types", {})),
+        type_params=tuple(item.get("type_params", ())),
+        type_param_defaults=dict(item.get("type_param_defaults", {})),
+        type_param_bounds=dict(item.get("type_param_bounds", {})),
         module=item.get("module"),
     )
 

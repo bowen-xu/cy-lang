@@ -20,8 +20,29 @@ def validate_lowering_ready(
     return_value: AbstractValue,
     *,
     return_env: TypeEnv | None = None,
+    return_site_contexts: dict[int, tuple[AbstractValue, TypeEnv]] | None = None,
+    escape_site_contexts: dict[int, tuple[str, AbstractValue, TypeEnv]] | None = None,
 ) -> tuple[ValidationIssue, ...]:
     issues: list[ValidationIssue] = []
+    if escape_site_contexts:
+        for subject, value, escape_env in escape_site_contexts.values():
+            _validate_value(subject, value, issues, escape_boundary=True)
+            _validate_deallocated_region_value(
+                subject,
+                value,
+                escape_env,
+                issues,
+                visited_objects=frozenset(),
+                visited_values=frozenset(),
+            )
+            _validate_escaped_value_children(
+                subject,
+                value,
+                escape_env,
+                issues,
+                visited_objects=frozenset(),
+                visited_values=frozenset(),
+            )
     if env.reachable:
         for name, binding in sorted(env.bindings.items()):
             _validate_binding(name, binding, issues)
@@ -47,22 +68,41 @@ def validate_lowering_ready(
     if not return_value.type_set.is_bottom:
         return_context = return_env or env
         _validate_value("return", return_value, issues, escape_boundary=True)
-        _validate_deallocated_region_value(
-            "return",
-            return_value,
-            return_context,
-            issues,
-            visited_objects=frozenset(),
-            visited_values=frozenset(),
-        )
-        _validate_escaped_value_children(
-            "return",
-            return_value,
-            return_context,
-            issues,
-            visited_objects=frozenset(),
-            visited_values=frozenset(),
-        )
+        if return_site_contexts:
+            for site_value, site_env in return_site_contexts.values():
+                _validate_deallocated_region_value(
+                    "return",
+                    site_value,
+                    site_env,
+                    issues,
+                    visited_objects=frozenset(),
+                    visited_values=frozenset(),
+                )
+                _validate_escaped_value_children(
+                    "return",
+                    site_value,
+                    site_env,
+                    issues,
+                    visited_objects=frozenset(),
+                    visited_values=frozenset(),
+                )
+        else:
+            _validate_deallocated_region_value(
+                "return",
+                return_value,
+                return_context,
+                issues,
+                visited_objects=frozenset(),
+                visited_values=frozenset(),
+            )
+            _validate_escaped_value_children(
+                "return",
+                return_value,
+                return_context,
+                issues,
+                visited_objects=frozenset(),
+                visited_values=frozenset(),
+            )
     return tuple(issues)
 
 

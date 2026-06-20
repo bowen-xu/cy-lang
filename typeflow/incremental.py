@@ -87,6 +87,8 @@ class TypeFlowIncrementalSession:
         """Add or replace a module and mark dependent summaries dirty."""
 
         old = self._modules.get(module.name)
+        if old == module:
+            return
         self._modules[module.name] = module
         self._revisions[module.name] = self._revisions.get(module.name, 0) + 1
         self._replace_reverse_import_edges(

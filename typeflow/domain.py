@@ -473,6 +473,8 @@ class TypeEnv:
     nonlocal_declarations: frozenset[str] = frozenset()
     deleted_object_ids: frozenset[str] = frozenset()
     maybe_deleted_object_ids: frozenset[str] = frozenset()
+    deleted_param_child_paths: frozenset[tuple[object, ...]] = frozenset()
+    maybe_deleted_param_child_paths: frozenset[tuple[object, ...]] = frozenset()
     allocation_generations: dict[object, int] = field(default_factory=dict)
     reachable: bool = True
 
@@ -559,6 +561,8 @@ class TypeEnv:
             nonlocal_declarations=self.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids,
             maybe_deleted_object_ids=self.maybe_deleted_object_ids,
+            deleted_param_child_paths=self.deleted_param_child_paths,
+            maybe_deleted_param_child_paths=self.maybe_deleted_param_child_paths,
             allocation_generations=self.allocation_generations,
             reachable=self.reachable,
         )
@@ -593,6 +597,8 @@ class TypeEnv:
             nonlocal_declarations=self.nonlocal_declarations | {name},
             deleted_object_ids=self.deleted_object_ids,
             maybe_deleted_object_ids=self.maybe_deleted_object_ids,
+            deleted_param_child_paths=self.deleted_param_child_paths,
+            maybe_deleted_param_child_paths=self.maybe_deleted_param_child_paths,
             allocation_generations=self.allocation_generations,
             reachable=self.reachable,
         )
@@ -1002,6 +1008,23 @@ class TypeEnv:
             maybe_deleted_object_ids=self.maybe_deleted_object_ids | deleted_ids,
         )
 
+    def mark_object_ids_maybe_deleted(self, object_ids: Iterable[str]) -> "TypeEnv":
+        if not self.reachable:
+            return self
+        deleted_ids = frozenset(object_ids)
+        if not deleted_ids:
+            return self
+        return replace(self, maybe_deleted_object_ids=self.maybe_deleted_object_ids | deleted_ids)
+
+    def mark_param_child_path_deleted(self, path: tuple[object, ...]) -> "TypeEnv":
+        if not self.reachable:
+            return self
+        return replace(
+            self,
+            deleted_param_child_paths=self.deleted_param_child_paths | {path},
+            maybe_deleted_param_child_paths=self.maybe_deleted_param_child_paths | {path},
+        )
+
     def allocation_generation(self, site_key: object) -> int:
         return self.allocation_generations.get(site_key, 0)
 
@@ -1076,6 +1099,10 @@ class TypeEnv:
             nonlocal_declarations=self.nonlocal_declarations | other.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids & other.deleted_object_ids,
             maybe_deleted_object_ids=self.maybe_deleted_object_ids | other.maybe_deleted_object_ids,
+            deleted_param_child_paths=self.deleted_param_child_paths & other.deleted_param_child_paths,
+            maybe_deleted_param_child_paths=(
+                self.maybe_deleted_param_child_paths | other.maybe_deleted_param_child_paths
+            ),
             allocation_generations=_join_allocation_generations(self.allocation_generations, other.allocation_generations),
             reachable=True,
         )
@@ -1099,6 +1126,10 @@ class TypeEnv:
             nonlocal_declarations=self.nonlocal_declarations | other.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids | other.deleted_object_ids,
             maybe_deleted_object_ids=self.maybe_deleted_object_ids | other.maybe_deleted_object_ids,
+            deleted_param_child_paths=self.deleted_param_child_paths | other.deleted_param_child_paths,
+            maybe_deleted_param_child_paths=(
+                self.maybe_deleted_param_child_paths | other.maybe_deleted_param_child_paths
+            ),
             allocation_generations=_join_allocation_generations(self.allocation_generations, other.allocation_generations),
             reachable=True,
         )
